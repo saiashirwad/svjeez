@@ -768,7 +768,7 @@ describe("every supported diagram type", () => {
     test(kind, () => {
       const d = mermaid(text, { font: mono });
       // SAFETY: the keys of `sources` are the diagram kinds.
-      expect(d.kind).toBe(kind);
+      expect<string>(d.kind).toBe(kind);
       expect(d.size[0]).toBeGreaterThan(0);
       const out = svg.emit(scene({ size: [800, 600], duration: 1, title: kind }, () => d.node));
       expect(out).toContain("<svg");
