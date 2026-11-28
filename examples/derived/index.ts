@@ -1,4 +1,4 @@
-import { circle, ease, group, line, rect, scene, shape, span, text, track } from "svjeez";
+import { circle, ease, group, line, polar, rect, scene, shape, span, text, track } from "svjeez";
 import type { Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
@@ -13,10 +13,7 @@ const WAVE = { x: 290, y: 150, width: 300, height: 80 } as const;
 
 const DEG = Math.PI / 180;
 
-const onDial = (t: number): Vec => [
-  CENTER[0] + RADIUS * Math.cos(t * DEG),
-  CENTER[1] - RADIUS * Math.sin(t * DEG),
-];
+const onDial = (t: number): Vec => polar(RADIUS, -t, CENTER);
 
 const onWave = (t: number): Vec => [
   WAVE.x + (t / 360) * WAVE.width,

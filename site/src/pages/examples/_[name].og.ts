@@ -1,40 +1,30 @@
 import { required } from "../../required.ts";
 import type { OgCard } from "@svjeez/astro/og";
 import { ogScene } from "@svjeez/og";
-import { picture, group, shape, rect, shadow, align } from "svjeez";
+import { picture, group, shape, rect, align, random as svjeezRandom } from "svjeez";
 import { theme } from "@examples/theme";
 
-import { backdrop, copy, mascot } from "../../og/kit";
+import { backdrop, cardWindow, copy, mascot } from "../../og/kit";
 import { renderStill } from "@svjeez/og/render";
 import { example } from "../../examples";
-import { windowed } from "../../window";
 
 /** The panel the example sits on: the card's right half, edge to edge. */
 const PANEL = { x: 600, w: 600 } as const;
 
 /** The window's widest and tallest: a wide scene takes the full width, a tall or square one the full height. */
-const [MAX_W, MAX_H, BAR] = [470, 420, 40];
+const [MAX_W, MAX_H, BAR] = [470, 420, 30];
 const HERO = [PANEL.x + PANEL.w / 2, 335] as const;
 const accents = [theme.blue, theme.magenta, theme.green, theme.orange, theme.cyan, theme.red];
 
 const hash = (name: string) =>
   Array.from(name).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
 
-/** A random number generator seeded by `seed` (mulberry32): the same seed always gives the same numbers. */
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d_2b_79_f5) >>> 0;
-  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-
-  return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-};
-
 /**
  * Where on the window's top edge Blip sits, and how, picked at random from the example's name, so every card has its
  * own and a card is the same on every build. Blip keeps clear of the traffic lights and the file name in the bar.
  */
 const perch = (name: string, left: number, width: number) => {
-  const random = seeded(hash(name));
+  const random = svjeezRandom(name);
   const between = (a: number, b: number) => a + random() * (b - a);
   const middle = left + width / 2;
   const label = (name.length + 4) * 4 + 50;
@@ -76,23 +66,21 @@ export default (async ({ params }) => {
   const blip = perch(name, HERO[0] - WIDTH / 2, WIDTH);
 
   const art = picture.from(
-    await renderStill(windowed(scene, { size: [WIDTH, h], title: `${name}.ts` }), {
-      time: moment,
-    }),
+    await renderStill(scene.svg, { time: moment, background: theme.background.light }),
   );
 
   return ogScene({ theme, title, desc: `The ${name} example, in a window.` }, () =>
     group([
       backdrop(),
       shape({ geometry: rect(PANEL.w, 630), at: [PANEL.x, 0], fill: accent, opacity: 0.14 }),
-      shape({
-        geometry: rect(WIDTH, h, { radius: 12 }),
-        at: HERO,
-        anchor: "center",
-        fill: theme.background,
-        effects: [shadow({ color: "#000000", offset: [0, 18], blur: 40, opacity: 0.16 })],
-      }),
-      picture({ src: art, width: WIDTH, at: HERO, anchor: "center" }),
+      cardWindow(
+        { size: [WIDTH, h], at: HERO, title: `${name}.ts` },
+        picture({
+          src: art,
+          width: WIDTH,
+          clip: (own) => rect(own.width, own.height, { radius: [0, 0, 11, 11] }),
+        }),
+      ),
       mascot({ at: [blip.x, HERO[1] - h / 2 + 4], size: blip.size, pose: blip.pose }),
       align(
         { place: "left", inset: 80 },

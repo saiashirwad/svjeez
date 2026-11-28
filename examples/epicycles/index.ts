@@ -1,6 +1,7 @@
 import { required } from "../required.ts";
 import { google } from "@svjeez/fonts";
 import {
+  along,
   circle,
   ease,
   enter,
@@ -69,27 +70,6 @@ const lengths = (points: ReadonlyArray<Vec>): Array<number> => {
   return sum;
 };
 
-const resample = (points: ReadonlyArray<Vec>, count: number): Array<Vec> => {
-  const loop = [...points, required(points[0])];
-  const along = lengths(loop);
-  const total = required(along.at(-1));
-  let j = 1;
-
-  return Array.from({ length: count }, (_, i) => {
-    const at = (total * i) / count;
-
-    while (required(along[j]) < at) {
-      j++;
-    }
-    const u = (at - required(along[j - 1])) / (required(along[j]) - required(along[j - 1]) || 1);
-
-    return [
-      required(loop[j - 1])[0] + (required(loop[j])[0] - required(loop[j - 1])[0]) * u,
-      required(loop[j - 1])[1] + (required(loop[j])[1] - required(loop[j - 1])[1]) * u,
-    ];
-  });
-};
-
 interface Term {
   readonly k: number;
   readonly r: number;
@@ -129,11 +109,13 @@ const scale =
 
 const mid: Vec = [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2];
 
-const placed = resample(
-  glyph.map(([x, y]): Vec => [
-    (x - mid[0]) * scale + SIZE[0] / 2,
-    (y - mid[1]) * scale + SIZE[1] / 2,
-  ]),
+const placed = along(
+  polygon(
+    ...glyph.map(([x, y]): Vec => [
+      (x - mid[0]) * scale + SIZE[0] / 2,
+      (y - mid[1]) * scale + SIZE[1] / 2,
+    ]),
+  ),
   SAMPLES,
 );
 
@@ -156,8 +138,8 @@ const trace = Array.from({ length: TRACE }, (_, j): Vec => {
   return [tenth(x), tenth(y)];
 });
 
-const along = lengths([...trace, required(trace[0])]);
-const total = required(along.at(-1));
+const cumulative = lengths([...trace, required(trace[0])]);
+const total = required(cumulative.at(-1));
 
 const drawing = span(0.8, 10);
 const [shown, fill, gone] = [span(drawing.start, 0.5), drawing.next(0.6), drawing.next(0.6, 2)];
@@ -166,7 +148,10 @@ const drawn = (t: number): number => {
   const u = Math.min(1, t / drawing.duration) * TRACE;
   const j = Math.min(TRACE - 1, Math.floor(u));
 
-  return (required(along[j]) + (required(along[j + 1]) - required(along[j])) * (u - j)) / total;
+  return (
+    (required(cumulative[j]) + (required(cumulative[j + 1]) - required(cumulative[j])) * (u - j)) /
+    total
+  );
 };
 
 const ring = { paint: theme.blue, width: 1 };

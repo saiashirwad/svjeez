@@ -7,6 +7,7 @@ import {
   moved,
   noise,
   path,
+  polar,
   random,
   rect,
   shape,
@@ -72,30 +73,26 @@ const [cx, cy] = ground.center;
 const R = ground.radius;
 const SOIL = 104;
 
-const polar = (deg: number, r: number): Vec => {
-  const a = (deg * Math.PI) / 180;
-
-  return [Math.round(r * Math.sin(a) * 10) / 10, Math.round(-r * Math.cos(a) * 10) / 10];
-};
-
 const grass = random("kraft-grass");
 const rnd = () => grass();
 
 /** One tuft: a fan of blades that lean off the rim. */
 const tuft = ({ deg, size, tone }: { deg: number; size: number; tone: Color }): SceneElement => {
   const blades = 5;
+
   let p = path();
 
   for (let i = 0; i < blades; i += 1) {
     const lean = (i - (blades - 1) / 2) * 0.5 + (rnd() - 0.5) * 0.3;
     const h = size * (0.7 + rnd() * 0.5) * (1 - Math.abs(i - 2) * 0.12);
+    const x = i * 2.2 - 4.4;
     p = p
-      .moveTo([i * 2.2 - 4.4 - 1.4, 2])
-      .quadTo([i * 2.2 - 4.4 + lean * 5, -h * 0.55], [i * 2.2 - 4.4 + lean * h * 0.5, -h]);
-    p = p.quadTo([i * 2.2 - 4.4 + lean * 3 + 1.2, -h * 0.5], [i * 2.2 - 4.4 + 1.4, 2]);
+      .moveTo([x - 1.4, 2])
+      .quadTo([x + lean * 5, -h * 0.55], [x + lean * h * 0.5, -h])
+      .quadTo([x + lean * 3 + 1.2, -h * 0.5], [x + 1.4, 2]);
   }
 
-  return group({ offset: [...polar(deg, R + 2)], rotate: deg }, [
+  return group({ offset: polar(R + 2, deg - 90), rotate: deg }, [
     shape({ geometry: p, fill: tone }),
   ]);
 };

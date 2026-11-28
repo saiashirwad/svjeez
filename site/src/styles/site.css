@@ -638,34 +638,67 @@ kbd {
     0 0 0 1px var(--ring),
     0 1.25rem 2.5rem -1rem var(--shadow);
 }
-.win img,
-.win > .daynight {
-  border-radius: inherit;
+.win-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  block-size: calc(100cqi * var(--bar) / var(--native));
+  padding-inline-start: calc(100cqi * 15 / var(--native));
+  border-block-end: 1px solid var(--line);
 }
-.win:has(> .scene) {
+.lights {
+  display: flex;
+  gap: calc(100cqi * 7 / var(--native));
+}
+.lights i {
+  inline-size: calc(100cqi * 11 / var(--native));
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.lights i:nth-child(1) {
+  background: var(--red);
+}
+.lights i:nth-child(2) {
+  background: var(--yellow);
+}
+.lights i:nth-child(3) {
+  background: var(--green);
+}
+.win-title {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  font: 400 max(0.625rem, calc(100cqi * 12 / var(--native))) / 1 var(--sans);
+  color: var(--muted);
+  pointer-events: none;
+}
+.win-body {
+  aspect-ratio: var(--ratio);
+  overflow: clip;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+.win-body .scene {
+  block-size: 100%;
+  object-fit: contain;
+}
+.win.bare {
   background: none;
   box-shadow: none;
-}
-.win > .scene {
-  border-radius: calc(100cqi * 12 / var(--native));
-  box-shadow: 0 1.25rem 2.5rem -1rem var(--shadow);
 }
 .scene {
   inline-size: 100%;
   block-size: auto;
 }
-:is(.scene, .proof).tall {
+.win.tall {
   display: none;
 }
 @media (max-width: 55.99rem) {
-  :is(.scene, .proof).wide {
+  .win.wide {
     display: none;
   }
-  .scene.tall {
+  .win.tall {
     display: block;
-  }
-  .proof.tall {
-    display: revert;
   }
   .big .win {
     inline-size: min(100%, 26rem);
@@ -862,7 +895,6 @@ pre.side {
 .daynight {
   --split: 50%;
   position: relative;
-  aspect-ratio: 1280 / 720;
   overflow: clip;
   border-radius: var(--radius);
   box-shadow:
@@ -877,9 +909,10 @@ pre.side {
   position: absolute;
   inset: 0;
 }
-.layer img {
-  inline-size: 100%;
+.layer .win {
   block-size: 100%;
+  border-radius: 0;
+  box-shadow: none;
   pointer-events: none;
 }
 .layer.light {

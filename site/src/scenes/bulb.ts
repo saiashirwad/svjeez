@@ -1,6 +1,8 @@
 import { group, shape, circle, ellipse, path } from "svjeez";
 import type { SceneElement, Vec, Layers } from "svjeez";
 
+import { belly, body, smile } from "./blip";
+
 const GLASS = "#FFC21A";
 const SHADE = "#F2A900";
 const RIM = "#E3A100";
@@ -9,15 +11,6 @@ const BLUSH = "#FF8C6B";
 
 const cap = path.parse("M104 60V42");
 
-const body = path.parse(
-  "M38 150C38 94 68 60 104 60S170 94 170 150C170 158 165 162 157 162H51C43 162 38 158 38 150Z",
-);
-
-const belly = path.parse(
-  "M38 150C38 158 43 162 51 162H157C165 162 170 158 170 150C170 146 170 143 169 140C160 148 150 150 104 150S48 148 39 140C38 143 38 146 38 150Z",
-);
-
-const smile = path.parse("M97 124Q104 131 111 124");
 const wobble = path.parse("M96 128Q100 121 104 126T112 124");
 
 interface BulbProps {

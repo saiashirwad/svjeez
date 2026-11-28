@@ -1,5 +1,6 @@
 import { required } from "../required.ts";
 import {
+  along,
   group,
   shape,
   circle,
@@ -13,8 +14,10 @@ import {
   radial,
   rect,
   sampled,
+  random,
   scene,
   span,
+  spline,
   track,
 } from "svjeez";
 import type { Geometry, SceneElement, Track, Vec } from "svjeez";
@@ -26,18 +29,9 @@ const HEIGHT = 540;
 const WATER_Y = 386;
 const SECONDS = 8;
 
-const rnd = (seed: number) => () => {
-  seed |= 0;
-  seed = (seed + 0x6d_2b_79_f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-
-  return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-};
-
 const q = (v: number): number => Math.round(v * 10) / 10;
 
-const starRnd = rnd(20_260_721);
+const starRnd = random(20_260_721);
 
 interface Star {
   readonly x: number;
@@ -108,23 +102,6 @@ const cloudPath = (cx: number, cy: number, rx: number, ry: number): Geometry =>
       [q(cx - rx), q(cy + ry * 0.25)],
     )
     .close();
-
-const smoothPath = (pts: ReadonlyArray<Vec>): Geometry => {
-  let p = path().moveTo([q(required(pts[0])[0]), q(required(pts[0])[1])]);
-
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = required(pts[Math.max(0, i - 1)]);
-    const p1 = required(pts[i]);
-    const p2 = required(pts[i + 1]);
-    const p3 = required(pts[Math.min(pts.length - 1, i + 2)]);
-    const c1: Vec = [q(p1[0] + (p2[0] - p0[0]) / 6), q(p1[1] + (p2[1] - p0[1]) / 6)];
-    const c2: Vec = [q(p2[0] - (p3[0] - p1[0]) / 6), q(p2[1] - (p3[1] - p1[1]) / 6)];
-
-    p = p.curveTo(c1, c2, [q(p2[0]), q(p2[1])]);
-  }
-
-  return p;
-};
 
 const posAt = (vx: number, vy: number, drag: number, gravity: number, u: number): Vec => {
   const e = 1 - Math.exp(-drag * u);
@@ -369,8 +346,8 @@ interface BuiltShell {
   readonly rings: ReadonlyArray<BuiltRing>;
 }
 
-const sparkRnd = rnd(9_876_543);
-const rippleRnd = rnd(77_123);
+const sparkRnd = random(9_876_543);
+const rippleRnd = random(77_123);
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 const buildRipples = (cx: number): Array<RippleSegment> => {
@@ -474,7 +451,7 @@ const buildShell = (spec: ShellSpec): BuiltShell => {
 
       rays.push({
         key: `${spec.id}-r${rIdx}-${i}`,
-        geometry: smoothPath(pts),
+        geometry: spline(pts),
         color,
         width: q(ring.strokeWidth * (0.78 + 0.32 * depthFactor)),
         depthOpacity: q(0.55 + 0.45 * depthFactor),
@@ -567,7 +544,7 @@ const buildShell = (spec: ShellSpec): BuiltShell => {
 
 const builtShells = SHELLS.map(buildShell);
 
-const cityRnd = rnd(44_219);
+const cityRnd = random(44_219);
 
 interface BuildingSpec {
   readonly x: number;
@@ -737,36 +714,7 @@ const bridgeCable = path()
   .quadTo([(TOWER_1_X + TOWER_2_X) / 2, 366], [TOWER_2_X, TOWER_TOP_Y + 4])
   .quadTo([208, 352], [238, BRIDGE_DECK_Y]);
 
-const bridgeLights: ReadonlyArray<Vec> = [
-  ...Array.from({ length: 4 }, (_, i): Vec => {
-    const t = (i + 1) / 5;
-    const u = 1 - t;
-
-    return [
-      q(u * u * -12 + 2 * u * t * 24 + t * t * TOWER_1_X),
-      q(u * u * BRIDGE_DECK_Y + 2 * u * t * 352 + t * t * (TOWER_TOP_Y + 4)),
-    ];
-  }),
-  ...Array.from({ length: 7 }, (_, i): Vec => {
-    const t = (i + 1) / 8;
-    const u = 1 - t;
-    const mid = (TOWER_1_X + TOWER_2_X) / 2;
-
-    return [
-      q(u * u * TOWER_1_X + 2 * u * t * mid + t * t * TOWER_2_X),
-      q(u * u * (TOWER_TOP_Y + 4) + 2 * u * t * 366 + t * t * (TOWER_TOP_Y + 4)),
-    ];
-  }),
-  ...Array.from({ length: 4 }, (_, i): Vec => {
-    const t = (i + 1) / 5;
-    const u = 1 - t;
-
-    return [
-      q(u * u * TOWER_2_X + 2 * u * t * 208 + t * t * 238),
-      q(u * u * (TOWER_TOP_Y + 4) + 2 * u * t * 352 + t * t * BRIDGE_DECK_Y),
-    ];
-  }),
-];
+const bridgeLights: ReadonlyArray<Vec> = along(bridgeCable, 17).slice(1, -1);
 
 const rippleA = track(0.42)
   .to(0.95, span(0, 1.0), { curve: ease.inOut })

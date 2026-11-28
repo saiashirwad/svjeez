@@ -16,6 +16,7 @@ import {
   random,
   rect,
   reversed,
+  polar,
   rotated,
   scaled,
   scene,
@@ -26,7 +27,19 @@ import {
 import type { Vec } from "svjeez";
 import { emitSvg } from "svjeez/render";
 
+const close = (point: readonly [number, number], to: readonly [number, number]) => {
+  expect(point[0]).toBeCloseTo(to[0]);
+  expect(point[1]).toBeCloseTo(to[1]);
+};
+
 describe("geometry transforms and queries", () => {
+  test("polar places a point clockwise from +x around a center, as rotated turns", () => {
+    close(polar(10, 0), [10, 0]);
+    close(polar(10, 90), [0, 10]);
+    close(polar(2, 180, [5, 5]), [3, 5]);
+    expect(() => polar(Number.NaN, 0)).toThrow("polar()");
+  });
+
   test("rotated, scaled, mirrored and reversed transform outlines accurately", () => {
     const seg = line([0, 0], [10, 0]);
     const turned = rotated(seg, 90);

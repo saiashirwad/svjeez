@@ -1,7 +1,7 @@
 import { required } from "../../required.ts";
 import { icon } from "@svjeez/icons";
 import { brandReact } from "@svjeez/icons/tabler";
-import { group, shape, stack, text, circle, ease, enter, path, rect, span, track } from "svjeez";
+import { group, shape, stack, text, circle, ease, enter, line, rect, span, track } from "svjeez";
 import type { Paint, SceneElement, Vec } from "svjeez";
 import { morphingListing } from "./listing";
 import { note } from "./note";
@@ -64,7 +64,7 @@ const flashes = (times: ReadonlyArray<number>) =>
       flash(required(times[0])),
     );
 
-const tick = path().moveTo([-6, 0]).lineTo([-2, 4]).lineTo([6, -5]);
+const tick = line([-6, 0], [-2, 4], [6, -5]);
 
 /** The component, as it renders for each set of props. */
 const taskCard = (): SceneElement =>

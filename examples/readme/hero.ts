@@ -8,7 +8,6 @@ import {
   line,
   morph,
   numeral,
-  path,
   pattern,
   rect,
   ref,
@@ -36,14 +35,16 @@ const coil = (v: number) => {
   const turns = 5;
   const step = (bottom - top) / turns;
   const mid = 69;
-  let d = path().moveTo([mid, bottom]);
 
-  for (let i = 1; i < turns; i++) {
-    const x = mid + (i % 2 === 1 ? -13 : 13);
-    d = d.lineTo([x, bottom - i * step]);
-  }
+  return line(
+    [mid, bottom],
+    ...Array.from({ length: turns - 1 }, (_, k): Vec => {
+      const i = k + 1;
 
-  return d.lineTo([mid, top]);
+      return [mid + (i % 2 === 1 ? -13 : 13), bottom - i * step];
+    }),
+    [mid, top],
+  );
 };
 
 const TILES = [

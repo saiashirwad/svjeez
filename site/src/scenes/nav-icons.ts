@@ -1,4 +1,18 @@
-import { group, shape, circle, ease, moved, path, rect, scene, span, tokens, track } from "svjeez";
+import {
+  around,
+  group,
+  shape,
+  circle,
+  ease,
+  line,
+  moved,
+  path,
+  rect,
+  scene,
+  span,
+  tokens,
+  track,
+} from "svjeez";
 import type { Vec } from "svjeez";
 
 /**
@@ -57,9 +71,7 @@ export const github = scene({ size: [28, 28], duration: D, title: "GitHub", stil
   ]);
 });
 
-const rays = path.parse(
-  "M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6",
-);
+const rays = around(8, line([12, 2.5], [12, 4.7]), { about: [12, 12] });
 
 /** The sun spins its rays and puffs up. */
 export const sun = scene({ size: [24, 24], duration: D, title: "Light", still: false }, () => {

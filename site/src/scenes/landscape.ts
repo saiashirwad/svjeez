@@ -1,12 +1,15 @@
 import { required } from "../required.ts";
 import {
+  around,
   group,
   shape,
   circle,
   ease,
   enter,
   exit,
+  moved,
   path,
+  polar,
   polygon,
   rect,
   span,
@@ -68,12 +71,10 @@ export const sun = ({ at, motion, shine, out }: PieceProps & { shine: Span; out:
         motion: [enter(shine, { from: { scale: 0.6 }, curve: ease.pop }), exit(out)],
         rotate: track(0).to(30, span(shine.start, out.end - shine.start), { curve: ease.linear }),
       },
-      Array.from({ length: 10 }, (_, i) =>
-        group(
-          { rotate: i * 36, origin: "at" },
-          shape({ geometry: rect(14, 8, { radius: 4 }), at: [40, -4], fill: scenery.ray }),
-        ),
-      ),
+      shape({
+        geometry: around(10, moved(rect(14, 8, { radius: 4 }), [40, -4])),
+        fill: scenery.ray,
+      }),
     ),
     group({ origin: "at", motion }, [
       shape({ geometry: circle(30), fill: scenery.sun }),
@@ -186,10 +187,7 @@ export const burst = ({ bursts, angles, reach, fill = BLIP.yellow }: BurstProps)
   );
 
   const fly = (deg: number) => {
-    const to: Vec = [
-      reach * Math.cos((deg * Math.PI) / 180),
-      reach * Math.sin((deg * Math.PI) / 180),
-    ];
+    const to = polar(reach, deg);
 
     return bursts.reduce(
       ({ offset, opacity }, { when }) => ({

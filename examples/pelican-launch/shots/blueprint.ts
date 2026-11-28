@@ -6,6 +6,7 @@ import {
   group,
   line,
   noise,
+  polar,
   rect,
   ride,
   shape,
@@ -151,8 +152,7 @@ const deck = (): SceneElement =>
           }),
           ...Array.from({ length: 21 }, (_, i) => {
             const deg = -90 + (i - 10) * 3.2;
-            const a = (deg * Math.PI) / 180;
-            const at = (r: number): Vec => [r * Math.cos(a), r * Math.sin(a)];
+            const at = (r: number): Vec => polar(r, deg);
 
             return group({ key: i, motion: enter(span(1.1 + Math.abs(i - 10) * 0.06, 0.6)) }, [
               shape({

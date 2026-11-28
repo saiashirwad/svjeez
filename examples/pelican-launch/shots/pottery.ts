@@ -8,7 +8,10 @@ import {
   emboss,
   group,
   noise,
-  path,
+  line,
+  merge,
+  moved,
+  polar,
   polygon,
   radial,
   random,
@@ -63,14 +66,6 @@ const look: Look = {
   far: 1,
 };
 
-const rad = (deg: number): number => (deg * Math.PI) / 180;
-
-/** A point at `deg` from the top of the vase (clockwise, screen right) and radius `r`, in the vase's own frame. */
-const polar = (deg: number, r: number): Vec => [
-  Math.round(r * Math.sin(rad(deg)) * 10) / 10,
-  Math.round(-r * Math.cos(rad(deg)) * 10) / 10,
-];
-
 /** One meander unit, 10 by 10: up from the baseline, over, and spiralling in. x runs along the band, y inward. */
 const KEY_UNIT: ReadonlyArray<Vec> = [
   [0, 10],
@@ -90,33 +85,35 @@ const meander = (): Geometry => {
   const k = KEY / 10;
   const unitDeg = ((10 * k) / KEY_TOP) * (180 / Math.PI);
 
-  const at = (deg: number, x: number, y: number): Vec =>
-    polar(deg + ((x * k) / KEY_TOP) * (180 / Math.PI), KEY_TOP - y * k);
+  const at =
+    (deg: number) =>
+    ([x, y]: Vec): Vec =>
+      polar(KEY_TOP - y * k, deg - 90 + ((x * k) / KEY_TOP) * (180 / Math.PI));
 
-  let p = path();
+  const units: Array<Geometry> = [];
 
   for (let deg = -62; deg < 62; deg += unitDeg) {
-    const [first, ...rest] = KEY_UNIT;
-
-    p = p.moveTo(at(deg, required(first)[0], required(first)[1]));
-
-    for (const [x, y] of rest) {
-      p = p.lineTo(at(deg, x, y));
-    }
-
-    p = p
-      .moveTo(at(deg, 0, 10))
-      .lineTo(at(deg, 5, 10))
-      .lineTo(at(deg, 10, 10));
+    units.push(
+      line(...KEY_UNIT.map(at(deg))),
+      line(
+        ...(
+          [
+            [0, 10],
+            [5, 10],
+            [10, 10],
+          ] as const
+        ).map(at(deg)),
+      ),
+    );
   }
 
-  return p;
+  return merge(...units);
 };
 
 /** A hairline crack: a random walk inward from `deg` at radius `r`, wandering a little side to side. */
 const crack = (seed: number, deg: number, r: number, steps: number, reach: number): Array<Vec> => {
   const next = random(seed);
-  const points: Array<Vec> = [polar(deg, r)];
+  const points: Array<Vec> = [polar(r, deg - 90)];
   let d = deg;
   let rr = r;
   let drift = 0;
@@ -125,7 +122,7 @@ const crack = (seed: number, deg: number, r: number, steps: number, reach: numbe
     drift = drift * 0.6 + (next() - 0.5) * 1.6;
     d += drift * (60 / rr);
     rr -= reach * (0.6 + next() * 0.8);
-    points.push(polar(d, rr));
+    points.push(polar(rr, d - 90));
   }
 
   return points;
@@ -146,17 +143,16 @@ const CHIPS: ReadonlyArray<Geometry> = Array.from({ length: 9 }, (_, i) => {
   const r = R - 4 - next() * 26;
   const size = 2.5 + next() * 5;
 
-  return polygon(
-    ...Array.from({ length: 7 }, (_, j): Vec => {
-      const a = (j / 7) * Math.PI * 2;
-      const s = size * (0.55 + next() * 0.6);
-      const [x, y] = polar(deg, r);
+  return moved(
+    polygon(
+      ...Array.from({ length: 7 }, (_, j): Vec => {
+        const a = (j / 7) * Math.PI * 2;
+        const s = size * (0.55 + next() * 0.6);
 
-      return [
-        Math.round((x + s * Math.cos(a) * 1.6) * 10) / 10,
-        Math.round((y + s * Math.sin(a)) * 10) / 10,
-      ];
-    }),
+        return [s * Math.cos(a) * 1.6, s * Math.sin(a)];
+      }),
+    ),
+    polar(r, deg - 90),
   );
 });
 

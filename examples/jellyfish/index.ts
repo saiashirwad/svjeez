@@ -11,9 +11,11 @@ import {
   radial,
   rect,
   sampled,
+  random,
   scene,
   shape,
   span,
+  spline,
   track,
 } from "svjeez";
 import type { Geometry, SceneElement, Track, Vec } from "svjeez";
@@ -26,33 +28,7 @@ const SECONDS = 8;
 const CYCLE = 4;
 const TAU = Math.PI * 2;
 
-const rnd = (seed: number) => () => {
-  seed |= 0;
-  seed = (seed + 0x6d_2b_79_f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-
-  return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-};
-
 const q = (v: number): number => Math.round(v * 10) / 10;
-
-const smoothOpen = (pts: ReadonlyArray<Vec>): Geometry => {
-  let p = path().moveTo([q(required(pts[0])[0]), q(required(pts[0])[1])]);
-
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = required(pts[Math.max(0, i - 1)]);
-    const p1 = required(pts[i]);
-    const p2 = required(pts[i + 1]);
-    const p3 = required(pts[Math.min(pts.length - 1, i + 2)]);
-    const c1: Vec = [q(p1[0] + (p2[0] - p0[0]) / 6), q(p1[1] + (p2[1] - p0[1]) / 6)];
-    const c2: Vec = [q(p2[0] - (p3[0] - p1[0]) / 6), q(p2[1] - (p3[1] - p1[1]) / 6)];
-
-    p = p.curveTo(c1, c2, [q(p2[0]), q(p2[1])]);
-  }
-
-  return p;
-};
 
 const pulseOf = (u: number): number => {
   const a = u * TAU;
@@ -189,7 +165,7 @@ const tentacleGeometry = (
     return [x, y];
   });
 
-  return smoothOpen(pts);
+  return spline(pts);
 };
 
 interface JellyPalette {
@@ -304,7 +280,7 @@ const RX = 88;
 const RY = 66;
 
 const buildJelly = (cfg: JellyConfig): SceneElement => {
-  const jRnd = rnd(cfg.seed);
+  const jRnd = random(cfg.seed);
   const { palette, phaseShift, detailed } = cfg;
 
   const uAt = (t: number): number => (((t / CYCLE + phaseShift) % 1) + 1) % 1;
@@ -685,7 +661,7 @@ const GOD_RAYS: ReadonlyArray<{
   },
 ];
 
-const plankRnd = rnd(88_421);
+const plankRnd = random(88_421);
 
 interface Plankton {
   readonly x: number;

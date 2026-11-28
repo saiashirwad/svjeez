@@ -46,6 +46,12 @@ main {
   width: 100% !important;
 }
 
+.stage > span > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .handles {
   position: absolute;
   inset: 0;
@@ -272,10 +278,6 @@ kbd {
 
 .t-string {
   color: #c9f27a;
-}
-
-.t-tag {
-  color: #5cc8ff;
 }
 
 .t-keyword {

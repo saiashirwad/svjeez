@@ -1,6 +1,7 @@
 import {
   alpha,
   arc,
+  around,
   circle,
   ellipse,
   emboss,
@@ -10,6 +11,7 @@ import {
   moved,
   noise,
   pattern,
+  polar,
   polygon,
   radial,
   rect,
@@ -38,13 +40,6 @@ const rim = horizon(392, 1100);
 const [cx, cy] = rim.center;
 const R = rim.radius;
 
-/** A point on a circle of radius `r` around the doily centre, `deg` clockwise from +x (top is -90). */
-const polar = (r: number, deg: number): Vec => {
-  const a = (deg * Math.PI) / 180;
-
-  return [r * Math.cos(a), r * Math.sin(a)];
-};
-
 /** Degrees either side of the top that cover the frame, with some spare for the push-in. */
 const REACH = 37;
 
@@ -72,13 +67,7 @@ const hexNet = (s: number, width: number, color: Color, rotate = 0): Paint => {
   const w = Math.sqrt(3) * s;
 
   const hex = (c: Vec): Geometry =>
-    polygon(
-      ...Array.from({ length: 6 }, (_, i): Vec => {
-        const a = ((-90 + i * 60) * Math.PI) / 180;
-
-        return [c[0] + s * Math.cos(a), c[1] + s * Math.sin(a)];
-      }),
-    );
+    polygon(...Array.from({ length: 6 }, (_, i): Vec => polar(s, -90 + i * 60, c)));
 
   const cells = merge(
     hex([0, 0]),
@@ -130,10 +119,7 @@ const edgeInner = merge(
 const picots = merge(
   ...scallops.flatMap((deg) =>
     [-55, 0, 55].map((turn) => {
-      const [px, py] = polar(R, deg);
-      const [dx, dy] = polar(bite + 3.6, deg + turn);
-
-      return moved(circle(3.4), [px + dx, py + dy]);
+      return moved(circle(3.4), polar(bite + 3.6, deg + turn, polar(R, deg)));
     }),
   ),
 );
@@ -151,20 +137,9 @@ const wheels = Array.from(
 /** One needle-lace wheel: two rings, sixteen spokes, eight petals and a raised boss, all in its own frame. */
 const wheelRings = merge(circle(25), circle(22), circle(8.5));
 
-const wheelSpokes = merge(
-  ...Array.from({ length: 16 }, (_, i) => {
-    const [ax, ay] = polar(8.5, i * 22.5);
-    const [bx, by] = polar(22, i * 22.5);
+const wheelSpokes = around(16, line([8.5, 0], [22, 0]));
 
-    return line([ax, ay], [bx, by]);
-  }),
-);
-
-const wheelPetals = merge(
-  ...Array.from({ length: 8 }, (_, i) =>
-    moved(rotated(ellipse(6.2, 3), i * 45 + 22.5), polar(15.2, i * 45 + 22.5)),
-  ),
-);
+const wheelPetals = around(8, moved(ellipse(6.2, 3), [15.2, 0]), { offset: 22.5 });
 
 const placed = (geometry: Geometry): Geometry =>
   merge(...wheels.map((deg) => moved(rotated(geometry, deg + 90), polar(BAND, deg))));

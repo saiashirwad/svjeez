@@ -1,7 +1,20 @@
 import { required } from "../../required.ts";
 import { icon } from "@svjeez/icons";
 import { circleCheck, packageImport, rocket, testPipe } from "@svjeez/icons/tabler";
-import { arrow, group, shape, stack, text, ease, enter, rect, ref, span, track } from "svjeez";
+import {
+  arrow,
+  center,
+  group,
+  shape,
+  stack,
+  text,
+  ease,
+  enter,
+  rect,
+  ref,
+  span,
+  track,
+} from "svjeez";
 import type { SceneElement, Vec, Child } from "svjeez";
 
 import { builds } from "./builds";
@@ -208,29 +221,28 @@ export const diagramSlide = (): SceneElement =>
     duration: SHOTS.diagram.duration,
     result: ([boxes, first, second]) =>
       tile({ from: required(boxes) }, [
-        stack(
-          {
-            direction: "row",
-            gap: GAP,
-            at: [(RESULT_COLUMN[2] - 3 * BOX[0] - 2 * GAP) / 2, (RESULT_COLUMN[3] - BOX[1]) / 2],
-          },
-          NODES.map((node, i) =>
-            stack(
-              {
-                ref: handles[node],
-                width: BOX[0],
-                height: BOX[1],
-                align: "center",
-                justify: "center",
-                radius: 10,
-                fill: theme.background,
-                stroke: { paint: theme.faint, width: 1 },
-                motion: enter(span(required(boxes) + i * 0.12, 0.4), {
-                  from: { opacity: 0, scale: 0.7 },
-                  curve: ease.pop,
-                }),
-              },
-              text({ font: mono, size: 20, fill: theme.text }, node),
+        center(
+          { width: RESULT_COLUMN[2], height: RESULT_COLUMN[3] },
+          stack(
+            { direction: "row", gap: GAP },
+            NODES.map((node, i) =>
+              stack(
+                {
+                  ref: handles[node],
+                  width: BOX[0],
+                  height: BOX[1],
+                  align: "center",
+                  justify: "center",
+                  radius: 10,
+                  fill: theme.background,
+                  stroke: { paint: theme.faint, width: 1 },
+                  motion: enter(span(required(boxes) + i * 0.12, 0.4), {
+                    from: { opacity: 0, scale: 0.7 },
+                    curve: ease.pop,
+                  }),
+                },
+                text({ font: mono, size: 20, fill: theme.text }, node),
+              ),
             ),
           ),
         ),

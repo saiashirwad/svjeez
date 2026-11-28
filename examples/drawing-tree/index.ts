@@ -6,6 +6,7 @@ import {
   ease,
   group,
   line,
+  polar,
   polygon,
   random,
   scatter,
@@ -28,11 +29,6 @@ const BLADE = polygon([0, -1.8], [22, 0], [0, 1.8]);
 
 const PETAL = polygon([0, 0], [5, -3.5], [10, 0], [5, 3.5]);
 
-const rad = (deg: number): number => (deg * Math.PI) / 180;
-
-/** A unit vector `deg` degrees clockwise from straight up. */
-const up = (deg: number): Vec => [Math.sin(rad(deg)), -Math.cos(rad(deg))];
-
 const next = random("tree");
 
 interface Bough {
@@ -46,18 +42,12 @@ interface Bough {
 /** One branch from the origin of its own frame, with children rooted on points along its spline. */
 const grow = (start: Vec, heading: number, length: number, width: number, level: number): Bough => {
   const bow = (next() - 0.5) * 22;
-  const dir = up(heading);
-  const side = up(heading + 90);
-  const end: Vec = [dir[0] * length, dir[1] * length];
+  const end = polar(length, heading - 90);
 
   // Two-point brushes are exact and tiny; only the thick limbs get a curve (a bent brush stores ~40 cubics).
   const points: Array<Vec> =
     level < 2
-      ? [
-          [0, 0],
-          [dir[0] * length * 0.5 + side[0] * bow, dir[1] * length * 0.5 + side[1] * bow],
-          end,
-        ]
+      ? [[0, 0], polar(bow, heading, polar(length * 0.5, heading - 90)), end]
       : [[0, 0], end];
 
   const tip = width * 0.5;

@@ -24,7 +24,7 @@ import mermaidSequence from "@examples/mermaid-types/sequence.ts";
 import mermaidXychart from "@examples/mermaid-types/xychart.ts";
 import DayNight from "../components/DayNight.astro";
 import Hero from "../components/Hero.astro";
-import LiveScene from "../components/LiveScene.astro";
+import Window from "../components/Window.astro";
 import Base from "../layouts/Base.astro";
 import { hero, heroFile } from "../hero";
 import { live } from "../live";
@@ -32,25 +32,24 @@ import { facts } from '../proof';
 import type { FileFacts } from '../proof';
 import { REPO } from "../links";
 import { shikiTheme } from "../styles/code";
-import { windowed } from "../window";
 
-const tile = (scene: Parameters<typeof windowed>[0], title: string) => live(windowed(scene, { size: [504, 340], title }));
+const TILE = [504, 340] as const;
 
 const s = {
-  reel: live(windowed(film, { size: [1280], title: "film.svg" })),
-  board: live(windowed(board, { size: [800], title: "board.film.ts" })),
-  pipeline: live(windowed(mermaidFlowchart, { size: [1032, 300], title: "flowchart.mmd" })),
-  pipelineTall: live(windowed(flowchartTall, { size: [358], title: "flowchart.mmd" })),
-  handshake: live(windowed(sequence, { size: [1032, 360], title: "sequence.ts" })),
-  handshakeTall: live(windowed(mermaidSequence, { size: [358], title: "sequence.mmd" })),
-  explainer: tile(code, "code.ts"),
-  recording: tile(state, "state.ts"),
-  metrics: live(windowed(charts, { size: [960], title: "charts.ts" })),
-  dayNight: live(windowed(layout, { size: [704, 396], title: "layout.ts" })),
-  agents: live(windowed(lanes, { size: [1032, 560], title: "lanes.ts" })),
-  agentsTall: live(windowed(lanes, { size: [358], title: "lanes.ts" })),
-  whereReadme: live(windowed(readmeBasic, { size: [328, 264], title: "README.md", bar: 36 })),
-  whereDocs: live(windowed(readmeLoops, { size: [328, 264], title: "Docs", bar: 36 })),
+  reel: live(film),
+  board: live(board),
+  pipeline: live(mermaidFlowchart),
+  pipelineTall: live(flowchartTall),
+  handshake: live(sequence),
+  handshakeTall: live(mermaidSequence),
+  explainer: live(code),
+  recording: live(state),
+  metrics: live(charts),
+  dayNight: live(layout),
+  agents: live(lanes),
+  agentsTall: live(lanes),
+  whereReadme: live(readmeBasic),
+  whereDocs: live(readmeLoops),
 };
 
 const pkg = (name: string) => `${REPO}/tree/main/packages/${name}`;
@@ -59,7 +58,8 @@ const tiles = {
   math: [
     {
       name: "math",
-      scene: tile(math, "math.ts"),
+      scene: live(math),
+      title: "math.ts",
       cost: 20,
       label: "Equations",
       from: "@svjeez/math",
@@ -67,7 +67,8 @@ const tiles = {
     },
     {
       name: "epicycles",
-      scene: tile(epicycles, "epicycles.ts"),
+      scene: live(epicycles),
+      title: "epicycles.ts",
       cost: 20,
       label: "Series",
       from: "@svjeez/math",
@@ -77,7 +78,8 @@ const tiles = {
   data: [
     {
       name: "xychart",
-      scene: tile(mermaidXychart, "xychart.mmd"),
+      scene: live(mermaidXychart),
+      title: "xychart.mmd",
       cost: 10,
       label: "Charts",
       from: "@svjeez/mermaid",
@@ -85,7 +87,8 @@ const tiles = {
     },
     {
       name: "pie",
-      scene: tile(mermaidPie, "pie.mmd"),
+      scene: live(mermaidPie),
+      title: "pie.mmd",
       cost: 10,
       label: "Pie charts",
       from: "@svjeez/mermaid",
@@ -93,7 +96,8 @@ const tiles = {
     },
     {
       name: "radar",
-      scene: tile(mermaidRadar, "radar.mmd"),
+      scene: live(mermaidRadar),
+      title: "radar.mmd",
       cost: 10,
       label: "Radar charts",
       from: "@svjeez/mermaid",
@@ -105,7 +109,8 @@ const tiles = {
 const more = [
   {
     name: "icons",
-    scene: tile(icons, "icons.ts"),
+    scene: live(icons),
+      title: "icons.ts",
     cost: 24,
     label: "8,000 icons",
     from: "@svjeez/icons",
@@ -113,7 +118,8 @@ const more = [
   },
   {
     name: "paint",
-    scene: tile(paint, "paint.ts"),
+    scene: live(paint),
+      title: "paint.ts",
     cost: 17,
     label: "Paint",
     from: "svjeez",
@@ -121,7 +127,8 @@ const more = [
   },
   {
     name: "type",
-    scene: tile(type, "type.ts"),
+    scene: live(type),
+      title: "type.ts",
     cost: 20,
     label: "Google Fonts",
     from: "@svjeez/fonts",
@@ -156,7 +163,7 @@ npx svjeez dev scene.ts
 npx svjeez check scene.ts
 npx svjeez svg scene.ts --out scene.svg`;
 
-const geo = live(windowed(globe, { size: [960], title: "globe.ts" }));
+const geo = live(globe);
 
 const files = new Map<string, FileFacts>(
   [...Object.values(s), ...tiles.math.map((tile) => tile.scene), ...tiles.data.map((tile) => tile.scene), geo, ...more.map((tile) => tile.scene)].map(
@@ -185,13 +192,13 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
     <section class="wrap sec g" id="reel">
       <h2 class="c1-12 xl"><a class="anchor" href="#reel">a minute, one svg</a></h2>
       <p class="sub c1-8">One compiled .svg in an <code>&lt;img&gt;</code> tag. <a href="/video">Watch on /video →</a></p>
-      <figure class="c1-12"><div class="win"><LiveScene scene={s.reel} cost={60} name="film" alt={s.reel.desc} /></div></figure>
+      <figure class="c1-12"><Window scene={s.reel} size={[1280]} title="film.svg" cost={60} name="film" /></figure>
     </section>
 
     <section class="wrap sec g" id="film">
       <h2 class="c1-12 xl"><a class="anchor" href="#film">Film your real app</a></h2>
       <p class="sub c1-8">Script the clicks. <a href={pkg("dom")}>@svjeez/dom</a> turns them into one SVG.</p>
-      <figure class="c1-8"><div class="win"><LiveScene scene={s.board} cost={40} name="board" alt={s.board.desc} /></div></figure>
+      <figure class="c1-8"><Window scene={s.board} size={[800]} title="board.film.ts" cost={40} name="board" /></figure>
       <Code class="code side c9-12" code={demo} lang="ts" theme={shikiTheme} />
     </section>
 
@@ -200,24 +207,20 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
         <h2 class="c1-12 xl"><a class="anchor" href="#explain">Code, diagrams and math that move</a></h2>
         <p class="sub c1-8"><a href={pkg("code")}>Code</a> types itself. <a href={pkg("mermaid")}>Mermaid</a> and <a href={pkg("diagrams")}>diagrams</a> draw in order. <a href={pkg("math")}>Equations</a> rearrange.</p>
         <div class="big c1-12">
-          <div class="win">
-            <LiveScene class="wide" scene={s.pipeline} cost={44} name="flowchart" alt={s.pipeline.desc} />
-            <LiveScene class="tall" scene={s.pipelineTall} cost={30} name="flowchart" alt={s.pipelineTall.desc} />
-          </div>
+          <Window scene={s.pipeline} size={[1032, 300]} title="flowchart.mmd" class="wide" cost={44} name="flowchart" />
+          <Window scene={s.pipelineTall} size={[358]} title="flowchart.mmd" class="tall" cost={30} name="flowchart" />
         </div>
         <div class="big c1-12">
-          <div class="win">
-            <LiveScene class="wide" scene={s.handshake} cost={30} name="sequence" alt={s.handshake.desc} />
-            <LiveScene class="tall" scene={s.handshakeTall} cost={30} name="sequence" alt={s.handshakeTall.desc} />
-          </div>
+          <Window scene={s.handshake} size={[1032, 360]} title="sequence.ts" class="wide" cost={30} name="sequence" />
+          <Window scene={s.handshakeTall} size={[358]} title="sequence.mmd" class="tall" cost={30} name="sequence" />
         </div>
-        <figure class="c1-6"><div class="win"><LiveScene scene={s.explainer} cost={12} name="code" alt={s.explainer.desc} /></div></figure>
-        <figure class="c7-12"><div class="win"><LiveScene scene={s.recording} cost={28} name="state" alt={s.recording.desc} /></div></figure>
+        <figure class="c1-6"><Window scene={s.explainer} size={TILE} title="code.ts" cost={12} name="code" /></figure>
+        <figure class="c7-12"><Window scene={s.recording} size={TILE} title="state.ts" cost={28} name="state" /></figure>
         <div class="wall c1-12">
           {
             tiles.math.map((tile) => (
               <figure class="tile">
-                <div class="win"><LiveScene scene={tile.scene} cost={tile.cost} name={tile.name} alt={tile.scene.desc} /></div>
+                <Window scene={tile.scene} size={TILE} title={tile.title} cost={tile.cost} name={tile.name} />
                 <figcaption>
                   <b>{tile.label}</b> <a href={tile.href}>{tile.from}</a>
                 </figcaption>
@@ -233,13 +236,13 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
       <p class="sub c1-8"><code>svjeez svg scene.ts --params data.json</code></p>
       <div class="wall c1-12">
         <figure class="tile strip">
-          <div class="win"><LiveScene scene={s.metrics} cost={25} name="charts" alt={s.metrics.desc} /></div>
+          <Window scene={s.metrics} size={[960]} title="charts.ts" cost={25} name="charts" />
           <figcaption>
             <b>Charts</b> <a href={pkg("charts")}>@svjeez/charts</a>
           </figcaption>
         </figure>
         <figure class="tile strip">
-          <div class="win"><LiveScene scene={geo} cost={20} name="globe" alt={geo.desc} /></div>
+          <Window scene={geo} size={[960]} title="globe.ts" cost={20} name="globe" />
           <figcaption>
             <b>Maps</b> <a href={pkg("geo")}>@svjeez/geo</a>
           </figcaption>
@@ -249,7 +252,7 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
         {
           tiles.data.map((tile) => (
             <figure class="tile">
-              <div class="win"><LiveScene scene={tile.scene} cost={tile.cost} name={tile.name} alt={tile.scene.desc} /></div>
+              <Window scene={tile.scene} size={TILE} title={tile.title} cost={tile.cost} name={tile.name} />
               <figcaption>
                 <b>{tile.label}</b> <a href={tile.href}>{tile.from}</a>
               </figcaption>
@@ -262,7 +265,7 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
     <section class="wrap sec g" id="light-dark">
       <h2 class="c1-12"><a class="anchor" href="#light-dark">Light and dark in one file</a></h2>
       <div class="stagewrap c1-8">
-        <DayNight scene={s.dayNight} alt={s.dayNight.desc} />
+        <DayNight scene={s.dayNight} size={[704, 396]} title="layout.ts" alt={s.dayNight.desc} />
       </div>
       <Code class="code side c9-12" code={adaptive} lang="ts" theme={shikiTheme} />
     </section>
@@ -270,8 +273,8 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
     <section class="wrap sec g" id="where">
       <h2 class="c1-12"><a class="anchor" href="#where">Plays anywhere an image does</a></h2>
       <p class="sub c1-8">Need a video? <code>svjeez video</code>.</p>
-      <figure class="c1-6"><div class="win"><LiveScene scene={s.whereReadme} cost={8} name="readme" bar={36} alt={s.whereReadme.desc} /></div><h3>READMEs</h3></figure>
-      <figure class="c7-12"><div class="win"><LiveScene scene={s.whereDocs} cost={4} name="docs" bar={36} alt={s.whereDocs.desc} /></div><h3>Docs and blogs</h3></figure>
+      <figure class="c1-6"><Window scene={s.whereReadme} size={[328, 264]} title="README.md" cost={8} name="readme" bar={36} /><h3>READMEs</h3></figure>
+      <figure class="c7-12"><Window scene={s.whereDocs} size={[328, 264]} title="Docs" cost={4} name="docs" bar={36} /><h3>Docs and blogs</h3></figure>
     </section>
 
     <div class="tint">
@@ -279,10 +282,8 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
         <h2 class="c1-12"><a class="anchor" href="#agents">Your agent can write it</a></h2>
         <p class="sub c1-8"><code>npx svjeez skill --install</code></p>
         <div class="big c1-12">
-          <div class="win desk">
-            <LiveScene class="wide" scene={s.agents} cost={52} name="agents" alt={s.agents.desc} />
-            <LiveScene class="tall" scene={s.agentsTall} cost={40} name="agents" alt={s.agentsTall.desc} />
-          </div>
+          <Window scene={s.agents} size={[1032, 560]} title="lanes.ts" class="wide" cost={52} name="agents" />
+          <Window scene={s.agentsTall} size={[358]} title="lanes.ts" class="tall" cost={40} name="agents" />
         </div>
       </section>
     </div>
@@ -293,7 +294,7 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
         {
           more.map((tile) => (
             <figure class="tile">
-              <div class="win"><LiveScene scene={tile.scene} cost={tile.cost} name={tile.name} alt={tile.scene.desc} /></div>
+              <Window scene={tile.scene} size={TILE} title={tile.title} cost={tile.cost} name={tile.name} />
               <figcaption>
                 <b>{tile.label}</b> <a href={tile.href}>{tile.from}</a>
               </figcaption>

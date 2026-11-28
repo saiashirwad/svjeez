@@ -40,7 +40,7 @@ Follow these steps in order. A scene is **done** only when `svjeez check` report
   | `scatter` of 50 copies | `circle` shape 4.6 KB, `polygon` shape 1.4 KB |
   | `rig`, 2 bones, animated | 2.5 KB: one rotate track per joint (vs 15 KB for `sampled` `brush`) |
 
-- **Geometry and determinism:** Geometry builders take plain numbers; animate geometry with `track(geomA).to(geomB, span)`. Use `random(seed)` for repeatable randomness.
+- **Geometry and determinism:** `polar(radius, deg, about?)` gives a point at an angle (degrees clockwise from +x, as `rotate` turns). Geometry builders take plain numbers; animate geometry with `track(geomA).to(geomB, span)`. Use `random(seed)` for repeatable randomness.
 
 ## Timing
 

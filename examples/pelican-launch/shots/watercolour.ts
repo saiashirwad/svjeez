@@ -9,13 +9,16 @@ import {
   emboss,
   group,
   line,
+  moved,
   noise,
   pattern,
+  polar,
   radial,
   random,
   rect,
   shape,
   span,
+  subtract,
   track,
 } from "svjeez";
 import type { Color, Paint, PaintLayer, SceneElement, Vec } from "svjeez";
@@ -122,9 +125,7 @@ const dabs = (() => {
   for (let i = 0; i < 90; i += 1) {
     const deg = -36 + rnd() * 72;
     const depth = 6 + rnd() * rnd() * 230;
-    const a = (deg * Math.PI) / 180;
-    const r = R - depth;
-    const p: Vec = [Math.round(r * Math.sin(a)), Math.round(-r * Math.cos(a))];
+    const p = polar(R - depth, deg - 90);
 
     out.push(
       shape({
@@ -285,12 +286,14 @@ const rider = (): SceneElement => {
 
 /** The sheet's untouched margin, with a ragged inner edge where the washes stop. */
 const margin = (): SceneElement => {
-  const m = 120;
+  const bleed = 40;
 
   return shape({
-    geometry: rect(PW + 2 * m, PH + 2 * m),
-    offset: [PAD.l - m, PAD.t - m],
-    stroke: { paint: paper, width: 2 * m, join: "sharp" },
+    geometry: subtract(
+      moved(rect(W + 2 * bleed, H + 2 * bleed), [-bleed, -bleed]),
+      moved(rect(PW, PH), [PAD.l, PAD.t]),
+    ),
+    fill: paper,
     effects: wobble(5, 17),
   });
 };

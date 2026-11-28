@@ -9,6 +9,7 @@ import {
   merge,
   noise,
   path,
+  polar,
   polygon,
   radial,
   random,
@@ -20,7 +21,7 @@ import {
   track,
   wiggle,
 } from "svjeez";
-import type { Color, Geometry, SceneElement, Vec } from "svjeez";
+import type { Color, Geometry, SceneElement } from "svjeez";
 import { H, W, caption, chapter, horizon } from "../kit";
 import { pelican } from "../rig";
 import type { Look } from "../rig";
@@ -73,16 +74,9 @@ const rim: Look = {
   metal: rimColor,
 };
 
-/** A point on a circle about the sun's centre, at `deg` (−90 is straight up) and radius `r`. */
-const polar = (deg: number, r: number): Vec => {
-  const a = (deg * Math.PI) / 180;
-
-  return [Math.round(r * Math.cos(a) * 10) / 10, Math.round(r * Math.sin(a) * 10) / 10];
-};
-
 /** The visible cap of the disc, closed by a chord well below the frame, so textures fill a small box. */
 const cap = (half: number): Geometry =>
-  polygon(...Array.from({ length: 97 }, (_, i) => polar(-90 - half + (i / 96) * half * 2, R)));
+  polygon(...Array.from({ length: 97 }, (_, i) => polar(R, -90 - half + (i / 96) * half * 2)));
 
 // ── sky ───────────────────────────────────────────────────────────────────
 
@@ -275,9 +269,9 @@ const fringe = (
       const base = R - 3;
 
       return path()
-        .moveTo(polar(deg - w, base))
-        .quadTo(polar(deg - w * 0.3 + lean * 0.3, base + h * 0.6), polar(deg + lean, base + h))
-        .quadTo(polar(deg + w * 0.3 + lean * 0.3, base + h * 0.6), polar(deg + w, base))
+        .moveTo(polar(base, deg - w))
+        .quadTo(polar(base + h * 0.6, deg - w * 0.3 + lean * 0.3), polar(base + h, deg + lean))
+        .quadTo(polar(base + h * 0.6, deg + w * 0.3 + lean * 0.3), polar(base, deg + w))
         .close();
     }),
   );
@@ -321,13 +315,13 @@ const strand = ({ from, to, height }: Loop, next: () => number): Geometry => {
   const h = height * (0.45 + next() * 0.65);
 
   return spline([
-    polar(a, R - 2),
-    polar(a + d * 0.08 + jitter(0.3), R + h * 0.55),
-    polar(a + d * 0.3 + jitter(0.4), R + h * 0.95),
-    polar((a + b) / 2 + jitter(d * 0.25), R + h),
-    polar(b - d * 0.3 + jitter(0.4), R + h * 0.9),
-    polar(b - d * 0.08 + jitter(0.3), R + h * 0.5),
-    polar(b, R - 2),
+    polar(R - 2, a),
+    polar(R + h * 0.55, a + d * 0.08 + jitter(0.3)),
+    polar(R + h * 0.95, a + d * 0.3 + jitter(0.4)),
+    polar(R + h, (a + b) / 2 + jitter(d * 0.25)),
+    polar(R + h * 0.9, b - d * 0.3 + jitter(0.4)),
+    polar(R + h * 0.5, b - d * 0.08 + jitter(0.3)),
+    polar(R - 2, b),
   ]);
 };
 

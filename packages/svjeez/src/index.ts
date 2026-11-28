@@ -95,6 +95,7 @@ export {
   mirrored,
   moved,
   pointAt,
+  polar,
   reversed,
   rotated,
   scaled,

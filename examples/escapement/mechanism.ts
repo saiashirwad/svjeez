@@ -1,9 +1,9 @@
+import { polar } from "svjeez";
+
 import { required } from "../required.ts";
 export type P = readonly [number, number];
 
 const RAD = Math.PI / 180;
-
-export const polar = (r: number, a: number): P => [r * Math.sin(a * RAD), -r * Math.cos(a * RAD)];
 
 export const turn = ([x, y]: P, deg: number, [cx, cy]: P = [0, 0]): P => {
   const c = Math.cos(deg * RAD);
@@ -30,23 +30,23 @@ export const BANK = 5.5;
 export const SWING = 250;
 
 export const tooth: readonly [P, P, P, P, P, P, P] = [
-  polar(TOE, 1.6),
-  polar(R, -3.2),
-  polar(56.5, -6.4),
-  polar(48, -8.4),
-  polar(42, -14),
-  polar(42, -5.5),
-  polar(48, -3.4),
+  polar(TOE, -88.4),
+  polar(R, -93.2),
+  polar(56.5, -96.4),
+  polar(48, -98.4),
+  polar(42, -104),
+  polar(42, -95.5),
+  polar(48, -93.4),
 ];
 
 const stone = (lock: P, letOff: P, lean: number): readonly [P, P, P, P] => {
-  const [vx, vy] = polar(17, lean);
+  const [vx, vy] = polar(17, lean - 90);
 
   return [lock, letOff, [letOff[0] + vx, letOff[1] + vy], [lock[0] + vx, lock[1] + vy]];
 };
 
-export const entry = stone(polar(59.6, -32.85), polar(57.3, -27.15), -17);
-export const exit = stone(polar(59.6, 27.15), polar(57.3, 32.85), 43);
+export const entry = stone(polar(59.6, -122.85), polar(57.3, -117.15), -17);
+export const exit = stone(polar(59.6, -62.85), polar(57.3, -57.15), 43);
 
 const crosses = (a: P, b: P, c: P, d: P) => {
   const side = (p: P, q: P, r: P) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);

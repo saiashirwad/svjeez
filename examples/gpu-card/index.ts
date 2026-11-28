@@ -5,6 +5,7 @@ import {
   clock,
   ease,
   group,
+  along,
   line,
   linear,
   mix,
@@ -136,14 +137,12 @@ const pill = ({
   );
 
 const TICKS = 26;
-const STEP = WIDTH / (TICKS - 1);
 
 /** A scale under the field: a tick every 20 Hz, a long one with its number every 100. */
 const scale = (): SceneElement =>
   group(
-    Array.from({ length: TICKS }, (_, index) => {
+    along(line([0, 0], [WIDTH, 0]), TICKS).map(([x], index) => {
       const major = index % 5 === 0;
-      const x = index * STEP;
 
       return group([
         shape({

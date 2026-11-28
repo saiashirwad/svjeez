@@ -1,4 +1,4 @@
-import { group, shape, text, rect, span } from "svjeez";
+import { group, merge, moved, shape, text, rect, span } from "svjeez";
 import type { SceneElement } from "svjeez";
 import { BLIP } from "../blip";
 import { session } from "./session";
@@ -51,18 +51,17 @@ const INK = new Map([
 
 const sprite = (): SceneElement =>
   group(
-    SPRITE.flatMap((row, y) =>
-      Array.from(row).flatMap((pixel, x) =>
-        pixel === " "
-          ? []
-          : [
-              shape({
-                geometry: rect(PIXEL, PIXEL),
-                at: [x * PIXEL, y * PIXEL],
-                fill: INK.get(pixel) ?? BLIP.yellow,
-              }),
-            ],
-      ),
+    [...INK].map(([letter, fill]) =>
+      shape({
+        geometry: merge(
+          ...SPRITE.flatMap((row, y) =>
+            Array.from(row).flatMap((pixel, x) =>
+              pixel === letter ? [moved(rect(PIXEL, PIXEL), [x * PIXEL, y * PIXEL])] : [],
+            ),
+          ),
+        ),
+        fill,
+      }),
     ),
   );
 

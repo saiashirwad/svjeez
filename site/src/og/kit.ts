@@ -6,7 +6,7 @@ import {
   circle,
   ease,
   line,
-  path,
+  polygon,
   radial,
   rect,
   shadow,
@@ -116,8 +116,11 @@ export const cardWindow = (
       stroke: { paint: theme.raised, width: 1.5 },
       effects: [shadow({ color: "#000000", offset: [0, 10], blur: 24, opacity: 0.1 })],
     }),
-    [theme.red, theme.yellow, theme.green].map((color, i) =>
-      shape({ key: `l${i}`, geometry: circle(4), offset: [16 + i * 13, BAR / 2], fill: color }),
+    stack(
+      { direction: "row", gap: 5, at: [12, BAR / 2], anchor: "left" },
+      [theme.red, theme.yellow, theme.green].map((color, i) =>
+        shape({ key: `l${i}`, geometry: circle(4), fill: color }),
+      ),
     ),
     title !== undefined &&
       title !== "" &&
@@ -136,19 +139,25 @@ interface ChipProps {
 }
 
 /** A pill with a colored dot and a mono label. */
-export const chip = ({ label, color, size: [w, h], at = [0, 0] }: ChipProps): SceneElement =>
-  group({ at }, [
-    shape({
-      geometry: rect(w, h, { radius: h / 2 }),
+export const chip = ({ label, color, size: [w, h], at }: ChipProps): SceneElement =>
+  stack(
+    {
+      direction: "row",
+      gap: 9,
+      align: "center",
+      ...(at && { at }),
+      width: w,
+      height: h,
+      padding: [h / 2 - 5 - 1.5, 0],
+      radius: h / 2,
       fill: theme.surface,
       stroke: { paint: theme.raised, width: 1.5 },
-    }),
-    shape({ geometry: circle(5), offset: [h / 2, h / 2], fill: color }),
-    text(
-      { font: mono, size: 18, at: [h / 2 + 14, h / 2], anchor: "left", fill: theme.text },
-      label,
-    ),
-  ]);
+    },
+    [
+      shape({ geometry: circle(5), fill: color }),
+      text({ font: mono, size: 18, fill: theme.text }, label),
+    ],
+  );
 
 /** A soft radial pool of color. */
 export const glow = ({
@@ -237,7 +246,16 @@ export const sparkle = ({
   color?: Paint;
 }) =>
   shape({
-    geometry: path.parse("M0 -1L0.25 -0.25L1 0L0.25 0.25L0 1L-0.25 0.25L-1 0L-0.25 -0.25Z"),
+    geometry: polygon(
+      [0, -1],
+      [0.25, -0.25],
+      [1, 0],
+      [0.25, 0.25],
+      [0, 1],
+      [-0.25, 0.25],
+      [-1, 0],
+      [-0.25, -0.25],
+    ),
     at,
     anchor: "center",
     scale: size,

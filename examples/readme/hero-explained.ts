@@ -73,10 +73,7 @@ const plotPoint = (t: number): Vec => [
   ZERO_Y - valueAt(t) * UNIT,
 ];
 
-const curve = Array.from({ length: 121 }, (_, i) => plotPoint((i / 120) * DURATION)).reduce(
-  (d, point, i) => (i === 0 ? d.moveTo(point) : d.lineTo(point)),
-  path(),
-);
+const curve = line(...Array.from({ length: 121 }, (_, i) => plotPoint((i / 120) * DURATION)));
 
 const clockX = track(0).to(AXIS_W, span(0, DURATION), { curve: ease.linear });
 

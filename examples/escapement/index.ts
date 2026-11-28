@@ -1,4 +1,5 @@
 import {
+  around,
   circle,
   ease,
   enter,
@@ -6,6 +7,8 @@ import {
   group,
   line,
   path,
+  polar,
+  polygon,
   sampled,
   scene,
   shape,
@@ -30,7 +33,6 @@ import {
   entry,
   exit as exitStone,
   forkAt,
-  polar,
   tooth,
   turn,
   wheelAt,
@@ -138,7 +140,7 @@ const teethOf = ({ teeth, r, a }: Gear, places = 1): string => {
   const m = (2 * r) / teeth;
   const pitch = 360 / teeth;
   const root = r - 1.3 * m;
-  const at = (radius: number, deg: number): string => pt(polar(radius, deg), places);
+  const at = (radius: number, deg: number): string => pt(polar(radius, deg - 90), places);
   let d = "";
 
   for (let i = 0; i < teeth; i++) {
@@ -168,7 +170,7 @@ const windows = (
   places = 1,
 ): Array<string> => {
   const half = (radius: number): number => (Math.asin(width / 2 / radius) * 180) / Math.PI;
-  const at = (radius: number, deg: number): string => pt(polar(radius, deg), places);
+  const at = (radius: number, deg: number): string => pt(polar(radius, deg - 90), places);
 
   return Array.from({ length: spokes }, (_, i) => {
     const from = a + (i * 360) / spokes;
@@ -204,7 +206,7 @@ const pierced = (outline: string, holes: ReadonlyArray<string>) =>
 const spiral = (from: number, to: number, a0: number, a1: number, places = 1): string => {
   const count = Math.max(1, Math.ceil(Math.abs(a1 - a0) / 30));
   const radius = (u: number): number => from + (to - from) * u;
-  let d = "M" + pt(polar(from, a0), places);
+  let d = "M" + pt(polar(from, a0 - 90), places);
 
   for (let i = 1; i <= count; i++) {
     const r = n(radius((i - 0.5) / count), places);
@@ -216,7 +218,7 @@ const spiral = (from: number, to: number, a0: number, a1: number, places = 1): s
       " 0 0 " +
       (a1 > a0 ? 1 : 0) +
       " " +
-      pt(polar(radius(i / count), a0 + ((a1 - a0) * i) / count), places);
+      pt(polar(radius(i / count), a0 + ((a1 - a0) * i) / count - 90), places);
   }
 
   return d;
@@ -325,50 +327,35 @@ const hairspring = Array.from({ length: SLICES + 1 }, (_, j) => {
 
 const balanceWheel = subtract(circle(88), ...windows(9, 77, 3, 7, 30, 2).map(path.parse));
 
-const forkPoint = (x: number, y: number): string => pt([x, y], 2);
-
 const forkLocal = (p: P): P => [p[0] - FORK[0], p[1] - FORK[1]];
 
 const stoneMidpoint = (s: typeof entry): P =>
   forkLocal([(s[2][0] + s[3][0]) / 2, (s[2][1] + s[3][1]) / 2]);
 
-const stoneOutline = (s: ReadonlyArray<P>) =>
-  path.parse("M" + s.map((p) => pt(forkLocal(p), 2)).join("L") + "Z");
+const stoneOutline = (s: ReadonlyArray<P>) => polygon(...s.map(forkLocal));
 
 const fork = (() => {
   const top = -(REACH - PIN);
 
-  const lever = path.parse(
-    "M" +
-      [
-        forkPoint(-4.6, 0),
-        forkPoint(-2.6, top + 16),
-        forkPoint(-7.4, top + 5),
-        forkPoint(-7.4, top - 4.5),
-        forkPoint(-2.5, top - 4.5),
-        forkPoint(-2.5, top + 3.2),
-        forkPoint(2.5, top + 3.2),
-        forkPoint(2.5, top - 4.5),
-        forkPoint(7.4, top - 4.5),
-        forkPoint(7.4, top + 5),
-        forkPoint(2.6, top + 16),
-        forkPoint(4.6, 0),
-      ].join("L") +
-      "Z",
+  const lever = polygon(
+    [-4.6, 0],
+    [-2.6, top + 16],
+    [-7.4, top + 5],
+    [-7.4, top - 4.5],
+    [-2.5, top - 4.5],
+    [-2.5, top + 3.2],
+    [2.5, top + 3.2],
+    [2.5, top - 4.5],
+    [7.4, top - 4.5],
+    [7.4, top + 5],
+    [2.6, top + 16],
+    [4.6, 0],
   );
 
-  const anchor = path.parse(
-    "M" +
-      forkPoint(...stoneMidpoint(entry)) +
-      "Q" +
-      forkPoint(-14, -3) +
-      " " +
-      forkPoint(0, 0) +
-      "Q" +
-      forkPoint(14, -3) +
-      " " +
-      forkPoint(...stoneMidpoint(exitStone)),
-  );
+  const anchor = path()
+    .moveTo(stoneMidpoint(entry))
+    .quadTo([-14, -3], [0, 0])
+    .quadTo([14, -3], stoneMidpoint(exitStone));
 
   return { lever, anchor, entry: stoneOutline(entry), exit: stoneOutline(exitStone) };
 })();
@@ -475,7 +462,7 @@ const label = ({ name, note, at: [x, y], to, stop, after = 0, end }: Note): Scen
   ]);
 };
 
-const at = (c: Vec, r: number, deg: number): Vec => add(c, polar(r, deg));
+const at = (c: Vec, r: number, deg: number): Vec => add(c, polar(r, deg - 90));
 
 const notes: ReadonlyArray<Note> = [
   {
@@ -607,14 +594,10 @@ export default scene(
             fill: "#17191E",
             stroke: { paint: BRASS_EDGE, width: 1 },
           }),
-          Array.from({ length: 9 }, (_, i) =>
-            shape({
-              geometry: arm,
-              stroke: { paint: "#8C96A8", width: 4.2, cap: "round" },
-              rotate: i * 40,
-              origin: "at",
-            }),
-          ),
+          shape({
+            geometry: around(9, arm),
+            stroke: { paint: "#8C96A8", width: 4.2, cap: "round" },
+          }),
           shape({ geometry: circle(24), fill: STEEL, stroke: { paint: STEEL_EDGE, width: 0.8 } }),
           shape({ geometry: circle(8), fill: STEEL_EDGE }),
         ]),

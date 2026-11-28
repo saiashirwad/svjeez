@@ -1,6 +1,6 @@
 import { required } from "../required.ts";
 import { lettering } from "@svjeez/fonts/handwriting";
-import { group, shape, ease, path, rect, scene, span, track } from "svjeez";
+import { group, shape, ease, polygon, rect, scene, span, track } from "svjeez";
 import type { Paint, Vec } from "svjeez";
 import { theme } from "../../../examples/theme";
 import { BLIP, BULB, blip, GROUND, pivot, jumps } from "./blip";
@@ -58,9 +58,7 @@ export default scene(
     group([
       lettering({ font: hand, text: "watch a film", width: W, y: 128, from: 0.3, ink: theme.text }),
       shape({
-        geometry: path.parse(
-          `M${LAMP[0]} ${LAMP[1]}L${SCREEN.x} ${SCREEN.y}V${SCREEN.y + SCREEN.h}Z`,
-        ),
+        geometry: polygon(LAMP, [SCREEN.x, SCREEN.y], [SCREEN.x, SCREEN.y + SCREEN.h]),
         fill: "#FFE58A",
         opacity: beam,
       }),
@@ -72,7 +70,7 @@ export default scene(
       }),
       group(
         { offset: [SCREEN.x + SCREEN.w / 2, SCREEN.y + SCREEN.h / 2] },
-        shape({ geometry: path.parse("M-9 -12L13 0L-9 12Z"), fill: theme.orange, scale: play }),
+        shape({ geometry: polygon([-9, -12], [13, 0], [-9, 12]), fill: theme.orange, scale: play }),
       ),
       pivot(
         { around: GROUND, at: HOME, motion: { scale: S } },

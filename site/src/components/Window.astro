@@ -1,0 +1,57 @@
+---
+import type { SceneImage } from "@svjeez/astro/scene";
+import LiveScene from "./LiveScene.astro";
+import Proof from "./Proof.astro";
+
+interface Props {
+  scene: SceneImage;
+  /** The window's size in its own pixels. Without a height it is as tall as the scene needs at that width. */
+  size: readonly [number, number?];
+  /** The title bar's text. Without one the window has no bar. */
+  title?: string;
+  /** The title bar's height in the window's own pixels. */
+  bar?: number;
+  /** No window at all: the scene fitted into the size, with no frame. */
+  bare?: boolean;
+  /** Main-thread milliseconds per second the scene costs while it plays. */
+  cost?: number;
+  /** Gives the window a proof chip whose download is named svjeez-<name>.svg. */
+  name?: string;
+  /** Always show this scheme, whatever the page's. */
+  scheme?: "light" | "dark";
+  /** Played by a script of its own instead of by the budget. */
+  manual?: boolean;
+  /** A plain <img> of the scene that plays on its own, with no page script. */
+  plain?: boolean;
+  class?: string;
+  alt?: string;
+}
+
+const { scene, size: [width, height], title, bar = 40, bare = false, cost, name, scheme, manual, plain = false, class: className, alt = scene.desc } = Astro.props;
+const top = title === undefined || bare ? 0 : bar;
+const ratio = height === undefined ? `${scene.width} / ${scene.height}` : `${width} / ${height - top}`;
+---
+
+<div
+  class:list={["win", { bare }, className]}
+  style={`--native: ${width}; --bar: ${top}; --ratio: ${ratio}`}
+>
+  {
+    top > 0 && (
+      <div class="win-bar" aria-hidden="true">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <span class="win-title">{title}</span>
+      </div>
+    )
+  }
+  <div class="win-body">
+    {
+      plain ? (
+        <img class="scene" src={scene.src} width={scene.width} height={scene.height} alt={alt} />
+      ) : (
+        <LiveScene scene={scene} cost={cost} scheme={scheme} manual={manual} alt={alt} />
+      )
+    }
+  </div>
+  {name && <Proof scene={scene} name={name} alt={alt} bar={top} native={width} />}
+</div>

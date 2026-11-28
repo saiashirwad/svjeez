@@ -1,6 +1,6 @@
 import { required } from "../../required.ts";
 import { ogScene } from "@svjeez/og";
-import { group } from "svjeez";
+import { grid, group } from "svjeez";
 import { theme } from "@examples/theme";
 import { backdrop, chip, copy, mascot, sparkle } from "../../og/kit";
 import { packages } from "../../packages";
@@ -48,14 +48,13 @@ export default ogScene(
       }),
       sparkle({ at: [925, SHELF - 110], size: 12 }),
       sparkle({ at: [1100, SHELF - 70], size: 9 }),
-      group(
-        { at: [80, SHELF] },
+      grid(
+        { columns: COLUMNS, gap: GAP, at: [80, SHELF] },
         packages.map(({ name }, i) =>
           chip({
             label: name,
             color: required(colors[i % colors.length]),
             size: [W, H],
-            at: [(i % COLUMNS) * (W + GAP), Math.floor(i / COLUMNS) * (H + GAP)],
           }),
         ),
       ),

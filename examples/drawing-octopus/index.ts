@@ -2,6 +2,7 @@
 import {
   brush,
   circle,
+  polar,
   polygon,
   ellipse,
   ease,
@@ -20,6 +21,7 @@ import type { Vec } from "svjeez";
 
 const D = 4;
 const TAU = Math.PI * 2;
+const DEG = 180 / Math.PI;
 const ARMS = 7;
 const JOINTS = 4;
 const LENGTH = 165;
@@ -31,19 +33,17 @@ const SUCKER = polygon([2.2, 0], [0, 2.2], [-2.2, 0], [0, -2.2]);
 /** Spine of tentacle `i` at time t: it fans outward and ripples as a wave that travels toward the tip. */
 const spineAt = (i: number, t: number): Array<Vec> => {
   const fan = (i - (ARMS - 1) / 2) / ((ARMS - 1) / 2);
-  const base = Math.PI / 2 - fan * 0.8;
+  const base = 90 - fan * 0.8 * DEG;
   const root: Vec = [320 + fan * 40, 216];
   const phase = (t / D) * TAU - i * 0.55;
 
   return Array.from({ length: JOINTS }, (_, j) => {
     const s = j / (JOINTS - 1);
     const sway = Math.sin(phase - s * 3.6) * s * 32 + Math.sin(phase * 2 - s * 6 + i) * s * s * 8;
-    const angle = base + fan * s * 0.35;
+    const angle = base + fan * s * 0.35 * DEG;
     const out = s * LENGTH * (1 - Math.abs(fan) * 0.1);
-    const dx = Math.cos(angle) * out;
-    const dy = Math.sin(angle) * out;
 
-    return [root[0] + dx - Math.sin(angle) * sway, root[1] + dy + Math.cos(angle) * sway];
+    return polar(sway, angle + 90, polar(out, angle, root));
   });
 };
 

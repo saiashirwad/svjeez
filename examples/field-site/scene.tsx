@@ -18,12 +18,7 @@ export const Scene = ({ svg, onMount }: SceneProps) => {
   const ref = useRef<HTMLSpanElement>(null);
   const latest = useRef(onMount);
 
-  const markup = useMemo(
-    () => ({
-      __html: svg.replace(/^(<svg\b[^>]*?) width="[^"]*" height="[^"]*"/, '$1 width="100%"'),
-    }),
-    [svg],
-  );
+  const markup = useMemo(() => ({ __html: svg }), [svg]);
 
   useEffect(() => {
     latest.current = onMount;

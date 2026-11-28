@@ -9,12 +9,18 @@ import {
   circle,
   ease,
   ellipse,
+  around,
+  brush,
+  limb,
   line,
+  moved,
+  rotated,
   path,
+  polar,
+  rect,
   random,
   sampled,
   span,
-  spline,
   track,
 } from "svjeez";
 import type { Geometry, Anim, Color, Paint, SceneElement, Vec } from "svjeez";
@@ -99,22 +105,10 @@ const SHIN = 34;
 const add = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1]];
 const round = (v: Vec): Vec => [Math.round(v[0] * 10) / 10, Math.round(v[1] * 10) / 10];
 
-const pedalAt = (turn: number): Vec => add(BB, [CRANK * Math.cos(turn), CRANK * Math.sin(turn)]);
+const pedalAt = (turn: number): Vec => polar(CRANK, (turn * 180) / Math.PI, BB);
 
 /** Two-bone IK from the hip to the pedal; the knee bends forward, toward the bars. */
-const kneeFor = (foot: Vec): Vec => {
-  const dx = foot[0] - HIP[0];
-  const dy = foot[1] - HIP[1];
-  const d = Math.min(Math.hypot(dx, dy), THIGH + SHIN - 0.01);
-  const toward = Math.atan2(dy, dx);
-  const bend = Math.acos((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d));
-  const a = toward - bend;
-  const b = toward + bend;
-  const ka: Vec = [HIP[0] + THIGH * Math.cos(a), HIP[1] + THIGH * Math.sin(a)];
-  const kb: Vec = [HIP[0] + THIGH * Math.cos(b), HIP[1] + THIGH * Math.sin(b)];
-
-  return ka[0] > kb[0] ? ka : kb;
-};
+const kneeFor = (foot: Vec): Vec => required(limb(HIP, [THIGH, SHIN], foot, { bend: -1 })[1]);
 
 const ankleAt = (turn: number): Vec => add(pedalAt(turn), [-2, -3.5]);
 
@@ -149,29 +143,18 @@ const kneeArcAt = (turn: number, radius = 11): Geometry => {
 
   sweep -= Math.round(sweep / (Math.PI * 2)) * Math.PI * 2;
 
-  const at = (u: number): Vec => round(add(knee, [radius * Math.cos(u), radius * Math.sin(u)]));
-  let arc = path().moveTo(at(a));
-
-  for (let i = 1; i <= 12; i += 1) {
-    arc = arc.lineTo(at(a + (sweep * i) / 12));
-  }
-
-  return arc;
+  return line(
+    ...Array.from({ length: 13 }, (_, i) =>
+      round(add(knee, polar(radius, ((a + (sweep * i) / 12) * 180) / Math.PI))),
+    ),
+  );
 };
 
 const crankAt = (turn: number): Geometry => line(BB, round(pedalAt(turn)));
 
 /** The pedal body stays level while the crank turns. */
-const pedalBodyAt = (turn: number): Geometry => {
-  const [x, y] = pedalAt(turn);
-
-  return path()
-    .moveTo(round([x - 4, y - 1]))
-    .lineTo(round([x + 4, y - 1]))
-    .lineTo(round([x + 4, y + 1]))
-    .lineTo(round([x - 4, y + 1]))
-    .close();
-};
+const pedalBodyAt = (turn: number): Geometry =>
+  moved(rect(8, 2, { anchor: "center" }), round(pedalAt(turn)));
 
 /** One crank turn, in seconds. Scenes should be whole multiples of this so the pedalling loops cleanly. */
 export const PEDAL = 1;
@@ -253,17 +236,11 @@ const wheel = ({
     look.detail &&
       group(
         { rotate: spin(PEDAL, (phase * 180) / Math.PI), origin: "own" },
-        Array.from({ length: SPOKES }, (_, i) => {
-          const a = (i / SPOKES) * Math.PI * 2;
-          const hub = (i % 2 === 0 ? 1 : -1) * 0.35;
-          const from: Vec = [2.4 * Math.cos(a + hub), 2.4 * Math.sin(a + hub)];
-          const to: Vec = [21 * Math.cos(a), 21 * Math.sin(a)];
-
-          return shape({
-            key: i,
-            geometry: line(round(from), round(to)),
-            stroke: { paint: metal, width: look.width * 0.22 },
-          });
+        shape({
+          geometry: around(SPOKES, (deg, i) =>
+            line(polar(2.4, deg + (i % 2 === 0 ? 1 : -1) * 20), polar(21, deg)),
+          ),
+          stroke: { paint: metal, width: look.width * 0.22 },
         }),
       ),
     shape({ geometry: circle(21.5), stroke: { paint: metal, width: look.width * 1.1 } }),
@@ -412,25 +389,6 @@ const leg = ({ look, phase }: { readonly look: Look; readonly phase: number }): 
   ]);
 };
 
-/**
- * A closed outline around a centerline whose width changes along it, as a smooth spline. Line art can outline it
- * without seams where a neck swells into a head.
- */
-const tube = (points: ReadonlyArray<Vec>, widths: ReadonlyArray<number>): Geometry => {
-  const side = (sign: number): Array<Vec> =>
-    points.map((p, i) => {
-      const a = required(points[Math.max(0, i - 1)]);
-      const b = required(points[Math.min(points.length - 1, i + 1)]);
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const n: Vec = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
-      const w = (required(widths[i]) / 2) * sign;
-
-      return round([p[0] + n[0] * w, p[1] + n[1] * w]);
-    });
-
-  return spline([...side(1), ...side(-1).reverse()], { closed: true, tension: 0.5 });
-};
-
 /** Heavy, keel-chested body sitting on the saddle, back sloping to a short tail. */
 const BODY = path()
   .moveTo([-52, -84])
@@ -448,7 +406,7 @@ const TAIL = path()
   .close();
 
 /** The S of the neck, from deep in the chest, back, up and forward into a flat-crowned head. */
-const NECK = tube(
+const NECK = brush(
   [
     [12, -98],
     [4, -112],
@@ -456,9 +414,10 @@ const NECK = tube(
     [1, -141],
     [9, -153],
     [19, -158],
-    [29, -158],
+    [25, -158],
   ],
   [26, 16, 13, 12.5, 15, 19, 15],
+  { samples: 6 },
 );
 
 /** A few loose nape feathers: the white pelican's short, shaggy crest. */
@@ -564,18 +523,15 @@ const COVERTS: ReadonlyArray<Geometry> = [
 
 /** A contour feather: a teardrop from its base toward `angle` degrees, `length` long and `width` wide. */
 const feather = (base: Vec, angle: number, length: number, width: number): Geometry => {
-  const a = (angle * Math.PI) / 180;
-  const d: Vec = [Math.cos(a), Math.sin(a)];
-  const n: Vec = [-d[1], d[0]];
+  const w = width;
 
-  const at = (along: number, side: number): Vec =>
-    round([base[0] + d[0] * along + n[0] * side, base[1] + d[1] * along + n[1] * side]);
-
-  return path()
-    .moveTo(at(0, -width * 0.3))
-    .curveTo(at(length * 0.3, -width * 0.62), at(length * 0.85, -width * 0.55), at(length, 0))
-    .curveTo(at(length * 0.85, width * 0.55), at(length * 0.3, width * 0.62), at(0, width * 0.3))
+  const teardrop = path()
+    .moveTo([0, -w * 0.3])
+    .curveTo([length * 0.3, -w * 0.62], [length * 0.85, -w * 0.55], [length, 0])
+    .curveTo([length * 0.85, w * 0.55], [length * 0.3, w * 0.62], [0, w * 0.3])
     .close();
+
+  return moved(rotated(teardrop, angle), base);
 };
 
 interface Row {

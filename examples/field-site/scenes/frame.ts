@@ -1,5 +1,4 @@
-import { required } from "../../required.ts";
-import { group, moved, path, rect, sequence, shape, span, text, track } from "svjeez";
+import { group, line, merge, moved, rect, sequence, shape, span, text, track } from "svjeez";
 import { intro } from "./annotations";
 import { HEIGHT, STEP, UNIT, WIDTH, equipotential } from "./field";
 import { COOL, INK, MUTED, TEXT, WARM, mono } from "./style";
@@ -20,12 +19,10 @@ const shownFixture = (at: number, length: number) =>
   track(0).to(1, span(0.1 + (0.8 * at) / length, 0.25));
 
 const ticksFixture = (length: number, every: number, long: number, across: boolean) =>
-  marksFixture(length, every).reduce(
-    (drawn, at) =>
-      across
-        ? drawn.moveTo([at, 20]).lineTo([at, 20 + long])
-        : drawn.moveTo([20, at]).lineTo([20 + long, at]),
-    path(),
+  merge(
+    ...marksFixture(length, every).map((at) =>
+      across ? line([at, 20], [at, 20 + long]) : line([20, at], [20 + long, at]),
+    ),
   );
 
 export const rulers = () => {
@@ -87,11 +84,7 @@ export const rulers = () => {
         ),
       ),
       shape({
-        geometry: path()
-          .moveTo([60, 950])
-          .lineTo([60, 958])
-          .lineTo([60 + UNIT, 958])
-          .lineTo([60 + UNIT, 950]),
+        geometry: line([60, 950], [60, 958], [60 + UNIT, 958], [60 + UNIT, 950]),
         stroke: { paint: TEXT, width: 1.5 },
         draw: drawnFixture(0.6, 0.4),
       }),
@@ -121,13 +114,7 @@ export const fallback = () =>
     LEVELS.map((value) =>
       shape({
         key: `level-${value}`,
-        geometry: equipotential(value, 8).reduce(
-          (drawn, points) =>
-            points
-              .slice(1)
-              .reduce((more, point) => more.lineTo(point), drawn.moveTo(required(points[0]))),
-          path(),
-        ),
+        geometry: merge(...equipotential(value, 8).map((points) => line(...points))),
         stroke: { paint: value > 0 ? WARM : COOL, width: 1.2 },
         opacity: 0.25 + 0.1 * Math.abs(value),
       }),

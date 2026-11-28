@@ -1,5 +1,6 @@
 import { required } from "../../required.ts";
 import {
+  around,
   group,
   run,
   shape,
@@ -9,7 +10,6 @@ import {
   enter,
   exit,
   line,
-  path,
   rect,
   span,
   track,
@@ -49,19 +49,16 @@ const appear = (when: Span) =>
   enter(when, { from: { opacity: 0, offset: [0, 4] }, curve: ease.out });
 
 /** The ⎿ that hangs a result under its call. */
-const hook = path().moveTo([0, -12]).lineTo([0, -5]).lineTo([8, -5]);
+const hook = line([0, -12], [0, -5], [8, -5]);
 
 /** The spinner's ✻: six spokes, turning. */
 export const spinner = (): SceneElement =>
   group(
     { motion: { rotate: track(0).to(180, span(0, 1.2), { curve: ease.linear }).loop(1.2) } },
-    [0, 60, 120].map((turn) =>
-      shape({
-        geometry: line([-6, 0], [6, 0]),
-        stroke: { paint: theme.clay, width: 2.2, cap: "round" },
-        rotate: turn,
-      }),
-    ),
+    shape({
+      geometry: around(3, line([-6, 0], [6, 0])),
+      stroke: { paint: theme.clay, width: 2.2, cap: "round" },
+    }),
   );
 
 export const session = (

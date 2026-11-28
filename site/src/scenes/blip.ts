@@ -21,15 +21,15 @@ export const BULB: Vec = [104, 38];
 /** The antenna stem runs up under the bulb, so the bulb can travel 6 units either way without showing the stem's end. */
 const stem = path.parse("M104 60V36");
 
-const body = path.parse(
+export const body = path.parse(
   "M38 150C38 94 68 60 104 60S170 94 170 150C170 158 165 162 157 162H51C43 162 38 158 38 150Z",
 );
 
-const belly = path.parse(
+export const belly = path.parse(
   "M38 150C38 158 43 162 51 162H157C165 162 170 158 170 150C170 146 170 143 169 140C160 148 150 150 104 150S48 148 39 140C38 143 38 146 38 150Z",
 );
 
-const smile = path.parse("M97 124Q104 131 111 124");
+export const smile = path.parse("M97 124Q104 131 111 124");
 
 const EYES = [84, 124] as const;
 
