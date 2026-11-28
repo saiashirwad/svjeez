@@ -94,13 +94,13 @@
     "sucrase": "^3.35.1",
     "tsx": "^4.23.15",
     "typegpu": "^0.12.10",
-    "typescript": "~6.0.0",
+    "typescript": "7.1.0-dev.20261128.1",
     "unplugin-typegpu": "^0.12.8"
   },
   "peerDependencies": {
     "playwright-core": ">=1.49",
     "typegpu": ">=0.12",
-    "typescript": ">=5.4",
+    "typescript": ">=7.1.0-0",
     "unplugin-typegpu": ">=0.12"
   },
   "peerDependenciesMeta": {

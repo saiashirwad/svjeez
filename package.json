@@ -34,6 +34,6 @@
     "oxlint": "^1.95.0",
     "pkg-pr-new": "^0.0.94",
     "tsrs": "^7.1.0-beta.tsrs2",
-    "typescript": "latest"
+    "typescript": "7.1.0-dev.20261128.1"
   }
 }

@@ -61,7 +61,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      # Every target's binary carries that target's native tsc.
+      - run: bun install --frozen-lockfile --os='*' --cpu='*'
       - run: bun scripts/build.ts --all
         working-directory: packages/bin
       - name: Attach them to the svjeez release

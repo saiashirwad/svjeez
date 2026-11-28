@@ -34,6 +34,42 @@ const MEDIABUNNY =
 
 const BINARY = "**/*.{ttf,otf,woff,woff2,png,jpg,jpeg,gif,webp}";
 
+/** The folder of TypeScript 7's native compiler for a target (the host when undefined), and its lib.*.d.ts beside it. */
+const compilerFor = Effect.fn("compilerFor")(function* (
+  target: Bun.Build.CompileTarget | undefined,
+) {
+  const path = yield* Path.Path;
+  const [, given = process.platform, arch = process.arch] =
+    /^bun-(\w+)-(\w+)/.exec(target ?? "") ?? [];
+  const os = given === "windows" ? "win32" : given;
+  const name = `@typescript/typescript-${os}-${arch}`;
+  const typescript = createRequire(path.join(import.meta.dirname, "../package.json")).resolve(
+    "typescript/package.json",
+  );
+
+  const dir = yield* Effect.try({
+    try: () =>
+      path.join(path.dirname(createRequire(typescript).resolve(`${name}/package.json`)), "lib"),
+    catch: () =>
+      new ScriptError({
+        message: `${name} is not installed, so the binary for ${target ?? "this machine"} has no tsc: install it beside typescript (bun install --os=${os} --cpu=${arch}).`,
+      }),
+  });
+
+  return { dir, exe: path.join(dir, os === "win32" ? "tsc.exe" : "tsc") };
+});
+
+/** Copies the target's native tsc to .build/tsc.bin, which src/types.ts embeds. */
+const stageCompiler = Effect.fn("stageCompiler")(function* (
+  target: Bun.Build.CompileTarget | undefined,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { exe } = yield* compilerFor(target);
+
+  yield* fs.copyFile(exe, path.join(import.meta.dirname, "..", ".build", "tsc.bin"));
+});
+
 export const pack = Effect.fn("pack")(function* (version: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -132,13 +168,15 @@ export const pack = Effect.fn("pack")(function* (version: string) {
     ),
   );
 
+  const compiler = yield* compilerFor(undefined);
+
+  yield* stageCompiler(undefined);
+
   const body = {
     specifiers,
     types,
-    libs: yield* read(
-      path.dirname(require.resolve("typescript/lib/typescript.js")),
-      "lib{,.*}.d.ts",
-    ),
+    typescript: (yield* readManifest(path.dirname(compiler.dir))).version,
+    libs: yield* read(compiler.dir, "lib{,.*}.d.ts"),
     node: {
       ...Record.mapKeys(
         yield* read(node, "{**/*.d.ts,package.json}"),
@@ -257,6 +295,8 @@ export const compile = Effect.fn("compile")(function* (
     ),
   );
 
+  yield* stageCompiler(target);
+
   yield* Effect.tryPromise({
     try: () =>
       Bun.build({
@@ -289,7 +329,10 @@ export const compile = Effect.fn("compile")(function* (
         message: `Building svjeez for ${target ?? "this machine"} failed.`,
         cause,
       }),
-  });
+  }).pipe(
+    // Running from source embeds .build/tsc.bin too, so put this machine's tsc back.
+    Effect.ensuring(stageCompiler(undefined).pipe(Effect.ignore)),
+  );
 
   if ((target ?? process.platform).includes("darwin")) {
     yield* process.platform === "darwin"

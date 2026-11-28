@@ -1,1 +1,1 @@
-export { typeErrors, type Hint } from "./check/type-errors";
+export { typeErrors, type Compiler, type Hint } from "./check/type-errors";

@@ -4,15 +4,21 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import type { Problem } from "svjeez/tools";
 import { typeErrors } from "svjeez/typecheck";
-import type { Hint } from "svjeez/typecheck";
-import type TS from "typescript";
+import type { Compiler, Hint } from "svjeez/typecheck";
+import tsc from "../.build/tsc.bin" with { type: "file" };
 import { assets } from "./assets";
 import type { Assets } from "./assets";
 
 const cacheRoot = (): string =>
   join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "svjeez", "bin");
 
-/** Writes files under dir, whole: into a sibling first, then renamed in, so a reader never sees half of them. */
+/** Where unpacked() puts the native tsc: in lib/, where it finds its lib.*.d.ts. */
+const TSC = join("lib", process.platform === "win32" ? "tsc.exe" : "tsc");
+
+/**
+ * Writes files and the native tsc under dir, whole: into a sibling first, then renamed in, so a reader never sees
+ * half of them.
+ */
 const unpack = async (dir: string, files: Readonly<Record<string, string>>): Promise<void> => {
   const staging = `${dir}.${process.pid}.tmp`;
 
@@ -22,6 +28,9 @@ const unpack = async (dir: string, files: Readonly<Record<string, string>>): Pro
     await mkdir(dirname(join(staging, path)), { recursive: true });
     await writeFile(join(staging, path), text);
   }
+
+  await mkdir(dirname(join(staging, TSC)), { recursive: true });
+  await writeFile(join(staging, TSC), await Bun.file(tsc).bytes(), { mode: 0o755 });
 
   await mkdir(dirname(dir), { recursive: true });
   await rename(staging, dir).catch(async (error: unknown) => {
@@ -39,7 +48,7 @@ const prefixed = (
 ): Record<string, string> =>
   Object.fromEntries(Object.entries(files).map(([path, text]) => [`${prefix}/${path}`, text]));
 
-/** The cache folder holding types/ and lib/ for this build of the binary, unpacked on first use. */
+/** The cache folder holding types/, and lib/ with tsc in it, for this build of the binary, unpacked on first use. */
 export const unpacked = async (): Promise<{ readonly dir: string; readonly assets: Assets }> => {
   const given = await assets();
   const dir = join(cacheRoot(), given.hash);
@@ -84,31 +93,38 @@ const hint =
       ? `The svjeez binary carries ${carried.join(", ")}; any other package needs a node_modules beside the scene.`
       : undefined;
 
-let typescript: Promise<typeof TS> | undefined;
+let typescript: Promise<Compiler> | undefined;
 
 /** Type errors in a scene file and the local files it imports, as check problems. */
 export const typeProblems = async (file: string): Promise<ReadonlyArray<Problem>> => {
-  const ts = await (typescript ??= import("typescript").then((module) => module.default));
+  const ts = await (typescript ??= import("typescript/async"));
   const { dir, assets: given } = await unpacked();
-  const lib = join(dir, "lib");
+  const path = resolve(file);
+  const api = new ts.API({ tsserverPath: join(dir, TSC), cwd: dirname(path) });
 
-  const options: TS.CompilerOptions = {
-    ...ts.convertCompilerOptionsFromJson(COMPILER_OPTIONS, dirname(file)).options,
-    paths: pathsFor(given, join(dir, "types")),
-    typeRoots: [join(dir, "node_modules", "@types")],
-  };
+  try {
+    const { options } = await api.parseJsonConfigFileContent(
+      {
+        compilerOptions: {
+          ...COMPILER_OPTIONS,
+          paths: pathsFor(given, join(dir, "types")),
+          typeRoots: [join(dir, "node_modules", "@types")],
+        },
+        files: [path],
+      },
+      { configDirectory: dirname(path) },
+    );
 
-  const host = ts.createCompilerHost(options);
-  host.getDefaultLibLocation = () => lib;
-  host.getDefaultLibFileName = (chosen) => join(lib, ts.getDefaultLibFileName(chosen));
+    const program = await api.createProgram([path], options);
 
-  const program = ts.createProgram({ rootNames: [resolve(file)], options, host });
+    const carried = Object.keys(given.specifiers).filter(
+      (name) => name === "svjeez" || /^@svjeez\/[^/]+$/.test(name),
+    );
 
-  const carried = Object.keys(given.specifiers).filter(
-    (name) => name === "svjeez" || /^@svjeez\/[^/]+$/.test(name),
-  );
-
-  return typeErrors(ts, program, hint(carried));
+    return await typeErrors(ts, program, hint(carried));
+  } finally {
+    await api.close();
+  }
 };
 
 const forward = (folder: string, path: string): string =>

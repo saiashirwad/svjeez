@@ -884,7 +884,7 @@ const checkCommand = async (args: Array<string>): Promise<void> => {
     if (typed) {
       found.unshift(...typed);
     } else if (!values.json) {
-      warn("type check skipped: no TypeScript 5 or 6 installed beside the scene");
+      warn("type check skipped: no TypeScript 7 installed beside the scene");
     }
   }
 
