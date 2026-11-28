@@ -1,15 +1,14 @@
 import { group, sequence, shape, ease, rect, scene, span, track } from "svjeez";
 import type { Vec } from "svjeez";
-import { closeShot, PILL } from "./close";
+import { closeShot, PILL, plainShot } from "./close";
 import { D, H, SHOTS, STAGE, W, theme } from "./kit";
 import { host } from "./host";
-import { basicsSlide } from "./basics";
-import { filmCard } from "./card";
 import { claudeSlide } from "./claude";
-import { diagramSlide, pipelineSlide } from "./connect";
-import { filmingSlide } from "./filming";
-import { anything, facts } from "./lines";
+import { CACHE } from "./demos";
+import { composeShot } from "./compose";
+import { editShot } from "./edit";
 import { montage } from "./montage";
+import { writeShot } from "./write";
 import { openShot } from "./open";
 
 const corner = (w: number, h: number, [x, y]: Vec): Vec => [x - w / 2, y - h / 2];
@@ -33,7 +32,7 @@ export default scene(
     size: [W, H],
     duration: D,
     title: "svjeez promo film: animated SVGs from TypeScript, written by coding agents",
-    desc: "A film compiled into a single SVG file with no JavaScript, opening from an img tag and closing back into it, with the yellow mascot Blip hopping around it. A coding agent is asked for an animated graphic and reads the svjeez skill, writes the scene, checks it and looks at its frames. A scene file then grows an element at a time, and each element plays beside it as it lands: a circle pops in, a wave draws itself, a square springs across, a number counts up. A script films a web app line by line, a montage shows a Mermaid flowchart, a world map, an equation and a chart, the words anything you can describe are handwritten, and three facts close it: no JavaScript, one file, plays in an img tag.",
+    desc: `A film compiled into a single SVG file with no JavaScript, opening from an img tag and closing back into it, with the yellow mascot Blip hopping around it. A coding agent is asked to animate a cache flow, reads the svjeez skill, writes a ${CACHE.source.lines}-line TypeScript scene and checks it with no errors; the scene types in and the diagram it draws plays beside it, with its source and SVG sizes. In a bar chart scene one number changes and the bars, the highlight and the total all follow, while a badge counts one line changed in the source against many in the SVG. A card component is mapped into a grid, which then shows in light and dark, one above the other, with a still frame for reduced motion. A montage shows a Mermaid flowchart, a world map, an equation, a chart, code, a filmed React app and one pelican rig in four surfaces. It closes on plain TypeScript, no JSX, no config, and how to install svjeez.`,
     theme,
     loop: false,
     still: D - 0.05,
@@ -53,14 +52,11 @@ export default scene(
       }),
       sequence({ when: SHOTS.open }, openShot()),
       sequence({ when: SHOTS.claude }, claudeSlide()),
-      sequence({ when: SHOTS.basics }, basicsSlide()),
-      sequence({ when: SHOTS.pipeline }, pipelineSlide()),
-      sequence({ when: SHOTS.diagram }, diagramSlide()),
-      sequence({ when: SHOTS.card }, filmCard()),
-      sequence({ when: SHOTS.filming }, filmingSlide()),
-      sequence({ when: SHOTS.montage }, montage()),
-      sequence({ when: SHOTS.anything }, anything()),
-      sequence({ when: SHOTS.facts }, facts()),
+      sequence({ when: SHOTS.scene }, writeShot()),
+      sequence({ when: SHOTS.edit }, editShot()),
+      sequence({ when: SHOTS.compose }, composeShot()),
+      sequence({ when: SHOTS.breadth }, montage()),
+      sequence({ when: SHOTS.plain }, plainShot()),
       sequence({ when: SHOTS.close }, closeShot()),
       host(),
     ]),

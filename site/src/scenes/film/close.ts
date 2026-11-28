@@ -1,4 +1,4 @@
-import { group, stack, text, ease, enter, span } from "svjeez";
+import { group, stack, text, ease, enter, exit, span } from "svjeez";
 import type { SceneElement } from "svjeez";
 import { tag } from "./open";
 import { W, geist, mono, theme } from "./kit";
@@ -40,3 +40,28 @@ export const closeShot = (): SceneElement =>
       text({ font: mono, size: 28, fill: theme.text, motion: rise(2.45) }, "npm i svjeez"),
     ]),
   ]);
+
+/** Shot 6, three and a half seconds: what you write, and what you don't need. */
+export const plainShot = (): SceneElement =>
+  stack(
+    {
+      gap: 18,
+      align: "center",
+      at: [W / 2, 390],
+      anchor: "center",
+      motion: [
+        enter(span(0.2, 0.5), { from: { opacity: 0, offset: [0, 16] }, curve: ease.out }),
+        exit(span(3.05, 0.35), { to: { opacity: 0, offset: [0, -16] }, curve: ease.in }),
+      ],
+    },
+    [
+      text(
+        { font: geist, weight: 600, size: 84, letterSpacing: -3.6, fill: theme.text },
+        "plain TypeScript.",
+      ),
+      text(
+        { font: geist, size: 40, letterSpacing: -1, fill: theme.muted, motion: rise(0.6) },
+        "no JSX. no config.",
+      ),
+    ],
+  );

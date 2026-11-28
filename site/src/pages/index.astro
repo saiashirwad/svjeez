@@ -2,6 +2,7 @@
 import { Code } from "astro:components";
 import board from "../scenes/board/board.film.ts?svjeez";
 import film from "../scenes/film";
+import { FILM_SIZE } from "../scenes/film/size";
 import flowchartTall from "../scenes/flowchart-tall";
 import charts from "@examples/charts/index.ts";
 import code from "@examples/code/index.ts";
@@ -190,7 +191,7 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
 
     <section class="wrap sec g" id="reel">
       <h2 class="c1-12 xl"><a class="anchor" href="#reel">a minute, one svg</a></h2>
-      <p class="sub c1-8">One compiled .svg in an <code>&lt;img&gt;</code> tag. <a href="/video">Watch on /video →</a></p>
+      <p class="sub c1-8">An agent writes a short scene, edits it, composes it. The film is one compiled .svg, {FILM_SIZE} gzipped, in an <code>&lt;img&gt;</code> tag. <a href="/video">Watch on /video →</a></p>
       <figure class="c1-12"><Window scene={s.reel} size={[1280]} title="film.svg" cost={60} name="film" /></figure>
     </section>
 

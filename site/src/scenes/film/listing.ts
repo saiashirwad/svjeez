@@ -1,6 +1,6 @@
 import { required } from "../../required.ts";
 import { code, codeLayout, ts } from "@svjeez/code";
-import { shape, text, ease, morph, rect, span, track } from "svjeez";
+import { group, shape, text, ease, morph, rect, span, track } from "svjeez";
 import type { SceneElement, Span, Vec } from "svjeez";
 import { pivot } from "../blip";
 import { geistCode } from "./palette";
@@ -173,3 +173,56 @@ export const morphingListing = ({
         }),
   ]);
 };
+
+export interface TypedProps {
+  readonly name: string;
+  readonly source: string;
+  readonly size: number;
+  /** The label's top-left corner; the code starts a row below it. */
+  readonly at: Vec;
+  /** When the code types in; left out, it is all there. */
+  readonly typing?: Span;
+  readonly lineHeight?: number;
+}
+
+/** Where a typed listing's characters land, for a caret or a highlight on them. */
+export const typedLayout = ({
+  source,
+  size,
+  at,
+  lineHeight = LEADING,
+}: Pick<TypedProps, "source" | "size" | "at" | "lineHeight">) =>
+  codeLayout(source, { font: mono, size, lineHeight, at: [at[0], at[1] + LABEL] });
+
+/** A file's name over its code, the code typing in when given a span. */
+export const typedListing = ({
+  name,
+  source,
+  size,
+  at,
+  typing,
+  lineHeight = LEADING,
+}: TypedProps): SceneElement =>
+  group({ offset: at }, [
+    text(
+      {
+        font: mono,
+        size: 13,
+        letterSpacing: 1.2,
+        at: [0, 12],
+        anchor: "baseline-left",
+        fill: theme.faint,
+      },
+      name.toUpperCase(),
+    ),
+    code({
+      source,
+      lang: ts,
+      font: mono,
+      size,
+      lineHeight,
+      palette: geistCode,
+      at: [0, LABEL],
+      ...(typing && { typing }),
+    }),
+  ]);

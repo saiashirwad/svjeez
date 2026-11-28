@@ -3,4 +3,4 @@
  * written down: after changing the film, build it (`bun run scene svg site:film -- --out film.svg`) and update this if
  * `gzip -c film.svg | wc -c` rounds to a different number.
  */
-export const FILM_SIZE = "53 KB";
+export const FILM_SIZE = "57 KB";

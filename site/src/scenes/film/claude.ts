@@ -3,27 +3,31 @@ import type { SceneElement } from "svjeez";
 import { BLIP } from "../blip";
 import { session } from "./session";
 import type { Call } from "./session";
+import { CACHE } from "./demos";
 import { SHOTS, STAGE, mono, shown, theme } from "./kit";
+import { kb, plural } from "./measure";
 
 const PROMPT = "animate our cache hit/miss flow for the readme";
 
 const CALLS: ReadonlyArray<Call> = [
-  { tool: "Read", input: "skills/svjeez/SKILL.md", result: "read 299 lines" },
-  { tool: "Write", input: "docs/cache-flow.ts", result: "wrote 31 lines" },
-  { tool: "Bash", input: "svjeez check docs/cache-flow.ts", result: "0 issues" },
+  { tool: "Read", input: "skills/svjeez/SKILL.md", result: "authoring loop, timing, API" },
+  {
+    tool: "Write",
+    input: "docs/cache-flow.ts",
+    result: `wrote ${plural(CACHE.source.lines, "line")}`,
+  },
   {
     tool: "Bash",
-    input: "svjeez frames docs/cache-flow.ts --sheet",
-    result: "6 frames and sheet.png",
+    input: "svjeez check docs/cache-flow.ts",
+    result: `${plural(CACHE.errors, "error")}, ${plural(CACHE.warnings, "warning")}`,
   },
-  { tool: "Read", input: "frames/sheet.png", result: "the miss path reads clearly; leaving it" },
 ];
 
-const REPLY = "wrote docs/cache-flow.svg (18 KB) and linked it in the readme";
+const REPLY = `wrote docs/cache-flow.svg (${kb(CACHE.svg.bytes)}) and linked it in the readme`;
 
 const SIZE = [STAGE.w - 60, STAGE.h] as const;
-const typing = span(0.9, 1.1);
-const steps = span(2.6, 0.25).cascade(CALLS.length + 1, 0.95);
+const typing = span(0.6, 0.9);
+const steps = span(1.9, 0.25).cascade(CALLS.length + 1, 0.75);
 
 /** Blip in pixels, for the session's header: a row per line, a letter per pixel. */
 const SPRITE = [
