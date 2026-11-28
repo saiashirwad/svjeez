@@ -36,24 +36,24 @@ const swatches = ({ theme }: Palette) => SWATCH.map((name, i) => `--s${i}: light
         </a>
       ))
     }
-    <div class="controls">
-      <div class="palettes" role="radiogroup" aria-label="Color palette">
-        {
-          PALETTES.map((p) => (
-            <button type="button" role="radio" aria-checked="false" data-palette={p.id} style={swatches(p)} title={p.label} aria-label={p.label}>
-              <span class="pie" aria-hidden="true" />
-            </button>
-          ))
-        }
-      </div>
-      <div class="scheme" role="radiogroup" aria-label="Color scheme" data-at="system">
-        <span class="knob" aria-hidden="true"><img src={blip.src} width="26" height="26" alt="" /></span>
-        <button type="button" role="radio" aria-checked="false" data-scheme="light" aria-label="Light" title="Light"><span class="nav-ico" aria-hidden="true" set:html={icon(sun, "sun")} /></button>
-        <button type="button" role="radio" aria-checked="true" data-scheme="system" aria-label="System" title="System"><span class="nav-ico" aria-hidden="true" set:html={icon(system, "sys")} /></button>
-        <button type="button" role="radio" aria-checked="false" data-scheme="dark" aria-label="Dark" title="Dark"><span class="nav-ico" aria-hidden="true" set:html={icon(moon, "moon")} /></button>
-      </div>
-    </div>
   </nav>
+  <div class="controls">
+    <div class="palettes" role="radiogroup" aria-label="Color palette">
+      {
+        PALETTES.map((p) => (
+          <button type="button" role="radio" aria-checked="false" data-palette={p.id} style={swatches(p)} title={p.label} aria-label={p.label}>
+            <span class="pie" aria-hidden="true" />
+          </button>
+        ))
+      }
+    </div>
+    <div class="scheme" role="radiogroup" aria-label="Color scheme" data-at="system">
+      <span class="knob" aria-hidden="true"><img src={blip.src} width="26" height="26" alt="" /></span>
+      <button type="button" role="radio" aria-checked="false" data-scheme="light" aria-label="Light" title="Light"><span class="nav-ico" aria-hidden="true" set:html={icon(sun, "sun")} /></button>
+      <button type="button" role="radio" aria-checked="true" data-scheme="system" aria-label="System" title="System"><span class="nav-ico" aria-hidden="true" set:html={icon(system, "sys")} /></button>
+      <button type="button" role="radio" aria-checked="false" data-scheme="dark" aria-label="Dark" title="Dark"><span class="nav-ico" aria-hidden="true" set:html={icon(moon, "moon")} /></button>
+    </div>
+  </div>
 </header>
 
 <script>

@@ -28,6 +28,8 @@ export default defineConfig({
   build: { format: "preserve" },
   integrations: [svjeez()],
   prefetch: { defaultStrategy: "hover" },
+  // Safari stops every SVG <img> animation on a page that shows Astro's dev toolbar, so dev would lie about the site.
+  devToolbar: { enabled: false },
   fonts: [
     {
       provider: fontProviders.google(),

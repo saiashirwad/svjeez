@@ -212,3 +212,39 @@ test("a failed automatic still reports the error without an unhandled rejection"
   expect(await page.evaluate("rejections")).toEqual([]);
   await page.close();
 });
+
+test("a player loads a new picture in an img inside the document, never a detached one", async () => {
+  const page = await open(IMG);
+
+  await run(
+    page,
+    `globalThis.seen = [];
+     new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
+       if (node.tagName === "IMG") seen.push({ src: node.getAttribute("src"), attached: node.isConnected });
+     }))).observe(document.body, { childList: true });
+     globalThis.scene = lib.player(${IMAGE}, { poster: () => ${JSON.stringify(POSTER)} });
+     await scene.play();`,
+  );
+  const seen = await page.evaluate<Array<{ src: string | null; attached: boolean }>>("seen");
+
+  // Safari keeps an SVG first loaded by a detached `new Image()` in the light scheme and stopped.
+  expect(seen.map(({ src }) => src)).toContain("/scene.svg");
+  expect(await page.locator('img[aria-hidden="true"]').count()).toBe(0);
+  await page.close();
+});
+
+test("once the OS scheme leaves the one the page started in, refresh pins the scene to the new one", async () => {
+  const page = await open(IMG);
+
+  await run(page, `globalThis.scene = lib.player(${IMAGE}); await scene.play();`);
+  expect(await run(page, `return ${IMAGE}.getAttribute("src");`)).toBe("/scene.svg");
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await run(page, "await scene.refresh();");
+  const src = String(await run(page, `return ${IMAGE}.src;`));
+
+  // Safari never moves an SVG img that is already showing to the new scheme, so the plain file can't follow it.
+  expect(src.startsWith("blob:")).toBe(true);
+  expect(await text(page, src)).toContain("(max-width: -1px)");
+  await page.close();
+});
