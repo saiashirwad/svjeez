@@ -4,7 +4,7 @@ import { show } from "../mermaid-types/show";
 export default show(
   "A page takes over a scene clock",
   `sequenceDiagram
-  participant Scene as scene.tsx
+  participant Scene as scene.ts
   participant SVG as scene.svg
   participant Page as page.ts
   Scene->>SVG: clock("open", span(1, 0.5))
