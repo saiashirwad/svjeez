@@ -9,6 +9,7 @@
     "preview": "bun --conditions @svjeez/source --bun astro preview",
     "deploy": "bun --conditions @svjeez/source --bun alchemy deploy",
     "destroy": "bun --conditions @svjeez/source --bun alchemy destroy",
+    "sync": "astro sync",
     "typecheck": "astro sync && tsc --noEmit --runExternalCode -p tsconfig.check.json && tsc --noEmit -p src/scenes/board"
   },
   "dependencies": {
