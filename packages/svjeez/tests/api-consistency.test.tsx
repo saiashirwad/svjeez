@@ -80,6 +80,36 @@ test("color interpolation follows progress, including alpha and live token mixes
   expect(emitted).toContain("color-mix(in srgb,var(--a) 75%,var(--b))");
 });
 
+test("fractional token mixes retain distinct names and live CSS weights", () => {
+  const theme = tokens({ light: { ink: "#000000" }, dark: { ink: "#ffffff" } });
+  const first = mix(theme.ink, "#ffffff", 0.251);
+  const second = mix(theme.ink, "#ffffff", 0.254);
+  expect(first.name).not.toBe(second.name);
+
+  const output = svg.emit(
+    made(() => (
+      <Group>
+        <Shape geometry={rect(20, 20)} fill={first} />
+        <Shape geometry={rect(20, 20)} fill={second} />
+      </Group>
+    )),
+  );
+
+  expect(output).toContain(`--${first.name}:color-mix(in srgb,var(--ink) 74.9%,#FFFFFF)`);
+  expect(output).toContain(`--${second.name}:color-mix(in srgb,var(--ink) 74.6%,#FFFFFF)`);
+  expect(first.name).toMatch(/^[A-Za-z_][\w-]*$/);
+});
+
+test("token palettes reject missing entries in either scheme", () => {
+  expect(() => tokens<string>({ light: { ink: "#000" }, dark: {} })).toThrow(
+    'a light "ink" and no dark one',
+  );
+  expect(() => tokens<string>({ light: {}, dark: { ink: "#fff" } })).toThrow(
+    'a dark "ink" and no light one',
+  );
+  expect(tokens({ light: {}, dark: {} })).toEqual({});
+});
+
 test("all transitions infer spring duration and agree with explicit timing", () => {
   const spring = ease.spring();
   const implicit = span(0.5);

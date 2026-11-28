@@ -267,8 +267,8 @@ export const tokens = <const K extends string>(values: {
   readonly light: Readonly<Record<K, Hex>>;
   readonly dark: Readonly<Record<K, Hex>>;
 }): Theme<K> => {
-  // SAFETY: Object.keys of a Record<K, Hex> lists exactly its K keys.
-  const names = Object.keys(values.dark) as K[];
+  // SAFETY: both records have keys K; checking their union also catches incomplete palettes from untyped callers.
+  const names = [...new Set([...Object.keys(values.dark), ...Object.keys(values.light)])] as K[];
 
   for (const name of names) {
     if (!/^[A-Za-z_][\w-]*$/.test(name))
@@ -276,11 +276,14 @@ export const tokens = <const K extends string>(values: {
         `tokens() needs names made of letters, digits, _ and -, starting with a letter or _, got "${name}".`,
       );
 
-    if (values.light[name] === undefined)
+    if (!Object.hasOwn(values.light, name))
       throw new SceneError(`tokens() has a dark "${name}" and no light one.`);
+
+    if (!Object.hasOwn(values.dark, name))
+      throw new SceneError(`tokens() has a light "${name}" and no dark one.`);
   }
 
-  // SAFETY: names are the keys of `dark`, so each K gets exactly one token.
+  // SAFETY: both records contain every name, so each K gets exactly one token.
   return Object.fromEntries(
     names.map((name): [K, Token] => [
       name,
@@ -319,7 +322,8 @@ const isToken = (color: Color): color is Token => typeof color !== "string";
 /**
  * From `a` at 0 to `b` at 1, with premultiplied alpha (a mix with `#00000000` is a fainter
  * color). Two hex colors give a hex color; with a token in either, a token named
- * `<a>-<percent>-<b>` that the SVG blends live from the two, so restyling a scene's tokens restyles its mixes too.
+ * `<a>-<percent>-<b>` (with `_` for the decimal point) that the SVG blends live from the two,
+ * so restyling a scene's tokens restyles its mixes too.
  */
 export function mix(a: Token, b: Color, share: number): Token;
 export function mix(a: Color, b: Token, share: number): Token;
@@ -336,7 +340,7 @@ export function mix(a: Color, b: Color, share: number): Color {
 
   return {
     kind: "token",
-    name: `${nameOf(x!)}-${Math.round(share * 100)}-${nameOf(y!)}`,
+    name: `${nameOf(x!)}-${String(share * 100).replace(".", "_")}-${nameOf(y!)}`,
     light: blend(scheme(x!, "light"), scheme(y!, "light"), share),
     dark: blend(scheme(x!, "dark"), scheme(y!, "dark"), share),
     mix: { a: x!, b: y!, share },
@@ -344,7 +348,7 @@ export function mix(a: Color, b: Color, share: number): Color {
 }
 
 /**
- * `color` at `opacity` (0 to 1), working on both hex colors and light/dark tokens.
+ * Multiply `color`'s opacity by `opacity` (0 to 1), working on both hex colors and light/dark tokens.
  * Built on `mix()`, so restyling a token restyles its translucent derivatives too.
  */
 export function alpha(color: Token, opacity: number): Token;

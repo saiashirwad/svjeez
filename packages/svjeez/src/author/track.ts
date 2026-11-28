@@ -1,7 +1,7 @@
 import { SceneError } from "../model/scene-error";
 import { DEFAULT_EASE, EPSILON, ease, type Seconds } from "../model/time";
 import { num } from "../model/format";
-import { span, type Span, type When } from "./span";
+import { checkWindow, span, type Span, type When } from "./span";
 import type { Vec } from "../model/ir";
 import type { Curve } from "./spring";
 import { isAnchor, type Anchor } from "./refs";
@@ -158,6 +158,7 @@ export function keyframes<T>(frames: readonly Keyframe<T>[]): Track<T> {
       "Write keyframes([[0, start], [1, end]]), each frame [time, value, curve?].",
     );
 
+  checkWindow(head[0], 0, "keyframes()", true);
   let result = track<T>(stored(head[1]));
   let previous = head[0];
 

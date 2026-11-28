@@ -77,3 +77,12 @@ test("frames out of order, or none, are an error", () => {
   ).toThrow("increasing order");
   expect(() => keyframes<number>([])).toThrow("at least one frame");
 });
+
+test("a single keyframe validates its time just like a multi-frame track", () => {
+  for (const time of [-1, NaN, Infinity, -Infinity]) {
+    expect(() => keyframes([[time, 10]])).toThrow("keyframes()");
+  }
+
+  expect(sample(keyframes([[0, 10]]), 0)).toBe(10);
+  expect(sample(keyframes([[2, 10]]), 3)).toBe(10);
+});

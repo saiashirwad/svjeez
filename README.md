@@ -93,7 +93,7 @@ Authoring functions and their types come from `svjeez`. Rendering and inspection
 
 - **Timing:** seconds throughout; intervals have `start`, `duration`, and `end`. Pass the value first, timing next, and options last: `track(0).to(1, span(0, 1), { curve: ease.out })`.
 - **Spring timing:** `.to`, `enter`, `exit`, and `morph` accept `span(start)` with a spring and use its settle duration. Other curves need `span(start, duration)`. An open `Sequence` runs until its enclosing clock ends.
-- **Interpolation:** `mix(from, to, progress)` starts at `from` at 0 and reaches `to` at 1. `alpha(color, opacity)` sets its opacity.
+- **Interpolation:** `mix(from, to, progress)` starts at `from` at 0 and reaches `to` at 1. `alpha(color, opacity)` multiplies its existing opacity.
 - **Paint:** strokes use `{ paint, width }`; gradients and noise use `stops`. Shape strokes can layer paints; text strokes take one paint.
 - **Derived values:** map number or point tracks to supported animated values, then compose derived outputs with `.map()`.
 
