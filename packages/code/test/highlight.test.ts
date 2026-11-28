@@ -96,7 +96,7 @@ describe("highlight", () => {
       .map(([name]) => name)
       .toSorted();
 
-    expect(names).toEqual(["Code", "ROLES", "codeLayout", "codeTokens", "highlight", "lines"]);
+    expect(names).toEqual(["ROLES", "code", "codeLayout", "codeTokens", "highlight", "lines"]);
   });
 
   test("any other Shiki grammar highlights the same way", () => {

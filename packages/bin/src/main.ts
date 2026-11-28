@@ -1,6 +1,5 @@
 import { plugin } from "bun";
-import { readFile } from "node:fs/promises";
-import { setHost } from "svjeez/tools";
+import { setHost } from "svjeez/render";
 import { assets } from "./assets";
 import { USAGE, browserCommand, downloadChild, initCommand } from "./commands";
 import { MODULES } from "./modules";
@@ -17,11 +16,6 @@ if (!(await downloadChild(process.argv))) {
       for (const [specifier, load] of MODULES) {
         build.module(specifier, async () => ({ exports: { ...(await load()) }, loader: "object" }));
       }
-
-      build.onLoad({ filter: /\.[jt]sx$/ }, async ({ path }) => ({
-        contents: `/** @jsxImportSource svjeez */ ${await readFile(path, "utf8")}`,
-        loader: path.endsWith(".jsx") ? "jsx" : "tsx",
-      }));
     },
   });
 

@@ -1,4 +1,4 @@
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import type { Vec } from "svjeez";
 
 export interface Segment {
@@ -62,12 +62,12 @@ export function parsePath(d: string, quoted: string): Array<Ring> {
 
   for (const [, command, body] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
     if (command === undefined || body === undefined) {
-      throw new SceneError(`<Tex> can't read the outline of a symbol in ${quoted}.`);
+      throw new SceneError(`tex() can't read the outline of a symbol in ${quoted}.`);
     }
     const arity = ARITY.get(command);
 
     if (arity === undefined) {
-      throw new SceneError(`<Tex> can't read the outline of a symbol in ${quoted}.`);
+      throw new SceneError(`tex() can't read the outline of a symbol in ${quoted}.`);
     }
     const n = (body.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
 
@@ -77,20 +77,20 @@ export function parsePath(d: string, quoted: string): Array<Ring> {
     }
 
     if (n.length % arity !== 0) {
-      throw new SceneError(`<Tex> found incomplete coordinates in the outline of ${quoted}.`);
+      throw new SceneError(`tex() found incomplete coordinates in the outline of ${quoted}.`);
     }
     for (let i = 0; i < n.length; i += arity) {
       const at = (k: number): Vec => {
         const x = n[i + k];
         const y = n[i + k + 1];
         if (x === undefined || y === undefined) {
-          throw new SceneError(`<Tex> found incomplete coordinates in the outline of ${quoted}.`);
+          throw new SceneError(`tex() found incomplete coordinates in the outline of ${quoted}.`);
         }
         return [x, y];
       };
       const value = n[i];
       if (value === undefined) {
-        throw new SceneError(`<Tex> found incomplete coordinates in the outline of ${quoted}.`);
+        throw new SceneError(`tex() found incomplete coordinates in the outline of ${quoted}.`);
       }
       let [nextQuad, nextCubic]: [Vec | undefined, Vec | undefined] = [undefined, undefined];
 

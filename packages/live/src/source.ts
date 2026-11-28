@@ -1,11 +1,10 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import { parser as js } from "@lezer/javascript";
 import { Effect } from "effect";
 import { ParseError } from "./errors.ts";
 import { canonical, isRelative, resolveRelative } from "./paths.ts";
-import { entities, hash, isNumber, isString, unescape } from "./text.ts";
+import { hash, isNumber, isString, unescape } from "./text.ts";
 import type {
-  Attribute,
   Definition,
   Duplicate,
   Element,
@@ -14,22 +13,26 @@ import type {
   Json,
   LiteralKind,
   Parsed,
+  Property,
   Range,
   Ref,
 } from "./types.ts";
 
-const parser = js.configure({ dialect: "jsx ts" });
+const parser = js.configure({ dialect: "ts" });
+
+/** A file's syntax tree. Lezer reads it; nothing runs. */
+export const syntax = (text: string): Tree => parser.parse(text);
 
 /**
- * Offsets of the line breaks inside a template literal, a multi-line string or a JSX attribute string. The spaces after
- * one are part of the value, so a move that re-indents the text around them must leave them alone.
+ * Offsets of the line breaks inside a template literal or a multi-line string. The spaces after one are part of the
+ * value, so a move that re-indents the text around them must leave them alone.
  */
 export const verbatimBreaks = (text: string): ReadonlySet<number> => {
   const breaks = new Set<number>();
 
-  parser.parse(text).iterate({
+  syntax(text).iterate({
     enter: ({ name, from, to }) => {
-      if (name !== "TemplateString" && name !== "String" && name !== "JSXAttributeValue") {
+      if (name !== "TemplateString" && name !== "String") {
         return;
       }
 
@@ -50,13 +53,6 @@ const COLOR = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
 const COMMENTS = new Set(["LineComment", "BlockComment"]);
 const PUNCTUATION = new Set(["(", ")", ",", "[", "]", "{", "}"]);
 
-const TAG_NAMES = new Set([
-  "JSXIdentifier",
-  "JSXBuiltin",
-  "JSXMemberExpression",
-  "JSXNamespacedName",
-]);
-
 const textOf = (src: string, node: SyntaxNode | null | undefined) =>
   node ? src.slice(node.from, node.to) : "";
 
@@ -67,6 +63,25 @@ const items = (list: SyntaxNode): Array<SyntaxNode> => {
   for (let at = list.firstChild; at; at = at.nextSibling) {
     if (!PUNCTUATION.has(at.name) && !COMMENTS.has(at.name) && at.name !== "Spread") {
       out.push(at);
+    }
+  }
+
+  return out;
+};
+
+/** The items of an argument or array list, each with the `...` of a spread it starts with. */
+export const listOf = (
+  list: SyntaxNode,
+): Array<{ readonly from: number; readonly to: number; readonly node: SyntaxNode }> => {
+  const out: Array<{ readonly from: number; readonly to: number; readonly node: SyntaxNode }> = [];
+  let spread: number | undefined;
+
+  for (let at = list.firstChild; at; at = at.nextSibling) {
+    if (at.name === "Spread") {
+      spread = at.from;
+    } else if (!PUNCTUATION.has(at.name) && !COMMENTS.has(at.name)) {
+      out.push({ from: spread ?? at.from, to: at.to, node: at });
+      spread = undefined;
     }
   }
 
@@ -115,7 +130,7 @@ const keyOf = (src: string, property: SyntaxNode): string | undefined => {
     return unescape(textOf(src, key).slice(1, -1));
   }
 
-  return undefined;
+  return key?.name === "Number" ? textOf(src, key) : undefined;
 };
 
 const literalOf = (src: string, node: SyntaxNode): Literal | undefined => {
@@ -371,81 +386,64 @@ const paramsAround = (src: string, node: SyntaxNode): ReadonlySet<string> => {
   return names;
 };
 
-const attributeOf = (
+const propertyOf = (
   src: string,
   file: string,
-  attr: SyntaxNode,
+  property: SyntaxNode,
   params: ReadonlySet<string>,
-): Attribute => {
-  const range = { file, from: attr.from, to: attr.to };
-  const text = textOf(src, attr);
+): Property => {
+  const range = { file, from: property.from, to: property.to };
+  const text = textOf(src, property);
+  const name = keyOf(src, property);
 
-  if (attr.name === "JSXSpreadAttribute") {
+  if (name === undefined) {
     return { kind: "spread", name: "...", text, range };
   }
-  const name = textOf(src, attr.firstChild);
-  const value = attr.firstChild?.nextSibling?.nextSibling;
+  const value = property.getChild(":") ? property.lastChild : undefined;
+  const literal = value && literalOf(src, value);
 
-  if (!value) {
-    return {
-      kind: "literal",
-      name,
-      lit: "boolean",
-      form: "shorthand",
-      value: true,
-      text: "",
-      range,
-    };
-  }
-  const valueRange = { file, from: value.from, to: value.to };
-  const valueText = textOf(src, value);
-
-  if (
-    value.name === "JSXAttributeValue" &&
-    (valueText.startsWith('"') || valueText.startsWith("'"))
-  ) {
-    const body = entities(valueText.slice(1, -1));
-
-    return {
-      kind: "literal",
-      name,
-      lit: COLOR.test(body) ? "color" : "string",
-      form: "string",
-      value: body,
-      text: valueText,
-      range,
-      valueRange,
-    };
-  }
-
-  const inner = value.name === "JSXEscape" ? value.firstChild?.nextSibling : undefined;
-  const literal = inner ? literalOf(src, inner) : undefined;
-
-  if (literal) {
+  if (value && literal) {
     return {
       kind: "literal",
       name,
       ...literal,
-      form: "expression",
-      text: valueText,
+      text: textOf(src, value),
       range,
-      valueRange,
+      valueRange: { file, from: value.from, to: value.to },
     };
   }
 
+  const read = value ? textOf(src, value) : text;
+
   const used = [...params].find((param) =>
-    new RegExp(`(?<![\\w$.])${param.replaceAll("$", String.raw`\$`)}(?![\\w$])`).test(valueText),
+    new RegExp(`(?<![\\w$.])${param.replaceAll("$", String.raw`\$`)}(?![\\w$])`).test(read),
   );
 
   return used === undefined
-    ? { kind: "expression", name, text: valueText, range }
-    : { kind: "param", name, text: valueText, range, param: used };
+    ? { kind: "expression", name, text: read, range }
+    : { kind: "param", name, text: read, range, param: used };
+};
+
+/** The props object a call opens with, when it opens with one. */
+const propsObject = (call: SyntaxNode): SyntaxNode | undefined => {
+  const args = call.getChild("ArgList");
+  const first = args ? items(args)[0] : undefined;
+
+  return first?.name === "ObjectExpression" ? first : undefined;
+};
+
+/** Whether a call takes props or children first, which makes it a node of the scene's tree rather than a helper such as `rect(4, 4)`. */
+const isNodeCall = (call: SyntaxNode): boolean => {
+  const args = call.getChild("ArgList");
+  const first = args ? items(args)[0] : undefined;
+
+  return first?.name === "ObjectExpression" || first?.name === "ArrayExpression";
 };
 
 interface Found {
   readonly element: Omit<Element, "children" | "id" | "parent">;
-  /** Where each enclosing element starts, nearest first. */
-  readonly ancestors: ReadonlyArray<number>;
+  /** `from:to` of each enclosing call, nearest first. */
+  readonly ancestors: ReadonlyArray<string>;
 }
 
 const lineCol = (text: string, offset: number) => {
@@ -457,19 +455,19 @@ const lineCol = (text: string, offset: number) => {
 interface Read {
   readonly failure?: ParseError;
   readonly facts: Facts;
-  /** The deepest nesting of JSX elements, ids or not. */
+  /** The deepest nesting of node calls, ids or not. */
   readonly depth: number;
 }
 
 const parseFile = (file: string, src: string, found: Array<Found>, refs: Array<Ref>): Read => {
-  const tree = parser.parse(src);
+  const tree = syntax(src);
   let failure: ParseError | undefined;
   let depth = 0;
   let deepest = 0;
 
   tree.iterate({
-    leave: ({ name }) => {
-      if (name === "JSXElement") {
+    leave: ({ node }) => {
+      if (node.name === "CallExpression" && isNodeCall(node)) {
         depth--;
       }
     },
@@ -482,13 +480,18 @@ const parseFile = (file: string, src: string, found: Array<Found>, refs: Array<R
         failure = new ParseError({
           file,
           ...lineCol(src, node.from),
-          message: "This is not valid TSX.",
+          message: "This is not valid TypeScript.",
         });
 
         return false;
       }
 
-      if (node.name === "CallExpression" && textOf(src, node.firstChild) === "ref") {
+      if (node.name !== "CallExpression") {
+        return undefined;
+      }
+      const callee = textOf(src, node.firstChild);
+
+      if (callee === "ref") {
         const arg = node.getChild("ArgList")?.firstChild?.nextSibling;
 
         if (arg?.name === "String") {
@@ -502,88 +505,55 @@ const parseFile = (file: string, src: string, found: Array<Found>, refs: Array<R
         return undefined;
       }
 
-      if (node.name !== "JSXElement") {
-        return undefined;
+      if (isNodeCall(node)) {
+        deepest = Math.max(deepest, ++depth);
       }
-      deepest = Math.max(deepest, ++depth);
-      const open = node.getChild("JSXOpenTag") ?? node.getChild("JSXSelfClosingTag");
+      const object = propsObject(node);
 
-      if (!open) {
-        return undefined;
-      }
-      let name: SyntaxNode | undefined;
-
-      for (let at = open.firstChild; at; at = at.nextSibling) {
-        if (TAG_NAMES.has(at.name)) {
-          name = at;
-          break;
-        }
-      }
-
-      if (!name) {
+      if (!object) {
         return undefined;
       }
       const params = paramsAround(src, node);
+      const written = items(object).map((property) => propertyOf(src, file, property, params));
+      const idProp = written.findLast((p) => p.name === "id");
 
-      const written = [
-        ...open.getChildren("JSXAttribute"),
-        ...open.getChildren("JSXSpreadAttribute"),
-      ]
-        .sort((a, b) => a.from - b.from)
-        .map((attr) => attributeOf(src, file, attr, params));
-
-      const idAttr = written.findLast((a) => a.name === "id");
-
-      if (idAttr?.kind !== "literal" || !isString(idAttr.value) || !idAttr.valueRange) {
+      if (idProp?.kind !== "literal" || !isString(idProp.value)) {
         return undefined;
       }
-      const lastSpread = written.findLastIndex((a) => a.kind === "spread");
+      const lastSpread = written.findLastIndex((p) => p.kind === "spread");
 
-      const attributes = written.map((attribute, i): Attribute =>
-        attribute.kind === "literal" && attribute.name !== "id" && i < lastSpread
-          ? {
-              kind: "spread",
-              name: attribute.name,
-              text: src.slice(attribute.range.from, attribute.range.to),
-              range: attribute.range,
-            }
-          : attribute,
+      const properties = written.map((property, i): Property =>
+        property.kind === "literal" && property.name !== "id" && i < lastSpread
+          ? { kind: "spread", name: property.name, text: property.text, range: property.range }
+          : property,
       );
 
       const props = Object.fromEntries(
-        attributes.flatMap((attribute) =>
-          attribute.kind === "spread" && attribute.name === "..."
+        properties.flatMap((property) =>
+          property.kind === "spread" && property.name === "..."
             ? []
-            : [[attribute.name, attribute] as const],
+            : [[property.name, property] as const],
         ),
       );
 
-      const close = node.getChild("JSXCloseTag");
-      const ancestors: Array<number> = [];
+      const ancestors: Array<string> = [];
 
       for (let at = node.parent; at; at = at.parent) {
-        if (at.name === "JSXElement") {
-          ancestors.push(at.from);
+        if (at.name === "CallExpression") {
+          ancestors.push(`${at.from}:${at.to}`);
         }
       }
 
       found.push({
         ancestors,
         element: {
-          local: idAttr.value,
+          local: idProp.value,
           scope: scopeOf(src, file, node),
-          component: textOf(src, name),
+          component: callee,
           range: { file, from: node.from, to: node.to },
-          open: { file, from: open.from, to: open.to },
-          selfClosing: open.name === "JSXSelfClosingTag",
-          nameEnd: name.to,
-          closeStart: close?.from ?? node.to,
-          idRange: idAttr.valueRange,
-          childRanges: [...node.getChildren("JSXElement"), ...node.getChildren("JSXEscape")]
-            .sort((a, b) => a.from - b.from)
-            .map((child) => ({ file, from: child.from, to: child.to })),
+          idRange: idProp.valueRange,
           props,
-          attributes,
+          properties,
         },
       });
 
@@ -596,7 +566,7 @@ const parseFile = (file: string, src: string, found: Array<Found>, refs: Array<R
 
 const fullId = (scope: string, local: string): Id => (scope ? `${scope}/${local}` : local);
 
-/** What each tag stands for in each file, for the tags that name a component: where it is defined, and the key of its export in `Program.components`. */
+/** What each called name stands for in each file, for the names of components: where it is defined, and the key of its export in `Program.components`. */
 const definitionsOf = (
   files: ReadonlyMap<string, Facts>,
   tags: ReadonlyMap<string, ReadonlySet<string>>,
@@ -625,23 +595,23 @@ const definitionsOf = (
     [...tags].map(([file, used]) => {
       const facts = files.get(file);
 
-      const found = [...used].flatMap((tag): Array<[string, Definition]> => {
-        const [head = "", member] = tag.split(/\.(.*)/s);
+      const found = [...used].flatMap((name): Array<[string, Definition]> => {
+        const [head = "", member] = name.split(/\.(.*)/s);
         const space = member === undefined ? undefined : facts?.imports.get(head);
 
         if (space?.imported === "*" && member !== undefined) {
-          return [[tag, exported(file, space.from, member)]];
+          return [[name, exported(file, space.from, member)]];
         }
 
-        if (facts?.components.has(tag)) {
-          const name = [...facts.exports].find(([, local]) => local === tag)?.[0] ?? tag;
+        if (facts?.components.has(name)) {
+          const exportedAs = [...facts.exports].find(([, local]) => local === name)?.[0] ?? name;
 
-          return [[tag, { key: `${canonical(file)}#${name}`, scope: `${file}#${tag}` }]];
+          return [[name, { key: `${canonical(file)}#${exportedAs}`, scope: `${file}#${name}` }]];
         }
 
-        const use = facts?.imports.get(tag);
+        const use = facts?.imports.get(name);
 
-        return use ? [[tag, exported(file, use.from, use.imported)]] : [];
+        return use ? [[name, exported(file, use.from, use.imported)]] : [];
       });
 
       return [file, Object.fromEntries(found)] as const;
@@ -650,9 +620,10 @@ const definitionsOf = (
 };
 
 /**
- * Read files into elements, props and refs. Lezer does the reading, so no code runs. An element is listed when it has
- * a literal `id`; its id is `file#binding/id` inside a `component(…)` bound to `binding` and just `id` in scene code. A prop is
- * a literal (JSON, `ease.out`, a hex color) or read-only: `param`, `expression` or `spread`.
+ * Read files into elements, props and refs. Lezer does the reading, so no code runs. An element is a call whose first
+ * argument is an object literal with a literal `id`, as `shape({ id: "bg", ... })`; its id is `file#binding/id` inside a
+ * `component(…)` bound to `binding` and just `id` in scene code. A prop is a literal (JSON, `ease.out`, a hex color) or
+ * read-only: `param`, `expression` or `spread`.
  */
 export const parse = (files: Files): Effect.Effect<Parsed, ParseError> =>
   Effect.suspend(() => {
@@ -675,7 +646,10 @@ export const parse = (files: Files): Effect.Effect<Parsed, ParseError> =>
     const rows = found.map((f) => ({ ...f, id: fullId(f.element.scope, f.element.local) }));
 
     for (const row of rows) {
-      owner.set(`${row.element.range.file}:${row.element.range.from}`, row.id);
+      owner.set(
+        `${row.element.range.file}:${row.element.range.from}:${row.element.range.to}`,
+        row.id,
+      );
     }
     const seen = new Map<Id, (typeof rows)[number]>();
     const duplicates: Array<Duplicate> = [];
@@ -693,8 +667,8 @@ export const parse = (files: Files): Effect.Effect<Parsed, ParseError> =>
     }
 
     const parentOf = (row: (typeof rows)[number]): Id | undefined => {
-      for (const from of row.ancestors) {
-        const id = owner.get(`${row.element.range.file}:${from}`);
+      for (const at of row.ancestors) {
+        const id = owner.get(`${row.element.range.file}:${at}`);
 
         if (id !== undefined) {
           return id;
@@ -749,7 +723,7 @@ export const parse = (files: Files): Effect.Effect<Parsed, ParseError> =>
     });
   });
 
-/** What the tag an element is written with stands for: the key of its component in `Program.components`, and the scope its elements' ids have when its source is among the files. */
+/** What the function an element calls stands for: the key of its component in `Program.components`, and the scope its elements' ids have when its source is among the files. */
 export const definitionOf = (
   parsed: Parsed,
   element: Pick<Element, "component" | "range">,

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { isScene, svg as backend } from "svjeez/tools";
-import type { Scene } from "svjeez/tools";
+import { emitSvg, isScene } from "svjeez/render";
+import type { Scene } from "svjeez/render";
 import { checkEncoding, snapshot } from "./encode.ts";
 import type { Format, SnapshotOptions } from "./encode.ts";
 import { settings } from "./settings.ts";
@@ -156,7 +156,7 @@ export const renderOg = async (
   options: RenderOptions = {},
 ): Promise<Rendered> => {
   const resolved = withDefaults(options);
-  const svg = isScene(source) ? backend.emit(source) : source;
+  const svg = isScene(source) ? emitSvg(source) : source;
   const render = options.render ?? settings.render ?? chromium;
   const bytes = await cached(imageName(svg, options), () => render(svg, resolved));
   const { width, height } = sizeOf(svg);
@@ -195,7 +195,7 @@ export const renderStill = (
   { time, scheme = "light", scale = 2, background = "transparent" }: StillOptions = {},
 ): Promise<Uint8Array> => {
   withDefaults({ time, scheme, scale, format: "png" });
-  const svg = isScene(source) ? backend.emit(source) : source;
+  const svg = isScene(source) ? emitSvg(source) : source;
 
   const name = `${createHash("sha256")
     .update(svg + JSON.stringify({ time, scheme, scale, background }))
@@ -226,7 +226,7 @@ export const ogResponse = async (
   source: Scene | string,
   options: OgResponseOptions = {},
 ): Promise<Response> => {
-  const svg = isScene(source) ? backend.emit(source) : source;
+  const svg = isScene(source) ? emitSvg(source) : source;
   const { bytes, type } = await renderOg(svg, options);
 
   const headers = new Headers({

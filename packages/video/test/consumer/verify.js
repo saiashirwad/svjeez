@@ -4,14 +4,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
-import { Shape, rect, scene, span, track } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
-import { svg as backend } from "svjeez/tools";
+import { rect, scene, shape, span, track } from "svjeez";
+import { emitSvg } from "svjeez/render";
 import { video } from "@svjeez/video";
 
-const svg = backend.emit(
+const svg = emitSvg(
   scene({ size: [64, 48], duration: 1, title: "Slide" }, () =>
-    jsx(Shape, {
+    shape({
       geometry: rect(16, 48),
       fill: "#3EE6D6",
       at: track([0, 0]).to([48, 0], span(0, 1)),

@@ -21,7 +21,7 @@ const isSwap = (value: Item): value is Track<string> | Derived<string> =>
  */
 export const swapping: Mix<string> = (from, to, amount) => (amount >= 1 ? to : from);
 
-/** The track a <Text> swaps, when that is all it holds. */
+/** The track a text() swaps, when that is all it holds. */
 export const swapIn = (content: TextContent, where: string): Track<string> | undefined => {
   const items = flatten(content);
   const found = items.filter(isSwap);
@@ -32,8 +32,8 @@ export const swapIn = (content: TextContent, where: string): Track<string> | und
 
   if (found.length > 1 || items.length > 1) {
     throw new SceneError(
-      `${where} swaps a string track, and a swapping <Text> holds only that track.`,
-      "Give the track its own <Text>, and the other words a <Text> beside it.",
+      `${where} swaps a string track, and a swapping text() holds only that track.`,
+      "Give the track its own text(), and the other words a text() beside it.",
     );
   }
 
@@ -46,7 +46,7 @@ export const swapIn = (content: TextContent, where: string): Track<string> | und
     );
   }
 
-  // SAFETY: a swap that is not derived is a track, and a track of strings is what a <Text> is given.
+  // SAFETY: a swap that is not derived is a track, and a track of strings is what a `text()` is given.
   return only;
 };
 

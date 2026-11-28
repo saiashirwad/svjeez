@@ -1,9 +1,8 @@
-import { Code, highlight, tsx } from "@svjeez/code";
+import { code, highlight, tsx } from "@svjeez/code";
 import type { CodeProps, Lang } from "@svjeez/code";
 import { tomorrow } from "@svjeez/code/palettes";
-import { Group, Shape, font, scene } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
-import { svg as backend } from "svjeez/tools";
+import { font, group, scene, shape } from "svjeez";
+import { emitSvg } from "svjeez/render";
 
 const lang: Lang = tsx;
 
@@ -22,17 +21,12 @@ const props: CodeProps = {
   font: face,
   size: 16,
   palette: tomorrow,
-  children: "const answer = 42;",
+  source: "const answer = 42;",
 };
 
-export const out: string = backend.emit(
+export const out: string = emitSvg(
   scene({ size: [240, 60], duration: 1, title: "Code" }, (canvas) =>
-    jsx(Group, {
-      children: [
-        jsx(Shape, { geometry: canvas.rect, fill: "#FFFFFF" }),
-        jsx(Code, { ...props, at: [10, 10] }),
-      ],
-    }),
+    group([shape({ geometry: canvas.rect, fill: "#FFFFFF" }), code({ ...props, at: [10, 10] })]),
   ),
 );
 

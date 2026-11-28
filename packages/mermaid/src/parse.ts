@@ -1,4 +1,4 @@
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import { fail } from "./errors.ts";
 import type { Line } from "./errors.ts";
 import { parseArchitecture } from "./architecture.ts";

@@ -3,8 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { join } from "node:path";
 import { build, createServer } from "vite";
 import type { HotPayload } from "vite";
-import { Group, scene } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
+import { group, scene } from "svjeez";
 import { getScene } from "../src/scene.ts";
 import { appConfig } from "./app/config.ts";
 
@@ -18,15 +17,15 @@ const label = (text: string) =>
 }`;
 
 const sizedScene = (size: number) =>
-  `import { Shape, rect, scene } from "svjeez";
+  `import { rect, scene, shape } from "svjeez";
 import { label } from "./label";
-export default () => scene({ size: [${size}, 100], duration: 1, title: label }, () => <Shape geometry={rect(10, 10)} fill="#3EE6D6" />);`;
+export default () => scene({ size: [${size}, 100], duration: 1, title: label }, () => shape({ geometry: rect(10, 10), fill: "#3EE6D6" }));`;
 
 const inlineScene = (title: string, extra = "") =>
-  `import { Shape, enter, rect, scene, span } from "svjeez";
-${extra}export default scene({ size: [100, 50], duration: 1, title: "${title}" }, () => (
-  <Shape geometry={rect(10, 10)} fill="#3EE6D6" motion={enter(span(0, 1))} />
-));`;
+  `import { enter, rect, scene, shape, span } from "svjeez";
+${extra}export default scene({ size: [100, 50], duration: 1, title: "${title}" }, () =>
+  shape({ geometry: rect(10, 10), fill: "#3EE6D6", motion: enter(span(0, 1)) }),
+);`;
 
 const prefixOf = (svg: string) => /class="(\w+)root"/.exec(svg)?.[1];
 
@@ -127,10 +126,10 @@ export default await film(component(Label, { text: "x" }), async ({ snap }) => {
 test("the dev server serves a scene and reloads it when the scene or a file it imports changes", async () => {
   const app = join(scratch, "app");
   mkdirSync(app);
-  writeFileSync(join(app, "main.ts"), `export { default } from "../scene.tsx?svjeez";`);
+  writeFileSync(join(app, "main.ts"), `export { default } from "../scene.ts?svjeez";`);
   writeFileSync(join(scratch, "label.ts"), `export const label = "first";`);
 
-  writeFileSync(join(scratch, "scene.tsx"), sizedScene(200));
+  writeFileSync(join(scratch, "scene.ts"), sizedScene(200));
 
   const server = await createServer({
     ...appConfig(app),
@@ -178,7 +177,7 @@ test("the dev server serves a scene and reloads it when the scene or a file it i
     await change("label.ts", `export const label = "second";`);
     expect((await load()).svg).toContain(">second</title>");
 
-    await change("scene.tsx", sizedScene(300));
+    await change("scene.ts", sizedScene(300));
     expect((await load()).module).toContain(`"width": 300`);
   } finally {
     await server.close();
@@ -188,16 +187,14 @@ test("the dev server serves a scene and reloads it when the scene or a file it i
 test("serves a scene model default export as its SVG", async () => {
   const dir = join(scratch, "model");
   mkdirSync(dir);
-  writeFileSync(join(dir, "main.ts"), `export { default } from "./scene.tsx?svjeez";`);
+  writeFileSync(join(dir, "main.ts"), `export { default } from "./scene.ts?svjeez";`);
   writeFileSync(
-    join(dir, "scene.tsx"),
-    `import { Shape, circle, rect, scene } from "svjeez";
-export default scene({ size: [120, 80], duration: 1, title: "Model" }, () => (
-  <>
-    <Shape geometry={rect(120, 80)} fill="#101010" />
-    <Shape geometry={circle(10)} at={[60, 40]} anchor="center" fill="#3EE6D6" />
-  </>
-));`,
+    join(dir, "scene.ts"),
+    `import { circle, rect, scene, shape } from "svjeez";
+export default scene({ size: [120, 80], duration: 1, title: "Model" }, () => [
+  shape({ geometry: rect(120, 80), fill: "#101010" }),
+  shape({ geometry: circle(10), at: [60, 40], anchor: "center", fill: "#3EE6D6" }),
+]);`,
   );
 
   const server = await createServer({
@@ -215,7 +212,7 @@ export default scene({ size: [120, 80], duration: 1, title: "Model" }, () => (
     const src = /"src":\s*"([^"]+)"/.exec(module)![1]!;
     expect(await (await fetch(origin + src)).text()).toContain('<circle cx="60" cy="40" r="10"');
     expect(module).not.toContain("<svg");
-    const { default: ssr } = await server.ssrLoadModule(join(dir, "scene.tsx?svjeez"));
+    const { default: ssr } = await server.ssrLoadModule(join(dir, "scene.ts?svjeez"));
     expect(ssr.svg).toContain('<circle cx="60" cy="40" r="10"');
     expect(getScene(ssr)).toMatchObject({ width: 120, height: 80, title: "Model" });
   } finally {
@@ -227,11 +224,11 @@ test("?svjeez takes its flags in any order and names an unknown one", async () =
   const dir = join(scratch, "flags");
   mkdirSync(dir);
   writeFileSync(
-    join(dir, "scene.tsx"),
-    `import { Shape, circle, scene } from "svjeez";
-export default scene({ size: [60, 40], duration: 1, title: "Flags" }, () => (
-  <Shape geometry={circle(10)} at={[30, 20]} anchor="center" fill="#3EE6D6" />
-));`,
+    join(dir, "scene.ts"),
+    `import { circle, scene, shape } from "svjeez";
+export default scene({ size: [60, 40], duration: 1, title: "Flags" }, () =>
+  shape({ geometry: circle(10), at: [30, 20], anchor: "center", fill: "#3EE6D6" }),
+);`,
   );
 
   const server = await createServer({
@@ -240,7 +237,7 @@ export default scene({ size: [60, 40], duration: 1, title: "Flags" }, () => (
   });
 
   try {
-    const load = (query: string) => server.ssrLoadModule(join(dir, `scene.tsx?svjeez${query}`));
+    const load = (query: string) => server.ssrLoadModule(join(dir, `scene.ts?svjeez${query}`));
     const forward = (await load("&posters&inline")).default;
     const backward = (await load("&inline&posters")).default;
 
@@ -260,7 +257,7 @@ export default scene({ size: [60, 40], duration: 1, title: "Flags" }, () => (
 }, 60_000);
 
 test("getScene() takes a scene model, or a function that returns one", () => {
-  const model = scene({ size: [30, 20], duration: 1, title: "Made" }, () => jsx(Group, {}));
+  const model = scene({ size: [30, 20], duration: 1, title: "Made" }, () => group([]));
 
   expect(getScene(model)).toMatchObject({ width: 30, height: 20, title: "Made" });
   expect(getScene(() => model).svg).toBe(getScene(model).svg);
@@ -277,12 +274,12 @@ test("a scene imports a CommonJS package when the server environment bundles eve
     join(dir, "node_modules/cjs-label/index.js"),
     `Object.defineProperty(exports, "__esModule", { value: true });\nexports.label = "cjs";`,
   );
-  writeFileSync(join(dir, "main.ts"), `export { default } from "./scene.tsx?svjeez";`);
+  writeFileSync(join(dir, "main.ts"), `export { default } from "./scene.ts?svjeez";`);
   writeFileSync(
-    join(dir, "scene.tsx"),
-    `import { Shape, rect, scene } from "svjeez";
+    join(dir, "scene.ts"),
+    `import { rect, scene, shape } from "svjeez";
 import { label } from "cjs-label";
-export default () => scene({ size: [100, 100], duration: 1, title: label }, () => <Shape geometry={rect(10, 10)} fill="#3EE6D6" />);`,
+export default () => scene({ size: [100, 100], duration: 1, title: label }, () => shape({ geometry: rect(10, 10), fill: "#3EE6D6" }));`,
   );
 
   const config = appConfig(dir);
@@ -319,15 +316,15 @@ test("an inline import carries the markup in a browser bundle, each scene with a
   const dir = join(scratch, "inline");
   mkdirSync(dir);
 
-  writeFileSync(join(dir, "a.tsx"), inlineScene("A"));
-  writeFileSync(join(dir, "b.tsx"), inlineScene("B"));
-  writeFileSync(join(dir, "own.tsx"), inlineScene("Own", `export const prefix = "mine";\n`));
+  writeFileSync(join(dir, "a.ts"), inlineScene("A"));
+  writeFileSync(join(dir, "b.ts"), inlineScene("B"));
+  writeFileSync(join(dir, "own.ts"), inlineScene("Own", `export const prefix = "mine";\n`));
   writeFileSync(
     join(dir, "main.ts"),
-    `import a from "./a.tsx?svjeez&inline";
-import b from "./b.tsx?svjeez&inline";
-import own from "./own.tsx?svjeez&inline";
-import plain from "./a.tsx?svjeez";
+    `import a from "./a.ts?svjeez&inline";
+import b from "./b.ts?svjeez&inline";
+import own from "./own.ts?svjeez&inline";
+import plain from "./a.ts?svjeez";
 export default { a, b, own, plain };`,
   );
 
@@ -384,7 +381,7 @@ test("inline imports reject pre-rendered markup whose IDs cannot be prefixed", a
 }, 120_000);
 
 test("getScene() prefixes a scene it emits, and leaves markup it is given", () => {
-  const model = scene({ size: [30, 20], duration: 1, title: "Made" }, () => jsx(Group, {}));
+  const model = scene({ size: [30, 20], duration: 1, title: "Made" }, () => group([]));
 
   expect(getScene(model, { prefix: "p" }).svg).toContain('class="proot"');
   expect(getScene(model).svg).not.toContain("proot");
@@ -393,24 +390,31 @@ test("getScene() prefixes a scene it emits, and leaves markup it is given", () =
   );
 });
 
-test('a scene with a <Shader> compiles its "use gpu" function with the app\'s typegpu', async () => {
+test('a scene with a shader() compiles its "use gpu" function with the app\'s typegpu', async () => {
   const dir = join(scratch, "shader");
   mkdirSync(dir);
 
   writeFileSync(
-    join(dir, "sky.tsx"),
-    `import { Shader, Shape, rect, scene } from "svjeez";
+    join(dir, "sky.ts"),
+    `import { rect, scene, shader, shape } from "svjeez";
 import { d } from "typegpu";
-export default scene({ size: [100, 50], duration: 1, title: "Sky" }, () => (
-  <Shader name="sky" width={100} height={50} inputs={{ glow: 0.5 }} fragment={(uv, input) => {
-    "use gpu";
-    return d.vec4f(uv.x, uv.y, input.glow, 1);
-  }}>
-    <Shape geometry={rect(100, 50)} fill="#3EE6D6" />
-  </Shader>
-));`,
+export default scene({ size: [100, 50], duration: 1, title: "Sky" }, () =>
+  shader(
+    {
+      name: "sky",
+      width: 100,
+      height: 50,
+      inputs: { glow: 0.5 },
+      fragment: (uv, input) => {
+        "use gpu";
+        return d.vec4f(uv.x, uv.y, input.glow, 1);
+      },
+    },
+    shape({ geometry: rect(100, 50), fill: "#3EE6D6" }),
+  ),
+);`,
   );
-  writeFileSync(join(dir, "main.ts"), `export { default } from "./sky.tsx?svjeez&inline";`);
+  writeFileSync(join(dir, "main.ts"), `export { default } from "./sky.ts?svjeez&inline";`);
 
   const outDir = join(scratch, "shader-dist");
 

@@ -1,7 +1,6 @@
 import { BunRuntime } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Function, Path } from "effect";
-import { validateSvg } from "svjeez/frames";
-import { isScene, svg as backend } from "svjeez/tools";
+import { emitSvg, isScene, validateSvg } from "svjeez/render";
 import { ScriptError } from "../../../scripts/errors";
 import { layer as services } from "../../../scripts/services";
 
@@ -14,7 +13,7 @@ Effect.gen(function* () {
   const path = yield* Path.Path;
   const root = path.join(import.meta.dirname, "..");
 
-  const scenes = yield* fs.glob("skills/svjeez/examples/*.tsx", { root });
+  const scenes = yield* fs.glob("skills/svjeez/examples/*.ts", { root });
 
   const [passed, failed] = yield* Effect.partition(
     scenes,
@@ -30,7 +29,7 @@ Effect.gen(function* () {
             const made = isFactory(exported) ? exported() : exported;
 
             if (isScene(made)) {
-              return backend.emit(made);
+              return emitSvg(made);
             }
             if (typeof made === "string") {
               return made;

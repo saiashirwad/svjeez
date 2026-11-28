@@ -4,7 +4,7 @@ import { mount } from "svjeez/page";
 import type { Mounted } from "svjeez/page";
 
 interface SceneProps {
-  /** The scene's markup, from `import art from "./scene.tsx?svjeez&inline"`. */
+  /** The scene's markup, from `import art from "./scenes/fields.ts?svjeez&inline"`. */
   readonly svg: string;
   /** Called once the scene is mounted, with its clocks and slots; the function it returns runs before it is unmounted. */
   readonly onMount: (scene: Mounted) => () => void;

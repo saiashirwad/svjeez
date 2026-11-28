@@ -12,7 +12,7 @@ import type { GeoPermissibleObjects, GeoProjection, GeoStream } from "d3-geo";
 import type { Feature, GeoJsonProperties, Polygon } from "geojson";
 import { line } from "svjeez";
 import type { Geometry, Vec } from "svjeez";
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import { finder, lonLat, positive, read } from "./data.ts";
 import type { GeoData, LonLat, ReadOptions } from "./data.ts";
 import { Outline } from "./outline.ts";
@@ -93,7 +93,7 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
   if (!(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)) {
     throw new SceneError(
       `project() needs a size of [width, height] greater than 0, got ${JSON.stringify(size)}.`,
-      "The map is drawn from [0, 0] to its size; place it with a <Group at={…}>.",
+      "The map is drawn from [0, 0] to its size; place it with a group({ offset: … }, …).",
     );
   }
 

@@ -1,4 +1,4 @@
-import type { Look } from "./kit.tsx";
+import type { Look } from "./kit.ts";
 
 /** Breaks text into lines no wider than `width`, splitting a word that is too long on its own. */
 export const wrap = (l: Look, text: string, size: number, width: number): Array<string> => {

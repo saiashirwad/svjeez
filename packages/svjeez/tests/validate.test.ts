@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { validateSvg } from "svjeez/frames";
+import { validateSvg } from "svjeez/render";
 
 const ringsWarnsWhenAFilterSitsOverManyAnimatedElements = (count: number) =>
   Array.from({ length: count }, () => '<circle class="a m1" r="5"/>').join("");

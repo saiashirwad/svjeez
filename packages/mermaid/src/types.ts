@@ -1,6 +1,6 @@
 import type { DiagramOptions } from "@svjeez/diagrams";
 import type { Span } from "svjeez";
-import type { Where } from "svjeez/tools";
+import type { Where } from "svjeez/render";
 import type { ArchitectureDoc } from "./architecture.ts";
 import type { BlockDoc } from "./block.ts";
 import type { C4Doc } from "./c4.ts";

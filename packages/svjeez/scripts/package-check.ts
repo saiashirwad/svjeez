@@ -43,16 +43,17 @@ Effect.gen(function* () {
   );
 
   yield* fs.writeFileString(
-    path.join(consumer, "index.tsx"),
-    `import { Shape, circle, ease, enter, param, scene, span } from "svjeez";
-import { svg as backend } from "svjeez/tools";
+    path.join(consumer, "index.ts"),
+    `import { circle, ease, enter, scene, shape, span } from "svjeez";
+import { param } from "svjeez/params";
+import { emitSvg } from "svjeez/render";
 import { renderFrames } from "svjeez/frames";
 
 export const speed = param.number(1, { min: 0, max: 4 });
 
 // @ts-expect-error a circle's radius is a number
 circle("2");
-export const svg: string = backend.emit(scene({ size: [10, 10], duration: 1, title: "t" }, () => <Shape geometry={circle(2)} fill="#000000" motion={enter(span(0, 1), { from: { scale: 0 }, curve: ease.pop })} />));
+export const svg: string = emitSvg(scene({ size: [10, 10], duration: 1, title: "t" }, () => shape({ geometry: circle(2), fill: "#000000", motion: enter(span(0, 1), { from: { scale: 0 }, curve: ease.pop }) })));
 export { renderFrames };
 `,
   );
@@ -90,13 +91,11 @@ export { renderFrames };
                             target: "es2022",
                             lib: ["es2022", "dom"],
                             types: [],
-                            jsx: "react-jsx",
-                            jsxImportSource: "svjeez",
                             strict: true,
                             noEmit: true,
                             skipLibCheck: false,
                           },
-                          files: ["index.tsx"],
+                          files: ["index.ts"],
                         }),
                       ),
                       run(
@@ -149,7 +148,7 @@ export { renderFrames };
               ),
             );
 
-          const scene = yield* block("tsx", "export default scene(");
+          const scene = yield* block("ts", "export default scene(");
 
           const title = yield* Option.fromNullishOr(/title: "([^"]+)"/.exec(scene)?.[1]).pipe(
             Effect.fromOption(
@@ -176,9 +175,9 @@ export { renderFrames };
           );
           yield* fs.writeFileString(
             path.join(quickstart, "tsconfig.json"),
-            yield* block("json", "jsxImportSource"),
+            yield* block("json", "NodeNext"),
           );
-          yield* fs.writeFileString(path.join(quickstart, "scene.tsx"), scene);
+          yield* fs.writeFileString(path.join(quickstart, "scene.ts"), scene);
           yield* run(
             ChildProcess.make({
               cwd: quickstart,
@@ -191,7 +190,7 @@ export { renderFrames };
             ChildProcess.make({
               cwd: quickstart,
               stdin: "ignore",
-            })`${process.execPath} node_modules/.bin/svjeez svg scene.tsx --out hello.svg`,
+            })`${process.execPath} node_modules/.bin/svjeez svg scene.ts --out hello.svg`,
           );
 
           if (
@@ -205,14 +204,7 @@ export { renderFrames };
           }
         }),
       ),
-      ...[
-        "svjeez",
-        "svjeez/jsx-runtime",
-        "svjeez/jsx-dev-runtime",
-        "svjeez/tools",
-        "svjeez/frames",
-        "svjeez/page",
-      ].map((entry) =>
+      ...["svjeez", "svjeez/params", "svjeez/render", "svjeez/frames", "svjeez/page"].map((entry) =>
         check(
           `import and require ${entry}`,
           Effect.all([

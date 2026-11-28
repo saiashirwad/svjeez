@@ -9,7 +9,7 @@ export interface JsonObject {
 /** A JSON Schema document. */
 export type JsonSchema = JsonObject;
 
-/** An element's id: `"note"`, or `"card.tsx#NoteCard/note"` when written inside the component `NoteCard` of `card.tsx`. */
+/** An element's id: `"note"`, or `"card.ts#NoteCard/note"` when written inside the component `NoteCard` of `card.ts`. */
 export type Id = string;
 
 export type Files = Readonly<Record<string, string>>;
@@ -63,9 +63,9 @@ export type Prop =
 
 export interface Node {
   readonly id: Id;
-  /** The tag as written. */
+  /** The function as called. */
   readonly component: string;
-  /** The key of its component in `Program.components`, when the tag names one. */
+  /** The key of its component in `Program.components`, when the function names one. */
   readonly definition?: string;
   readonly range: Range;
   readonly props: Readonly<Record<string, Prop>>;
@@ -87,22 +87,19 @@ export interface Change {
 /** How a literal prop is written in the source, which decides how a new value is written back. */
 export type LiteralKind = "string" | "color" | "number" | "boolean" | "null" | "ease" | "json";
 
-/** The way the value sits after `name`: `name`, `name="v"` or `name={v}`. */
-export type AttributeForm = "shorthand" | "string" | "expression";
-
-export type Attribute =
+/** One entry of an element's props object: `name: value`, a shorthand `name`, or a `...spread`. */
+export type Property =
   | {
       readonly kind: "literal";
       readonly name: string;
       readonly lit: LiteralKind;
-      readonly form: AttributeForm;
       readonly value: Json;
-      /** The source text of the value, quotes and braces included. */
+      /** The source text of the value. */
       readonly text: string;
-      /** The whole attribute, `name` included. */
+      /** The whole property, `name:` included. */
       readonly range: Range;
-      /** Just the value, quotes and braces included. Absent for a shorthand. */
-      readonly valueRange?: Range;
+      /** Just the value. */
+      readonly valueRange: Range;
     }
   | {
       readonly kind: ReadOnlyReason;
@@ -113,39 +110,31 @@ export type Attribute =
       readonly param?: string;
     };
 
-/** An element that has a literal `id`. Elements without one cannot be addressed and are not listed. */
+/** A call such as `shape({ id: "bg", ... })`: a function called with a props object that has a literal `id`. Calls without one cannot be addressed and are not listed. */
 export interface Element {
   readonly id: Id;
   /** The id as written in the source, without the scope. */
   readonly local: string;
   /** The `file#binding` of the `component(…)` it is written inside, or `""` for scene code. */
   readonly scope: string;
-  /** The tag as written, `NoteCard` in `<NoteCard />`. See `definitionOf` for the component it stands for. */
+  /** The function as called, `noteCard` in `noteCard({ id: "one" })`. See `definitionOf` for the component it stands for. */
   readonly component: string;
+  /** The whole call. */
   readonly range: Range;
-  /** The opening tag, or the whole tag when it is self-closing. */
-  readonly open: Range;
-  readonly selfClosing: boolean;
-  /** Where the tag name ends, which is where a first attribute goes. */
-  readonly nameEnd: number;
-  /** Where a closing tag begins. Equal to `range.to` when self-closing. */
-  readonly closeStart: number;
-  /** The `"…"` of `id="…"`, quotes included. */
+  /** The `"…"` of `id: "…"`, quotes included. */
   readonly idRange: Range;
-  /** The elements and `{…}` holes written directly between its tags, ids or not, in source order. */
-  readonly childRanges: ReadonlyArray<Range>;
-  readonly props: Readonly<Record<string, Attribute>>;
-  /** Attributes in source order, `{...spread}` included. */
-  readonly attributes: ReadonlyArray<Attribute>;
+  readonly props: Readonly<Record<string, Property>>;
+  /** The props object's entries in source order, spreads included. */
+  readonly properties: ReadonlyArray<Property>;
   readonly parent?: Id;
   readonly children: ReadonlyArray<Id>;
 }
 
-/** The component a JSX tag stands for. */
+/** The component a called function stands for. */
 export interface Definition {
-  /** Its export in `Program.components`: `/groups/a/card.tsx#Card` for a scene file, `wedding#Card` for a library. */
+  /** Its export in `Program.components`: `/groups/a/card.ts#Card` for a scene file, `wedding#Card` for a library. */
   readonly key: string;
-  /** The scope of the ids written inside it, `card.tsx#Card`, when its source is among the files. */
+  /** The scope of the ids written inside it, `card.ts#Card`, when its source is among the files. */
   readonly scope?: string;
 }
 
@@ -167,9 +156,9 @@ export interface Duplicate {
 /** A set of files read into an index of elements, props and refs. Nothing in the source ran. */
 export interface Parsed {
   readonly files: Files;
-  /** The deepest nesting of JSX elements in any file, counting the ones with no id. */
+  /** The deepest nesting of calls that take a props object or a children array, in any file, ids or not. */
   readonly maxDepth: number;
-  /** What each JSX tag stands for, by file and tag. See `definitionOf`. */
+  /** What each called function stands for, by file and name as called. See `definitionOf`. */
   readonly definitions: Readonly<Record<string, Readonly<Record<string, Definition>>>>;
   /** A short hash of each file's text, to tell whether the source an edit was planned against has changed. */
   readonly hashes: Readonly<Record<string, string>>;

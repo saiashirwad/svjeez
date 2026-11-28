@@ -1,6 +1,6 @@
-import type { Fields, Param, ScalarParam, Schema, StandardSchemaV1 } from "svjeez";
-import { svg } from "svjeez/tools";
-import type { Diagnostic } from "svjeez/tools";
+import type { StandardSchemaV1 } from "svjeez";
+import type { Fields, Param, ScalarParam, Schema } from "svjeez/params";
+import type { SvgWarning } from "svjeez/render";
 import { isJsonObject } from "./param-schema.ts";
 import type { Json, JsonObject, JsonSchema } from "./types.ts";
 
@@ -13,7 +13,7 @@ export interface Described {
 
 export interface Reply {
   readonly svg?: string;
-  readonly warnings?: ReadonlyArray<Diagnostic>;
+  readonly warnings?: ReadonlyArray<SvgWarning>;
   readonly error?: { readonly message: string; readonly node?: string };
 }
 
@@ -137,15 +137,13 @@ const isDescription = (value: unknown): value is Described => {
   );
 };
 
-const isDiagnostic = (value: Json): value is JsonObject & Diagnostic => {
+const isWarning = (value: Json): value is JsonObject & SvgWarning => {
   if (!isObject(value)) {
     return false;
   }
   const source = value["source"];
   return (
-    (value["severity"] === "error" || value["severity"] === "warning") &&
-    typeof value["feature"] === "string" &&
-    Object.hasOwn(svg.supports, value["feature"]) &&
+    value["severity"] === "warning" &&
     typeof value["key"] === "string" &&
     typeof value["message"] === "string" &&
     (source === undefined ||
@@ -164,7 +162,7 @@ const isReply = (value: unknown): value is Reply => {
   const error = value["error"];
   return (
     (value["svg"] === undefined || typeof value["svg"] === "string") &&
-    (warnings === undefined || (isArray(warnings) && warnings.every(isDiagnostic))) &&
+    (warnings === undefined || (isArray(warnings) && warnings.every(isWarning))) &&
     (error === undefined ||
       (isObject(error) &&
         typeof error["message"] === "string" &&

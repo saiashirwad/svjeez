@@ -1,4 +1,4 @@
-import type { Attribute, Json } from "./types.ts";
+import type { Json, Property } from "./types.ts";
 
 export const isString = (value: Json | undefined): value is string => typeof value === "string";
 export const isNumber = (value: Json | undefined): value is number => typeof value === "number";
@@ -51,46 +51,6 @@ export const unescape = (body: string): string =>
     },
   );
 
-const ENTITIES = new Map([
-  ["amp", "&"],
-  ["lt", "<"],
-  ["gt", ">"],
-  ["quot", '"'],
-  ["apos", "'"],
-  ["nbsp", "\u00a0"],
-  ["copy", "\u00a9"],
-  ["reg", "\u00ae"],
-  ["trade", "\u2122"],
-  ["hellip", "\u2026"],
-  ["mdash", "\u2014"],
-  ["ndash", "\u2013"],
-  ["lsquo", "\u2018"],
-  ["rsquo", "\u2019"],
-  ["ldquo", "\u201c"],
-  ["rdquo", "\u201d"],
-  ["bull", "\u2022"],
-  ["middot", "\u00b7"],
-  ["times", "\u00d7"],
-  ["deg", "\u00b0"],
-  ["euro", "\u20ac"],
-]);
-
-/** What a JSX attribute string holds: no backslash escapes, but HTML entities are read. */
-export const entities = (body: string): string =>
-  body.replaceAll(
-    /&(?:#x([0-9a-fA-F]+)|#(\d+)|(\w+));/g,
-    (all, hex?: string, dec?: string, name?: string) => {
-      const point =
-        hex !== undefined ? Number.parseInt(hex, 16) : dec !== undefined ? Number(dec) : undefined;
-
-      if (point !== undefined) {
-        return point <= 0x10_ff_ff ? String.fromCodePoint(point) : all;
-      }
-
-      return ENTITIES.get(name ?? "") ?? all;
-    },
-  );
-
 const JS_ESCAPES = new Map([
   ['"', String.raw`\"`],
   ["\\", String.raw`\\`],
@@ -116,17 +76,6 @@ export const jsString = (value: string): string => {
   }
 
   return `${out}"`;
-};
-
-/** A JSX attribute string takes its text as it is, so anything JSX or HTML would read differently goes in `{"…"}` instead. */
-const plainInAttribute = (value: string, quote: string) => {
-  for (const c of value) {
-    if (c === quote || c === "\\" || c === "{" || c === "}" || needsUnicode(c)) {
-      return false;
-    }
-  }
-
-  return true;
 };
 
 export const PROTOTYPE_KEYS: ReadonlySet<string> = new Set([
@@ -201,30 +150,14 @@ export const jsValue = (
 
 const EASE = /^ease\.(?:linear|in|out|inOut|pop|bezier\(\s*-?[\d.]+(?:\s*,\s*-?[\d.]+){3}\s*\))$/;
 
-/** What follows `name` for `value`: `="x"` when JSX would read it back unchanged, else `={…}`. */
-export const attributeValue = (
+/** `value` as the source of a prop. A prop written as an `ease.*` curve stays one when the new value names a curve. */
+export const valueText = (
   value: Json,
-  previous?: Attribute,
-): { readonly text: string } | { readonly issue: string } => {
-  if (isString(value)) {
-    if (previous?.kind === "literal" && previous.lit === "ease" && EASE.test(value)) {
-      return { text: `={${value}}` };
-    }
-
-    const first =
-      previous?.kind === "literal" && previous.form === "string" ? previous.text[0] : undefined;
-
-    const quote = first === "'" ? "'" : '"';
-
-    return plainInAttribute(value, quote)
-      ? { text: `=${quote}${value}${quote}` }
-      : { text: `={${jsString(value)}}` };
-  }
-
-  const written = jsValue(value);
-
-  return "issue" in written ? written : { text: `={${written.text}}` };
-};
+  previous?: Property,
+): { readonly text: string } | { readonly issue: string } =>
+  isString(value) && previous?.kind === "literal" && previous.lit === "ease" && EASE.test(value)
+    ? { text: value }
+    : jsValue(value);
 
 /** A unified diff of one file, as a single hunk with three lines of context. Empty when nothing changed. */
 export const unified = (file: string, before: string, after: string): string => {

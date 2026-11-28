@@ -308,7 +308,7 @@ export class Font {
         this.#format === "system"
           ? `${what} needs a font file, and ${this.family} is only a family name the viewer supplies.`
           : `${what} needs the TTF or OTF file. A ${this.format.toUpperCase()} font embeds, but its tables are compressed.`,
-        "Give the <Run> its advances={[…]} (one per character), or load a TTF or OTF.",
+        "Give the run() its advances: [...] (one per character), or load a TTF or OTF.",
       );
     }
 

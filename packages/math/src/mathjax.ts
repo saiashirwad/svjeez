@@ -5,7 +5,7 @@ import { TeX } from "mathjax-full/js/input/tex.js";
 import { AllPackages } from "mathjax-full/js/input/tex/AllPackages.js";
 import { mathjax } from "mathjax-full/js/mathjax.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import { apply, identity, multiply, parseTransform, scale, translate } from "./matrix.ts";
 import type { Matrix } from "./matrix.ts";
 import { boxRing, mapRing, parsePath, pointsOf, reversed } from "./path.ts";
@@ -99,7 +99,7 @@ const clipped = (
 
     if (!isBox(ring)) {
       throw new SceneError(
-        `<Tex> can't draw ${quoted}: a stretched symbol in it is built from pieces it can't cut.`,
+        `tex() can't draw ${quoted}: a stretched symbol in it is built from pieces it can't cut.`,
         "Write it without that stretchy command, or with a fixed-size symbol.",
       );
     }
@@ -156,7 +156,7 @@ export function typeset(source: string, display: boolean): Typeset {
     container = convert(source, display);
   } catch (error) {
     throw new SceneError(
-      `<Tex> can't read ${quoted}: ${error instanceof Error ? error.message : String(error)}`,
+      `tex() can't read ${quoted}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 
@@ -179,7 +179,7 @@ export function typeset(source: string, display: boolean): Typeset {
     height === undefined
   ) {
     throw new SceneError(
-      `<Tex> can't place ${quoted}: it has no size of its own.`,
+      `tex() can't place ${quoted}: it has no size of its own.`,
       String.raw`Leave out \tag and full-width environments.`,
     );
   }
@@ -194,7 +194,7 @@ export function typeset(source: string, display: boolean): Typeset {
       const error = attribute(node, "data-mjx-error");
 
       if (error !== undefined) {
-        throw new SceneError(`<Tex> can't read ${quoted}: ${error}`);
+        throw new SceneError(`tex() can't read ${quoted}: ${error}`);
       }
       const color = attribute(node, "fill");
       const id = attribute(node, "id");
@@ -225,7 +225,7 @@ export function typeset(source: string, display: boolean): Typeset {
         const [vx, vy, vw, vh] = (attribute(node, "viewBox") ?? "").split(/\s+/).map(Number);
 
         if (vx === undefined || vy === undefined || vw === undefined || vh === undefined) {
-          throw new SceneError(`<Tex> can't place ${quoted}: a nested symbol has no viewBox.`);
+          throw new SceneError(`tex() can't place ${quoted}: a nested symbol has no viewBox.`);
         }
         const [w, h] = [num(node, "width"), num(node, "height")];
 
@@ -244,7 +244,7 @@ export function typeset(source: string, display: boolean): Typeset {
 
         if (drawn) {
           throw new SceneError(
-            `<Tex> can't draw ${JSON.stringify(drawn)} in ${quoted}: the TeX font has no glyph for it.`,
+            `tex() can't draw ${JSON.stringify(drawn)} in ${quoted}: the TeX font has no glyph for it.`,
             "Write it with a TeX command, or leave it out.",
           );
         }
@@ -267,7 +267,7 @@ export function typeset(source: string, display: boolean): Typeset {
         mark("rule", [lineRing(node)]);
       } else {
         throw new SceneError(
-          `<Tex> can't draw ${quoted}: it holds a shape (${kind}) it has no outline for.`,
+          `tex() can't draw ${quoted}: it holds a shape (${kind}) it has no outline for.`,
           "Write it without that command.",
         );
       }

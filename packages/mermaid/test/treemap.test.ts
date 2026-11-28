@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { parseMermaid } from "../src/parse.ts";
 import { drawTreemap, parseTreemap } from "../src/treemap.ts";
@@ -108,7 +108,7 @@ describe("draw treemap", () => {
 
     const chart = drawTreemap(doc, { font: mono, reveal: span(0.5, 0.25) });
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: [800, 600], duration: 4, title: "Treemap", loop: false }, () => chart.node),
     );
 

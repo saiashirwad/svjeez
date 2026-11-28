@@ -1,8 +1,8 @@
 ---
 import Scene from "@svjeez/astro/Scene.astro";
 import { getScene } from "@svjeez/astro/scene";
-import scene from "../scene.tsx";
-import imported from "../scene.tsx?svjeez";
+import scene from "../scene.ts";
+import imported from "../scene.ts?svjeez";
 
 const { posters } = getScene(scene, { posters: { scale: 0.5 } });
 ---

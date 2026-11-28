@@ -1,4 +1,4 @@
-import type { Fields, Param, ScalarParam, Schema } from "svjeez";
+import type { Fields, Param, ScalarParam, Schema } from "svjeez/params";
 import type { Json, JsonObject, JsonSchema } from "./types.ts";
 
 const isJson = (value: unknown): value is Json =>

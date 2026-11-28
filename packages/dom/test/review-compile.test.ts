@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { scene } from "svjeez";
-import { svg } from "svjeez/tools";
+import { emitSvg } from "svjeez/render";
 import { compile } from "../src/index.ts";
 import type { ElementNode, SvgNode } from "../src/index.ts";
 import { pair } from "../src/compile/pair.ts";
@@ -10,7 +10,7 @@ const draw = (root: ElementNode) => {
   const compiled = compile(snapshot(root));
   const [width, height] = compiled.size;
 
-  return svg.emit(
+  return emitSvg(
     scene({ size: [width, height], duration: 1, title: "dom" }, () => compiled.element),
   );
 };

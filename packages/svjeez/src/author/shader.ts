@@ -5,8 +5,9 @@ import { SceneError } from "../model/scene-error";
 import type { Rgb, ShaderField, ShaderMark, ShaderValue, Vec } from "../model/ir";
 import { isClock } from "./clock";
 import type { Clock } from "./clock";
+import { traced } from "./identity";
 import { checkName } from "./names";
-import { Slot } from "./slot";
+import { shaderSlot } from "./slot";
 import { isAnchor } from "./refs";
 import type { Anchor } from "./refs";
 import type { Child, Common, SceneElement } from "./nodes";
@@ -40,8 +41,6 @@ export interface ShaderProps<I extends ShaderInputs = ShaderInputs> extends Comm
    * `"use gpu"` functions and constants from outside: it runs on the GPU, not in the scene.
    */
   readonly fragment: (uv: d.v2f, input: ShaderSees<I>) => d.v4f;
-  /** The fallback, centered in the box: what the plain SVG and a page without WebGPU show. */
-  readonly children?: Child;
 }
 
 type Kind = "f32" | "vec2f" | "vec3f";
@@ -260,26 +259,24 @@ const wgslOf = (
 /**
  * A box of `width` by `height` that a page draws with a WebGPU shader: `fragment` is a TypeGPU function written right
  * here, which the build turns into WGSL and writes into the SVG, and the page's runner draws every frame. It is a
- * `<Slot>`, so it lays out, moves and shows its fallback children as one does, and a page without WebGPU never leaves it.
+ * `slot()`, so it lays out, moves and shows its fallback children as one does, and a page without WebGPU never leaves it.
  * Needs typegpu and unplugin-typegpu installed. The group carries the code in a `<script type="text/wgsl">` and the
  * uniform layout in `data-shader-inputs`. A point input is the anchor's resting place: the shader does not follow it
  * when it moves on a clock.
  */
 // eslint-disable-next-line typescript/no-empty-object-type -- With no inputs, the shader's mapped input type has no fields.
-export const Shader = <const I extends ShaderInputs = {}>({
-  name,
-  inputs,
-  fragment,
-  ...props
-}: ShaderProps<I>): SceneElement => {
-  const label = `<Shader name="${name}">`;
+export const shader = <const I extends ShaderInputs = {}>(
+  { name, inputs, fragment, ...props }: ShaderProps<I>,
+  children?: Child,
+): SceneElement => {
+  const label = `shader("${name}")`;
 
-  checkName(name, "<Shader>", '<Shader name="sky" width={240} height={160} fragment={...} />');
+  checkName(name, "shader()", 'shader({ name: "sky", width: 240, height: 160, fragment: ... })');
 
   if (!isFragment(fragment)) {
     throw new SceneError(
       `${label} needs a fragment function, got ${String(fragment)}.`,
-      'Write one that starts with "use gpu", as in fragment={(uv, input) => { "use gpu"; return d.vec4f(uv, 0, 1); }}.',
+      'Write one that starts with "use gpu", as in fragment: (uv, input) => { "use gpu"; return d.vec4f(uv, 0, 1); }.',
     );
   }
 
@@ -289,11 +286,14 @@ export const Shader = <const I extends ShaderInputs = {}>({
     Object.entries(inputs ?? {}).filter((entry): entry is [string, Anchor] => isAnchor(entry[1])),
   );
 
-  const shader: ShaderMark = { wgsl: wgslOf(label, fragment, types), size, fields };
+  const compiled: ShaderMark = { wgsl: wgslOf(label, fragment, types), size, fields };
 
-  return {
-    ...Slot({ name, ...props }),
-    shader,
-    ...(Object.keys(points).length > 0 && { points }),
-  };
+  return traced(
+    {
+      ...shaderSlot({ name, ...props }, children),
+      shader: compiled,
+      ...(Object.keys(points).length > 0 && { points }),
+    },
+    "shader",
+  );
 };

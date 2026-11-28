@@ -1,6 +1,6 @@
 # API gaps found while making the Claude Pelican 1 film
 
-Each entry says what the film needed and what changed in svjeez. The example scenes in this folder use the fixed APIs; there are no raw SVG strings left in `textures.tsx`.
+Each entry says what the film needed and what changed in svjeez. The example scenes in this folder use the fixed APIs; there are no raw SVG strings left in `textures.ts`.
 
 ## Fixed in this branch
 

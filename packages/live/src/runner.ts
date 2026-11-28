@@ -6,7 +6,7 @@ import type { Program } from "./program.ts";
 
 /**
  * Compiled JavaScript modules, ready for a runner. Every key is a canonical path: a scene file is its own path under a
- * `/` (`/groups/card.tsx`), and a library is `/@lib/<specifier>`. Every import in `files` names a module by one of
+ * `/` (`/groups/card.ts`), and a library is `/@lib/<specifier>`. Every import in `files` names a module by one of
  * those paths, never by a relative one, so a runner that resolves names against the importer (as `workerd` does) finds
  * the same module from any folder.
  */

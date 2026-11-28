@@ -668,8 +668,8 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
 
         if (changing !== undefined) {
           throw new SceneError(
-            `${names.named(d.node.key)} lays out ${names.named(changing)}, which a morph() resizes, brings in or takes away inside a <Sequence>, so the ${asked.label} can't make room for it.`,
-            `Put the ${asked.label} inside the <Sequence>, or inside the morph's states, so each state is laid out on its own.`,
+            `${names.named(d.node.key)} lays out ${names.named(changing)}, which a morph() resizes, brings in or takes away inside a sequence(), so the ${asked.label} can't make room for it.`,
+            `Put the ${asked.label} inside the sequence(), or inside the morph's states, so each state is laid out on its own.`,
             names.whereOf(d.node.key),
           );
         }
@@ -1169,10 +1169,10 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
 const unmoved = (note: Note | undefined): boolean => note?.framed === true || note?.still === true;
 
 const placedInside = (names: Names, key: string, note: Note | undefined, label: string): void => {
-  if (note?.placed && note.settle?.label === "<Align>") {
+  if (note?.placed && note.settle?.label === "align()") {
     throw new SceneError(
       `${names.named(key)} places itself against the canvas or a ref, so it can't sit inside the ${label}, which places its children.`,
-      `Move the <Align> out of the ${label} into a <Group>, and put what it centers inside the <Align>.`,
+      `Move the align() out of the ${label} into a group(), and put what it centers inside the align().`,
       names.whereOf(key),
     );
   }
@@ -1226,7 +1226,7 @@ export const sameAnchors = (
       if (!alike) {
         throw new SceneError(
           `${names.named(node.key)} is placed ${placing(names, before, refs)} in one morph() state and ${placing(names, anchor, refs)} in another. A morph blends points, not anchors.`,
-          "Place it the same way in every state, or put it in a <Group> placed at the anchor in every state and move it inside.",
+          "Place it the same way in every state, or put it in a group() placed at the anchor in every state and move it inside.",
           names.whereOf(node.key),
         );
       }

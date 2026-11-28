@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import { drawEr, parseEr } from "../src/er.ts";
 import type { ErDoc } from "../src/er.ts";
 import type { Line } from "../src/errors.ts";
@@ -111,7 +111,7 @@ describe("drawEr", () => {
 
     const diagram = drawEr(doc, { font: mono });
 
-    const markup = svg.emit(
+    const markup = emitSvg(
       scene({ size: [600, 600], duration: 1, title: "Er", loop: false }, () => diagram.node),
     );
 

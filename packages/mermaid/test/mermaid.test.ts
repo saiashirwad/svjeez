@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import { font, scene, span } from "svjeez";
 import { mermaid, parseMermaid } from "../src/index";
 import type { FlowchartDoc, StateDoc } from "../src/index";
@@ -8,7 +8,7 @@ import { fontFixture } from "../../../fixtures/fonts.ts";
 const drawnHelper = (arrow: string) => {
   const chart = mermaid(`sequenceDiagram\nA${arrow}B: hi`, { font: mono });
 
-  return svg.emit(scene({ size: [400, 300], duration: 1, title: "t" }, () => chart.node));
+  return emitSvg(scene({ size: [400, 300], duration: 1, title: "t" }, () => chart.node));
 };
 
 const crossesHelper = (markup: string) =>
@@ -720,7 +720,7 @@ describe("mermaid", () => {
       { font: mono, reveal: span(0, 0.5) },
     );
 
-    const out = svg.emit(scene({ size: [800, 600], duration: 3, title: "s" }, () => chart.node));
+    const out = emitSvg(scene({ size: [800, 600], duration: 3, title: "s" }, () => chart.node));
 
     expect(out).toContain(">loop<");
     expect(out).toContain(">T<");
@@ -770,7 +770,7 @@ describe("every supported diagram type", () => {
       // SAFETY: the keys of `sources` are the diagram kinds.
       expect<string>(d.kind).toBe(kind);
       expect(d.size[0]).toBeGreaterThan(0);
-      const out = svg.emit(scene({ size: [800, 600], duration: 1, title: kind }, () => d.node));
+      const out = emitSvg(scene({ size: [800, 600], duration: 1, title: kind }, () => d.node));
       expect(out).toContain("<svg");
     });
   }

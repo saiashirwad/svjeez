@@ -1,4 +1,4 @@
-import { FEATURES, diagnose } from "../model/backend";
+import { svgWarnings } from "../model/backend";
 import type { Scene } from "../model/ir";
 import type { Seconds } from "../model/time";
 import { add } from "./inspect-context";
@@ -14,23 +14,17 @@ import {
 } from "./inspect-layout";
 import { movingFilter } from "./inspect-cost";
 import { loopSeam, timing } from "./inspect-timing";
-import { svg } from "../svg/svg";
 import { neverVisible, offCanvas } from "./inspect-visibility";
 import { entriesOf, framesOf, hiddenOf, momentsOf, namesOf, sourcesOf } from "./survey";
 
 const capabilities = (survey: Survey): void => {
-  const backend = svg;
-
-  for (const found of diagnose(survey.scene, backend)) {
+  for (const { warning, fix } of svgWarnings(survey.scene)) {
     add(survey, {
-      code: found.severity === "error" ? "unsupported" : "approximate",
-      severity: found.severity,
-      key: found.key,
-      message: found.message,
-      fix:
-        found.severity === "error"
-          ? `Draw it without ${FEATURES[found.feature]} for ${backend.name}, or emit for a backend that has it.`
-          : `Keep it if the difference is fine for ${backend.name}, or draw it without ${FEATURES[found.feature]}.`,
+      code: "approximate",
+      severity: warning.severity,
+      key: warning.key,
+      message: warning.message,
+      fix,
     });
   }
 };

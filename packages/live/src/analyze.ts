@@ -2,8 +2,6 @@ import type { SyntaxNode } from "@lezer/common";
 import { parser as js } from "@lezer/javascript";
 import { TICK } from "./guard.ts";
 
-const parser = js.configure({ dialect: "jsx ts" });
-
 /** Names a scene has no business with: each one reaches the host's globals or compiles code from a string. */
 const ESCAPES: ReadonlySet<string> = new Set([
   "eval",
@@ -25,7 +23,6 @@ const RESERVED: ReadonlySet<string> = new Set([
   "PropertyName",
   "PropertyDefinition",
   "Label",
-  "JSXIdentifier",
 ]);
 
 const COMMENTS: ReadonlySet<string> = new Set(["LineComment", "BlockComment"]);
@@ -126,7 +123,7 @@ export const analyze = (source: string): Analysis => {
   const escapes: Array<Escape> = [];
   const guards: Array<Change> = [];
 
-  parser.parse(source).iterate({
+  js.parse(source).iterate({
     enter: (ref) => {
       const text = () => source.slice(ref.from, ref.to);
 

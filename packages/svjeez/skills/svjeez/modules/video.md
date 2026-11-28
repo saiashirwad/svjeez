@@ -21,7 +21,7 @@ npx playwright-core install chromium-headless-shell
 - **Parallel capture:** `--pages N` / `pages: N` (default 4) captures frames in N browser tabs at once. More is faster and uses more memory; frames still encode in order. Opaque videos capture as JPEG, transparent ones as PNG.
 - **Even dimensions:** Output pixels = `scene size × scale`, rounded **down** to even numbers (required by H.264).
 - **Theme selection:** `--color-scheme system | light | dark` picks which scheme renders (set it explicitly for dual-theme scenes so CI matches local output).
-- **CLI vs API input:** `svjeez video` accepts a `.tsx`/`.ts` scene or `.svg` file; `video(svg, opts)` in code takes an **SVG string** (`svg.emit(scene)` from `svjeez/tools`).
+- **CLI vs API input:** `svjeez video` accepts a `.ts` scene or `.svg` file; `video(svg, opts)` in code takes an **SVG string** (`emitSvg(scene)` from `svjeez/render`).
 
 ## API map
 
@@ -35,10 +35,10 @@ npx playwright-core install chromium-headless-shell
 CLI:
 
 ```sh
-svjeez video scene.tsx --out scene.mp4 --fps 30 --color-scheme dark
-svjeez video scene.tsx --out big.mp4 --pages 8    # more tabs, faster, more memory
-svjeez video scene.tsx --out draft.mp4 --preview   # fps 12, scale 1, quality low; explicit flags win
-svjeez video scene.tsx --out scene.webm --background transparent --scale 2
+svjeez video scene.ts --out scene.mp4 --fps 30 --color-scheme dark
+svjeez video scene.ts --out big.mp4 --pages 8    # more tabs, faster, more memory
+svjeez video scene.ts --out draft.mp4 --preview   # fps 12, scale 1, quality low; explicit flags win
+svjeez video scene.ts --out scene.webm --background transparent --scale 2
 ```
 
 Programmatic:
@@ -46,10 +46,10 @@ Programmatic:
 ```ts
 import { video } from "@svjeez/video";
 import { writeFile } from "node:fs/promises";
-import { svg } from "svjeez/tools";
-import myScene from "./scene.tsx";
+import { emitSvg } from "svjeez/render";
+import myScene from "./scene.ts";
 
-const out = await video(svg.emit(myScene), { format: "webm", codec: "vp9", fps: 24, loops: 1, scheme: "light" });
+const out = await video(emitSvg(myScene), { format: "webm", codec: "vp9", fps: 24, loops: 1, scheme: "light" });
 await writeFile("scene.webm", out.bytes);
 ```
 

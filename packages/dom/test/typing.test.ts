@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { scene, words } from "svjeez";
-import { valueAt } from "svjeez/tools";
-import type { Model } from "svjeez/tools";
+import { scene } from "svjeez";
+import { valueAt } from "svjeez/render";
+import type { Model } from "svjeez/render";
 import { compile, fade, typing } from "../src/index.ts";
 import type { ElementNode, State, TextChange, TextNode } from "../src/index.ts";
 import { box, snapshot } from "./fixtures.ts";
@@ -144,7 +144,7 @@ describe("typing between states", () => {
       text: (change) => {
         seen.push(change);
 
-        return change.part === "heading" ? typing({ by: words }) : fade;
+        return change.part === "heading" ? typing({ by: "words" }) : fade;
       },
     });
 

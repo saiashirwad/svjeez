@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { openScene } from "svjeez/frames";
-import { svg } from "svjeez/tools";
+import { emitSvg } from "svjeez/render";
 import { film, openPage } from "../src/index.ts";
 import { serve } from "../src/bun.ts";
 import background from "./app/background.html";
@@ -89,7 +89,7 @@ describe("film", () => {
       { scheme: "both", viewport: { width: 400, height: 400 }, onDiagnostics: () => {} },
     );
 
-    const markup = svg.emit(board);
+    const markup = emitSvg(board);
 
     const errors: Array<string> = [];
 
@@ -137,7 +137,7 @@ describe("film", () => {
       { scheme: "both", viewport: { width: 400, height: 400 }, onDiagnostics: () => {} },
     );
 
-    const markup = svg.emit(scene);
+    const markup = emitSvg(scene);
 
     for (const scheme of ["light", "dark"] as const) {
       const view = await openScene(markup, { scheme });
@@ -169,7 +169,7 @@ describe("film", () => {
       { scheme: "both", viewport: { width: 400, height: 400 }, onDiagnostics: () => {} },
     );
 
-    const markup = svg.emit(scene);
+    const markup = emitSvg(scene);
 
     for (const scheme of ["light", "dark"] as const) {
       const view = await openScene(markup, { scheme });
@@ -243,7 +243,7 @@ describe("film", () => {
 
     expect(diagnostics).toEqual([]);
 
-    const markup = svg.emit(scene);
+    const markup = emitSvg(scene);
 
     for (const scheme of ["light", "dark"] as const) {
       const view = await openScene(markup, { scheme });
@@ -324,7 +324,7 @@ describe("film", () => {
 
     expect(diagnostics).toEqual([]);
 
-    const markup = svg.emit(scene);
+    const markup = emitSvg(scene);
 
     for (const scheme of ["light", "dark"] as const) {
       const view = await openScene(markup, { scheme });
@@ -359,7 +359,7 @@ const matches = async (app: Bun.HTMLBundle, viewport: { width: number; height: n
     { viewport, onDiagnostics: (all) => diagnostics.push(...all.map((one) => one.what)) },
   );
 
-  const view = await openScene(svg.emit(scene));
+  const view = await openScene(emitSvg(scene));
 
   try {
     const shown = await view.capture(0.1);

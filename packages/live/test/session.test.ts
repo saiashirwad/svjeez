@@ -17,15 +17,15 @@ import {
 import type { ApplyOptions, Edit, Hooks, Limits, RawInput, State } from "../src/index.ts";
 import { issueText } from "../src/props-check.ts";
 
-const SOURCE = `import { Group, Shape, rect, scene } from "svjeez";
+const SOURCE = `import { group, rect, scene, shape } from "svjeez";
 
 // Kept as written.
-export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
-  <Group id="all">
-    <Shape id="box" geometry={rect(40, 30)} fill="#ff0000" />
-    <Shape id="dot" geometry={rect(4, 4)} fill="#0000ff" />
-  </Group>
-));
+export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
+  group({ id: "all" }, [
+    shape({ id: "box", geometry: rect(40, 30), fill: "#ff0000" }),
+    shape({ id: "dot", geometry: rect(4, 4), fill: "#0000ff" }),
+  ]),
+);
 `;
 
 const recolor = (id: string, fill: string): Edit => ({
@@ -42,8 +42,8 @@ interface Setup {
 
 const layer = ({ limits, hooks }: Setup = {}) =>
   Session.layer({
-    files: { "scene.tsx": SOURCE },
-    entry: "scene.tsx",
+    files: { "scene.ts": SOURCE },
+    entry: "scene.ts",
     ...(limits && { limits }),
     ...(hooks && { hooks }),
   }).pipe(Layer.provide(BunRunner));
@@ -59,7 +59,7 @@ const applying = (edits: ReadonlyArray<Edit>, opts?: ApplyOptions) =>
 
 const current = Session.use((session) => SubscriptionRef.get(session.state));
 
-const sourceOf = (state: State) => state.files["scene.tsx"];
+const sourceOf = (state: State) => state.files["scene.ts"];
 
 interface Recolor {
   readonly color: string;
@@ -82,7 +82,7 @@ const insert = (label: string): Edit => ({
   op: "insert",
   parent: "all",
   at: 1,
-  element: { component: "NoteCard", id: "two", props: { label } },
+  element: { component: "noteCard", id: "two", props: { label } },
 });
 
 const set = (target: string, prop: string, value: number): Edit => ({
@@ -93,13 +93,13 @@ const set = (target: string, prop: string, value: number): Edit => ({
 });
 
 const nest = (depth: number) =>
-  `import { Group, Shape, scene } from "svjeez";
+  `import { group, scene, shape } from "svjeez";
 
-export default scene({ size: [10, 10], duration: 1, title: "T" }, () => (
-  <Group id="all">
-${"<Group>".repeat(depth)}<Shape id="box" />${"</Group>".repeat(depth)}
-  </Group>
-));
+export default scene({ size: [10, 10], duration: 1, title: "T" }, () =>
+  group({ id: "all" }, [
+    ${"group([".repeat(depth)}shape({ id: "box" })${"])".repeat(depth)},
+  ]),
+);
 `;
 
 const open = (source: string) =>
@@ -108,8 +108,8 @@ const open = (source: string) =>
       Session.use((session) => SubscriptionRef.get(session.state)).pipe(
         Effect.provide(
           Session.layer({
-            files: { "scene.tsx": source },
-            entry: "scene.tsx",
+            files: { "scene.ts": source },
+            entry: "scene.ts",
             limits: { maxTreeDepth: 4 },
           }).pipe(Layer.provide(BunRunner)),
         ),
@@ -204,9 +204,9 @@ describe("Session", () => {
     );
 
     expect(state.revision).toBe(3);
-    expect(sourceOf(state)).toContain('fill="#111111"');
-    expect(sourceOf(state)).toContain('fill="#222222"');
-    expect(sourceOf(state)).toContain("opacity={0.5}");
+    expect(sourceOf(state)).toContain('fill: "#111111"');
+    expect(sourceOf(state)).toContain('fill: "#222222"');
+    expect(sourceOf(state)).toContain("opacity: 0.5");
   });
 
   test("a replayed requestId returns the same state, without applying or announcing again", async () => {
@@ -254,7 +254,7 @@ describe("Session", () => {
         Effect.provide(
           Session.layer({
             files: first.files,
-            entry: "scene.tsx",
+            entry: "scene.ts",
             revision: first.revision,
             requestIds: first.requestIds,
             hooks: { afterEdit: (_, change) => Effect.sync(() => void calls.push(change.diff)) },
@@ -274,8 +274,8 @@ describe("Session", () => {
       applying([recolor("box", "#111111")]).pipe(
         Effect.provide(
           Session.layer({
-            files: { "scene.tsx": SOURCE },
-            entry: "scene.tsx",
+            files: { "scene.ts": SOURCE },
+            entry: "scene.ts",
             hooks: {
               validate: (next) =>
                 Effect.gen(function* () {
@@ -308,7 +308,7 @@ describe("Session", () => {
     );
 
     expect(error).toBeInstanceOf(StaleSource);
-    expect(error).toMatchObject({ file: "scene.tsx" });
+    expect(error).toMatchObject({ file: "scene.ts" });
   });
 
   test("hashes that match let the batch through", async () => {
@@ -330,7 +330,7 @@ describe("hooks", () => {
 
   const room: Hooks = {
     beforeEdit: (edit) =>
-      edit.op === "insert" && edit.element.component === "Envelope"
+      edit.op === "insert" && edit.element.component === "envelope"
         ? Effect.fail(new Denied({ reason: "Envelope is not allowed" }))
         : Effect.succeed(edit),
     validate: (state) =>
@@ -362,7 +362,7 @@ describe("hooks", () => {
 
     const { error, state } = await attempt([
       recolor("box", "#111111"),
-      { op: "insert", parent: "all", at: 0, element: { component: "Envelope", id: "mail" } },
+      { op: "insert", parent: "all", at: 0, element: { component: "envelope", id: "mail" } },
     ]);
 
     expect(error).toEqual(new Denied({ reason: "Envelope is not allowed" }));
@@ -379,7 +379,7 @@ describe("hooks", () => {
 
     const state = await run(applying([recolor("box", "#111111")]), { hooks });
 
-    expect(sourceOf(state)).toContain('fill="#abcdef"');
+    expect(sourceOf(state)).toContain('fill: "#abcdef"');
   });
 
   test("validate rejects a state; it is not kept and not announced", async () => {
@@ -427,7 +427,7 @@ describe("hooks", () => {
           yield* Deferred.await(release);
           stored.push({
             requestId: change.requestId,
-            revisionSource: next.files["scene.tsx"] ?? "",
+            revisionSource: next.files["scene.ts"] ?? "",
           });
         }),
     };
@@ -540,7 +540,7 @@ describe("defineEdit", () => {
 
     const state = await run(expanding({ color: "#123456" }, asynchronous));
 
-    expect(sourceOf(state)).toContain('fill="#123456"');
+    expect(sourceOf(state)).toContain('fill: "#123456"');
 
     expect(await failure(expanding({ color: 7 }, asynchronous))).toEqual(
       new InvalidValue({ target: "later", prop: "", issue: "color must be a string" }),
@@ -613,7 +613,7 @@ describe("limits", () => {
               op: "insert",
               parent: "all",
               at: 0,
-              element: { component: "Shape", id: "extra", props: { fill: "#ffffff" } },
+              element: { component: "shape", id: "extra", props: { fill: "#ffffff" } },
             },
           ]),
         );
@@ -678,7 +678,7 @@ describe("Session replaceFile", () => {
 
     const state = await run(
       applying([
-        { op: "replaceFile", file: "scene.tsx", text: SOURCE.replace("#ff0000", "#00ff00") },
+        { op: "replaceFile", file: "scene.ts", text: SOURCE.replace("#ff0000", "#00ff00") },
       ]),
       { hooks },
     );
@@ -691,12 +691,9 @@ describe("Session replaceFile", () => {
   test("is denied by beforeEdit like any edit", async () => {
     const hooks: Hooks = { beforeEdit: () => Effect.fail(new Denied({ reason: "no" })) };
 
-    const error = await failure(
-      applying([{ op: "replaceFile", file: "scene.tsx", text: SOURCE }]),
-      {
-        hooks,
-      },
-    );
+    const error = await failure(applying([{ op: "replaceFile", file: "scene.ts", text: SOURCE }]), {
+      hooks,
+    });
 
     expect(error).toEqual(new Denied({ reason: "no" }));
   });
@@ -714,7 +711,7 @@ describe("issueText", () => {
 });
 
 describe("Session prop validation", () => {
-  const CARD = `import { Group, Shape, component, rect } from "svjeez";
+  const CARD = `import { component, group, rect, shape } from "svjeez";
 
 const props = {
   "~standard": {
@@ -727,31 +724,30 @@ const props = {
   },
 };
 
-export const NoteCard = component({
+export const noteCard = component({
   name: "NoteCard",
   props,
-  render: ({ label }) => (
-    <Group id="back">
-      <Shape id="note" geometry={rect(label.length, 4)} fill="#000000" />
-    </Group>
-  ),
+  render: ({ label }) =>
+    group({ id: "back" }, [
+      shape({ id: "note", geometry: rect(label.length, 4), fill: "#000000" }),
+    ]),
 });
 `;
 
-  const SCENE = `import { Group, scene } from "svjeez";
-import { NoteCard } from "./card.tsx";
+  const SCENE = `import { group, scene } from "svjeez";
+import { noteCard } from "./card.ts";
 
-export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
-  <Group id="all">
-    <NoteCard id="one" label="Hello" />
-  </Group>
-));
+export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
+  group({ id: "all" }, [
+    noteCard({ id: "one", label: "Hello" }),
+  ]),
+);
 `;
 
   const both = (hooks: Hooks = {}) =>
     Session.layer({
-      files: { "scene.tsx": SCENE, "card.tsx": CARD },
-      entry: "scene.tsx",
+      files: { "scene.ts": SCENE, "card.ts": CARD },
+      entry: "scene.ts",
       hooks,
     }).pipe(Layer.provide(BunRunner));
 
@@ -813,7 +809,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
 });
 
 describe("Session batches", () => {
-  const GAUGE = `import { Group, Shape, component, rect } from "svjeez";
+  const GAUGE = `import { component, group, rect, shape } from "svjeez";
 
 const props = {
   "~standard": {
@@ -830,35 +826,34 @@ const props = {
   },
 };
 
-export const Gauge = component({
+export const gauge = component({
   name: "Gauge",
   props,
-  render: ({ min }) => (
-    <Group id="dial">
-      <Shape id="needle" geometry={rect(min + 1, 4)} fill="#000000" />
-    </Group>
-  ),
+  render: ({ min }) =>
+    group({ id: "dial" }, [
+      shape({ id: "needle", geometry: rect(min + 1, 4), fill: "#000000" }),
+    ]),
 });
 `;
 
-  const SCENE = `import { Group, scene } from "svjeez";
-import { Gauge } from "./gauge.tsx";
+  const SCENE = `import { group, scene } from "svjeez";
+import { gauge } from "./gauge.ts";
 
-export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
-  <Group id="all">
-    <Gauge id="g" label="L" min={0} max={10} />
-  </Group>
-));
+export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
+  group({ id: "all" }, [
+    gauge({ id: "g", label: "L", min: 0, max: 10 }),
+  ]),
+);
 `;
 
-  const files = { "scene.tsx": SCENE, "gauge.tsx": GAUGE };
+  const files = { "scene.ts": SCENE, "gauge.ts": GAUGE };
 
   const apply = (edits: ReadonlyArray<Edit>, limits?: Limits) =>
     Effect.runPromise(
       Effect.flip(
         Session.use((session) => session.apply(edits)).pipe(
           Effect.provide(
-            Session.layer({ files, entry: "scene.tsx", ...(limits && { limits }) }).pipe(
+            Session.layer({ files, entry: "scene.ts", ...(limits && { limits }) }).pipe(
               Layer.provide(BunRunner),
             ),
           ),
@@ -869,7 +864,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
   const succeed = (edits: ReadonlyArray<Edit>) =>
     Effect.runPromise(
       Session.use((session) => session.apply(edits)).pipe(
-        Effect.provide(Session.layer({ files, entry: "scene.tsx" }).pipe(Layer.provide(BunRunner))),
+        Effect.provide(Session.layer({ files, entry: "scene.ts" }).pipe(Layer.provide(BunRunner))),
       ),
     );
 
@@ -889,7 +884,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
       op: "insert",
       parent: "all",
       at: 1,
-      element: { component: "Gauge", id: "h", props: { label: "H", min: 0, max: 5 } },
+      element: { component: "gauge", id: "h", props: { label: "H", min: 0, max: 5 } },
     };
 
     expect((await succeed([insert, set("h", "max", 9)])).parsed.order).toContain("h");
@@ -927,7 +922,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
     expect(error).toMatchObject({ reason: expect.stringContaining("after the edits") });
   });
 
-  test("maxTreeDepth counts nested JSX that has no id", async () => {
+  test("maxTreeDepth counts nested node calls that have no id", async () => {
     expect(await open(nest(10))).toBeInstanceOf(Denied);
   });
 });

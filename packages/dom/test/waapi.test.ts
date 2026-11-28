@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { scene } from "svjeez";
-import { isLane, placements } from "svjeez/tools";
-import type { Model } from "svjeez/tools";
+import { isLane, placements } from "svjeez/render";
+import type { Model } from "svjeez/render";
 import { compile } from "../src/index.ts";
 import type { Animation, ElementNode } from "../src/index.ts";
 import { easedAt, parseEasing } from "../src/compile/easing.ts";

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chromium } from "playwright-core";
 import type { Browser } from "playwright-core";
 import { scene } from "svjeez";
-import { svg } from "svjeez/tools";
+import { emitSvg } from "svjeez/render";
 import { captureScript, compile } from "../src/index.ts";
 import type { Corner, ElementNode, Side, Snapshot, SvgNode } from "../src/index.ts";
 import type { Background, Matrix, Placement, Run as Captured } from "../src/schema.ts";
@@ -28,7 +28,7 @@ const draw = (root: ElementNode) => {
   const compiled = compile(snapshot(root));
   const [width, height] = compiled.size;
 
-  const out = svg.emit(
+  const out = emitSvg(
     scene({ size: [width, height], duration: 1, title: "dom" }, () => compiled.element),
   );
 
@@ -620,7 +620,7 @@ describe("a real page", () => {
     const out = compile(captured);
     const [width, height] = out.size;
 
-    const drawn = svg.emit(
+    const drawn = emitSvg(
       scene({ size: [width, height], duration: 1, title: "page" }, () => out.element),
     );
 

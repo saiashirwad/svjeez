@@ -21,12 +21,12 @@ A film file default-exports `await film(target, script, options)` (returns a nor
 
 | Target | Import | How to run | Setup required |
 |---|---|---|---|
-| HTML/app (Bun) | `serve(indexHtml, { selector })` from `@svjeez/dom/bun` | `svjeez check\|frames\|svg\|video film.tsx` | Import `index.html` (`import index from "./index.html"`). |
-| Component (Bun) | `component(Comp, props, { css?, framework?, selector? })` from `@svjeez/dom/bun` | `svjeez check\|frames\|svg\|video film.tsx` | Add `preload = ["@svjeez/dom/bun/preload"]` to `bunfig.toml` in the working dir. Component must live in its own module. |
-| App (Vite) | `serve({ selector, root?, config?, entry? })` from `@svjeez/dom/vite` | `svjeez check\|frames\|svg\|video film.tsx` | Reads the nearest `vite.config.*`. |
-| Component (Vite) | `component(Comp, props, { css?, framework?, selector? })` from `@svjeez/dom/vite` | `import x from "./film.tsx?svjeez"` via `@svjeez/vite`, or `runFilm(file)` from `@svjeez/dom/vite` | Plain `svjeez` CLI cannot load Vite `component()` films directly. |
+| HTML/app (Bun) | `serve(indexHtml, { selector })` from `@svjeez/dom/bun` | `svjeez check\|frames\|svg\|video film.ts` | Import `index.html` (`import index from "./index.html"`). |
+| Component (Bun) | `component(Comp, props, { css?, framework?, selector? })` from `@svjeez/dom/bun` | `svjeez check\|frames\|svg\|video film.ts` | Add `preload = ["@svjeez/dom/bun/preload"]` to `bunfig.toml` in the working dir. Component must live in its own module. |
+| App (Vite) | `serve({ selector, root?, config?, entry? })` from `@svjeez/dom/vite` | `svjeez check\|frames\|svg\|video film.ts` | Reads the nearest `vite.config.*`. |
+| Component (Vite) | `component(Comp, props, { css?, framework?, selector? })` from `@svjeez/dom/vite` | `import x from "./film.ts?svjeez"` via `@svjeez/vite`, or `runFilm(file)` from `@svjeez/dom/vite` | Plain `svjeez` CLI cannot load Vite `component()` films directly. |
 
-- **React JSX pragma:** When `svjeez check` type-checks a film that imports React `.tsx` components under a `jsxImportSource: "svjeez"` tsconfig, put `/** @jsxImportSource react */` on line 1 of each React component file (or give the React folder its own `tsconfig.json` excluded from the parent).
+- **React JSX:** A film file is plain `.ts`; only the React components it films are `.tsx`. Set `"jsx": "react-jsx"` in the tsconfig that covers them (or give the React folder its own `tsconfig.json`).
 - **CSS for `component()`:** Pass `css: [styles]` using `import styles from "./a.css" with { type: "file" }` (Bun) or `import styles from "./a.css?url"` (Vite).
 
 ## Mental model
@@ -58,9 +58,9 @@ A film file default-exports `await film(target, script, options)` (returns a nor
 
 ## Verified snippet
 
-Plain HTML + Bun `serve` (`counter.film.tsx`, paired with `./html/index.html` containing `#app`, `#n`, `#inc`):
+Plain HTML + Bun `serve` (`counter.film.ts`, paired with `./html/index.html` containing `#app`, `#n`, `#inc`):
 
-```tsx
+```ts
 import { film } from "@svjeez/dom";
 import { serve } from "@svjeez/dom/bun";
 import index from "./html/index.html";
@@ -81,10 +81,10 @@ export default await film(
 
 Single React or Svelte component (Bun `component()`, with `preload = ["@svjeez/dom/bun/preload"]` in `bunfig.toml`):
 
-```tsx
+```ts
 import { film } from "@svjeez/dom";
 import { component } from "@svjeez/dom/bun";
-import Badge from "./Badge.tsx"; // starts with /** @jsxImportSource react */
+import Badge from "./Badge.tsx"; // a React component, so a .tsx file
 
 export default await film(
   component(Badge, { label: "Inbox", count: 1 }),
@@ -104,7 +104,7 @@ export default await film(
 - `component() from @svjeez/dom/bun needs the preload` → Add `preload = ["@svjeez/dom/bun/preload"]` to `bunfig.toml` and run from that directory.
 - `component() from @svjeez/dom/vite needs the film file to be loaded through Vite` → Import with `?svjeez` via `@svjeez/vite` or run via `runFilm(file)` instead of `svjeez check`.
 - `component: could not find the module that exports X` → Export the component from its own module (not inline in the film file).
-- `TS2339: Property 'div' does not exist on type 'JSX.IntrinsicElements'` → Add `/** @jsxImportSource react */` to line 1 of every React file.
+- `TS2339: Property 'div' does not exist on type 'JSX.IntrinsicElements'` → Set `"jsx": "react-jsx"` in the tsconfig that covers the React files.
 - `waitForSelector: Timeout 30000ms exceeded` → Fix `selector` to match a visible element on the page.
 - `record: there is already a state named "…"` → Give every `snap()` call a unique name.
 - `film: a theme is filmed in both schemes … not "light"` → Omit `scheme` (or set `"both"`) when passing `theme`.

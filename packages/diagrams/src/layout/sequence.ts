@@ -1,4 +1,4 @@
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import { indexing, union } from "./box.ts";
 import type { Box, Point, Size } from "./box.ts";
 

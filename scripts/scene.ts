@@ -20,16 +20,17 @@ const svjeez = Effect.fn("svjeez")(function* (
   const scenes = path.join(site, "src/scenes");
   const name = scene.replace(/^site:/, "");
 
+  // Scenes are .ts; .tsx stays for films whose app code is React.
+  const inDir = (dir: string) => [
+    path.join(dir, `${name}.ts`),
+    path.join(dir, `${name}.tsx`),
+    path.join(dir, name, "index.ts"),
+    path.join(dir, name, "index.tsx"),
+  ];
+
   const tried = scene.startsWith("site:")
-    ? [path.join(scenes, `${name}.tsx`), path.join(scenes, name, "index.tsx")]
-    : [
-        path.resolve(name),
-        path.join(examples, name, "index.tsx"),
-        path.join(examples, `${name}.tsx`),
-        path.join(examples, name),
-        path.join(scenes, `${name}.tsx`),
-        path.join(scenes, name, "index.tsx"),
-      ];
+    ? inDir(scenes)
+    : [path.resolve(name), ...inDir(examples), path.join(examples, name), ...inDir(scenes)];
 
   const file = yield* Effect.findFirst(
     tried.filter((file) => /\.(tsx?|jsx?|svg)$/.test(file)),

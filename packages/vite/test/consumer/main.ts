@@ -1,5 +1,5 @@
 /// <reference types="@svjeez/vite/client" />
-import scene from "./scene.tsx?svjeez&posters";
+import scene from "./scene.ts?svjeez&posters";
 
 const [{ src: light }] = scene.posters.light;
 const [{ src: dark }] = scene.posters.dark;

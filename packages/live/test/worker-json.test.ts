@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Diagnostic } from "svjeez/tools";
+import type { SvgWarning } from "svjeez/render";
 import { schemaOf, toJson } from "../src/param-schema.ts";
 import { descriptionOf, replyOf, validationOf } from "../src/worker-json.ts";
 
@@ -18,7 +18,7 @@ test("worker descriptions validate nested param declarations before conversion",
         },
       },
     },
-    components: { "/card.tsx#Card": { hasProps: true, jsonSchema: { type: "object" } } },
+    components: { "/card.ts#card": { hasProps: true, jsonSchema: { type: "object" } } },
   });
 
   expect(schemaOf(described.params.declared ?? {})).toMatchObject({
@@ -32,20 +32,19 @@ test("worker descriptions validate nested param declarations before conversion",
   ).toThrow("Invalid worker description");
 });
 
-test("worker replies preserve diagnostics and reject malformed warning fields", () => {
+test("worker replies preserve warnings and reject malformed warning fields", () => {
   const warning = {
     severity: "warning",
-    feature: "softBlur",
     key: "box",
     message: "approximation",
-    source: { file: "scene.tsx", line: 1, column: 2 },
-  } satisfies Diagnostic;
+    source: { file: "scene.ts", line: 1, column: 2 },
+  } satisfies SvgWarning;
   expect(replyOf({ svg: "<svg/>", warnings: [warning] })).toEqual({
     svg: "<svg/>",
     warnings: [warning],
   });
   expect(() => replyOf({ svg: 7 })).toThrow("Invalid worker render reply");
-  expect(() => replyOf({ warnings: [{ ...warning, feature: "not-a-feature" }] })).toThrow(
+  expect(() => replyOf({ warnings: [{ ...warning, severity: "error" }] })).toThrow(
     "Invalid worker render reply",
   );
 });

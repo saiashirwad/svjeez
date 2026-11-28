@@ -39,7 +39,7 @@ const isMaker = (value: unknown): value is MakePlugin => typeof value === "funct
 
 /**
  * unplugin-typegpu's Vite plugin, as the app at `root` has it installed beside typegpu, which compiles the `"use gpu"`
- * functions of a scene's <Shader>; none in an app without them.
+ * functions of a scene's shader(); none in an app without them.
  */
 const typegpu = async (root: string): Promise<Array<PluginOption>> => {
   const require = createRequire(join(root, "package.json"));
@@ -163,7 +163,6 @@ export const createRunner = (app: ResolvedConfig): Runner => {
         cacheDir: app.cacheDir,
         customLogger: app.logger,
         resolve: { alias: app.resolve.alias },
-        oxc: { jsx: { runtime: "automatic", importSource: "svjeez" } },
         environments: {
           svjeez: {
             consumer: "server",

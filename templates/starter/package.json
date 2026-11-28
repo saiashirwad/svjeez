@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "svjeez dev scene.tsx",
-    "check": "svjeez check scene.tsx",
-    "svg": "svjeez svg scene.tsx --out scene.svg",
+    "dev": "svjeez dev scene.ts",
+    "check": "svjeez check scene.ts",
+    "svg": "svjeez svg scene.ts --out scene.svg",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

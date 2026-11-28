@@ -1,4 +1,4 @@
-import type { Scene } from "svjeez/tools";
+import type { Scene } from "svjeez/render";
 
 /** What a card is told about the page it is for: the route's params and props (from `getStaticPaths`) and its URL. */
 export interface OgContext<Props = object> {
@@ -8,7 +8,7 @@ export interface OgContext<Props = object> {
 }
 
 /**
- * What a card file beside a page (`_about.og.tsx` for `about.astro`) exports as its default: a scene, or a function from
+ * What a card file beside a page (`_about.og.ts` for `about.astro`) exports as its default: a scene, or a function from
  * the page to one.
  */
 export type OgCard<Props = object> =

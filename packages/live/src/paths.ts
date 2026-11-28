@@ -1,13 +1,4 @@
-const EXTENSIONS = [
-  ".tsx",
-  ".ts",
-  ".jsx",
-  ".js",
-  "/index.tsx",
-  "/index.ts",
-  "/index.jsx",
-  "/index.js",
-];
+const EXTENSIONS = [".ts", ".js", "/index.ts", "/index.js"];
 
 /** A file name as the canonical path of a module: one leading `/`, no `./`. */
 export const canonical = (name: string): string => `/${name.replace(/^(?:\.?\/)+/, "")}`;

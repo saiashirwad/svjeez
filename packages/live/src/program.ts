@@ -1,15 +1,16 @@
 import { Effect } from "effect";
-import { parse } from "svjeez";
-import type { StandardSchemaV1, Schema } from "svjeez";
+import type { StandardSchemaV1 } from "svjeez";
+import { parse } from "svjeez/params";
+import type { Schema } from "svjeez/params";
 import {
   SceneError,
   componentMeta,
+  emitSvg,
   isComponent,
   isScene,
   isStandardJsonSchema,
-  svg,
-} from "svjeez/tools";
-import type { Diagnostic, Scene } from "svjeez/tools";
+} from "svjeez/render";
+import type { Scene, SvgWarning } from "svjeez/render";
 
 import { RenderError } from "./errors.ts";
 import { NO_PARAMS, schemaOf, toJson } from "./param-schema.ts";
@@ -24,13 +25,13 @@ export interface ComponentEntry {
 /** What a render makes: the SVG, and what the SVG backend warns it cannot draw faithfully. */
 export interface Rendered {
   readonly svg: string;
-  readonly warnings: ReadonlyArray<Diagnostic>;
+  readonly warnings: ReadonlyArray<SvgWarning>;
 }
 
 /** A compiled scene: draw it with params, and what it declares for a host to build a form from. */
 export interface Program {
   readonly render: (params?: JsonObject) => Effect.Effect<Rendered, RenderError>;
-  /** Every `component()` the scene files and the add-on libraries they import export, by `module#exportName`: `/groups/a/card.tsx#Card`, `wedding#Card`. */
+  /** Every `component()` the scene files and the add-on libraries they import export, by `module#exportName`: `/groups/a/card.ts#Card`, `wedding#Card`. */
   readonly components: Readonly<Record<string, ComponentEntry>>;
   /** The params the entry takes, as JSON Schema. */
   readonly params: JsonSchema;
@@ -174,9 +175,9 @@ export const programOf = (
       try: () => {
         reset();
 
-        const warnings: Array<Diagnostic> = [];
+        const warnings: Array<SvgWarning> = [];
 
-        const drawn = svg.emit(sceneOf(entry, params), {
+        const drawn = emitSvg(sceneOf(entry, params), {
           ids,
           onWarning: (warning) => warnings.push(warning),
         });

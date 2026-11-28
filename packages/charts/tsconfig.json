@@ -5,8 +5,6 @@
     "moduleResolution": "bundler",
     "customConditions": ["@svjeez/source"],
     "allowImportingTsExtensions": true,
-    "jsx": "react-jsx",
-    "jsxImportSource": "svjeez",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
@@ -15,9 +13,7 @@
     "lib": ["ESNext"],
     "paths": {
       "svjeez": ["../svjeez/src/index.ts"],
-      "svjeez/jsx-runtime": ["../svjeez/src/jsx-runtime.ts"],
-      "svjeez/jsx-dev-runtime": ["../svjeez/src/jsx-dev-runtime.ts"],
-      "svjeez/tools": ["../svjeez/src/tools.ts"]
+      "svjeez/render": ["../svjeez/src/render.ts"]
     }
   },
   "include": ["src", "test"],

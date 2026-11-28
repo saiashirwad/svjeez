@@ -1,7 +1,7 @@
 import { required } from "./required.ts";
 import { createHash } from "node:crypto";
 import type { SceneSource } from "@svjeez/astro/scene";
-import { isScene, svg as backend } from "svjeez/tools";
+import { emitSvg, isScene } from "svjeez/render";
 import { theme } from "@examples/colors.ts";
 
 type SceneModule = Extract<SceneSource, { readonly src: string }>;
@@ -17,7 +17,7 @@ const markup = (source: SceneSource): string => {
   }
 
   if (isScene(source)) {
-    return backend.emit(source);
+    return emitSvg(source);
   }
 
   if (isModule(source)) {

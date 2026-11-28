@@ -63,4 +63,4 @@ case ":$PATH:" in
   *) echo "$dir isn't on your PATH: add it, or run $dir/svjeez" ;;
 esac
 
-echo "next: svjeez init scenes && svjeez check scenes/scene.tsx"
+echo "next: svjeez init scenes && svjeez check scenes/scene.ts"

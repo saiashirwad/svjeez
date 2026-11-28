@@ -1,6 +1,6 @@
 import type { Color } from "svjeez";
-import { mix } from "./kit.tsx";
-import type { Look } from "./kit.tsx";
+import { mix } from "./kit.ts";
+import type { Look } from "./kit.ts";
 
 /** The i-th categorical color of a diagram's palette; past the last it repeats, softened. */
 export const series = (l: Look, i: number): Color => {

@@ -10,7 +10,7 @@ import { sub } from "../model/vec";
 export type AnchorPlace = Place | readonly [across: number, down: number];
 
 /**
- * What `anchor` takes on a `<Text>`: an AnchorPlace ("top-left", "top", "top-right", "left", "center", "right",
+ * What `anchor` takes on a `text()`: an AnchorPlace ("top-left", "top", "top-right", "left", "center", "right",
  * "bottom-left", "bottom", "bottom-right", or `[across, down]`) or a point on the text's baseline: "baseline-left",
  * "baseline" (centered; "baseline-center" is an alias) or "baseline-right".
  */
@@ -76,7 +76,7 @@ export const pinned = (
 
   if (along !== undefined && baseline === undefined) {
     throw new SceneError(
-      `anchor="${String(anchor)}" on ${where} names a baseline, which only a <Text> has. Use a place on the box, such as "bottom".`,
+      `anchor="${String(anchor)}" on ${where} names a baseline, which only a text() has. Use a place on the box, such as "bottom".`,
     );
   }
 

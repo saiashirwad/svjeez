@@ -65,25 +65,32 @@ export interface PatternOptions {
   readonly rotate?: number;
 }
 
-export interface LinearOptions {
+export interface LinearPointsOptions {
   readonly from: Vec;
   readonly to: Vec;
   readonly stops: Stops;
+  readonly angle?: never;
 }
 
-export interface LinearAcrossOptions {
+export interface LinearAngleOptions {
   readonly angle?: number;
   readonly stops: Stops;
+  readonly from?: never;
+  readonly to?: never;
 }
 
-export interface RadialOptions {
+export type LinearOptions = LinearPointsOptions | LinearAngleOptions;
+
+export interface RadialCircleOptions {
   readonly center: Vec;
   /** A circle's radius, or `[rx, ry]` for an ellipse. */
   readonly radius: number | readonly [rx: number, ry: number];
   readonly stops: Stops;
+  readonly fit?: never;
+  readonly shape?: never;
 }
 
-export interface RadialAcrossOptions {
+export interface RadialBoxOptions {
   /** A named place or fractional `[fx, fy]` point across the node's box (default `"center"`). */
   readonly center?: Place | Vec;
   /** `"cover"` (default) reaches the farthest corner; `"contain"` reaches the nearest edge (inscribed circle). */
@@ -91,7 +98,10 @@ export interface RadialAcrossOptions {
   /** `"circle"` (default), or `"ellipse"` to stretch to the box's aspect, with `fit` read per axis. */
   readonly shape?: RadialShape;
   readonly stops: Stops;
+  readonly radius?: never;
 }
+
+export type RadialOptions = RadialCircleOptions | RadialBoxOptions;
 
 const finite = (point: Vec): boolean => point.every((value) => Number.isFinite(value));
 
@@ -122,8 +132,12 @@ const checked = (stops: Stops, caller: string): Stops => {
   return stops;
 };
 
-export const linear = Object.assign(
-  ({ from, to, stops }: LinearOptions): Gradient => {
+export const linear = (options: LinearOptions): Gradient => {
+  const { stops } = options;
+
+  if (options.from !== undefined) {
+    const { from, to } = options;
+
     if (!finite(from) || !finite(to)) {
       throw new SceneError(
         `linear() needs finite points, got [${from.join(", ")}] and [${to.join(", ")}].`,
@@ -131,20 +145,23 @@ export const linear = Object.assign(
     }
 
     return { kind: "linear", from, to, stops: checked(stops, "linear()") };
-  },
-  {
-    across: ({ angle = 0, stops }: LinearAcrossOptions): Gradient => {
-      if (!Number.isFinite(angle)) {
-        throw new SceneError(`linear.across() needs a finite angle, got ${angle}.`);
-      }
+  }
 
-      return { kind: "linear", angle, stops: checked(stops, "linear.across()") };
-    },
-  },
-);
+  const { angle = 0 } = options;
 
-export const radial = Object.assign(
-  ({ center, radius, stops }: RadialOptions): Gradient => {
+  if (!Number.isFinite(angle)) {
+    throw new SceneError(`linear() needs a finite angle, got ${angle}.`);
+  }
+
+  return { kind: "linear", angle, stops: checked(stops, "linear()") };
+};
+
+export const radial = (options: RadialOptions): Gradient => {
+  const { stops } = options;
+
+  if (options.radius !== undefined) {
+    const { center, radius } = options;
+
     if (!finite(center)) {
       throw new SceneError(`radial() needs a finite center, got [${center.join(", ")}].`);
     }
@@ -162,36 +179,28 @@ export const radial = Object.assign(
     }
 
     return { kind: "radial", center, radius, stops: checked(stops, "radial()") };
-  },
-  {
-    across: ({
-      center = "center",
-      fit = "cover",
-      shape = "circle",
-      stops,
-    }: RadialAcrossOptions): Gradient => {
-      if (isArray(center) && !finite(center)) {
-        throw new SceneError(
-          `radial.across() needs a finite fractional center, got [${center.join(", ")}].`,
-        );
-      }
+  }
 
-      if (shape !== "circle" && shape !== "ellipse") {
-        throw new SceneError(
-          `radial.across() takes a shape of "circle" or "ellipse", got ${JSON.stringify(shape)}.`,
-        );
-      }
+  const { center = "center", fit = "cover", shape = "circle" } = options;
 
-      return {
-        kind: "radial",
-        center,
-        fit,
-        ...(shape === "ellipse" && { shape }),
-        stops: checked(stops, "radial.across()"),
-      };
-    },
-  },
-);
+  if (isArray(center) && !finite(center)) {
+    throw new SceneError(`radial() needs a finite fractional center, got [${center.join(", ")}].`);
+  }
+
+  if (shape !== "circle" && shape !== "ellipse") {
+    throw new SceneError(
+      `radial() takes a shape of "circle" or "ellipse", got ${JSON.stringify(shape)}.`,
+    );
+  }
+
+  return {
+    kind: "radial",
+    center,
+    fit,
+    ...(shape === "ellipse" && { shape }),
+    stops: checked(stops, "radial()"),
+  };
+};
 
 export const pattern = ({ size, tile, offset = [0, 0], rotate = 0 }: PatternOptions): Pattern => {
   if (!size.every((side) => side > 0 && Number.isFinite(side))) {
@@ -246,10 +255,8 @@ export interface NoiseOptions {
   readonly rotate?: number;
 }
 
-/** Leaves a part unpainted: a node whose fill and stroke are both `none` is left out of the scene. */
-export interface None {
-  readonly kind: "none";
-}
+/** Leaves a part unpainted: a node whose fill and stroke are both `"none"` is left out of the scene. */
+export type None = "none";
 
 /** One layer of a layered fill or stroke, painted over the layers before it. */
 export interface PaintLayer {
@@ -261,10 +268,8 @@ export interface PaintLayer {
   readonly effects?: ReadonlyArray<Effect>;
 }
 
-/** What a `fill` or stroke `color` takes: one paint, or layers painted bottom to top. */
+/** What a `fill` or stroke `paint` takes: one paint, or layers painted bottom to top. */
 export type Paints = Anim<Paint> | ReadonlyArray<Anim<Paint> | PaintLayer>;
-
-export const none: None = Object.freeze({ kind: "none" });
 
 const wholeAtLeast = (value: number, low: number): boolean =>
   Number.isInteger(value) && value >= low;
@@ -332,8 +337,7 @@ export const noise = ({
 export const isNoise = (paint: unknown): paint is Noise =>
   typeof paint === "object" && paint !== null && "kind" in paint && paint.kind === "noise";
 
-export const isNone = (paint: unknown): paint is None =>
-  typeof paint === "object" && paint !== null && "kind" in paint && paint.kind === "none";
+export const isNone = (paint: unknown): paint is None => paint === "none";
 
 export const isPaintLayer = (paint: unknown): paint is PaintLayer =>
   typeof paint === "object" && paint !== null && !isArray(paint) && "paint" in paint;
@@ -420,7 +424,7 @@ export const gradientOf = (
   }
 
   if ("angle" in given) {
-    const { x, y, width, height } = measured("linear.across()");
+    const { x, y, width, height } = measured("linear()");
     const [dx, dy] = [snap(Math.cos(given.angle * DEG)), snap(Math.sin(given.angle * DEG))];
     const half = (Math.abs(width * dx) + Math.abs(height * dy)) / 2;
     const [cx, cy] = [x + width / 2, y + height / 2];
@@ -445,11 +449,11 @@ export const gradientOf = (
     };
   }
 
-  const area = measured("radial.across()");
+  const area = measured("radial()");
 
   const center: Vec = isArray(given.center)
     ? [area.x + given.center[0] * area.width, area.y + given.center[1] * area.height]
-    : placeIn(area, given.center, [0, 0], "radial.across()");
+    : placeIn(area, given.center, [0, 0], "radial()");
 
   if (given.shape === "ellipse") {
     const near = [

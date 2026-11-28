@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import { parseBlock } from "../src/block.ts";
 import type { BlockDoc } from "../src/block.ts";
 import type { Line } from "../src/errors.ts";
@@ -154,7 +154,7 @@ describe("mermaid block", () => {
   test("draws the doc with a part for each block, group and edge", () => {
     const chart = mermaid(text, { font: mono, reveal: span(0, 0.5) });
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: [800, 500], duration: 4, title: "Block", loop: false }, () => chart.node),
     );
 

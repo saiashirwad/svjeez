@@ -1,17 +1,17 @@
 import type { Vec, Font, FontFamily, FontValue } from "svjeez";
 
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import { sourceLines } from "./highlight.ts";
 
-/** What sets where code's characters land: the same props `<Code>` takes, and where it is placed. */
+/** What sets where code's characters land: the same props `code()` takes, and where it is placed. */
 export interface CodeStyle {
   readonly font: FontValue;
   readonly size: number;
   readonly lineHeight?: number;
   readonly tabSize?: number;
-  /** The `<Code>`'s `at`, so the boxes come out in the coordinates it is placed in; with `anchor`, where that point of `bounds` lands instead. Default [0, 0]. */
+  /** The `code()`'s `at`, so the boxes come out in the coordinates it is placed in; with `anchor`, where that point of `bounds` lands instead. Default [0, 0]. */
   readonly at?: Vec;
-  /** The point of the block's `bounds` that `at` names, as fractions of its width and height: [0.5, 0] centers it on `at` horizontally. Left out, `at` is the `<Code>`'s own `at`. */
+  /** The point of the block's `bounds` that `at` names, as fractions of its width and height: [0.5, 0] centers it on `at` horizontally. Left out, `at` is the `code()`'s own `at`. */
   readonly anchor?: readonly [number, number];
 }
 
@@ -28,9 +28,9 @@ export interface CodeBox {
 
 /** Where code's characters are, with lines and columns counted from 0 like string indices. */
 export interface CodeLayout {
-  /** The source's lines, tabs expanded, as `<Code>` draws them. */
+  /** The source's lines, tabs expanded, as `code()` draws them. */
   readonly lines: ReadonlyArray<string>;
-  /** The block's top-left corner once `anchor` is applied: give it to `<Code>` as `at`. */
+  /** The block's top-left corner once `anchor` is applied: give it to `code()` as `at`. */
   readonly origin: Vec;
   /** The whole block: its widest line by every line's cell, the box `anchor` is measured on. */
   readonly bounds: CodeBox;
@@ -70,7 +70,7 @@ const boxOf = (x: number, y: number, width: number, height: number): CodeBox => 
 });
 
 /**
- * Lays out `source` the way `<Code>` with this style does, so a highlight, a cursor or an arrow lands on a character range
+ * Lays out `source` the way `code()` with this style does, so a highlight, a cursor or an arrow lands on a character range
  * with the font's real advances. Each line's cell is `lineHeight` × `size` tall, centered on its text, so cells tile with no gap.
  */
 export const codeLayout = (
@@ -94,7 +94,7 @@ export const codeLayout = (
   const width = Math.max(0, ...lines.map((text) => face.measure(text, size)));
   const height = lines.length * pitch;
   const lift = ((ascent + descent) * size - pitch) / 2;
-  // With no anchor, `at` is the `<Code>`'s own `at`; an anchor is a point of the cells' bounds, which start `lift` from it.
+  // With no anchor, `at` is the `code()`'s own `at`; an anchor is a point of the cells' bounds, which start `lift` from it.
   const left = anchor ? at[0] - anchor[0] * width : at[0];
   const top = anchor ? at[1] - anchor[1] * height - lift : at[1];
 

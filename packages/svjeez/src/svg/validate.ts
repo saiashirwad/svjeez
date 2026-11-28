@@ -77,7 +77,7 @@ const imageHrefs = (source: string): Array<string> => {
       continue;
     }
     warnings.push(
-      `<${tag} href="${href.length > 60 ? `${href.slice(0, 57)}...` : href}"> will not load when the SVG is shown through <img> (GitHub, Markdown). Embed the image as a data URI (picture.load() and <Picture>) for a file that must work in every delivery mode; picture.ref() is for an SVG opened directly or inlined in HTML.`,
+      `<${tag} href="${href.length > 60 ? `${href.slice(0, 57)}...` : href}"> will not load when the SVG is shown through <img> (GitHub, Markdown). Embed the image as a data URI (picture.load() and picture()) for a file that must work in every delivery mode; picture.ref() is for an SVG opened directly or inlined in HTML.`,
     );
   }
 

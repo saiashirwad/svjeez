@@ -29,7 +29,7 @@ export interface Authored {
   readonly count?: {
     readonly ticks: ReadonlyArray<{ readonly t: Seconds; readonly text: string }>;
   };
-  /** A <Picture> whose zoom or focus moves: its box is the frame the picture is clipped to, not its children's. */
+  /** A `picture()` whose zoom or focus moves: its box is the frame the picture is clipped to, not its children's. */
   readonly frame?: true;
 }
 
@@ -250,7 +250,7 @@ export type Rgb = readonly [red: number, green: number, blue: number];
 /** A named field of a shader's uniform struct, `at` bytes in. */
 export type ShaderField = ShaderValue & { readonly name: string; readonly at: number };
 
-/** The WGSL a `<Shader>` is drawn with, and the uniform struct it reads, `size` bytes of `fields`. */
+/** The WGSL a `shader()` is drawn with, and the uniform struct it reads, `size` bytes of `fields`. */
 export interface ShaderMark {
   readonly wgsl: string;
   readonly size: number;
@@ -281,11 +281,11 @@ interface Base {
   /** The one color scheme it shows in; it shows in both without one. */
   readonly scheme?: Scheme;
   readonly authored?: Authored;
-  /** The name of the <Slot> this group is: page code puts its own HTML in the group's box. */
+  /** The name of the `slot()` this group is: page code puts its own HTML in the group's box. */
   readonly slot?: string;
-  /** Set on a <Shader>'s group, which is also a slot: what a page draws in the box. */
+  /** Set on a `shader()`'s group, which is also a slot: what a page draws in the box. */
   readonly shader?: ShaderMark;
-  /** Set on the top nodes of a clocked `<Sequence>`; the nodes inside them run on that clock too. */
+  /** Set on the top nodes of a clocked `sequence()`; the nodes inside them run on that clock too. */
   readonly clock?: ClockMark;
 }
 

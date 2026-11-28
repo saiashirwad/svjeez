@@ -92,8 +92,6 @@ const FALLBACK = {
   moduleResolution: "bundler",
   allowImportingTsExtensions: true,
   resolveJsonModule: true,
-  jsx: "react-jsx",
-  jsxImportSource: "svjeez",
   strict: true,
   skipLibCheck: true,
   noEmit: true,

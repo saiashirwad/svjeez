@@ -31,7 +31,7 @@ import type {
   StateTransition,
 } from "@svjeez/diagrams";
 import type { Span } from "svjeez";
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import { drawArchitecture } from "./architecture.ts";
 import { drawBlock } from "./block.ts";
 import { drawC4 } from "./c4.ts";

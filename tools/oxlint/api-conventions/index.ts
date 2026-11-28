@@ -174,6 +174,34 @@ const literals = (type: ESTree.TSType | undefined): Array<ESTree.TSTypeLiteral> 
     : [];
 };
 
+const propsEndsInOptions = (node: Callable, type: ESTree.TSType | undefined) =>
+  references(type).some((reference) => {
+    const name = referenceName(reference);
+    return (
+      name !== undefined &&
+      name.endsWith("Options") &&
+      !(
+        reference.typeName.type === "Identifier" &&
+        node.typeParameters?.params.some((parameter) => parameter.name.name === name)
+      )
+    );
+  });
+
+const isNodeFactory = (node: Callable): boolean => {
+  if (node.params.length !== 2) {
+    return false;
+  }
+  const first = node.params[0] && parameter(node.params[0]);
+  const second = node.params[1] && parameter(node.params[1]);
+  if (!first || second?.type !== "Identifier" || second.name !== "children") {
+    return false;
+  }
+  if (first.type === "Identifier" && first.name === "options") {
+    return false;
+  }
+  return !propsEndsInOptions(node, first.typeAnnotation?.typeAnnotation);
+};
+
 const optionsLast = defineRule({
   meta: {
     type: "suggestion",
@@ -185,6 +213,9 @@ const optionsLast = defineRule({
     return {
       Program(program) {
         for (const { name, names, node } of surface(program).functions) {
+          if (isNodeFactory(node)) {
+            continue;
+          }
           const build = node.params[1] && parameter(node.params[1]);
           const builder =
             node.params.length === 2 && build?.type === "Identifier" && build.name === "build";

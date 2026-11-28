@@ -39,58 +39,54 @@ test("version names the build", () => {
 
 test("check reports type errors at their line, with a fix, and exits 1", () => {
   const file = write(
-    "typed.tsx",
-    `import { Shape, circle, scene } from "svjeez";
+    "typed.ts",
+    `import { circle, scene, shape } from "svjeez";
 
 const COLORS: readonly string[] = ["#FF0000"];
 
-export default scene({ size: [100, 100], duration: 1, loop: false, title: "T", desc: "D" }, () => (
-  <Shape geometry={circle(5)} at={[50, 50]} fill={COLORS[0]!} />
-));
+export default scene({ size: [100, 100], duration: 1, loop: false, title: "T", desc: "D" }, () =>
+  shape({ geometry: circle(5), at: [50, 50], fill: COLORS[0]! }),
+);
 `,
   );
 
   const { code, out } = run("check", file);
 
   expect(code).toBe(1);
-  expect(out).toContain("typed.tsx:6:");
+  expect(out).toContain("typed.ts:6:");
   expect(out).toContain("type-error  error: TS2322");
   expect(out).toContain("Colors are hex literals");
 });
 
 test("a lone scene builds and keeps its line numbers", () => {
   const file = write(
-    "lone.tsx",
-    `import { Group, Shape, circle, ease, scene, span, track } from "svjeez";
+    "lone.ts",
+    `import { circle, ease, group, scene, shape, span, track } from "svjeez";
 
-export default scene({ size: [200, 100], duration: 2, title: "Lone", desc: "Dots." }, () => (
-  <Group>
-    {[0, 1].map((i) => (
-      <Shape key={\`dot-\${i}\`} geometry={circle(5)} at={[50 + i * 50, 50]} fill="#000000" />
-    ))}
-    <Shape key="mover" geometry={circle(5)} at={track([0, 80]).to([200, 80], span(0, 1), { curve: ease.out })} fill="#000000" />
-  </Group>
-));
+export default scene({ size: [200, 100], duration: 2, title: "Lone", desc: "Dots." }, () =>
+  group([
+    ...[0, 1].map((i) => shape({ key: \`dot-\${i}\`, geometry: circle(5), at: [50 + i * 50, 50], fill: "#000000" })),
+    shape({ key: "mover", geometry: circle(5), at: track([0, 80]).to([200, 80], span(0, 1), { curve: ease.out }), fill: "#000000" }),
+  ]),
+);
 `,
   );
 
   const { code, out } = run("check", file);
 
   expect(out).not.toContain("error:");
-  expect(out).toContain('lone.tsx:8:5  loop-seam  warning: <Shape> "mover"');
+  expect(out).toContain('lone.ts:6:5  loop-seam  warning: shape() "mover"');
   expect(code).toBe(0);
 });
 
 test("a number as a key type-checks and builds", () => {
   const file = write(
-    "keyed.tsx",
-    `import { Group, Shape, circle, scene } from "svjeez";
+    "keyed.ts",
+    `import { circle, group, scene, shape } from "svjeez";
 
-export default scene({ size: [100, 100], duration: 1, loop: false, title: "K", desc: "D" }, () => (
-  <Group>
-    {[0, 1].map((i) => <Shape key={i} geometry={circle(5)} at={[30 + i * 40, 50]} fill="#000000" />)}
-  </Group>
-));
+export default scene({ size: [100, 100], duration: 1, loop: false, title: "K", desc: "D" }, () =>
+  group([0, 1].map((i) => shape({ key: i, geometry: circle(5), at: [30 + i * 40, 50], fill: "#000000" }))),
+);
 `,
   );
 
@@ -104,7 +100,7 @@ test("a bunfig.toml beside the scene doesn't change how the binary loads it", ()
   write("bunfig.toml", 'preload = ["./missing-preload.ts"]\n');
 
   try {
-    expect(run("check", "lone.tsx").out).toContain("0 errors");
+    expect(run("check", "lone.ts").out).toContain("0 errors");
   } finally {
     rmSync(join(dir, "bunfig.toml"));
   }
@@ -121,7 +117,7 @@ test("init readies an empty folder: types, a tsconfig and a scene that checks cl
   const tsconfig = JSON.parse(readFileSync(join(dir, folder, "tsconfig.json"), "utf8"));
   expect(tsconfig.compilerOptions.paths.svjeez).toEqual(["./.svjeez/types/svjeez/index.d.ts"]);
 
-  const checked = run("check", join(folder, "scene.tsx"));
+  const checked = run("check", join(folder, "scene.ts"));
   expect(checked.out).toContain("0 errors, 0 warnings");
   expect(checked.code).toBe(0);
 }, 60_000);

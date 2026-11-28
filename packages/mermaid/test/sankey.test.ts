@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { mermaid, parseMermaid } from "../src/index";
 import { parseSankey } from "../src/sankey.ts";
@@ -78,7 +78,7 @@ describe("mermaid sankey", () => {
       reveal: span(0, 0.5),
     });
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: [800, 500], duration: 4, title: "Sankey", loop: false }, () => chart.node),
     );
 

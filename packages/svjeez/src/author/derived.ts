@@ -77,6 +77,10 @@ export class Derived<T> {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return together([this as Derived<number>, ...others]) as Together<[T, ...ValuesOf<S>]>;
   }
+
+  window(this: T extends number ? Derived<T> : never, from: number, to: number): Derived<number> {
+    return within(this, from, to);
+  }
 }
 
 export const isDerived = <T>(value: Anim<T> | Anchor | undefined): value is Derived<T> =>
@@ -197,20 +201,30 @@ export const mappedTrack = <T, U>(
  * A value's progress between `from` and `to`, from 0 to 1 and held outside: a draw timeline seen as one part's own.
  * A track's window is exact and cheap, where a map() of it is sampled.
  */
-export const within = (value: Anim<number>, from: number, to: number): Anim<number> => {
+export function within(
+  value: Track<number> | Derived<number>,
+  from: number,
+  to: number,
+): Derived<number>;
+export function within(value: Anim<number>, from: number, to: number): Anim<number>;
+export function within(value: Anim<number>, from: number, to: number): Anim<number> {
   if (!(from < to)) {
     throw new SceneError(
       `A window runs from ${from} to ${to}, which is not a span.`,
-      "Give a start below its end, as in within(draw, 0.2, 0.8).",
+      "Give a start below its end, as in track.window(draw, 0.2, 0.8).",
     );
   }
 
-  if (!isTrack(value)) {
-    return through(value, (progress) => ramp(progress, from, to));
+  if (isTrack(value)) {
+    return new Derived([new Window(value, from, to)], ([progress]) => numberRead(progress));
   }
 
-  return new Derived([new Window(value, from, to)], ([progress]) => numberRead(progress));
-};
+  if (isDerived(value)) {
+    return value.map((progress) => ramp(progress, from, to));
+  }
+
+  return ramp(value, from, to);
+}
 
 const readable = (value: unknown): value is Read =>
   isNumber(value)

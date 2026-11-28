@@ -3,10 +3,10 @@ import vm from "node:vm";
 import { Effect, Layer } from "effect";
 // eslint-disable-next-line import/no-namespace -- Supply the whole runtime namespace to the test module loader.
 import * as svjeez from "svjeez";
-// eslint-disable-next-line import/no-namespace -- Supply the whole JSX runtime namespace to the test module loader.
-import * as jsxDevRuntime from "svjeez/jsx-dev-runtime";
-// eslint-disable-next-line import/no-namespace -- Supply the whole tooling namespace to the test module loader.
-import * as tools from "svjeez/tools";
+// eslint-disable-next-line import/no-namespace -- Supply the whole params namespace to the test module loader.
+import * as params from "svjeez/params";
+// eslint-disable-next-line import/no-namespace -- Supply the whole rendering namespace to the test module loader.
+import * as render from "svjeez/render";
 import {
   BrowserRunner,
   BunRunner,
@@ -32,14 +32,14 @@ import type { Define } from "../src/commonjs.ts";
 
 import type { Namespace } from "../src/program.ts";
 
-const SCENE = `import { Shape, rect, scene } from "svjeez";
+const SCENE = `import { rect, scene, shape } from "svjeez";
 
-export default scene({ size: [100, 80], duration: 1, title: "T" }, () => (
-  <Shape id="box" geometry={rect(40, 30)} fill="#ff0000" />
-));
+export default scene({ size: [100, 80], duration: 1, title: "T" }, () =>
+  shape({ id: "box", geometry: rect(40, 30), fill: "#ff0000" }),
+);
 `;
 
-const CARD = `import { Group, Shape, component, rect } from "svjeez";
+const CARD = `import { component, group, rect, shape } from "svjeez";
 
 const label = {
   "~standard": {
@@ -53,39 +53,34 @@ const label = {
   },
 };
 
-export const NoteCard = component({
+export const noteCard = component({
   name: "NoteCard",
   props: label,
-  render: ({ label }) => (
-    <Group id="back">
-      <Shape id="plate" geometry={rect(60, 20)} fill="#eeeeee" />
-      <Shape id="note" geometry={rect(label.length, 4)} fill="#000000" />
-    </Group>
-  ),
+  render: ({ label }) =>
+    group({ id: "back" }, [
+      shape({ id: "plate", geometry: rect(60, 20), fill: "#eeeeee" }),
+      shape({ id: "note", geometry: rect(label.length, 4), fill: "#000000" }),
+    ]),
 });
 `;
 
-const GROUP = `import { Group } from "svjeez";
-import { NoteCard } from "../components/NoteCard.tsx";
+const GROUP = `import { group } from "svjeez";
+import { noteCard } from "../components/note-card.ts";
 
-export const Group = () => (
-  <Group id="all">
-    <NoteCard id="one" label="Hello" />
-  </Group>
-);
+export const all = () => group({ id: "all" }, [noteCard({ id: "one", label: "Hello" })]);
 `;
 
 const MULTI: Files = {
-  "scene.tsx": `import { scene } from "svjeez";
-import { Group } from "./groups/card";
+  "scene.ts": `import { scene } from "svjeez";
+import { all } from "./groups/card";
 
-export default scene({ size: [200, 100], duration: 1, title: "T" }, () => <Group />);
+export default scene({ size: [200, 100], duration: 1, title: "T" }, () => all());
 `,
-  "groups/card.tsx": GROUP.replace("import { Layer, scene }", "import { Group }"),
-  "components/NoteCard.tsx": CARD,
+  "groups/card.ts": GROUP,
+  "components/note-card.ts": CARD,
 };
 
-const options: CompileOptions = { entry: "scene.tsx" };
+const options: CompileOptions = { entry: "scene.ts" };
 
 const compiled = (files: Files, opts: CompileOptions = options) =>
   compile(files, opts).pipe(Effect.provide(BunRunner));
@@ -104,15 +99,14 @@ const failed = async (files: Files, opts: CompileOptions = options) => {
 
 const place = (error: CompileError) => `${error.file}:${error.line}:${error.col}`;
 
-const scan = (code: string) =>
-  failed({ "scene.tsx": `import { scene } from "svjeez";\n${code}\n` });
+const scan = (code: string) => failed({ "scene.ts": `import { scene } from "svjeez";\n${code}\n` });
 
 const compileWith = (runner: ReturnType<typeof WorkerLoaderRunner>, files: Files = MULTI) =>
   run(compile(files, options).pipe(Effect.provide(runner)));
 
 describe("compile", () => {
   test("renders a single file with data-svz-id", async () => {
-    const program = await run(compiled({ "scene.tsx": SCENE }));
+    const program = await run(compiled({ "scene.ts": SCENE }));
     const { svg } = await run(program.render());
 
     expect(svg).toStartWith("<svg");
@@ -120,7 +114,7 @@ describe("compile", () => {
   });
 
   test("leaves ids out when asked", async () => {
-    const program = await run(compiled({ "scene.tsx": SCENE }, { ...options, ids: false }));
+    const program = await run(compiled({ "scene.ts": SCENE }, { ...options, ids: false }));
 
     expect((await run(program.render())).svg).not.toContain("data-svz-id");
   });
@@ -136,18 +130,19 @@ describe("compile", () => {
   test("finds components by name in every file, with their JSON Schema", async () => {
     const program = await run(compiled(MULTI));
 
-    expect(Object.keys(program.components)).toEqual(["/components/NoteCard.tsx#NoteCard"]);
-    expect(program.components["/components/NoteCard.tsx#NoteCard"]?.jsonSchema).toEqual({
+    expect(Object.keys(program.components)).toEqual(["/components/note-card.ts#noteCard"]);
+    expect(program.components["/components/note-card.ts#noteCard"]?.jsonSchema).toEqual({
       type: "object",
       properties: { label: { type: "string" } },
     });
-    expect(program.components["/components/NoteCard.tsx#NoteCard"]?.props).toBeDefined();
+    expect(program.components["/components/note-card.ts#noteCard"]?.props).toBeDefined();
   });
 
   test("reads params declared with param.*, and passes the checked values to the scene", async () => {
     const program = await run(
       compiled({
-        "scene.tsx": `import { Shape, param, rect, scene } from "svjeez";
+        "scene.ts": `import { rect, scene, shape } from "svjeez";
+import { param } from "svjeez/params";
 
 export const params = {
   width: param.number(40, { min: 10, max: 90 }),
@@ -155,9 +150,9 @@ export const params = {
 };
 
 export default ({ width, tone }) =>
-  scene({ size: [100, 80], duration: 1, title: "T" }, () => (
-    <Shape id="box" geometry={rect(width, 30)} fill="#ff0000" />
-  ));
+  scene({ size: [100, 80], duration: 1, title: "T" }, () =>
+    shape({ id: "box", geometry: rect(width, 30), fill: "#ff0000" }),
+  );
 `,
       }),
     );
@@ -181,7 +176,7 @@ export default ({ width, tone }) =>
   test("reads params declared as a Standard JSON Schema", async () => {
     const program = await run(
       compiled({
-        "scene.tsx": `import { Shape, rect, scene } from "svjeez";
+        "scene.ts": `import { rect, scene, shape } from "svjeez";
 
 export const params = {
   "~standard": {
@@ -193,7 +188,7 @@ export const params = {
 };
 
 export default ({ size }) =>
-  scene({ size: [100, 80], duration: 1, title: "T" }, () => <Shape id="box" geometry={rect(size, 30)} fill="#ff0000" />);
+  scene({ size: [100, 80], duration: 1, title: "T" }, () => shape({ id: "box", geometry: rect(size, 30), fill: "#ff0000" }));
 `,
       }),
     );
@@ -204,7 +199,7 @@ export default ({ size }) =>
   });
 
   test("a scene that declares nothing has no params", async () => {
-    const program = await run(compiled({ "scene.tsx": SCENE }));
+    const program = await run(compiled({ "scene.ts": SCENE }));
 
     expect(program.params).toEqual({ type: "object", properties: {}, additionalProperties: false });
     expect(program.components).toEqual({});
@@ -213,12 +208,12 @@ export default ({ size }) =>
   test("a render that throws is a RenderError that names the node", async () => {
     const program = await run(
       compiled({
-        "scene.tsx": `import { Shape, rect, scene } from "svjeez";
+        "scene.ts": `import { rect, scene, shape } from "svjeez";
 
 export default () =>
-  scene({ size: [100, 80], duration: 1, title: "T" }, () => (
-    <Shape id="box" geometry={rect(-5, 30)} fill="#ff0000" />
-  ));
+  scene({ size: [100, 80], duration: 1, title: "T" }, () =>
+    shape({ id: "box", geometry: rect(-5, 30), fill: "#ff0000" }),
+  );
 `,
       }),
     );
@@ -230,7 +225,7 @@ export default () =>
   });
 
   test("a function entry that returns no scene is a RenderError", async () => {
-    const program = await run(compiled({ "scene.tsx": "export default () => 1;\n" }));
+    const program = await run(compiled({ "scene.ts": "export default () => 1;\n" }));
     const error = await run(Effect.flip(program.render()));
 
     expect(error).toBeInstanceOf(RenderError);
@@ -241,17 +236,17 @@ export default () =>
 describe("imports", () => {
   test("refuse a package outside the allowlist, at the import", async () => {
     const error = await failed({
-      "scene.tsx": `import { scene } from "svjeez";\nimport fs from "node:fs";\n\nexport default scene({ size: [1, 1], duration: 1, title: "T" }, () => null);\n`,
+      "scene.ts": `import { scene } from "svjeez";\nimport fs from "node:fs";\n\nexport default scene({ size: [1, 1], duration: 1, title: "T" }, () => null);\n`,
     });
 
-    expect(place(error)).toBe("scene.tsx:2:16");
+    expect(place(error)).toBe("scene.ts:2:16");
     expect(error.message).toContain("node:fs");
   });
 
   test("allow what the host's allowlist lets through", async () => {
     const program = await run(
       compiled(
-        { "scene.tsx": `import { answer } from "extra";\nexport default () => answer;\n` },
+        { "scene.ts": `import { answer } from "extra";\nexport default () => answer;\n` },
         { ...options, modules: (name) => name === "extra" },
       ).pipe(Effect.flip),
     );
@@ -263,7 +258,7 @@ describe("imports", () => {
   test("a custom allowlist's refusal does not list the default imports", async () => {
     const error = await run(
       compiled(
-        { "scene.tsx": `import x from "nope";\nexport default x;\n` },
+        { "scene.ts": `import x from "nope";\nexport default x;\n` },
         { ...options, modules: () => false },
       ).pipe(Effect.flip),
     );
@@ -273,30 +268,30 @@ describe("imports", () => {
 
   test("refuse a relative import that matches no file, at the import", async () => {
     const error = await failed({
-      "scene.tsx": `import { Missing } from "./nope";\nexport default Missing;\n`,
+      "scene.ts": `import { Missing } from "./nope";\nexport default Missing;\n`,
     });
 
-    expect(place(error)).toBe("scene.tsx:1:25");
+    expect(place(error)).toBe("scene.ts:1:25");
     expect(error.message).toContain("./nope");
   });
 
   test("refuse an import that climbs out of the files", async () => {
     const error = await failed({
-      "scene.tsx": `import "../outside";\n`,
+      "scene.ts": `import "../outside";\n`,
     });
 
-    expect(place(error)).toBe("scene.tsx:1:8");
+    expect(place(error)).toBe("scene.ts:1:8");
   });
 
   test("refuse an entry that is not a file", async () => {
-    const error = await failed({ "scene.tsx": SCENE }, { entry: "other.tsx" });
+    const error = await failed({ "scene.ts": SCENE }, { entry: "other.ts" });
 
-    expect(error.file).toBe("other.tsx");
+    expect(error.file).toBe("other.ts");
   });
 
   test("check a default import named `type`, which is a runtime import", async () => {
     const error = await failed({
-      "scene.tsx": `import type from "node:fs";\nexport default type;\n`,
+      "scene.ts": `import type from "node:fs";\nexport default type;\n`,
     });
 
     expect(error.message).toContain("node:fs");
@@ -305,7 +300,7 @@ describe("imports", () => {
   test("rewrite a default import named `type` to the file it names", async () => {
     const program = await run(
       compiled({
-        "scene.tsx": `import type from "./mod";\nimport { Shape, rect, scene } from "svjeez";\nexport default scene({ size: [1, 1], duration: 1, title: type }, () => <Shape id="a" geometry={rect(1, 1)} fill="#000000" />);\n`,
+        "scene.ts": `import type from "./mod";\nimport { rect, scene, shape } from "svjeez";\nexport default scene({ size: [1, 1], duration: 1, title: type }, () => shape({ id: "a", geometry: rect(1, 1), fill: "#000000" }));\n`,
         "mod.ts": `export default "T";\n`,
       }),
     );
@@ -314,9 +309,10 @@ describe("imports", () => {
   });
 
   test("let a type-only import through: it is erased and never runs", async () => {
+    // `Scene` is a type imported without `type`: the final pass drops it, so no runner looks for it.
     const program = await run(
       compiled({
-        "scene.tsx": `import type { Stats } from "node:fs";\nimport { Shape, rect, scene } from "svjeez";\nexport type T = Stats;\nexport default scene({ size: [1, 1], duration: 1, title: "T" }, () => <Shape id="a" geometry={rect(1, 1)} fill="#000000" />);\n`,
+        "scene.ts": `import type { Stats } from "node:fs";\nimport { rect, scene, shape } from "svjeez";\nimport { Scene } from "svjeez";\nexport type T = Stats | Scene;\nexport default scene({ size: [1, 1], duration: 1, title: "T" }, () => shape({ id: "a", geometry: rect(1, 1), fill: "#000000" }));\n`,
       }),
     );
 
@@ -326,16 +322,16 @@ describe("imports", () => {
 
 describe("file paths", () => {
   test("refuse two names for one canonical path", async () => {
-    const error = await failed({ "scene.tsx": SCENE, "/scene.tsx": SCENE });
+    const error = await failed({ "scene.ts": SCENE, "/scene.ts": SCENE });
 
-    expect(error.file).toBe("/scene.tsx");
+    expect(error.file).toBe("/scene.ts");
     expect(error.message).toContain("same file");
   });
 
   test.each(["@guard.js", "/@guard.js", "@entry.js", "@host.js", "@lib/svjeez", "@lib/x/y.js"])(
     "refuse the generated path %s",
     async (name) => {
-      const error = await failed({ "scene.tsx": SCENE, [name]: "export {};\n" });
+      const error = await failed({ "scene.ts": SCENE, [name]: "export {};\n" });
 
       expect(error.file).toBe(name);
       expect(error.message).toContain("generates modules");
@@ -347,36 +343,36 @@ describe("static scan", () => {
   test("refuses eval", async () => {
     const error = await scan("export const x = eval('1');");
 
-    expect(place(error)).toBe("scene.tsx:2:18");
+    expect(place(error)).toBe("scene.ts:2:18");
     expect(error.message).toContain("eval");
   });
 
   test("refuses new Function", async () => {
     const error = await scan("export const f = new Function('return 1');");
 
-    expect(place(error)).toBe("scene.tsx:2:22");
+    expect(place(error)).toBe("scene.ts:2:22");
   });
 
   test("refuses globalThis, process and require", async () => {
-    expect(place(await scan("export const g = globalThis;"))).toBe("scene.tsx:2:18");
-    expect(place(await scan("export const p = process.env;"))).toBe("scene.tsx:2:18");
-    expect(place(await scan("export const r = require('fs');"))).toBe("scene.tsx:2:18");
+    expect(place(await scan("export const g = globalThis;"))).toBe("scene.ts:2:18");
+    expect(place(await scan("export const p = process.env;"))).toBe("scene.ts:2:18");
+    expect(place(await scan("export const r = require('fs');"))).toBe("scene.ts:2:18");
   });
 
   test("refuses self and WebAssembly", async () => {
-    expect(place(await scan("export const s = self;"))).toBe("scene.tsx:2:18");
-    expect(place(await scan("export const w = WebAssembly;"))).toBe("scene.tsx:2:18");
+    expect(place(await scan("export const s = self;"))).toBe("scene.ts:2:18");
+    expect(place(await scan("export const w = WebAssembly;"))).toBe("scene.ts:2:18");
   });
 
   test("refuses __proto__ and import()", async () => {
-    expect(place(await scan("const o = {}; o.__proto__ = {};"))).toBe("scene.tsx:2:17");
-    expect(place(await scan("export const m = import('x');"))).toBe("scene.tsx:2:18");
+    expect(place(await scan("const o = {}; o.__proto__ = {};"))).toBe("scene.ts:2:17");
+    expect(place(await scan("export const m = import('x');"))).toBe("scene.ts:2:18");
   });
 
   test("does not mistake a string, a comment or a type for the name", async () => {
     const program = await run(
       compiled({
-        "scene.tsx": `import { Shape, rect, scene } from "svjeez";\n// eval process globalThis\nconst note: Function | undefined = undefined;\nconst text = "eval(require)";\nconst o = { process: 1 };\nexport default scene({ size: [10, 10], duration: 1, title: "T" }, () => <Shape id="box" geometry={rect(o.process, 1)} fill="#ff0000" />);\n`,
+        "scene.ts": `import { rect, scene, shape } from "svjeez";\n// eval process globalThis\nconst note: Function | undefined = undefined;\nconst text = "eval(require)";\nconst o = { process: 1 };\nexport default scene({ size: [10, 10], duration: 1, title: "T" }, () => shape({ id: "box", geometry: rect(o.process, 1), fill: "#ff0000" }));\n`,
       }),
     );
 
@@ -389,12 +385,12 @@ describe("loop guard", () => {
     const started = performance.now();
 
     const error = await failed(
-      { "scene.tsx": `while (true) {}\nexport default null;\n` },
+      { "scene.ts": `while (true) {}\nexport default null;\n` },
       { ...options, maxLoopIterations: 10_000 },
     );
 
     expect(error.message).toContain("10000 iterations");
-    expect(place(error)).toStartWith("scene.tsx:1:");
+    expect(place(error)).toStartWith("scene.ts:1:");
     expect(performance.now() - started).toBeLessThan(2000);
   });
 
@@ -402,7 +398,7 @@ describe("loop guard", () => {
     const program = await run(
       compiled(
         {
-          "scene.tsx": `import { Shape, rect, scene } from "svjeez";
+          "scene.ts": `import { rect, scene, shape } from "svjeez";
 
 export default ({ n }) =>
   scene({ size: [100, 80], duration: 1, title: "T" }, () => {
@@ -410,7 +406,7 @@ export default ({ n }) =>
     for (let i = 0; i < n; i++) width += 1;
     do { width += 0; } while (false);
 
-    return <Shape id="box" geometry={rect(width, 5)} fill="#ff0000" />;
+    return shape({ id: "box", geometry: rect(width, 5), fill: "#ff0000" });
   });
 
 export const params = { n: { kind: "number", value: 100, min: 0, max: 1e9, step: 1 } };
@@ -430,7 +426,7 @@ export const params = { n: { kind: "number", value: 100, min: 0, max: 1e9, step:
 
   test("guards loops without braces and nested loops", async () => {
     const error = await failed(
-      { "scene.tsx": `for (let i = 0; i < 3; i++) for (;;) i++;\nexport default null;\n` },
+      { "scene.ts": `for (let i = 0; i < 3; i++) for (;;) i++;\nexport default null;\n` },
       { ...options, maxLoopIterations: 100 },
     );
 
@@ -448,7 +444,7 @@ describe("loop guard with an empty body", () => {
     ["do ; while (true)", `do ; while (true)`],
   ])("stops %s", async (_name, loop) => {
     const error = await failed(
-      { "scene.tsx": `${loop}\nexport default null;\n` },
+      { "scene.ts": `${loop}\nexport default null;\n` },
       { ...options, maxLoopIterations: 100 },
     );
 
@@ -459,12 +455,12 @@ describe("loop guard with an empty body", () => {
 describe("imports of files that are not code", () => {
   test("refuses ./d.json at compile time, naming the import", async () => {
     const error = await failed({
-      "scene.tsx": `import data from "./d.json";\nexport default data;\n`,
+      "scene.ts": `import data from "./d.json";\nexport default data;\n`,
       "d.json": `{"a": 1}`,
     });
 
     expect(error.message).toContain("is not code");
-    expect(place(error)).toStartWith("scene.tsx:1:");
+    expect(place(error)).toStartWith("scene.ts:1:");
   });
 });
 
@@ -475,47 +471,47 @@ describe("reserved names", () => {
     `const o = { __svzTick: 1 };`,
     `const x = __svzTick;`,
   ])("refuses %s, so a scene cannot switch off the loop guard", async (code) => {
-    const error = await failed({ "scene.tsx": `${code}\nwhile (true) {}\nexport default null;\n` });
+    const error = await failed({ "scene.ts": `${code}\nwhile (true) {}\nexport default null;\n` });
 
     expect(error.message).toContain("__svz");
-    expect(place(error)).toStartWith("scene.tsx:1:");
+    expect(place(error)).toStartWith("scene.ts:1:");
   });
 });
 
 describe("errors", () => {
   test("a syntax error is at its file, line and column", async () => {
     const error = await failed({
-      "scene.tsx": `import { scene } from "svjeez";\n\nexport const a = (;\n`,
+      "scene.ts": `import { scene } from "svjeez";\n\nexport const a = (;\n`,
     });
 
-    expect(error.file).toBe("scene.tsx");
+    expect(error.file).toBe("scene.ts");
     expect(error.line).toBe(3);
     expect(error.col).toBeGreaterThan(0);
   });
 
-  test("a syntax error in another file names that file", async () => {
+  test("a syntax error in another file names that file, JSX included", async () => {
     const error = await failed({
       ...MULTI,
-      "components/NoteCard.tsx": `export const x = <div>;\n`,
+      "components/note-card.ts": `export const x = <div>;\n`,
     });
 
-    expect(error.file).toBe("components/NoteCard.tsx");
+    expect(error.file).toBe("components/note-card.ts");
     expect(error.line).toBe(1);
   });
 
   test("a module that throws as it loads is at the line that threw", async () => {
     const error = await failed({
-      "scene.tsx": `import { scene } from "svjeez";\n\nconst a = 1;\nthrow new Error("boom");\n`,
+      "scene.ts": `import { scene } from "svjeez";\n\nconst a = 1;\nthrow new Error("boom");\n`,
     });
 
     expect(error.message).toBe("boom");
-    expect(error.file).toBe("scene.tsx");
+    expect(error.file).toBe("scene.ts");
     expect(error.line).toBe(4);
   });
 
   test("a module in a folder that throws as it loads is at its own file", async () => {
     const error = await failed({
-      "scene.tsx": `import "./deep/inner";\nexport default null;\n`,
+      "scene.ts": `import "./deep/inner";\nexport default null;\n`,
       "deep/inner.ts": `export const a: number = 1;\n\nthrow new Error("deep");\n`,
     });
 
@@ -527,21 +523,21 @@ describe("warnings", () => {
   test("render returns what the SVG backend warns about", async () => {
     const program = await run(
       compiled({
-        "scene.tsx": `import { Shape, blur, rect, scene } from "svjeez";
+        "scene.ts": `import { blur, rect, scene, shape } from "svjeez";
 
-export default scene({ size: [100, 80], duration: 1, title: "T" }, () => (
-  <Shape id="dot" geometry={rect(4, 4)} fill="#ff0000" effects={[blur(1)]} />
-));
+export default scene({ size: [100, 80], duration: 1, title: "T" }, () =>
+  shape({ id: "dot", geometry: rect(4, 4), fill: "#ff0000", effects: [blur(1)] }),
+);
 `,
       }),
     );
 
     const { warnings } = await run(program.render());
 
-    expect(warnings.map((warning) => warning.feature)).toEqual(["softBlur"]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.message).toContain("blur under 1.5 units");
     expect(
-      (await run(compiled({ "scene.tsx": SCENE }).pipe(Effect.flatMap((p) => p.render()))))
-        .warnings,
+      (await run(compiled({ "scene.ts": SCENE }).pipe(Effect.flatMap((p) => p.render())))).warnings,
     ).toEqual([]);
   });
 });
@@ -549,25 +545,25 @@ export default scene({ size: [100, 80], duration: 1, title: "T" }, () => (
 describe("library components", () => {
   const badge = svjeez.component({
     name: "Badge",
-    render: () => svjeez.Group({ id: "badge" }),
+    render: () => svjeez.group({ id: "badge" }),
   });
 
   test("an add-on's components are in Program.components, svjeez's own are not", async () => {
     const program = await run(
       compile(
         {
-          "scene.tsx": `import { Group, scene } from "svjeez";
-import { Badge } from "@test/badge";
+          "scene.ts": `import { group, scene } from "svjeez";
+import { badge } from "@test/badge";
 
-export const keep = Badge;
-export default scene({ size: [10, 10], duration: 1, title: "T" }, () => <Group id="g" />);
+export const keep = badge;
+export default scene({ size: [10, 10], duration: 1, title: "T" }, () => group({ id: "g" }));
 `,
         },
         { ...options, modules: () => true },
-      ).pipe(Effect.provide(bunRunner({ "@test/badge": { Badge: badge } }))),
+      ).pipe(Effect.provide(bunRunner({ "@test/badge": { badge } }))),
     );
 
-    expect(Object.keys(program.components)).toEqual(["/scene.tsx#keep", "@test/badge#Badge"]);
+    expect(Object.keys(program.components)).toEqual(["/scene.ts#keep", "@test/badge#badge"]);
   });
 });
 
@@ -577,19 +573,19 @@ describe("BrowserRunner", () => {
     const { svg } = await run(program.render());
 
     expect(svg).toContain('data-svz-id="one/note"');
-    expect(Object.keys(program.components)).toEqual(["/components/NoteCard.tsx#NoteCard"]);
+    expect(Object.keys(program.components)).toEqual(["/components/note-card.ts#noteCard"]);
   });
 
   test("reports where a module threw, past the lines new Function adds", async () => {
     const error = await run(
       Effect.flip(
-        compile({ "scene.tsx": `\n\nthrow new Error("late");\n` }, options).pipe(
+        compile({ "scene.ts": `\n\nthrow new Error("late");\n` }, options).pipe(
           Effect.provide(BrowserRunner),
         ),
       ),
     );
 
-    expect(place(error)).toStartWith("scene.tsx:3:");
+    expect(place(error)).toStartWith("scene.ts:3:");
   });
 });
 
@@ -613,8 +609,8 @@ const fakeLoader = () => {
 
   const libraries = {
     svjeez,
-    "svjeez/jsx-dev-runtime": jsxDevRuntime,
-    "svjeez/tools": tools,
+    "svjeez/params": params,
+    "svjeez/render": render,
   } satisfies Readonly<Record<string, Namespace>>;
 
   const loader: WorkerLoader = {
@@ -669,8 +665,8 @@ const fakeLoader = () => {
 
 const BUNDLES = {
   svjeez: "// bundle",
-  "svjeez/jsx-dev-runtime": "// bundle",
-  "svjeez/tools": "// bundle",
+  "svjeez/params": "// bundle",
+  "svjeez/render": "// bundle",
 };
 
 describe("WorkerLoaderRunner", () => {
@@ -693,20 +689,19 @@ describe("WorkerLoaderRunner", () => {
       "@guard.js",
       "@host.js",
       "@lib/svjeez",
-      "@lib/svjeez/jsx-dev-runtime",
-      "@lib/svjeez/tools",
-      "components/NoteCard.tsx",
-      "groups/card.tsx",
-      "scene.tsx",
+      "@lib/svjeez/params",
+      "@lib/svjeez/render",
+      "components/note-card.ts",
+      "groups/card.ts",
+      "scene.ts",
     ]);
 
-    const card = worker?.modules["groups/card.tsx"]?.js ?? "";
+    const card = worker?.modules["groups/card.ts"]?.js ?? "";
 
-    expect(card).toContain('from "/components/NoteCard.tsx"');
+    expect(card).toContain('from "/components/note-card.ts"');
     expect(card).toContain('from "/@lib/svjeez"');
-    expect(card).toContain('from "/@lib/svjeez/jsx-dev-runtime"');
     expect(card).not.toContain('"../');
-    expect(worker?.modules["scene.tsx"]?.js).toContain('from "/groups/card.tsx"');
+    expect(worker?.modules["scene.ts"]?.js).toContain('from "/groups/card.ts"');
 
     expect(await run(program.render({}))).toBeDefined();
   });
@@ -718,7 +713,7 @@ describe("WorkerLoaderRunner", () => {
     const program = await run(compile(MULTI, options).pipe(Effect.provide(layer)));
 
     expect((await run(program.render())).svg).toContain('data-svz-id="one/back"');
-    expect(program.components["/components/NoteCard.tsx#NoteCard"]?.jsonSchema).toEqual({
+    expect(program.components["/components/note-card.ts#noteCard"]?.jsonSchema).toEqual({
       type: "object",
       properties: { label: { type: "string" } },
     });
@@ -727,9 +722,10 @@ describe("WorkerLoaderRunner", () => {
     const params = await run(
       compile(
         {
-          "scene.tsx": `import { Shape, param, rect, scene } from "svjeez";
+          "scene.ts": `import { rect, scene, shape } from "svjeez";
+import { param } from "svjeez/params";
 export const params = { width: param.number(40, { min: 10, max: 90 }) };
-export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }, () => <Shape id="box" geometry={rect(width, 5)} fill="#ff0000" />);
+export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }, () => shape({ id: "box", geometry: rect(width, 5), fill: "#ff0000" }));
 `,
         },
         options,
@@ -749,9 +745,9 @@ export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }
       'validate: (value) => typeof value.label === "string" && value.label ? { value } : { issues: [{ message: "Expected a non-empty string", path: ["label"] }] },',
     );
 
-    const files = { ...MULTI, "components/NoteCard.tsx": card };
+    const files = { ...MULTI, "components/note-card.ts": card };
 
-    const layer = Session.layer({ files, entry: "scene.tsx" }).pipe(
+    const layer = Session.layer({ files, entry: "scene.ts" }).pipe(
       Layer.provide(WorkerLoaderRunner(loader, { libraries: BUNDLES })),
     );
 
@@ -790,7 +786,7 @@ export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }
 
     await run(compile(MULTI, options).pipe(Effect.provide(layer)));
     await run(compile(MULTI, options).pipe(Effect.provide(layer)));
-    await run(compile({ "scene.tsx": SCENE }, options).pipe(Effect.provide(layer)));
+    await run(compile({ "scene.ts": SCENE }, options).pipe(Effect.provide(layer)));
 
     expect(ids[0]).toBe(ids[1]);
     expect(ids[2]).not.toBe(ids[0]);
@@ -798,7 +794,7 @@ export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }
 
   test("names a worker by a SHA-256 of everything that shapes it", async () => {
     const { loader, ids } = fakeLoader();
-    const libraries = { ...BUNDLES, "svjeez/tools": "// other bundle" };
+    const libraries = { ...BUNDLES, "svjeez/render": "// other bundle" };
 
     await compileWith(WorkerLoaderRunner(loader, { libraries: BUNDLES }));
     await compileWith(WorkerLoaderRunner(loader, { libraries: BUNDLES }));
@@ -812,7 +808,7 @@ export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }
 
     await compileWith(WorkerLoaderRunner(loader, { libraries: BUNDLES }), {
       ...MULTI,
-      "components/NoteCard.tsx": CARD.replace('"NoteCard"', '"NoteCard2"'),
+      "components/note-card.ts": CARD.replace('"NoteCard"', '"NoteCard2"'),
     });
 
     for (const id of ids) {
@@ -851,8 +847,8 @@ export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }
           const runner = yield* Runner;
 
           return yield* runner.run({
-            entry: "/scene.tsx",
-            files: { "/scene.tsx": "export {};", "/@host.js": "export {};" },
+            entry: "/scene.ts",
+            files: { "/scene.ts": "export {};", "/@host.js": "export {};" },
             libraries: [],
           });
         }).pipe(Effect.provide(WorkerLoaderRunner(loader, { libraries: BUNDLES }))),
@@ -867,14 +863,14 @@ export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }
 
     const error = await run(
       Effect.flip(
-        compile({ "scene.tsx": `\nthrow new Error("late");\n` }, options).pipe(
+        compile({ "scene.ts": `\nthrow new Error("late");\n` }, options).pipe(
           Effect.provide(WorkerLoaderRunner(loader, { libraries: BUNDLES })),
         ),
       ),
     );
 
     expect(error).toBeInstanceOf(CompileError);
-    expect(place(error)).toStartWith("scene.tsx:2:");
+    expect(place(error)).toStartWith("scene.ts:2:");
     expect(error.message).toBe("late");
   });
 

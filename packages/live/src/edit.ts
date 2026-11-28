@@ -1,10 +1,10 @@
+import type { SyntaxNode } from "@lezer/common";
 import { Effect } from "effect";
 import { DuplicateId, InvalidValue, NotEditable, StaleSource, UnknownId } from "./errors.ts";
 import type { EditError } from "./errors.ts";
-import { chainOf, elementOf, parse, verbatimBreaks } from "./source.ts";
-import { attributeValue, hash, jsString, PROTOTYPE_KEYS, unified } from "./text.ts";
+import { chainOf, elementOf, listOf, parse, syntax, verbatimBreaks } from "./source.ts";
+import { hash, jsString, PROTOTYPE_KEYS, unified, valueText } from "./text.ts";
 import type {
-  Attribute,
   Change,
   Edit,
   Element,
@@ -13,7 +13,7 @@ import type {
   Json,
   Parsed,
   Position,
-  Range,
+  Property,
   Ref,
 } from "./types.ts";
 
@@ -24,7 +24,7 @@ interface TextEdit {
   readonly text: string;
 }
 
-const PROP = /^[A-Za-z_$][\w$-]*$/;
+const PROP = /^[A-Za-z_$][\w$]*$/;
 const COMPONENT = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
 const LOCAL_ID = /^[A-Za-z0-9_-]+$/;
 
@@ -63,7 +63,7 @@ const indentAt = (text: string, offset: number) => {
 const startsLine = (text: string, offset: number) =>
   /^[ \t]*$/.test(text.slice(lineStart(text, offset), offset));
 
-const own = (props: Readonly<Record<string, Attribute>>, name: string): Attribute | undefined =>
+const own = (props: Readonly<Record<string, Property>>, name: string): Property | undefined =>
   Object.hasOwn(props, name) ? props[name] : undefined;
 
 /** Changes every line after the first, except the ones that begin inside a template literal or a string. */
@@ -90,6 +90,23 @@ const dedent = (text: string, indent: string) =>
 /** The lines after the first gain `indent`; blank lines stay blank. */
 const reindent = (text: string, indent: string) =>
   eachLine(text, (line) => (line ? indent + line : line));
+
+/** The call an element is, in its file's syntax tree. */
+const callOf = (parsed: Parsed, el: Element): SyntaxNode | undefined => {
+  const { file, from, to } = el.range;
+
+  for (
+    let at: SyntaxNode | null = syntax(src(parsed, file)).resolveInner(from, 1);
+    at;
+    at = at.parent
+  ) {
+    if (at.name === "CallExpression" && at.from === from && at.to === to) {
+      return at;
+    }
+  }
+
+  return undefined;
+};
 
 const need = (parsed: Parsed, target: Id): Effect.Effect<Element, UnknownId | DuplicateId> => {
   const twice = parsed.duplicates.find((d) => d.id === target);
@@ -124,29 +141,27 @@ const checkProp = (target: Id, prop: string): Effect.Effect<void, InvalidValue |
   return Effect.void;
 };
 
-const written = (target: Id, prop: string, value: Json, previous?: Attribute) => {
-  const out = attributeValue(value, previous);
+const written = (target: Id, prop: string, value: Json, previous?: Property) => {
+  const out = valueText(value, previous);
 
   return "issue" in out
     ? Effect.fail(new InvalidValue({ target, prop, issue: out.issue }))
     : Effect.succeed(out.text);
 };
 
-/** Where and how a new attribute goes: after the last one, on its own line when that one is. */
-const addAttribute = (parsed: Parsed, el: Element, text: string): TextEdit => {
+/** A new property goes after the last one, on its own line when that one is. */
+const addProperty = (parsed: Parsed, el: Element, text: string): TextEdit => {
   const file = el.range.file;
-  const last = el.attributes.at(-1);
-  const at = last ? last.range.to : el.nameEnd;
   const code = src(parsed, file);
+  const last = el.properties.at(-1) ?? { range: el.idRange };
 
   return {
     file,
-    from: at,
-    to: at,
-    text:
-      last && startsLine(code, last.range.from)
-        ? `\n${indentAt(code, last.range.from)}${text}`
-        : ` ${text}`,
+    from: last.range.to,
+    to: last.range.to,
+    text: startsLine(code, last.range.from)
+      ? `,\n${indentAt(code, last.range.from)}${text}`
+      : `, ${text}`,
   };
 };
 
@@ -163,20 +178,11 @@ const setProp = (parsed: Parsed, e: Extract<Edit, { op: "set" }>) =>
       );
     }
     const value = yield* written(e.target, e.prop, e.value, existing);
-    const file = el.range.file;
-
-    if (!existing) {
-      return applyText(parsed.files, [addAttribute(parsed, el, `${e.prop}${value}`)]);
-    }
-
-    if (existing.kind === "literal" && existing.valueRange) {
-      return applyText(parsed.files, [
-        { file, from: existing.valueRange.from, to: existing.valueRange.to, text: value.slice(1) },
-      ]);
-    }
 
     return applyText(parsed.files, [
-      { file, from: existing.range.to, to: existing.range.to, text: value },
+      existing
+        ? { ...existing.valueRange, text: value }
+        : addProperty(parsed, el, `${e.prop}: ${value}`),
     ]);
   });
 
@@ -196,14 +202,15 @@ const unsetProp = (parsed: Parsed, e: Extract<Edit, { op: "unset" }>) =>
         new NotEditable({ target: e.target, prop: e.prop, reason: existing.kind }),
       );
     }
-    const index = el.attributes.indexOf(existing);
-    const before = el.attributes[index - 1];
+    const index = el.properties.indexOf(existing);
+    const before = el.properties[index - 1];
+    const after = el.properties[index + 1];
 
     return applyText(parsed.files, [
       {
         file: el.range.file,
-        from: before ? before.range.to : el.nameEnd,
-        to: existing.range.to,
+        from: before ? before.range.to : existing.range.from,
+        to: before || !after ? existing.range.to : after.range.from,
         text: "",
       },
     ]);
@@ -216,115 +223,113 @@ const elementText = (
   target: Id,
 ) =>
   Effect.gen(function* () {
-    const parts = [`id="${id}"`];
+    const parts = [`id: "${id}"`];
 
     for (const [prop, value] of Object.entries(props)) {
       yield* checkProp(target, prop);
-      parts.push(`${prop}${yield* written(target, prop, value)}`);
+      parts.push(`${prop}: ${yield* written(target, prop, value)}`);
     }
 
-    return `<${component} ${parts.join(" ")} />`;
+    return `${component}({ ${parts.join(", ")} })`;
   });
 
-/** The edit that puts `text` (written for column 0) in `parent` at `at`. */
+/**
+ * The edits that put `text` (written for column 0) among `parent`'s children at `at`. The children are the call's
+ * second argument: an array gets a new item, a single child becomes an array of two, and a call with none gets one.
+ */
 const place = (
   parsed: Parsed,
   parent: Element,
   at: Position,
   text: string,
   moving?: Id,
-): Effect.Effect<TextEdit, UnknownId | InvalidValue> =>
+): Effect.Effect<ReadonlyArray<TextEdit>, UnknownId | InvalidValue> =>
   Effect.gen(function* () {
     const file = parent.range.file;
     const code = src(parsed, file);
+    const call = callOf(parsed, parent);
+    const args = call?.getChild("ArgList");
+    const [props, kids] = args ? listOf(args) : [];
+    const array = kids?.node.name === "ArrayExpression" ? kids.node : undefined;
+    const listed = array ? listOf(array) : kids ? [kids] : [];
+    const ids = parent.children.filter((id) => id !== moving);
+    const first = ids[0] ? elementOf(parsed, ids[0]) : undefined;
     const parentIndent = indentAt(code, parent.range.from);
-    const kids = parent.children.filter((id) => id !== moving);
-    const first = kids[0] ? elementOf(parsed, kids[0]) : undefined;
-
-    const direct = (child: Element): Range =>
-      parent.childRanges.find(
-        (r) => r.file === child.range.file && r.from <= child.range.from && child.range.to <= r.to,
-      ) ?? child.range;
 
     const unit =
-      first && startsLine(src(parsed, first.range.file), first.range.from)
-        ? indentAt(src(parsed, first.range.file), first.range.from).slice(parentIndent.length) ||
-          "  "
+      first && startsLine(code, first.range.from)
+        ? indentAt(code, first.range.from).slice(parentIndent.length) || "  "
         : "  ";
 
     const childIndent = parentIndent + unit;
+    const insert = (from: number, inserted: string): TextEdit => ({
+      file,
+      from,
+      to: from,
+      text: inserted,
+    });
+
+    /** The item of the children list `child` is written in, else the child itself. */
+    const direct = (child: Element) =>
+      listed.find((r) => r.from <= child.range.from && child.range.to <= r.to) ?? child.range;
+
+    /** `text` before or after `beside`, an item of the children list. */
+    const beside = (item: { readonly from: number; readonly to: number }, after: boolean) => {
+      if (!array) {
+        return after
+          ? [insert(item.from, "["), insert(item.to, `, ${text}]`)]
+          : [insert(item.from, `[${text}, `), insert(item.to, "]")];
+      }
+
+      const indent = indentAt(code, item.from);
+
+      if (!startsLine(code, item.from)) {
+        return [after ? insert(item.to, `, ${text}`) : insert(item.from, `${text}, `)];
+      }
+
+      return [
+        after
+          ? insert(item.to, `,\n${indent}${reindent(text, indent)}`)
+          : insert(item.from, `${reindent(text, indent)},\n${indent}`),
+      ];
+    };
 
     if (isAfter(at)) {
-      const anchor = kids.includes(at.after) ? elementOf(parsed, at.after) : undefined;
+      const anchor = ids.includes(at.after) ? elementOf(parsed, at.after) : undefined;
 
       if (!anchor) {
         return yield* Effect.fail(new UnknownId({ target: at.after }));
       }
-      const beside = direct(anchor);
-      const anchorCode = src(parsed, beside.file);
-      const own = startsLine(anchorCode, beside.from);
-      const indent = indentAt(anchorCode, beside.from);
 
-      return {
-        file: beside.file,
-        from: beside.to,
-        to: beside.to,
-        text: own ? `\n${indent}${reindent(text, indent)}` : text,
-      };
+      return beside(direct(anchor), true);
     }
 
-    if (!Number.isInteger(at) || at < 0 || at > kids.length) {
+    if (!Number.isInteger(at) || at < 0 || at > ids.length) {
       return yield* Effect.fail(
         new InvalidValue({
           target: parent.id,
           prop: "",
-          issue: `at must be a whole number from 0 to ${kids.length}`,
+          issue: `at must be a whole number from 0 to ${ids.length}`,
         }),
       );
     }
-    const anchor = kids[at] ? elementOf(parsed, kids[at]) : undefined;
+    const anchor = ids[at] ? elementOf(parsed, ids[at]) : undefined;
 
     if (anchor) {
-      const beside = direct(anchor);
-      const anchorCode = src(parsed, beside.file);
-      const indent = indentAt(anchorCode, beside.from);
-      const own = startsLine(anchorCode, beside.from);
+      return beside(direct(anchor), false);
+    }
+    const last = listed.at(-1);
 
-      return {
-        file: beside.file,
-        from: beside.from,
-        to: beside.from,
-        text: own ? `${reindent(text, indent)}\n${indent}` : text,
-      };
+    if (last) {
+      return beside(last, true);
+    }
+    const body = `\n${childIndent}${reindent(text, childIndent)},\n${parentIndent}`;
+
+    if (array) {
+      return [{ file, from: array.from + 1, to: array.to - 1, text: body }];
     }
 
-    const body = reindent(text, childIndent);
-
-    if (parent.selfClosing) {
-      const last = parent.attributes.at(-1);
-      const end = last ? last.range.to : parent.nameEnd;
-
-      return {
-        file,
-        from: end,
-        to: parent.open.to,
-        text: `>\n${childIndent}${body}\n${parentIndent}</${parent.component}>`,
-      };
-    }
-
-    const content = code.slice(parent.open.to, parent.closeStart);
-
-    if (!content.trim()) {
-      return {
-        file,
-        from: parent.open.to,
-        to: parent.closeStart,
-        text: `\n${childIndent}${body}\n${parentIndent}`,
-      };
-    }
-    const end = parent.open.to + content.trimEnd().length;
-
-    return { file, from: end, to: end, text: `\n${childIndent}${body}` };
+    return [insert(props?.to ?? parent.range.to, `, [${body}]`)];
   });
 
 const insertElement = (parsed: Parsed, e: Extract<Edit, { op: "insert" }>) =>
@@ -334,7 +339,7 @@ const insertElement = (parsed: Parsed, e: Extract<Edit, { op: "insert" }>) =>
 
     if (!COMPONENT.test(component)) {
       return yield* Effect.fail(
-        new InvalidValue({ target: id, prop: "", issue: "this is not a component name" }),
+        new InvalidValue({ target: id, prop: "", issue: "this is not a function name" }),
       );
     }
 
@@ -356,26 +361,51 @@ const insertElement = (parsed: Parsed, e: Extract<Edit, { op: "insert" }>) =>
     const imported = new RegExp(`^import\\s[^;]*\\b${name}\\b[^;]*\\sfrom\\s`, "m");
 
     return applyText(parsed.files, [
-      yield* place(parsed, parent, e.at, text),
+      ...(yield* place(parsed, parent, e.at, text)),
       ...(from === undefined || imported.test(src(parsed, file))
         ? []
         : [{ file, from: 0, to: 0, text: `import { ${name} } from ${JSON.stringify(from)};\n` }]),
     ]);
   });
 
-/** The whole lines an element is alone on, else just the element. */
-const removal = (parsed: Parsed, el: Element): TextEdit => {
-  const code = src(parsed, el.range.file);
-  const rest = /^[ \t]*(?:\r?\n|$)/.exec(code.slice(el.range.to));
+/**
+ * Taking an element out of the list it is an item of: its whole lines when it is alone on them, else the element and
+ * the comma that parts it from a neighbour. An element written anywhere else (an arrow's body, a condition) has no
+ * place to leave empty, so it is refused.
+ */
+const removal = (parsed: Parsed, el: Element): Effect.Effect<TextEdit, InvalidValue> => {
+  const { file, from, to } = el.range;
+  const code = src(parsed, file);
+  const list = callOf(parsed, el)?.parent;
 
-  return startsLine(code, el.range.from) && rest
-    ? {
-        file: el.range.file,
-        from: lineStart(code, el.range.from),
-        to: el.range.to + rest[0].length,
-        text: "",
-      }
-    : { file: el.range.file, from: el.range.from, to: el.range.to, text: "" };
+  if (list?.name !== "ArrayExpression" && list?.name !== "ArgList") {
+    return Effect.fail(
+      new InvalidValue({
+        target: el.id,
+        prop: "",
+        issue: "only an element written as an item of a list can be taken out",
+      }),
+    );
+  }
+  const listed = listOf(list);
+  const index = listed.findIndex((item) => item.to === to);
+  const before = listed[index - 1];
+  const after = listed[index + 1];
+  const rest = /^[ \t]*,?[ \t]*(?:\r?\n|$)/.exec(code.slice(to));
+
+  if (startsLine(code, from) && rest) {
+    return Effect.succeed({ file, from: lineStart(code, from), to: to + rest[0].length, text: "" });
+  }
+
+  if (after) {
+    return Effect.succeed({ file, from, to: after.from, text: "" });
+  }
+
+  return Effect.succeed(
+    before
+      ? { file, from: before.to, to, text: "" }
+      : { file, from, to: to + (/^\s*,/.exec(code.slice(to))?.[0].length ?? 0), text: "" },
+  );
 };
 
 const removeElement = (parsed: Parsed, e: Extract<Edit, { op: "remove" }>) =>
@@ -392,7 +422,7 @@ const removeElement = (parsed: Parsed, e: Extract<Edit, { op: "remove" }>) =>
       );
     }
 
-    return applyText(parsed.files, [removal(parsed, el)]);
+    return applyText(parsed.files, [yield* removal(parsed, el)]);
   });
 
 const moveElement = (parsed: Parsed, e: Extract<Edit, { op: "move" }>) =>
@@ -435,10 +465,10 @@ const moveElement = (parsed: Parsed, e: Extract<Edit, { op: "move" }>) =>
 
     const code = src(parsed, el.range.file);
     const text = dedent(code.slice(el.range.from, el.range.to), indentAt(code, el.range.from));
+    const removed = yield* removal(parsed, el);
     const position = yield* place(parsed, parent, e.at, text, el.id);
-    const removed = removal(parsed, el);
 
-    return applyText(parsed.files, [removed, position]);
+    return applyText(parsed.files, [removed, ...position]);
   });
 
 const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
@@ -466,12 +496,8 @@ const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
     }
     const code = src(parsed, el.idRange.file);
 
-    const written =
-      code[el.idRange.from] === "{"
-        ? `{"${e.to}"}`
-        : `${code[el.idRange.from]}${e.to}${code[el.idRange.from]}`;
-
-    const edits: Array<TextEdit> = [{ ...el.idRange, text: written }];
+    const quote = code[el.idRange.from];
+    const edits: Array<TextEdit> = [{ ...el.idRange, text: `${quote}${e.to}${quote}` }];
 
     for (const ref of parsed.refs) {
       const rewritten = renamedRef(parsed, ref, el, full, e.to);

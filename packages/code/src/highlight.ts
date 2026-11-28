@@ -1,7 +1,7 @@
 import { createHighlighterCoreSync } from "shiki/core";
 import type { LanguageRegistration, ThemeRegistration } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import { ROLES } from "./roles.ts";
 import type { CodeRole } from "./roles.ts";
 import { SCOPES } from "./scopes.ts";
@@ -68,7 +68,7 @@ const expandTabs = (line: string, tabSize: number): string => {
   return out;
 };
 
-/** The source's lines as `<Code>` lays them out: line endings unified, a final newline dropped, tabs expanded. */
+/** The source's lines as `code()` lays them out: line endings unified, a final newline dropped, tabs expanded. */
 export const sourceLines = (source: string, tabSize = 2): Array<string> => {
   if (!Number.isInteger(tabSize) || tabSize < 1) {
     throw new SceneError(

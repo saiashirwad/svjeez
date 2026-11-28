@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "jsxImportSource": "react",
+    "jsx": "react-jsx",
     "types": ["bun", "@webgpu/types"]
   },
   "include": ["."],

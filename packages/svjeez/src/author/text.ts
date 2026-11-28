@@ -246,7 +246,7 @@ export const advancesIn = <S>(
   if (!face.measurable) {
     throw new SceneError(
       `${where} sets ${JSON.stringify(text.trim())} in ${face.family} ${face.weight}${face.italic ? " italic" : ""}, a font svjeez can't measure, and gave no advances for it.`,
-      "Give the <Run> its advances={[…]}, one per character as the browser measured them, or load the font as a TTF or OTF.",
+      "Give the run() its advances: [...], one per character as the browser measured them, or load the font as a TTF or OTF.",
     );
   }
 

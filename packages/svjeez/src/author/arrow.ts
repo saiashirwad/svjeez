@@ -3,6 +3,9 @@ import { EPSILON } from "../model/time";
 import type { Seconds } from "../model/time";
 import type { Animated, Geometry, Key, Lane, Layer, ShapeNode, Vec } from "../model/ir";
 import { atRest, isLane } from "../model/lane";
+import { sourceFrom, traced } from "./identity";
+import { caller } from "../svg/traced";
+import { withCommon } from "./nodes";
 import type { Common, SceneElement, StrokeProps } from "./nodes";
 import type { Anchor } from "./refs";
 import {
@@ -443,67 +446,71 @@ const connect =
     ];
   };
 
-export const Arrow = (props: ArrowProps): SceneElement => {
-  const label = "<Arrow>";
+export const arrow = (props: ArrowProps): SceneElement => {
+  const label = "arrow()";
+  const at = caller();
+  const refuse = (problem: string): SceneError =>
+    new SceneError(problem, undefined, { node: label, ...(at && { source: sourceFrom(at) }) });
   const { from, to, stroke, bend = 0, inset = 0, draw, head = 8, ...common } = props;
 
   if ("at" in common || "anchor" in common) {
-    throw new SceneError(
+    throw refuse(
       `${label} is placed by its from and to, so it takes no ${"at" in common ? "at" : "anchor"}.`,
     );
   }
 
   if (head !== "none" && !(head > 0 && Number.isFinite(head))) {
-    throw new SceneError(
-      `${label} needs a head longer than 0, got ${String(head)}. For a plain line, write head="none".`,
+    throw refuse(
+      `${label} needs a head longer than 0, got ${String(head)}. For a plain line, write head: "none".`,
     );
   }
 
   if (stroke === undefined || stroke.paint === undefined) {
-    throw new SceneError(
-      `${label} needs a stroke with a color, as in stroke={{ color: theme.text }}.`,
-    );
+    throw refuse(`${label} needs a stroke with a paint, as in stroke: { paint: theme.text }.`);
   }
   const { width = 1.5, cap = "round", join = "round", ...rest } = stroke;
 
   if (isNumber(width) && !(width >= 0 && Number.isFinite(width))) {
-    throw new SceneError(`${label} needs a stroke width of 0 or more, got ${width}.`);
+    throw refuse(`${label} needs a stroke width of 0 or more, got ${width}.`);
   }
 
   if (!(inset >= 0 && Number.isFinite(inset))) {
-    throw new SceneError(`${label} needs an inset of 0 or more, got ${inset}.`);
+    throw refuse(`${label} needs an inset of 0 or more, got ${inset}.`);
   }
 
   if (!Number.isFinite(bend)) {
-    throw new SceneError(`${label} needs a finite bend, got ${bend}.`);
+    throw refuse(`${label} needs a finite bend, got ${bend}.`);
   }
   const drawn: StrokeProps = { ...rest, width, cap, join };
   const size = head === "none" ? 0 : head;
 
-  return {
-    type: "group",
-    props: {
-      ...common,
-    },
-    children: [
-      {
-        type: "shape",
-        props: {
-          key: "shaft",
-          geometry: { kind: "line", from: [0, 0], to: [1, 0] },
-          stroke: drawn,
-          ...(draw !== undefined && { draw }),
-        },
+  return traced(
+    {
+      type: "group",
+      props: {
+        ...withCommon(common),
       },
-      ...(size > 0
-        ? [
-            {
-              type: "shape",
-              props: { key: "head", geometry: headOf(size, [0, 0], 0), stroke: drawn },
-            } as const,
-          ]
-        : []),
-    ],
-    settle: { kind: "connect", label, ends: [from, to], connect: connect(bend, size, inset) },
-  };
+      children: [
+        {
+          type: "shape",
+          props: {
+            key: "shaft",
+            geometry: { kind: "line", from: [0, 0], to: [1, 0] },
+            stroke: drawn,
+            ...(draw !== undefined && { draw }),
+          },
+        },
+        ...(size > 0
+          ? [
+              {
+                type: "shape",
+                props: { key: "head", geometry: headOf(size, [0, 0], 0), stroke: drawn },
+              } as const,
+            ]
+          : []),
+      ],
+      settle: { kind: "connect", label, ends: [from, to], connect: connect(bend, size, inset) },
+    },
+    "arrow",
+  );
 };

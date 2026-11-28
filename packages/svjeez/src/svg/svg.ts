@@ -11,8 +11,8 @@ import { DEFAULT_EASE, EPSILON, isHold } from "../model/time";
 import { render } from "./render";
 import { element, text } from "./tree";
 import type { AttrValue, Element, SvgNode } from "./tree";
-import { admit } from "../model/backend";
-import type { Backend, Feature, LaneReport, Support } from "../model/backend";
+import { svgWarnings } from "../model/backend";
+import type { LaneReport, SvgWarning } from "../model/backend";
 import { foldLayers } from "../model/fold";
 import { drawMoving, isStraight } from "./svg-geometry";
 import type { GeometrySlot } from "./svg-geometry";
@@ -78,39 +78,9 @@ export interface SvgOptions {
   readonly sources?: boolean;
   /** Emit `data-svz-id` on every element whose node has an `id`, for a host that finds and drives them. Off by default. */
   readonly ids?: boolean;
+  readonly onWarning?: (warning: SvgWarning) => void;
+  readonly onLane?: (lane: LaneReport) => void;
 }
-
-const EXACT: Support = { level: "exact" };
-
-const SOFT_BLUR: Support = {
-  level: "close",
-  note: "WebKit draws any blur under about 1.5 units about that soft, so a blur that eases out to 0 looks softer there in its last moments. Chromium and Firefox draw it exactly.",
-};
-
-const supports: Readonly<Record<Feature, Support>> = {
-  text: EXACT,
-  unoutlinedText: EXACT,
-  picture: EXACT,
-  clip: EXACT,
-  mask: EXACT,
-  blur: EXACT,
-  shadow: EXACT,
-  adjust: EXACT,
-  displace: EXACT,
-  noise: EXACT,
-  emboss: EXACT,
-  softBlur: SOFT_BLUR,
-  linearGradient: EXACT,
-  radialGradient: EXACT,
-  pattern: EXACT,
-  fixedWidthStroke: EXACT,
-  liveTokens: EXACT,
-  curvedMotion: EXACT,
-  movingDashedTrim: {
-    level: "close",
-    note: "a dash that starts just past a moving end of the trim can show a sliver of its cap there. Flat caps, a still trim or no dash draw it exactly.",
-  },
-};
 
 interface Ctx {
   readonly scene: Scene;
@@ -1387,7 +1357,7 @@ const dressed = (
 
 const ISOLATE = "isolation:isolate";
 
-/** What lets page code find a <Slot>: its name, and its box in the units of the group that holds its fallback. */
+/** What lets page code find a `slot()`: its name, and its box in the units of the group that holds its fallback. */
 const slotAttrs = (slot: string, { x, y, width, height }: Box) => ({
   "data-slot": slot,
   "data-slot-box": [x, y, width, height].map(num).join(" "),
@@ -1414,7 +1384,7 @@ const isolates = (children: ReadonlyArray<SceneNode>): boolean =>
 
 /**
  * A group whose only child blends takes that blend itself. Isolated, the child would have nothing in
- * its group to blend with, so `<Group clip><Shape blend="multiply" /></Group>` would paint as normal;
+ * its group to blend with, so `group({ clip }, [shape({ blend: "multiply" })])` would paint as normal;
  * on the group, the clipped child blends with what is behind it, as authors mean.
  */
 const blendHoisted = (node: SceneNode): SceneNode => {
@@ -1847,7 +1817,7 @@ const tokenCss = (
 
   if (unknown.length > 0) {
     throw new Error(
-      `svg.emit() was asked to resolve ${unknown.map((name) => `"${name}"`).join(", ")}, which this scene has no token for. Its tokens are ${names.map((name) => `"${name}"`).join(", ") || "none"}.`,
+      `emitSvg() was asked to resolve ${unknown.map((name) => `"${name}"`).join(", ")}, which this scene has no token for. Its tokens are ${names.map((name) => `"${name}"`).join(", ") || "none"}.`,
     );
   }
 
@@ -1900,90 +1870,90 @@ const aroundOf = (scene: Scene): Partial<Face> => {
   };
 };
 
-export const svg: Backend<string, SvgOptions> = {
-  name: "SVG",
-  supports,
-  emit: (scene, options = {}) => {
-    admit(scene, svg, options.onWarning);
-    const around = aroundOf(scene);
+export const emitSvg = (scene: Scene, options: SvgOptions = {}): string => {
+  if (options.onWarning) {
+    for (const { warning } of svgWarnings(scene)) {
+      options.onWarning(warning);
+    }
+  }
+  const around = aroundOf(scene);
 
-    const prefix = options.prefix ?? "";
+  const prefix = options.prefix ?? "";
 
-    const canvas: Canvas = {
+  const canvas: Canvas = {
+    width: scene.size[0],
+    height: scene.size[1],
+    duration: scene.duration,
+    playbackRate: options.playbackRate ?? 1,
+    prefix,
+    ...(scene.still !== undefined && { stillAt: scene.still }),
+    loop: scene.loop,
+  };
+
+  const ctx: Ctx = {
+    scene,
+    prefix,
+    hides: new Map(),
+    sources: options.sources ?? false,
+    ids: options.ids ?? false,
+    ...(options.onLane && { onLane: options.onLane }),
+    reported: new Set(),
+    schemes: new Set(),
+    clock: undefined,
+    flip: [1, 1],
+    reuse: reused(options.sources ? [] : scene.root.children),
+    around,
+    defs: {
+      scene,
+      canvas,
+      nodes: [],
+      stills: [],
+      ids: new Map(),
+      counts: new Map(),
+      lane: (slot, lane, values, route) => cssLane(ctx, slot, lane, values, { route }),
+      draw: (node) => emitNode(ctx, node),
+      clock: () => ctx.clock,
+    },
+  };
+
+  const body = scene.root.children.map((child) => emitNode(ctx, child));
+  const all = ctx.defs.nodes;
+  const { stills } = ctx.defs;
+  const family = around.family === undefined ? undefined : scene.fonts[around.family];
+  if (around.family !== undefined && family === undefined) {
+    throw new Error(`Missing shared font family "${around.family}".`);
+  }
+
+  return render(
+    [
+      ...(all.length > 0 ? [element("defs", {}, all)] : []),
+      ...(isolates(scene.root.children) ? [element("g", { style: ISOLATE }, body)] : body),
+    ],
+    {
       width: scene.size[0],
       height: scene.size[1],
       duration: scene.duration,
-      playbackRate: options.playbackRate ?? 1,
-      prefix,
-      ...(scene.still !== undefined && { stillAt: scene.still }),
+      title: scene.title,
+      ...(scene.desc !== undefined && { desc: scene.desc }),
+      css: [
+        tokenCss(scene, prefix, options.resolve),
+        schemeCss(ctx.schemes, prefix),
+        stills.length > 0 && `${REDUCED_MOTION}${stills.join("")}}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
       loop: scene.loop,
-    };
-
-    const ctx: Ctx = {
-      scene,
-      prefix,
-      hides: new Map(),
-      sources: options.sources ?? false,
-      ids: options.ids ?? false,
-      ...(options.onLane && { onLane: options.onLane }),
-      reported: new Set(),
-      schemes: new Set(),
-      clock: undefined,
-      flip: [1, 1],
-      reuse: reused(options.sources ? [] : scene.root.children),
-      around,
-      defs: {
-        scene,
-        canvas,
-        nodes: [],
-        stills: [],
-        ids: new Map(),
-        counts: new Map(),
-        lane: (slot, lane, values, route) => cssLane(ctx, slot, lane, values, { route }),
-        draw: (node) => emitNode(ctx, node),
-        clock: () => ctx.clock,
-      },
-    };
-
-    const body = scene.root.children.map((child) => emitNode(ctx, child));
-    const all = ctx.defs.nodes;
-    const { stills } = ctx.defs;
-    const family = around.family === undefined ? undefined : scene.fonts[around.family];
-    if (around.family !== undefined && family === undefined) {
-      throw new Error(`Missing shared font family "${around.family}".`);
-    }
-
-    return render(
-      [
-        ...(all.length > 0 ? [element("defs", {}, all)] : []),
-        ...(isolates(scene.root.children) ? [element("g", { style: ISOLATE }, body)] : body),
-      ],
-      {
-        width: scene.size[0],
-        height: scene.size[1],
-        duration: scene.duration,
-        title: scene.title,
-        ...(scene.desc !== undefined && { desc: scene.desc }),
-        css: [
-          tokenCss(scene, prefix, options.resolve),
-          schemeCss(ctx.schemes, prefix),
-          stills.length > 0 && `${REDUCED_MOTION}${stills.join("")}}`,
-        ]
-          .filter(Boolean)
-          .join("\n"),
-        loop: scene.loop,
-        share: !ctx.sources,
-        still: scene.still === undefined ? false : { at: scene.still },
-        ...(options.prefix !== undefined && { prefix: options.prefix }),
-        ...(options.playbackRate !== undefined && { playbackRate: options.playbackRate }),
-        ...(Object.keys(around).length > 0 && {
-          font: {
-            ...(family !== undefined && { family }),
-            ...(around.weight !== undefined && { weight: around.weight }),
-            ...(around.italic !== undefined && { italic: around.italic }),
-          },
-        }),
-      },
-    );
-  },
+      share: !ctx.sources,
+      still: scene.still === undefined ? false : { at: scene.still },
+      ...(options.prefix !== undefined && { prefix: options.prefix }),
+      ...(options.playbackRate !== undefined && { playbackRate: options.playbackRate }),
+      ...(Object.keys(around).length > 0 && {
+        font: {
+          ...(family !== undefined && { family }),
+          ...(around.weight !== undefined && { weight: around.weight }),
+          ...(around.italic !== undefined && { italic: around.italic }),
+        },
+      }),
+    },
+  );
 };

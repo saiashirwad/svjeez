@@ -1,4 +1,4 @@
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 
 export type Side = "L" | "R" | "T" | "B";
 

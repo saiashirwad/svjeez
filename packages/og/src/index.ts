@@ -1,6 +1,6 @@
 import { scene } from "svjeez";
 import type { SceneElement } from "svjeez";
-import type { Scene } from "svjeez/tools";
+import type { Scene } from "svjeez/render";
 
 /** The size a link preview (`og:image`) is drawn at, which Facebook, X, Slack and Discord share. */
 export const OG_SIZE = [1200, 630] as const;

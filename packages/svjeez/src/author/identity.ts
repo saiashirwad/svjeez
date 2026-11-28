@@ -1,4 +1,5 @@
 import type { JsxSource } from "./sources";
+import { caller } from "../svg/traced";
 import type { SceneNode, Source } from "../model/ir";
 import type { SceneElement } from "./nodes";
 import { SceneError } from "../model/scene-error";
@@ -14,23 +15,27 @@ export const sourceFrom = (source: JsxSource): Source => ({
   ...(source.columnNumber !== undefined && { column: source.columnNumber }),
 });
 
-export const remember = (
-  element: SceneElement,
+export const remember = <E extends SceneElement>(
+  element: E,
   source: JsxSource | undefined,
   component?: string,
-): SceneElement => {
+): E => {
   if (source && !written.has(element)) {
     written.set(element, sourceFrom(source));
   }
 
-  if (component && !components.has(element)) {
+  // The outermost builder names it: rig() over the group() it returns, a component() over what it renders.
+  if (component) {
     components.set(element, component);
   }
 
   return element;
 };
 
-export const sourced = (from: SceneElement, to: SceneElement): SceneElement => {
+export const traced = <E extends SceneElement>(element: E, component?: string): E =>
+  remember(element, caller(), component);
+
+export const sourced = <E extends SceneElement>(from: SceneElement, to: E): E => {
   const source = written.get(from);
 
   const component = components.get(from);

@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
-import { Group, font, scene, span, track } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
-import { svg as backend } from "svjeez/tools";
-import { Chart, bars, line } from "@svjeez/charts";
+import { font, group, scene, span, track } from "svjeez";
+import { emitSvg } from "svjeez/render";
+import { bars, chart, line } from "@svjeez/charts";
 
 const face = await font.load(new URL("./fonts/ABeeZee-Regular.ttf", import.meta.url));
 
-const out = backend.emit(
+const out = emitSvg(
   scene({ size: [360, 260], duration: 3, title: "Sales by quarter" }, () =>
-    jsx(Group, {
-      children: jsx(Chart, {
+    group([
+      chart({
         at: [50, 20],
         size: [280, 200],
         x: { kind: "band", domain: ["Q1", "Q2", "Q3"] },
@@ -31,7 +30,7 @@ const out = backend.emit(
           ),
         ],
       }),
-    }),
+    ]),
   ),
 );
 

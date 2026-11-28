@@ -3,8 +3,7 @@ import { runFilm } from "@svjeez/dom/vite";
 import { Console, Effect, FileSystem, Function, Path, Predicate, Stream, String } from "effect";
 import { Argument, Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { validateSvg } from "svjeez/frames";
-import { isScene, svg as backend } from "svjeez/tools";
+import { emitSvg, isScene, validateSvg } from "svjeez/render";
 import { ScriptError } from "../../scripts/errors.ts";
 import { layer as servicesLayer } from "../../scripts/services.ts";
 
@@ -18,16 +17,19 @@ Effect.gen(function* () {
   const root = path.join(import.meta.dirname, "..");
 
   const entries = [
-    ...(yield* fs.glob("*/index.tsx", { root })).map((file): [string, string] => [
+    ...(yield* fs.glob("*/index.{ts,tsx}", { root })).map((file): [string, string] => [
       path.dirname(file),
       file,
     ]),
     ...(yield* fs.glob(
-      "{readme/*.{ts,tsx},{mermaid-types,dom-component,dom-svelte}/*.tsx,plain-ts/*.ts}",
+      "{{readme,mermaid-types}/*.{ts,tsx},dom-component/*.{bun,vite}.ts,dom-svelte/{app,*.bun,*.vite}.ts}",
       {
         root,
       },
-    )).map((file): [string, string] => [file.replace(/\.tsx?$/, ""), file]),
+    ))
+      // show.ts is the helper every mermaid-types scene calls, not a scene.
+      .filter((file) => file !== "mermaid-types/show.ts")
+      .map((file): [string, string] => [file.replace(/\.tsx?$/, ""), file]),
   ];
 
   const files = new Map<string, string>();
@@ -67,7 +69,7 @@ Effect.gen(function* () {
 
             const svg = yield* Effect.tryPromise({
               try: async (): Promise<string> => {
-                const module: unknown = file.endsWith(".vite.tsx")
+                const module: unknown = file.endsWith(".vite.ts")
                   ? { default: (await runFilm(file)).svg }
                   : await import(file);
                 if (!Predicate.hasProperty(module, "default")) {
@@ -78,7 +80,7 @@ Effect.gen(function* () {
                 const made: unknown = isFactory(exported) ? exported() : exported;
 
                 if (isScene(made)) {
-                  return backend.emit(made);
+                  return emitSvg(made);
                 }
                 if (typeof made !== "string") {
                   throw new Error(`Expected SVG from ${file}`);

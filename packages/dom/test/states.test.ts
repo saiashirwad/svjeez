@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ease, scene } from "svjeez";
-import { boxesOf, svg } from "svjeez/tools";
+import { boxesOf, emitSvg } from "svjeez/render";
 import { compile } from "../src/index.ts";
 import type { ElementNode, State } from "../src/index.ts";
 import { box, snapshot, words } from "./fixtures.ts";
@@ -26,7 +26,7 @@ const drawn = (states: ReadonlyArray<State>, duration = 1, hold = 1) => {
     () => compiled.element,
   );
 
-  return { ...compiled, model, boxes: (t: number) => boxesOf(model, t), svg: svg.emit(model) };
+  return { ...compiled, model, boxes: (t: number) => boxesOf(model, t), svg: emitSvg(model) };
 };
 
 /** Where the element with `key`, a child of the root, has its top-left corner. */

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LaneReport } from "svjeez/tools";
+import type { LaneReport } from "svjeez/render";
 
 interface Build {
   readonly svg: string;
@@ -173,16 +173,92 @@ test("svjeez svg calls a template with its defaults, then with --params and --pa
   );
 });
 
+test("svjeez svg supports Standard Schema v1 params with JSON Schema --param coercion and validation", () => {
+  const standardScene = `export const params = {
+  "~standard": {
+    version: 1,
+    vendor: "test",
+    validate(input) {
+      const data = typeof input === "object" && input !== null ? input : {};
+      const count = data.count === undefined ? 2 : data.count;
+      const show = data.show === undefined ? false : data.show;
+      const label = data.label === undefined ? "ok" : data.label;
+      const tags = data.tags === undefined ? ["init"] : data.tags;
+      if (typeof count !== "number" || count <= 0) {
+        return { issues: [{ path: [{ key: "count" }], message: "must be positive" }] };
+      }
+      if (typeof show !== "boolean") {
+        return { issues: [{ path: [{ key: "show" }], message: "must be boolean" }] };
+      }
+      return { value: { count, show, label, tags } };
+    },
+    jsonSchema: {
+      input: () => ({
+        type: "object",
+        properties: {
+          count: { type: "number" },
+          show: { type: "boolean" },
+          label: { type: "string" },
+          tags: { type: "array" },
+        },
+      }),
+      output: () => ({}),
+    },
+  },
+};
+export default (p) =>
+  \`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="\${p.count}" height="10"><title>\${p.label}:\${String(p.show)}</title><desc>\${p.tags.join(",")}</desc></svg>\`;
+`;
+  const { dir, file } = template(standardScene);
+
+  try {
+    expect(cli("svg", file).stdout.toString()).toContain(
+      'width="2" height="10"><title>ok:false</title><desc>init</desc>',
+    );
+
+    const data = join(dir, "data.json");
+    writeFileSync(data, JSON.stringify({ tags: ["x", "y"] }));
+    const coerced = cli(
+      "svg",
+      file,
+      "--params",
+      data,
+      "--param",
+      "count=15",
+      "--param",
+      "show=true",
+      "--param",
+      "label=yes",
+    );
+    expect(coerced.exitCode).toBe(0);
+    expect(coerced.stdout.toString()).toContain(
+      'width="15" height="10"><title>yes:true</title><desc>x,y</desc>',
+    );
+
+    const listErr = cli("svg", file, "--param", "tags=one");
+    expect(listErr.exitCode).toBe(1);
+    expect(listErr.stderr.toString()).toContain(
+      "--param tags is a list. Put lists in a JSON file and pass it with --params.",
+    );
+
+    const badCount = cli("svg", file, "--param", "count=-5");
+    expect(badCount.exitCode).toBe(1);
+    expect(badCount.stderr.toString()).toContain("count: must be positive");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("svg --json reports every animated lane with the line that wrote it", () => {
-  const file = join(import.meta.dir, "fixtures/check/cue-scene.tsx");
+  const file = join(import.meta.dir, "fixtures/check/cue-scene.ts");
   const output = cli("svg", file, "--json");
 
   expect(output.exitCode).toBe(0);
   const build: Build = JSON.parse(output.stdout.toString());
 
   const track = build.lanes.find((lane) => lane.lane === "opacity");
-  expect(track?.source?.file).toContain("cue-scene.tsx");
-  expect(track?.source?.line).toBe(11);
+  expect(track?.source?.file).toContain("cue-scene.ts");
+  expect(track?.source?.line).toBe(9);
   expect(track?.backend).toBe("css");
   expect(track?.spans).toHaveLength(2);
   expect(track?.spans[0]?.start).toBeCloseTo(0.213);
@@ -219,13 +295,13 @@ test("svjeez svg says what is wrong with a param, naming its path", () => {
 });
 
 test("svjeez svg emits a scene model default export, and --json reports its build", async () => {
-  const file = join(import.meta.dir, "fixtures/scene/model.tsx");
+  const file = join(import.meta.dir, "fixtures/scene/model.ts");
   const { default: model } = await import(file);
-  const { svg } = await import("svjeez/tools");
+  const { emitSvg } = await import("svjeez/render");
   const out = cli("svg", file);
 
   expect(out.stderr.toString()).toBe("");
-  expect(out.stdout.toString()).toBe(svg.emit(model));
+  expect(out.stdout.toString()).toBe(emitSvg(model));
 
   const build: Build = JSON.parse(cli("svg", file, "--json").stdout.toString());
 
@@ -235,7 +311,7 @@ test("svjeez svg emits a scene model default export, and --json reports its buil
 });
 
 test("svjeez svg calls a function that returns a scene model with its params", () => {
-  const file = join(import.meta.dir, "fixtures/scene/template.tsx");
+  const file = join(import.meta.dir, "fixtures/scene/template.ts");
 
   expect(cli("svg", file).stdout.toString()).toContain('r="10"');
   const out = cli("svg", file, "--param", "title=Big", "--param", "radius=20");
@@ -342,7 +418,7 @@ test("svjeez --help prints usage and exits 0, on its own or after a command", ()
 });
 
 test("svjeez names an unknown flag and prints the usage, with no stack trace", () => {
-  const { exitCode, stderr } = cli("svg", "scene.tsx", "--nope");
+  const { exitCode, stderr } = cli("svg", "scene.ts", "--nope");
   const err = stderr.toString();
 
   expect(exitCode).toBe(1);
@@ -391,7 +467,7 @@ test("svjeez frames samples a scene that plays once to its end and clears the fr
 });
 
 test("frames and check --browser sample the scene's duration, not the shorter period of its tracks", () => {
-  const scene = join(import.meta.dir, "fixtures/check/short-loop-scene.tsx");
+  const scene = join(import.meta.dir, "fixtures/check/short-loop-scene.ts");
   const dir = mkdtempSync(join(tmpdir(), "svjeez-period-"));
   const result = cli("frames", scene, "--out", dir, "--count", "4");
 
@@ -415,18 +491,18 @@ test("svjeez check reports type errors in the scene with file:line, using the pr
   const dir = mkdtempSync(join(import.meta.dir, "tmp-types-"));
 
   try {
-    const file = join(dir, "scene.tsx");
+    const file = join(dir, "scene.ts");
 
     writeFileSync(
       file,
       [
-        'import { Shape, circle, scene } from "svjeez";',
+        'import { circle, scene, shape } from "svjeez";',
         "",
         'export const wrong: number = "text";',
         "",
-        'export default scene({ size: [10, 10], duration: 1, loop: false, title: "t", desc: "d" }, () => (',
-        '  <Shape geometry={circle(2)} fill="#fff" />',
-        "));",
+        'export default scene({ size: [10, 10], duration: 1, loop: false, title: "t", desc: "d" }, () =>',
+        '  shape({ geometry: circle(2), fill: "#fff" }),',
+        ");",
         "",
       ].join("\n"),
     );
@@ -434,7 +510,7 @@ test("svjeez check reports type errors in the scene with file:line, using the pr
     const result = cli("check", file);
 
     expect(result.exitCode).toBe(1);
-    expect(result.stdout.toString()).toContain("scene.tsx:3:14  type-error  error: TS2322");
+    expect(result.stdout.toString()).toContain("scene.ts:3:14  type-error  error: TS2322");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -444,13 +520,13 @@ test("svjeez check includes ambient declarations from the project's tsconfig", (
   const dir = mkdtempSync(join(import.meta.dir, "tmp-ambient-"));
 
   try {
-    const file = join(dir, "scene.tsx");
+    const file = join(dir, "scene.ts");
 
     writeFileSync(
       join(dir, "tsconfig.json"),
       JSON.stringify({
         extends: "../../tsconfig.json",
-        files: ["scene.tsx", "ambient.d.ts"],
+        files: ["scene.ts", "ambient.d.ts"],
       }),
     );
     writeFileSync(
@@ -461,11 +537,11 @@ test("svjeez check includes ambient declarations from the project's tsconfig", (
       file,
       [
         'import type { Size } from "ambient";',
-        'import { Shape, circle, scene } from "svjeez";',
+        'import { circle, scene, shape } from "svjeez";',
         "const radius: Size = 2;",
-        'export default scene({ size: [10, 10], duration: 1, loop: false, title: "t", desc: "d" }, () => (',
-        '  <Shape geometry={circle(radius)} fill="#fff" />',
-        "));",
+        'export default scene({ size: [10, 10], duration: 1, loop: false, title: "t", desc: "d" }, () =>',
+        '  shape({ geometry: circle(radius), fill: "#fff" }),',
+        ");",
       ].join("\n"),
     );
 
@@ -478,7 +554,7 @@ test("svjeez check includes ambient declarations from the project's tsconfig", (
   }
 }, 60_000);
 
-const markers = join(import.meta.dir, "fixtures/check/markers.tsx");
+const markers = join(import.meta.dir, "fixtures/check/markers.ts");
 
 test("svjeez check --at takes marker names mixed with numbers", () => {
   const out = cli("check", markers, "--at", "handoff,2,outro").stdout.toString();

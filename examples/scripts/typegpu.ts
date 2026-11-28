@@ -1,4 +1,4 @@
-import { loadTypeGpu } from "svjeez/tools";
+import { loadTypeGpu } from "svjeez/render";
 
 await loadTypeGpu(import.meta.dir, {
   include:

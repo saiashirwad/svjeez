@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
-import fields from "./scenes/fields.tsx?svjeez&inline";
-import file from "./scenes/fields.tsx?raw";
+import fields from "./scenes/fields.ts?svjeez&inline";
+import file from "./scenes/fields.ts?raw";
 import {
   BOTTOM,
   CHARGES,
@@ -291,7 +291,7 @@ export const App = () => {
       </div>
       <aside id="source" className="source" hidden={!open} aria-label="The scene's source">
         <header>
-          <span>scenes/fields.tsx</span>
+          <span>scenes/fields.ts</span>
           <span className="legend">
             <i /> &quot;use gpu&quot;: compiled to WGSL, runs per pixel
           </span>

@@ -11,7 +11,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./handwriting": "./src/handwriting.tsx",
+    "./handwriting": "./src/handwriting.ts",
     "./fonts/EMSCasualHand.svg": "./src/fonts/EMSCasualHand.svg",
     "./fonts/EMSCasualHand-OFL.txt": "./src/fonts/EMSCasualHand-OFL.txt"
   },

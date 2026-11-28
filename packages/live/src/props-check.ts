@@ -88,8 +88,8 @@ const literalsOf = (parsed: Parsed, id: string): Readonly<Record<string, Json>> 
   const el = elementOf(parsed, id);
 
   return Object.fromEntries(
-    Object.entries(el?.props ?? {}).flatMap(([name, attribute]) =>
-      attribute.kind === "literal" ? [[name, attribute.value] as const] : [],
+    Object.entries(el?.props ?? {}).flatMap(([name, property]) =>
+      property.kind === "literal" ? [[name, property.value] as const] : [],
     ),
   );
 };

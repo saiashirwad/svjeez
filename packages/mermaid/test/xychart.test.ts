@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawXyChart, parseXyChart } from "../src/xychart.ts";
 import type { XyChartDoc } from "../src/xychart.ts";
@@ -91,7 +91,7 @@ describe("drawXyChart", () => {
   test("draws the doc, and reveals series in order", () => {
     const doc = parse("xychart-beta\ntitle T\nx-axis [a, b]\nbar [1, 2]\nline [2, 1]");
     const chart = drawXyChart(doc, { font: mono, reveal: span(0, 0.5) });
-    const markup = svg.emit(scene({ size: [800, 600], duration: 3, title: "x" }, () => chart.node));
+    const markup = emitSvg(scene({ size: [800, 600], duration: 3, title: "x" }, () => chart.node));
 
     expect(markup).toContain("@keyframes");
     expect(chart.when("series-2")).toEqual(span(0.5, 0.5));

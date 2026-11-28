@@ -1,4 +1,7 @@
 import { SceneError } from "../model/scene-error";
+import { traced } from "./identity";
+import { withCommon } from "./nodes";
+import type { PictureProps, SceneElement } from "./nodes";
 import { readSource } from "./source";
 import { isString } from "../model/guards";
 import { base64 } from "../model/base64";
@@ -17,7 +20,7 @@ export interface PictureData {
   readonly mode: "embed" | "ref";
 }
 
-interface Size {
+export interface PictureSize {
   readonly width: number;
   readonly height: number;
 }
@@ -25,7 +28,7 @@ interface Size {
 interface Codec {
   readonly mime: string;
   readonly matches: (bytes: Uint8Array) => boolean;
-  readonly size: (bytes: Uint8Array) => Size | undefined;
+  readonly size: (bytes: Uint8Array) => PictureSize | undefined;
 }
 
 const ascii = (bytes: Uint8Array, at: number, text: string): boolean =>
@@ -168,7 +171,7 @@ const pixels = (value: string | undefined): number | undefined => {
   return match ? Number(match[1]) : undefined;
 };
 
-const svgSize = (markup: string): Size | undefined => {
+const svgSize = (markup: string): PictureSize | undefined => {
   const attrs = SVG_ROOT.exec(markup)?.[1] ?? "";
   const width = pixels(attribute(attrs, "width"));
   const height = pixels(attribute(attrs, "height"));
@@ -220,42 +223,46 @@ const svgHref = (markup: string): `data:${string}` =>
 
 const SUPPORTED = Object.keys(FORMATS).join(", ");
 
-export const picture = Object.assign(
-  (source: Uint8Array | ArrayBuffer | string): PictureData => {
-    const bytes = isString(source)
-      ? new TextEncoder().encode(source)
-      : ArrayBuffer.isView(source)
-        ? source
-        : new Uint8Array(source);
+const from = (source: Uint8Array | ArrayBuffer | string): PictureData => {
+  const bytes = isString(source)
+    ? new TextEncoder().encode(source)
+    : ArrayBuffer.isView(source)
+      ? source
+      : new Uint8Array(source);
 
-    const format = Object.keys(FORMATS)
-      .filter(isFormat)
-      .find((key) => FORMATS[key].matches(bytes));
+  const format = Object.keys(FORMATS)
+    .filter(isFormat)
+    .find((key) => FORMATS[key].matches(bytes));
 
-    if (!format) {
-      throw new SceneError(`Unknown image format. picture() reads ${SUPPORTED}.`);
-    }
-    const codec = FORMATS[format];
-    const size = codec.size(bytes);
+  if (!format) {
+    throw new SceneError(`Unknown image format. picture.from() reads ${SUPPORTED}.`);
+  }
+  const codec = FORMATS[format];
+  const size = codec.size(bytes);
 
-    if (!size || !(size.width > 0 && size.height > 0)) {
-      throw new SceneError(
-        format === "svg"
-          ? "This SVG has no size. Give the root <svg> a width and height or a viewBox."
-          : `Could not read the size of this ${format} image. The file may be truncated.`,
-      );
-    }
-
-    const data =
+  if (!size || !(size.width > 0 && size.height > 0)) {
+    throw new SceneError(
       format === "svg"
-        ? svgHref(new TextDecoder().decode(bytes))
-        : (`data:${codec.mime};base64,${base64(bytes)}` as const);
+        ? "This SVG has no size. Give the root <svg> a width and height or a viewBox."
+        : `Could not read the size of this ${format} image. The file may be truncated.`,
+    );
+  }
 
-    return { href: data, ...size, format, bytes: data.length, mode: "embed" };
-  },
+  const data =
+    format === "svg"
+      ? svgHref(new TextDecoder().decode(bytes))
+      : (`data:${codec.mime};base64,${base64(bytes)}` as const);
+
+  return { href: data, ...size, format, bytes: data.length, mode: "embed" };
+};
+
+export const picture = Object.assign(
+  (props: PictureProps): SceneElement =>
+    traced({ type: "picture", props: withCommon(props) }, "picture"),
   {
+    from,
     /** Draws an image by URL instead of embedding it. The size is the file's own, as the SVG cannot read it. */
-    ref: (href: string, size: Size): PictureData => {
+    ref: (href: string, size: PictureSize): PictureData => {
       if (!(size.width > 0 && size.height > 0)) {
         throw new SceneError(
           `picture.ref() needs the image's width and height, got ${size.width} by ${size.height}.`,
@@ -264,6 +271,6 @@ export const picture = Object.assign(
 
       return { href, ...size, format: undefined, bytes: href.length, mode: "ref" };
     },
-    load: async (source: string | URL): Promise<PictureData> => picture(await readSource(source)),
+    load: async (source: string | URL): Promise<PictureData> => from(await readSource(source)),
   },
 );

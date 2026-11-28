@@ -1,1 +1,1 @@
-export { loadTypeGpu } from "svjeez/tools";
+export { loadTypeGpu } from "svjeez/render";

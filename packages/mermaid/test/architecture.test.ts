@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import { parseArchitecture } from "../src/architecture.ts";
 import type { ArchitectureDoc } from "../src/architecture.ts";
 import type { Line } from "../src/errors.ts";
@@ -112,7 +112,7 @@ describe("mermaid architecture", () => {
   test("draws the doc with a part for each service, group, junction and edge", () => {
     const chart = mermaid(text, { font: mono, reveal: span(0, 0.5) });
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene(
         { size: [900, 700], duration: 6, title: "Architecture", loop: false },
         () => chart.node,

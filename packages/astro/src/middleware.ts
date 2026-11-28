@@ -2,7 +2,7 @@
 /// <reference path="../client.d.ts" />
 
 import { defineMiddleware } from "astro:middleware";
-import { isScene } from "svjeez/tools";
+import { isScene } from "svjeez/render";
 import { getStill } from "@svjeez/vite/scene";
 import cards from "virtual:svjeez/og";
 import { ogTags } from "./tags";

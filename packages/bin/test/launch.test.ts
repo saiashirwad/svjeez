@@ -75,9 +75,9 @@ test("the executable is downloaded once, checked against the checksums, and run 
 
     await serving({ ...files, "svjeez-checksums.txt": sumsOf(files) }, async (release) => {
       expect(
-        await launch({ ...given(release, join(dir, "cache")), argv: ["check", "scene.tsx"] }),
+        await launch({ ...given(release, join(dir, "cache")), argv: ["check", "scene.ts"] }),
       ).toBe(7);
-      expect(readFileSync(record, "utf8")).toBe("check\nscene.tsx\n");
+      expect(readFileSync(record, "utf8")).toBe("check\nscene.ts\n");
 
       expect(await launch({ ...given(release, join(dir, "cache")), argv: ["version"] })).toBe(7);
       expect(readFileSync(record, "utf8")).toBe("version\n");

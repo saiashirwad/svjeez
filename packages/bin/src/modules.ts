@@ -13,10 +13,8 @@ export const PACKAGES = [
 
 export const MODULES = new Map<string, () => Promise<object>>([
   ["svjeez", () => import("svjeez")],
-  ["svjeez/jsx-runtime", () => import("svjeez/jsx-runtime")],
-  ["svjeez/jsx-dev-runtime", () => import("svjeez/jsx-dev-runtime")],
-  ["svjeez/tools", () => import("svjeez/tools")],
-  ["svjeez/typecheck", () => import("svjeez/typecheck")],
+  ["svjeez/params", () => import("svjeez/params")],
+  ["svjeez/render", () => import("svjeez/render")],
   ["svjeez/frames", () => import("svjeez/frames")],
   ["svjeez/page", () => import("svjeez/page")],
   ["@svjeez/charts", () => import("@svjeez/charts")],

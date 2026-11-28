@@ -1,5 +1,5 @@
-import { chars, span, track, typed } from "svjeez";
-import type { Anim, Span, Split, Track, Typed } from "svjeez";
+import { span, track, typed } from "svjeez";
+import type { Anim, Span, Track, Typed, TypedOptions } from "svjeez";
 import type { ElementNode, Run, TextNode } from "../schema.ts";
 import type { State } from "../record.ts";
 import { required } from "../required.ts";
@@ -26,19 +26,19 @@ export interface TextChange {
 
 /** How a changed text gets from one state to the next: typed out (see `typing`), or crossfaded (`fade`). */
 export type TextTransition =
-  | { readonly kind: "typing"; readonly by: Split }
+  | { readonly kind: "typing"; readonly by: NonNullable<TypedOptions["by"]> }
   | { readonly kind: "fade" };
 
 /** Picks the transition for each text that changes in a move. Undefined crossfades it. */
 export type TextPolicy = (change: TextChange) => TextTransition | undefined;
 
 export interface TypingOptions {
-  /** What is typed one at a time: `chars` (the default), `words`, or a split of your own, as typed() takes. */
-  readonly by?: Split;
+  /** What is typed one at a time: `"chars"` (the default), `"words"`, or a split of your own, as typed() takes. */
+  readonly by?: TypedOptions["by"];
 }
 
 /** Erase back to what the two texts share, then type the rest, over the move. */
-export const typing = ({ by = chars }: TypingOptions = {}): TextTransition => ({
+export const typing = ({ by = "chars" }: TypingOptions = {}): TextTransition => ({
   kind: "typing",
   by,
 });

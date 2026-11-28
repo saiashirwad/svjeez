@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { check, svg } from "svjeez/tools";
+import { check, emitSvg } from "svjeez/render";
 import { scene } from "svjeez";
 import type { SceneElement } from "svjeez";
 import { compile, film, openPage, record } from "../src/index.ts";
@@ -148,7 +148,7 @@ describe("cursor", () => {
     });
 
     expect(late[1]!.pointer).toEqual({ at: [250, 150], down: false, presses: [[200, 20]] });
-    svg.emit(scene({ size: [320, 240], duration: 2, title: "late" }, () => compile(late).element));
+    emitSvg(scene({ size: [320, 240], duration: 2, title: "late" }, () => compile(late).element));
 
     const bare = compile(states.map(({ name, snapshot }) => ({ name, snapshot, duration: 0.4 })));
 
@@ -157,8 +157,8 @@ describe("cursor", () => {
 
   test("film draws the cursor only when asked", async () => {
     const options = { viewport: { width: 320, height: 240 }, onDiagnostics: () => {} };
-    const on = svg.emit(await film(target(), cursorScript, { ...options, cursor: true }));
-    const off = svg.emit(await film(target(), cursorScript, options));
+    const on = emitSvg(await film(target(), cursorScript, { ...options, cursor: true }));
+    const off = emitSvg(await film(target(), cursorScript, options));
 
     expect(on).toContain("svjeez-cursor-ring");
     expect(off).not.toContain("svjeez-cursor-ring");

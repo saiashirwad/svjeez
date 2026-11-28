@@ -23,7 +23,7 @@ import {
 import type { ComponentOptions, Located } from "./component.ts";
 import { serializeProps } from "./props.ts";
 import type { Fn, Prop, PropsFor } from "./props.ts";
-import type { Scene } from "svjeez/tools";
+import type { Scene } from "svjeez/render";
 import type { Target } from "./target.ts";
 import { required } from "./required.ts";
 
@@ -427,11 +427,11 @@ export const runFilm = async (file: string, options: RunFilmOptions = {}): Promi
       project(node, bridge.files);
     }
 
-    const { svg } = await import("svjeez/tools");
+    const { emitSvg } = await import("svjeez/render");
 
     return {
       scene,
-      svg: svg.emit(scene),
+      svg: emitSvg(scene),
       files: [...bridge.files].filter((file) => isAbsolute(file)),
     };
   } finally {

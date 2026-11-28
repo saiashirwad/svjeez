@@ -3,8 +3,6 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "jsx": "react-jsx",
-    "jsxImportSource": "svjeez",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
@@ -13,9 +11,8 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "paths": {
       "svjeez": ["./src/index.ts"],
-      "svjeez/jsx-runtime": ["./src/jsx-runtime.ts"],
-      "svjeez/tools": ["./src/tools.ts"],
-      "svjeez/jsx-dev-runtime": ["./src/jsx-dev-runtime.ts"],
+      "svjeez/params": ["./src/params.ts"],
+      "svjeez/render": ["./src/render.ts"],
       "svjeez/frames": ["./src/frames.ts"],
       "svjeez/page": ["./src/page.ts"]
     }

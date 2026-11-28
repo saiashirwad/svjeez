@@ -1,19 +1,19 @@
 import { ease, morph, span } from "svjeez";
 import type { Curve, SceneElement, Span, Vec, Theme } from "svjeez";
 
-import { expand } from "svjeez/tools";
+import { expand } from "svjeez/render";
 import type { Run, Snapshot } from "../schema.ts";
 import type { State } from "../record.ts";
 import { checkTiming } from "../timing.ts";
-import { element } from "./box.tsx";
+import { element } from "./box.ts";
 import { context, withTheme } from "./context.ts";
 import type { Diagnostic } from "./context.ts";
-import { withCursor } from "./cursor.tsx";
-import type { Beat } from "./cursor.tsx";
+import { withCursor } from "./cursor.ts";
+import type { Beat } from "./cursor.ts";
 import { normalize } from "./normalize.ts";
 import { pair } from "./pair.ts";
 import type { PairBy, Paired } from "./pair.ts";
-import { face } from "./text.tsx";
+import { face } from "./text.ts";
 import { typeInFields, typings } from "./typing.ts";
 import type { TextPolicy } from "./typing.ts";
 import { animate, watchFor } from "./waapi.ts";

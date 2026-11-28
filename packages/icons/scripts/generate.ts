@@ -103,7 +103,7 @@ Effect.gen(function* () {
         `/**\n${license
           .split("\n")
           .map((line) => (line ? ` * ${line}` : " *"))
-          .join("\n")}\n */\nimport type { IconData } from "./icon.tsx";\n\n${Array.sortWith(
+          .join("\n")}\n */\nimport type { IconData } from "./icon.ts";\n\n${Array.sortWith(
           icons,
           ({ name }) => name,
           Order.String,

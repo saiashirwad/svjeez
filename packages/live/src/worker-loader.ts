@@ -36,10 +36,10 @@ export interface WorkerLoader {
 
 export interface WorkerLoaderOptions {
   /**
-   * ES module source for each library a scene imports, by the specifier a scene writes: `svjeez`,
-   * `svjeez/jsx-dev-runtime`, `svjeez/tools` (the runner itself needs it) and every add-on. An isolate has nothing to
-   * import from, so each one is a bundle. Bundles that share code must import one another as `/@lib/<specifier>`,
-   * not inline it, or `svjeez/tools` would not see the components `svjeez` registered.
+   * ES module source for each library a scene imports, by the specifier a scene writes: `svjeez`, `svjeez/params`,
+   * `svjeez/render` (the runner itself needs those two) and every add-on. An isolate has nothing to import from, so
+   * each one is a bundle. Bundles that share code must import one another as `/@lib/<specifier>`, not inline it, or
+   * `svjeez/render` would not see the components `svjeez` registered.
    * Every entry is shipped, so a shared chunk a bundle imports as `/@lib/<specifier>` belongs here under that specifier.
    */
   readonly libraries?: Readonly<Record<string, string>>;
@@ -69,8 +69,8 @@ const hostSource = (modules: Modules, ids: boolean): string => {
   const others = Object.keys(modules.files).filter((p) => p !== modules.entry && p !== GUARD);
   const addons = modules.libraries.filter((name) => !name.startsWith("svjeez"));
 
-  return `import { parse } from "${libraryPath("svjeez")}";
-import { isScene, isComponent, componentMeta, isStandardJsonSchema, svg, SceneError } from "${libraryPath("svjeez/tools")}";
+  return `import { parse } from "${libraryPath("svjeez/params")}";
+import { isScene, isComponent, componentMeta, isStandardJsonSchema, emitSvg, SceneError } from "${libraryPath("svjeez/render")}";
 import { reset } from "${GUARD}";
 import * as entry from ${JSON.stringify(modules.entry)};
 ${others.map((path, i) => `import * as other${i} from ${JSON.stringify(path)};`).join("\n")}
@@ -101,7 +101,7 @@ const draw = (given) => {
   const made = typeof entry.default === "function" ? entry.default(valuesOf(entry.params, given)) : entry.default;
   if (!isScene(made)) throw new SceneError("The entry needs a scene as its default export.");
   const warnings = [];
-  const drawn = svg.emit(made, { ids: ${ids}, onWarning: (warning) => warnings.push(warning) });
+  const drawn = emitSvg(made, { ids: ${ids}, onWarning: (warning) => warnings.push(warning) });
   return { svg: drawn, warnings };
 };
 export default {
@@ -135,7 +135,9 @@ const workerCode = (
     cpuMs,
   }: WorkerLoaderOptions,
 ): Effect.Effect<WorkerCode, CompileError> => {
-  const wanted = [...new Set([...modules.libraries, "svjeez/tools", ...Object.keys(libraries)])];
+  const wanted = [
+    ...new Set([...modules.libraries, "svjeez/params", "svjeez/render", ...Object.keys(libraries)]),
+  ];
 
   const reserved = Object.keys(modules.files).filter((path) => path !== GUARD && isGenerated(path));
 

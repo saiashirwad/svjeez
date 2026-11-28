@@ -9,13 +9,13 @@ export const USAGE = `  svjeez init [dir] [--force]
   svjeez browser install
 
 init readies a folder for scenes: it copies the types of everything the binary carries into <dir>/.svjeez/types,
-writes a tsconfig.json that points at them (--force replaces one already there), and a scene.tsx when the folder has
+writes a tsconfig.json that points at them (--force replaces one already there), and a scene.ts when the folder has
 no scene yet. Editors then know svjeez; svjeez check reports type errors without it.
 browser install downloads the headless Chromium that frames, video and check --browser render with. Without it they
 use an installed Google Chrome.`;
 
 const STARTER = `import { google } from "@svjeez/fonts";
-import { Group, Shape, Text, circle, ease, enter, scene, span, track } from "svjeez";
+import { circle, ease, enter, group, scene, shape, span, text, track } from "svjeez";
 
 // Fetched from Google Fonts on the first run, then read from ~/.cache/svjeez/fonts.
 const geist = await google("Geist");
@@ -28,22 +28,22 @@ export default scene(
     title: "Hello",
     desc: "A dot drops in and the word hello fades in beside it.",
   },
-  (canvas) => (
-    <Group>
-      <Shape geometry={canvas.rect} fill="#0E1014" />
-      <Shape
-        key="dot"
-        geometry={circle(18)}
-        anchor="center"
-        at={track([110, 40]).to([110, 90], span(0.2, 0.8), { curve: ease.out })}
-        fill="#5EA0FF"
-        motion={[enter(span(0.2, 0.3))]}
-      />
-      <Text key="word" font={geist} size={28} at={[140, 100]} fill="#E5E5EA" motion={[enter(span(0.8, 0.5))]}>
-        hello
-      </Text>
-    </Group>
-  ),
+  (canvas) =>
+    group([
+      shape({ geometry: canvas.rect, fill: "#0E1014" }),
+      shape({
+        key: "dot",
+        geometry: circle(18),
+        anchor: "center",
+        at: track([110, 40]).to([110, 90], span(0.2, 0.8), { curve: ease.out }),
+        fill: "#5EA0FF",
+        motion: [enter(span(0.2, 0.3))],
+      }),
+      text(
+        { key: "word", font: geist, size: 28, at: [140, 100], fill: "#E5E5EA", motion: [enter(span(0.8, 0.5))] },
+        "hello",
+      ),
+    ]),
 );
 `;
 
@@ -91,11 +91,11 @@ export const initCommand = async (args: Array<string>): Promise<void> => {
     wrote.push("tsconfig.json");
   }
 
-  const scenes = readdirSync(folder).filter((name) => /\.[jt]sx$/.test(name));
+  const scenes = readdirSync(folder).filter((name) => /\.[jt]s$/.test(name));
 
   if (scenes.length === 0) {
-    await writeFile(join(folder, "scene.tsx"), STARTER);
-    wrote.push("scene.tsx");
+    await writeFile(join(folder, "scene.ts"), STARTER);
+    wrote.push("scene.ts");
   }
 
   const where = relative(process.cwd(), folder) || ".";
@@ -103,7 +103,7 @@ export const initCommand = async (args: Array<string>): Promise<void> => {
 
   if (scenes.length === 0) {
     console.log(
-      `next: svjeez check ${join(where, "scene.tsx")}, then svjeez frames ${join(where, "scene.tsx")} --sheet`,
+      `next: svjeez check ${join(where, "scene.ts")}, then svjeez frames ${join(where, "scene.ts")} --sheet`,
     );
   }
 };

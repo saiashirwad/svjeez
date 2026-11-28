@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawGit, parseGit } from "../src/git.ts";
 import type { GitDoc } from "../src/git.ts";
@@ -142,7 +142,7 @@ describe("draw git", () => {
 
     const graph = drawGit(doc, { font: mono, reveal: span(0, 0.2) });
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: [900, 400], duration: 4, title: "Git", loop: false }, () => graph.node),
     );
 

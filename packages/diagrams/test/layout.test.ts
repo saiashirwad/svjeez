@@ -876,7 +876,7 @@ test("src/layout imports nothing but itself, the types and SceneError", () => {
     );
 
     for (const path of imports) {
-      expect(`${file}: ${path}`).toMatch(/: (svjeez\/tools|\.\/[\w-]+\.ts|\.\.\/types\.ts)$/);
+      expect(`${file}: ${path}`).toMatch(/: (svjeez\/render|\.\/[\w-]+\.ts|\.\.\/types\.ts)$/);
     }
   }
 });

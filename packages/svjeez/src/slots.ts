@@ -1,9 +1,9 @@
 /**
- * The slots of an inline SVG svjeez made: a `<Slot>` is written as a `<g data-slot="name" data-slot-box="x y w h">`
+ * The slots of an inline SVG svjeez made: a `slot()` is written as a `<g data-slot="name" data-slot-box="x y w h">`
  * around its fallback, and page code puts its own HTML in that box.
  */
 
-/** A <Slot> of the scene: the box page code can fill with its own HTML. */
+/** A `slot()` of the scene: the box page code can fill with its own HTML. */
 export interface SlotControl {
   /** The group that holds the fallback, and the hosted node while there is one. */
   readonly element: SVGGElement;

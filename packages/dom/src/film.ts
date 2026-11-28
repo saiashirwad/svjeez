@@ -3,7 +3,7 @@ import { basename, dirname } from "node:path";
 import { scene } from "svjeez";
 import type { Curve, Theme } from "svjeez";
 
-import type { Scene } from "svjeez/tools";
+import type { Scene } from "svjeez/render";
 import type { Page } from "playwright-core";
 import { inlineAssets } from "./assets.ts";
 import { cached, cachePath } from "./cache.ts";

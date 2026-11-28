@@ -1,1 +1,1 @@
-export { Icon, type IconData, type IconProps, type IconDraw } from "./icon.tsx";
+export { icon, type IconData, type IconProps, type IconDraw } from "./icon.ts";

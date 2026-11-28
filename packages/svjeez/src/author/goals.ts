@@ -37,7 +37,7 @@ export const withGoals = (
   if (container?.kind === "arrange") {
     throw new SceneError(
       `${notes.names.named(key)} goes to an anchor, but the ${container.label} it sits in places it.`,
-      "Wrap it in a <Group> for the container to place, and move the node inside.",
+      "Wrap it in a group() for the container to place, and move the node inside.",
     );
   }
 

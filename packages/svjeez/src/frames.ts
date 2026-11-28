@@ -5,10 +5,6 @@ import { rateOf } from "./svg/rate";
 import { systemColorScheme } from "./scheme";
 import { launch, size } from "./browser";
 
-export { costOf, type Cost } from "./svg/cost";
-
-export { validateSvg, type ValidationResult } from "./svg/validate";
-
 export {
   measurePerf,
   formatPerf,

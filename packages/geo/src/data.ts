@@ -7,7 +7,7 @@ import type {
 } from "geojson";
 import { feature, merge, mesh } from "topojson-client";
 import type { GeometryCollection, MultiPolygon, Polygon, Topology } from "topojson-specification";
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 
 export type LonLat = readonly [lon: number, lat: number];
 

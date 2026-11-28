@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawPie, parsePie } from "../src/pie.ts";
 import type { PieDoc } from "../src/pie.ts";
@@ -76,7 +76,7 @@ describe("draw pie", () => {
     const doc = parse('pie\n"Dogs" : 3\n"2024" : 2\n"CI/CD" : 1');
     const chart = drawPie(doc, { font: mono, reveal: span(0, 0.5) });
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: [800, 500], duration: 4, title: "Pie", loop: false }, () => chart.node),
     );
 

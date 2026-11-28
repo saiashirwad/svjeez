@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { validateSvg } from "svjeez/frames";
-import { RULES, check, isScene, svg as backend } from "svjeez/tools";
-import type { Scene } from "svjeez/tools";
+import { RULES, check, emitSvg, isScene, validateSvg } from "svjeez/render";
+import type { Scene } from "svjeez/render";
 
 const root = join(import.meta.dir, "../skills/svjeez");
 const examples = join(root, "examples");
@@ -29,10 +28,10 @@ const madeBy = (exported: Made): string | Scene => (isBuild(exported) ? exported
 const svgOf = (exported: Made): string => {
   const made = madeBy(exported);
 
-  return isScene(made) ? backend.emit(made) : made;
+  return isScene(made) ? emitSvg(made) : made;
 };
 
-const exampleFiles = readdirSync(examples).filter((name) => name.endsWith(".tsx"));
+const exampleFiles = readdirSync(examples).filter((name) => name.endsWith(".ts"));
 
 describe("skill examples", () => {
   for (const file of exampleFiles) {
@@ -56,9 +55,10 @@ describe("skill examples", () => {
       expect(found.map((problem) => `${problem.code}: ${problem.message}`)).toEqual([]);
     });
 
-    test(`${file} starts with the pragma and is self-contained`, () => {
+    test(`${file} uses no JSX and is self-contained`, () => {
       const source = readFileSync(join(examples, file), "utf8");
-      expect(source.split("\n")[0]).toBe("/** @jsxImportSource svjeez */");
+      expect(source).not.toContain("@jsxImportSource");
+      expect(source).not.toMatch(/<[A-Z]\w*/);
 
       const modules = [...source.matchAll(/from "([^"]+)"/g)].map((match) => match[1]);
       expect(modules.filter((name) => name !== "svjeez")).toEqual([]);
@@ -77,7 +77,7 @@ const UNIMPORTABLE = new Set<string>([]);
 const locate = (from: string): string =>
   from.startsWith("@svjeez/") ? Bun.resolveSync(from, join(packages, from.split("/")[1]!)) : from;
 
-const MODULES = /^(svjeez(\/(tools|frames|page))?|@svjeez\/[a-z]+(\/[a-z]+)?)$/;
+const MODULES = /^(svjeez(\/(render|params|frames|page))?|@svjeez\/[a-z]+(\/[a-z]+)?)$/;
 
 const codesOfEveryCheckCodeIsDocumentedInSKILLMdAnd = (section: string): Array<string> =>
   [...section.matchAll(/^\| ((?:`[a-z-]+`(?:, )?)+) \|/gm)].flatMap((match) =>
@@ -166,9 +166,7 @@ describe("skill docs", () => {
     expect(names.length).toBeGreaterThan(40);
 
     const missing = names.filter(
-      (name) =>
-        !new RegExp(`\`[^\`\\n]*\\b${name}\\b[^\`\\n]*\``).test(skill) &&
-        !skill.includes(`<${name}`),
+      (name) => !new RegExp(`\`[^\`\\n]*\\b${name}\\b[^\`\\n]*\``).test(skill),
     );
 
     expect(missing).toEqual([]);
@@ -254,7 +252,10 @@ describe("skill docs", () => {
       "sampled.motion",
       "inspect(",
       "--no-browser",
-      "svjeez/params",
+      "svjeez/tools",
+      "svjeez/typecheck",
+      "svg.emit",
+      "jsxImportSource",
       "polyline",
       "pathData",
       "symbol(",

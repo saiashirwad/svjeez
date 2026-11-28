@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawKanban, parseKanban } from "../src/kanban.ts";
 import type { KanbanDoc } from "../src/kanban.ts";
@@ -133,7 +133,7 @@ describe("drawKanban", () => {
 
     const diagram = drawKanban(doc, { font: mono });
 
-    const markup = svg.emit(
+    const markup = emitSvg(
       scene({ size: [600, 400], duration: 1, title: "Board", loop: false }, () => diagram.node),
     );
 

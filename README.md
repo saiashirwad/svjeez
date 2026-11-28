@@ -1,16 +1,16 @@
 <h1 align="center">svjeez</h1>
 
 <p align="center">
-  <b>Write motion in TypeScript, JSX optional. Ship one zero-JS <code>.svg</code>.</b>
+  <b>Write motion in TypeScript. Ship one zero-JS <code>.svg</code>.</b>
 </p>
 
 <p align="center">
   <img src="examples/dist/readme/hero.svg" alt="One spring track stretches a coil with a live readout, lifts a card whose tiles morph from a grid into bars while ref-attached arrows follow its edges, and drives a ring gauge with a zero-JS counter" width="720">
   <br>
-  <sub><b>One spring track drives coil, morph, arrows, and counters</b> · 37 KB · 0 KB JS · <a href="examples/readme/hero.tsx"><code>examples/readme/hero.tsx</code></a></sub>
+  <sub><b>One spring track drives coil, morph, arrows, and counters</b> · 37 KB · 0 KB JS · <a href="examples/readme/hero.ts"><code>examples/readme/hero.ts</code></a></sub>
 </p>
 
-svjeez compiles a scene, written in JSX or with plain `h()` calls, into one animated SVG that works anywhere `<img>` works: READMEs, docs, blogs, and email. Every graphic here is a live svjeez `.svg`. Toggle your theme to watch them adapt.
+svjeez compiles a scene, written as plain TypeScript function calls, into one animated SVG that works anywhere `<img>` works: READMEs, docs, blogs, and email. Every graphic here is a live svjeez `.svg`. Toggle your theme to watch them adapt.
 
 <p align="center">
   <img src="examples/dist/readme/pipeline.svg" alt="scene.tsx or scene.ts goes through the build, which measures text and layout, diffs morphs and validates, into one scene.svg with CSS keyframes and SMIL, light and dark tokens, a reduced-motion still, and subsetted fonts" width="720">
@@ -22,54 +22,51 @@ svjeez compiles a scene, written in JSX or with plain `h()` calls, into one anim
 
 ```sh
 npm install svjeez            # on Node 22+, also install tsx
-npx svjeez svg scene.tsx --out scene.svg
-npx svjeez dev scene.tsx      # preview with a scrubber and live reload
+npx svjeez svg scene.ts --out scene.svg
+npx svjeez dev scene.ts       # preview with a scrubber and live reload
 ```
 
-For JSX, point TypeScript at svjeez's runtime. Plain `.ts` scenes can drop the two `jsx` lines.
+Scenes are plain `.ts` modules, so any strict TypeScript setup works:
 
 ```json
 {
   "compilerOptions": {
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "jsx": "react-jsx",
-    "jsxImportSource": "svjeez",
     "strict": true
   }
 }
 ```
 
-A scene default-exports `scene(options, (canvas) => tree)`:
+A scene default-exports `scene(options, (canvas) => tree)`. Every node is a function: leaves take props, containers take props and then children.
 
-```tsx
-import { Group, Shape, circle, ease, enter, path, scene, span, track } from "svjeez";
+```ts
+import { circle, ease, enter, group, path, scene, shape, span, track } from "svjeez";
 
 export default scene(
   { size: [200, 120], duration: 4, title: "Hello", desc: "A curve draws, a dot pops in.", still: 3, loop: false },
-  (canvas) => (
-    <Group>
-      <Shape geometry={canvas.rect} fill="#18181b" />
-      <Shape
-        geometry={path().moveTo([20, 100]).curveTo([60, 20], [140, 20], [180, 100])}
-        stroke={{ paint: "#FF5FA8", width: 4 }}
-        draw={track(0).to(1, span(0.2, 1.2))}
-      />
-      <Shape
-        geometry={circle(8)}
-        offset={[100, 40]}
-        fill="#3EE6D6"
-        motion={enter(span(1.2, 0.5), { from: { scale: 0 }, curve: ease.pop })}
-      />
-    </Group>
-  ),
+  (canvas) =>
+    group([
+      shape({ geometry: canvas.rect, fill: "#18181b" }),
+      shape({
+        geometry: path().moveTo([20, 100]).curveTo([60, 20], [140, 20], [180, 100]),
+        stroke: { paint: "#FF5FA8", width: 4 },
+        draw: track(0).to(1, span(0.2, 1.2)),
+      }),
+      shape({
+        geometry: circle(8),
+        offset: [100, 40],
+        fill: "#3EE6D6",
+        motion: enter(span(1.2, 0.5), { from: { scale: 0 }, curve: ease.pop }),
+      }),
+    ]),
 );
 ```
 
 <p align="center">
   <img src="examples/dist/readme/basic.svg" alt="A curve draws itself, then a dot pops in above it">
   <br>
-  <sub><b>A curve draws, a dot pops in</b> · 1.5 KB · <a href="examples/readme/basic.tsx"><code>examples/readme/basic.tsx</code></a></sub>
+  <sub><b>A curve draws, a dot pops in</b> · 1.5 KB · <a href="examples/readme/basic.ts"><code>examples/readme/basic.ts</code></a></sub>
 </p>
 
 ## Developing against a local checkout
@@ -95,11 +92,11 @@ Promises must be awaited, returned, or have rejection handling—`void` alone do
 
 ## API conventions
 
-Authoring functions and their types come from `svjeez`. Rendering and inspection live in `svjeez/tools`, browser capture in `svjeez/frames`, and playback controls in `svjeez/page`.
+Authoring functions and their types come from `svjeez`. Rendering and inspection live in `svjeez/render`, scene parameters in `svjeez/params`, browser capture in `svjeez/frames`, and playback controls in `svjeez/page`.
 
 - **Timing:** seconds throughout; intervals have `start`, `duration`, and `end`. Pass the value first, timing next, and options last: `track(0).to(1, span(0, 1), { curve: ease.out })`.
 - **Builders:** `scene(options, build)` and `ogScene(options, build)` deliberately take configuration first and the build callback last.
-- **Spring timing:** `.to`, `enter`, `exit`, and `morph` accept `span(start)` with a spring and use its settle duration. Other curves need `span(start, duration)`. An open `Sequence` runs until its enclosing clock ends.
+- **Spring timing:** `.to`, `enter`, `exit`, and `morph` accept `span(start)` with a spring and use its settle duration. Other curves need `span(start, duration)`. An open `sequence()` runs until its enclosing clock ends.
 - **Interpolation:** `mix(from, to, progress)` starts at `from` at 0 and reaches `to` at 1. `alpha(color, opacity)` multiplies its existing opacity.
 - **Paint:** strokes use `{ paint, width }`; gradients and noise use `stops`. Shape strokes can layer paints; text strokes take one paint.
 - **Derived values:** map number or point tracks to supported animated values, then compose derived outputs with `.map()`.
@@ -124,8 +121,16 @@ Custom [`api/*` Oxlint rules](tools/oxlint/api-conventions/README.md) check each
 | `openScene(svg, options, caller)` | `openScene(svg, { ...options, caller })`; `OpenSceneOptions` names its options |
 | `snapshot(svg, options, caller)` | `snapshot(svg, { ...options, caller })` from `@svjeez/og/render` |
 | `Limb` / globe windows named `over` | `when` for an interval; `duration` for an elapsed length |
+| JSX (`<Shape fill={c} />`, `<Group>{a}{b}</Group>`) and `h()` | `shape({ fill: c })`, `group([a, b])`; `key` and `id` are props |
+| `<Limb>` | `rig()`; `limb()` still solves joint points |
+| `<Ctx value={v}>…</Ctx>` | `Ctx.provide(v, () => …)` |
+| `svg.emit(scene)` from `svjeez/tools` | `emitSvg(scene)` from `svjeez/render` |
+| `param`, `defaults`, `parse` from `svjeez` | `svjeez/params` |
+| `justify={spread}`, `typed(s, { by: words })`, `none` | `justify: "spread"`, `{ by: "words" }`, `"none"` |
+| `within(t, a, b)`, `timeAt(t, v)`, `keyframes(…)` | `t.window(a, b)`, `t.timeAt(v)`, `track.keyframes(…)` |
+| `blob(points, { round })` | `spline(points, { closed: true, tension })` |
 
-`wiggle` now animates `skew`. Invalid mapping sources, layered text strokes, and backdrop props on `Group` are rejected by types; runtime checks also catch untyped callers. Point constructors reject non-finite coordinates immediately.
+`wiggle` now animates `skew`. Invalid mapping sources, layered text strokes, and backdrop props on `group()` are rejected by types; runtime checks also catch untyped callers. Point constructors reject non-finite coordinates immediately.
 
 ### Companion packages
 
@@ -144,30 +149,26 @@ Globe lookup times (`facing`, `locate`) use the enclosing clock, and riders resp
 
 Caller-facing types are exported beside the functions that use them, including `SampleOptions` (`@svjeez/math`), `Draws` / `RowId` / `EdgeDiagramOptions` (`@svjeez/diagrams`), `Outline` / `PlaceOptions` (`@svjeez/geo`), `Edited` (`@svjeez/live`), and `GetSceneOptions` (`@svjeez/vite/scene` and `@svjeez/astro/scene`).
 
-## JSX or plain `h()` calls
+## Nodes are functions
 
-`h(Component, props, ...children)` builds the same tree as JSX and emits the same SVG. `key` goes in the props, children come after them, and props are typed from the component.
+A leaf takes one props object; a container takes props, then its children as one child or an array. Containers whose props are all optional also take the children alone. Arrays nest and flatten, so lists need no wrapper.
 
 ```text
-JSX                                      h()
-<Shape key="a" fill={c} />               h(Shape, { key: "a", fill: c })
-<Group>{a}{b}</Group>                    h(Group, null, a, b)
-<Group>{items.map(f)}</Group>            h(Group, null, items.map(f))
-<Text font={f} size={10}>n = {4}</Text>  h(Text, { font: f, size: 10 }, "n = ", 4)
-<>{a}</>                                 h(Fragment, null, a)
-<Revenue {...quarter} />                 h(Revenue, quarter)
+shape({ key: "a", fill: c })              a leaf
+group([a, b])                             children only
+stack({ gap: 8 }, [a, ...items.map(f)])   props, then children
+text({ font: f, size: 10 }, ["n = ", count(n)])
+Card(props, children)                     a component() is called the same way
 ```
-
-Each file in <a href="examples/plain-ts"><code>examples/plain-ts</code></a> is a JSX example rewritten with `h()`. A test checks that each pair emits byte-identical SVG.
 
 ## How the hero works
 
-One spring track drives every moving part: the `<Stack>` offset, the `morph`, the `ref()` arrows, the ring's `draw`, and the `count()` readout.
+One spring track drives every moving part: the `stack()` offset, the `morph`, the `ref()` arrows, the ring's `draw`, and the `count()` readout.
 
 <p align="center">
-  <img src="examples/dist/readme/hero-explained.svg" alt="A spring track plotted with a moving playhead fans out to five rows, Stack offset, morph, Arrow ref, Shape draw and Text count, each preview moving in sync with the same track" width="720">
+  <img src="examples/dist/readme/hero-explained.svg" alt="A spring track plotted with a moving playhead fans out to five rows, stack() offset, morph, arrow() ref, shape() draw and text() count(), each preview moving in sync with the same track" width="720">
   <br>
-  <sub><b>One track, five consumers</b> · <a href="examples/readme/hero-explained.tsx"><code>examples/readme/hero-explained.tsx</code></a></sub>
+  <sub><b>One track, five consumers</b> · <a href="examples/readme/hero-explained.ts"><code>examples/readme/hero-explained.ts</code></a></sub>
 </p>
 
 ## Morph shapes, code, and math
@@ -177,7 +178,7 @@ Give nodes the same `key` across states, and `morph()` diffs the trees at build 
 <p align="center">
   <img src="examples/dist/readme/morph-explained.svg" alt="Keys a, b, c in state A and b, c, d in state B: b and c slide and recolor along tween lines, a exits, d enters, then it plays back" width="720">
   <br>
-  <sub><b>How morph() matches keys</b> · <a href="examples/readme/morph-explained.tsx"><code>examples/readme/morph-explained.tsx</code></a></sub>
+  <sub><b>How morph() matches keys</b> · <a href="examples/readme/morph-explained.ts"><code>examples/readme/morph-explained.ts</code></a></sub>
 </p>
 
 The same call works on geometry, Shiki code (`@svjeez/code`), and MathJax TeX (`@svjeez/math`).
@@ -185,24 +186,24 @@ The same call works on geometry, Shiki code (`@svjeez/code`), and MathJax TeX (`
 <p align="center">
   <img src="examples/dist/morph.svg" alt="A bar chart morphing across three quarters as bars reorder, resize, enter, and exit" width="640">
   <br>
-  <sub><b>Keyed geometry morph</b> · 11 KB · <a href="examples/morph/index.tsx"><code>examples/morph/index.tsx</code></a></sub>
+  <sub><b>Keyed geometry morph</b> · 11 KB · <a href="examples/morph/index.ts"><code>examples/morph/index.ts</code></a></sub>
 </p>
 
 <p align="center">
   <img src="examples/dist/code.svg" alt="A TypeScript function typing itself, with a highlight walking through its blocks" width="480">
   <br>
-  <sub><b>Shiki code that types itself</b> · 13 KB · <a href="examples/code/index.tsx"><code>examples/code/index.tsx</code></a></sub>
+  <sub><b>Shiki code that types itself</b> · 13 KB · <a href="examples/code/index.ts"><code>examples/code/index.ts</code></a></sub>
 </p>
 
 <p align="center">
   <img src="examples/dist/math.svg" alt="Quadratic equation rearranging step by step into the quadratic formula" width="640">
   <br>
-  <sub><b>Build-time TeX derivation</b> · 25 KB · <a href="examples/math/index.tsx"><code>examples/math/index.tsx</code></a></sub>
+  <sub><b>Build-time TeX derivation</b> · 25 KB · <a href="examples/math/index.ts"><code>examples/math/index.ts</code></a></sub>
 </p>
 
 ## Drive part of a scene from the page
 
-A `<Sequence clock={open}>` plays its span on its own in the `.svg`. When page code mounts the inline SVG, it takes over the clock:
+A `sequence({ clock: open }, ...)` plays its span on its own in the `.svg`. When page code mounts the inline SVG, it takes over the clock:
 
 <p align="center">
   <img src="examples/dist/readme/page-clock.svg" alt="scene.tsx declares clock open; in an img the svg plays its span by itself; page.ts mounts the svg, plays or reverses the clock on click, and follows scroll" width="600">
@@ -225,27 +226,28 @@ Once mounted, the clock also drives the SMIL inside it: morphs, moving gradients
 <p align="center">
   <img src="examples/dist/clocks.svg" alt="A settings card: a panel slides open, bars grow, a status dot pulses" width="480">
   <br>
-  <sub><b>Two clocks and a status dot</b> · 12 KB · <a href="examples/clocks/index.tsx"><code>examples/clocks/index.tsx</code></a> · <a href="examples/clocks/page.ts"><code>page.ts</code></a></sub>
+  <sub><b>Two clocks and a status dot</b> · 12 KB · <a href="examples/clocks/index.ts"><code>examples/clocks/index.ts</code></a> · <a href="examples/clocks/page.ts"><code>page.ts</code></a></sub>
 </p>
 
 ## Draw part of a scene with WebGPU
 
-```tsx
-<Shader                       // a box in the layout
-  name="sky"
-  inputs={{ storm, focus: card.center }}   // clocks, anchors, colors
-  fragment={(uv, input) => { "use gpu"; return d.vec4f(uv.x, uv.y, input.storm, 1); }}
->                             // build → WGSL in the SVG; mount() draws it every frame
-  <Still />                   // fallback for the .svg, <img>, and browsers without WebGPU
-</Shader>
+```ts
+shader(                       // a box in the layout
+  {
+    name: "sky",
+    inputs: { storm, focus: card.center },   // clocks, anchors, colors
+    fragment: (uv, input) => { "use gpu"; return d.vec4f(uv.x, uv.y, input.storm, 1); },
+  },                          // build → WGSL in the SVG; mount() draws it every frame
+  still(),                    // fallback for the .svg, <img>, and browsers without WebGPU
+)
 ```
 
-A `<Slot>` is the same box for the page's own HTML: `mount(svg).slot("field").host(canvas)`. Shaders need `typegpu` and `unplugin-typegpu`.
+A `slot()` is the same box for the page's own HTML: `mount(svg).slot("field").host(canvas)`. Shaders need `typegpu` and `unplugin-typegpu`.
 
 <p align="center">
   <img src="examples/dist/gpu-card.svg" alt="A signal card: a live aurora between a calm or storm badge and three readouts" width="480">
   <br>
-  <sub><b>Signal</b> · the aurora is live on <a href="examples/gpu-card/page.ts"><code>the page</code></a> and a still gradient here · <a href="examples/gpu-card/index.tsx"><code>examples/gpu-card/index.tsx</code></a> · <a href="examples/field-site"><code>examples/field-site</code></a></sub>
+  <sub><b>Signal</b> · the aurora is live on <a href="examples/gpu-card/page.ts"><code>the page</code></a> and a still gradient here · <a href="examples/gpu-card/index.ts"><code>examples/gpu-card/index.ts</code></a> · <a href="examples/field-site"><code>examples/field-site</code></a></sub>
 </p>
 
 ## Film a real web app
@@ -264,60 +266,60 @@ light and dark snapshots → transitions → one zero-JS .svg
 <p align="center">
   <img src="examples/dist/dom-react.svg" alt="A live React sprint board filmed into an animated light/dark SVG" width="720">
   <br>
-  <sub><b>A real React app, filmed to a dual-theme SVG</b> · 28 KB · <a href="examples/dom-react/index.tsx"><code>examples/dom-react/index.tsx</code></a></sub>
+  <sub><b>A real React app, filmed to a dual-theme SVG</b> · 28 KB · <a href="examples/dom-react/index.ts"><code>examples/dom-react/index.ts</code></a></sub>
 </p>
 
 ## Compile-time layout and refs
 
 ```text
-<Stack> <Grid> <Center> <Align>   measure text and boxes at build time
-ref()                             handle on a node: .left .right .center .part .side
-<Arrow from={a.right} to={b.left}>  stays locked to both while they move
+stack() grid() center() align()        measure text and boxes at build time
+ref()                                  handle on a node: .left .right .center .part .side
+arrow({ from: a.right, to: b.left })   stays locked to both while they move
 ```
 
 <p align="center">
   <img src="examples/dist/layout.svg" alt="Cards arranged in a Stack with live ref-attached connectors" width="640">
   <br>
-  <sub><b>Build-time <code>&lt;Stack&gt;</code> layout with moving <code>ref()</code> arrows</b> · 18 KB · <a href="examples/layout/index.tsx"><code>examples/layout/index.tsx</code></a></sub>
+  <sub><b>Build-time <code>stack()</code> layout with moving <code>ref()</code> arrows</b> · 18 KB · <a href="examples/layout/index.ts"><code>examples/layout/index.ts</code></a></sub>
 </p>
 
 ## Lint with `svjeez check`
 
 ```sh
-$ svjeez check examples/readme/hero.tsx
+$ svjeez check examples/readme/hero.ts
 0 errors, 0 warnings, 0 info; model only
 cost: 32.8 animations, 0 repaint
 lanes: 27 css, 4 smil
 ```
 
 ```text
-svjeez check scene.tsx           model only, no browser
+svjeez check scene.ts            model only, no browser
   overlapping siblings, clipped nodes
   WCAG contrast, light and dark
   loop seams, tiny fonts
   animation and repaint cost     each with a source location and a fix
   --browser                      check rendered boxes and contrast in Chromium
   --at 0,0.75,2.5                check layout at those times
-svjeez frames scene.tsx --sheet  PNG contact sheet
-svjeez perf scene.tsx            fps, dropped frames and the slowest stretch, in Chrome
+svjeez frames scene.ts --sheet   PNG contact sheet
+svjeez perf scene.ts             fps, dropped frames and the slowest stretch, in Chrome
 ```
 
 ## Texture, not photorealism
 
-```tsx
-fill={[
+```ts
+fill: [
   "#F7F3EA",                                                         // paper
   { paint: noise({ frequency: 0.6, seed: 4, stops }), blend: "multiply" }, // grain
   { paint: noise({ frequency: 0.08, seed: 8, stops }), effects: [emboss()] }, // raised tooth
-]}
+],
 ```
 
-`noise()`, `emboss()`, layered fills and elliptical gradients paint material for a few hundred bytes. Browsers draw SVG filters on the CPU, though, so a textured layer redraws whenever something inside, under, or above it moves. Keep textured layers still and move plain shapes over them; `svjeez check` warns when a scene doesn't, and `svjeez perf` measures it. For photoreal or lit 3D motion, use `<Shader>` or render video.
+`noise()`, `emboss()`, layered fills and elliptical gradients paint material for a few hundred bytes. Browsers draw SVG filters on the CPU, though, so a textured layer redraws whenever something inside, under, or above it moves. Keep textured layers still and move plain shapes over them; `svjeez check` warns when a scene doesn't, and `svjeez perf` measures it. For photoreal or lit 3D motion, use `shader()` or render video.
 
 <p align="center">
   <img src="examples/pelican-launch/renders/lab.svg" alt="One pedalling pelican in four finishes: studio, hand-tinted engraving, watercolour on cold-press paper, and a two-ink risograph" width="640">
   <br>
-  <sub><b>One rig, four surfaces</b> · 151 KB · <a href="examples/pelican-launch/lab.tsx"><code>examples/pelican-launch/lab.tsx</code></a></sub>
+  <sub><b>One rig, four surfaces</b> · 151 KB · <a href="examples/pelican-launch/lab.ts"><code>examples/pelican-launch/lab.ts</code></a></sub>
 </p>
 
 ## Inside the compiled `.svg`

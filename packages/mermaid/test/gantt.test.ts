@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawGantt, parseGantt } from "../src/gantt.ts";
 import type { GanttDoc } from "../src/gantt.ts";
@@ -187,7 +187,7 @@ describe("drawGantt", () => {
   test("draws the doc, and reveals tasks in order", () => {
     const doc = parse("gantt\nsection S\nA :a, 2024-01-01, 5d\nB :b, after a, 5d");
     const chart = drawGantt(doc, { font: mono, reveal: span(0, 0.5) });
-    const markup = svg.emit(scene({ size: [900, 300], duration: 3, title: "g" }, () => chart.node));
+    const markup = emitSvg(scene({ size: [900, 300], duration: 3, title: "g" }, () => chart.node));
 
     expect(markup).toContain("@keyframes");
     expect(chart.when("b")).toEqual(span(0.5, 0.5));

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { casual, handwrite, strokeFont } from "../src/handwriting.tsx";
+import { casual, handwrite, strokeFont } from "../src/handwriting.ts";
 
 const font = strokeFont(`<svg><defs><font horiz-adv-x="500">
 <font-face units-per-em="1000"/>

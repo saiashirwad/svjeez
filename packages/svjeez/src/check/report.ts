@@ -3,7 +3,7 @@ import type { Scene } from "../model/ir";
 import type { Seconds } from "../model/time";
 import { costOf } from "../svg/cost";
 import type { Cost } from "../svg/cost";
-import { svg } from "../svg/svg";
+import { emitSvg } from "../svg/svg";
 import { embeddedFontsOf } from "../svg/validate";
 import { surveyed } from "./inspect";
 import type { Problem } from "./inspect-context";
@@ -16,7 +16,7 @@ export interface CheckOptions {
 export interface Check {
   /** Errors first, then warnings and info, in paint order. */
   readonly problems: Array<Problem>;
-  /** Every animated lane the SVG backend wrote. */
+  /** Every animated lane emitted in the SVG. */
   readonly lanes: Array<LaneReport>;
   readonly cost?: Cost;
 }
@@ -28,12 +28,7 @@ export const examine = (
 ): Check & { readonly svg?: string } => {
   const { problems, filters } = surveyed(scene, times);
   const lanes: Array<LaneReport> = [];
-
-  if (problems.some((problem) => problem.code === "unsupported")) {
-    return { problems, lanes };
-  }
-
-  const emitted = svg.emit(scene, { sources: true, onLane: (lane) => lanes.push(lane) });
+  const emitted = emitSvg(scene, { sources: true, onLane: (lane) => lanes.push(lane) });
 
   const whole = embeddedFontsOf(emitted).flatMap(({ label, bytes, reason }): Array<Problem> =>
     reason === undefined
@@ -52,7 +47,7 @@ export const examine = (
   return {
     problems: [...problems, ...whole],
     lanes,
-    cost: { ...costOf(svg.emit(scene)), filters: Math.round(filters / 1e5) / 10 },
+    cost: { ...costOf(emitSvg(scene)), filters: Math.round(filters / 1e5) / 10 },
     svg: emitted,
   };
 };

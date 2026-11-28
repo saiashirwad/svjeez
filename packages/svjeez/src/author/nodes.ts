@@ -14,13 +14,17 @@ import type { When } from "./span";
 import type { Anim, Layers } from "./track";
 import type { Effect } from "./effects";
 import type { TextContent } from "./count";
+import { isDerived } from "./derived";
+import { snapshotProvided, withProvided } from "./expand";
+import { scopeId, scopeNow, within } from "./scope";
 import type { TextFitOptions } from "./text";
 import type { Geometry, Paint } from "./values";
 import type { Paints } from "./paint";
 import { isArray, isNumber, isObject, isString } from "../model/guards";
-import { inList } from "./identity";
+import { inList, traced } from "./identity";
 import { seamsOf } from "./series-share";
 import type { Seams, Share } from "./series-share";
+import { isTrack } from "./track";
 
 export { ref } from "./refs";
 
@@ -28,7 +32,7 @@ export interface Common {
   /** Names the node among its siblings. A number is the same as its text, as in React. */
   readonly key?: string | number;
   /**
-   * A name for this node that a ref("id") finds it by, and that `svg.emit(scene, { ids: true })` writes as `data-svz-id`.
+   * A name for this node that a ref("id") finds it by, and that `emitSvg(scene, { ids: true })` writes as `data-svz-id`.
    * Inside a component that has an id it is scoped by it: `card1/note`. Unique in its scope.
    */
   readonly id?: string;
@@ -51,7 +55,7 @@ export interface Common {
   readonly motion?: Layers;
   /**
    * Draws only what is inside this outline, in the node's own frame. A clip also sizes the node for layout, refs and `check`:
-   * it contributes its content box cut to the clip's bounds, so a long clipped trace in a `<Stack>` takes the clip's size, not its own.
+   * it contributes its content box cut to the clip's bounds, so a long clipped trace in a `stack()` takes the clip's size, not its own.
    * An animated clip counts as the union of its keyframes' bounds, so layout holds still while the clip moves.
    * A clip written as a function of the node's own bounds cuts what it is given, so it sizes the node only as far as it shrinks it.
    */
@@ -68,7 +72,7 @@ export interface Common {
 }
 
 export interface StrokeProps {
-  /** One paint, or layers painted bottom to top (on a `<Shape>`); `none` leaves the stroke out. */
+  /** One paint, or layers painted bottom to top (on a `shape()`); `none` leaves the stroke out. */
   readonly paint: Paints;
   readonly width?: Anim<number>;
   /** How an open end is finished: cut flat at the end point, rounded, or squared off half a width past it. */
@@ -140,6 +144,10 @@ export type TextChild =
 export interface RunProps extends RunStyle {
   /** One advance per character, in scene units and including any letter spacing, as a browser measured them. The font is then never read, so it can be a WOFF2 or a `font.system()` family. */
   readonly advances?: ReadonlyArray<number>;
+}
+
+/** Internal representation retaining `run()` children for lowering. */
+export interface LoweredRunProps extends RunProps {
   readonly children?: TextChild;
 }
 
@@ -158,7 +166,7 @@ export interface TextProps extends Omit<Common, "anchor"> {
   readonly fillOpacity?: Anim<number>;
   readonly letterSpacing?: number;
   readonly stroke?: TextStrokeProps;
-  /** Draws glyph outlines stroke-by-stroke from 0 to 1 while preserving `<Text>` layout and checks. */
+  /** Draws glyph outlines stroke-by-stroke from 0 to 1 while preserving `text()` layout and checks. */
   readonly draw?: Anim<number>;
   /** The window of glyph outlines that shows, `[from, to]` from 0 to 1. */
   readonly trim?: Anim<Vec>;
@@ -169,6 +177,10 @@ export interface TextProps extends Omit<Common, "anchor"> {
   readonly along?: Geometry;
   /** Where along the outline the text begins, as a fraction of its length (default 0); `align` is relative to it. */
   readonly start?: Anim<number>;
+}
+
+/** Internal representation retaining `text()` children for lowering. */
+export interface LoweredTextProps extends TextProps {
   readonly children?: TextContent;
 }
 
@@ -194,15 +206,12 @@ export interface PictureProps extends Common {
   readonly zoom?: Anim<number>;
 }
 
-export interface GroupProps extends Common {
-  readonly children?: Child;
-}
+export type GroupProps = Common;
 
 /** Plays its children on the scene's clock from `when`, or on a `clock` that page code can drive. Give one of them. */
-export type SequenceProps = { readonly children?: Child } & (
+export type SequenceProps =
   | { readonly when: When; readonly clock?: undefined }
-  | { readonly clock: Clock; readonly when?: undefined }
-);
+  | { readonly clock: Clock; readonly when?: undefined };
 
 export type SceneElement =
   | {
@@ -212,16 +221,16 @@ export type SceneElement =
       readonly settle?: Settle;
       readonly layout?: Authored["layout"];
       readonly paints?: true;
-      /** Set by <Slot>: the name page code finds its box by. */
+      /** Set by `slot()`: the name page code finds its box by. */
       readonly slot?: string;
-      /** Set by <Shader>: the WGSL its slot is drawn with. */
+      /** Set by `shader()`: the WGSL its slot is drawn with. */
       readonly shader?: ShaderMark;
-      /** Set by <Shader>: the anchors of its point fields, by field name, which layout turns into points. */
+      /** Set by `shader()`: the anchors of its point fields, by field name, which layout turns into points. */
       readonly points?: Readonly<Record<string, Anchor>>;
     }
   | { readonly type: "shape"; readonly props: ShapeProps }
-  | { readonly type: "text"; readonly props: TextProps }
-  | { readonly type: "run"; readonly props: RunProps }
+  | { readonly type: "text"; readonly props: LoweredTextProps }
+  | { readonly type: "run"; readonly props: LoweredRunProps }
   | { readonly type: "picture"; readonly props: PictureProps }
   | {
       readonly type: "sequence";
@@ -233,23 +242,10 @@ export type SceneElement =
   | {
       readonly type: "fragment";
       readonly children: ReadonlyArray<SceneElement>;
-      /** Set on what a `<Series share>` expands to: each child is a `<Sequence>`, and the keyed nodes carry over. */
+      /** Set on what a `series({ share })` expands to: each child is a `sequence()`, and the keyed nodes carry over. */
       readonly seams?: Seams;
     }
   | MorphElement
-  | {
-      readonly type: "call";
-      readonly component: (props: never) => SceneElement;
-      readonly props: object;
-      readonly key?: string;
-      readonly scope: ReadonlyArray<string>;
-    }
-  | {
-      readonly type: "provide";
-      readonly context: object;
-      readonly value: unknown;
-      readonly children: ReadonlyArray<SceneElement>;
-    }
   | {
       readonly type: "series";
       readonly gap: Seconds;
@@ -257,8 +253,8 @@ export type SceneElement =
       readonly children: ReadonlyArray<SceneElement>;
     };
 
-/** What JSX writes and expansion removes before a scene is lowered. */
-export type Authoring = Extract<SceneElement, { readonly type: "call" | "provide" | "series" }>;
+/** Authoring nodes removed by expansion before a scene is lowered. */
+export type Authoring = Extract<SceneElement, { readonly type: "series" }>;
 
 export type NodeElement = Exclude<
   SceneElement,
@@ -266,6 +262,80 @@ export type NodeElement = Exclude<
 >;
 
 export type Child = SceneElement | boolean | "" | null | undefined | ReadonlyArray<Child>;
+
+export const ELEMENT_TYPES: ReadonlySet<string> = new Set([
+  "group",
+  "shape",
+  "text",
+  "run",
+  "picture",
+  "sequence",
+  "fragment",
+  "morph",
+  "series",
+]);
+
+export const isSceneElement = (value: unknown): value is SceneElement =>
+  isObject(value) && "type" in value && isString(value.type) && ELEMENT_TYPES.has(value.type);
+
+export const isPropsObject = <T>(value: T): boolean =>
+  isObject(value) &&
+  !isArray(value) &&
+  !("type" in value && isString(value.type) && ELEMENT_TYPES.has(value.type)) &&
+  !("kind" in value && (value.kind === "count" || value.kind === "typed")) &&
+  !isTrack(value) &&
+  !isDerived(value);
+
+const isPropsArg = <P extends object, C>(value: P | C): value is P => isPropsObject(value);
+
+export interface SplitArgs<P extends object, C> {
+  readonly props: P;
+  readonly children: C | undefined;
+}
+
+export const splitArgs = <P extends object, C>(
+  propsOrChildren?: P | C,
+  children?: C,
+): SplitArgs<P, C> => {
+  if (propsOrChildren === undefined) {
+    // SAFETY: single-arg or omitted-props forms only omit `props` when every property of `P` is optional.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return { props: {} as P, children };
+  }
+
+  if (isPropsArg(propsOrChildren)) {
+    // SAFETY: narrowed by isPropsObject; any unknown keys or wrong values are checked by the caller.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return { props: propsOrChildren as P, children };
+  }
+
+  // SAFETY: single-arg form `(children?)` leaves `props` empty; isPropsArg narrowed propsOrChildren to C.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return { props: {} as P, children: propsOrChildren };
+};
+
+export const withCommon = <P extends Pick<Common, "id" | "mask">>(props: P): P => {
+  const scopedId = props.id === undefined ? undefined : scopeId(props.id);
+  const { mask } = props;
+  let boundMask = mask;
+
+  if (typeof mask === "function") {
+    const scope = scopeNow();
+    const held = snapshotProvided();
+
+    boundMask = (own) => within(scope, () => withProvided(held, () => flat(mask(own))));
+  }
+
+  if (scopedId === undefined && boundMask === mask) {
+    return props;
+  }
+
+  return {
+    ...props,
+    ...(scopedId !== undefined && { id: scopedId }),
+    ...(boundMask !== undefined && { mask: boundMask }),
+  };
+};
 
 const TYPES: ReadonlySet<string> = new Set([
   "group",
@@ -288,7 +358,7 @@ export const sceneElement = (
 ): Exclude<SceneElement, { readonly type: "run" | Authoring["type"] }> => {
   if (isObject(value) && value.type === "run") {
     throw new SceneError(
-      `${where} holds a <Run>, which draws only inside a <Text>. Put it in one, as in <Text font={…} size={…} fill={…}>a <Run weight={600}>bold</Run> word</Text>.`,
+      `${where} holds a run(), which draws only inside a text(). Put it in one, as in text({ font, size, fill }, ["a ", run({ weight: 600 }, "bold"), " word"]).`,
     );
   }
 
@@ -298,15 +368,15 @@ export const sceneElement = (
 
   throw new SceneError(
     isString(value) || isNumber(value)
-      ? `${where} holds the bare text "${String(value)}". Write text in a <Text font={…} size={…} fill={…}>.`
-      : `${where} holds ${isObject(value) ? "JSX that another runtime built" : String(value)}, not a scene node. Put \`/** @jsxImportSource svjeez */\` at the top of the file, so its JSX builds scene nodes.`,
+      ? `${where} holds the bare text "${String(value)}". Write text in a text({ font, size, fill }, ...).`
+      : `${where} holds ${String(value)}, not a scene node.`,
   );
 };
 
 /**
- * Flattens children. When they hold several lists, as in `{a.map(…)}{b.map(…)}`, each element of a list remembers the
- * list's place among its siblings. Keys stay as written, so `part(key)` finds them; the place only tells apart two
- * lists that both key from 0.
+ * Flattens children. When they hold several lists, as in `[...a.map(...), ...b.map(...)]`, each element of a list
+ * remembers the list's place among its siblings. Keys stay as written, so `part(key)` finds them; the place only tells
+ * apart two lists that both key from 0.
  */
 export const flat = (child: Child, list?: string): Array<SceneElement> => {
   if (!child || child === true) {
@@ -324,64 +394,92 @@ export const flat = (child: Child, list?: string): Array<SceneElement> => {
   return list === undefined ? [child] : [inList(child, list)];
 };
 
-export const Group = ({ children, ...props }: GroupProps): SceneElement => {
-  if ("fill" in props || "stroke" in props || "radius" in props) {
+export function group(props?: GroupProps, children?: Child): SceneElement;
+export function group(children?: Child): SceneElement;
+export function group(propsOrChildren?: GroupProps | Child, children?: Child): SceneElement {
+  const args = splitArgs<GroupProps, Child>(propsOrChildren, children);
+
+  if ("fill" in args.props || "stroke" in args.props || "radius" in args.props) {
     throw new SceneError(
-      "<Group> does not paint a backdrop. Put a <Shape> behind its children, or use a layout such as <Stack>.",
+      "group() does not paint a backdrop. Put a shape() behind its children, or use a layout such as stack().",
     );
   }
 
-  return { type: "group", props, children: flat(children) };
-};
+  return traced(
+    { type: "group", props: withCommon(args.props), children: flat(args.children) },
+    "group",
+  );
+}
 
-export const Shape = (props: ShapeProps): SceneElement => ({ type: "shape", props });
+export const shape = (props: ShapeProps): SceneElement =>
+  traced({ type: "shape", props: withCommon(props) }, "shape");
 
-export const Text = (props: TextProps): SceneElement => ({ type: "text", props });
+export const text = (props: TextProps, children?: TextContent): SceneElement =>
+  traced(
+    {
+      type: "text",
+      props: {
+        ...withCommon(props),
+        ...(children !== undefined && { children }),
+      },
+    },
+    "text",
+  );
 
-export const Run = (props: RunProps): SceneElement => ({ type: "run", props });
+export function run(props?: RunProps, children?: TextChild): SceneElement;
+export function run(children?: TextChild): SceneElement;
+export function run(propsOrChildren?: RunProps | TextChild, children?: TextChild): SceneElement {
+  const args = splitArgs<RunProps, TextChild>(propsOrChildren, children);
 
-export const Picture = (props: PictureProps): SceneElement => ({ type: "picture", props });
+  return traced({
+    type: "run",
+    props: {
+      ...args.props,
+      ...(args.children !== undefined && { children: args.children }),
+    },
+  });
+}
 
-export const Sequence = ({ when, clock, children }: SequenceProps): SceneElement => {
+export const sequence = ({ when, clock }: SequenceProps, children?: Child): SceneElement => {
   if (when !== undefined && clock !== undefined) {
     throw new SceneError(
-      "<Sequence> takes when or clock, not both.",
-      "Use when={span(start, duration)} to play on the scene's clock, or clock={c} for a clock from clock().",
+      "sequence() takes when or clock, not both.",
+      "Use { when: span(start, duration) } to play on the scene's clock, or { clock } for a clock from clock().",
     );
   }
 
   if (clock !== undefined) {
     if (!isClock(clock)) {
       throw new SceneError(
-        `<Sequence> takes clock={c} with a c from clock(name, span(start, duration)), got ${String(clock)}.`,
+        `sequence() takes { clock } with a clock from clock(name, span(start, duration)), got ${String(clock)}.`,
       );
     }
 
-    return {
+    return traced({
       type: "sequence",
       start: clock.start,
       duration: clock.duration,
       clock,
       children: flat(children),
-    };
+    });
   }
 
   if (!isWhen(when)) {
     throw new SceneError(
-      `<Sequence> takes when={span(start, duration)}, or when={span(start)} to run to the end, got ${String(when)}.`,
+      `sequence() takes { when: span(start, duration) }, or { when: span(start) } to run to the end, got ${String(when)}.`,
     );
   }
 
-  return {
+  return traced({
     type: "sequence",
     start: when.start,
     ...(when.duration !== undefined && { duration: when.duration }),
     children: flat(children),
-  };
+  });
 };
 
 export interface SeriesProps {
-  /** Seconds between one child's end and the next one's start. Negative overlaps them, as a crossfade wants: `gap={-0.4}` starts each child 0.4s before the one before it ends. */
+  /** Seconds between one child's end and the next one's start. Negative overlaps them, as a crossfade wants: `{ gap: -0.4 }` starts each child 0.4s before the one before it ends. */
   readonly gap?: Seconds;
   /**
    * Keys of nodes that carry over from one child to the next, a shared-element transition: where two neighbours both
@@ -391,25 +489,29 @@ export interface SeriesProps {
    * centered on a seam that doesn't overlap, which otherwise snaps.
    *
    * @example
-   * <Series gap={-0.6} share="horizon">
-   *   <Sequence when={span(0, 4)}><Shape key="horizon" geometry={arc({ radius: 300, start: -100, sweep: 20 })} … /></Sequence>
-   *   <Sequence when={span(0, 4)}><Shape key="horizon" geometry={arc({ radius: 900, start: -95, sweep: 10 })} … /></Sequence>
-   * </Series>
+   * series({ gap: -0.6, share: "horizon" }, [
+   *   sequence({ when: span(0, 4) }, [shape({ key: "horizon", geometry: arc({ radius: 300, start: -100, sweep: 20 }), ... })]),
+   *   sequence({ when: span(0, 4) }, [shape({ key: "horizon", geometry: arc({ radius: 900, start: -95, sweep: 10 }), ... })]),
+   * ])
    */
   readonly share?: Share;
-  readonly children?: Child;
 }
 
-/** Plays its children one after another: each starts `gap` (default 0) after the one before it ends. Each needs a length, as a root of `<Sequence when={span(0, n)}>` gives it. */
-export const Series = ({ gap = 0, share, children }: SeriesProps): SceneElement => {
+/** Plays its children one after another: each starts `gap` (default 0) after the one before it ends. Each needs a length, as a root of `sequence({ when: span(0, n) })` gives it. */
+export function series(props?: SeriesProps, children?: Child): SceneElement;
+export function series(children?: Child): SceneElement;
+export function series(propsOrChildren?: SeriesProps | Child, children?: Child): SceneElement {
+  const args = splitArgs<SeriesProps, Child>(propsOrChildren, children);
+  const { gap = 0, share } = args.props;
+
   if (!Number.isFinite(gap)) {
-    throw new SceneError(`<Series> needs a finite gap, got ${gap}.`);
+    throw new SceneError(`series() needs a finite gap, got ${gap}.`);
   }
 
-  return {
+  return traced({
     type: "series",
     gap,
     ...(share !== undefined && { share: seamsOf(share) }),
-    children: flat(children),
-  };
-};
+    children: flat(args.children),
+  });
+}

@@ -39,13 +39,13 @@ export const render = (nodes: ReadonlyArray<SvgNode>, options: RenderOptions): s
   const playbackRate = options.playbackRate ?? 1;
 
   if (!(playbackRate > 0 && Number.isFinite(playbackRate))) {
-    throw new SceneError(`svg.emit() needs a positive, finite playbackRate, got ${playbackRate}.`);
+    throw new SceneError(`emitSvg() needs a positive, finite playbackRate, got ${playbackRate}.`);
   }
   const prefix = options.prefix ?? "";
 
   if (prefix !== "" && !/^[A-Za-z][\w-]*$/.test(prefix)) {
     throw new SceneError(
-      `svg.emit() needs a prefix of letters, digits, _ and -, starting with a letter, got ${JSON.stringify(prefix)}.`,
+      `emitSvg() needs a prefix of letters, digits, _ and -, starting with a letter, got ${JSON.stringify(prefix)}.`,
     );
   }
 

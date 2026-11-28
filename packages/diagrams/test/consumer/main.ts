@@ -1,7 +1,6 @@
 import { flowchart, stateMachine } from "@svjeez/diagrams";
 import type { DiagramColors } from "@svjeez/diagrams";
-import { Group, font, scene, span } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
+import { group, font, scene, span } from "svjeez";
 
 const sans = await font.load(new URL("./fonts/ABeeZee-Regular.ttf", import.meta.url));
 
@@ -24,5 +23,5 @@ chart.route("a", "c");
 stateMachine({ states: { a: "A" }, initial: "a", transitions: [["a", "c"]] }, { font: sans });
 
 export const built = scene({ size: [400, 300], duration: 2, title: "Diagrams" }, () =>
-  jsx(Group, { children: chart.node }),
+  group([chart.node]),
 );

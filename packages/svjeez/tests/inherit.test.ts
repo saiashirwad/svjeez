@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, Text, font, h, rect as box, scene } from "svjeez";
-import { svg } from "svjeez/tools";
+import { font, group as g, rect as box, scene, shape, text } from "svjeez";
+import { emitSvg } from "svjeez/render";
 import { fontFixture } from "../../../fixtures/fonts";
 import { inherit } from "../src/svg/inherit";
 import { element } from "../src/svg/tree";
@@ -35,7 +35,7 @@ const textAnImageCoversAnyAttributeAShapeOnlyThe = (attrs: Record<string, string
   element("text", attrs);
 
 const barASceneSTextInAPlainGroupKeeps = (x: number) =>
-  h(Shape, {
+  shape({
     key: x,
     geometry: box(10, 10),
     at: [x, 20],
@@ -163,24 +163,20 @@ describe("inherit", () => {
   });
 
   test("a scene's text in a plain group keeps its paint when stroked bars sit beside it", () => {
-    const labels = h(
-      Group,
-      null,
-      h(Text, { key: 0, at: [0, 10], font: mono, size: 12, fill: "#888888" }, "1"),
-      h(Text, { key: 20, at: [20, 10], font: mono, size: 12, fill: "#888888" }, "2"),
-    );
+    const labels = g([
+      text({ key: 0, at: [0, 10], font: mono, size: 12, fill: "#888888" }, "1"),
+      text({ key: 20, at: [20, 10], font: mono, size: 12, fill: "#888888" }, "2"),
+    ]);
 
     const made = scene({ size: [60, 40], duration: 1, title: "Bars" }, () =>
-      h(
-        Group,
-        { offset: [5, 5] },
+      g({ offset: [5, 5] }, [
         labels,
         barASceneSTextInAPlainGroupKeeps(0),
         barASceneSTextInAPlainGroupKeeps(20),
-      ),
+      ]),
     );
 
-    const out = svg.emit(made);
+    const out = emitSvg(made);
     const [, open] = out.match(/<g transform="translate\(5 5\)"([^>]*)>/) ?? [];
 
     expect(open).toBeDefined();

@@ -1,4 +1,4 @@
-export { Code, type CodeProps, type PartStyle } from "./code.tsx";
+export { code, type CodeProps, type PartStyle } from "./code.ts";
 
 export { codeLayout, type CodeBox, type CodeLayout, type CodeStyle } from "./layout.ts";
 

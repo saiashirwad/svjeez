@@ -13,8 +13,8 @@ interface Scope {
 const scope: Scope = globalThis;
 
 /**
- * Hands svjeez the TypeGPU module that a scene's `<Shader>` is resolved to WGSL with. It is kept on `globalThis`, so every
- * copy of svjeez (a bundler's runner, a CLI) sees the one the host loaded. `loadTypeGpu` in `svjeez/tools` does this.
+ * Hands svjeez the TypeGPU module that a scene's `shader()` is resolved to WGSL with. It is kept on `globalThis`, so every
+ * copy of svjeez (a bundler's runner, a CLI) sees the one the host loaded. `loadTypeGpu` in `svjeez/render` does this.
  */
 export const provideTypeGpu = (module: typeof TypeGpu): void => {
   scope[KEY] = module;
@@ -28,7 +28,7 @@ export interface Uncompiled {
   readonly fix: string;
 }
 
-/** Records why this runtime can't compile `"use gpu"` functions, for a `<Shader>` to say instead of a TypeGPU error. */
+/** Records why this runtime can't compile `"use gpu"` functions, for a `shader()` to say instead of a TypeGPU error. */
 export const cantCompile = (reason: Uncompiled): void => {
   scope[UNCOMPILED] = reason;
 };

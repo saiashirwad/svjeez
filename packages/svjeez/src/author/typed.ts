@@ -12,17 +12,17 @@ import { advancesIn, layoutRuns, setRun } from "./text";
 
 /**
  * How typed() cuts text into what it shows one at a time: the units, in order, which join back into the text.
- * `chars` and `words` are two; any function that keeps that promise is another.
+ * `"chars"` and `"words"` are built in; any function that keeps that promise works too.
  */
 export type Split = (text: string) => ReadonlyArray<string>;
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /** One character at a time: a grapheme, so an emoji with its skin tone or a letter with its accent is one keystroke. */
-export const chars: Split = (text) => Array.from(graphemes.segment(text), (part) => part.segment);
+const chars: Split = (text) => Array.from(graphemes.segment(text), (part) => part.segment);
 
 /** One word at a time, with the spaces after it. */
-export const words: Split = (text) => text.match(/\s+|\S+\s*/g) ?? [];
+const words: Split = (text) => text.match(/\s+|\S+\s*/g) ?? [];
 
 export interface Caret {
   /** Blink while nothing is typed, as a text field's caret does. Default true. */
@@ -32,8 +32,8 @@ export interface Caret {
 }
 
 export interface TypedOptions {
-  /** What it types one at a time. Default `chars`. */
-  readonly by?: Split;
+  /** What it types one at a time. Default `"chars"`. */
+  readonly by?: "chars" | "words" | Split;
   /** A caret after the last thing shown. Default false. */
   readonly caret?: boolean | Caret;
 }
@@ -47,24 +47,26 @@ export interface Typed {
 
 /**
  * Text that is typed out as a string track moves: each `.to(next, span(…))` erases back to what the two strings share,
- * then types the rest, a unit at a time (`by`: `chars`, `words` or a split of your own), the span's curve pacing them.
+ * then types the rest, a unit at a time (`by`: `"chars"`, `"words"` or a split of your own), the span's curve pacing them.
  * A string track's steps are linear unless given a curve.
  *
  *     const title = track("").to("Save drafts", span(0.2, 1)).to("Save offline", span(2, 0.8));
- *     <Text font={inter} size={14} fill={ink}>{typed(title, { by: words, caret: true })}</Text>
+ *     text({ font: inter, size: 14, fill: ink }, typed(title, { by: "words", caret: true }));
  */
-export const typed = (value: Anim<string>, { by = chars, caret }: TypedOptions = {}): Typed => {
-  if (typeof by !== "function") {
+export const typed = (value: Anim<string>, { by = "chars", caret }: TypedOptions = {}): Typed => {
+  const split = by === "chars" ? chars : by === "words" ? words : by;
+
+  if (typeof split !== "function") {
     throw new SceneError(
-      `typed() takes a split for by, as in { by: words }, got ${JSON.stringify(by)}.`,
-      "Use chars or words from svjeez, or a function from a string to the units it is typed in.",
+      `typed() takes "chars", "words", or a split for by, as in { by: "words" }, got ${JSON.stringify(by)}.`,
+      'Use "chars", "words", or a function from a string to the units it is typed in.',
     );
   }
 
   return {
     kind: "typed",
     value,
-    by,
+    by: split,
     caret: caret === true ? {} : caret === false || caret === undefined ? undefined : caret,
   };
 };
@@ -139,7 +141,7 @@ export const typing = (by: Split): Mix<string> => {
   };
 };
 
-/** The strings a <Text> types: what it holds before its typed() (which is last), and the typed() itself. */
+/** The strings a text() types: what it holds before its typed() (which is last), and the typed() itself. */
 export interface Typing {
   readonly before: string;
   readonly typed: Typed;
@@ -156,8 +158,8 @@ export const typingIn = (content: TextContent, where: string): Typing | undefine
 
   if (found.length > 1) {
     throw new SceneError(
-      `${where} holds ${found.length} typed()s, and a <Text> types one string.`,
-      "Make one track go through each edit in turn, or give each its own <Text>.",
+      `${where} holds ${found.length} typed()s, and a text() types one string.`,
+      "Make one track go through each edit in turn, or give each its own text().",
     );
   }
   const at = items.indexOf(first);
@@ -165,7 +167,7 @@ export const typingIn = (content: TextContent, where: string): Typing | undefine
   if (at !== items.length - 1) {
     throw new SceneError(
       `${where} has words after its typed(), which would move as it types.`,
-      "Put typed() last, and the words after it in a <Text> of their own.",
+      "Put typed() last, and the words after it in a text() of their own.",
     );
   }
 
@@ -174,9 +176,9 @@ export const typingIn = (content: TextContent, where: string): Typing | undefine
   if (!before.every((item): item is string => typeof item === "string")) {
     throw new SceneError(
       before.some(isCount)
-        ? `${where} both counts and types. A <Text> does one or the other.`
-        : `${where} types, so it holds strings before its typed() and no <Run>s.`,
-      "Style the whole <Text>, or put the styled words in a <Text> beside it.",
+        ? `${where} both counts and types. A text() does one or the other.`
+        : `${where} types, so it holds strings before its typed() and no run()s.`,
+      "Style the whole text(), or put the styled words in a text() beside it.",
     );
   }
 
@@ -201,7 +203,7 @@ export const typedTicks = (
     if (/[\r\n]/.test(text)) {
       throw new SceneError(
         `${where} types ${JSON.stringify(text)}, and typed text is one line.`,
-        "Give each line a <Text> of its own.",
+        "Give each line a text() of its own.",
       );
     }
   }
@@ -347,7 +349,7 @@ const branchesOf = (ticks: ReadonlyArray<Tick>): Branches => {
 };
 
 /**
- * A typing <Text> as nodes: each longest text it shows is drawn once, whole, and clipped to as much of it as is typed,
+ * A typing `text()` as nodes: each longest text it shows is drawn once, whole, and clipped to as much of it as is typed,
  * the clip stepping from keystroke to keystroke. Texts that share a start draw it in the same place, so an edit that
  * erases back to it and types something else switches from one to the other without a glyph moving. A caret, when asked
  * for, steps to the end of the text.
