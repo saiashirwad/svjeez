@@ -12,6 +12,64 @@ jobs:
       contents: read
       pull-requests: read
 
+  # Compatibility checks that only gate a publish, so they run on workflow_dispatch, not on every PR or push.
+  browsers:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.64.1-noble
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --global bun
+      - run: bun install --frozen-lockfile
+      - run: bun run test:browsers
+        working-directory: examples
+
+  node:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.64.1-noble
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --global bun
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - run: npm run test:node
+        working-directory: packages/svjeez
+      - run: npm run test:node
+        working-directory: examples
+      - run: npm run test:package
+        working-directory: packages/svjeez
+
+  packages:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.64.1-noble
+    env:
+      HOME: /root
+    strategy:
+      matrix:
+        packages:
+          - fonts icons charts code geo math og
+          - diagrams mermaid vite video astro live bin
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --global bun
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - name: npm run test:package in ${{ matrix.packages }}
+        run: for p in ${{ matrix.packages }}; do (cd "packages/$p" && npm run test:package) || exit 1; done
+
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -26,7 +84,7 @@ jobs:
         run: bun scripts/release.ts plan
 
   publish:
-    needs: [ci, plan]
+    needs: [ci, browsers, node, packages, plan]
     if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.packages != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -52,7 +110,7 @@ jobs:
         run: bun scripts/release.ts publish
 
   binaries:
-    needs: [ci, publish]
+    needs: [ci, browsers, node, packages, publish]
     if: github.event_name == 'workflow_dispatch' && !failure() && !cancelled()
     runs-on: macos-latest
     timeout-minutes: 20
