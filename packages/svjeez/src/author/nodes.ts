@@ -206,7 +206,15 @@ export interface PictureProps extends Common {
   readonly zoom?: Anim<number>;
 }
 
-export type GroupProps = Common;
+export interface GroupProps extends Common {
+  /**
+   * The box's width from the group's own x = 0, in place of the width of what it draws: the size a `stack()`, `grid()`
+   * or `center()` gives it, and what refs and `check` read. What it draws may spill past it; nothing is clipped.
+   */
+  readonly width?: number;
+  /** The box's height from the group's own y = 0, in place of the height of what it draws. See `width`. */
+  readonly height?: number;
+}
 
 /** Plays its children on the scene's clock from `when`, or on a `clock` that page code can drive. Give one of them. */
 export type SequenceProps =

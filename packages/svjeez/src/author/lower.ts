@@ -1850,10 +1850,23 @@ const lowered = (
         );
       }
 
+      const framed = el.props.width !== undefined || el.props.height !== undefined;
+
       const node: GroupNode = {
-        ...base(ctx, el.props, around(children), key, timing, [0, 0]),
-        ...((el.layout || pins) && {
-          authored: { ...(el.layout && { layout: el.layout }), ...(pins && { pinned: true }) },
+        ...base(
+          ctx,
+          el.props,
+          framedBox(ctx, el.props, around(children), key),
+          key,
+          timing,
+          [0, 0],
+        ),
+        ...((el.layout || pins || framed) && {
+          authored: {
+            ...(el.layout && { layout: el.layout }),
+            ...(pins && { pinned: true }),
+            ...(framed && { frame: true }),
+          },
         }),
         ...(el.slot !== undefined && { slot: el.slot }),
         ...(el.shader && { shader: el.shader }),
@@ -1864,6 +1877,36 @@ const lowered = (
       return done(node);
     }
   }
+};
+
+/** A group's box: what it draws, or from its own [0, 0] along an axis it gives a width or height. */
+const framedBox = (
+  ctx: Ctx,
+  { width, height }: { readonly width?: number; readonly height?: number },
+  content: Box,
+  key: string,
+): Box => {
+  const where = ctx.notes.names.named(key);
+
+  for (const [name, value] of [
+    ["width", width],
+    ["height", height],
+  ] as const) {
+    if (
+      value !== undefined &&
+      !(typeof value === "number" && value >= 0 && Number.isFinite(value))
+    ) {
+      throw new SceneError(
+        `${where} has ${name} ${String(value)}, but a ${name} is a finite length of 0 or more.`,
+        `Write the size its box takes, as in ${name}: 120, or leave ${name} out so its box fits what it draws.`,
+      );
+    }
+  }
+
+  return {
+    ...(width === undefined ? { x: content.x, width: content.width } : { x: 0, width }),
+    ...(height === undefined ? { y: content.y, height: content.height } : { y: 0, height }),
+  };
 };
 
 const placement = (

@@ -922,3 +922,191 @@ describe("clip in layout", () => {
     expect(find(model, "card").box.width).toBe(96);
   });
 });
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+const seenAt = (model: Model.Scene, key: string, t = 0): Model.Box => {
+  const box = boxesOf(model, t)[find(model, key).key]!;
+
+  return { x: round(box.x), y: round(box.y), width: round(box.width), height: round(box.height) };
+};
+
+const tile = (key: string, props: GroupProps = {}) =>
+  group({ key, ...props }, [shape({ fill: "#000000", key: "body", geometry: rect(40, 20) })]);
+
+const bigScaled = () =>
+  group({ key: "big", scale: 0.25 }, shape({ fill: "#000", geometry: rect(400, 200) }));
+
+const scaledState = () =>
+  stack({ key: "s", gap: 2 }, [tile("a", { scale: 0.5 }), tile("b", { scale: 0.5 })]);
+
+const fixedRow = (key: string, height = 30) =>
+  group({ key, width: 100, height }, [
+    shape({ fill: "#000000", key: "dot", geometry: rect(10, 10), at: [5, 12] }),
+  ]);
+
+describe("transformed children in layout", () => {
+  test("a stack measures a scaled child at its scaled size and places what is seen", () => {
+    const model = made(() =>
+      stack({ key: "s", gap: 2 }, [tile("a", { scale: 0.5 }), tile("b", { scale: [1, 2] })]),
+    );
+
+    expect(seenAt(model, "s/a")).toEqual({ x: 0, y: 0, width: 20, height: 10 });
+    expect(seenAt(model, "s/b")).toEqual({ x: 0, y: 12, width: 40, height: 40 });
+    expect(find(model, "s").box).toEqual({ x: 0, y: 0, width: 40, height: 52 });
+  });
+
+  test("a grid sizes its tracks to scaled tiles, which then fit their cells", () => {
+    const model = made(() =>
+      grid({ key: "g", columns: 2, gap: 4 }, [
+        tile("a", { scale: 0.5 }),
+        tile("b", { scale: 0.5 }),
+        tile("c", { scale: 0.5 }),
+      ]),
+    );
+
+    expect(seenAt(model, "g/b")).toEqual({ x: 24, y: 0, width: 20, height: 10 });
+    expect(seenAt(model, "g/c")).toEqual({ x: 0, y: 14, width: 20, height: 10 });
+    expect(find(model, "g").box).toEqual({ x: 0, y: 0, width: 44, height: 24 });
+  });
+
+  test("center centers what is seen, about any origin", () => {
+    for (const origin of ["center", "top-left", [40, 20]] as const) {
+      const model = made(() =>
+        center({ key: "c", width: 100, height: 60 }, tile("a", { scale: 0.5, origin })),
+      );
+
+      expect(seenAt(model, "c/a")).toEqual({ x: 40, y: 25, width: 20, height: 10 });
+    }
+  });
+
+  test("a big tile scaled to fit a fixed-size center no longer overflows it", () => {
+    expect(() =>
+      made(() =>
+        center(
+          { width: 120, height: 60 },
+          group(shape({ fill: "#000", geometry: rect(400, 200) })),
+        ),
+      ),
+    ).toThrow("center()");
+    expect(
+      seenAt(
+        made(() => center({ key: "c", width: 120, height: 60 }, bigScaled())),
+        "c/big",
+      ),
+    ).toEqual({
+      x: 10,
+      y: 5,
+      width: 100,
+      height: 50,
+    });
+  });
+
+  test("a still rotate takes its turned bounding box, as check sees it", () => {
+    const model = made(() =>
+      stack({ key: "s", direction: "row" }, [tile("a", { rotate: 90 }), tile("b")]),
+    );
+
+    expect(seenAt(model, "s/a")).toEqual({ x: 0, y: 0, width: 20, height: 40 });
+    expect(seenAt(model, "s/b")).toEqual({ x: 20, y: 0, width: 40, height: 20 });
+  });
+
+  test("an animated scale is motion, so layout keeps the unscaled box, as with motion layers", () => {
+    const model = made(() =>
+      stack({ key: "s" }, [
+        tile("a", { scale: track(0.5).to(1, span(0, 1)) }),
+        tile("b", { motion: { scale: 0.5 } }),
+        tile("c"),
+      ]),
+    );
+
+    expect(placed(find(model, "s/b"))).toEqual({ x: 0, y: 20, width: 40, height: 20 });
+    expect(placed(find(model, "s/c"))).toEqual({ x: 0, y: 40, width: 40, height: 20 });
+  });
+
+  test("a morph state lays out scaled children the same way", () => {
+    const model = made(() => morph(scaledState(), scaledState(), span(1, 1)));
+
+    expect(seenAt(model, "s/b")).toEqual({ x: 0, y: 12, width: 20, height: 10 });
+  });
+
+  test("a ref to a scaled child in a container lands on what is seen", () => {
+    const a = ref();
+
+    const model = made(() =>
+      group([
+        center(
+          { key: "c", width: 100, height: 60 },
+          tile("a", { ref: a, scale: 0.5, origin: "top-left" }),
+        ),
+        shape({ fill: "#000", key: "pin", geometry: circle(1), anchor: "center", at: a.right }),
+        arrow({ key: "link", from: [0, 30], to: a.left, inset: 0, stroke: { paint: "#000" } }),
+      ]),
+    );
+
+    expect(rest(find(model, "pin").at)).toEqual([60, 30]);
+    const shaft = find(model, "link/shaft");
+
+    expect(shaft.kind === "shape" && shaft.geometry).toEqual({
+      kind: "line",
+      from: [0, 30],
+      to: [40, 30],
+    });
+  });
+
+  test("a frame origin, or stretching a scaled child, says what to write instead", () => {
+    expect(() =>
+      made(() => stack({ key: "row" }, [tile("a", { scale: 0.5, origin: { frame: [0, 0] } })])),
+    ).toThrow('group() "a" turns or scales about { frame: [...] }');
+    expect(() =>
+      made(() => stack({ key: "row" }, [tile("a", { scale: 0.5, origin: { frame: [0, 0] } })])),
+    ).toThrow('Give origin a place such as "center"');
+    expect(() =>
+      made(() =>
+        stack({ key: "row", stretch: true }, [
+          stack({ key: "inner", scale: 0.5 }, shape({ fill: "#000", geometry: rect(4, 4) })),
+          tile("wide"),
+        ]),
+      ),
+    ).toThrow('stack() "row" stretches stack() "inner", but it is scaled');
+  });
+});
+
+describe("a group's own width and height", () => {
+  test("a column of fixed-size rows sits on a fixed pitch, each row's drawing where it drew it", () => {
+    const model = made(() =>
+      stack({ key: "s", gap: 4 }, [fixedRow("a"), fixedRow("b"), fixedRow("c")]),
+    );
+
+    expect(placed(find(model, "s/b"))).toEqual({ x: 0, y: 34, width: 100, height: 30 });
+    expect(placed(find(model, "s/c"))).toEqual({ x: 0, y: 68, width: 100, height: 30 });
+    expect(seenAt(model, "s/c/dot")).toEqual({ x: 5, y: 80, width: 10, height: 10 });
+    expect(find(model, "s").box).toEqual({ x: 0, y: 0, width: 100, height: 98 });
+  });
+
+  test("its box is what refs and check read, and one axis alone keeps the other measured", () => {
+    const a = ref();
+
+    const model = made(() =>
+      group([
+        group({ key: "g", ref: a, height: 40, offset: [10, 0] }, [
+          shape({ fill: "#000000", geometry: rect(20, 10), at: [3, 5] }),
+        ]),
+        shape({ fill: "#000", key: "pin", geometry: circle(1), anchor: "center", at: a.bottom }),
+      ]),
+    );
+
+    expect(find(model, "g").box).toEqual({ x: 3, y: 0, width: 20, height: 40 });
+    expect(seenAt(model, "g")).toEqual({ x: 13, y: 0, width: 20, height: 40 });
+    expect(rest(find(model, "pin").at)).toEqual([23, 40]);
+  });
+
+  test("a bad width or height names the group and says what to write", () => {
+    expect(() => made(() => stack([group({ key: "row", height: -1 }, tile("a"))]))).toThrow(
+      'group() "row" has height -1, but a height is a finite length of 0 or more.',
+    );
+    expect(() => made(() => group({ key: "row", width: Number.NaN }, tile("a")))).toThrow(
+      "Write the size its box takes, as in width: 120",
+    );
+  });
+});

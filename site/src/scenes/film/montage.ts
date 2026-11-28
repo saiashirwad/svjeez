@@ -1,22 +1,15 @@
 import { required } from "../../required.ts";
 import { tex } from "@svjeez/math";
 import { mermaid } from "@svjeez/mermaid";
-import { group, shape, text, ease, enter, morph, rect, span } from "svjeez";
+import { center, grid, group, shape, text, ease, enter, morph, rect, span } from "svjeez";
 import type { SceneElement, Vec } from "svjeez";
-import { pivot } from "../blip";
 import { dotMap, weekChart } from "./data";
 import { ACCENTS, SHOTS, STAGE, mono, shown, theme } from "./kit";
 
 const TILE: Vec = [530, 214];
 const GAP = 20;
-const LEFT = STAGE.x + (STAGE.w - 2 * TILE[0] - GAP) / 2;
 const TOP = STAGE.y + 26;
 const beats = span(0.3, 0.4).cascade(4, 0.35);
-
-const corner = (i: number): Vec => [
-  LEFT + (i % 2) * (TILE[0] + GAP),
-  TOP + Math.floor(i / 2) * (TILE[1] + GAP),
-];
 
 const flow = mermaid(
   `flowchart LR
@@ -58,19 +51,12 @@ const centered = (source: string): Vec => {
   return [TILE[0] / 2 - box.width / 2 - box.x, TILE[1] / 2 - 10 - box.height / 2 - box.y];
 };
 
-/** A thing that fits a tile's middle, scaled down to fit if it needs to. */
-const fitToTile = ({ size }: { readonly size: Vec }, children: SceneElement): SceneElement => {
-  const fit = Math.min(1, (TILE[0] - 40) / size[0], (TILE[1] - 56) / size[1]);
-
-  return pivot(
-    {
-      around: [0, 0],
-      at: [(TILE[0] - size[0] * fit) / 2, 16 + (TILE[1] - 40 - size[1] * fit) / 2],
-      motion: { scale: fit },
-    },
-    children,
+/** A thing centered in a tile above its label, scaled down to fit if it needs to. */
+const fitToTile = ({ size }: { readonly size: Vec }, children: SceneElement): SceneElement =>
+  center(
+    { offset: [0, 16], width: TILE[0], height: TILE[1] - 40 },
+    group({ scale: Math.min(1, (TILE[0] - 40) / size[0], (TILE[1] - 56) / size[1]) }, children),
   );
-};
 
 const tiles = [
   { label: "@svjeez/mermaid", body: fitToTile({ size: flow.size }, flow.node) },
@@ -101,34 +87,41 @@ export const montage = (): SceneElement => {
   return group(
     group(
       { motion: shown(duration, 0) },
-      tiles.map(({ label, body }, i) =>
-        group(
-          {
-            offset: corner(i),
-            motion: enter(required(beats[i]), {
-              from: { opacity: 0, offset: [0, 12] },
-              curve: ease.out,
-            }),
-          },
-          [
-            shape({
-              geometry: rect(TILE[0], TILE[1], { radius: 12 }),
-              fill: theme.surface,
-              stroke: { paint: theme.line, width: 1 },
-            }),
-            body,
-            text(
+      center(
+        { offset: [STAGE.x, TOP], width: STAGE.w },
+        grid(
+          { columns: 2, gap: GAP },
+          tiles.map(({ label, body }, i) =>
+            group(
               {
-                font: mono,
-                size: 13,
-                letterSpacing: 0.6,
-                at: [16, TILE[1] - 14],
-                anchor: "baseline-left",
-                fill: theme.muted,
+                width: TILE[0],
+                height: TILE[1],
+                motion: enter(required(beats[i]), {
+                  from: { opacity: 0, offset: [0, 12] },
+                  curve: ease.out,
+                }),
               },
-              label,
+              [
+                shape({
+                  geometry: rect(TILE[0], TILE[1], { radius: 12 }),
+                  fill: theme.surface,
+                  stroke: { paint: theme.line, width: 1 },
+                }),
+                body,
+                text(
+                  {
+                    font: mono,
+                    size: 13,
+                    letterSpacing: 0.6,
+                    at: [16, TILE[1] - 14],
+                    anchor: "baseline-left",
+                    fill: theme.muted,
+                  },
+                  label,
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     ),

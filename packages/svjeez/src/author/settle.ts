@@ -88,6 +88,8 @@ interface Note {
   readonly pin?: TextAnchorPlace;
   readonly pinned?: true;
   readonly origin: Origin | undefined;
+  /** Its own still `scale`, `rotate` and `skew`, which a layout measures it with. */
+  readonly pose?: Pose;
   readonly settle?: Settle;
   readonly backdrop?: BackdropOf;
   /** The anchors of a shader's point fields, by field name. */
@@ -169,14 +171,90 @@ const sameBox = (a: Box, b: Box): boolean =>
     (d) => Math.abs(d) <= EPSILON,
   );
 
+const DEG = Math.PI / 180;
+
+/** A node's own still transform: what a layout container measures it with. */
+export interface Pose {
+  readonly scale: Vec;
+  readonly rotate: number;
+  readonly skew: number;
+}
+
 interface Written {
   readonly ref?: Ref;
+  readonly scale?: unknown;
+  readonly rotate?: unknown;
+  readonly skew?: unknown;
   readonly at?: unknown;
   readonly offset?: unknown;
   readonly still?: boolean;
   readonly anchor?: TextAnchorPlace;
   readonly origin?: Origin;
 }
+
+/**
+ * The part of a node's own `scale`, `rotate` and `skew` that holds still. A track is motion, like a motion layer,
+ * so layout measures it as if it were not there; undefined when nothing still turns or scales it.
+ */
+const poseOf = ({ scale, rotate, skew }: Written): Pose | undefined => {
+  const [sx, sy] = typeof scale === "number" ? [scale, scale] : isPoint(scale) ? scale : [1, 1];
+  const turn = typeof rotate === "number" ? rotate : 0;
+  const lean = typeof skew === "number" ? skew : 0;
+
+  return sx === 1 && sy === 1 && turn === 0 && lean === 0
+    ? undefined
+    : { scale: [sx, sy], rotate: turn, skew: lean };
+};
+
+/** The box `box` covers once `pose` turns and scales it about `origin`: its corners' bounds, in the same frame. */
+export const posedBox = (box: Box, origin: Vec, pose: Pose | undefined): Box => {
+  if (!pose) {
+    return box;
+  }
+  const corners = [
+    [box.x, box.y],
+    [box.x + box.width, box.y],
+    [box.x, box.y + box.height],
+    [box.x + box.width, box.y + box.height],
+  ].map(([x = 0, y = 0]) => posedPoint([x, y], origin, pose));
+  const xs = corners.map(([x]) => x);
+  const ys = corners.map(([, y]) => y);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+};
+
+const posedPoint = ([x, y]: Vec, origin: Vec, { scale, rotate, skew }: Pose): Vec => {
+  const angle = rotate * DEG;
+  const lean = Math.tan(skew * DEG);
+  const [px, py] = [x - origin[0], y - origin[1]];
+  const [dx, dy] = [(px + lean * py) * scale[0], py * scale[1]];
+
+  return [
+    origin[0] + dx * Math.cos(angle) - dy * Math.sin(angle),
+    origin[1] + dx * Math.sin(angle) + dy * Math.cos(angle),
+  ];
+};
+
+/** The box a layout container places for a child: its box as its own still transform shows it. */
+const seenBox = (
+  names: Names,
+  key: string,
+  box: Box,
+  origin: Vec,
+  note: Note | undefined,
+  label: string,
+): Box => {
+  if (note?.pose && note.origin && isFrameOrigin(note.origin)) {
+    throw new SceneError(
+      `${names.named(key)} turns or scales about { frame: [...] }, a point in its parent's coordinates, but the ${label} it sits in places it, so that point moves with where it lands.`,
+      'Give origin a place such as "center", or a point from its box\'s top-left, such as [0, 0].',
+      names.whereOf(key),
+    );
+  }
+
+  return posedBox(box, origin, note?.pose);
+};
 
 export const note = (
   into: Notes,
@@ -190,6 +268,7 @@ export const note = (
   const { ref } = props;
   const { names } = into;
   const point = props.at ?? props.offset;
+  const pose = poseOf(props);
 
   if (ref) {
     if (ref.named) {
@@ -227,6 +306,7 @@ export const note = (
     kind,
     ...(props.anchor !== undefined && { pin: props.anchor }),
     origin: props.origin,
+    ...(pose && { pose }),
     ...(settle && { settle }),
     ...(backdrop && { backdrop }),
     ...(points && { points }),
@@ -427,8 +507,6 @@ const turns = (layer: Layer): boolean =>
   layer.rotate !== 0 ||
   layer.scale[0] !== 1 ||
   layer.scale[1] !== 1;
-
-const DEG = Math.PI / 180;
 
 export const outward = (
   p: Vec,
@@ -678,20 +756,25 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
         measure(child);
       }
 
+      const seen = (child: Draft): Box =>
+        seenBox(names, child.node.key, child.box, child.origin, child.note, asked.label);
+
       const meta: Array<ChildMeta> = d.children.map((child) => ({
         name: names.named(child.node.key),
         ...(child.node.kind === "text" &&
           child.node.lines[0] !== undefined && {
-            baseline: child.node.lines[0].at[1] - child.box.y,
+            baseline:
+              posedPoint([child.box.x, child.node.lines[0].at[1]], child.origin, {
+                scale: [1, 1],
+                rotate: 0,
+                skew: 0,
+                ...child.note?.pose,
+              })[1] - seen(child).y,
           }),
       }));
 
       const { slots, box, sizes } = laidOut(names, d.node.key, () =>
-        asked.arrange(
-          d.children.map((child) => child.box),
-          names.named(d.node.key),
-          meta,
-        ),
+        asked.arrange(d.children.map(seen), names.named(d.node.key), meta),
       );
 
       d.children.forEach((child, i) => {
@@ -701,6 +784,14 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
 
         if (!want || !childNote || own?.kind !== "arrange" || !own.resize) {
           return;
+        }
+
+        if (childNote.pose) {
+          throw new SceneError(
+            `${names.named(d.node.key)} stretches ${names.named(child.node.key)}, but it is scaled, turned or skewed, so stretching its box would not fill the ${asked.label}.`,
+            `Drop stretch and give ${names.named(child.node.key)} its own width or height, or drop its scale, rotate and skew.`,
+            names.whereOf(child.node.key),
+          );
         }
         child.note = { ...childNote, settle: { ...own, arrange: own.resize(want) } };
         child.children = child.children.filter((each) => !each.node.authored?.backdrop);
@@ -724,7 +815,8 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
 
       d.children.forEach((child, i) => {
         const slot = slotAt(slots, i);
-        child.at = [x + slot[0] - child.box.x, y + slot[1] - child.box.y];
+        const shown = seen(child);
+        child.at = [x + slot[0] - shown.x, y + slot[1] - shown.y];
         child.placing = 2;
       });
       d.box = { ...box, x: box.x + x, y: box.y + y };
@@ -1116,11 +1208,11 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
       }
     }
 
+    const seen = (child: SceneNode): Box =>
+      seenBox(names, child.key, child.box, child.origin, into.nodes.get(child.key), asked.label);
+
     const { slots, box, sizes } = laidOut(names, node.key, () =>
-      asked.arrange(
-        children.map((child) => child.box),
-        names.named(node.key),
-      ),
+      asked.arrange(children.map(seen), names.named(node.key)),
     );
 
     if (note === undefined) {
@@ -1137,6 +1229,14 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
         return child;
       }
       const raw = node.children.find((each) => each.key === child.key);
+
+      if (into.nodes.get(child.key)?.pose) {
+        throw new SceneError(
+          `${names.named(node.key)} stretches ${names.named(child.key)}, but it is scaled, turned or skewed, so stretching its box would not fill the ${asked.label}.`,
+          `Drop stretch and give ${names.named(child.key)} its own width or height, or drop its scale, rotate and skew.`,
+          names.whereOf(child.key),
+        );
+      }
       if (raw === undefined) {
         throw new Error("An arranged child must belong to its source group.");
       }
@@ -1154,9 +1254,10 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
         ...behind(backdrop, node, box),
         ...placed.map((child, i) => {
           const slot = slotAt(slots, i);
+          const shown = seen(child);
           return {
             ...child,
-            at: [slot[0] - child.box.x, slot[1] - child.box.y] as const,
+            at: [slot[0] - shown.x, slot[1] - shown.y] as const,
           };
         }),
       ],

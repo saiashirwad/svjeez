@@ -79,6 +79,7 @@ const pipelineFile = (n: number): string => {
 
 const ROW = { w: 530, h: 84, gap: 30, track: [232, 460] as const } as const;
 
+/** Where the centered column of rows starts; Blip, outside the layout, stands on it. */
 const ROWS_TOP =
   RESULT_COLUMN[1] + (RESULT_COLUMN[3] - (STEPS.length * (ROW.h + ROW.gap) - ROW.gap)) / 2;
 
@@ -102,7 +103,8 @@ const step = ({
 
   return group(
     {
-      offset: [ROWS_LEFT, ROWS_TOP + index * (ROW.h + ROW.gap)],
+      width: ROW.w,
+      height: ROW.h,
       motion: enter(span(appears, 0.5), {
         from: { opacity: 0, offset: [-16, 0] },
         curve: ease.out,
@@ -169,9 +171,17 @@ export const pipelineSlide = (): SceneElement =>
     lands: [1.0, 3.4],
     duration: SHOTS.pipeline.duration,
     result: ([rows, done]) =>
-      group(
-        STEPS.map((_, i) =>
-          step({ index: i, appears: required(rows) + i * 0.3, done: required(done) + i * 0.7 }),
+      center(
+        {
+          offset: [RESULT_COLUMN[0], RESULT_COLUMN[1]],
+          width: RESULT_COLUMN[2],
+          height: RESULT_COLUMN[3],
+        },
+        stack(
+          { gap: ROW.gap },
+          STEPS.map((_, i) =>
+            step({ index: i, appears: required(rows) + i * 0.3, done: required(done) + i * 0.7 }),
+          ),
         ),
       ),
   });

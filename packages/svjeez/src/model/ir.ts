@@ -29,7 +29,7 @@ export interface Authored {
   readonly count?: {
     readonly ticks: ReadonlyArray<{ readonly t: Seconds; readonly text: string }>;
   };
-  /** A `picture()` whose zoom or focus moves: its box is the frame the picture is clipped to, not its children's. */
+  /** Its box is a fixed frame, not its children's: a `picture()` whose zoom or focus moves, or a `group()` given a width or height. */
   readonly frame?: true;
 }
 
