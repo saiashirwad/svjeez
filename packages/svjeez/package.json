@@ -42,6 +42,11 @@
       "types": "./package-dist/render.d.ts",
       "default": "./package-dist/render.js"
     },
+    "./type-errors": {
+      "@svjeez/source": "./src/type-errors.ts",
+      "types": "./package-dist/type-errors.d.ts",
+      "default": "./package-dist/type-errors.js"
+    },
     "./frames": {
       "@svjeez/source": "./src/frames.ts",
       "types": "./package-dist/frames.d.ts",

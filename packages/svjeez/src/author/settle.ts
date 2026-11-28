@@ -166,6 +166,35 @@ export const noteResized = (
   }
 };
 
+/** What a morph's first state wrote about its nodes' own transform: the state visible at rest, which later states overwrite. */
+export const restPoses = (
+  into: Notes,
+  list: ReadonlyArray<SceneNode>,
+): Array<[string, Pick<Note, "pose" | "origin">]> =>
+  list.flatMap((node) => {
+    const note = into.nodes.get(node.key);
+    const own: Array<[string, Pick<Note, "pose" | "origin">]> = note
+      ? [[node.key, { ...(note.pose && { pose: note.pose }), origin: note.origin }]]
+      : [];
+
+    return node.kind === "group" ? [...own, ...restPoses(into, node.children)] : own;
+  });
+
+/** Puts back the transforms `restPoses` kept, so a layout around the morph measures its children as they rest. */
+export const keepPoses = (
+  into: Notes,
+  kept: ReadonlyArray<[string, Pick<Note, "pose" | "origin">]>,
+): void => {
+  for (const [key, { pose, origin }] of kept) {
+    const note = into.nodes.get(key);
+
+    if (note) {
+      const { pose: _later, ...rest } = note;
+      into.nodes.set(key, { ...rest, origin, ...(pose && { pose }) });
+    }
+  }
+};
+
 const sameBox = (a: Box, b: Box): boolean =>
   [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].every(
     (d) => Math.abs(d) <= EPSILON,
@@ -1265,7 +1294,11 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
         return child;
       }
       const raw = node.children.find((each) => each.key === child.key);
+      const own = first.get(child.key)?.settle;
 
+      if (own?.kind !== "arrange" || !own.resize) {
+        return child;
+      }
       if (into.nodes.get(child.key)?.pose) {
         throw new SceneError(
           `${names.named(node.key)} stretches ${names.named(child.key)}, but it is scaled, turned or skewed, so stretching its box would not fill the ${asked.label}.`,

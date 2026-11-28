@@ -294,6 +294,7 @@ No JavaScript. Explicit `span(start, duration)` timing and seeded randomness mak
 | --- | --- |
 | `svjeez` | `scene()`, the node functions, tracks, spans, geometry, paint, effects, fonts |
 | `svjeez/render` | `emitSvg()`, `check()`, `describe()`, `costOf()`, `validateSvg()`, `SceneError` |
+| `svjeez/type-errors` | `typeErrors()`: type-checks a scene program with TypeScript 7 (optional peer) |
 | `svjeez/params` | `param.*` controls a scene exposes to the dev server and `@svjeez/live` |
 | `svjeez/frames` | Playwright capture: `openScene()`, `renderFrames()`, `checkPixels()`, `measurePerf()` |
 | `svjeez/page` | Browser runtime: `mount()`, `player()`, clocks, slots, `restyle()` |

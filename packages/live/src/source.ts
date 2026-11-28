@@ -432,12 +432,16 @@ const propsObject = (call: SyntaxNode): SyntaxNode | undefined => {
   return first?.name === "ObjectExpression" ? first : undefined;
 };
 
-/** Whether a call takes props or children first, which makes it a node of the scene's tree rather than a helper such as `rect(4, 4)`. */
+/** Whether a call takes props or children first (a lone child being a node call itself), which makes it a node of the scene's tree rather than a helper such as `rect(4, 4)`. */
 const isNodeCall = (call: SyntaxNode): boolean => {
   const args = call.getChild("ArgList");
   const first = args ? items(args)[0] : undefined;
 
-  return first?.name === "ObjectExpression" || first?.name === "ArrayExpression";
+  return (
+    first?.name === "ObjectExpression" ||
+    first?.name === "ArrayExpression" ||
+    (first?.name === "CallExpression" && isNodeCall(first))
+  );
 };
 
 interface Found {

@@ -18,6 +18,7 @@ Effect.gen(function* () {
           "./src/index.ts",
           "./src/params.ts",
           "./src/render.ts",
+          "./src/type-errors.ts",
           "./src/frames.ts",
           "./src/page.ts",
           "./src/cli.ts",

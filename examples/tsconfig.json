@@ -14,6 +14,7 @@
       "svjeez": ["../packages/svjeez/src/index.ts"],
       "svjeez/params": ["../packages/svjeez/src/params.ts"],
       "svjeez/render": ["../packages/svjeez/src/render.ts"],
+      "svjeez/type-errors": ["../packages/svjeez/src/type-errors.ts"],
       "svjeez/page": ["../packages/svjeez/src/page.ts"],
       "svjeez/frames": ["../packages/svjeez/src/frames.ts"]
     }

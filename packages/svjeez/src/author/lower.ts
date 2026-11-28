@@ -14,7 +14,7 @@ import {
 import { componentOf, identified, keyText, listOf, sourced, writtenAt } from "./identity";
 import { Names, quoted, wordsOf } from "./names";
 import type { Named } from "./names";
-import { isArray, isNumber } from "../model/guards";
+import { isArray, isNumber, isObject } from "../model/guards";
 import { SceneError, located } from "../model/scene-error";
 import { tagOf } from "../model/naming";
 import type {
@@ -66,8 +66,10 @@ import {
   sizedBox,
   note,
   noteId,
+  keepPoses,
   noteResized,
   notes,
+  restPoses,
   clippedBox,
   originOf,
   outsider,
@@ -1431,12 +1433,49 @@ const claimed = (ctx: Ctx, named: Clock): void => {
   ctx.clocks.set(named.name, named);
 };
 
+/** The explicit keys written among these siblings, looking through fragments and sequences. */
+const explicitKeys = (elements: ReadonlyArray<SceneElement>, into: Set<string>): Set<string> => {
+  for (const element of elements) {
+    // Not yet checked: a bare string or number here is reported where it is lowered.
+    if (!isObject(element)) {
+      continue;
+    }
+
+    if (element.type === "fragment" || element.type === "sequence") {
+      explicitKeys(element.children, into);
+    } else if ("props" in element && element.type !== "run") {
+      const key = explicitKey(element);
+
+      if (key !== undefined) {
+        into.add(key);
+      }
+    }
+  }
+
+  return into;
+};
+
+/** Per sibling set: the explicit keys written in it, which an id's local name never takes, whichever comes first. */
+const reserved = new WeakMap<Taken, Set<string>>();
+
 const lowerAll = (
   ctx: Ctx,
   elements: ReadonlyArray<SceneElement>,
   timing: Timing,
   parent: string,
   taken: Taken = new Map(),
+): Array<SceneNode> => {
+  reserved.set(taken, explicitKeys(elements, reserved.get(taken) ?? new Set()));
+
+  return lowerEach(ctx, elements, timing, parent, taken);
+};
+
+const lowerEach = (
+  ctx: Ctx,
+  elements: ReadonlyArray<SceneElement>,
+  timing: Timing,
+  parent: string,
+  taken: Taken,
 ): Array<SceneNode> =>
   elements.flatMap((element): Array<SceneNode> => {
     const given = sceneElement(element, parent ? ctx.notes.names.named(parent) : "The scene");
@@ -1501,17 +1540,23 @@ const lowerAll = (
     if (given.type === "morph") {
       const seen = new Map<string, Anchor | undefined>();
       const states: Array<Array<SceneNode>> = [];
+      let atRest: ReturnType<typeof restPoses> = [];
 
       const merged = morphed(given, timing, taken, ctx.notes.names, (state, used) => {
         const nodes = arrangeState(lowerAll(ctx, state, timing, parent, used), ctx.notes);
 
         sameAnchors(nodes, ctx.notes, seen);
+
+        if (states.length === 0) {
+          atRest = restPoses(ctx.notes, nodes);
+        }
         states.push(nodes);
 
         return nodes;
       });
 
       noteResized(ctx.notes, merged, states);
+      keepPoses(ctx.notes, atRest);
 
       return merged;
     }
@@ -1646,7 +1691,10 @@ const claim = (ctx: Ctx, given: NodeElement, taken: Taken, parent: string) => {
         ? `${candidate}~${list}`
         : undefined;
 
-    if (taken.has(apart ?? candidate)) {
+    if (
+      taken.has(apart ?? candidate) ||
+      (explicit === undefined && reserved.get(taken)?.has(candidate))
+    ) {
       if (explicit === undefined && id !== undefined) {
         if (ctx.notes.ids.has(id)) {
           noteId(ctx.notes, id, `${parent ? `${parent}/` : ""}#dup`, source);

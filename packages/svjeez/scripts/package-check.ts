@@ -204,7 +204,14 @@ export { renderFrames };
           }
         }),
       ),
-      ...["svjeez", "svjeez/params", "svjeez/render", "svjeez/frames", "svjeez/page"].map((entry) =>
+      ...[
+        "svjeez",
+        "svjeez/params",
+        "svjeez/render",
+        "svjeez/type-errors",
+        "svjeez/frames",
+        "svjeez/page",
+      ].map((entry) =>
         check(
           `import and require ${entry}`,
           Effect.all([

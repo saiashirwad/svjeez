@@ -113,8 +113,9 @@ const isParam = (p: unknown): p is Param => typeof p === "object" && p !== null 
 const isParamSchema = (value: unknown): value is Schema =>
   isObject(value) && Object.values(value).every(isParam);
 
+/** A Standard Schema may be callable (ArkType's are), so a function can carry `~standard` too. */
 const isRawStandardSchema = (value: unknown): value is StandardSchemaV1 => {
-  if (!isObject(value) || !("~standard" in value)) {
+  if (!(isObject(value) || typeof value === "function") || !("~standard" in value)) {
     return false;
   }
   const std = value["~standard"];

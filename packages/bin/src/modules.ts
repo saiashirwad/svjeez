@@ -15,6 +15,7 @@ export const MODULES = new Map<string, () => Promise<object>>([
   ["svjeez", () => import("svjeez")],
   ["svjeez/params", () => import("svjeez/params")],
   ["svjeez/render", () => import("svjeez/render")],
+  ["svjeez/type-errors", () => import("svjeez/type-errors")],
   ["svjeez/frames", () => import("svjeez/frames")],
   ["svjeez/page", () => import("svjeez/page")],
   ["@svjeez/charts", () => import("@svjeez/charts")],

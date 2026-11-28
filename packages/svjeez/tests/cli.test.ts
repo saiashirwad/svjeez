@@ -249,6 +249,36 @@ export default (p) =>
   }
 });
 
+test("svjeez svg validates and defaults params from a callable Standard Schema", () => {
+  const { dir, file } = template(`const schema = (input) => input;
+schema["~standard"] = {
+  version: 1,
+  vendor: "test",
+  validate(input) {
+    const data = typeof input === "object" && input !== null ? input : {};
+    const count = data.count === undefined ? 2 : data.count;
+    if (typeof count !== "number" || count <= 0) {
+      return { issues: [{ path: [{ key: "count" }], message: "must be positive" }] };
+    }
+    return { value: { count } };
+  },
+};
+export const params = schema;
+export default (p) =>
+  \`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="\${p.count}" height="10"><title>t</title></svg>\`;
+`);
+
+  try {
+    expect(cli("svg", file).stdout.toString()).toContain('width="2" height="10"');
+
+    const bad = cli("svg", file, "--param", "count=-5");
+    expect(bad.exitCode).toBe(1);
+    expect(bad.stderr.toString()).toContain("count: must be positive");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("svg --json reports every animated lane with the line that wrote it", () => {
   const file = join(import.meta.dir, "fixtures/check/cue-scene.ts");
   const output = cli("svg", file, "--json");

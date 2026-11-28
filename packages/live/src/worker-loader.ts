@@ -79,7 +79,7 @@ const namespaces = {
 ${[[modules.entry, "entry"], ...others.map((path, i) => [path, `other${i}`]), ...addons.map((name, i) => [name, `addon${i}`])].map(([name, ns]) => `  ${JSON.stringify(name)}: ${ns},`).join("\n")}
 };
 const isObject = (v) => v !== null && typeof v === "object";
-const isStandard = (v) => isObject(v) && "~standard" in v;
+const isStandard = (v) => (isObject(v) || typeof v === "function") && "~standard" in v;
 const isParams = (v) => isObject(v) && !isScene(v) && !isStandard(v) && Object.values(v).every((p) => isObject(p) && "kind" in p);
 const jsonSchemaOf = (schema) => {
   try { return isStandardJsonSchema(schema) ? schema["~standard"].jsonSchema.input({ target: "draft-2020-12" }) : undefined; } catch { return undefined; }

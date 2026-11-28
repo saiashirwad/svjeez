@@ -38,6 +38,9 @@ const byKeyMorphKeepsAListSNodeOneNodeWhen = (g: Model.GroupNode) =>
 const twoLists = (xs: Array<number>, ys: Array<number>, dx = 0) =>
   group([xs.map((x) => dotLists(x, x * 10 + dx)), ys.map((y) => dotLists(y, y * 10 + 50 + dx))]);
 
+const withId = () => shape({ id: "abc", geometry: circle(2), fill: "#000000" });
+const keyed = () => shape({ key: "abc", geometry: circle(2), fill: "#000000" });
+
 describe("key", () => {
   test("takes a number, as React does, and reads it as its text", () => {
     const model = made(() =>
@@ -59,6 +62,14 @@ describe("key", () => {
         ]),
       ),
     ).toThrow('Two nodes are both keyed "1"');
+  });
+
+  test("an explicit key wins over an id's local name, whichever sibling comes first", () => {
+    const model = made(() => group([withId(), keyed()]));
+
+    expect(model.root.children.map((node) => node.id)).toEqual(["abc", undefined]);
+    expect(() => made(() => group([keyed(), withId()]))).not.toThrow();
+    expect(() => made(() => group([keyed(), keyed()]))).toThrow('Two nodes are both keyed "abc"');
   });
 
   test("an explicit key never collides with the position of an unkeyed sibling", () => {

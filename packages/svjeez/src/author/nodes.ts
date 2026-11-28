@@ -289,7 +289,13 @@ export const isSceneElement = (value: unknown): value is SceneElement =>
 export const isPropsObject = <T>(value: T): boolean =>
   isObject(value) &&
   !isArray(value) &&
-  !("type" in value && isString(value.type) && ELEMENT_TYPES.has(value.type)) &&
+  // An element carries `props` or `children`; a bare `{ type: "text" }` is props with a `type` field.
+  !(
+    "type" in value &&
+    isString(value.type) &&
+    ELEMENT_TYPES.has(value.type) &&
+    ("props" in value || "children" in value)
+  ) &&
   !("kind" in value && (value.kind === "count" || value.kind === "typed")) &&
   !isTrack(value) &&
   !isDerived(value);
@@ -311,8 +317,9 @@ export const splitArgs = <P extends object, C>(
     return { props: {} as P, children };
   }
 
-  if (isPropsArg(propsOrChildren)) {
-    // SAFETY: narrowed by isPropsObject; any unknown keys or wrong values are checked by the caller.
+  // With two arguments the first is always props.
+  if (children !== undefined || isPropsArg(propsOrChildren)) {
+    // SAFETY: props by position or narrowed by isPropsObject; any unknown keys or wrong values are checked by the caller.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return { props: propsOrChildren as P, children };
   }

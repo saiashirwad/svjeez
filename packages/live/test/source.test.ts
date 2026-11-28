@@ -946,6 +946,19 @@ describe("syntax depth", () => {
 
     expect(parsed.maxDepth).toBe(4);
   });
+
+  test("a lone child written without an array counts like one in an array", () => {
+    const nested = read({
+      "scene.ts": `export default a({ id: "a" }, group(group(shape({ id: "d", geometry: rect(1, 1) }))));\n`,
+    });
+    const listed = read({
+      "scene.ts": `export default a({ id: "a" }, [group([group([shape({ id: "d", geometry: rect(1, 1) })])])]);\n`,
+    });
+
+    expect(nested.maxDepth).toBe(4);
+    expect(nested.maxDepth).toBe(listed.maxDepth);
+    expect(read({ "scene.ts": `export const x = group(rect(4, 4));\n` }).maxDepth).toBe(0);
+  });
 });
 
 describe("edit against a full snapshot", () => {
@@ -976,5 +989,34 @@ describe("edit against a full snapshot", () => {
       Effect.runSync(edit(read(two), [{ op: "set", target: "bg", prop: "width", value: 1 }], two))
         .files["scene.ts"],
     ).toContain("width: 1 }");
+  });
+});
+
+describe("edits that keep what is written", () => {
+  test("the first child goes in beside a comment in an empty children array", () => {
+    const out = text([insert("shape", "kid", "x", "p")], {
+      "scene.ts": 'group({ id: "p" }, [/* preserve */]);\n',
+    });
+
+    expect(out).toContain("/* preserve */");
+    expect(elementOf(read({ "scene.ts": out }), "kid")).toBeDefined();
+  });
+
+  test("a parenthesized or single-quoted id renames cleanly", () => {
+    for (const written of ['("a")', "'a'", '( "a" )']) {
+      const out = text([{ op: "rename", target: "a", to: "b" }], {
+        "scene.ts": `group({ id: ${written} });\n`,
+      });
+
+      expect(elementOf(read({ "scene.ts": out }), "b")).toBeDefined();
+    }
+  });
+
+  test("setting a parenthesized string prop rewrites it", () => {
+    const out = text([{ op: "set", target: "a", prop: "label", value: "z" }], {
+      "scene.ts": 'group({ id: "a", label: ("y") });\n',
+    });
+
+    expect(elementOf(read({ "scene.ts": out }), "a")?.props["label"]).toMatchObject({ value: "z" });
   });
 });

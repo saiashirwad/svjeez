@@ -136,7 +136,7 @@ export const placements = (scene: Scene, at: Seconds = 0): Array<Placed> => {
     }
     const children = node.children.map((child) => visit(child, own, opacity, depth + 1));
 
-    if (depth === 0 || node.authored?.count || node.authored?.frame || node.authored?.size) {
+    if (depth === 0 || node.authored?.count || node.authored?.frame) {
       return initial;
     }
 
@@ -155,13 +155,26 @@ export const placements = (scene: Scene, at: Seconds = 0): Array<Placed> => {
         at,
       );
 
+    const size = node.authored?.size;
+
+    // A fixed width or height keeps its resting length; the axis left to the content is measured at this time.
+    const sizedFrame = size &&
+      groupFrame && {
+        x: size.width === undefined ? groupFrame.x : frame.x,
+        y: size.height === undefined ? groupFrame.y : frame.y,
+        width: size.width === undefined ? groupFrame.width : frame.width,
+        height: size.height === undefined ? groupFrame.height : frame.height,
+      };
+
+    const shapedFrame = sizedFrame ?? groupFrame;
+
     const finalized: Placed = {
       ...initial,
       box:
-        groupFrame && node.clip !== undefined
-          ? boundsOfPoints(boxCorners(groupFrame).map((point) => apply(own, point)))
+        shapedFrame && (sizedFrame || node.clip !== undefined)
+          ? boundsOfPoints(boxCorners(shapedFrame).map((point) => apply(own, point)))
           : childBounds,
-      ...(groupFrame && { frame: groupFrame }),
+      ...(shapedFrame && { frame: shapedFrame }),
     };
 
     out[index] = finalized;

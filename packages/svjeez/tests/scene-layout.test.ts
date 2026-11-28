@@ -1144,3 +1144,42 @@ describe("a group's own width and height", () => {
     );
   });
 });
+
+const grown = (scale: number) =>
+  shape({ key: "s", fill: "#000", geometry: rect(10, 10), scale, origin: "top-left" });
+
+const stretchy = () =>
+  stack({ key: "s", stretch: true }, [
+    shape({ key: "a", fill: "#000", geometry: rect(10, 10), scale: 2 }),
+    tile("wide"),
+  ]);
+
+describe("layout review fixes", () => {
+  test("a morphed child lays out with the transform of the state visible at rest", () => {
+    const model = made(() =>
+      group({ key: "g", anchor: "center", at: [50, 50] }, [morph(grown(1), grown(2), span(1, 1))]),
+    );
+
+    expect(seenAt(model, "g", 0)).toEqual({ x: 45, y: 45, width: 10, height: 10 });
+  });
+
+  test("a width-only group measures its open axis from its children at every time", () => {
+    const model = made(() =>
+      group({ key: "g", width: 30 }, [
+        shape({
+          key: "s",
+          fill: "#000",
+          geometry: rect(10, 10),
+          at: track([0, 0]).to([0, 50], span(0, 1)),
+        }),
+      ]),
+    );
+
+    expect(seenAt(model, "g", 1)).toEqual({ x: 0, y: 50, width: 30, height: 10 });
+  });
+
+  test("stretch skips a scaled shape in a morph, as it does outside one", () => {
+    expect(() => made(stretchy)).not.toThrow();
+    expect(() => made(() => morph(stretchy(), stretchy(), span(1, 1)))).not.toThrow();
+  });
+});

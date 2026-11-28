@@ -264,6 +264,38 @@ describe("component()", () => {
   });
 });
 
+describe("arguments", () => {
+  test("with two arguments the first is props, even when it has a type field", () => {
+    let seen: unknown;
+
+    const Probe = component<{ type: string }>({
+      name: "Probe",
+      props: {
+        "~standard": {
+          version: 1,
+          vendor: "test",
+          validate: (value) =>
+            typeof value === "object" &&
+            value !== null &&
+            "type" in value &&
+            typeof value.type === "string"
+              ? { value: { type: value.type } }
+              : { issues: [{ message: "type is required" }] },
+        },
+      },
+      render: (props) => {
+        seen = props;
+
+        return group([]);
+      },
+    });
+
+    made(() => Probe({ type: "text", id: "example" }, shape({ geometry: rect(4, 4) })));
+
+    expect(seen).toEqual({ type: "text" });
+  });
+});
+
 describe("key", () => {
   test("a component keeps the key it is given, so a list of one component has distinct keys", () => {
     const Card = component({

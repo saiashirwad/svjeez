@@ -326,7 +326,12 @@ const place = (
     const body = `\n${childIndent}${reindent(text, childIndent)},\n${parentIndent}`;
 
     if (array) {
-      return [{ file, from: array.from + 1, to: array.to - 1, text: body }];
+      const blank = code.slice(array.from + 1, array.to - 1).trim() === "";
+
+      // A comment inside the brackets stays: the child goes in right after the `[`.
+      return [
+        { file, from: array.from + 1, to: blank ? array.to - 1 : array.from + 1, text: body },
+      ];
     }
 
     return [insert(props?.to ?? parent.range.to, `, [${body}]`)];
@@ -496,7 +501,8 @@ const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
     }
     const code = src(parsed, el.idRange.file);
 
-    const quote = code[el.idRange.from];
+    const literal = code.slice(el.idRange.from, el.idRange.to);
+    const quote = literal.match(/["']/)?.[0] ?? '"';
     const edits: Array<TextEdit> = [{ ...el.idRange, text: `${quote}${e.to}${quote}` }];
 
     for (const ref of parsed.refs) {

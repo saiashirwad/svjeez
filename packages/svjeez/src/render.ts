@@ -48,6 +48,4 @@ export { componentMeta, isComponent, type ComponentMeta } from "./author/compone
 
 export { isStandardJsonSchema } from "./author/standard";
 
-export { typeErrors, type Hint } from "./check/type-errors";
-
 export { easeAt } from "./model/ease-at";
