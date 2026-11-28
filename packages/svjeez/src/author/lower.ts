@@ -62,7 +62,8 @@ import { isAnchor } from "./refs";
 import type { Anchor } from "./refs";
 import {
   arrangeState,
-  around,
+  aroundNodes,
+  sizedBox,
   note,
   noteId,
   noteResized,
@@ -1856,7 +1857,7 @@ const lowered = (
         ...base(
           ctx,
           el.props,
-          framedBox(ctx, el.props, around(children), key),
+          framedBox(ctx, el.props, aroundNodes(children, ctx.notes), key),
           key,
           timing,
           [0, 0],
@@ -1865,7 +1866,12 @@ const lowered = (
           authored: {
             ...(el.layout && { layout: el.layout }),
             ...(pins && { pinned: true }),
-            ...(framed && { frame: true }),
+            ...(framed && {
+              size: {
+                ...(el.props.width !== undefined && { width: el.props.width }),
+                ...(el.props.height !== undefined && { height: el.props.height }),
+              },
+            }),
           },
         }),
         ...(el.slot !== undefined && { slot: el.slot }),
@@ -1903,10 +1909,10 @@ const framedBox = (
     }
   }
 
-  return {
-    ...(width === undefined ? { x: content.x, width: content.width } : { x: 0, width }),
-    ...(height === undefined ? { y: content.y, height: content.height } : { y: 0, height }),
-  };
+  return sizedBox(content, {
+    ...(width !== undefined && { width }),
+    ...(height !== undefined && { height }),
+  });
 };
 
 const placement = (
@@ -2130,7 +2136,7 @@ const groupOf = (
   return {
     kind: "group",
     key: root,
-    box: around(children),
+    box: aroundNodes(children, ctx.notes),
     at: [0, 0],
     origin: [0, 0],
     layers: [],

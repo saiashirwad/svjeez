@@ -1054,6 +1054,15 @@ describe("transformed children in layout", () => {
     });
   });
 
+  test("a plain group measures its children's still transforms too, as check does", () => {
+    const model = made(() =>
+      stack({ key: "s" }, [group({ key: "w" }, [tile("x", { scale: 0.5 })]), tile("next")]),
+    );
+
+    expect(seenAt(model, "s/w")).toEqual({ x: 0, y: 0, width: 20, height: 10 });
+    expect(seenAt(model, "s/next")).toEqual({ x: 0, y: 10, width: 40, height: 20 });
+  });
+
   test("a frame origin, or stretching a scaled child, says what to write instead", () => {
     expect(() =>
       made(() => stack({ key: "row" }, [tile("a", { scale: 0.5, origin: { frame: [0, 0] } })])),
@@ -1071,6 +1080,12 @@ describe("transformed children in layout", () => {
     ).toThrow('stack() "row" stretches stack() "inner", but it is scaled');
   });
 });
+
+const tallPair = () =>
+  stack({ key: "inner", gap: 10 }, [
+    shape({ fill: "#000", key: "r1", geometry: rect(10, 10) }),
+    shape({ fill: "#000", key: "r2", geometry: rect(10, 10) }),
+  ]);
 
 describe("a group's own width and height", () => {
   test("a column of fixed-size rows sits on a fixed pitch, each row's drawing where it drew it", () => {
@@ -1099,6 +1114,25 @@ describe("a group's own width and height", () => {
     expect(find(model, "g").box).toEqual({ x: 3, y: 0, width: 20, height: 40 });
     expect(seenAt(model, "g")).toEqual({ x: 13, y: 0, width: 20, height: 40 });
     expect(rest(find(model, "pin").at)).toEqual([23, 40]);
+  });
+
+  test("with one axis fixed, the other is measured after what is inside is laid out", () => {
+    const model = made(() =>
+      stack({ key: "outer" }, [
+        group({ key: "g", width: 100 }, [tallPair()]),
+        shape({ fill: "#000", key: "after", geometry: rect(10, 10) }),
+      ]),
+    );
+
+    expect(find(model, "outer/g").box).toEqual({ x: 0, y: 0, width: 100, height: 30 });
+    expect(placed(find(model, "outer/after"))).toEqual({ x: 0, y: 30, width: 10, height: 10 });
+
+    const clipped = made(() =>
+      group({ key: "g", width: 100, clip: (own) => rect(own.width, own.height) }, [tallPair()]),
+    );
+
+    expect(find(clipped, "g").clip).toMatchObject({ kind: "rect", size: [100, 30] });
+    expect(find(clipped, "g").box).toEqual({ x: 0, y: 0, width: 100, height: 30 });
   });
 
   test("a bad width or height names the group and says what to write", () => {

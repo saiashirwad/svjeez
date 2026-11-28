@@ -136,7 +136,7 @@ export const placements = (scene: Scene, at: Seconds = 0): Array<Placed> => {
     }
     const children = node.children.map((child) => visit(child, own, opacity, depth + 1));
 
-    if (depth === 0 || node.authored?.count || node.authored?.frame) {
+    if (depth === 0 || node.authored?.count || node.authored?.frame || node.authored?.size) {
       return initial;
     }
 

@@ -378,17 +378,30 @@ const draft = (node: SceneNode, parent: Draft | undefined, nodes: Notes["nodes"]
   return own;
 };
 
-export const around = (
-  children: ReadonlyArray<{ readonly at: Animated<Vec>; readonly box: Box }>,
-): Box => {
+interface Spanned {
+  readonly at: Animated<Vec>;
+  readonly box: Box;
+  readonly origin?: Vec;
+  readonly note?: { readonly pose?: Pose; readonly origin: Origin | undefined } | undefined;
+}
+
+/** The box around children as their at places them and their own still transform shows them, in their parent's frame. */
+export const around = (children: ReadonlyArray<Spanned>): Box => {
   if (children.length === 0) {
     return { x: 0, y: 0, width: 0, height: 0 };
   }
   const xs: Array<number> = [];
   const ys: Array<number> = [];
 
-  for (const { at, box } of children) {
-    const [x, y] = atRest(at);
+  for (const child of children) {
+    const [x, y] = atRest(child.at);
+    const { pose, origin: written } = child.note ?? {};
+    // A frame origin is a point in the parent's frame; in the child's own it is that point less its at.
+    const origin: Vec =
+      written && isFrameOrigin(written)
+        ? [written.frame[0] - x, written.frame[1] - y]
+        : (child.origin ?? [0, 0]);
+    const box = posedBox(child.box, origin, pose);
 
     xs.push(x + box.x, x + box.x + box.width);
     ys.push(y + box.y, y + box.y + box.height);
@@ -398,6 +411,23 @@ export const around = (
 
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 };
+
+/** `around`, for nodes whose notes are kept in `notes`. */
+export const aroundNodes = (list: ReadonlyArray<SceneNode>, { nodes }: Notes): Box =>
+  around(list.map((node) => ({ ...node, note: nodes.get(node.key) })));
+
+/** A group's measured box with the axes its `width` or `height` fixes set from its own 0 to that length. */
+export const sizedBox = (box: Box, size: Size | undefined): Box =>
+  size === undefined
+    ? box
+    : {
+        ...(size.width === undefined
+          ? { x: box.x, width: box.width }
+          : { x: 0, width: size.width }),
+        ...(size.height === undefined
+          ? { y: box.y, height: box.height }
+          : { y: 0, height: size.height }),
+      };
 
 /**
  * What a node with a `clip` contributes to layout: its content box cut to the clip's bounds, in its own frame.
@@ -842,7 +872,7 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       d.box =
         d.note?.arranged || d.node.authored?.count || d.node.authored?.frame
           ? d.node.box
-          : clippedBox(around(d.children), d.node.clip);
+          : clippedBox(sizedBox(around(d.children), d.node.authored?.size), d.node.clip);
     }
 
     d.origin = originOf(
@@ -1182,7 +1212,13 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
       const box =
         node.authored?.count || node.authored?.frame
           ? node.box
-          : clippedBox(around(children), node.clip);
+          : clippedBox(
+              sizedBox(
+                around(children.map((child) => ({ ...child, note: into.nodes.get(child.key) }))),
+                node.authored?.size,
+              ),
+              node.clip,
+            );
 
       return {
         ...node,

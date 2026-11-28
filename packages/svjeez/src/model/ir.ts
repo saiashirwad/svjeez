@@ -29,8 +29,10 @@ export interface Authored {
   readonly count?: {
     readonly ticks: ReadonlyArray<{ readonly t: Seconds; readonly text: string }>;
   };
-  /** Its box is a fixed frame, not its children's: a `picture()` whose zoom or focus moves, or a `group()` given a width or height. */
+  /** A `picture()` whose zoom or focus moves: its box is the frame the picture is clipped to, not its children's. */
   readonly frame?: true;
+  /** A `group()` given a width or height: its box runs from its own 0 to that length on that axis. */
+  readonly size?: { readonly width?: number; readonly height?: number };
 }
 
 export type { Ease, Seconds };
