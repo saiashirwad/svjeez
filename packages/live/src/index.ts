@@ -1,6 +1,6 @@
 export * from "./errors.ts";
 
-export { edit } from "./edit.ts";
+export { edit, type Edited } from "./edit.ts";
 
 export { definitionOf, elementAt, elementOf, locate, parse } from "./source.ts";
 

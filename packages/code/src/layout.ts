@@ -46,6 +46,17 @@ const isFamily = (font: FontValue): font is FontFamily => "faces" in font;
 
 export const faceOf = (font: FontValue): Font => (isFamily(font) ? font.face() : font);
 
+export const checkStyle = (
+  { size, lineHeight = 1.5 }: Pick<CodeStyle, "size" | "lineHeight">,
+  where: string,
+): void => {
+  if (!(size > 0 && Number.isFinite(size)))
+    throw new SceneError(`${where} needs a positive size, got ${size}.`);
+
+  if (!(lineHeight > 0 && Number.isFinite(lineHeight)))
+    throw new SceneError(`${where} needs a positive lineHeight, got ${lineHeight}.`);
+};
+
 const boxOf = (x: number, y: number, width: number, height: number): CodeBox => ({
   x,
   y,
@@ -61,9 +72,17 @@ const boxOf = (x: number, y: number, width: number, height: number): CodeBox => 
  * with the font's real advances. Each line's cell is `lineHeight` × `size` tall, centered on its text, so cells tile with no gap.
  */
 export const codeLayout = (
-  { font, size, lineHeight = 1.5, tabSize = 2, at = [0, 0], anchor }: CodeStyle,
   source: string,
+  { font, size, lineHeight = 1.5, tabSize = 2, at = [0, 0], anchor }: CodeStyle,
 ): CodeLayout => {
+  checkStyle({ size, lineHeight }, "codeLayout()");
+
+  for (const [name, point] of [
+    ["at", at],
+    ["anchor", anchor],
+  ] as const)
+    if (point !== undefined && !(point.length === 2 && point.every(Number.isFinite)))
+      throw new SceneError(`codeLayout() needs ${name} to be a finite point.`);
   const lines = sourceLines(source, tabSize);
   const face = faceOf(font);
   const { ascent, descent } = face.metrics;

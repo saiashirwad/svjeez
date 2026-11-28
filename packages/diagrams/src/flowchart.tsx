@@ -36,7 +36,7 @@ import {
   schedule,
   sizeOf,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type EdgeId,
   type Reveal,
 } from "./kit.tsx";
@@ -48,7 +48,7 @@ import type {
   Labelled,
 } from "./types.ts";
 
-export interface FlowchartOptions<N extends string = string> extends DiagramOptions {
+export interface FlowchartOptions<N extends string = string> extends EdgeDiagramOptions {
   readonly direction?: Direction;
   readonly reveal?: Reveal<N>;
 }
@@ -89,7 +89,7 @@ export function flowchart<
 ): Flowchart<keyof N & string, keyof G & string, EdgeId<E[number]>> {
   type Id = keyof N & string;
 
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
   if (!DIRECTIONS.includes(direction))

@@ -12,6 +12,29 @@ const theme = tokens({
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
 const look = { font: mono, axis: theme.soft, label: theme.ink, at: [50, 20] } as const;
+
+test("area baselines must be finite before fitting the chart domain", () => {
+  for (const baseline of [NaN, Infinity, -Infinity])
+    expect(() =>
+      sceneOf(() => (
+        <Chart
+          {...look}
+          size={[300, 200]}
+          x={{ kind: "linear" }}
+          series={[
+            area(
+              [
+                [0, 1],
+                [1, 2],
+              ],
+              { color: theme.blue, baseline },
+            ),
+          ]}
+        />
+      )),
+    ).toThrow("finite baseline");
+});
+
 const months = ["Jan", "Feb", "Mar"];
 const band = { kind: "band", domain: months } as const;
 

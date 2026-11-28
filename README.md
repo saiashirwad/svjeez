@@ -116,6 +116,23 @@ Authoring functions and their types come from `svjeez`. Rendering and inspection
 
 `wiggle` now animates `skew`. Invalid mapping sources, layered text strokes, and backdrop props on `Group` are rejected by types; runtime checks also catch untyped callers. Point constructors reject non-finite coordinates immediately.
 
+### Companion packages
+
+The same conventions apply across the companion packages:
+
+| Before | Now |
+| --- | --- |
+| `codeLayout(style, source)` | `codeLayout(source, style)` |
+| DOM `film`, `compile`, or `snap` option `ease` | `curve` |
+| Globe `ride` option `ease` | `curve` (including springs) |
+| Video result `playTime` | `duration` in seconds |
+| Video `workers` / `--workers` | `pages` / `--pages`, matching capture options |
+| `DiagramOptions.draw` on every diagram kind | `EdgeDiagramOptions.draw` on diagrams with drawable edges; charts use `reveal` |
+
+Globe lookup times (`facing`, `locate`) use the enclosing clock, and riders respect both the turn's start and their own progress window. Layout, sampling, capture timing, font requests, and image rendering reject invalid numeric inputs before doing the work.
+
+Caller-facing types are exported beside the functions that use them, including `SampleOptions` (`@svjeez/math`), `Draws` / `RowId` / `EdgeDiagramOptions` (`@svjeez/diagrams`), `Outline` / `PlaceOptions` (`@svjeez/geo`), `Edited` (`@svjeez/live`), and `GetSceneOptions` (`@svjeez/vite/scene` and `@svjeez/astro/scene`).
+
 ## JSX or plain `h()` calls
 
 `h(Component, props, ...children)` builds the same tree as JSX and emits the same SVG. `key` goes in the props, children come after them, and props are typed from the component.

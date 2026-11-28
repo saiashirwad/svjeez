@@ -13,7 +13,7 @@ import {
 
 import { SceneError } from "svjeez/tools";
 import { highlight, type Lang, type Piece } from "./highlight.ts";
-import { faceOf } from "./layout.ts";
+import { checkStyle, faceOf } from "./layout.ts";
 import type { Palette } from "./roles.ts";
 import { lines, type CodePart, type Split } from "./split.ts";
 
@@ -73,11 +73,7 @@ export const Code = ({
       "Write the code as one string: <Code …>{`const x = 1;`}</Code>.",
     );
 
-  if (!(size > 0 && Number.isFinite(size)))
-    throw new SceneError(`<Code> needs a positive size, got ${size}.`);
-
-  if (!(lineHeight > 0 && Number.isFinite(lineHeight)))
-    throw new SceneError(`<Code> needs a positive lineHeight, got ${lineHeight}.`);
+  checkStyle({ size, lineHeight }, "<Code>");
 
   const code = highlight(children, lang, { tabSize });
 

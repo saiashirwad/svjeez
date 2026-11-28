@@ -12,6 +12,7 @@ import {
 import { expand } from "svjeez/tools";
 import type { Run, Snapshot } from "../schema.ts";
 import type { State } from "../record.ts";
+import { checkTiming } from "../timing.ts";
 import { element } from "./box.tsx";
 import { context, withTheme, type Diagnostic } from "./context.ts";
 import { withCursor, type Beat } from "./cursor.tsx";
@@ -46,7 +47,7 @@ export interface CompileOptions {
    */
   readonly hold?: number;
   /** The easing of a move unless the state says: any `Curve` (`ease.out`, `ease.spring()`, ...). Default `ease.inOut`. */
-  readonly ease?: Curve;
+  readonly curve?: Curve;
   /**
    * Names an element so it is the same thing in every state: it keeps its identity and moves, where an unnamed one is matched by place and wording.
    * Return undefined to leave it to `data-key`, the framework identity, `data-part`, `id`, then matching.
@@ -83,7 +84,7 @@ const pathsOf = ({ node, children }: Paired, path: string, into: Set<string>): v
 /**
  * Compiles a Snapshot to core scene elements: groups, shapes, text and pictures, nothing a backend has to guess at.
  *
- * Given states (see `record`), the page is shown as the first, moves into the second over `over` seconds, rests for `hold`, and so on.
+ * Given states (see `record`), the page is shown as the first, moves into the second over `duration` seconds, rests for `hold`, and so on.
  * Elements are paired across states (see `pair`), and core's `morph.between()` does the blending: what a pair shares moves,
  * resizes and recolors, text crossfades (or is typed, see `Timing.text`), and what has no pair fades in or out.
  *
@@ -99,7 +100,7 @@ const compileStates = (
   {
     duration: transitionDuration = 0.6,
     hold,
-    ease: easing = ease.inOut,
+    curve: easing = ease.inOut,
     pairBy,
     text: policy = typeInFields,
   }: CompileOptions,
@@ -107,6 +108,13 @@ const compileStates = (
   const states: readonly State[] = "root" in input ? [{ name: "", snapshot: input }] : input;
 
   if (states.length === 0) throw new Error("compile needs a Snapshot, or at least one state.");
+  checkTiming({ duration: transitionDuration, hold }, "compile()");
+  states.forEach((state, i) =>
+    checkTiming(
+      { duration: i > 0 ? state.duration : undefined, hold: state.hold },
+      `State "${state.name}"`,
+    ),
+  );
 
   const snapshots = states.map((state) => state.snapshot);
   const { roots, diagnostics: moves } = pair(snapshots, pairBy);
@@ -140,7 +148,7 @@ const compileStates = (
 
     if (i > 0) {
       spans.push(span(duration, length));
-      curves.push(state.ease ?? easing);
+      curves.push(state.curve ?? easing);
       duration += length;
     }
 

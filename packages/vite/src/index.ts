@@ -14,7 +14,7 @@ export type { PosterOptions } from "./posters.ts";
 
 export type { RenderOptions as StillOptions } from "@svjeez/og/render";
 
-export type { Poster, SceneModule } from "./scene.ts";
+export type { Poster, SceneModule, GetSceneOptions } from "./scene.ts";
 
 export interface SvjeezOptions {
   readonly posters?: PosterOptions;

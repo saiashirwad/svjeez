@@ -39,12 +39,12 @@ import {
   sizeOf,
   schedule,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type Reveal,
 } from "./kit.tsx";
 import type { ArrowHead, Labelled, SequenceBox, SequenceMessage } from "./types.ts";
 
-export interface SequenceOptions extends DiagramOptions {
+export interface SequenceOptions extends EdgeDiagramOptions {
   /** One span plays the rows one after another; a record times the rows it names, by id ("message-1", "note-2", counted over messages and notes together). */
   readonly reveal?: Reveal<RowId>;
 }
@@ -87,7 +87,7 @@ export function sequence<const A extends Record<string, Labelled>>(
 ): Sequence<keyof A & string> {
   type Id = keyof A & string;
 
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const actors = Object.entries<Labelled>(spec.actors).map(([id, s]) => ({ id, ...labelOf(s) }));
   const ids = actors.map((a) => a.id);
   checkIds(ids, WHAT, "actor");

@@ -386,9 +386,19 @@ describe("<Code part>", () => {
 
 describe("codeLayout()", () => {
   const style = { font: mono, size: 16, lineHeight: 2, at: [10, 20] as const };
-  const layout = codeLayout(style, SOURCE);
+  const layout = codeLayout(SOURCE, style);
   const { ascent, descent } = mono.metrics;
   const lift = ((ascent + descent) * 16 - 32) / 2;
+
+  test("layout validates the same size and leading as Code", () => {
+    for (const value of [0, -1, NaN, Infinity]) {
+      expect(() => codeLayout(SOURCE, { ...style, size: value })).toThrow("positive size");
+      expect(() => codeLayout(SOURCE, { ...style, lineHeight: value })).toThrow("lineHeight");
+    }
+
+    expect(() => codeLayout(SOURCE, { ...style, at: [NaN, 0] })).toThrow("finite point");
+    expect(() => codeLayout(SOURCE, { ...style, anchor: [0, Infinity] })).toThrow("finite point");
+  });
 
   test("points and boxes use the font's advances and <Code>'s line placement, 0-based", () => {
     expect(layout.lines).toEqual(["const a = 1;", "", "  return a;"]);
@@ -406,7 +416,7 @@ describe("codeLayout()", () => {
   });
 
   test("anchor puts a point of the block's bounds at `at`", () => {
-    const top = codeLayout({ ...style, at: [100, 50], anchor: [0.5, 0] }, SOURCE);
+    const top = codeLayout(SOURCE, { ...style, at: [100, 50], anchor: [0.5, 0] });
     const width = mono.measure("const a = 1;", 16);
 
     expect(top.bounds.width).toBeCloseTo(width);
@@ -417,7 +427,7 @@ describe("codeLayout()", () => {
     expect(top.bounds.center[0]).toBeCloseTo(100);
     expect(top.box(0).x).toBeCloseTo(top.origin[0]);
 
-    const middle = codeLayout({ ...style, at: [100, 50], anchor: [1, 0.5] }, SOURCE);
+    const middle = codeLayout(SOURCE, { ...style, at: [100, 50], anchor: [1, 0.5] });
 
     expect(middle.bounds.x + middle.bounds.width).toBeCloseTo(100);
     expect(middle.bounds.y + middle.bounds.height / 2).toBeCloseTo(50);

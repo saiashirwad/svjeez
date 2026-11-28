@@ -7,7 +7,7 @@ import {
   type C4,
   type ClassDiagram,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type ErDiagram,
   type Gantt,
   type GitGraph,
@@ -86,7 +86,7 @@ import type {
   StateRegion,
 } from "./types.ts";
 
-export interface MermaidOptions extends DiagramOptions, ParseOptions {
+export interface MermaidOptions extends EdgeDiagramOptions, ParseOptions {
   readonly direction?: MermaidDirection;
   readonly reveal?: Span;
 }

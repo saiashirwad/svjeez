@@ -36,6 +36,23 @@ const where = (boxes: ReturnType<typeof boxesOf>, key: string) => {
 };
 
 describe("compileStates", () => {
+  test("invalid timings fail before compilation, while zero holds and the first duration are allowed", () => {
+    const a = state("a", page(at("box", 0, 0)));
+    const b = state("b", page(at("box", 100, 0)));
+
+    for (const duration of [0, -1, NaN, Infinity]) {
+      expect(() => compile([a, b], { duration })).toThrow("duration");
+      expect(() => compile([a, { ...b, duration }])).toThrow("duration");
+    }
+
+    for (const hold of [-1, NaN, Infinity]) {
+      expect(() => compile([a, b], { hold })).toThrow("hold");
+      expect(() => compile([{ ...a, hold }, b])).toThrow("hold");
+    }
+
+    expect(compile([{ ...a, duration: NaN }, b], { duration: 1, hold: 0 }).duration).toBe(1);
+  });
+
   test("rests, moves over the move's seconds, rests again", () => {
     const out = drawn([state("a", page(at("box", 10, 20))), state("b", page(at("box", 110, 70)))]);
 
@@ -64,9 +81,9 @@ describe("compileStates", () => {
     expect(compile([a, { ...b, duration: 2, hold: 0.1 }]).duration).toBeCloseTo(0.8 + 2 + 0.1);
   });
 
-  test("a move into a state takes that state's ease", () => {
+  test("a move into a state takes that state's curve", () => {
     const a = state("a", page(at("box", 0, 0)));
-    const b = state("b", page(at("box", 100, 0)), { ease: ease.linear });
+    const b = state("b", page(at("box", 100, 0)), { curve: ease.linear });
 
     const mid = drawn([a, b]).boxes(1.5)["app/@track/box"]!;
 

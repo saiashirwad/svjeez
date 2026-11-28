@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isScene, svg as backend, type Scene } from "svjeez/tools";
-import { snapshot, type Format, type SnapshotOptions } from "./encode.ts";
+import { checkEncoding, snapshot, type Format, type SnapshotOptions } from "./encode.ts";
 import { settings, type Rasterizer } from "./settings.ts";
 
 export { settings, snapshot, type Format, type SnapshotOptions };
@@ -95,7 +95,20 @@ const withDefaults = ({
   format = "jpeg",
   quality = 0.9,
   scale = 1,
-}: RenderOptions) => ({ time, scheme, format, quality, scale });
+}: RenderOptions) => {
+  checkEncoding(format, quality);
+
+  if (!(Number.isFinite(time) && time >= 0))
+    throw new Error(`Image time must be finite and 0 or later, got ${time}.`);
+
+  if (!(Number.isFinite(scale) && scale > 0))
+    throw new Error(`Image scale must be positive and finite, got ${scale}.`);
+
+  if (scheme !== "light" && scheme !== "dark")
+    throw new Error(`Image scheme must be light or dark, got ${scheme}.`);
+
+  return { time, scheme, format, quality, scale };
+};
 
 /** What a file for these options is called: the same scene and options always give the same name. */
 export const imageName = (svg: string, options: RenderOptions = {}): string => {
@@ -121,7 +134,7 @@ const sizeOf = (svg: string) => {
 
 /** The built-in rasterizer: headless Chromium through `playwright-core`. */
 export const chromium: Rasterizer = (svg, { time, scheme, scale, format, quality }) =>
-  snapshot(svg, { scheme: scheme, scale, format, quality, at: () => time }, "renderOg()");
+  snapshot(svg, { scheme, scale, format, quality, at: () => time }, "renderOg()");
 
 /** A scene, or SVG markup, as an image: its first frame unless `time` says otherwise. */
 export const renderOg = async (
@@ -167,6 +180,7 @@ export const renderStill = (
   source: Scene | string,
   { time, scheme = "light", scale = 2, background = "transparent" }: StillOptions = {},
 ): Promise<Uint8Array> => {
+  withDefaults({ time, scheme, scale, format: "png" });
   const svg = isScene(source) ? backend.emit(source) : source;
 
   const name = `${createHash("sha256")
@@ -178,7 +192,7 @@ export const renderStill = (
     snapshot(
       svg,
       {
-        scheme: scheme,
+        scheme,
         scale,
         background,
         format: "png",

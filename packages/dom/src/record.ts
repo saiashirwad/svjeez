@@ -4,6 +4,7 @@ import { captureScript } from "./capture.ts";
 import { mergeSchemes } from "./scheme.ts";
 import { checkVersion, type Snapshot } from "./schema.ts";
 import type { TextPolicy } from "./compile/typing.ts";
+import { checkTiming } from "./timing.ts";
 
 /**
  * How the scene gets from the previous state to this one. States play in the order they were snapped, one after another.
@@ -16,9 +17,9 @@ export interface Timing {
   readonly hold?: number;
   /**
    * The easing of the move into this state: any `Curve` (`ease.out`, `ease.spring()`, ...). A curve is not JSON (a spring is
-   * a class), so a cached film can't keep one per snap: it throws. Give a cached film's curve to `film`'s `ease` instead.
+   * a class), so a cached film can't keep one per snap: it throws. Give a cached film's curve to `film`'s `curve` instead.
    */
-  readonly ease?: Curve;
+  readonly curve?: Curve;
   /**
    * How each text that changes in the move gets there: a policy that sees the change and returns `typing()` (erase back
    * to what the two texts share, then type the rest), `fade`, or undefined to fade. Default: compile's `text`, which
@@ -172,6 +173,11 @@ export const record = async (
   if (scheme === "both") await emulate(page, "light");
 
   await run(async (name, timing = {}) => {
+    checkTiming(
+      { ...timing, duration: states.length ? timing.duration : undefined },
+      `snap("${name}")`,
+    );
+
     if (states.some((state) => state.name === name))
       throw new Error(
         `record: there is already a state named "${name}". Name each snap differently.`,

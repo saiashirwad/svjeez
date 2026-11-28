@@ -31,7 +31,7 @@ import {
   pop,
   schedule,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type Look,
   type Reveal,
 } from "./kit.tsx";
@@ -81,7 +81,7 @@ export interface ClassNamespace<N extends string = string> {
   readonly classes: readonly N[];
 }
 
-export interface ClassDiagramOptions<N extends string = string> extends DiagramOptions {
+export interface ClassDiagramOptions<N extends string = string> extends EdgeDiagramOptions {
   readonly direction?: Direction;
   readonly reveal?: Reveal<N>;
 }
@@ -222,7 +222,7 @@ export function classDiagram<
 ): ClassDiagram<keyof C & string, keyof G & string, RelationId<R[number]>> {
   type Id = keyof C & string;
 
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
   if (!DIRECTIONS.includes(direction))

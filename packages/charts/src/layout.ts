@@ -64,6 +64,13 @@ const checkSeries = (series: readonly Series[], x: XScale): void => {
     const label = labelOf(s);
     const { name } = s.options;
 
+    if (
+      s.kind === "area" &&
+      s.options.baseline !== undefined &&
+      !Number.isFinite(s.options.baseline)
+    )
+      fail(`${label} has a baseline of ${s.options.baseline}.`, "Give a finite baseline.");
+
     if (names.has(name))
       fail(
         `Two series are both named "${name}".`,

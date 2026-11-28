@@ -7,6 +7,19 @@ import { find, made, mono } from "./helpers.ts";
 const graph = plane({ x: [-2, 2], y: [0, 4], size: [200, 100] });
 
 describe("plane()", () => {
+  test("sampling methods reject invalid counts and non-finite dimensions", () => {
+    for (const samples of [0, -1, 1.5, NaN, Infinity]) {
+      expect(() => graph.plot(() => 1, { samples })).toThrow("samples");
+      expect(() => graph.area(() => 1, { from: 0, to: 1, samples })).toThrow("samples");
+      expect(() => graph.parametric((t) => [t, t], [0, 1], { samples })).toThrow("samples");
+      expect(() => graph.segment([0, 0], [1, 1], { samples })).toThrow("samples");
+    }
+
+    expect(() => plane({ x: [0, 1], y: [0, 1], size: [Infinity, 100] })).toThrow("size");
+    expect(() => graph.grid(Infinity)).toThrow("step");
+    expect(() => graph.segment([0, 0], [1, 1], { samples: 1 })).not.toThrow();
+  });
+
   test("point() maps the ranges onto the size, y up", () => {
     expect(graph.point([-2, 4])).toEqual([0, 0]);
     expect(graph.point([2, 0])).toEqual([200, 100]);

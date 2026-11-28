@@ -30,17 +30,19 @@ export interface PlaneOptions {
   readonly size: Vec;
 }
 
-export interface PlotOptions {
-  readonly from?: number;
-  readonly to?: number;
+export interface SampleOptions {
   readonly samples?: number;
 }
 
-export interface AreaOptions {
+export interface PlotOptions extends SampleOptions {
+  readonly from?: number;
+  readonly to?: number;
+}
+
+export interface AreaOptions extends SampleOptions {
   readonly from: number;
   readonly to: number;
   readonly base?: number | ((x: number) => number);
-  readonly samples?: number;
 }
 
 export interface RiemannOptions {
@@ -79,7 +81,7 @@ export interface Plane {
   readonly size: Vec;
   point(at: Vec): Vec;
   plot(f: (x: number) => number, options?: PlotOptions): Geometry;
-  parametric(f: (t: number) => Vec, over: Range, options?: { readonly samples?: number }): Geometry;
+  parametric(f: (t: number) => Vec, range: Range, options?: SampleOptions): Geometry;
   area(f: (x: number) => number, options: AreaOptions): Geometry;
   riemann(f: (x: number) => number, options: RiemannOptions): Riemann;
   slope(f: (x: number) => number, x: number): number;
@@ -87,13 +89,18 @@ export interface Plane {
   secant(f: (x: number) => number, x: number, h: number, options?: LineOptions): Geometry;
   vector(to: Vec, options?: VectorOptions): Geometry;
   polygon(points: readonly Vec[]): Geometry;
-  segment(from: Vec, to: Vec, options?: { readonly samples?: number }): Geometry;
+  segment(from: Vec, to: Vec, options?: SampleOptions): Geometry;
   grid(step?: number | Vec): Geometry;
   axes(): Geometry;
   transform(map: PlaneMap, amount?: number): Plane;
 }
 
 const finite = (...values: readonly number[]): boolean => values.every(Number.isFinite);
+
+const checkSamples = (samples: number): void => {
+  if (!(Number.isInteger(samples) && samples > 0))
+    throw new SceneError(`A plane needs a positive whole number of samples, got ${samples}.`);
+};
 
 const isMatrix = (map: PlaneMap): map is Matrix2 => Array.isArray(map);
 
@@ -166,7 +173,7 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
   const y = range(options.y, "y");
   const [width, height] = options.size;
 
-  if (!(width! > 0 && height! > 0))
+  if (!(width! > 0 && height! > 0 && finite(width, height)))
     throw new SceneError(
       `plane() needs a size of two lengths above 0, got ${JSON.stringify(options.size)}.`,
     );
@@ -185,15 +192,21 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
     return pixel(moved);
   };
 
-  const along = (from: Vec, to: Vec, samples = curved ? DENSE : 1): Vec[] =>
-    Array.from({ length: samples + 1 }, (_, i) => point(lerp(from, to, i / samples)));
+  const along = (from: Vec, to: Vec, samples = curved ? DENSE : 1): Vec[] => {
+    checkSamples(samples);
 
-  const sampled = (f: (x: number) => number, from: number, to: number, samples: number): Vec[] =>
-    Array.from({ length: samples + 1 }, (_, i) => {
+    return Array.from({ length: samples + 1 }, (_, i) => point(lerp(from, to, i / samples)));
+  };
+
+  const sampled = (f: (x: number) => number, from: number, to: number, samples: number): Vec[] => {
+    checkSamples(samples);
+
+    return Array.from({ length: samples + 1 }, (_, i) => {
       const at = from + ((to - from) * i) / samples;
 
       return [at, f(at)];
     });
+  };
 
   const checkSpan = (from: number, to: number, what: string) => {
     if (!(finite(from, to) && from < to))
@@ -252,6 +265,7 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
     plot,
     parametric: (f, [t0, t1], { samples = 64 } = {}) => {
       checkSpan(t0, t1, "parametric()");
+      checkSamples(samples);
 
       return pathOf(
         [Array.from({ length: samples + 1 }, (_, i) => point(f(t0 + ((t1 - t0) * i) / samples)))],
@@ -363,7 +377,7 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
     grid: (step = 1) => {
       const [gx, gy] = pairOf(step);
 
-      if (!(gx! > 0 && gy! > 0))
+      if (!(gx! > 0 && gy! > 0 && finite(gx, gy)))
         throw new SceneError(`grid() needs a step above 0, got ${JSON.stringify(step)}.`);
 
       return pathOf(

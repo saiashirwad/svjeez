@@ -115,7 +115,7 @@ export const Globe = (): SceneElement => (
       />
       <Pin {...PLACES[0]!} when={0.7} />
       <Pin {...PLACES[1]!} when={1.1} />
-      <Group motion={earth.ride(FROM, TO, SORTIE, { ease: ease.inOut })}>
+      <Group motion={earth.ride(FROM, TO, SORTIE, { curve: ease.inOut })}>
         <Shape
           geometry={circle(6)}
           fill={route}

@@ -167,6 +167,11 @@ export const google = Object.assign(
   async (family: string, options: GoogleOptions = {}): Promise<Font> => {
     const { weight = 400, italic = false, ...rest } = options;
 
+    if (family.trim() === "") throw new GoogleError("google() needs a non-empty font family.");
+
+    if (!(weight >= 1 && weight <= 1000))
+      throw new GoogleError(`google() needs a weight between 1 and 1000, got ${weight}.`);
+
     return font(await bytesOf(family, weight, italic), { ...rest, family, weight, italic });
   },
   {
@@ -175,6 +180,7 @@ export const google = Object.assign(
       faces: readonly [GoogleOptions, ...GoogleOptions[]],
       options: GoogleOptions = {},
     ): Promise<FontFamily> => {
+      if (faces.length === 0) throw new GoogleError("google.family() needs at least one face.");
       const fonts = await Promise.all(faces.map((face) => google(family, { ...options, ...face })));
 
       // SAFETY: `faces` is a non-empty tuple and Promise.all keeps its length.

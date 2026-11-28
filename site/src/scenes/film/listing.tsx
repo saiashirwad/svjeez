@@ -24,7 +24,7 @@ const LEADING = 1.5;
 const panelOf = (states: readonly string[], size: number): Vec => {
   const boxes = states.map(
     (source) =>
-      codeLayout({ font: mono, size, lineHeight: LEADING, at: [0, LABEL] }, source).bounds,
+      codeLayout(source, { font: mono, size, lineHeight: LEADING, at: [0, LABEL] }).bounds,
   );
 
   return [

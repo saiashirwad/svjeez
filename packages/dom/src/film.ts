@@ -56,10 +56,10 @@ export interface FilmOptions {
    */
   readonly text?: TextPolicy;
   /**
-   * The easing of every move unless a snap gives its own (`snap(name, { ease })`): any `Curve` (`ease.out`, `ease.spring()`).
+   * The easing of every move unless a snap gives its own (`snap(name, { curve })`): any `Curve` (`ease.out`, `ease.spring()`).
    * Default `ease.inOut`. A curve is not JSON, so a cached film can't keep a per-snap one (`snap` throws): give it here.
    */
-  readonly ease?: Curve;
+  readonly curve?: Curve;
   /** Called with what the compile could not draw faithfully. Default: one `console.warn` listing them. */
   readonly onDiagnostics?: (diagnostics: readonly Diagnostic[]) => void;
   /**
@@ -153,7 +153,7 @@ export const film = async <Props = never>(
     viewport,
     cache,
     text,
-    ease,
+    curve,
     loop,
     still,
     onDiagnostics = warn,
@@ -222,9 +222,9 @@ export const film = async <Props = never>(
                     `film: snap("${name}") has a text policy, which a cached film can't keep. Give it to film's text option instead, and decide by change.state.`,
                   );
 
-                if (file && timing?.ease)
+                if (file && timing?.curve)
                   throw new Error(
-                    `film: snap("${name}") has its own ease, which a cached film can't keep (a spring is not JSON). Give it to film's ease option instead.`,
+                    `film: snap("${name}") has its own curve, which a cached film can't keep (a spring is not JSON). Give it to film's curve option instead.`,
                   );
 
                 await settle(page, selector);
@@ -284,7 +284,7 @@ export const film = async <Props = never>(
     const { element, size, duration, diagnostics } = compile(await inlineAssets(states), {
       ...(theme && { theme }),
       ...(text && { text }),
-      ...(ease && { ease }),
+      ...(curve && { curve }),
     });
 
     onDiagnostics(diagnostics);

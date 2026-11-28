@@ -40,6 +40,16 @@ interface Loose {
 const paths = (markup: string): string[] => markup.match(/<path [^>]*>/g) ?? [];
 
 describe("Icon", () => {
+  test("animated stroke widths obey the same positive-width contract as static widths", () => {
+    const width = track(2).to(0, span(0, 1));
+    expect(() => draws(icon({ icon: rocket, color: "#000", stroke: { width } }))).toThrow(
+      "positive width",
+    );
+    expect(() => draws(icon({ icon: rocket, color: "#000", stroke: { width: 0 } }))).toThrow(
+      "positive width",
+    );
+  });
+
   test("draws one stroked path per piece", () => {
     const markup = svg.emit(draws(icon({ icon: rocket, color: theme.ink })));
 

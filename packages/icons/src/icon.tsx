@@ -80,15 +80,6 @@ const check = (icon: IconData, size: number, props: IconProps): void => {
       "Drop stroke, or use an outline icon.",
     );
 
-  if (props.stroke?.width !== undefined)
-    through(props.stroke.width, (width) => {
-      if (!positive(width))
-        throw new SceneError(
-          `<Icon> has a stroke width of ${String(width)}.`,
-          "Give it a positive width in the icon's own units, such as 2.",
-        );
-    });
-
   if (props.draw !== undefined && icon.kind === "solid")
     throw new SceneError(
       "<Icon> is given a draw, but its icon is solid, so it has no outline to draw.",
@@ -163,7 +154,15 @@ export function Icon(props: IconProps): SceneElement {
     cap: "round",
     join: "round",
     ...custom,
-    width: through(custom?.width ?? WIDTH, (width) => width * by),
+    width: through(custom?.width ?? WIDTH, (width) => {
+      if (!positive(width))
+        throw new SceneError(
+          `<Icon> has a stroke width of ${String(width)}.`,
+          "Give it a positive width in the icon's own units, such as 2.",
+        );
+
+      return width * by;
+    }),
   };
 
   return <Group {...placement}>{drawn(icon, props.color, stroke, by, props.draw)}</Group>;

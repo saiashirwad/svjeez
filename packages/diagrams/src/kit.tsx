@@ -57,6 +57,9 @@ export interface DiagramOptions {
   readonly textSize?: number;
   readonly weight?: number;
   readonly colors?: DiagramColors;
+}
+
+export interface EdgeDiagramOptions extends DiagramOptions {
   /** Drive an edge's drawing from your own timeline, 0 to 1, by its id ("a->b"). An edge a reveal also draws can't have one. */
   readonly draw?: Draws;
 }
@@ -138,12 +141,15 @@ export interface Look {
   wash(role: NodeRole, share?: number): Color;
 }
 
-export const look = (options: DiagramOptions | undefined, what: string): Look => {
+export const look = (options: DiagramOptions | undefined, what: string, edges = false): Look => {
   if (!options || options.font === undefined)
     throw new SceneError(
       `${what} needs a font to measure its labels with.`,
       `Pass one in its options, as in ${what.replace("()", "")}(spec, { font: sans }).`,
     );
+
+  if (!edges && "draw" in options && options.draw !== undefined)
+    throw new SceneError(`${what} does not support edge draw timelines. Use reveal to animate it.`);
   const { font, textSize: size = 14, weight, colors = defaultColors } = options;
 
   if (!(size > 0 && Number.isFinite(size)))
@@ -870,6 +876,8 @@ export class Route {
   readonly length: number;
   readonly #lengths: readonly number[];
   constructor(hops: readonly (readonly Point[])[]) {
+    if (hops.length === 0 || hops.some((hop) => hop.length === 0))
+      throw new SceneError("Route needs at least one hop, with at least one point per hop.");
     const curves = hops.map(curve);
     this.points = curves.flatMap((c) => c.samples);
     let geometry: PathBuilder = path();
@@ -893,6 +901,8 @@ export class Route {
     this.length = lengths.at(-1)!;
   }
   at(fraction: number): Vec {
+    if (!Number.isFinite(fraction))
+      throw new SceneError(`Route.at() needs finite progress, got ${fraction}.`);
     const goal = Math.min(1, Math.max(0, fraction)) * this.length;
 
     const i = Math.max(

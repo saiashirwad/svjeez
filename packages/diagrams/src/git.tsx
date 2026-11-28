@@ -30,7 +30,7 @@ import {
   pop,
   schedule,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type Reveal,
 } from "./kit.tsx";
 import { series } from "./series.ts";
@@ -48,7 +48,7 @@ export interface GitCommit<B extends string = string> {
   readonly tags?: readonly string[];
 }
 
-export interface GitGraphOptions extends DiagramOptions {
+export interface GitGraphOptions extends EdgeDiagramOptions {
   /** "LR" (the default) runs time left to right with a row per branch; "TB" and "BT" run it down or up with a column per branch. */
   readonly direction?: "LR" | "TB" | "BT";
   /** Drawn above the graph. */
@@ -71,7 +71,7 @@ export function gitGraph<const B extends Record<string, string>>(
   spec: { readonly branches: B; readonly commits: readonly GitCommit<NoInfer<keyof B & string>>[] },
   options: GitGraphOptions,
 ): GitGraph {
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const { direction = "LR" } = options;
 
   if (direction !== "LR" && direction !== "TB" && direction !== "BT")

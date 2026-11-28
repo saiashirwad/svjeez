@@ -6,6 +6,12 @@ import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
+test("Mermaid reports unsupported edge drawing for chart kinds", () => {
+  expect(() => mermaid('pie\n"A" : 1', { font: mono, draw: { A: 0.5 } })).toThrow(
+    "does not support edge draw",
+  );
+});
+
 const flow = (text: string): FlowchartDoc => {
   const doc = parseMermaid(text);
 

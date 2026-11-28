@@ -121,7 +121,7 @@ const style = {
   anchor: [0.5, 0.5] as const,
 };
 
-const layout = codeLayout(style, before);
+const layout = codeLayout(before, style);
 const codeAt = layout.origin;
 
 /** Lines that differ between the two sources: where the highlight goes. */

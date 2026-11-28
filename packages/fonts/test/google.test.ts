@@ -41,6 +41,21 @@ afterEach(() => {
 });
 
 describe("google", () => {
+  test("invalid family and weight are rejected before fetching", async () => {
+    let calls = 0;
+    stubFetch(async () => {
+      calls++;
+      throw new Error("unexpected network");
+    });
+
+    for (const weight of [0, -1, 1001, NaN, Infinity])
+      await expect(google("ABeeZee", { weight })).rejects.toThrow("weight between 1 and 1000");
+    await expect(google(" ")).rejects.toThrow("non-empty");
+    // @ts-expect-error a family needs a non-empty list even for untyped callers
+    await expect(google.family("ABeeZee", [])).rejects.toThrow("at least one face");
+    expect(calls).toBe(0);
+  });
+
   test("a cached font loads with no network", async () => {
     copyFileSync(fixture, join(cache, "ABeeZee-400-normal.ttf"));
     stubFetch(() => {

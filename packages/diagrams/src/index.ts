@@ -1,12 +1,16 @@
 export * from "./types.ts";
 
+export type { Box, Point, Size } from "./layout/box.ts";
+
 export {
   defaultColors,
   Route,
   type Diagram,
   type DiagramColors,
   type DiagramOptions,
+  type EdgeDiagramOptions,
   type Reveal,
+  type Draws,
 } from "./kit.tsx";
 
 export {
@@ -53,7 +57,7 @@ export {
 
 export { lanes, type Lanes, type LanesOptions } from "./lanes.tsx";
 
-export { sequence, type Sequence, type SequenceOptions } from "./sequence.tsx";
+export { sequence, type Sequence, type SequenceOptions, type RowId } from "./sequence.tsx";
 
 export {
   stateMachine,

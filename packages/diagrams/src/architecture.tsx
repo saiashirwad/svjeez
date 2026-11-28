@@ -33,7 +33,7 @@ import {
   pop,
   schedule,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type Look,
   type Reveal,
 } from "./kit.tsx";
@@ -81,7 +81,7 @@ export interface ArchitectureSpec {
   readonly edges?: readonly ArchitectureEdge[];
 }
 
-export interface ArchitectureOptions extends DiagramOptions {
+export interface ArchitectureOptions extends EdgeDiagramOptions {
   /** Services and junctions appear in reading order, by id. Groups appear with their first member, and an edge once both ends are there. */
   readonly reveal?: Reveal<string>;
 }
@@ -156,7 +156,7 @@ const routeOf = (p: Point, sa: Side, q: Point, sb: Side): Point[] => {
 };
 
 export function architecture(spec: ArchitectureSpec, options: ArchitectureOptions): Architecture {
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const groups = Object.entries(spec.groups ?? {});
   const services = Object.entries(spec.services);
   const junctions = Object.entries(spec.junctions ?? {});

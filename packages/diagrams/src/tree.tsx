@@ -22,12 +22,12 @@ import {
   schedule,
   sizeOf,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type Reveal,
 } from "./kit.tsx";
 import type { TreeSpec } from "./types.ts";
 
-export interface TreeOptions<N extends string = string> extends DiagramOptions {
+export interface TreeOptions<N extends string = string> extends EdgeDiagramOptions {
   readonly direction?: "TB" | "LR";
   readonly reveal?: Reveal<N>;
 }
@@ -56,7 +56,7 @@ export function tree<const N extends Record<string, TreeSpec<string>>>(
 ): Tree<keyof N & string, TreeEdges<N>> {
   type Id = keyof N & string;
 
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
   if (direction !== "TB" && direction !== "LR")

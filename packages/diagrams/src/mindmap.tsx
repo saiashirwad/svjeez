@@ -31,7 +31,7 @@ import {
   pop,
   schedule,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type Look,
   type Reveal,
 } from "./kit.tsx";
@@ -48,7 +48,7 @@ export interface MindNode<P extends string = string> {
 
 export type MindSpec<P extends string = string> = string | MindNode<P>;
 
-export interface MindmapOptions<N extends string = string> extends DiagramOptions {
+export interface MindmapOptions<N extends string = string> extends EdgeDiagramOptions {
   readonly reveal?: Reveal<N>;
 }
 
@@ -155,7 +155,7 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
 ): Mindmap<keyof N & string, MindEdges<N>> {
   type Id = keyof N & string;
 
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
 
   const given = Object.entries<MindSpec<string>>(spec.nodes).map(([id, s]) => ({
     id,

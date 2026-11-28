@@ -1,4 +1,6 @@
-export type { GeoData, LonLat } from "./data.ts";
+export type { GeoData, LonLat, ReadOptions } from "./data.ts";
+
+export type { Outline } from "./sphere.ts";
 
 export { project, type Box, type Dot, type GeoMap, type MapOptions, type Region } from "./map.ts";
 
@@ -16,6 +18,7 @@ export {
   type Riding,
   type Turn,
   type Turning,
+  type PlaceOptions,
 } from "./globe.tsx";
 
 export { night, sun } from "./sun.ts";

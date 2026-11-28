@@ -28,7 +28,7 @@ const land = {
 };
 
 const map = project(land, { size: [200, 100] });
-const earth = globe(land, { radius: 40, facing: [0, 10], turn: { by: -360, over: span(0, 4) } });
+const earth = globe(land, { radius: 40, facing: [0, 10], turn: { by: -360, when: span(0, 4) } });
 
 const svg = backend.emit(
   scene({ size: [300, 120], duration: 4, title: "Geo" }, () =>

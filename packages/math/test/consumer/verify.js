@@ -17,7 +17,7 @@ const svg = backend.emit(
           draw: 1,
           children: String.raw`\frac{a}{b}+\sqrt{x}`,
         }),
-        jsx(Shape, { geometry: graph.plot((x) => x * x), stroke: { color: "#000000" } }),
+        jsx(Shape, { geometry: graph.plot((x) => x * x), stroke: { paint: "#000000" } }),
       ],
     }),
   ),

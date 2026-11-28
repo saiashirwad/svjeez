@@ -26,7 +26,7 @@ parse(words, "hello world");`;
 const style = { font: mono, size: 16, lineHeight: 1.6 } as const;
 
 /** The top-center of the code's cells lands at (W / 2, 60): no measuring first. */
-const layout = codeLayout({ ...style, at: [W / 2, 60], anchor: [0.5, 0] }, SRC);
+const layout = codeLayout(SRC, { ...style, at: [W / 2, 60], anchor: [0.5, 0] });
 
 /** Each step lights a few tokens, keyed `text#occurrence`, and dims the rest. */
 const steps = [

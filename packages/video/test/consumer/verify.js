@@ -20,7 +20,7 @@ const svg = backend.emit(
 );
 
 for (const format of ["mp4", "webm"]) {
-  const clip = await video(svg, { format, fps: 10, colorScheme: "light" });
+  const clip = await video(svg, { format, fps: 10, scheme: "light" });
   const input = new Input({ source: new BufferSource(clip.bytes), formats: ALL_FORMATS });
   const track = await input.getPrimaryVideoTrack();
 

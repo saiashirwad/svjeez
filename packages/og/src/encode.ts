@@ -9,6 +9,14 @@ export interface SnapshotOptions extends CaptureOptions {
   readonly quality?: number;
 }
 
+export const checkEncoding = (format: Format, quality: number): void => {
+  if (!["png", "jpeg", "webp"].includes(format))
+    throw new Error(`Image format must be png, jpeg or webp, got ${format}.`);
+
+  if (!(Number.isFinite(quality) && quality >= 0 && quality <= 1))
+    throw new Error(`Image quality must be from 0 to 1, got ${quality}.`);
+};
+
 /**
  * One picture of SVG markup in its own headless Chromium: captured as a PNG, then encoded in the same page, so a render
  * opens one browser and closes it when done.
@@ -18,6 +26,7 @@ export const snapshot = async (
   { at, format, quality = 0.8, ...options }: SnapshotOptions,
   caller = "snapshot()",
 ): Promise<Uint8Array> => {
+  checkEncoding(format, quality);
   const scene = await openScene(svg, options, caller);
 
   try {

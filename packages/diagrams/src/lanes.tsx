@@ -35,13 +35,13 @@ import {
   partsOf,
   pop,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
 } from "./kit.tsx";
 import type { LaneBar, LaneEvent, LaneLink, Labelled } from "./types.ts";
 
-export interface LanesOptions extends DiagramOptions {
+export interface LanesOptions extends EdgeDiagramOptions {
   readonly scale: number;
-  /** `span(start, duration)` fits the lanes' timeline into `over`; an open `span(start)` plays it at its own rate. */
+  /** `span(start, duration)` fits the lanes' timeline into that duration; an open `span(start)` plays it at its own rate. */
   readonly reveal?: When;
 }
 
@@ -63,7 +63,7 @@ export function lanes<const L extends Record<string, Labelled>>(
 ): Lanes<keyof L & string> {
   type Id = keyof L & string;
 
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const { scale, reveal } = options;
 
   if (!(scale > 0 && Number.isFinite(scale)))
@@ -77,7 +77,7 @@ export function lanes<const L extends Record<string, Labelled>>(
 
     if (!(s.at >= 0 && s.duration > 0 && Number.isFinite(s.at + s.duration)))
       throw new SceneError(
-        `${WHAT} span ${i + 1} needs an at of 0 or later and an over above 0, got at ${s.at} and over ${s.duration}.`,
+        `${WHAT} span ${i + 1} needs an at of 0 or later and a duration above 0, got at ${s.at} and duration ${s.duration}.`,
       );
   });
   events.forEach((e, i) => {
@@ -126,7 +126,7 @@ export function lanes<const L extends Record<string, Labelled>>(
     )
   )
     throw new SceneError(
-      `${WHAT} reveal needs a start of 0 or later and an over above 0, got span(${reveal.start}, ${reveal.duration}).`,
+      `${WHAT} reveal needs a start of 0 or later and a duration above 0, got span(${reveal.start}, ${reveal.duration}).`,
     );
   const rate = reveal?.duration === undefined ? 1 : reveal.duration / out.end;
   const when = (t: number): number => (reveal?.start ?? 0) + t * rate;

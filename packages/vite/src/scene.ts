@@ -97,10 +97,12 @@ const describe = (caller: string, svg: string) => {
   };
 };
 
-export const getScene = (
-  scene: SceneSource,
-  options: { posters?: boolean | PosterOptions; prefix?: string } = {},
-): SceneImage => {
+export interface GetSceneOptions {
+  readonly posters?: boolean | PosterOptions;
+  readonly prefix?: string;
+}
+
+export const getScene = (scene: SceneSource, options: GetSceneOptions = {}): SceneImage => {
   const svg = compile(scene, options.prefix);
   const name = hash(svg);
   const text = new TextEncoder().encode(svg);
@@ -147,10 +149,15 @@ export const getScene = (
 };
 
 /** Inline imports need a scene model so its SVG IDs and CSS can receive a file-specific prefix. */
+export interface InlineSceneOptions {
+  readonly prefix: string;
+  readonly posters: boolean | PosterOptions;
+}
+
 export const getInlineScene = (
   source: SceneSource,
   file: string,
-  options: { readonly prefix: string; readonly posters: boolean | PosterOptions },
+  options: InlineSceneOptions,
 ): SceneImage => {
   if (!isSvgText(source) && !isModule(source)) {
     const made = isScene(source) ? source : source();

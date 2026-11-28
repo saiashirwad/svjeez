@@ -64,13 +64,13 @@ describe("record", () => {
       async (snap) => {
         await snap("empty");
         await page.click("button");
-        await snap("typed", { duration: 0.8, ease: ease.out });
+        await snap("typed", { duration: 0.8, curve: ease.out });
       },
       { scheme: "both" },
     );
 
     expect(states.map((s) => s.name)).toEqual(["empty", "typed"]);
-    expect(states[1]).toMatchObject({ duration: 0.8, ease: ease.out });
+    expect(states[1]).toMatchObject({ duration: 0.8, curve: ease.out });
     expect(states[0]!.snapshot.fonts?.[0]).toMatchObject({ family: "Space" });
     expect(states[0]!.snapshot.root.background).toEqual({
       light: "rgb(255, 255, 255)",

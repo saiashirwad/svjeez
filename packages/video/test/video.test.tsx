@@ -43,7 +43,7 @@ describe("video", () => {
   test("webm is VP9 by default, one frame per 1/fps of the loop", async () => {
     const clip = await video(slide, { format: "webm", fps: 12, scheme: "light" });
 
-    expect(clip).toMatchObject({ mime: "video/webm", codec: "vp9", frames: 12, playTime: 1 });
+    expect(clip).toMatchObject({ mime: "video/webm", codec: "vp9", frames: 12, duration: 1 });
     expect(await read(clip.bytes)).toMatchObject({
       mime: expect.stringContaining("video/webm"),
       codec: "vp9",
@@ -64,7 +64,7 @@ describe("video", () => {
       scale: 2,
     });
 
-    expect(clip).toMatchObject({ codec: "vp8", frames: 30, playTime: 3 });
+    expect(clip).toMatchObject({ codec: "vp8", frames: 30, duration: 3 });
     expect(await read(clip.bytes)).toMatchObject({
       codec: "vp8",
       width: 128,
@@ -121,11 +121,11 @@ describe("video", () => {
     );
   });
 
-  test("workers capture in parallel and change nothing in the video", async () => {
-    const one = await video(slide, { format: "webm", fps: 12, workers: 1 });
-    const three = await video(slide, { format: "webm", fps: 12, workers: 3 });
+  test("pages capture in parallel and change nothing in the video", async () => {
+    const one = await video(slide, { format: "webm", fps: 12, pages: 1 });
+    const three = await video(slide, { format: "webm", fps: 12, pages: 3 });
 
-    expect(three).toMatchObject({ frames: one.frames, playTime: one.playTime });
+    expect(three).toMatchObject({ frames: one.frames, duration: one.duration });
     expect(await read(three.bytes)).toMatchObject({ packets: 12, duration: 1 });
   }, 30_000);
 
@@ -134,8 +134,8 @@ describe("video", () => {
       "video() needs a positive, finite fps, got 0.",
     );
     await expect(video(slide, { loops: 1.5 })).rejects.toThrow("loops, got 1.5.");
-    await expect(video(slide, { workers: 0 })).rejects.toThrow(
-      "video() needs a positive whole number of workers, got 0.",
+    await expect(video(slide, { pages: 0 })).rejects.toThrow(
+      "video() needs a positive whole number of pages, got 0.",
     );
     await expect(video(slide, { scale: 0 })).rejects.toThrow(
       "video() needs a positive, finite scale, got 0.",

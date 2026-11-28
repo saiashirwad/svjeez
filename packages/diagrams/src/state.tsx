@@ -38,7 +38,7 @@ import {
   partsOf,
   spanOf,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type EdgeId,
 } from "./kit.tsx";
 import type { Direction, NodeRole, StateNote, StateSpec, StateTransition } from "./types.ts";
@@ -69,7 +69,7 @@ type Checked<S> = {
     : S[K];
 };
 
-export interface StateMachineOptions extends DiagramOptions {
+export interface StateMachineOptions extends EdgeDiagramOptions {
   readonly direction?: Direction;
 }
 
@@ -308,7 +308,7 @@ export function stateMachine<
 ): StateMachine<StateIds<S>, EdgeId<T[number]>> {
   type Id = StateIds<S>;
 
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
   if (!DIRECTIONS.includes(direction))

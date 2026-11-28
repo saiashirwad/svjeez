@@ -31,7 +31,7 @@ import {
   pop,
   schedule,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type Look,
   type Reveal,
 } from "./kit.tsx";
@@ -64,7 +64,7 @@ export interface ErRelation<N extends string = string> {
   readonly label?: string;
 }
 
-export interface ErDiagramOptions<N extends string = string> extends DiagramOptions {
+export interface ErDiagramOptions<N extends string = string> extends EdgeDiagramOptions {
   readonly direction?: Direction;
   readonly reveal?: Reveal<N>;
 }
@@ -181,7 +181,7 @@ export function erDiagram<
 ): ErDiagram<keyof C & string, RelationId<R[number]>> {
   type Id = keyof C & string;
 
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
   if (!DIRECTIONS.includes(direction))

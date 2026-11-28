@@ -22,7 +22,7 @@ export type VideoOptions = CaptureOptions & {
   readonly loops?: number;
   readonly quality?: VideoQuality;
   /** How many browser tabs capture frames in parallel. More is faster and uses more memory. Default 4. */
-  readonly workers?: number;
+  readonly pages?: number;
 } & (
     | { readonly format?: "mp4"; readonly codec?: VideoCodec<"mp4"> }
     | { readonly format: "webm"; readonly codec?: VideoCodec<"webm"> }
@@ -33,7 +33,7 @@ export interface Video {
   readonly mime: string;
   readonly format: VideoFormat;
   readonly codec: VideoCodec;
-  readonly playTime: Seconds;
+  readonly duration: Seconds;
   readonly frames: number;
   readonly scheme: Scheme;
 }
@@ -79,10 +79,10 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
 
   if (!isQuality(quality))
     throw new Error(`video() needs a quality of low, medium or high, got ${quality}.`);
-  const workers = options.workers ?? 4;
+  const pages = options.pages ?? 4;
 
-  if (!(Number.isInteger(workers) && workers > 0))
-    throw new Error(`video() needs a positive whole number of workers, got ${workers}.`);
+  if (!(Number.isInteger(pages) && pages > 0))
+    throw new Error(`video() needs a positive whole number of pages, got ${pages}.`);
   const transparent = options.background === "transparent";
 
   if (transparent && !alpha)
@@ -90,7 +90,7 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
       `video() can't keep a transparent background in ${format}. Use format: "webm", or pass a background color.`,
     );
 
-  const scene = await openScene(svg, { ...options, pages: workers }, "video()");
+  const scene = await openScene(svg, { ...options, pages }, "video()");
 
   try {
     if (!(scene.duration > 0))
@@ -168,7 +168,7 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
     let next = 0;
 
     for (let i = 0; i < frames; i++) {
-      for (; next < frames && next < i + workers * 2; next++) {
+      for (; next < frames && next < i + pages * 2; next++) {
         const shot =
           next === 0
             ? Promise.resolve(first)
@@ -220,7 +220,7 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
       mime,
       format,
       codec,
-      playTime: frames / fps,
+      duration: frames / fps,
       frames,
       scheme: scene.scheme,
     };

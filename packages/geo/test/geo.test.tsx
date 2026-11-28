@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { geoContains } from "d3-geo";
 import type { FeatureCollection } from "geojson";
-import { Group, Shape, scene, span, type Vec } from "svjeez";
+import { Group, Shape, ease, rect, scene, span, type Vec } from "svjeez";
 import { merge } from "topojson-client";
 import type { MultiPolygon, Polygon } from "topojson-specification";
-import { SceneError, isScene, svg } from "svjeez/tools";
+import { SceneError, boxesOf, isScene, svg } from "svjeez/tools";
 import {
   GlobeShape,
   geoOrthographic,
@@ -56,6 +56,34 @@ const thrown = (run: () => void): SceneError => {
 
 const emit = (build: () => ReturnType<typeof Group>, duration = 4) =>
   svg.emit(scene({ size: [400, 300], duration, title: "geo" }, build));
+
+test("globe lookup and riders share the enclosing clock when a turn starts late", () => {
+  const earth = globe(square, { radius: 100, facing: [0, 0], turn: { by: 30, when: span(5, 4) } });
+  expect(earth.facing(0)).toEqual([0, 0]);
+  expect(earth.facing(5)).toEqual([0, 0]);
+  expect(earth.facing(7)).toEqual([15, 0]);
+  expect(earth.facing(9)).toEqual([30, 0]);
+
+  const model = scene({ size: [400, 300], duration: 10, title: "late turn" }, () => (
+    <Group key="rider" motion={earth.ride([0, 0], [30, 0], span(6, 2), { curve: ease.linear })}>
+      <Shape key="marker" geometry={rect(2, 2)} fill="#000" />
+    </Group>
+  ));
+
+  for (const [time, longitude] of [
+    [5, 0],
+    [7, 15],
+    [9, 30],
+  ]) {
+    const marker = boxesOf(model, time!)["rider/marker"]!;
+    const expected = earth.locate([longitude!, 0], time!).point;
+    expect(marker.x).toBeCloseTo(expected[0], 0);
+    expect(marker.y).toBeCloseTo(expected[1], 0);
+  }
+
+  expect(() => earth.ride([0, 0], [30, 0], span(6, 2), { curve: ease.spring() })).not.toThrow();
+  expect(() => earth.ride([0, 0], [30, 0], span(6, 0))).toThrow("positive duration");
+});
 
 describe("project", () => {
   const map = project(world, { size: [800, 400] });
@@ -329,7 +357,7 @@ describe("globe", () => {
 
     const hidden = turning.ride([0, 20], [60, 20], span(0, 4), {
       when: span(0, 8),
-      ease: (u) => u * u,
+      curve: (u) => u * u,
     });
 
     expect(hidden.opacity).toBeDefined();

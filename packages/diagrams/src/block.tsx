@@ -35,7 +35,7 @@ import {
   schedule,
   sizeOf,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type Look,
   type Reveal,
 } from "./kit.tsx";
@@ -90,7 +90,7 @@ export interface BlockSpec {
   readonly edges?: readonly FlowchartEdge<string>[];
 }
 
-export interface BlockDiagramOptions extends DiagramOptions {
+export interface BlockDiagramOptions extends EdgeDiagramOptions {
   /** Blocks and groups appear in reading order, by id. An edge draws once both its ends are there. */
   readonly reveal?: Reveal<string>;
 }
@@ -311,7 +311,7 @@ const outlineOf = (l: Look, shape: BlockShape, w: number, h: number): SceneEleme
 const round = (value: number): number => Math.round(value * 100) / 100;
 
 export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): BlockDiagram {
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const leaves: Leaf[] = [];
   const frames: Frame[] = [];
   const order: string[] = [];

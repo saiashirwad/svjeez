@@ -132,7 +132,7 @@ Run `svjeez --help` for all flags. Every scene command accepts `[params]` (`--pa
 | `svjeez frames <file>` | Render PNG frames (`--sheet`, `--count 6`, `--times 0,1`, `--scale 2`, `--out dir`, `--color-scheme`, `--background`) |
 | `svjeez perf <file>` | Playback smoothness in headless Chromium: fps, p95 frame ms, dropped %, main-thread ms/s, slowest window (`--ms 3000`, `--windows 4`, `--fail-under <fps>`, `--json`, `--color-scheme`) |
 | `svjeez svg <file>` | Emit self-contained SVG (`--out file.svg`, `--json`) |
-| `svjeez video <file>` | Encode MP4/WebM via `@svjeez/video` (`--out`, `--format`, `--fps`, `--loops`, `--quality`, `--workers`, `--scale`, `--background`; `--preview` for a fast fps 12, scale 1, low-quality render) |
+| `svjeez video <file>` | Encode MP4/WebM via `@svjeez/video` (`--out`, `--format`, `--fps`, `--loops`, `--quality`, `--pages`, `--scale`, `--background`; `--preview` for a fast fps 12, scale 1, low-quality render) |
 | `svjeez dev <file>` | Live-reloading preview server with scrubber (`--port 5173`, `--out`) |
 | `svjeez skill` | Print `SKILL.md` (`--install [--dir .claude/skills]`) |
 | `svjeez version` | Print installed version |

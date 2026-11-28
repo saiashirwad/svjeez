@@ -357,7 +357,7 @@ interface Piece<T> {
   readonly easing: Easing;
 }
 
-/** What the scene does to one value: `over` 0 is a cut to `to`. */
+/** What the scene does to one value: `duration` 0 is a cut to `to`. */
 interface Move<T> {
   /** A curve of its own, where `easing` (a CSS timing function) is not what draws it. */
   readonly curve?: Curve;
@@ -882,7 +882,7 @@ const driveOf = (el: ElementNode, path: string, ctx: Context): Drives | undefine
   return Object.keys(drives).length > 0 ? drives : undefined;
 };
 
-/** When a state is on the scene's clock: its move in starts at `start` (0 for the first state), it rests from `start + over` to `end`. */
+/** When a state is on the scene's clock: its move in starts at `start` (0 for the first state), it rests from `start + duration` to `end`. */
 export interface Slot {
   readonly start: number;
   readonly duration: number;

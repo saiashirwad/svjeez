@@ -35,7 +35,7 @@ import {
   pop,
   schedule,
   type Diagram,
-  type DiagramOptions,
+  type EdgeDiagramOptions,
   type Look,
   type Reveal,
 } from "./kit.tsx";
@@ -76,7 +76,7 @@ export interface C4Relation<N extends string = string> {
   readonly both?: boolean;
 }
 
-export interface C4Options<N extends string = string> extends DiagramOptions {
+export interface C4Options<N extends string = string> extends EdgeDiagramOptions {
   readonly direction?: Direction;
   /** Drawn centred above the diagram. */
   readonly title?: string;
@@ -208,7 +208,7 @@ export function c4<
 ): C4<(keyof C | keyof B) & string, RelationId<R[number]>> {
   type Id = (keyof C | keyof B) & string;
 
-  const l = look(options, WHAT);
+  const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
   if (!DIRECTIONS.includes(direction))
