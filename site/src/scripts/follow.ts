@@ -7,14 +7,14 @@ export const follow = (img: HTMLImageElement) => {
   const scene = player(img, { adopt: true, look });
   const sync = (fade: boolean) => scene.refresh({ fade }).then(() => (img.dataset.shown = ""));
 
-  void scene.ready.then(() => (img.dataset.shown = ""));
+  scene.ready.then(() => (img.dataset.shown = "")).catch(reportError);
   addEventListener(PALETTECHANGE, () => {
-    void sync(true);
+    sync(true).catch(reportError);
   });
   addEventListener(THEMECHANGE, () => {
-    void sync(true);
+    sync(true).catch(reportError);
   });
   calm.addEventListener("change", () => {
-    void sync(false);
+    sync(false).catch(reportError);
   });
 };

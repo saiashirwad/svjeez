@@ -15,6 +15,7 @@ import {
   lockedAtom,
   paramsAtom,
   pick,
+  problemAtom,
   recolor,
   recolorFromAtom,
   recolorToAtom,
@@ -107,6 +108,10 @@ export const App = () => {
   const [recolorFrom, setRecolorFrom] = useAtom(recolorFromAtom);
   const [recolorTo, setRecolorTo] = useAtom(recolorToAtom);
 
+  const reportProblem = (error: unknown) => {
+    registry.set(problemAtom, error instanceof Error ? error.message : String(error));
+  };
+
   const node = state && selection ? state.describe.nodes[selection.id] : undefined;
 
   const range =
@@ -132,7 +137,7 @@ export const App = () => {
       return;
     }
 
-    void renameNode(registry, node.id, to);
+    renameNode(registry, node.id, to).catch(reportProblem);
   };
 
   const colors = state ? colorsIn(state) : [];
@@ -243,9 +248,11 @@ export const App = () => {
                   key={name}
                   name={name}
                   prop={prop}
-                  onCommit={(value) =>
-                    void apply(registry, [{ op: "set", target: node.id, prop: name, value }])
-                  }
+                  onCommit={(value) => {
+                    apply(registry, [{ op: "set", target: node.id, prop: name, value }]).catch(
+                      reportProblem,
+                    );
+                  }}
                 />
               ))}
             </div>
@@ -274,7 +281,7 @@ export const App = () => {
                 disabled={!state}
                 onClick={() => {
                   if (state) {
-                    void insertNote(registry, state);
+                    insertNote(registry, state).catch(reportProblem);
                   }
                 }}
               >
@@ -286,9 +293,9 @@ export const App = () => {
                 disabled={!node}
                 onClick={() => {
                   if (node) {
-                    void apply(registry, [{ op: "remove", target: node.id }], () =>
+                    apply(registry, [{ op: "remove", target: node.id }], () =>
                       registry.set(selectionAtom, undefined),
-                    );
+                    ).catch(reportProblem);
                   }
                 }}
               >
@@ -317,7 +324,7 @@ export const App = () => {
                 className="secondary"
                 disabled={!state || from === ""}
                 onClick={() => {
-                  void recolor(registry, from, recolorTo);
+                  recolor(registry, from, recolorTo).catch(reportProblem);
                 }}
               >
                 Recolor

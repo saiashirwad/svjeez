@@ -16,6 +16,8 @@ export default defineConfig({
   ],
   rules: {
     "oxc/no-accumulating-spread": "error",
+    "no-unreachable-loop": "error",
+    "react-hooks/exhaustive-deps": "error",
   },
   overrides: [
     {
@@ -49,15 +51,14 @@ export default defineConfig({
         "packages/dom/test/component/**",
       ],
       rules: Object.fromEntries(
-        Object.keys(cloudflare.rules ?? {})
-          .filter(
-            (rule) =>
-              rule.startsWith("react/") ||
-              rule.startsWith("react-hooks/") ||
-              rule.startsWith("jsx-a11y/") ||
-              rule === "@nkzw/require-use-effect-arguments",
-          )
-          .map((rule) => [rule, "off"]),
+        [...Object.keys(cloudflare.rules ?? {}), "react-hooks/exhaustive-deps"].flatMap((rule) =>
+          rule.startsWith("react/") ||
+          rule.startsWith("react-hooks/") ||
+          rule.startsWith("jsx-a11y/") ||
+          rule === "@nkzw/require-use-effect-arguments"
+            ? [[rule, "off"]]
+            : [],
+        ),
       ),
     },
     {
@@ -73,10 +74,10 @@ export default defineConfig({
       },
     },
     {
-      // Bun's .rejects matchers return promises at runtime but are typed void.
-      files: ["**/*.{test,spec}.{ts,tsx}"],
+      // A void expression discards a promise; it does not handle its rejection.
+      files: ["**/*.{ts,tsx,mts,cts}"],
       rules: {
-        "typescript/await-thenable": "off",
+        "typescript/no-floating-promises": ["error", { ignoreVoid: false, checkThenables: true }],
       },
     },
   ],

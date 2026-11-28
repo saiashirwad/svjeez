@@ -2,7 +2,7 @@
   <title id="t">XY chart</title>
   <desc id="d">A Mermaid xychart diagram drawn by @svjeez/mermaid.</desc>
   <style><![CDATA[
-svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--border-25-background:color-mix(in srgb,var(--border) 25%,var(--background));--border-70-background:color-mix(in srgb,var(--border) 70%,var(--background))}
+svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--border-75-background:color-mix(in srgb,var(--border) 25%,var(--background));--border-30-background:color-mix(in srgb,var(--border) 70%,var(--background))}
 @media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0}}
 
 @font-face{font-family:'JetBrains Mono';src:url(data:font/ttf;base64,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) format('truetype');font-weight:400;font-style:normal}
@@ -22,19 +22,19 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
     <text x="155.405" y="52.478" fill="var(--text)">Revenue</text>
     <rect x="221.815" y="42.5" width="12" height="12" rx="3" fill="var(--blue)"/>
     <text x="239.815" y="52.478" fill="var(--text)">Target</text>
-    <line x1="63" y1="392" x2="423" y2="392" fill="none" stroke="var(--border-25-background)" stroke-dasharray="1 4"/>
+    <line x1="63" y1="392" x2="423" y2="392" fill="none" stroke="var(--border-75-background)" stroke-dasharray="1 4"/>
     <text x="47.37" y="395.978">0</text>
-    <line x1="63" y1="338.667" x2="423" y2="338.667" fill="none" stroke="var(--border-25-background)" stroke-dasharray="1 4"/>
+    <line x1="63" y1="338.667" x2="423" y2="338.667" fill="none" stroke="var(--border-75-background)" stroke-dasharray="1 4"/>
     <text x="40.74" y="342.645">20</text>
-    <line x1="63" y1="285.333" x2="423" y2="285.333" fill="none" stroke="var(--border-25-background)" stroke-dasharray="1 4"/>
+    <line x1="63" y1="285.333" x2="423" y2="285.333" fill="none" stroke="var(--border-75-background)" stroke-dasharray="1 4"/>
     <text x="40.74" y="289.311">40</text>
-    <line x1="63" y1="232" x2="423" y2="232" fill="none" stroke="var(--border-25-background)" stroke-dasharray="1 4"/>
+    <line x1="63" y1="232" x2="423" y2="232" fill="none" stroke="var(--border-75-background)" stroke-dasharray="1 4"/>
     <text x="40.74" y="235.978">60</text>
-    <line x1="63" y1="178.667" x2="423" y2="178.667" fill="none" stroke="var(--border-25-background)" stroke-dasharray="1 4"/>
+    <line x1="63" y1="178.667" x2="423" y2="178.667" fill="none" stroke="var(--border-75-background)" stroke-dasharray="1 4"/>
     <text x="40.74" y="182.645">80</text>
-    <line x1="63" y1="125.333" x2="423" y2="125.333" fill="none" stroke="var(--border-25-background)" stroke-dasharray="1 4"/>
+    <line x1="63" y1="125.333" x2="423" y2="125.333" fill="none" stroke="var(--border-75-background)" stroke-dasharray="1 4"/>
     <text x="34.11" y="129.311">100</text>
-    <line x1="63" y1="72" x2="423" y2="72" fill="none" stroke="var(--border-25-background)" stroke-dasharray="1 4"/>
+    <line x1="63" y1="72" x2="423" y2="72" fill="none" stroke="var(--border-75-background)" stroke-dasharray="1 4"/>
     <text x="34.11" y="75.978">120</text>
     <text x="83.055" y="411.271">jan</text>
     <text x="143.055" y="411.271">feb</text>
@@ -42,8 +42,8 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
     <text x="263.055" y="411.271">apr</text>
     <text x="323.055" y="411.271">may</text>
     <text x="383.055" y="411.271">jun</text>
-    <line x1="63" y1="392" x2="423" y2="392" fill="none" stroke="var(--border-70-background)" stroke-width="1.2"/>
-    <line x1="63" y1="72" x2="63" y2="392" fill="none" stroke="var(--border-70-background)" stroke-width="1.2"/>
+    <line x1="63" y1="392" x2="423" y2="392" fill="none" stroke="var(--border-30-background)" stroke-width="1.2"/>
+    <line x1="63" y1="72" x2="63" y2="392" fill="none" stroke="var(--border-30-background)" stroke-width="1.2"/>
     <text x="-18.28" y="235.978" style="transform-origin:21.5px 232px;rotate:-90deg">Revenue (k$)</text>
     <text x="226.425" y="432.478">Month</text>
     <g class="a m1" fill="var(--magenta)">

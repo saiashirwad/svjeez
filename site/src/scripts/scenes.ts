@@ -69,9 +69,9 @@ const balance = () => {
     }
 
     if (wanted.has(img)) {
-      void play(img);
+      play(img).catch(reportError);
     } else {
-      void playerOf(img).stop({ fade: false });
+      playerOf(img).stop({ fade: false }).catch(reportError);
     }
   });
 };
@@ -127,19 +127,19 @@ if (document.readyState === "complete") {
 calm.addEventListener("change", () =>
   players.forEach((one) => {
     if (one.state === "live" && calm.matches) {
-      void one.still();
+      one.still().catch(reportError);
     }
   }),
 );
 
 addEventListener(THEMECHANGE, () =>
   players.forEach((one) => {
-    void one.refresh();
+    one.refresh().catch(reportError);
   }),
 );
 
 addEventListener(PALETTECHANGE, () =>
   players.forEach((one) => {
-    void one.refresh({ fade: true });
+    one.refresh({ fade: true }).catch(reportError);
   }),
 );

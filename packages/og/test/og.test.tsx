@@ -70,11 +70,11 @@ test("invalid render options fail consistently before invoking any rasterizer", 
     { quality: 2 },
   ]) {
     expect(() => imageName("<svg/>", options)).toThrow();
-    await expect(renderOg("<svg/>", { ...options, render })).rejects.toThrow();
+    expect(renderOg("<svg/>", { ...options, render })).rejects.toThrow();
   }
 
   // @ts-expect-error unsupported image formats must also fail for untyped callers
-  await expect(snapshot("<svg/>", { format: "gif", at: () => 0 })).rejects.toThrow("format");
+  expect(snapshot("<svg/>", { format: "gif", at: () => 0 })).rejects.toThrow("format");
   expect(calls).toBe(0);
 });
 

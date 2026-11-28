@@ -250,10 +250,10 @@ export default scene({ size: [60, 40], duration: 1, title: "Flags" }, () => (
     expect(backward.svg).toMatch(/class="s[0-9a-f]{8}root"/);
     expect((await load("&inline")).default.posters).toBeUndefined();
     expect((await load("&posters")).default.posters).toBeDefined();
-    await expect(load("&postrs")).rejects.toThrow(
+    expect(load("&postrs")).rejects.toThrow(
       'has the unknown flag "postrs". The flags of ?svjeez are &posters and &inline, in any order.',
     );
-    await expect(load("&inline&nope")).rejects.toThrow('the unknown flag "nope"');
+    expect(load("&inline&nope")).rejects.toThrow('the unknown flag "nope"');
   } finally {
     await server.close();
   }
@@ -372,7 +372,7 @@ test("inline imports reject pre-rendered markup whose IDs cannot be prefixed", a
   );
   writeFileSync(join(dir, "main.ts"), 'export { default } from "./raw.ts?svjeez&inline";');
 
-  await expect(
+  expect(
     build({
       ...appConfig(dir),
       build: {

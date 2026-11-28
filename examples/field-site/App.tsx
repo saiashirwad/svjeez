@@ -235,7 +235,7 @@ export const App = () => {
           onMount={(mounted) => {
             scene.current = mounted;
             show(mounted, places);
-            void mounted.clock("intro").play();
+            mounted.clock("intro").play().catch(reportError);
 
             return () => (scene.current = undefined);
           }}

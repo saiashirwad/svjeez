@@ -132,29 +132,25 @@ describe("component through Vite", () => {
   }, 120_000);
 
   test("a component defined in the film file is refused", async () => {
-    await expect(runFilm(join(dir, "local.film.ts"))).rejects.toThrow(
-      "defined in the film file itself",
-    );
+    expect(runFilm(join(dir, "local.film.ts"))).rejects.toThrow("defined in the film file itself");
   }, 60_000);
 
   test("a component nothing exports is not found", async () => {
-    await expect(runFilm(join(dir, "orphan.film.ts"))).rejects.toThrow(
+    expect(runFilm(join(dir, "orphan.film.ts"))).rejects.toThrow(
       "could not find the module that exports Orphan",
     );
   }, 60_000);
 
   test("a Date prop is refused with the prop's path", async () => {
-    await expect(runFilm(join(dir, "json.film.ts"))).rejects.toThrow("props.label is a Date");
+    expect(runFilm(join(dir, "json.film.ts"))).rejects.toThrow("props.label is a Date");
   }, 60_000);
 
   test("update() refuses a Map", async () => {
-    await expect(runFilm(join(dir, "plain.film.ts"))).rejects.toThrow(
-      "update: props.label is a Map",
-    );
+    expect(runFilm(join(dir, "plain.film.ts"))).rejects.toThrow("update: props.label is a Map");
   }, 60_000);
 
   test("component() outside runFilm says how to run the film file", async () => {
-    await expect(viteComponent(Card, { task: { id: 1, title: "t", done: false } })).rejects.toThrow(
+    expect(viteComponent(Card, { task: { id: 1, title: "t", done: false } })).rejects.toThrow(
       "runFilm(file)",
     );
   });
@@ -188,7 +184,7 @@ describe("component through Bun", () => {
   }, 60_000);
 
   test("a component defined here is refused", async () => {
-    await expect(component(Local, {})).rejects.toThrow("could not find the module");
+    expect(component(Local, {})).rejects.toThrow("could not find the module");
   });
 });
 

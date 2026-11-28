@@ -157,13 +157,13 @@ const crossfade = (img: HTMLImageElement, old: string, duration: number) => {
     pointerEvents: "none",
   });
   img.after(veil);
-  void veil
+  const cleanup = () => {
+    veil.remove();
+    revoke(old);
+  };
+  veil
     .animate({ opacity: [1, 0] }, { duration, easing: "ease-out" })
-    .finished.catch(() => {})
-    .then(() => {
-      veil.remove();
-      revoke(old);
-    });
+    .finished.then(cleanup, cleanup);
 };
 
 const letGo = (img: HTMLImageElement) => {
@@ -441,7 +441,7 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
       }
 
       if (wanted !== "live" && stale()) {
-        void still();
+        still().catch(reportError);
       }
     });
   }
@@ -496,12 +496,14 @@ export const hovered =
 
     const later = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => void player.play(), delay);
+      timer = setTimeout(() => {
+        player.play().catch(reportError);
+      }, delay);
     };
 
     const leave = () => {
       clearTimeout(timer);
-      void player.stop();
+      player.stop().catch(reportError);
     };
 
     const undo = [
@@ -519,7 +521,12 @@ export const hovered =
           ]
         : []),
       ...(focus
-        ? [listen(focus, "focus", () => void player.play()), listen(focus, "blur", leave)]
+        ? [
+            listen(focus, "focus", () => {
+              player.play().catch(reportError);
+            }),
+            listen(focus, "blur", leave),
+          ]
         : []),
     ];
 
@@ -535,7 +542,9 @@ export const seen =
   (player) => {
     const observer = new IntersectionObserver(
       (entries) =>
-        entries.forEach((entry) => void (entry.isIntersecting ? player.play() : player.stop())),
+        entries.forEach((entry) => {
+          (entry.isIntersecting ? player.play() : player.stop()).catch(reportError);
+        }),
       { threshold },
     );
 

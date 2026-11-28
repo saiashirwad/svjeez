@@ -385,25 +385,30 @@ export const dev = async (options: DevOptions): Promise<string> => {
         }
 
         if (checking?.version !== version) {
-          const task = run(options.command, "check", source, args, ["--browser"]);
-          checking = { version, run: task };
-          void task.finally(() => {
+          const task = run(options.command, "check", source, args, ["--browser"]).finally(() => {
             if (checking?.run === task) {
               checking = undefined;
             }
           });
+          checking = { version, run: task };
         }
 
-        void checking.run.then(({ output, log }) => {
-          const message =
-            version !== String(state.version)
-              ? "The scene changed. Check the new build."
-              : !output
-                ? log || "The check returned no report."
-                : undefined;
+        checking.run.then(
+          ({ output, log }) => {
+            const message =
+              version !== String(state.version)
+                ? "The scene changed. Check the new build."
+                : !output
+                  ? log || "The check returned no report."
+                  : undefined;
 
-          reply(message ? JSON.stringify({ error: message }) : output);
-        });
+            reply(message ? JSON.stringify({ error: message }) : output);
+          },
+          (error: unknown) =>
+            reply(
+              JSON.stringify({ error: error instanceof Error ? error.message : String(error) }),
+            ),
+        );
 
         return;
       }

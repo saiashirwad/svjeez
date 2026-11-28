@@ -486,11 +486,11 @@ describe("renderFrames input", () => {
   const probe = emit([4, 4], 1, () => <Shape geometry={rect(4, 4)} fill="#000000" />);
 
   test("rejects a bad count or time before launching a browser", async () => {
-    await expect(renderFrames(probe, { count: -1 })).rejects.toThrow(
+    expect(renderFrames(probe, { count: -1 })).rejects.toThrow(
       "renderFrames() needs a positive whole count, got -1.",
     );
-    await expect(renderFrames(probe, { count: 1.5 })).rejects.toThrow("got 1.5.");
-    await expect(renderFrames(probe, { times: [0, -2] })).rejects.toThrow(
+    expect(renderFrames(probe, { count: 1.5 })).rejects.toThrow("got 1.5.");
+    expect(renderFrames(probe, { times: [0, -2] })).rejects.toThrow(
       "renderFrames() needs finite, non-negative times, got -2.",
     );
   });

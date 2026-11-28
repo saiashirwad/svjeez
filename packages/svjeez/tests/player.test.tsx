@@ -164,3 +164,51 @@ test("under reduced motion, playing shows the still", async () => {
   expect(await run(page, `return ${IMAGE}.dataset.state;`)).toBe("still");
   await page.close();
 });
+
+test("a cancelled fade removes its veil and revokes the old frame", async () => {
+  const page = await open(IMG);
+
+  await run(
+    page,
+    `globalThis.scene = lib.player(${IMAGE}, {
+      look: () => ({ scheme: "dark" }),
+      poster: () => ${JSON.stringify(POSTER)},
+      fade: 60
+    });`,
+  );
+  await page.waitForFunction(`${IMAGE}.src === ${JSON.stringify(POSTER)}`);
+  await run(page, `await scene.play(); globalThis.oldFrame = ${IMAGE}.src; await scene.stop();`);
+  expect(await page.locator('span[aria-hidden="true"]').count()).toBe(1);
+  expect(await run(page, "return oldFrame;")).toStartWith("blob:");
+
+  await run(page, "document.getAnimations().forEach((animation) => animation.cancel());");
+  await page.waitForFunction('!document.querySelector("span[aria-hidden]")');
+  expect(await run(page, "return fetch(oldFrame).then(() => 'available', () => 'revoked');")).toBe(
+    "revoked",
+  );
+  await page.close();
+});
+
+test("a failed automatic still reports the error without an unhandled rejection", async () => {
+  const page = await open(IMG);
+
+  await run(
+    page,
+    `globalThis.errors = [];
+     globalThis.rejections = [];
+     addEventListener("error", (event) => {
+       errors.push(event.message);
+       event.preventDefault();
+     });
+     addEventListener("unhandledrejection", (event) => {
+       rejections.push(String(event.reason));
+       event.preventDefault();
+     });
+     lib.player(${IMAGE}, { poster: () => { throw new Error("poster failed"); } });`,
+  );
+  await page.waitForFunction("errors.length + rejections.length > 0");
+
+  expect(await page.evaluate("errors")).toEqual(["Uncaught Error: poster failed"]);
+  expect(await page.evaluate("rejections")).toEqual([]);
+  await page.close();
+});

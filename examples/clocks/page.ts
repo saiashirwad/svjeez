@@ -10,7 +10,7 @@ const scene = mount(required(card.querySelector("svg")));
 const open = scene.clock("open");
 
 card.addEventListener("click", () => {
-  void (open.time > 0 ? open.reverse() : open.play());
+  (open.time > 0 ? open.reverse() : open.play()).catch(reportError);
 });
 
 scene.clock("grow").follow(scrolled(card));

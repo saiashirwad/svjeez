@@ -25,7 +25,7 @@ const adapter: BrowserAdapter<Component<Bag>> = {
   },
   unmount() {
     if (instance) {
-      void unmount(instance);
+      unmount(instance).catch(reportError);
     }
   },
   settled: () => tick(),

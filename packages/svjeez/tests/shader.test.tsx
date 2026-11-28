@@ -87,7 +87,10 @@ const webgpu = await probe.evaluate(async () => {
     const device = await adapter.requestDevice();
     let lost = false;
 
-    void device.lost.then(() => (lost = true));
+    device.lost.then(
+      () => (lost = true),
+      () => (lost = true),
+    );
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("webgpu");
 

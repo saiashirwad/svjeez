@@ -14,5 +14,5 @@ toggle.addEventListener("click", () => {
 
   toggle.setAttribute("aria-pressed", String(stormy));
   toggle.textContent = stormy ? "Calm" : "Storm";
-  void (stormy ? storm.play() : storm.reverse());
+  (stormy ? storm.play() : storm.reverse()).catch(reportError);
 });

@@ -32,9 +32,9 @@ const browser = await measurePerf(pulse, { ms: 200, windows: 1 }).then(
 
 describe("measurePerf input", () => {
   test("rejects bad options before launching a browser", async () => {
-    await expect(measurePerf(pulse, { ms: 0 })).rejects.toThrow("positive ms");
-    await expect(measurePerf(pulse, { windows: 1.5 })).rejects.toThrow("whole number of windows");
-    await expect(measurePerf(pulse, { throttle: 0.5 })).rejects.toThrow("throttle of 1 or more");
+    expect(measurePerf(pulse, { ms: 0 })).rejects.toThrow("positive ms");
+    expect(measurePerf(pulse, { windows: 1.5 })).rejects.toThrow("whole number of windows");
+    expect(measurePerf(pulse, { throttle: 0.5 })).rejects.toThrow("throttle of 1 or more");
   });
 });
 

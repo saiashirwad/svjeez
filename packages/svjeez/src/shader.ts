@@ -58,12 +58,16 @@ const borrow = (stop: () => void): Loan => {
 
   if (!shared) {
     shared = held;
-    held.device.then((device) => {
-      void device?.lost.then(() => {
-        forget();
-        held.users.forEach((release) => release());
-      });
-    }, forget);
+    held.device
+      .then(
+        (device) =>
+          device?.lost.then(() => {
+            forget();
+            held.users.forEach((release) => release());
+          }),
+        forget,
+      )
+      .catch(reportError);
   }
 
   held.users.add(stop);
