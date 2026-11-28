@@ -1,9 +1,8 @@
 import { gantt } from "@svjeez/diagrams";
-import type { DiagramOptions, Gantt } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Gantt } from "@svjeez/diagrams";
 import { clean, fail, sourceOf } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 const dependsOnHelper = (text: string, word: string): Array<string> | undefined => {
   const m = new RegExp(`^${word}\\s+(.+)$`).exec(text);
@@ -571,10 +570,7 @@ const minOf = (values: ReadonlyArray<number | undefined>): number | undefined =>
   return all && Math.min(...all);
 };
 
-export const drawGantt = (
-  doc: GanttDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Gantt =>
+export const drawGantt = (doc: GanttDoc, options: MermaidDrawOptions): Gantt =>
   gantt(
     {
       title: doc.title,

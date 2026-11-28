@@ -145,7 +145,7 @@ export interface Look {
   wash(role: NodeRole, share?: number): Color;
 }
 
-export const look = (options: DiagramOptions | undefined, what: string, edges = false): Look => {
+export const look = (what: string, edges: boolean, options: DiagramOptions | undefined): Look => {
   if (!options || options.font === undefined) {
     throw new SceneError(
       `${what} needs a font to measure its labels with.`,

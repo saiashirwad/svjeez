@@ -40,7 +40,7 @@ const nameOf = (properties: GeoJsonProperties): string | undefined => {
   return name === undefined || name === null ? undefined : String(name);
 };
 
-export const read = (data: GeoData, options: ReadOptions, caller: string): Read => {
+export const read = (data: GeoData, caller: string, options: ReadOptions): Read => {
   if (!KINDS.has(data.type)) {
     throw new SceneError(
       `${caller} reads GeoJSON or TopoJSON, got data of type ${JSON.stringify(data?.type)}.`,

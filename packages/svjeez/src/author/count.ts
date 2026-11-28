@@ -380,7 +380,7 @@ export const countedNodes = (
   const width = (text: string): number => font.measure(text, size);
 
   const laid = (text: string) =>
-    layoutRuns(font, [{ text, face: font, style: undefined }], { size }, where);
+    layoutRuns(font, [{ text, face: font, style: undefined }], where, { size });
 
   const probe = laid("0");
   const [probeLine] = probe.lines;

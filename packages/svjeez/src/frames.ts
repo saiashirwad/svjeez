@@ -250,10 +250,14 @@ const pooled = (
   };
 };
 
+export interface OpenSceneOptions extends CaptureOptions {
+  /** Name used in capture diagnostics when another API opens the scene. */
+  readonly caller?: string;
+}
+
 export const openScene = async (
   svg: string,
-  options: CaptureOptions = {},
-  caller = "openScene()",
+  { caller = "openScene()", ...options }: OpenSceneOptions = {},
 ): Promise<CaptureSession> => {
   const settings = resolve(caller, svg, options);
   const pages = options.pages ?? 1;

@@ -57,7 +57,7 @@ export function tree<const N extends Record<string, TreeSpec<string>>>(
 ): Tree<keyof N & string, TreeEdges<N>> {
   type Id = keyof N & string;
 
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const { direction = "TB" } = options;
 
   if (direction !== "TB" && direction !== "LR") {

@@ -16,18 +16,15 @@ const render = (
   scheme: Scheme,
   { scale = 1, quality = 0.8, background = "Canvas" }: PosterOptions,
 ) =>
-  snapshot(
-    svg,
-    {
-      scheme,
-      scale,
-      background,
-      format: "webp",
-      quality,
-      at: (duration) => stillTime(svg, duration),
-    },
-    "poster()",
-  );
+  snapshot(svg, {
+    scheme,
+    scale,
+    background,
+    format: "webp",
+    quality,
+    at: (duration) => stillTime(svg, duration),
+    caller: "poster()",
+  });
 
 export const poster = (
   file: string,

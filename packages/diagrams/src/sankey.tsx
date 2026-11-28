@@ -33,7 +33,7 @@ const MIN_STEP = 170;
 const shown = (value: number): string => String(Math.round(value * 100) / 100);
 
 export function sankey(spec: SankeySpec, options: SankeyOptions): Sankey {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
 
   if (spec.links.length === 0) {
     throw new SceneError(`${WHAT} needs at least one link, got none.`);

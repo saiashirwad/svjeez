@@ -84,7 +84,7 @@ export function treemap<const N extends Record<string, TreemapNode>>(
 ): Treemap<keyof N & string> {
   type Id = keyof N & string;
 
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const ids = Object.keys(spec.nodes);
   checkIds(ids, WHAT, "node");
   const [width, height] = [spec.width ?? 640, spec.height ?? 400];

@@ -11,5 +11,5 @@
     "types": ["bun"],
     "lib": ["ESNext"]
   },
-  "include": ["scripts", "oxlint.config.ts"]
+  "include": ["scripts", "tools/oxlint", "oxlint.config.ts"]
 }

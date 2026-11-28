@@ -33,7 +33,7 @@ interface RootFont {
   readonly italic?: boolean;
 }
 
-export const render = (options: RenderOptions, nodes: ReadonlyArray<SvgNode>): string => {
+export const render = (nodes: ReadonlyArray<SvgNode>, options: RenderOptions): string => {
   const { width, height, duration } = options;
 
   const playbackRate = options.playbackRate ?? 1;

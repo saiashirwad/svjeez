@@ -1,9 +1,8 @@
 import { xyBar, xyChart, xyLine } from "@svjeez/diagrams";
-import type { DiagramOptions, XyChart } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { XyChart } from "@svjeez/diagrams";
 import { clean, fail, sourceOf, unquote } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface XyAxisDoc {
   readonly title?: string;
@@ -213,10 +212,7 @@ export const parseXyChart = (header: Line, body: ReadonlyArray<Line>): XyChartDo
   };
 };
 
-export const drawXyChart = (
-  doc: XyChartDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): XyChart =>
+export const drawXyChart = (doc: XyChartDoc, options: MermaidDrawOptions): XyChart =>
   xyChart(
     {
       title: doc.title,

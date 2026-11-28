@@ -38,7 +38,7 @@ const MAX_TEXT = 170;
 const INSET = 10;
 
 export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const sections = spec.sections.filter((s) => s.periods.length > 0);
   const periods = sections.flatMap((s) => s.periods);
 

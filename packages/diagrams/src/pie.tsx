@@ -56,7 +56,7 @@ export function pie<const S extends Record<string, number | PieSlice>>(
 ): Pie<keyof S & string> {
   type Id = keyof S & string;
 
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
 
   const items = Object.entries<number | PieSlice>(spec.slices).map(([id, s]) => ({
     id,

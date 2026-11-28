@@ -146,7 +146,7 @@ const routeOf = (p: Point, sa: Side, q: Point, sb: Side): Array<Point> => {
 };
 
 export function architecture(spec: ArchitectureSpec, options: ArchitectureOptions): Architecture {
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const groups = Object.entries(spec.groups ?? {});
   const services = Object.entries(spec.services);
   const junctions = Object.entries(spec.junctions ?? {});

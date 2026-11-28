@@ -245,7 +245,7 @@ const axisOf = (
 };
 
 export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const { width = 800, reveal } = options;
 
   if (!(width > 0 && Number.isFinite(width))) {

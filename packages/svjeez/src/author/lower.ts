@@ -1168,31 +1168,22 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
 
   const resolvedSize =
     props.fit && fitWidth !== undefined
-      ? fitSizeForRuns(
-          pieces,
-          {
-            ...props.fit,
-            width: fitWidth,
-            maxSize: props.fit.maxSize ?? size,
-          },
-          where,
-        )
+      ? fitSizeForRuns(pieces, where, {
+          ...props.fit,
+          width: fitWidth,
+          maxSize: props.fit.maxSize ?? size,
+        })
       : size;
 
   const wrapWidth = props.width ?? (props.fit && (props.fit.lines ?? 1) > 1 ? fitWidth : undefined);
 
-  const flat = layoutRuns(
-    faceOf(props.font, props.weight, props.italic, where),
-    pieces,
-    {
-      size: resolvedSize,
-      ...(wrapWidth !== undefined && { width: wrapWidth }),
-      ...(props.lineHeight !== undefined && { lineHeight: props.lineHeight }),
-      ...(props.align !== undefined && { align: props.align }),
-      ...(props.balance && { balance: true }),
-    },
-    where,
-  );
+  const flat = layoutRuns(faceOf(props.font, props.weight, props.italic, where), pieces, where, {
+    size: resolvedSize,
+    ...(wrapWidth !== undefined && { width: wrapWidth }),
+    ...(props.lineHeight !== undefined && { lineHeight: props.lineHeight }),
+    ...(props.align !== undefined && { align: props.align }),
+    ...(props.balance && { balance: true }),
+  });
 
   const start = animated(props.start ?? 0, keep, timing, mixNumber, `start on ${where}`);
 

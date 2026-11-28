@@ -1,9 +1,8 @@
 import { treemap } from "@svjeez/diagrams";
-import type { DiagramOptions, Treemap, TreemapNode } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Treemap, TreemapNode } from "@svjeez/diagrams";
 import { clean, fail, sourceOf } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface TreemapNodeDoc {
   readonly label: string;
@@ -156,10 +155,7 @@ export const parseTreemap = (header: Line, body: ReadonlyArray<Line>): TreemapDo
   };
 };
 
-export const drawTreemap = (
-  doc: TreemapDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Treemap<string> => {
+export const drawTreemap = (doc: TreemapDoc, options: MermaidDrawOptions): Treemap<string> => {
   const nodes: Array<[string, TreemapNode]> = [];
 
   const walk = (n: TreemapNodeDoc, parent?: string): void => {

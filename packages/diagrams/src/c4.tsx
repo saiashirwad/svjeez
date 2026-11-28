@@ -195,7 +195,7 @@ export function c4<
 ): C4<(keyof C | keyof B) & string, RelationId<R[number]>> {
   type Id = (keyof C | keyof B) & string;
 
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const { direction = "TB" } = options;
 
   if (!DIRECTIONS.includes(direction)) {

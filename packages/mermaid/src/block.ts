@@ -1,9 +1,8 @@
 import { blockDiagram } from "@svjeez/diagrams";
-import type { BlockDiagram, BlockItem, DiagramOptions } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { BlockDiagram, BlockItem } from "@svjeez/diagrams";
 import { clean, fail, sourceOf, unquote } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export type BlockShapeDoc =
   | "rect"
@@ -402,10 +401,7 @@ const itemOf = (item: BlockItemDoc): BlockItem => {
   return { id: item.id, label: item.label, shape: item.shape, span: item.span };
 };
 
-export const drawBlock = (
-  doc: BlockDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): BlockDiagram =>
+export const drawBlock = (doc: BlockDoc, options: MermaidDrawOptions): BlockDiagram =>
   blockDiagram(
     {
       columns: doc.columns,

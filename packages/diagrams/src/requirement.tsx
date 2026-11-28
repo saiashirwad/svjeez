@@ -160,7 +160,7 @@ export function requirementDiagram<
 ): RequirementDiagram<keyof C & string, RelationId<R[number]>> {
   type Id = keyof C & string;
 
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const { direction = "TB" } = options;
 
   if (!DIRECTIONS.includes(direction)) {

@@ -148,7 +148,7 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
 ): Mindmap<keyof N & string, MindEdges<N>> {
   type Id = keyof N & string;
 
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
 
   const given = Object.entries<MindSpec<string>>(spec.nodes).map(([id, s]) => ({
     id,

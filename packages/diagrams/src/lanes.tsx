@@ -47,7 +47,7 @@ export function lanes<const L extends Record<string, Labelled>>(
 ): Lanes<keyof L & string> {
   type Id = keyof L & string;
 
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const { scale, reveal } = options;
 
   if (!(scale > 0 && Number.isFinite(scale))) {

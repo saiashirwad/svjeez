@@ -1,9 +1,9 @@
 import { openScene } from "svjeez/frames";
-import type { CaptureOptions } from "svjeez/frames";
+import type { OpenSceneOptions } from "svjeez/frames";
 
 export type Format = "png" | "webp" | "jpeg";
 
-export interface SnapshotOptions extends CaptureOptions {
+export interface SnapshotOptions extends OpenSceneOptions {
   /** When to take the picture, given the scene's loop length in seconds. */
   readonly at: (duration: number) => number;
   readonly format: Format;
@@ -26,11 +26,10 @@ export const checkEncoding = (format: Format, quality: number): void => {
  */
 export const snapshot = async (
   svg: string,
-  { at, format, quality = 0.8, ...options }: SnapshotOptions,
-  caller = "snapshot()",
+  { at, format, quality = 0.8, caller = "snapshot()", ...options }: SnapshotOptions,
 ): Promise<Uint8Array> => {
   checkEncoding(format, quality);
-  const scene = await openScene(svg, options, caller);
+  const scene = await openScene(svg, { ...options, caller });
 
   try {
     const png = await scene.capture(at(scene.duration));

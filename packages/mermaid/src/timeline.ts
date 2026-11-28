@@ -1,9 +1,8 @@
 import { timeline } from "@svjeez/diagrams";
-import type { DiagramOptions, Timeline } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Timeline } from "@svjeez/diagrams";
 import { clean, fail, sourceOf } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface TimelineDocPeriod {
   readonly label: string;
@@ -117,7 +116,5 @@ export const parseTimeline = (header: Line, body: ReadonlyArray<Line>): Timeline
   };
 };
 
-export const drawTimeline = (
-  doc: TimelineDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Timeline => timeline({ title: doc.title, sections: doc.sections }, options);
+export const drawTimeline = (doc: TimelineDoc, options: MermaidDrawOptions): Timeline =>
+  timeline({ title: doc.title, sections: doc.sections }, options);

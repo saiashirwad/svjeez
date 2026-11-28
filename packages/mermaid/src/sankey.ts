@@ -1,9 +1,8 @@
 import { sankey } from "@svjeez/diagrams";
-import type { DiagramOptions, Sankey } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Sankey } from "@svjeez/diagrams";
 import { clean, fail, sourceOf } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface SankeyLinkDoc {
   readonly from: string;
@@ -155,10 +154,7 @@ export const parseSankey = (header: Line, body: ReadonlyArray<Line>): SankeyDoc 
   return { kind: "sankey", source: sourceOf(header), nodes, links };
 };
 
-export const drawSankey = (
-  doc: SankeyDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Sankey => {
+export const drawSankey = (doc: SankeyDoc, options: MermaidDrawOptions): Sankey => {
   const used = new Set(doc.nodes.filter((name) => !name.includes("/")));
 
   const ids = new Map(

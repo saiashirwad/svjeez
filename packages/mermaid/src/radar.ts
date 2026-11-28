@@ -1,9 +1,8 @@
 import { radar } from "@svjeez/diagrams";
-import type { DiagramOptions, Radar } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Radar } from "@svjeez/diagrams";
 import { clean, fail, sourceOf } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface RadarAxisDoc {
   readonly id: string;
@@ -284,10 +283,7 @@ export const parseRadar = (header: Line, body: ReadonlyArray<Line>): RadarDoc =>
   };
 };
 
-export const drawRadar = (
-  doc: RadarDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Radar<string> =>
+export const drawRadar = (doc: RadarDoc, options: MermaidDrawOptions): Radar<string> =>
   radar(
     {
       ...(doc.title !== undefined && { title: doc.title }),

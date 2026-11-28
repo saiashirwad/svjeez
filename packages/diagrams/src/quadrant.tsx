@@ -57,7 +57,7 @@ export function quadrantChart(
   spec: QuadrantChartSpec,
   options: QuadrantChartOptions,
 ): QuadrantChart {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const ids = spec.points.map((_, i) => `point-${i + 1}`);
 
   spec.points.forEach((p, i) => {

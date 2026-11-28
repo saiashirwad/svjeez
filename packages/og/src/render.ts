@@ -148,7 +148,7 @@ const sizeOf = (svg: string) => {
 
 /** The built-in rasterizer: headless Chromium through `playwright-core`. */
 export const chromium: Rasterizer = (svg, { time, scheme, scale, format, quality }) =>
-  snapshot(svg, { scheme, scale, format, quality, at: () => time }, "renderOg()");
+  snapshot(svg, { scheme, scale, format, quality, at: () => time, caller: "renderOg()" });
 
 /** A scene, or SVG markup, as an image: its first frame unless `time` says otherwise. */
 export const renderOg = async (
@@ -203,17 +203,14 @@ export const renderStill = (
     .slice(0, 12)}.png`;
 
   return cached(name, () =>
-    snapshot(
-      svg,
-      {
-        scheme,
-        scale,
-        background,
-        format: "png",
-        at: (duration) => time ?? stillTime(svg, duration),
-      },
-      "renderStill()",
-    ),
+    snapshot(svg, {
+      scheme,
+      scale,
+      background,
+      format: "png",
+      at: (duration) => time ?? stillTime(svg, duration),
+      caller: "renderStill()",
+    }),
   );
 };
 

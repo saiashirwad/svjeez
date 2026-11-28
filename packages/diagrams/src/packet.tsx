@@ -39,7 +39,7 @@ export function packet<const S extends Record<string, PacketField>>(
 ): Packet<keyof S & string> {
   type Id = keyof S & string;
 
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const ids = Object.keys(spec.fields);
   const per = spec.bitsPerRow ?? 32;
   checkIds(ids, WHAT, "field");

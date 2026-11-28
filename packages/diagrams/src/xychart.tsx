@@ -112,7 +112,7 @@ const ticksOf = (lo: number, hi: number, by: number): Array<number> => {
 };
 
 export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const all = spec.series;
 
   if (all.length === 0) {

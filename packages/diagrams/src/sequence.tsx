@@ -78,7 +78,7 @@ export function sequence<const A extends Record<string, Labelled>>(
 ): Sequence<keyof A & string> {
   type Id = keyof A & string;
 
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const actors = Object.entries<Labelled>(spec.actors).map(([id, s]) => ({ id, ...labelOf(s) }));
   const ids = actors.map((a) => a.id);
   checkIds(ids, WHAT, "actor");

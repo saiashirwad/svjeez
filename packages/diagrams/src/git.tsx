@@ -59,7 +59,7 @@ export function gitGraph<const B extends Record<string, string>>(
   },
   options: GitGraphOptions,
 ): GitGraph {
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const { direction = "LR" } = options;
 
   if (direction !== "LR" && direction !== "TB" && direction !== "BT") {

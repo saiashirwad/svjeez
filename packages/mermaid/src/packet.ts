@@ -1,9 +1,8 @@
 import { packet } from "@svjeez/diagrams";
-import type { DiagramOptions, Packet } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Packet } from "@svjeez/diagrams";
 import { clean, fail, sourceOf } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface PacketFieldDoc {
   readonly label: string;
@@ -103,10 +102,7 @@ export const parsePacket = (header: Line, body: ReadonlyArray<Line>): PacketDoc 
   };
 };
 
-export const drawPacket = (
-  doc: PacketDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Packet<string> =>
+export const drawPacket = (doc: PacketDoc, options: MermaidDrawOptions): Packet<string> =>
   packet(
     {
       ...(doc.title !== undefined && { title: doc.title }),

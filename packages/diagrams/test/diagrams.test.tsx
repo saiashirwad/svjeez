@@ -150,7 +150,7 @@ const runHelper = (reveal?: When) =>
   );
 
 const headOpacityHelper = (head: "filled" | "async", dash: boolean, t: number): number => {
-  const l = look(options, "test");
+  const l = look("test", false, options);
 
   const points = [
     { x: 0, y: 10 },

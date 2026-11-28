@@ -4,6 +4,13 @@ import { defineConfig } from "oxlint";
 export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
+  jsPlugins: [
+    ...(cloudflare.jsPlugins ?? []),
+    {
+      name: "api",
+      specifier: "./tools/oxlint/api-conventions/index.ts",
+    },
+  ],
   ignorePatterns: [
     ...(cloudflare.ignorePatterns ?? []),
     "packages/icons/src/lucide.ts",
@@ -20,6 +27,15 @@ export default defineConfig({
     "react-hooks/exhaustive-deps": "error",
   },
   overrides: [
+    {
+      files: ["packages/*/src/**/*.{ts,tsx}"],
+      rules: {
+        "api/options-last": "error",
+        "api/no-legacy-option-names": "error",
+        "api/no-inline-options": "error",
+        "api/export-option-types": "error",
+      },
+    },
     {
       files: ["**/*.astro"],
       globals: { Astro: "readonly" },

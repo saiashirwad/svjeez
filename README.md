@@ -96,10 +96,13 @@ Promises must be awaited, returned, or have rejection handling—`void` alone do
 Authoring functions and their types come from `svjeez`. Rendering and inspection live in `svjeez/tools`, browser capture in `svjeez/frames`, and playback controls in `svjeez/page`.
 
 - **Timing:** seconds throughout; intervals have `start`, `duration`, and `end`. Pass the value first, timing next, and options last: `track(0).to(1, span(0, 1), { curve: ease.out })`.
+- **Builders:** `scene(options, build)` and `ogScene(options, build)` deliberately take configuration first and the build callback last.
 - **Spring timing:** `.to`, `enter`, `exit`, and `morph` accept `span(start)` with a spring and use its settle duration. Other curves need `span(start, duration)`. An open `Sequence` runs until its enclosing clock ends.
 - **Interpolation:** `mix(from, to, progress)` starts at `from` at 0 and reaches `to` at 1. `alpha(color, opacity)` multiplies its existing opacity.
 - **Paint:** strokes use `{ paint, width }`; gradients and noise use `stops`. Shape strokes can layer paints; text strokes take one paint.
 - **Derived values:** map number or point tracks to supported animated values, then compose derived outputs with `.map()`.
+
+Custom [`api/*` Oxlint rules](tools/oxlint/api-conventions/README.md) check each source file's exported declarations for canonical option/prop names, options-last argument ordering, named option types, and locally declared option types that need exporting. They run with `bun run lint`. Internal model fields and inherited third-party fields are outside the naming rules; `scene` and `ogScene` are explicit options-first exceptions.
 
 ### Migrating from the previous API
 
@@ -116,6 +119,8 @@ Authoring functions and their types come from `svjeez`. Rendering and inspection
 | Player `fade: 200` (milliseconds) | `fade: 0.2` (seconds) |
 | Authoring types from `svjeez/tools` | Import them from `svjeez` |
 | Capture `Scene` / `SceneOptions` | `CaptureSession` / `CaptureOptions` from `svjeez/frames` |
+| `openScene(svg, options, caller)` | `openScene(svg, { ...options, caller })`; `OpenSceneOptions` names its options |
+| `snapshot(svg, options, caller)` | `snapshot(svg, { ...options, caller })` from `@svjeez/og/render` |
 | `Limb` / globe windows named `over` | `when` for an interval; `duration` for an elapsed length |
 
 `wiggle` now animates `skew`. Invalid mapping sources, layered text strokes, and backdrop props on `Group` are rejected by types; runtime checks also catch untyped callers. Point constructors reject non-finite coordinates immediately.

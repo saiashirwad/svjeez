@@ -358,13 +358,13 @@ describe.if(browser)("renderFrames", () => {
   });
 
   test("openScene() rejects pages that are not a positive whole number", async () => {
-    expect(openScene(fade, { pages: 0 }, "video()")).rejects.toThrow(
+    expect(openScene(fade, { pages: 0, caller: "video()" })).rejects.toThrow(
       "video() needs a positive whole number of pages, got 0.",
     );
   });
 
   test("openScene() rejects a bad scale under the caller's name, before launching", async () => {
-    expect(openScene(fade, { scale: -1 }, "video()")).rejects.toThrow(
+    expect(openScene(fade, { scale: -1, caller: "video()" })).rejects.toThrow(
       "video() needs a positive, finite scale, got -1.",
     );
   });

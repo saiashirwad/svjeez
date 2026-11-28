@@ -41,7 +41,7 @@ const MIN_TEXT = 124;
 const MAX_TEXT = 200;
 
 export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const sections = spec.sections.filter((s) => s.tasks.length > 0);
   const tasks = sections.flatMap((s) => s.tasks);
 

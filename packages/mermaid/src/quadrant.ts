@@ -1,10 +1,10 @@
 import { quadrantChart } from "@svjeez/diagrams";
-import type { DiagramOptions, QuadrantChart } from "@svjeez/diagrams";
-import type { Span, Color } from "svjeez";
+import type { QuadrantChart } from "@svjeez/diagrams";
+import type { Color } from "svjeez";
 
 import { clean, fail, sourceOf, unquote } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface QuadrantAxisDoc {
   readonly low: string;
@@ -199,10 +199,7 @@ export const parseQuadrant = (header: Line, body: ReadonlyArray<Line>): Quadrant
   };
 };
 
-export const drawQuadrant = (
-  doc: QuadrantDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): QuadrantChart =>
+export const drawQuadrant = (doc: QuadrantDoc, options: MermaidDrawOptions): QuadrantChart =>
   quadrantChart(
     {
       title: doc.title,

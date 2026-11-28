@@ -72,7 +72,7 @@ export function kanban<const C extends ReadonlyArray<KanbanColumn>>(
   spec: { readonly columns: C },
   options: KanbanOptions<NoInfer<Ids<C>>>,
 ): Kanban<Ids<C>> {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const { columnWidth = 220 } = options;
 
   if (!(columnWidth >= 120 && Number.isFinite(columnWidth))) {

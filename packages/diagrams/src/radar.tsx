@@ -72,7 +72,7 @@ export function radar<const C extends Record<string, ReadonlyArray<number> | Rad
 ): Radar<keyof C & string> {
   type Id = keyof C & string;
 
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const n = spec.axes.length;
   const ticks = spec.ticks ?? 5;
   const min = spec.min ?? 0;

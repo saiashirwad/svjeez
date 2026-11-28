@@ -1954,6 +1954,10 @@ export const svg: Backend<string, SvgOptions> = {
     }
 
     return render(
+      [
+        ...(all.length > 0 ? [element("defs", {}, all)] : []),
+        ...(isolates(scene.root.children) ? [element("g", { style: ISOLATE }, body)] : body),
+      ],
       {
         width: scene.size[0],
         height: scene.size[1],
@@ -1980,10 +1984,6 @@ export const svg: Backend<string, SvgOptions> = {
           },
         }),
       },
-      [
-        ...(all.length > 0 ? [element("defs", {}, all)] : []),
-        ...(isolates(scene.root.children) ? [element("g", { style: ISOLATE }, body)] : body),
-      ],
     );
   },
 };

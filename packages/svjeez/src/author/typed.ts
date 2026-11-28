@@ -360,7 +360,7 @@ export const typedNodes = (
 ): TypedNodes => {
   const { key, where, font, face, size, spacing, fill } = look;
   const piece = (text: string) => ({ text, face: font, style: undefined, spacing });
-  const probe = layoutRuns(font, [piece("0")], { size }, where);
+  const probe = layoutRuns(font, [piece("0")], where, { size });
   const [probeLine] = probe.lines;
   if (!probeLine) {
     throw new SceneError(`${where} has no probe line for its caret.`);

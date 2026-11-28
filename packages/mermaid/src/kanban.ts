@@ -1,9 +1,8 @@
 import { kanban } from "@svjeez/diagrams";
-import type { DiagramOptions, Kanban, KanbanColumn, KanbanPriority } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Kanban, KanbanColumn, KanbanPriority } from "@svjeez/diagrams";
 import { clean, fail, sourceOf, unquote } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface MermaidKanbanCard {
   readonly id: string;
@@ -213,10 +212,7 @@ export const parseKanban = (header: Line, body: ReadonlyArray<Line>): KanbanDoc 
   };
 };
 
-export const drawKanban = (
-  doc: KanbanDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Kanban<string> =>
+export const drawKanban = (doc: KanbanDoc, options: MermaidDrawOptions): Kanban<string> =>
   kanban(
     {
       columns: doc.columns.map((c): KanbanColumn => ({

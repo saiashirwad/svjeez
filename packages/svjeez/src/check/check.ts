@@ -83,7 +83,7 @@ export const checkPixels = async (
     throw new Error("checkPixels() needs at least one time, got an empty list.");
   }
 
-  const scene = await openScene(svg, options, "checkPixels()");
+  const scene = await openScene(svg, { ...options, caller: "checkPixels()" });
 
   try {
     const { duration } = scene;

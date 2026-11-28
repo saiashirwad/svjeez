@@ -316,7 +316,7 @@ const outlineOf = (l: Look, shape: BlockShape, w: number, h: number): SceneEleme
 const round = (value: number): number => Math.round(value * 100) / 100;
 
 export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): BlockDiagram {
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const leaves: Array<Leaf> = [];
   const frames: Array<Frame> = [];
   const order: Array<string> = [];

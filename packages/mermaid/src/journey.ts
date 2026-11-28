@@ -1,9 +1,8 @@
 import { journey } from "@svjeez/diagrams";
-import type { DiagramOptions, Journey } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Journey } from "@svjeez/diagrams";
 import { clean, fail, sourceOf } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface JourneyDocTask {
   readonly label: string;
@@ -116,7 +115,5 @@ export const parseJourney = (header: Line, body: ReadonlyArray<Line>): JourneyDo
   return { kind: "journey", source: sourceOf(header), title, sections: filled };
 };
 
-export const drawJourney = (
-  doc: JourneyDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Journey => journey({ title: doc.title, sections: doc.sections }, options);
+export const drawJourney = (doc: JourneyDoc, options: MermaidDrawOptions): Journey =>
+  journey({ title: doc.title, sections: doc.sections }, options);

@@ -321,13 +321,13 @@ const wrapAll = <S>(
 /** Binary-searches the largest static font size in `[minSize, maxSize]` fitting `width` and `lines`. */
 export const fitSizeForRuns = <S>(
   pieces: ReadonlyArray<TextPiece<S>>,
+  where: string,
   {
     width,
     maxSize,
     minSize = 1,
     lines: maxLines = 1,
   }: Required<Pick<TextFitOptions, "width" | "maxSize">> & TextFitOptions,
-  where: string,
 ): number => {
   if (!(width > 0 && Number.isFinite(width))) {
     throw new SceneError(`${where} fit needs a positive width, got ${width}.`);
@@ -386,8 +386,8 @@ export const fitSizeForRuns = <S>(
 export const layoutRuns = <S>(
   base: Font,
   pieces: ReadonlyArray<TextPiece<S>>,
-  { size, width, lineHeight, align = "start", balance = false }: TextLayoutOptions,
   where: string,
+  { size, width, lineHeight, align = "start", balance = false }: TextLayoutOptions,
 ): TextLayout<S> => {
   if (!(size > 0 && Number.isFinite(size))) {
     throw new SceneError(`${where} needs a positive size, got ${size}.`);

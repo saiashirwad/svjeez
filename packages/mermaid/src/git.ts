@@ -1,9 +1,8 @@
 import { gitGraph } from "@svjeez/diagrams";
-import type { DiagramOptions, GitGraph } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { GitGraph } from "@svjeez/diagrams";
 import { clean, fail, sourceOf } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export type GitCommitKind = "normal" | "reverse" | "highlight" | "merge" | "cherry-pick";
 
@@ -346,10 +345,7 @@ const safe = (name: string): string => name.replaceAll("/", "\u2215");
 const laneKey = (name: string, i: number): string =>
   /^\d+$/.test(name) ? `branch-${i + 1}` : safe(name);
 
-export const drawGit = (
-  doc: GitDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): GitGraph => {
+export const drawGit = (doc: GitDoc, options: MermaidDrawOptions): GitGraph => {
   const keys = new Map(doc.branches.map((b, i) => [b, laneKey(b, i)]));
 
   return gitGraph(

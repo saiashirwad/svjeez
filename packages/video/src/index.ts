@@ -122,7 +122,7 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
     );
   }
 
-  const scene = await openScene(svg, { ...options, pages }, "video()");
+  const scene = await openScene(svg, { ...options, pages, caller: "video()" });
 
   try {
     if (!(scene.duration > 0)) {

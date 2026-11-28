@@ -1,9 +1,8 @@
 import { mindmap } from "@svjeez/diagrams";
-import type { DiagramOptions, Mindmap, MindNode } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Mindmap, MindNode } from "@svjeez/diagrams";
 import { clean, fail, sourceOf, unquote } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export type MindmapShape = "default" | "rect" | "round" | "circle" | "cloud" | "bang" | "hex";
 
@@ -123,10 +122,7 @@ export const parseMindmap = (header: Line, body: ReadonlyArray<Line>): MindmapDo
   return { kind: "mindmap", source: sourceOf(header), root: freeze(root!) };
 };
 
-export const drawMindmap = (
-  doc: MindmapDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Mindmap<string> => {
+export const drawMindmap = (doc: MindmapDoc, options: MermaidDrawOptions): Mindmap<string> => {
   const nodes: Array<[string, MindNode]> = [];
 
   const walk = (n: MindmapNodeDoc, parent?: string) => {

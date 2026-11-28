@@ -1,9 +1,8 @@
 import { architecture } from "@svjeez/diagrams";
-import type { Architecture, ArchitectureIcon, DiagramOptions } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Architecture, ArchitectureIcon } from "@svjeez/diagrams";
 import { clean, fail, sourceOf, unquote } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export type ArchitectureSideDoc = "L" | "R" | "T" | "B";
 
@@ -208,10 +207,7 @@ export const parseArchitecture = (header: Line, body: ReadonlyArray<Line>): Arch
   return { kind: "architecture", source: sourceOf(header), groups, services, junctions, edges };
 };
 
-export const drawArchitecture = (
-  doc: ArchitectureDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Architecture =>
+export const drawArchitecture = (doc: ArchitectureDoc, options: MermaidDrawOptions): Architecture =>
   architecture(
     {
       groups: Object.fromEntries(

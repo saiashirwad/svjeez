@@ -359,7 +359,7 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     };
   };
 
-  const source = read(data, options, "globe()");
+  const source = read(data, "globe()", options);
 
   const fit = (sample: (t: number) => string, key: string, slack = 1): Fitted => {
     const frames = times.map(sample);

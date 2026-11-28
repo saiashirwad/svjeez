@@ -1,9 +1,8 @@
 import { pie } from "@svjeez/diagrams";
-import type { DiagramOptions, Pie } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
+import type { Pie } from "@svjeez/diagrams";
 import { clean, fail, sourceOf } from "./errors.ts";
 import type { Line } from "./errors.ts";
-import type { Place } from "./types.ts";
+import type { MermaidDrawOptions, Place } from "./types.ts";
 
 export interface PieSliceDoc {
   readonly label: string;
@@ -101,10 +100,7 @@ export const parsePie = (header: Line, body: ReadonlyArray<Line>): PieDoc => {
 const keyOf = (label: string, i: number): string =>
   /^\d+$|\//.test(label) ? `slice-${i + 1}` : label;
 
-export const drawPie = (
-  doc: PieDoc,
-  options: DiagramOptions & { readonly reveal?: Span },
-): Pie<string> =>
+export const drawPie = (doc: PieDoc, options: MermaidDrawOptions): Pie<string> =>
   pie(
     {
       ...(doc.title !== undefined && { title: doc.title }),

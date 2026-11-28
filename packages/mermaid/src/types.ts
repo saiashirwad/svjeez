@@ -1,3 +1,5 @@
+import type { DiagramOptions } from "@svjeez/diagrams";
+import type { Span } from "svjeez";
 import type { Where } from "svjeez/tools";
 import type { ArchitectureDoc } from "./architecture.ts";
 import type { BlockDoc } from "./block.ts";
@@ -20,6 +22,10 @@ import type { RadarDoc } from "./radar.ts";
 import type { TreemapDoc } from "./treemap.ts";
 
 export type Place = NonNullable<Where["source"]>;
+
+export interface MermaidDrawOptions extends DiagramOptions {
+  readonly reveal?: Span;
+}
 
 export type MermaidDirection = "TB" | "LR" | "BT" | "RL";
 

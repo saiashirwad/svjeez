@@ -353,7 +353,7 @@ export function stateMachine<
 ): StateMachine<StateIds<S>, EdgeId<T[number]>> {
   type Id = StateIds<S>;
 
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const { direction = "TB" } = options;
 
   if (!DIRECTIONS.includes(direction)) {

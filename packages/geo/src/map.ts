@@ -102,7 +102,7 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
     "project()'s tolerance",
     "It is the px a point must move to be kept, such as 0.5.",
   );
-  const { places, all, land, borders } = read(data, options, "project()");
+  const { places, all, land, borders } = read(data, "project()", options);
 
   if (fit !== false) {
     projection.fitExtent(

@@ -82,7 +82,7 @@ export function flowchart<
 ): Flowchart<keyof N & string, keyof G & string, EdgeId<E[number]>> {
   type Id = keyof N & string;
 
-  const l = look(options, WHAT, true);
+  const l = look(WHAT, true, options);
   const { direction = "TB" } = options;
 
   if (!DIRECTIONS.includes(direction)) {
