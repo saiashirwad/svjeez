@@ -5,14 +5,14 @@ import { isNumber } from "../model/guards";
 
 const number: number = 0;
 
-// SAFETY: a placeholder that only fixes the value type; the emitter reads just the typeof of a row value.
-const color = "" as Color;
+// Placeholders fix each channel's value type; the emitter only reads their typeof.
+const color = "#000" as Color;
 
-// SAFETY: the same kind of placeholder, fixing the value type to path data.
-const pathData = "" as PathData;
+const pathData = "M0 0" as PathData;
+const text: string = "";
 
 interface Spec {
-  readonly value: number | Color | PathData;
+  readonly value: number | string;
   readonly pins?: Readonly<Record<string, string>>;
   readonly pivot?: true;
 }
@@ -34,6 +34,7 @@ const CHANNELS = {
   /** 1 once a drawn stroke is whole, so its dashes are dropped and a closed shape gets its join back. */
   whole: { value: number },
   d: { value: pathData },
+  text: { value: text },
   offsetDistance: { value: number },
   startOffset: { value: number },
   fill: { value: color },
@@ -52,7 +53,12 @@ export type Channel = keyof Table;
 
 export type ChannelValues<K extends Channel = Channel> = { readonly [P in K]?: Table[P]["value"] };
 
-export type ChannelValue = number | Color | PathData;
+export type ChannelValue = number | string;
+
+export const isChannel = (name: string): name is Channel => Object.hasOwn(CHANNELS, name);
+
+export const channelsOf = (values: ChannelValues): Array<Channel> =>
+  Object.keys(values).filter(isChannel);
 
 export const valueOf = (values: ChannelValues, target: Channel): ChannelValue | undefined =>
   values[target];

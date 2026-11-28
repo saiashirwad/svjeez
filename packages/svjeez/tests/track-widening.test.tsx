@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { span, track, type Anim } from "svjeez";
+import { span, track } from "svjeez";
+import type { Anim } from "svjeez";
 
 test("a track of a literal const widens to its primitive", () => {
   const p = { monthly: ["$12", "$24"], yearly: ["$120", "$240"] } as const;

@@ -1,6 +1,7 @@
 import svjeez from "@svjeez/astro";
 import { defineConfig, fontProviders } from "astro/config";
-import { defaultClientConditions, defaultServerConditions, type Plugin } from "vite";
+import { defaultClientConditions, defaultServerConditions } from "vite";
+import type { Plugin } from "vite";
 
 const source = "@svjeez/source";
 const workspace = ["svjeez", "@svjeez/vite", "@svjeez/astro"];

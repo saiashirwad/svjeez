@@ -9,7 +9,9 @@ export interface Assets {
   readonly specifiers: Readonly<Record<string, string>>;
   /** The packages' declaration files, by path under types/. */
   readonly types: Readonly<Record<string, string>>;
-  /** TypeScript's lib.*.d.ts files, by name. */
+  /** The version of TypeScript whose native tsc the binary carries. */
+  readonly typescript: string;
+  /** TypeScript's lib.*.d.ts files, by name: unpacked beside tsc, where it looks for them. */
   readonly libs: Readonly<Record<string, string>>;
   /** @types/node and the undici-types it imports, by path under node_modules/, so scenes can use node: modules. */
   readonly node: Readonly<Record<string, string>>;

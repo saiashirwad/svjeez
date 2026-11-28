@@ -20,7 +20,7 @@ export const issuePath = (issue: Issue): string => (issue.path ?? []).map(key).j
 /** An issue as one line: `size.0: Expected a number`. A message that already starts with its field's name, as `size: Expected a number` does, is not given the name twice. */
 export const issueText = (issue: Issue): string => {
   const path = issuePath(issue);
-  const last = issue.path?.length ? key(issue.path[issue.path.length - 1] ?? "") : "";
+  const last = issue.path?.length ? key(issue.path.at(-1) ?? "") : "";
 
   const message =
     last && issue.message.startsWith(`${last}: `)
@@ -47,14 +47,16 @@ const checkProps = (
   target: string,
   definition: string | undefined,
   known: Readonly<Record<string, Json>>,
-  written: readonly string[],
+  written: ReadonlyArray<string>,
 ): Effect.Effect<void, InvalidValue> => {
   const schema =
     definition !== undefined && Object.hasOwn(program.components, definition)
       ? program.components[definition]?.props
       : undefined;
 
-  if (!schema) return Effect.void;
+  if (!schema) {
+    return Effect.void;
+  }
 
   return Effect.tryPromise({
     try: async () => schema["~standard"].validate(known),
@@ -105,7 +107,7 @@ const renamedTo = (target: string, to: string): string =>
 export const checkEdits = (
   candidate: Parsed,
   program: Program,
-  edits: readonly Edit[],
+  edits: ReadonlyArray<Edit>,
 ): Effect.Effect<void, InvalidValue> => {
   const written = new Map<string, Set<string>>();
 
@@ -113,8 +115,9 @@ export const checkEdits = (
     written.set(id, new Set([...(written.get(id) ?? []), ...props]));
 
   for (const e of edits) {
-    if (e.op === "set" || e.op === "unset") note(e.target, [e.prop]);
-    else if (e.op === "insert") {
+    if (e.op === "set" || e.op === "unset") {
+      note(e.target, [e.prop]);
+    } else if (e.op === "insert") {
       const cut = e.parent.lastIndexOf("/");
 
       note(

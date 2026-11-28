@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import {
   Group,
   Shape,
@@ -15,11 +16,8 @@ import {
   scene,
   span,
   track,
-  type Geometry,
-  type SceneElement,
-  type Track,
-  type Vec,
 } from "svjeez";
+import type { Geometry, SceneElement, Track, Vec } from "svjeez";
 
 type Hex = `#${string}`;
 
@@ -30,16 +28,16 @@ const SECONDS = 8;
 
 const rnd = (seed: number) => () => {
   seed |= 0;
-  seed = (seed + 0x6d2b79f5) | 0;
+  seed = (seed + 0x6d_2b_79_f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
 
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
 };
 
 const q = (v: number): number => Math.round(v * 10) / 10;
 
-const starRnd = rnd(20260721);
+const starRnd = rnd(20_260_721);
 
 interface Star {
   readonly x: number;
@@ -51,9 +49,9 @@ interface Star {
   readonly twinkle: boolean;
 }
 
-const STAR_COLORS: readonly Hex[] = ["#E2ECFF", "#FFF4DC", "#BDD7FF", "#F5F7FF"];
+const STAR_COLORS: ReadonlyArray<Hex> = ["#E2ECFF", "#FFF4DC", "#BDD7FF", "#F5F7FF"];
 
-const stars: readonly Star[] = Array.from({ length: 96 }, (_, i) => {
+const stars: ReadonlyArray<Star> = Array.from({ length: 96 }, (_, i) => {
   const y = Math.pow(starRnd(), 1.35) * 320;
   const horizonFade = Math.max(0.12, 1 - y / 345);
 
@@ -62,17 +60,29 @@ const stars: readonly Star[] = Array.from({ length: 96 }, (_, i) => {
     y: q(y),
     r: q(0.45 + starRnd() * 1.05),
     o: q((0.25 + starRnd() * 0.65) * horizonFade),
-    color: STAR_COLORS[Math.floor(starRnd() * STAR_COLORS.length)]!,
+    color: required(STAR_COLORS[Math.floor(starRnd() * STAR_COLORS.length)]),
     glint: i < 5 && y < 170,
     twinkle: i % 6 === 1,
   };
 });
 
-const twinkles: readonly Track<number>[] = [
-  track(0.22).to(0.95, span(0.4, 0.8), ease.inOut).to(0.22, span(1.2, 0.8), ease.inOut).loop(2),
-  track(0.18).to(0.92, span(1.2, 1.0), ease.inOut).to(0.18, span(2.2, 1.0), ease.inOut).loop(4),
-  track(0.25).to(1.0, span(0.1, 0.9), ease.inOut).to(0.25, span(1.0, 1.1), ease.inOut).loop(4),
-  track(0.16).to(0.88, span(0.8, 0.6), ease.inOut).to(0.16, span(1.4, 0.6), ease.inOut).loop(2),
+const twinkles: ReadonlyArray<Track<number>> = [
+  track(0.22)
+    .to(0.95, span(0.4, 0.8), { curve: ease.inOut })
+    .to(0.22, span(1.2, 0.8), { curve: ease.inOut })
+    .loop(2),
+  track(0.18)
+    .to(0.92, span(1.2, 1.0), { curve: ease.inOut })
+    .to(0.18, span(2.2, 1.0), { curve: ease.inOut })
+    .loop(4),
+  track(0.25)
+    .to(1.0, span(0.1, 0.9), { curve: ease.inOut })
+    .to(0.25, span(1.0, 1.1), { curve: ease.inOut })
+    .loop(4),
+  track(0.16)
+    .to(0.88, span(0.8, 0.6), { curve: ease.inOut })
+    .to(0.16, span(1.4, 0.6), { curve: ease.inOut })
+    .loop(2),
 ];
 
 const MOON_AT: Vec = [104, 78];
@@ -99,14 +109,14 @@ const cloudPath = (cx: number, cy: number, rx: number, ry: number): Geometry =>
     )
     .close();
 
-const smoothPath = (pts: readonly Vec[]): Geometry => {
-  let p = path().moveTo([q(pts[0]![0]), q(pts[0]![1])]);
+const smoothPath = (pts: ReadonlyArray<Vec>): Geometry => {
+  let p = path().moveTo([q(required(pts[0])[0]), q(required(pts[0])[1])]);
 
   for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)]!;
-    const p1 = pts[i]!;
-    const p2 = pts[i + 1]!;
-    const p3 = pts[Math.min(pts.length - 1, i + 2)]!;
+    const p0 = required(pts[Math.max(0, i - 1)]);
+    const p1 = required(pts[i]);
+    const p2 = required(pts[i + 1]);
+    const p3 = required(pts[Math.min(pts.length - 1, i + 2)]);
     const c1: Vec = [q(p1[0] + (p2[0] - p0[0]) / 6), q(p1[1] + (p2[1] - p0[1]) / 6)];
     const c2: Vec = [q(p2[0] - (p3[0] - p1[0]) / 6), q(p2[1] - (p3[1] - p1[1]) / 6)];
 
@@ -138,7 +148,7 @@ interface RingSpec {
   readonly life: number;
   readonly trail: number;
   readonly strokeWidth: number;
-  readonly palette: readonly Hex[];
+  readonly palette: ReadonlyArray<Hex>;
   readonly hotHead: boolean;
   readonly glitter: boolean;
 }
@@ -152,10 +162,10 @@ interface ShellSpec {
   readonly bloomColor: Hex;
   readonly bloomRadius: number;
   readonly reflectionColor: Hex;
-  readonly rings: readonly RingSpec[];
+  readonly rings: ReadonlyArray<RingSpec>;
 }
 
-const SHELLS: readonly ShellSpec[] = [
+const SHELLS: ReadonlyArray<ShellSpec> = [
   {
     id: "willow",
     from: [292, WATER_Y + 6],
@@ -326,14 +336,14 @@ interface Ray {
 
 interface BuiltRing {
   readonly key: string;
-  readonly rays: readonly Ray[];
+  readonly rays: ReadonlyArray<Ray>;
   readonly tailTrim: Track<Vec>;
   readonly headTrim: Track<Vec>;
   readonly tailOpacity: Track<number>;
   readonly headOpacity: Track<number>;
   readonly hotHead: boolean;
   readonly glitter: boolean;
-  readonly glitterTracks: readonly Track<number>[];
+  readonly glitterTracks: ReadonlyArray<Track<number>>;
 }
 
 interface RippleSegment {
@@ -355,17 +365,17 @@ interface BuiltShell {
   readonly flashOpacity: Track<number>;
   readonly flashScale: Track<number>;
   readonly reflectionOpacity: Track<number>;
-  readonly ripples: readonly RippleSegment[];
-  readonly rings: readonly BuiltRing[];
+  readonly ripples: ReadonlyArray<RippleSegment>;
+  readonly rings: ReadonlyArray<BuiltRing>;
 }
 
-const sparkRnd = rnd(9876543);
-const rippleRnd = rnd(77123);
+const sparkRnd = rnd(9_876_543);
+const rippleRnd = rnd(77_123);
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
-const buildRipples = (cx: number): RippleSegment[] => {
+const buildRipples = (cx: number): Array<RippleSegment> => {
   const rows = [6, 13, 21, 30, 41, 53, 67, 83, 101, 120, 138];
-  const segments: RippleSegment[] = [];
+  const segments: Array<RippleSegment> = [];
 
   rows.forEach((y, rowIdx) => {
     const spread = 24 + Math.sin(((rowIdx + 1) / rows.length) * Math.PI) * 68;
@@ -416,29 +426,29 @@ const buildShell = (spec: ShellSpec): BuiltShell => {
   );
 
   const launchOpacity = track(0)
-    .to(1, span(spec.launch, 0.08), ease.out)
-    .to(0, span(spec.apex - 0.06, 0.08), ease.in);
+    .to(1, span(spec.launch, 0.08), { curve: ease.out })
+    .to(0, span(spec.apex - 0.06, 0.08), { curve: ease.in });
 
   const maxLife = Math.max(...spec.rings.map((r) => r.life));
 
   const bloomOpacity = track(0)
-    .to(0.55, span(spec.apex, 0.14), ease.out)
-    .to(0.24, span(spec.apex + 0.14, maxLife * 0.45), ease.out)
-    .to(0, span(spec.apex + 0.14 + maxLife * 0.45, maxLife * 0.55), ease.in);
+    .to(0.55, span(spec.apex, 0.14), { curve: ease.out })
+    .to(0.24, span(spec.apex + 0.14, maxLife * 0.45), { curve: ease.out })
+    .to(0, span(spec.apex + 0.14 + maxLife * 0.45, maxLife * 0.55), { curve: ease.in });
 
   const flashOpacity = track(0)
-    .to(0.95, span(spec.apex, 0.06), ease.out)
-    .to(0, span(spec.apex + 0.06, 0.28), ease.in);
+    .to(0.95, span(spec.apex, 0.06), { curve: ease.out })
+    .to(0, span(spec.apex + 0.06, 0.28), { curve: ease.in });
 
-  const flashScale = track(0.15).to(1.25, span(spec.apex, 0.34), ease.out);
+  const flashScale = track(0.15).to(1.25, span(spec.apex, 0.34), { curve: ease.out });
 
   const reflectionOpacity = track(0)
-    .to(0.85, span(spec.apex, 0.16), ease.out)
-    .to(0.42, span(spec.apex + 0.16, maxLife * 0.45), ease.out)
-    .to(0, span(spec.apex + 0.16 + maxLife * 0.45, maxLife * 0.55), ease.in);
+    .to(0.85, span(spec.apex, 0.16), { curve: ease.out })
+    .to(0.42, span(spec.apex + 0.16, maxLife * 0.45), { curve: ease.out })
+    .to(0, span(spec.apex + 0.16 + maxLife * 0.45, maxLife * 0.55), { curve: ease.in });
 
-  const rings: BuiltRing[] = spec.rings.map((ring, rIdx) => {
-    const rays: Ray[] = [];
+  const rings: Array<BuiltRing> = spec.rings.map((ring, rIdx) => {
+    const rays: Array<Ray> = [];
     const phaseOffset = sparkRnd() * Math.PI * 2;
     const segments = 8;
 
@@ -453,14 +463,14 @@ const buildShell = (spec: ShellSpec): BuiltShell => {
       const vx = dx * speed;
       const vy = dy * speed;
 
-      const pts: Vec[] = Array.from({ length: segments + 1 }, (_, s) => {
+      const pts: Array<Vec> = Array.from({ length: segments + 1 }, (_, s) => {
         const u = ring.life * Math.pow(s / segments, 1.15);
 
         return posAt(vx, vy, ring.drag, ring.gravity, u);
       });
 
       const depthFactor = 0.65 + 0.35 * ((z + 1) / 2);
-      const color = ring.palette[Math.floor(sparkRnd() * ring.palette.length)]!;
+      const color = required(ring.palette[Math.floor(sparkRnd() * ring.palette.length)]);
 
       rays.push({
         key: `${spec.id}-r${rIdx}-${i}`,
@@ -468,8 +478,8 @@ const buildShell = (spec: ShellSpec): BuiltShell => {
         color,
         width: q(ring.strokeWidth * (0.78 + 0.32 * depthFactor)),
         depthOpacity: q(0.55 + 0.45 * depthFactor),
-        tip: [q(pts.at(-1)![0]), q(pts.at(-1)![1])],
-        midTip: [q(pts.at(-2)![0]), q(pts.at(-2)![1])],
+        tip: [q(required(pts.at(-1))[0]), q(required(pts.at(-1))[1])],
+        midTip: [q(required(pts.at(-2))[0]), q(required(pts.at(-2))[1])],
       });
     }
 
@@ -505,25 +515,25 @@ const buildShell = (spec: ShellSpec): BuiltShell => {
 
     const tailOpacity = track(0)
       .set(1, span(spec.apex))
-      .to(0.88, span(spec.apex, ring.life * 0.6), ease.out)
-      .to(0, span(spec.apex + ring.life * 0.6, totalRun - ring.life * 0.6), ease.in);
+      .to(0.88, span(spec.apex, ring.life * 0.6), { curve: ease.out })
+      .to(0, span(spec.apex + ring.life * 0.6, totalRun - ring.life * 0.6), { curve: ease.in });
 
     const headOpacity = track(0)
       .set(1, span(spec.apex))
-      .to(0.95, span(spec.apex, ring.life * 0.55), ease.out)
-      .to(0, span(spec.apex + ring.life * 0.55, ring.life * 0.45), ease.in);
+      .to(0.95, span(spec.apex, ring.life * 0.55), { curve: ease.out })
+      .to(0, span(spec.apex + ring.life * 0.55, ring.life * 0.45), { curve: ease.in });
 
-    const glitterTracks: Track<number>[] = ring.glitter
+    const glitterTracks: Array<Track<number>> = ring.glitter
       ? [0, 0.14, 0.28].map((delay) => {
           const t0 = spec.apex + ring.life * 0.52 + delay;
 
           return track(0)
-            .to(1, span(t0, 0.12), ease.out)
-            .to(0.15, span(t0 + 0.12, 0.14), ease.inOut)
-            .to(0.92, span(t0 + 0.26, 0.12), ease.inOut)
-            .to(0.1, span(t0 + 0.38, 0.16), ease.inOut)
-            .to(0.65, span(t0 + 0.54, 0.12), ease.inOut)
-            .to(0, span(t0 + 0.66, 0.24), ease.in);
+            .to(1, span(t0, 0.12), { curve: ease.out })
+            .to(0.15, span(t0 + 0.12, 0.14), { curve: ease.inOut })
+            .to(0.92, span(t0 + 0.26, 0.12), { curve: ease.inOut })
+            .to(0.1, span(t0 + 0.38, 0.16), { curve: ease.inOut })
+            .to(0.65, span(t0 + 0.54, 0.12), { curve: ease.inOut })
+            .to(0, span(t0 + 0.66, 0.24), { curve: ease.in });
         })
       : [];
 
@@ -557,7 +567,7 @@ const buildShell = (spec: ShellSpec): BuiltShell => {
 
 const builtShells = SHELLS.map(buildShell);
 
-const cityRnd = rnd(44219);
+const cityRnd = rnd(44_219);
 
 interface BuildingSpec {
   readonly x: number;
@@ -568,7 +578,7 @@ interface BuildingSpec {
   readonly crownLight?: boolean;
 }
 
-const HERO_BUILDINGS: readonly BuildingSpec[] = [
+const HERO_BUILDINGS: ReadonlyArray<BuildingSpec> = [
   { x: 224, w: 38, top: 342, kind: "flat" },
   { x: 264, w: 34, top: 320, kind: "setback" },
   { x: 300, w: 46, top: 282, kind: "slant", crownLight: true },
@@ -588,7 +598,7 @@ const HERO_BUILDINGS: readonly BuildingSpec[] = [
   { x: 926, w: 42, top: 340, kind: "flat" },
 ];
 
-const FAR_BUILDINGS: readonly { x: number; w: number; top: number }[] = [
+const FAR_BUILDINGS: ReadonlyArray<{ x: number; w: number; top: number }> = [
   { x: 242, w: 40, top: 306 },
   { x: 334, w: 40, top: 310 },
   { x: 412, w: 44, top: 316 },
@@ -600,7 +610,7 @@ const FAR_BUILDINGS: readonly { x: number; w: number; top: number }[] = [
   { x: 874, w: 42, top: 322 },
 ];
 
-const WINDOW_PALETTE: readonly Hex[] = ["#FFE399", "#FFC66D", "#B7DCFF", "#FFF0C2"];
+const WINDOW_PALETTE: ReadonlyArray<Hex> = ["#FFE399", "#FFC66D", "#B7DCFF", "#FFF0C2"];
 
 interface LitWindow {
   readonly x: number;
@@ -611,8 +621,8 @@ interface LitWindow {
   readonly o: number;
 }
 
-const buildingWindows: readonly LitWindow[] = (() => {
-  const out: LitWindow[] = [];
+const buildingWindows: ReadonlyArray<LitWindow> = (() => {
+  const out: Array<LitWindow> = [];
 
   for (const b of HERO_BUILDINGS) {
     const startY = b.top + (b.kind === "slant" ? 18 : 11);
@@ -624,16 +634,20 @@ const buildingWindows: readonly LitWindow[] = (() => {
       for (let c = 0; c < cols; c++) {
         const lit = bandChance ? cityRnd() < 0.68 : cityRnd() < 0.16;
 
-        if (!lit) continue;
+        if (!lit) {
+          continue;
+        }
         const wx = b.x + 6 + c * 7;
 
-        if (wx + 3.5 > b.x + b.w - 4) continue;
+        if (wx + 3.5 > b.x + b.w - 4) {
+          continue;
+        }
         out.push({
           x: q(wx),
           y: q(wy),
           w: 3.2,
           h: 3.8,
-          color: WINDOW_PALETTE[Math.floor(cityRnd() * WINDOW_PALETTE.length)]!,
+          color: required(WINDOW_PALETTE[Math.floor(cityRnd() * WINDOW_PALETTE.length)]),
           o: q(0.35 + cityRnd() * 0.52),
         });
       }
@@ -647,7 +661,9 @@ const buildingSilhouette = (b: BuildingSpec): Geometry => {
   const { x, w, top } = b;
   const bot = WATER_Y + 2;
 
-  if (b.kind === "slant") return polygon([x, bot], [x, top + 14], [x + w, top], [x + w, bot]);
+  if (b.kind === "slant") {
+    return polygon([x, bot], [x, top + 14], [x + w, top], [x + w, bot]);
+  }
 
   if (b.kind === "setback") {
     const step = Math.round(w * 0.2);
@@ -684,7 +700,7 @@ const buildingSilhouette = (b: BuildingSpec): Geometry => {
     );
   }
 
-  if (b.kind === "dome")
+  if (b.kind === "dome") {
     return path()
       .moveTo([x, bot])
       .lineTo([x, top + 14])
@@ -693,18 +709,19 @@ const buildingSilhouette = (b: BuildingSpec): Geometry => {
       .lineTo([x + w, top + 14])
       .lineTo([x + w, bot])
       .close();
+  }
 
   return rect(w, bot - top);
 };
 
 const beaconA = track(0.15)
-  .to(1, span(0, 0.35), ease.inOut)
-  .to(0.15, span(0.35, 0.55), ease.inOut)
+  .to(1, span(0, 0.35), { curve: ease.inOut })
+  .to(0.15, span(0.35, 0.55), { curve: ease.inOut })
   .loop(2);
 
 const beaconB = track(0.15)
-  .to(1, span(1.0, 0.35), ease.inOut)
-  .to(0.15, span(1.35, 0.55), ease.inOut)
+  .to(1, span(1.0, 0.35), { curve: ease.inOut })
+  .to(0.15, span(1.35, 0.55), { curve: ease.inOut })
   .loop(2);
 
 const lamps = Array.from({ length: 19 }, (_, i) => q(232 + i * 40));
@@ -720,7 +737,7 @@ const bridgeCable = path()
   .quadTo([(TOWER_1_X + TOWER_2_X) / 2, 366], [TOWER_2_X, TOWER_TOP_Y + 4])
   .quadTo([208, 352], [238, BRIDGE_DECK_Y]);
 
-const bridgeLights: readonly Vec[] = [
+const bridgeLights: ReadonlyArray<Vec> = [
   ...Array.from({ length: 4 }, (_, i): Vec => {
     const t = (i + 1) / 5;
     const u = 1 - t;
@@ -752,13 +769,13 @@ const bridgeLights: readonly Vec[] = [
 ];
 
 const rippleA = track(0.42)
-  .to(0.95, span(0, 1.0), ease.inOut)
-  .to(0.42, span(1.0, 1.0), ease.inOut)
+  .to(0.95, span(0, 1.0), { curve: ease.inOut })
+  .to(0.42, span(1.0, 1.0), { curve: ease.inOut })
   .loop(2);
 
 const rippleB = track(0.88)
-  .to(0.36, span(0, 1.0), ease.inOut)
-  .to(0.88, span(1.0, 1.0), ease.inOut)
+  .to(0.36, span(0, 1.0), { curve: ease.inOut })
+  .to(0.88, span(1.0, 1.0), { curve: ease.inOut })
   .loop(2);
 
 const renderRing = (ring: BuiltRing): SceneElement => (
@@ -771,7 +788,7 @@ const renderRing = (ring: BuiltRing): SceneElement => (
           trim={ring.tailTrim}
           opacity={q(ray.depthOpacity * 0.24)}
           stroke={{
-            color: ray.color,
+            paint: ray.color,
             width: q(ray.width * 3.1),
             cap: "round",
           }}
@@ -787,7 +804,7 @@ const renderRing = (ring: BuiltRing): SceneElement => (
           trim={ring.tailTrim}
           opacity={ray.depthOpacity}
           stroke={{
-            color: ray.color,
+            paint: ray.color,
             width: ray.width,
             cap: "round",
           }}
@@ -804,7 +821,7 @@ const renderRing = (ring: BuiltRing): SceneElement => (
             trim={ring.headTrim}
             opacity={ray.depthOpacity}
             stroke={{
-              color: "#FFFDF6",
+              paint: "#FFFDF6",
               width: q(Math.max(1.25, ray.width * 0.78)),
               cap: "round",
             }}
@@ -888,11 +905,11 @@ export default scene(
               <Group opacity={0.55}>
                 <Shape
                   geometry={line([star.x - 4.5, star.y], [star.x + 4.5, star.y])}
-                  stroke={{ color: star.color, width: 0.65, cap: "round" }}
+                  stroke={{ paint: star.color, width: 0.65, cap: "round" }}
                 />
                 <Shape
                   geometry={line([star.x, star.y - 4.5], [star.x, star.y + 4.5])}
-                  stroke={{ color: star.color, width: 0.65, cap: "round" }}
+                  stroke={{ paint: star.color, width: 0.65, cap: "round" }}
                 />
               </Group>
             )}
@@ -936,9 +953,9 @@ export default scene(
               center: [0, 0],
               radius: spec.bloomRadius,
               stops: [
-                [0, mix(spec.bloomColor, "#00000000", 0.52)],
-                [0.32, mix(spec.bloomColor, "#00000000", 0.22)],
-                [0.68, mix(spec.bloomColor, "#00000000", 0.05)],
+                [0, mix(spec.bloomColor, "#00000000", 0.48)],
+                [0.32, mix(spec.bloomColor, "#00000000", 0.78)],
+                [0.68, mix(spec.bloomColor, "#00000000", 0.95)],
                 [1, "#00000000"],
               ],
             })}
@@ -953,17 +970,17 @@ export default scene(
               geometry={launchPath}
               trim={launchTrim}
               opacity={0.38}
-              stroke={{ color: "#FFB85C", width: 5.5, cap: "round" }}
+              stroke={{ paint: "#FFB85C", width: 5.5, cap: "round" }}
             />
             <Shape
               geometry={launchPath}
               trim={launchTrim}
-              stroke={{ color: "#FFE3A3", width: 1.8, cap: "round" }}
+              stroke={{ paint: "#FFE3A3", width: 1.8, cap: "round" }}
             />
             <Shape
               geometry={launchPath}
               trim={launchHeadTrim}
-              stroke={{ color: "#FFFFFF", width: 2.8, cap: "round" }}
+              stroke={{ paint: "#FFFFFF", width: 2.8, cap: "round" }}
             />
           </Group>
         ))}
@@ -981,8 +998,8 @@ export default scene(
                   radius: 62,
                   stops: [
                     [0, "#FFFFFF"],
-                    [0.24, mix(spec.bloomColor, "#00000000", 0.8)],
-                    [0.62, mix(spec.bloomColor, "#00000000", 0.14)],
+                    [0.24, mix(spec.bloomColor, "#00000000", 0.2)],
+                    [0.62, mix(spec.bloomColor, "#00000000", 0.86)],
                     [1, "#00000000"],
                   ],
                 })}
@@ -997,13 +1014,13 @@ export default scene(
           <Shape
             key={`susp-${i}`}
             geometry={line([bx, by], [bx, BRIDGE_DECK_Y])}
-            stroke={{ color: "#141F42", width: 0.9 }}
+            stroke={{ paint: "#141F42", width: 0.9 }}
           />
         ))}
-        <Shape geometry={bridgeCable} stroke={{ color: "#1B2852", width: 1.8 }} />
+        <Shape geometry={bridgeCable} stroke={{ paint: "#1B2852", width: 1.8 }} />
         <Shape
           geometry={line([-10, BRIDGE_DECK_Y], [238, BRIDGE_DECK_Y])}
-          stroke={{ color: "#0B1126", width: 3.4 }}
+          stroke={{ paint: "#0B1126", width: 3.4 }}
         />
         {[TOWER_1_X, TOWER_2_X].map((tx, i) => (
           <Group key={`tower-${i}`}>
@@ -1055,13 +1072,13 @@ export default scene(
               {b.kind === "spire" && (
                 <Shape
                   geometry={line([b.x + b.w / 2, b.top], [b.x + b.w / 2, b.top - 36])}
-                  stroke={{ color: "#0B1126", width: 2.2, cap: "round" }}
+                  stroke={{ paint: "#0B1126", width: 2.2, cap: "round" }}
                 />
               )}
               {b.crownLight && (
                 <Shape
                   geometry={line([b.x + 8, b.top + 12], [b.x + b.w - 8, b.top + 12])}
-                  stroke={{ color: "#FFD98A", width: 1.4, cap: "round" }}
+                  stroke={{ paint: "#FFD98A", width: 1.4, cap: "round" }}
                   opacity={0.55}
                 />
               )}
@@ -1070,7 +1087,7 @@ export default scene(
                   {b.kind !== "spire" && (
                     <Shape
                       geometry={line([b.x + b.w / 2, b.top], [b.x + b.w / 2, b.top - 20])}
-                      stroke={{ color: "#0B1126", width: 1.6 }}
+                      stroke={{ paint: "#0B1126", width: 1.6 }}
                     />
                   )}
                   <Shape
@@ -1145,7 +1162,7 @@ export default scene(
                   [MOON_AT[0] + shift - rw / 2, ry],
                   [MOON_AT[0] + shift + rw / 2, ry],
                 )}
-                stroke={{ color: "#DCE8FF", width: q(1.5 - i * 0.13), cap: "round" }}
+                stroke={{ paint: "#DCE8FF", width: q(1.5 - i * 0.13), cap: "round" }}
                 opacity={i % 2 === 0 ? rippleA : rippleB}
               />
             );
@@ -1162,7 +1179,7 @@ export default scene(
                       [bx - 5, 8 + ((i / 2) % 4) * 5],
                       [bx + 5, 8 + ((i / 2) % 4) * 5],
                     )}
-                    stroke={{ color: "#FFD985", width: 1.2, cap: "round" }}
+                    stroke={{ paint: "#FFD985", width: 1.2, cap: "round" }}
                     opacity={(i / 2) % 2 === 0 ? rippleA : rippleB}
                   />,
                 ]
@@ -1175,12 +1192,12 @@ export default scene(
             <Group key={`lamp-ref-${i}`}>
               <Shape
                 geometry={line([lx - 4.5, 5 + (i % 3) * 3], [lx + 4.5, 5 + (i % 3) * 3])}
-                stroke={{ color: "#FFD580", width: 1.4, cap: "round" }}
+                stroke={{ paint: "#FFD580", width: 1.4, cap: "round" }}
               />
               {i % 2 === 0 && (
                 <Shape
                   geometry={line([lx - 7, 15 + (i % 4) * 5], [lx + 7, 15 + (i % 4) * 5])}
-                  stroke={{ color: "#FFC566", width: 1.1, cap: "round" }}
+                  stroke={{ paint: "#FFC566", width: 1.1, cap: "round" }}
                   opacity={i % 4 === 0 ? rippleA : rippleB}
                 />
               )}
@@ -1193,14 +1210,14 @@ export default scene(
             <Shape
               key={`wave-${i}`}
               geometry={line([0, wy], [WIDTH, wy])}
-              stroke={{ color: "#5270B5", width: 0.7 }}
+              stroke={{ paint: "#5270B5", width: 0.7 }}
             />
           ))}
         </Group>
 
         <Shape
           geometry={line([0, 0.8], [WIDTH, 0.8])}
-          stroke={{ color: "#4C67A8", width: 1.2 }}
+          stroke={{ paint: "#4C67A8", width: 1.2 }}
           opacity={0.42}
         />
       </Group>
@@ -1214,8 +1231,8 @@ export default scene(
               anchor="center"
               fill={radial.across({
                 stops: [
-                  [0, mix(spec.reflectionColor, "#00000000", 0.4)],
-                  [0.3, mix(spec.reflectionColor, "#00000000", 0.16)],
+                  [0, mix(spec.reflectionColor, "#00000000", 0.6)],
+                  [0.3, mix(spec.reflectionColor, "#00000000", 0.84)],
                   [0.62, "#00000000"],
                   [1, "#00000000"],
                 ],
@@ -1226,7 +1243,7 @@ export default scene(
                 key={`rip-${j}`}
                 geometry={line([seg.x1, seg.y], [seg.x2, seg.y])}
                 stroke={{
-                  color: seg.hot ? "#FFF4DB" : spec.reflectionColor,
+                  paint: seg.hot ? "#FFF4DB" : spec.reflectionColor,
                   width: seg.width,
                   cap: "round",
                 }}

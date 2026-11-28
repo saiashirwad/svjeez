@@ -17,7 +17,9 @@ export const decompose = ([a, b, c, d, e, f]: Matrix): Placement => {
   const sx = Math.hypot(a, b);
   const det = a * d - b * c;
 
-  if (sx === 0) return { translate: [e, f], rotate: 0, scale: [0, Math.hypot(c, d)], skew: 0 };
+  if (sx === 0) {
+    return { translate: [e, f], rotate: 0, scale: [0, Math.hypot(c, d)], skew: 0 };
+  }
 
   return {
     translate: [e, f],
@@ -49,7 +51,7 @@ const turn = (angle: number): Matrix => [
   0,
 ];
 
-const listOf = (args: string): number[] =>
+const listOf = (args: string): Array<number> =>
   args
     .split(/[\s,]+/)
     .filter(Boolean)
@@ -93,7 +95,9 @@ const matrixOf = (name: string, args: string): Matrix | undefined => {
 
 /** An SVG `transform` attribute as one matrix, or undefined when it holds something else. */
 export const parseTransform = (text: string | undefined): Matrix | undefined => {
-  if (text === undefined) return IDENTITY;
+  if (text === undefined) {
+    return IDENTITY;
+  }
 
   let out = IDENTITY;
   let rest = text;
@@ -101,7 +105,9 @@ export const parseTransform = (text: string | undefined): Matrix | undefined => 
   for (const [whole, name = "", args = ""] of text.matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
     const next = matrixOf(name, args);
 
-    if (!next) return undefined;
+    if (!next) {
+      return undefined;
+    }
 
     out = multiply(out, next);
     rest = rest.replace(whole, "");

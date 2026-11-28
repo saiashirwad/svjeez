@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 export type P = readonly [number, number];
 
 const RAD = Math.PI / 180;
@@ -53,25 +54,29 @@ const crosses = (a: P, b: P, c: P, d: P) => {
   return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
 };
 
-const inside = ([x, y]: P, poly: readonly P[]) => {
+const inside = ([x, y]: P, poly: ReadonlyArray<P>) => {
   let hit = false;
 
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i]!;
-    const [xj, yj] = poly[j]!;
+    const [xi, yi] = required(poly[i]);
+    const [xj, yj] = required(poly[j]);
 
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+      hit = !hit;
+    }
   }
 
   return hit;
 };
 
-const overlap = (a: readonly P[], b: readonly P[]) =>
+const overlap = (a: ReadonlyArray<P>, b: ReadonlyArray<P>) =>
   a.some((p, i) =>
-    b.some((q, j) => crosses(p, a[(i + 1) % a.length]!, q, b[(j + 1) % b.length]!)),
+    b.some((q, j) =>
+      crosses(p, required(a[(i + 1) % a.length]), q, required(b[(j + 1) % b.length])),
+    ),
   ) ||
-  inside(a[0]!, b) ||
-  inside(b[0]!, a);
+  inside(required(a[0]), b) ||
+  inside(required(b[0]), a);
 
 const blocked = (w: number, psi: number) => {
   const stones = [entry, exit].map((s) => s.map((p) => turn(p, psi, FORK)));
@@ -79,10 +84,14 @@ const blocked = (w: number, psi: number) => {
   for (let k = 0; k < TEETH; k++) {
     const at = ((((w + k * PITCH + 180) % 360) + 360) % 360) - 180;
 
-    if (Math.abs(at) > 50) continue;
+    if (Math.abs(at) > 50) {
+      continue;
+    }
     const poly = tooth.map((p) => turn(p, w + k * PITCH));
 
-    if (stones.some((s) => overlap(poly, s))) return true;
+    if (stones.some((s) => overlap(poly, s))) {
+      return true;
+    }
   }
 
   return false;
@@ -96,7 +105,9 @@ const lift = (theta: number) =>
 const ENGAGED = (() => {
   let t = 0;
 
-  while (lift(t) < BANK) t += 0.01;
+  while (lift(t) < BANK) {
+    t += 0.01;
+  }
 
   return t;
 })();
@@ -111,12 +122,14 @@ const STEP = 0.01;
 
 const table = (() => {
   let w = -40;
-  const out: number[] = [];
+  const out: Array<number> = [];
 
   const settle = (psi: number, most: number) => {
     let back = 0;
 
-    while (blocked(w, psi) && back++ < 2000) w -= STEP;
+    while (blocked(w, psi) && back++ < 2000) {
+      w -= STEP;
+    }
     let moved = 0;
 
     while (moved + STEP <= most && !blocked(w + STEP, psi)) {
@@ -129,7 +142,9 @@ const table = (() => {
     const beat = 0.5 + (i / N) * 2;
     settle(forkAt(balanceAt(beat)), i === -N ? 60 : (FREE * 2) / N);
 
-    if (i >= 0) out.push(w);
+    if (i >= 0) {
+      out.push(w);
+    }
   }
 
   return out;
@@ -139,11 +154,16 @@ export const wheelAt = (beat: number) => {
   const turns = Math.floor((beat - 0.5) / 2);
   const at = ((beat - 0.5 - turns * 2) / 2) * N;
   const i = Math.min(N - 1, Math.floor(at));
-  const span = table[N]! - table[0]!;
+  const span = required(table[N]) - required(table[0]);
 
-  return table[i]! + (table[i + 1]! - table[i]!) * (at - i) + turns * span - table[0]!;
+  return (
+    required(table[i]) +
+    (required(table[i + 1]) - required(table[i])) * (at - i) +
+    turns * span -
+    required(table[0])
+  );
 };
 
-export const WHEEL0 = table[0]!;
+export const WHEEL0 = required(table[0]);
 
-export const GAIN = table[N]! - table[0]!;
+export const GAIN = required(table[N]) - required(table[0]);

@@ -1,17 +1,10 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, circle, rect, type Span } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
-import {
-  extent,
-  look,
-  mix,
-  partsOf,
-  pop,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Reveal,
-} from "./kit.tsx";
+import { Group, Shape, Text, circle, rect } from "svjeez";
+import type { Span, Child, Color } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
+import { extent, look, mix, partsOf, pop, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Reveal } from "./kit.tsx";
 
 export interface QuadrantPoint {
   readonly label: string;
@@ -39,7 +32,7 @@ export interface QuadrantChartSpec {
     readonly bottomLeft?: string;
     readonly bottomRight?: string;
   };
-  readonly points: readonly QuadrantPoint[];
+  readonly points: ReadonlyArray<QuadrantPoint>;
 }
 
 export interface QuadrantChartOptions extends DiagramOptions {
@@ -64,17 +57,19 @@ export function quadrantChart(
   spec: QuadrantChartSpec,
   options: QuadrantChartOptions,
 ): QuadrantChart {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const ids = spec.points.map((_, i) => `point-${i + 1}`);
 
   spec.points.forEach((p, i) => {
-    if (!(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1))
+    if (!(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) {
       throw new SceneError(
         `${WHAT} point ${i + 1} ("${p.label}") needs x and y from 0 to 1, got [${p.x}, ${p.y}].`,
       );
+    }
 
-    if (p.radius !== undefined && !(p.radius > 0))
+    if (p.radius !== undefined && !(p.radius > 0)) {
       throw new SceneError(`${WHAT} point ${i + 1} ("${p.label}") needs a radius above 0.`);
+    }
   });
   const beats = schedule(options.reveal, ids, WHAT);
 
@@ -98,7 +93,7 @@ export function quadrantChart(
   ];
 
   const fills = [0.1, 0.07, 0.04, 0.07].map((share) =>
-    mix(l.colors.line, l.colors.background, share),
+    mix(l.colors.line, l.colors.background, 1 - share),
   );
 
   const labelH = Math.round(l.small * 1.3);
@@ -109,11 +104,11 @@ export function quadrantChart(
     return [x - half, y - labelH / 2, x + half, y + labelH / 2];
   };
 
-  const taken: Box[] = tiles.flatMap((t) =>
+  const taken: Array<Box> = tiles.flatMap((t) =>
     t.text === undefined ? [] : [labelAt(t.x + tile / 2, t.y + 8 + labelH / 2, t.text)],
   );
 
-  const gaps: Box[] = [
+  const gaps: Array<Box> = [
     [left + tile, top, left + tile + GAP, bottom],
     [left, top + tile, left + PLOT, top + tile + GAP],
   ];
@@ -124,10 +119,13 @@ export function quadrantChart(
     r: p.radius ?? RADIUS,
     color: p.color ?? l.colors.accent,
     text: p.label,
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     id: ids[i]!,
   }));
 
-  for (const d of dots) taken.push([d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r]);
+  for (const d of dots) {
+    taken.push([d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r]);
+  }
   const inside: Box = [left, top, left + PLOT, bottom];
 
   const places = dots.map((d) => {
@@ -135,7 +133,7 @@ export function quadrantChart(
     const clamp = (x: number): number => Math.min(Math.max(x, left + half), left + PLOT - half);
     const away = d.r + AWAY + labelH / 2;
 
-    const spots: readonly (readonly [number, number])[] = [
+    const spots: ReadonlyArray<readonly [number, number]> = [
       [clamp(d.x), d.y + away],
       [clamp(d.x), d.y - away],
       [d.x + d.r + AWAY + half, d.y],
@@ -148,7 +146,7 @@ export function quadrantChart(
       return b[0] >= inside[0] && b[2] <= inside[2] && b[1] >= inside[1] && b[3] <= inside[3];
     });
 
-    const free = (c: readonly [number, number], blockers: readonly Box[]): boolean =>
+    const free = (c: readonly [number, number], blockers: ReadonlyArray<Box>): boolean =>
       blockers.every((b) => !hits(b, labelAt(c[0], c[1], d.text)));
 
     const [x, y] = fits.find((c) => free(c, [...taken, ...gaps])) ??
@@ -243,6 +241,7 @@ export function quadrantChart(
 
   const pointNode = (d: (typeof dots)[number], i: number) => {
     const when: Span | undefined = beats.get(d.id);
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const [tx, ty] = places[i]!;
 
     return (
@@ -253,7 +252,7 @@ export function quadrantChart(
           anchor="center"
           at={[d.x, d.y]}
           fill={d.color}
-          stroke={{ color: l.colors.background, width: 1.5 }}
+          stroke={{ paint: l.colors.background, width: 1.5 }}
         />
         <Text
           key="label"

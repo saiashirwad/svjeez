@@ -1,43 +1,35 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  adjust,
-  blur,
-  ellipse,
-  moved,
-  path,
-  polygon,
-  shadow,
-  type Geometry,
-  type SceneElement,
-} from "svjeez";
-import type { Effect } from "svjeez/tools";
+import { Group, adjust, blur, ellipse, moved, path, polygon, shadow } from "svjeez";
+import type { Geometry, SceneElement, Effect } from "svjeez";
+
 import type { Background, ClipShape, FilterFn } from "../schema.ts";
 import { painted } from "./context.ts";
-import { outline, type Radii } from "./geometry.ts";
+import { outline } from "./geometry.ts";
 import { layer } from "./background.tsx";
 import type { Where } from "./paint.tsx";
 
 /** What a `filter` list becomes: core effects in the order written, and the opacity it multiplies the result by. */
 interface Filtered {
-  readonly effects: Effect[];
+  readonly effects: Array<Effect>;
   readonly opacity: number;
 }
 
-export const filters = (list: readonly FilterFn[], { path: where, ctx }: Where): Filtered => {
-  const effects: Effect[] = [];
+export const filters = (list: ReadonlyArray<FilterFn>, { path: where, ctx }: Where): Filtered => {
+  const effects: Array<Effect> = [];
   let opacity = 1;
 
   list.forEach((one, i) => {
     switch (one.fn) {
       case "blur":
-        if (one.radius > 0) effects.push(blur(one.radius));
+        if (one.radius > 0) {
+          effects.push(blur(one.radius));
+        }
 
         return;
       case "drop-shadow": {
         const paint = painted(one.color);
 
-        if (paint)
+        if (paint) {
           effects.push(
             shadow({
               color: paint.hex,
@@ -46,6 +38,7 @@ export const filters = (list: readonly FilterFn[], { path: where, ctx }: Where):
               opacity: paint.alpha,
             }),
           );
+        }
 
         return;
       }
@@ -73,8 +66,9 @@ export const filters = (list: readonly FilterFn[], { path: where, ctx }: Where):
       case "opacity":
         opacity *= Math.min(1, one.amount);
 
-        if (list.slice(i + 1).some(({ fn }) => fn === "blur" || fn === "drop-shadow"))
+        if (list.slice(i + 1).some(({ fn }) => fn === "blur" || fn === "drop-shadow")) {
           ctx.note(where, "filter: opacity() before blur() or drop-shadow() is drawn after them");
+        }
     }
   });
 
@@ -90,19 +84,23 @@ export const clipOf = (shape: ClipShape, at: readonly [number, number]): Geometr
       return outline(
         { ...shape.rect, x: shape.rect.x + x, y: shape.rect.y + y },
         // SAFETY: capture writes four corners.
-        shape.radii as Radii | undefined,
+        shape.radii,
       );
     case "ellipse":
       return moved(ellipse(...shape.radius), [shape.center[0] + x, shape.center[1] + y]);
     case "polygon": {
       const points = shape.points.map(([px, py]): [number, number] => [px + x, py + y]);
 
-      if (shape.rule === "nonzero") return polygon(...points);
+      if (shape.rule === "nonzero") {
+        return polygon(...points);
+      }
 
       const [first, ...rest] = points;
       let drawing = path().moveTo(first ?? [0, 0]);
 
-      for (const point of rest) drawing = drawing.lineTo(point);
+      for (const point of rest) {
+        drawing = drawing.lineTo(point);
+      }
 
       return { kind: "path", contours: drawing.close().contours, rule: "evenodd" };
     }
@@ -116,7 +114,7 @@ export const clipOf = (shape: ClipShape, at: readonly [number, number]): Geometr
 };
 
 /** `mask-image` layers as one alpha mask, drawn like background layers: where none of them has paint, the element is hidden. */
-export const maskOf = (layers: readonly Background[], where: Where): SceneElement => (
+export const maskOf = (layers: ReadonlyArray<Background>, where: Where): SceneElement => (
   <Group key="mask">
     {[...layers].reverse().flatMap((one, i, all) => {
       const drawn = layer(

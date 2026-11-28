@@ -1,23 +1,33 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  path,
-  polygon,
-  type Anim,
-  type Geometry,
-  type Paint,
-  type SceneElement,
-  type Vec,
+import { Group, Shape, Text, path, polygon } from "svjeez";
+import type {
+  Anim,
+  Geometry,
+  Paint,
+  SceneElement,
+  Vec,
+  Common,
+  FontValue,
+  PathBuilder,
+  StrokeProps,
 } from "svjeez";
-import {
-  SceneError,
-  type Common,
-  type FontValue,
-  type PathBuilder,
-  type StrokeProps,
-} from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
+
+const sampledHelper = (
+  f: (x: number) => number,
+  from: number,
+  to: number,
+  samples: number,
+): Array<Vec> => {
+  checkSamples(samples);
+
+  return Array.from({ length: samples + 1 }, (_, i) => {
+    const at = from + ((to - from) * i) / samples;
+
+    return [at, f(at)];
+  });
+};
 
 export type Range = readonly [min: number, max: number];
 
@@ -31,17 +41,19 @@ export interface PlaneOptions {
   readonly size: Vec;
 }
 
-export interface PlotOptions {
-  readonly from?: number;
-  readonly to?: number;
+export interface SampleOptions {
   readonly samples?: number;
 }
 
-export interface AreaOptions {
+export interface PlotOptions extends SampleOptions {
+  readonly from?: number;
+  readonly to?: number;
+}
+
+export interface AreaOptions extends SampleOptions {
   readonly from: number;
   readonly to: number;
   readonly base?: number | ((x: number) => number);
-  readonly samples?: number;
 }
 
 export interface RiemannOptions {
@@ -59,7 +71,7 @@ export interface Bar {
 }
 
 export interface Riemann {
-  readonly bars: readonly Bar[];
+  readonly bars: ReadonlyArray<Bar>;
   readonly sum: number;
 }
 
@@ -80,21 +92,27 @@ export interface Plane {
   readonly size: Vec;
   point(at: Vec): Vec;
   plot(f: (x: number) => number, options?: PlotOptions): Geometry;
-  parametric(f: (t: number) => Vec, over: Range, options?: { readonly samples?: number }): Geometry;
+  parametric(f: (t: number) => Vec, range: Range, options?: SampleOptions): Geometry;
   area(f: (x: number) => number, options: AreaOptions): Geometry;
   riemann(f: (x: number) => number, options: RiemannOptions): Riemann;
   slope(f: (x: number) => number, x: number): number;
   tangent(f: (x: number) => number, x: number, options?: LineOptions): Geometry;
   secant(f: (x: number) => number, x: number, h: number, options?: LineOptions): Geometry;
   vector(to: Vec, options?: VectorOptions): Geometry;
-  polygon(points: readonly Vec[]): Geometry;
-  segment(from: Vec, to: Vec, options?: { readonly samples?: number }): Geometry;
+  polygon(points: ReadonlyArray<Vec>): Geometry;
+  segment(from: Vec, to: Vec, options?: SampleOptions): Geometry;
   grid(step?: number | Vec): Geometry;
   axes(): Geometry;
   transform(map: PlaneMap, amount?: number): Plane;
 }
 
-const finite = (...values: readonly number[]): boolean => values.every(Number.isFinite);
+const finite = (...values: ReadonlyArray<number>): boolean => values.every(Number.isFinite);
+
+const checkSamples = (samples: number): void => {
+  if (!(Number.isInteger(samples) && samples > 0)) {
+    throw new SceneError(`A plane needs a positive whole number of samples, got ${samples}.`);
+  }
+};
 
 const isMatrix = (map: PlaneMap): map is Matrix2 => Array.isArray(map);
 
@@ -107,15 +125,17 @@ const DENSE = 12;
 const ORIGIN: Vec = [0, 0];
 
 const range = (given: Range, what: string): Range => {
-  if (!(Array.isArray(given) && given.length === 2 && finite(...given) && given[0] < given[1]))
+  if (!(Array.isArray(given) && given.length === 2 && finite(...given) && given[0] < given[1])) {
     throw new SceneError(
       `plane() needs ${what} as [min, max] with min below max, got ${JSON.stringify(given)}.`,
     );
+  }
 
   return given;
 };
 
-const handles = (points: readonly Vec[], i: number): readonly [Vec, Vec] => {
+const handles = (points: ReadonlyArray<Vec>, i: number): readonly [Vec, Vec] => {
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated ranges produce nonempty runs; segment construction bounds the neighboring sample indices.
   const [a, b] = [points[i]!, points[i + 1]!];
   const before = points[i - 1] ?? [2 * a[0] - b[0], 2 * a[1] - b[1]];
   const after = points[i + 2] ?? [2 * b[0] - a[0], 2 * b[1] - a[1]];
@@ -126,21 +146,24 @@ const handles = (points: readonly Vec[], i: number): readonly [Vec, Vec] => {
   ];
 };
 
-const traced = (built: PathBuilder, points: readonly Vec[], smooth: boolean): PathBuilder =>
+const traced = (built: PathBuilder, points: ReadonlyArray<Vec>, smooth: boolean): PathBuilder =>
   points.slice(1).reduce((open, point, i) => {
-    if (!smooth) return open.lineTo(point);
+    if (!smooth) {
+      return open.lineTo(point);
+    }
     const [c1, c2] = handles(points, i);
 
     return open.curveTo(c1, c2, point);
   }, built);
 
 const pathOf = (
-  lines: readonly (readonly Vec[])[],
+  lines: ReadonlyArray<ReadonlyArray<Vec>>,
   { closed = false, smooth = false }: { readonly closed?: boolean; readonly smooth?: boolean } = {},
 ): Geometry =>
   lines
     .filter((line) => line.length > 1)
     .reduce((built, line) => {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated ranges produce nonempty runs; segment construction bounds the neighboring sample indices.
       const drawn = traced(built.moveTo(line[0]!), line, smooth);
 
       return closed ? drawn.close() : drawn;
@@ -148,11 +171,12 @@ const pathOf = (
 
 const round = (n: number): number => Math.round(n * 100) / 100 + 0;
 
-const stepsOf = ([min, max]: Range, step: number): number[] => {
-  const out: number[] = [];
+const stepsOf = ([min, max]: Range, step: number): Array<number> => {
+  const out: Array<number> = [];
 
-  for (let k = Math.ceil(min / step - 1e-9); k * step <= max + 1e-9; k++)
+  for (let k = Math.ceil(min / step - 1e-9); k * step <= max + 1e-9; k++) {
     out.push(round(k * step * 1e4) / 1e4);
+  }
 
   return out;
 };
@@ -167,10 +191,11 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
   const y = range(options.y, "y");
   const [width, height] = options.size;
 
-  if (!(width! > 0 && height! > 0))
+  if (!(width > 0 && height > 0 && finite(width, height))) {
     throw new SceneError(
       `plane() needs a size of two lengths above 0, got ${JSON.stringify(options.size)}.`,
     );
+  }
   const [sx, sy] = [width / (x[1] - x[0]), height / (y[1] - y[0])];
 
   const pixel = ([px, py]: Vec): Vec => [(px - x[0]) * sx, (y[1] - py) * sy];
@@ -178,43 +203,47 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
   const point = (at: Vec): Vec => {
     const moved = map(at);
 
-    if (!finite(...moved))
+    if (!finite(...moved)) {
       throw new SceneError(
         `A plane's transform sent [${at.join(", ")}] to [${moved.join(", ")}], which is not a point.`,
       );
+    }
 
     return pixel(moved);
   };
 
-  const along = (from: Vec, to: Vec, samples = curved ? DENSE : 1): Vec[] =>
-    Array.from({ length: samples + 1 }, (_, i) => point(lerp(from, to, i / samples)));
+  const along = (from: Vec, to: Vec, samples = curved ? DENSE : 1): Array<Vec> => {
+    checkSamples(samples);
 
-  const sampled = (f: (x: number) => number, from: number, to: number, samples: number): Vec[] =>
-    Array.from({ length: samples + 1 }, (_, i) => {
-      const at = from + ((to - from) * i) / samples;
-
-      return [at, f(at)];
-    });
+    return Array.from({ length: samples + 1 }, (_, i) => point(lerp(from, to, i / samples)));
+  };
 
   const checkSpan = (from: number, to: number, what: string) => {
-    if (!(finite(from, to) && from < to))
+    if (!(finite(from, to) && from < to)) {
       throw new SceneError(`${what} needs from below to, got from ${from} and to ${to}.`);
+    }
   };
 
   const plot: Plane["plot"] = (f, { from = x[0], to = x[1], samples = 48 } = {}) => {
     checkSpan(from, to, "plot()");
-    const runs: Vec[][] = [[]];
+    const runs: Array<Array<Vec>> = [[]];
     const [low, high] = [y[0] - (y[1] - y[0]) * 0.02, y[1] + (y[1] - y[0]) * 0.02];
 
-    for (const [px, py] of sampled(f, from, to, samples)) {
-      if (Number.isFinite(py) && py >= low && py <= high) runs.at(-1)!.push(point([px, py]));
-      else if (runs.at(-1)!.length > 0) runs.push([]);
+    for (const [px, py] of sampledHelper(f, from, to, samples)) {
+      if (Number.isFinite(py) && py >= low && py <= high) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated ranges produce nonempty runs; segment construction bounds the neighboring sample indices.
+        runs.at(-1)!.push(point([px, py]));
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated ranges produce nonempty runs; segment construction bounds the neighboring sample indices.
+      } else if (runs.at(-1)!.length > 0) {
+        runs.push([]);
+      }
     }
 
-    if (runs.every((run) => run.length < 2))
+    if (runs.every((run) => run.length < 2)) {
       throw new SceneError(
         `plot() draws nothing: the function stays outside y ${JSON.stringify(y)} from ${from} to ${to}.`,
       );
+    }
 
     return pathOf(runs, { smooth: true });
   };
@@ -229,8 +258,9 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
     const [a, b] = [point(at), point([at[0] + direction[0], at[1] + direction[1]])];
     const reach = Math.hypot(b[0] - a[0], b[1] - a[1]);
 
-    if (!(reach > 0))
+    if (!(reach > 0)) {
       throw new SceneError("A plane line needs two different points to pass through.");
+    }
 
     const [ux, uy] = [
       ((b[0] - a[0]) / reach) * (length / 2),
@@ -253,6 +283,7 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
     plot,
     parametric: (f, [t0, t1], { samples = 64 } = {}) => {
       checkSpan(t0, t1, "parametric()");
+      checkSamples(samples);
 
       return pathOf(
         [Array.from({ length: samples + 1 }, (_, i) => point(f(t0 + ((t1 - t0) * i) / samples)))],
@@ -262,12 +293,18 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
     area: (f, { from, to, base = 0, samples = 48 }) => {
       checkSpan(from, to, "area()");
       const under = isNumber(base) ? () => base : base;
-      const top = sampled(f, from, to, samples);
-      const bottom = sampled(under, from, to, curved || !isNumber(base) ? samples : 1).reverse();
+      const top = sampledHelper(f, from, to, samples);
+      const bottom = sampledHelper(
+        under,
+        from,
+        to,
+        curved || !isNumber(base) ? samples : 1,
+      ).reverse();
 
       const [upper, lower] = [top.map(point), bottom.map(point)];
 
       return traced(
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated ranges produce nonempty runs; segment construction bounds the neighboring sample indices.
         traced(path().moveTo(upper[0]!), upper, true).lineTo(lower[0]!),
         lower,
         lower.length > 2,
@@ -276,21 +313,24 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
     riemann: (f, { from, to, n, at = 0 }) => {
       checkSpan(from, to, "riemann()");
 
-      if (!(Number.isInteger(n) && n > 0))
+      if (!(Number.isInteger(n) && n > 0)) {
         throw new SceneError(`riemann() needs a whole number of bars above 0, got n = ${n}.`);
+      }
       const width = (to - from) / n;
 
-      if (!(Number.isFinite(at) && at >= 0 && at <= 1))
+      if (!(Number.isFinite(at) && at >= 0 && at <= 1)) {
         throw new SceneError(`riemann() needs at between 0 and 1, got at = ${at}.`);
+      }
 
       const bars = Array.from({ length: n }, (_, i): Bar => {
         const left = from + i * width;
         const value = f(left + width * at);
 
-        if (!Number.isFinite(value))
+        if (!Number.isFinite(value)) {
           throw new SceneError(
             `riemann() can't draw a bar where the function is ${value}, at x = ${left + width * at}.`,
           );
+        }
 
         return {
           key: String(round(left * 1e4) / 1e4),
@@ -302,7 +342,7 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
                 [left + width, 0],
                 [left + width, value],
                 [left, value],
-              ] satisfies Vec[]
+              ] satisfies Array<Vec>
             ).map(point),
           ),
         };
@@ -313,7 +353,9 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
     slope,
     tangent: (f, at, { length = 160 } = {}) => lineThrough([at, f(at)], [1, slope(f, at)], length),
     secant: (f, at, h, { length = 160 } = {}) => {
-      if (Math.abs(h) < 1e-9) return lineThrough([at, f(at)], [1, slope(f, at)], length);
+      if (Math.abs(h) < 1e-9) {
+        return lineThrough([at, f(at)], [1, slope(f, at)], length);
+      }
 
       return lineThrough([at, f(at)], [h, f(at + h) - f(at)], length);
     },
@@ -324,10 +366,11 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
       const b = point(to);
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
 
-      if (!(length > 0))
+      if (!(length > 0)) {
         throw new SceneError(
           `vector() needs a tip away from its tail, got [${to.join(", ")}] from [${from.join(", ")}].`,
         );
+      }
       const [ux, uy] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
       const [nx, ny] = [-uy, ux];
       const neck = Math.max(0, length - tip);
@@ -348,14 +391,19 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
       );
     },
     polygon: (points) => {
-      if (points.length < 3)
+      if (points.length < 3) {
         throw new SceneError(`A plane polygon needs three points or more, got ${points.length}.`);
+      }
 
-      if (!curved) return polygon(...points.map(point));
+      if (!curved) {
+        return polygon(...points.map(point));
+      }
 
       return points
         .reduce(
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated ranges produce nonempty runs; segment construction bounds the neighboring sample indices.
           (built, p, i) => traced(built, along(p, points[(i + 1) % points.length]!), true),
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated ranges produce nonempty runs; segment construction bounds the neighboring sample indices.
           path().moveTo(point(points[0]!)),
         )
         .close();
@@ -364,13 +412,14 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
     grid: (step = 1) => {
       const [gx, gy] = pairOf(step);
 
-      if (!(gx! > 0 && gy! > 0))
+      if (!(gx > 0 && gy > 0 && finite(gx, gy))) {
         throw new SceneError(`grid() needs a step above 0, got ${JSON.stringify(step)}.`);
+      }
 
       return pathOf(
         [
-          ...stepsOf(x, gx!).map((k) => along([k, y[0]], [k, y[1]])),
-          ...stepsOf(y, gy!).map((k) => along([x[0], k], [x[1], k])),
+          ...stepsOf(x, gx).map((k) => along([k, y[0]], [k, y[1]])),
+          ...stepsOf(y, gy).map((k) => along([x[0], k], [x[1], k])),
         ],
         { smooth: curved },
       );
@@ -383,8 +432,9 @@ const build = (options: PlaneOptions, map: (p: Vec) => Vec, curved: boolean): Pl
       });
     },
     transform: (given, amount = 1) => {
-      if (!Number.isFinite(amount))
+      if (!Number.isFinite(amount)) {
         throw new SceneError(`transform() needs a finite amount, got ${amount}.`);
+      }
 
       const f = isMatrix(given)
         ? ([px, py]: Vec): Vec => [
@@ -427,15 +477,16 @@ export function Axes({
 }: AxesProps): SceneElement {
   const [tx, ty] = pairOf(ticks);
 
-  if (!(tx! > 0 && ty! > 0))
+  if (!(tx > 0 && ty > 0)) {
     throw new SceneError(`<Axes> needs ticks above 0, got ${JSON.stringify(ticks)}.`);
+  }
   const [cx, cy] = [Math.min(Math.max(0, p.x[0]), p.x[1]), Math.min(Math.max(0, p.y[0]), p.y[1])];
   const tick = 5;
-  const xs = stepsOf(p.x, tx!);
-  const ys = stepsOf(p.y, ty!);
+  const xs = stepsOf(p.x, tx);
+  const ys = stepsOf(p.y, ty);
 
   const marks = pathOf([
-    ...xs.map((k): Vec[] => {
+    ...xs.map((k): Array<Vec> => {
       const [px, py] = p.point([k, cy]);
 
       return [
@@ -443,7 +494,7 @@ export function Axes({
         [px, py + tick / 2],
       ];
     }),
-    ...ys.map((k): Vec[] => {
+    ...ys.map((k): Array<Vec> => {
       const [px, py] = p.point([cx, k]);
 
       return [
@@ -469,7 +520,7 @@ export function Axes({
 
   return (
     <Group {...common} {...(at !== undefined && { offset: at })}>
-      {grid && <Shape key="grid" geometry={p.grid([tx!, ty!])} stroke={grid} />}
+      {grid && <Shape key="grid" geometry={p.grid([tx, ty])} stroke={grid} />}
       <Shape key="axes" geometry={p.axes()} stroke={stroke} />
       <Shape key="ticks" geometry={marks} stroke={stroke} />
       {labels && (

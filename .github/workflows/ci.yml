@@ -1,5 +1,6 @@
 name: ci
 
+# The essentials on every PR. Lint, format and typecheck also run in the pre-commit hook (hk.pkl); this is the backstop.
 on:
   pull_request:
   workflow_call:
@@ -9,124 +10,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      pull-requests: read
-    outputs:
-      code: ${{ github.event_name != 'pull_request' || steps.filter.outputs.code == 'true' }}
-    steps:
-      - id: filter
-        if: github.event_name == 'pull_request'
-        uses: dorny/paths-filter@v3
-        with:
-          predicate-quantifier: every
-          filters: |
-            code:
-              - "**"
-              - "!.vscode/**"
-              - "!site/**"
-
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun run format:check
-      - run: bun run typecheck
-
-  test:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run playwright-core install --with-deps chromium-headless-shell
         working-directory: packages/svjeez
+      - run: bun run check
       - run: bun run test
-      - run: npm pack --dry-run
-        working-directory: packages/svjeez
-
-  dist:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run build
-        working-directory: examples
-      - name: dist/ matches the examples
-        working-directory: examples
-        run: |
-          git add --intent-to-add dist
-          git diff --exit-code --stat dist || { git diff --word-diff=plain --unified=0 dist | head -60; echo "::error::dist/ is stale. Run 'bun run build' and commit the result."; exit 1; }
-
-  browsers:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    container: mcr.microsoft.com/playwright:v1.64.1-noble
-    env:
-      HOME: /root
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm install --global bun
-      - run: bun install --frozen-lockfile
-      - run: bun run test:browsers
-        working-directory: examples
-
-  node:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    container: mcr.microsoft.com/playwright:v1.64.1-noble
-    env:
-      HOME: /root
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm install --global bun
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: bun install --frozen-lockfile
-      - run: npm run test:node
-        working-directory: packages/svjeez
-      - run: npm run test:node
-        working-directory: examples
-      - run: npm run test:package
-        working-directory: packages/svjeez
-
-  packages:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    container: mcr.microsoft.com/playwright:v1.64.1-noble
-    env:
-      HOME: /root
-    strategy:
-      matrix:
-        packages:
-          - fonts icons charts code geo math og
-          - diagrams mermaid vite video astro live bin
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm install --global bun
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: bun install --frozen-lockfile
-      - name: npm run test:package in ${{ matrix.packages }}
-        run: for p in ${{ matrix.packages }}; do (cd "packages/$p" && npm run test:package) || exit 1; done

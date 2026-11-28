@@ -1,0 +1,100 @@
+import cloudflare from "@cloudflare/oxlint-config";
+import { defineConfig } from "oxlint";
+
+export default defineConfig({
+  extends: [cloudflare],
+  env: cloudflare.env,
+  jsPlugins: [
+    ...(cloudflare.jsPlugins ?? []),
+    {
+      name: "api",
+      specifier: "./tools/oxlint/api-conventions/index.ts",
+    },
+  ],
+  ignorePatterns: [
+    ...(cloudflare.ignorePatterns ?? []),
+    "packages/icons/src/lucide.ts",
+    "packages/icons/src/tabler.ts",
+    ".claude/**",
+    ".opencode/**",
+    ".preview/**",
+    "**/dist/**",
+    "**/package-dist/**",
+  ],
+  rules: {
+    "oxc/no-accumulating-spread": "error",
+    "no-unreachable-loop": "error",
+    "react-hooks/exhaustive-deps": "error",
+  },
+  overrides: [
+    {
+      files: ["packages/*/src/**/*.{ts,tsx}"],
+      rules: {
+        "api/options-last": "error",
+        "api/no-legacy-option-names": "error",
+        "api/no-inline-options": "error",
+        "api/export-option-types": "error",
+      },
+    },
+    {
+      files: ["**/*.astro"],
+      globals: { Astro: "readonly" },
+    },
+    {
+      files: ["**/*.svelte"],
+      globals: { $props: "readonly" },
+    },
+    {
+      // Command output and test diagnostics intentionally use the console.
+      files: [
+        "scripts/**",
+        "packages/*/scripts/**",
+        "packages/bin/src/**",
+        "packages/svjeez/bin/**",
+        "packages/svjeez/src/cli.ts",
+        "**/test/**",
+        "**/tests/**",
+      ],
+      rules: { "no-console": "off" },
+    },
+    {
+      // Scene JSX is compiled by svjeez, not reconciled by React.
+      files: ["**/*.{ts,tsx,js,jsx}"],
+      excludeFiles: [
+        "examples/dom-react/**",
+        "examples/field-site/**",
+        "examples/live-editor/**",
+        "packages/dom/test/component/**",
+      ],
+      rules: Object.fromEntries(
+        [...Object.keys(cloudflare.rules ?? {}), "react-hooks/exhaustive-deps"].flatMap((rule) =>
+          rule.startsWith("react/") ||
+          rule.startsWith("react-hooks/") ||
+          rule.startsWith("jsx-a11y/") ||
+          rule === "@nkzw/require-use-effect-arguments"
+            ? [[rule, "off"]]
+            : [],
+        ),
+      ),
+    },
+    {
+      // These consumers are copied into isolated installs by test:package.
+      // Their compiler checks run against the installed tarballs there.
+      files: ["packages/*/test/consumer/**", "templates/starter/**"],
+      rules: {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+      },
+    },
+    {
+      // A void expression discards a promise; it does not handle its rejection.
+      files: ["**/*.{ts,tsx,mts,cts}"],
+      rules: {
+        "typescript/no-floating-promises": ["error", { ignoreVoid: false, checkThenables: true }],
+      },
+    },
+  ],
+});

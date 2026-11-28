@@ -5,7 +5,6 @@ import {
   enter,
   exit,
   line,
-  type Vec,
   font,
   Group,
   Shape,
@@ -22,13 +21,11 @@ import {
   span,
   tokens,
   track,
-  type Color,
-  type Paint,
-  type Track,
-  type SceneElement,
 } from "svjeez";
+import type { Vec, Color, Paint, Track, SceneElement } from "svjeez";
 import { jsxDEV } from "svjeez/jsx-dev-runtime";
-import { describe, check, type Code, type Problem, type Model } from "svjeez/tools";
+import { describe, check } from "svjeez/tools";
+import type { Code, Problem, Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -36,9 +33,9 @@ const mono = await font.load(fontFixture("SpaceMono-Regular"));
 const made = (build: () => SceneElement, duration = 4, loop = true): Model.Scene =>
   scene({ size: [200, 100], duration, title: "Test", loop }, build);
 
-const codes = (model: Model.Scene): Code[] => check(model).problems.map((found) => found.code);
+const codes = (model: Model.Scene): Array<Code> => check(model).problems.map((found) => found.code);
 
-const only = (model: Model.Scene, code: Code): Problem[] =>
+const only = (model: Model.Scene, code: Code): Array<Problem> =>
   check(model).problems.filter((found) => found.code === code);
 
 const Dot = (props: Partial<Parameters<typeof Shape>[0]>): SceneElement => (
@@ -92,22 +89,24 @@ group("never-visible", () => {
 
     for (const shape of [
       <Shape geometry={rect(10, 10)} fill="#FF000000" />,
-      <Shape geometry={rect(10, 10)} stroke={{ color: "#FF0000", width: 0 }} />,
-    ])
+      <Shape geometry={rect(10, 10)} stroke={{ paint: "#FF0000", width: 0 }} />,
+    ]) {
       expect(
         only(
           made(() => <Group>{shape}</Group>),
           "never-visible",
         )[0]!.message,
       ).toMatch(/never visible: it has (no fill|a fill that is fully transparent)/);
+    }
   });
 
   test("a stroke alone, or a clear fill with a stroke, paints", () => {
     for (const shape of [
-      <Shape geometry={rect(10, 10)} stroke={{ color: "#FF0000", width: 1 }} />,
-      <Shape geometry={rect(10, 10)} fill="#FF000000" stroke={{ color: "#FF0000", width: 1 }} />,
-    ])
+      <Shape geometry={rect(10, 10)} stroke={{ paint: "#FF0000", width: 1 }} />,
+      <Shape geometry={rect(10, 10)} fill="#FF000000" stroke={{ paint: "#FF0000", width: 1 }} />,
+    ]) {
       expect(codes(made(() => <Group>{shape}</Group>))).not.toContain("never-visible");
+    }
   });
 
   test("a clip with no area cuts everything away; a small one doesn't", () => {
@@ -149,7 +148,7 @@ group("never-visible", () => {
       <Shape geometry={rect(60, 60)} fill="#FFFFFF" opacity={track(1).to(0, span(1, 1))} />,
     ];
 
-    for (const cover of near)
+    for (const cover of near) {
       expect(
         codes(
           made(() => (
@@ -160,6 +159,7 @@ group("never-visible", () => {
           )),
         ),
       ).not.toContain("never-visible");
+    }
 
     expect(
       codes(
@@ -251,6 +251,19 @@ const say = (
   </Text>
 );
 
+const wipeOverlapStaysSilentForTwoTextsThatComplementaryClip =
+  (from: number, to: number) => (w: number) =>
+    polygon(
+      [from === 0 ? 0 : w, 0],
+      [to === 0 ? w : 200, 0],
+      [to === 0 ? w : 200, 100],
+      [from === 0 ? 0 : w, 100],
+    );
+
+const clipsOverlapStaysSilentForTwoTextsThatComplementaryClip = (
+  shape: (w: number) => ReturnType<typeof polygon>,
+) => track(shape(200)).to(shape(0), span(1, 2), { curve: ease.linear });
+
 group("text", () => {
   test("text past the canvas while it rests", () => {
     const [found] = only(
@@ -290,21 +303,22 @@ group("text", () => {
   });
 
   test("overlap stays silent for two texts that complementary clip wipes never show in the same place", () => {
-    const wipe = (from: number, to: number) => (w: number) =>
-      polygon(
-        [from === 0 ? 0 : w, 0],
-        [to === 0 ? w : 200, 0],
-        [to === 0 ? w : 200, 100],
-        [from === 0 ? 0 : w, 100],
-      );
-
-    const clips = (shape: (w: number) => ReturnType<typeof polygon>) =>
-      track(shape(200)).to(shape(0), span(1, 2), ease.linear);
-
     const wiped = made(() => (
       <Group>
-        <Group clip={clips(wipe(0, 0))}>{say("first", [20, 50])}</Group>
-        <Group clip={clips(wipe(1, 1))}>{say("second", [24, 52])}</Group>
+        <Group
+          clip={clipsOverlapStaysSilentForTwoTextsThatComplementaryClip(
+            wipeOverlapStaysSilentForTwoTextsThatComplementaryClip(0, 0),
+          )}
+        >
+          {say("first", [20, 50])}
+        </Group>
+        <Group
+          clip={clipsOverlapStaysSilentForTwoTextsThatComplementaryClip(
+            wipeOverlapStaysSilentForTwoTextsThatComplementaryClip(1, 1),
+          )}
+        >
+          {say("second", [24, 52])}
+        </Group>
       </Group>
     ));
 
@@ -312,7 +326,13 @@ group("text", () => {
 
     const unclipped = made(() => (
       <Group>
-        <Group clip={clips(wipe(0, 0))}>{say("first", [20, 50])}</Group>
+        <Group
+          clip={clipsOverlapStaysSilentForTwoTextsThatComplementaryClip(
+            wipeOverlapStaysSilentForTwoTextsThatComplementaryClip(0, 0),
+          )}
+        >
+          {say("first", [20, 50])}
+        </Group>
         <Group>{say("second", [24, 52])}</Group>
       </Group>
     ));
@@ -337,7 +357,9 @@ group("text", () => {
       </Group>,
     ];
 
-    for (const scene of near) expect(codes(made(() => scene))).not.toContain("overlap");
+    for (const scene of near) {
+      expect(codes(made(() => scene))).not.toContain("overlap");
+    }
   });
 
   test("characters the face has no glyph for are an error that names them, and space never is", () => {
@@ -350,24 +372,59 @@ group("text", () => {
   });
 });
 
+const onLowContrast = (fill: Paint | undefined, ink: Paint): Model.Scene =>
+  made(() => (
+    <Group>
+      {fill !== undefined && <Shape key="back" geometry={rect(200, 100)} fill={fill} />}
+      <Text key="words" font={mono} size={12} fill={ink} at={[20, 50]}>
+        words
+      </Text>
+    </Group>
+  ));
+
+const streakAMovingThinLineIsJudgedByTheBackdrop = (from: Vec, to: Vec = [200, 0]) =>
+  made(() => (
+    <Group>
+      <Shape key="sky" geometry={rect(200, 100)} fill="#000000" />
+      <Shape key="moon" geometry={rect(20, 100)} at={[90, 0]} fill="#FFFFFF" />
+      <Shape
+        key="rain"
+        geometry={line([0, 0], [0, 20])}
+        stroke={{ paint: "#FFFFFF", width: 1 }}
+        at={track(from).to(to, span(0, 4))}
+      />
+    </Group>
+  ));
+
+const countingACountSDigitsRolledOutOfTheirWindow = (y: number) =>
+  made(() => (
+    <Group>
+      <Shape key="bar" geometry={rect(200, 36)} fill="#808080" />
+      {jsxDEV(
+        Text,
+        {
+          key: "n",
+          font: mono,
+          size: 12,
+          fill: "#808080",
+          at: [20, y],
+          children: count(track(179).to(70, span(0, 2))),
+        },
+        undefined,
+        false,
+        { fileName: "scene.tsx", lineNumber: 9, columnNumber: 3 },
+      )}
+    </Group>
+  ));
+
 group("low-contrast", () => {
   const theme = tokens({
     light: { ink: "#111111", paper: "#FFFFFF" },
     dark: { ink: "#111111", paper: "#222222" },
   });
 
-  const on = (fill: Paint | undefined, ink: Paint): Model.Scene =>
-    made(() => (
-      <Group>
-        {fill !== undefined && <Shape key="back" geometry={rect(200, 100)} fill={fill} />}
-        <Text key="words" font={mono} size={12} fill={ink} at={[20, 50]}>
-          words
-        </Text>
-      </Group>
-    ));
-
   test("text too close to the flat color behind it, by scheme", () => {
-    const [found] = only(on(theme.paper, theme.ink), "low-contrast");
+    const [found] = only(onLowContrast(theme.paper, theme.ink), "low-contrast");
 
     expect(found).toMatchObject({ key: "words", severity: "warning", related: [{ key: "back" }] });
     expect(found!.message).toContain("in the dark scheme");
@@ -391,57 +448,29 @@ group("low-contrast", () => {
   });
 
   test("silent on good contrast, a gradient behind, or nothing behind", () => {
-    expect(codes(on("#FFFFFF", "#000000"))).not.toContain("low-contrast");
+    expect(codes(onLowContrast("#FFFFFF", "#000000"))).not.toContain("low-contrast");
     expect(
-      codes(on(linear({ from: [0, 0], to: [200, 0], stops: ["#777777", "#888888"] }), "#808080")),
+      codes(
+        onLowContrast(
+          linear({ from: [0, 0], to: [200, 0], stops: ["#777777", "#888888"] }),
+          "#808080",
+        ),
+      ),
     ).not.toContain("low-contrast");
-    expect(codes(on(undefined, "#808080"))).not.toContain("low-contrast");
+    expect(codes(onLowContrast(undefined, "#808080"))).not.toContain("low-contrast");
   });
 
   test("a moving thin line is judged by the backdrop it spends most of its time on", () => {
-    const streak = (from: Vec, to: Vec = [200, 0]) =>
-      made(() => (
-        <Group>
-          <Shape key="sky" geometry={rect(200, 100)} fill="#000000" />
-          <Shape key="moon" geometry={rect(20, 100)} at={[90, 0]} fill="#FFFFFF" />
-          <Shape
-            key="rain"
-            geometry={line([0, 0], [0, 20])}
-            stroke={{ color: "#FFFFFF", width: 1 }}
-            at={track(from).to(to, span(0, 4))}
-          />
-        </Group>
-      ));
-
-    expect(codes(streak([0, 0]))).not.toContain("low-contrast");
-    expect(codes(streak([95, 0], [95, 0]))).toContain("low-contrast");
+    expect(codes(streakAMovingThinLineIsJudgedByTheBackdrop([0, 0]))).not.toContain("low-contrast");
+    expect(codes(streakAMovingThinLineIsJudgedByTheBackdrop([95, 0], [95, 0]))).toContain(
+      "low-contrast",
+    );
   });
 
   test("a count's digits rolled out of their window are not judged, and the rest are located", () => {
-    const counting = (y: number) =>
-      made(() => (
-        <Group>
-          <Shape key="bar" geometry={rect(200, 36)} fill="#808080" />
-          {jsxDEV(
-            Text,
-            {
-              key: "n",
-              font: mono,
-              size: 12,
-              fill: "#808080",
-              at: [20, y],
-              children: count(track(179).to(70, span(0, 2))),
-            },
-            undefined,
-            false,
-            { fileName: "scene.tsx", lineNumber: 9, columnNumber: 3 },
-          )}
-        </Group>
-      ));
+    expect(codes(countingACountSDigitsRolledOutOfTheirWindow(40))).not.toContain("low-contrast");
 
-    expect(codes(counting(40))).not.toContain("low-contrast");
-
-    const [found] = only(counting(2), "low-contrast");
+    const [found] = only(countingACountSDigitsRolledOutOfTheirWindow(2), "low-contrast");
 
     expect(found!.source).toEqual({ file: "scene.tsx", line: 9, column: 3 });
   });
@@ -461,24 +490,24 @@ group("low-contrast", () => {
   });
 });
 
-group("moving-box", () => {
-  const pinned = (props: Partial<Parameters<typeof Group>[0]>) =>
-    made(() => (
-      <Group {...props}>
-        <Dot at={track<Vec>([0, 0]).to([100, 0], span(0, 2))} />
-      </Group>
-    ));
+const pinnedMovingBox = (props: Partial<Parameters<typeof Group>[0]>) =>
+  made(() => (
+    <Group {...props}>
+      <Dot at={track<Vec>([0, 0]).to([100, 0], span(0, 2))} />
+    </Group>
+  ));
 
+group("moving-box", () => {
   test("a group pinned by at whose content moves is flagged", () => {
-    const [found] = only(pinned({ at: [0, 0] }), "moving-box");
+    const [found] = only(pinnedMovingBox({ at: [0, 0] }), "moving-box");
 
     expect(found).toMatchObject({ severity: "warning" });
     expect(found!.message).toContain("100");
   });
 
   test("offset, or content that holds still, is not", () => {
-    expect(codes(pinned({ offset: [0, 0] }))).not.toContain("moving-box");
-    expect(codes(pinned({}))).not.toContain("moving-box");
+    expect(codes(pinnedMovingBox({ offset: [0, 0] }))).not.toContain("moving-box");
+    expect(codes(pinnedMovingBox({}))).not.toContain("moving-box");
     expect(
       codes(
         made(() => (
@@ -491,22 +520,22 @@ group("moving-box", () => {
   });
 });
 
-group("loop-seam off canvas", () => {
-  const lap = (on: boolean) =>
-    made(() => (
-      <Group offset={track<Vec>([-60, 0]).to([260, 0], span(0, 4), ease.linear)}>
-        <Dot at={[0, 20]} />
-        <Dot at={[20, 20]} opacity={0} />
-        {on && <Dot at={[200, 20]} />}
-      </Group>
-    ));
+const lapLoopSeamOffCanvas = (on: boolean) =>
+  made(() => (
+    <Group offset={track<Vec>([-60, 0]).to([260, 0], span(0, 4), { curve: ease.linear })}>
+      <Dot at={[0, 20]} />
+      <Dot at={[20, 20]} opacity={0} />
+      {on && <Dot at={[200, 20]} />}
+    </Group>
+  ));
 
+group("loop-seam off canvas", () => {
   test("a group off canvas at both ends of the loop does not jump visibly", () => {
-    expect(codes(lap(false))).not.toContain("loop-seam");
+    expect(codes(lapLoopSeamOffCanvas(false))).not.toContain("loop-seam");
   });
 
   test("a visible leaf on canvas at the end still jumps", () => {
-    expect(codes(lap(true))).toContain("loop-seam");
+    expect(codes(lapLoopSeamOffCanvas(true))).toContain("loop-seam");
   });
 });
 
@@ -525,16 +554,29 @@ group("loop-seam", () => {
     const near = [
       made(() => <Dot at={track([0, 0]).to([50, 0], span(0, 1)).to([0, 0], span(2, 1))} />),
       made(() => <Dot at={track([0, 0]).to([50, 0], span(0, 1))} />, 4, false),
-      made(() => <Dot rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)} />),
+      made(() => <Dot rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)} />),
       made(() => <Dot rotate={track(0).to(360, span(0, 4))} />),
       made(() => (
         <Dot at={track([0, 0]).to([50, 0], span(0, 1))} opacity={track(1).to(0, span(3, 0.5))} />
       )),
     ];
 
-    for (const model of near) expect(codes(model)).not.toContain("loop-seam");
+    for (const model of near) {
+      expect(codes(model)).not.toContain("loop-seam");
+    }
   });
 });
+
+const countedACountSOwnStripsAndSlotsAreNot = () =>
+  made(() => (
+    <Text font={mono} size={12} fill="#808080" at={[20, 20]} opacity={track(0).to(1, span(1, 0.2))}>
+      {count(track(179).to(70, span(0, 0.8)))}
+    </Text>
+  ));
+
+const spinASceneWhereNothingMovesAndOneWhereNothing = () => (
+  <Dot rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)} />
+);
 
 group("timing", () => {
   test("shown at 0s, then cut out and straight back in", () => {
@@ -550,7 +592,7 @@ group("timing", () => {
   });
 
   test("a fill showing while its stroke draws in", () => {
-    const stroked = { color: "#000000", width: 2 } as const;
+    const stroked = { paint: "#000000", width: 2 } as const;
 
     expect(codes(made(() => <Dot stroke={stroked} draw={track(0).to(1, span(0, 1))} />))).toContain(
       "visible-at-zero",
@@ -600,20 +642,9 @@ group("timing", () => {
   });
 
   test("a count's own strips and slots are not judged, only the motion written on the text", () => {
-    const counted = () =>
-      made(() => (
-        <Text
-          font={mono}
-          size={12}
-          fill="#808080"
-          at={[20, 20]}
-          opacity={track(0).to(1, span(1, 0.2))}
-        >
-          {count(track(179).to(70, span(0, 0.8)))}
-        </Text>
-      ));
-
-    expect(only(counted(), "wasted-motion").map((p) => p.message)).toEqual([]);
+    expect(
+      only(countedACountSOwnStripsAndSlotsAreNot(), "wasted-motion").map((p) => p.message),
+    ).toEqual([]);
   });
 
   test("motion an attached arrow takes from its ends is not reported", () => {
@@ -643,7 +674,7 @@ group("timing", () => {
             key="link"
             from={a.right}
             to={b.left}
-            stroke={{ color: "#222222" }}
+            stroke={{ paint: "#222222" }}
             motion={enter(span(2, 0.5))}
           />
         </Group>
@@ -666,13 +697,16 @@ group("timing", () => {
         "static",
       )[0]!.fix,
     ).not.toMatch(/duration of 0\b(?! is not)/);
-    const spin = () => <Dot rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)} />;
 
-    expect(codes(made(spin, 4, false))).toContain("nothing-enters");
-    expect(codes(made(spin))).not.toContain("nothing-enters");
-    expect(codes(made(() => <Dot rotate={track(0).to(90, span(0, 2), ease.linear)} />))).toContain(
-      "loop-seam",
+    expect(codes(made(spinASceneWhereNothingMovesAndOneWhereNothing, 4, false))).toContain(
+      "nothing-enters",
     );
+    expect(codes(made(spinASceneWhereNothingMovesAndOneWhereNothing))).not.toContain(
+      "nothing-enters",
+    );
+    expect(
+      codes(made(() => <Dot rotate={track(0).to(90, span(0, 2), { curve: ease.linear })} />)),
+    ).toContain("loop-seam");
     expect(codes(made(() => <Dot opacity={track(0).to(1, span(0, 1))} />))).not.toContain(
       "nothing-enters",
     );
@@ -693,7 +727,7 @@ group("capabilities and the model alone", () => {
       <Group>
         <Dot key="far" at={[300, 10]} />
         <Dot key="cut" at={[192, 10]} />
-        <Dot key="spin" rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)} />
+        <Dot key="spin" rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)} />
       </Group>
     ));
 
@@ -711,22 +745,29 @@ group("capabilities and the model alone", () => {
   });
 });
 
+const rowAStackSChildrenCarriedOverEachOtherOverlap = (offset: number) =>
+  made(() => (
+    <Stack key="row" direction="row" at={[20, 20]}>
+      <Shape key="a" geometry={rect(10, 10)} fill="#FF0000" />
+      <Shape
+        key="b"
+        geometry={rect(10, 10)}
+        fill="#00FF00"
+        motion={{ offset: track<Vec>([0, 0]).to([offset, 0], span(1, 1)) }}
+      />
+    </Stack>
+  ));
+
+const wrappedAWordWiderThanTheWidthItWrapsTo = (words: string) =>
+  made(() => (
+    <Text key="t" font={mono} size={10} width={40} fill="#FFFFFF" at={[10, 20]}>
+      {words}
+    </Text>
+  ));
+
 group("what the model keeps of how the scene was written", () => {
   test("a stack's children carried over each other overlap; still ones that touch don't", () => {
-    const row = (offset: number) =>
-      made(() => (
-        <Stack key="row" direction="row" at={[20, 20]}>
-          <Shape key="a" geometry={rect(10, 10)} fill="#FF0000" />
-          <Shape
-            key="b"
-            geometry={rect(10, 10)}
-            fill="#00FF00"
-            motion={{ offset: track<Vec>([0, 0]).to([offset, 0], span(1, 1)) }}
-          />
-        </Stack>
-      ));
-
-    const model = row(-6);
+    const model = rowAStackSChildrenCarriedOverEachOtherOverlap(-6);
     const row0 = model.root.children[0]!;
 
     expect(row0.authored?.layout).toEqual({ container: "stack", direction: "row", gap: [0, 0] });
@@ -736,22 +777,15 @@ group("what the model keeps of how the scene was written", () => {
     expect(found?.key).toBe("row/a");
     expect(found?.message).toContain('overlap by up to 6 by 10 in the <Stack> "row"');
     expect(found?.related?.[0]?.key).toBe("row/b");
-    expect(codes(row(0))).not.toContain("layout-overlap");
+    expect(codes(rowAStackSChildrenCarriedOverEachOtherOverlap(0))).not.toContain("layout-overlap");
   });
 
   test("a word wider than the width it wraps to is cut, and a line that breaks at a space is not", () => {
-    const wrapped = (words: string) =>
-      made(() => (
-        <Text key="t" font={mono} size={10} width={40} fill="#FFFFFF" at={[10, 20]}>
-          {words}
-        </Text>
-      ));
-
-    const model = wrapped("a measurement");
+    const model = wrappedAWordWiderThanTheWidthItWrapsTo("a measurement");
 
     expect(model.root.children[0]!.authored?.wrap).toEqual({ width: 40, cuts: [1] });
     expect(only(model, "word-cut")[0]?.message).toContain('"measur|ement"');
-    expect(codes(wrapped("a few words"))).not.toContain("word-cut");
+    expect(codes(wrappedAWordWiderThanTheWidthItWrapsTo("a few words"))).not.toContain("word-cut");
   });
 });
 
@@ -865,7 +899,7 @@ group("loop-seam for what enters and stays", () => {
               fill="#336699"
               motion={enter(span(0.2, 0.5), { from: { scale: 0 } })}
             />
-            <Arrow key="link" from={a.right} to={b.left} stroke={{ color: "#222222" }} />
+            <Arrow key="link" from={a.right} to={b.left} stroke={{ paint: "#222222" }} />
           </Group>
         );
       }),
@@ -885,14 +919,14 @@ group("describe what is drawn", () => {
           key="trimmed"
           geometry={line([0, 0], [50, 0])}
           at={[10, 40]}
-          stroke={{ color: "#222222" }}
+          stroke={{ paint: "#222222" }}
           trim={[0.5, 0.5]}
         />
         <Shape
           key="drawn"
           geometry={line([0, 0], [50, 0])}
           at={[10, 60]}
-          stroke={{ color: "#222222" }}
+          stroke={{ paint: "#222222" }}
           trim={track<Vec>([0, 0]).to([0, 1], span(1, 1))}
         />
       </Group>

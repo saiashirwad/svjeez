@@ -2,7 +2,8 @@
   import type { Task } from "../dom-react/Task.ts";
   import Card from "./Card.svelte";
 
-  let tasks = $state<Task[]>([
+  // oxlint-disable-next-line no-undef -- $state is provided by the Svelte compiler.
+  let tasks = $state<Array<Task>>([
     { id: 1, title: "Sketch the board", note: "Two columns, soft shadows", done: false },
     { id: 2, title: "Wire up the cards", note: "Buttons move them across", done: false },
     { id: 3, title: "Ship the first draft", note: "Light and dark, both", done: true },

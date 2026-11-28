@@ -18,15 +18,11 @@ import {
   none,
   shadow,
   subtract,
-  type Color,
-  type Geometry,
-  type Paint,
-  type Paints,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Color, Geometry, Paint, Paints, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 
 export const LACE = 7;
 
@@ -62,7 +58,7 @@ const thread = (seed: number): Paints => [
       octaves: 2,
       seed,
       rotate: 35,
-      ramp: [
+      stops: [
         [0.25, "#8F8670"],
         [0.75, "#FFFFFF"],
       ],
@@ -96,7 +92,7 @@ const hexNet = (s: number, width: number, color: Color, rotate = 0): Paint => {
   return pattern({
     size: [w, 3 * s],
     rotate,
-    tile: <Shape geometry={cells} stroke={{ color, width, join: "round" }} />,
+    tile: <Shape geometry={cells} stroke={{ paint: color, width, join: "round" }} />,
   });
 };
 
@@ -105,7 +101,7 @@ const clothStitch = (gap: number, width: number, color: Color, rotate: number): 
   pattern({
     size: [gap, gap],
     rotate,
-    tile: <Shape geometry={line([0, gap / 2], [gap, gap / 2])} stroke={{ color, width }} />,
+    tile: <Shape geometry={line([0, gap / 2], [gap, gap / 2])} stroke={{ paint: color, width }} />,
   });
 
 // ── the doily ───────────────────────────────────────────────────────────────
@@ -195,21 +191,21 @@ const Doily = (): SceneElement => (
     />
     <Shape geometry={circle(R - 80)} fill={hexNet(15, 0.75, ecru, 0)} opacity={0.55} />
     {/* Cordonnet: the raised outline threads. */}
-    <Shape geometry={edge} stroke={{ color: thread(3), width: 3.2, cap: "round" }} />
-    <Shape geometry={edgeInner} stroke={{ color: thread(4), width: 1.3, cap: "round" }} />
-    <Shape geometry={picots} stroke={{ color: cream, width: 1.6 }} />
-    <Shape geometry={ring(R - 4)} stroke={{ color: thread(6), width: 4 }} />
-    <Shape geometry={ring(R - 11)} stroke={{ color: thread(7), width: 1.4 }} />
-    <Shape geometry={ring(R - 74)} stroke={{ color: thread(8), width: 3.4 }} />
-    <Shape geometry={ring(R - 81)} stroke={{ color: thread(9), width: 1.3 }} />
+    <Shape geometry={edge} stroke={{ paint: thread(3), width: 3.2, cap: "round" }} />
+    <Shape geometry={edgeInner} stroke={{ paint: thread(4), width: 1.3, cap: "round" }} />
+    <Shape geometry={picots} stroke={{ paint: cream, width: 1.6 }} />
+    <Shape geometry={ring(R - 4)} stroke={{ paint: thread(6), width: 4 }} />
+    <Shape geometry={ring(R - 11)} stroke={{ paint: thread(7), width: 1.4 }} />
+    <Shape geometry={ring(R - 74)} stroke={{ paint: thread(8), width: 3.4 }} />
+    <Shape geometry={ring(R - 81)} stroke={{ paint: thread(9), width: 1.3 }} />
     {/* Wheels. */}
     <Shape geometry={placed(circle(25))} fill={velvet} />
-    <Shape geometry={placed(wheelRings)} stroke={{ color: thread(10), width: 2.2 }} />
-    <Shape geometry={placed(wheelSpokes)} stroke={{ color: thread(11), width: 1.1 }} />
+    <Shape geometry={placed(wheelRings)} stroke={{ paint: thread(10), width: 2.2 }} />
+    <Shape geometry={placed(wheelSpokes)} stroke={{ paint: thread(11), width: 1.1 }} />
     <Shape
       geometry={placed(wheelPetals)}
       fill={clothStitch(1.6, 0.9, cream, 0)}
-      stroke={{ color: cream, width: 1.4 }}
+      stroke={{ paint: cream, width: 1.4 }}
     />
     <Shape geometry={placed(circle(4.2))} fill={thread(13)} />
     <Shape geometry={esprits} fill={cream} />
@@ -304,14 +300,14 @@ const Pair = (): SceneElement => (
     {/* The cord they ride on, with a picot at each end. */}
     <Shape
       geometry={line([W / 2 - 230, FLOOR + 1.6], [W / 2 + 230, FLOOR + 1.6])}
-      stroke={{ color: thread(20), width: 2.6, cap: "round" }}
+      stroke={{ paint: thread(20), width: 2.6, cap: "round" }}
     />
     <Shape
       geometry={merge(
         moved(circle(4), [W / 2 - 236, FLOOR + 1.6]),
         moved(circle(4), [W / 2 + 236, FLOOR + 1.6]),
       )}
-      stroke={{ color: thread(21), width: 1.5 }}
+      stroke={{ paint: thread(21), width: 1.5 }}
     />
   </Group>
 );
@@ -329,7 +325,7 @@ const Velvet = (): SceneElement => (
             frequency: [0.006, 0.009],
             octaves: 3,
             seed: 31,
-            ramp: [
+            stops: [
               [0.3, alpha("#1C1718", 0)],
               [0.75, alpha("#1C1718", 0.7)],
             ],
@@ -341,7 +337,7 @@ const Velvet = (): SceneElement => (
             octaves: 2,
             seed: 32,
             rotate: 70,
-            ramp: [
+            stops: [
               [0.3, alpha("#2C2829", 0)],
               [0.8, alpha("#2C2829", 0.55)],
             ],
@@ -380,7 +376,7 @@ export const Lace = (): SceneElement => (
         key="horizon"
         geometry={doily.visible(doily.reach)}
         offset={doily.center}
-        stroke={{ color: cream, width: 4 }}
+        stroke={{ paint: cream, width: 4 }}
       />
       <Pair />
       <Caption when={[1.2, 4.8]} fill={cream} size={72} y={300}>

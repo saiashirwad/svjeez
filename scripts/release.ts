@@ -20,7 +20,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { nextVersion, packageDirs, publishable, sharedVersion } from "./package-manifest.ts";
 import { ScriptError } from "./errors.ts";
 import { run } from "./process.ts";
-import * as Services from "./services.ts";
+import { layer as services } from "./services.ts";
 
 const tagFor = (name: string, version: string) =>
   name === "svjeez" ? `v${version}` : `${name}@${version}`;
@@ -28,7 +28,7 @@ const tagFor = (name: string, version: string) =>
 const distTag = (version: string) => (version.includes("-") ? "next" : "latest");
 
 const build = Effect.fn("build")(function* (pkg: { dir: string; out: string }) {
-  if (pkg.out !== pkg.dir)
+  if (pkg.out !== pkg.dir) {
     yield* run(
       ChildProcess.make({
         cwd: pkg.dir,
@@ -36,12 +36,15 @@ const build = Effect.fn("build")(function* (pkg: { dir: string; out: string }) {
         stderr: "inherit",
       })`bun run build:package`,
     );
+  }
 });
 
 const published = Effect.fn("published")(function* (name: string) {
   const response = yield* HttpClient.get(`https://registry.npmjs.org/${name.replace("/", "%2f")}`);
 
-  if (response.status === 404) return Option.none();
+  if (response.status === 404) {
+    return Option.none();
+  }
 
   const { versions } = yield* HttpClientResponse.filterStatusOk(response).pipe(
     Effect.flatMap(
@@ -132,8 +135,9 @@ const plan = Command.make("plan", {}, () =>
 
     const output = yield* Config.String("GITHUB_OUTPUT").pipe(Config.option);
 
-    if (Option.isSome(output))
+    if (Option.isSome(output)) {
       yield* fs.writeFileString(output.value, `packages=${names.join(" ")}\n`, { flag: "a" });
+    }
   }),
 );
 
@@ -164,13 +168,14 @@ const publish = Command.make("publish", {}, () =>
             .at(-1) ?? "",
         );
 
-        if (npm)
+        if (npm) {
           yield* run(
             ChildProcess.make({
               stdin: "inherit",
               stderr: "inherit",
             })`npm publish ${tarball} --provenance --access public --tag ${distTag(version)}`,
           );
+        }
 
         if (github) {
           const current = SemVer.parseUnsafe(version);
@@ -259,9 +264,9 @@ const claim = Command.make(
         ),
       );
 
-      if (Option.isSome(yield* published(name)))
+      if (Option.isSome(yield* published(name))) {
         yield* Console.log(`${name} is already on npm, so this only adds the trusted publisher.`);
-      else {
+      } else {
         yield* build(pkg);
 
         const staged = yield* Effect.scoped(
@@ -286,9 +291,13 @@ const claim = Command.make(
               { concurrency: "unbounded" },
             );
 
-            if (code === 0) return false;
+            if (code === 0) {
+              return false;
+            }
 
-            if (stderr.includes("previously staged version")) return true;
+            if (stderr.includes("previously staged version")) {
+              return true;
+            }
 
             return yield* new ScriptError({
               message: `"npm publish" exited with ${code}. ${stderr}`,
@@ -325,7 +334,9 @@ const claim = Command.make(
         ),
       );
 
-      if (trusted) return yield* Console.log(`release.yml can already publish ${name}.`);
+      if (trusted) {
+        return yield* Console.log(`release.yml can already publish ${name}.`);
+      }
 
       yield* run(
         ChildProcess.make({
@@ -420,6 +431,6 @@ Command.make("release").pipe(
   ]),
   Command.run({ version: "internal" }),
   Effect.scoped,
-  Effect.provide(Services.layer),
+  Effect.provide(services),
   BunRuntime.runMain,
 );

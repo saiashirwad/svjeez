@@ -4,7 +4,8 @@ import type { Canvas, Lane as CssLane } from "./compile";
 import { num } from "../model/format";
 import { SceneError } from "../model/scene-error";
 import { animate, windowEnd } from "./smil";
-import { element, type Element, type SvgNode } from "./tree";
+import { element } from "./tree";
+import type { Element, SvgNode } from "./tree";
 import { contoursOf, outlineBoxOf, smilSafeWith } from "../model/geometry";
 import type {
   Animated,
@@ -24,14 +25,14 @@ import type {
 import { atRest, isLane, mapLane } from "../model/lane";
 import { blendNumber, blendVec, valueAt } from "../model/sample";
 import { mixNumber, mixVec, same } from "../model/steps";
-import type { PathData } from "../model/paths";
 import { isArray } from "../model/guards";
+import { indexed } from "./indexed";
 
 export interface Defs {
   readonly scene: Scene;
   readonly canvas: Canvas;
-  readonly nodes: SvgNode[];
-  readonly stills: string[];
+  readonly nodes: Array<SvgNode>;
+  readonly stills: Array<string>;
   readonly ids: Map<string, string>;
   readonly counts: Map<string, number>;
   readonly lane: <T>(
@@ -49,7 +50,7 @@ export interface Defs {
 export const clockAttrs = (mark: ClockMark) => ({
   "data-clock": mark.name,
   "data-clock-at": num(mark.start),
-  "data-clock-over": num(mark.over),
+  "data-clock-over": num(mark.duration),
 });
 
 const byte = (unit: number): string =>
@@ -74,7 +75,7 @@ export const nextId = (defs: Defs, base: string): string => {
 interface Moving {
   readonly value: string;
   readonly still: string;
-  readonly nodes: readonly SvgNode[];
+  readonly nodes: ReadonlyArray<SvgNode>;
 }
 
 const settled = <T>(value: Animated<T>): Animated<T> =>
@@ -92,7 +93,9 @@ const smil = (
   const value = settled(given);
   const still = num(clamp(valueAt(value, defs.scene.still ?? 0, blendNumber)));
 
-  if (!isLane(value)) return { value: still, still, nodes: [] };
+  if (!isLane(value)) {
+    return { value: still, still, nodes: [] };
+  }
 
   const lane = defs.lane(
     attribute,
@@ -126,7 +129,9 @@ const twinned = (
   const sign = mark ? `${signature}${JSON.stringify(mark)}` : signature;
   const known = defs.ids.get(sign);
 
-  if (known !== undefined) return { id: known, twin: defs.ids.has(`${sign}#still`) };
+  if (known !== undefined) {
+    return { id: known, twin: defs.ids.has(`${sign}#still`) };
+  }
   const id = nextId(defs, base);
 
   const stamped = (own: string, still: boolean): Built => {
@@ -142,7 +147,9 @@ const twinned = (
   defs.ids.set(sign, id);
   defs.nodes.push(node);
 
-  if (!moves || defs.scene.still === undefined) return { id, twin: false };
+  if (!moves || defs.scene.still === undefined) {
+    return { id, twin: false };
+  }
   defs.ids.set(`${sign}#still`, `${id}s`);
   defs.nodes.push(stamped(`${id}s`, true).node);
 
@@ -151,17 +158,21 @@ const twinned = (
 
 const pick = (written: Moving, still: boolean): string => (still ? written.still : written.value);
 
-const children = (list: readonly Moving[], still: boolean): SvgNode[] =>
+const children = (list: ReadonlyArray<Moving>, still: boolean): Array<SvgNode> =>
   still ? [] : list.flatMap((written) => [...written.nodes]);
 
 const swap = (defs: Defs, property: string, id: string): void => {
   const rule = `[${property}="url(#${id})"]{${property}:url(#${id}s)}`;
 
-  if (!defs.stills.includes(rule)) defs.stills.push(rule);
+  if (!defs.stills.includes(rule)) {
+    defs.stills.push(rule);
+  }
 };
 
 const part = <T>(paint: Gradient | Lane<Gradient>, read: (gradient: Gradient) => T): Animated<T> =>
   settled(isLane(paint) ? mapLane(paint, read) : read(paint));
+
+const squash = (g: Gradient): number => (g.kind === "radial" ? (g.squash ?? 1) : 1);
 
 export const gradientUrl = (
   defs: Defs,
@@ -199,22 +210,22 @@ export const gradientUrl = (
           at("r", (g) => (g.kind === "radial" ? g.radius : 0), undefined),
         ];
 
-  const squash = (g: Gradient): number => (g.kind === "radial" ? (g.squash ?? 1) : 1);
-
   if (isLane(paint) && first.kind === "radial") {
-    const [rest, ...more] = paint.keys.map((key) => key.value);
+    const [rest, ...more] = paint.keys;
 
     if (
       more.some(
-        (g) =>
+        ({ value: g }) =>
           g.kind === "radial" &&
-          rest!.kind === "radial" &&
-          (squash(g) !== squash(rest!) || (squash(rest!) !== 1 && g.center[1] !== rest!.center[1])),
+          rest.value.kind === "radial" &&
+          (squash(g) !== squash(rest.value) ||
+            (squash(rest.value) !== 1 && g.center[1] !== rest.value.center[1])),
       )
-    )
+    ) {
       throw new SceneError(
         `${where} changes its ellipse shape or its vertical center over time, and SVG can't animate that. Animate the center's x or the radius, or keep the ratio between radii fixed.`,
       );
+    }
   }
 
   const optional = new Set(["x1", "y1", "y2"]);
@@ -223,12 +234,12 @@ export const gradientUrl = (
     const offset = smil(
       defs,
       "offset",
-      along((g) => g.stops[i]!.offset),
+      along((g) => indexed(g.stops, i, "Gradient stops").offset),
       where,
       (value) => Math.min(1, Math.max(0, value)),
     );
 
-    const color = part(paint, (g) => g.stops[i]!.color);
+    const color = part(paint, (g) => indexed(g.stops, i, "Gradient stops").color);
 
     return { offset, color };
   });
@@ -249,7 +260,7 @@ export const gradientUrl = (
             gradientTransform: `matrix(1 0 0 ${num(squash(first))} 0 ${num((first.center[1] + shift[1]) * (1 - squash(first)))})`,
           }),
         ...Object.fromEntries(
-          points.flatMap(([name, written]): [string, string][] =>
+          points.flatMap(([name, written]): Array<[string, string]> =>
             optional.has(name) && written.nodes.length === 0 && written.value === "0"
               ? []
               : [[name, pick(written, still)]],
@@ -289,7 +300,9 @@ export const gradientUrl = (
     ),
   }));
 
-  if (twin) swap(defs, property, id);
+  if (twin) {
+    swap(defs, property, id);
+  }
 
   return `url(#${id})`;
 };
@@ -348,7 +361,9 @@ export const patternUrl = (
     }),
   );
 
-  if (twin) swap(defs, property, id);
+  if (twin) {
+    swap(defs, property, id);
+  }
 
   return `url(#${id})`;
 };
@@ -380,7 +395,7 @@ const idle = (effect: Effect): boolean => {
   }
 };
 
-export const working = (effects: readonly Effect[]): Effect[] =>
+export const working = (effects: ReadonlyArray<Effect>): Array<Effect> =>
   effects.filter((effect) => !idle(effect));
 
 const box = ({ x, y, width, height }: Box) => ({
@@ -395,9 +410,9 @@ const length = (value: number): number => Math.max(0, value);
 interface Primitive {
   readonly tag: string;
   readonly attrs: Readonly<Record<string, string>>;
-  readonly numbers: readonly (readonly [string, Moving])[];
+  readonly numbers: ReadonlyArray<readonly [string, Moving]>;
   readonly flood?: Animated<Color>;
-  readonly inside?: readonly Primitive[];
+  readonly inside?: ReadonlyArray<Primitive>;
 }
 
 const moving = (primitive: Primitive): boolean =>
@@ -437,7 +452,7 @@ const primitivesOf = (
   defs: Defs,
   effect: Exclude<Effect, { kind: "displace" | "noise" | "emboss" }>,
   where: string,
-): Primitive[] => {
+): Array<Primitive> => {
   const amount = (name: string, value: Animated<number>) =>
     [name, smil(defs, name, value, where, length)] as const;
 
@@ -451,21 +466,23 @@ const primitivesOf = (
         },
       ];
     case "adjust": {
-      const out: Primitive[] = [];
+      const out: Array<Primitive> = [];
 
-      if (!rests(effect.saturate, 1))
+      if (!rests(effect.saturate, 1)) {
         out.push({
           tag: "feColorMatrix",
           attrs: { type: "saturate" },
           numbers: [amount("values", effect.saturate)],
         });
+      }
 
-      if (!rests(effect.hue, 0))
+      if (!rests(effect.hue, 0)) {
         out.push({
           tag: "feColorMatrix",
           attrs: { type: "hueRotate" },
           numbers: [["values", smil(defs, "values", effect.hue, where)]],
         });
+      }
 
       const transfer = (numbers: () => Primitive["numbers"]): Primitive => ({
         tag: "feComponentTransfer",
@@ -478,8 +495,9 @@ const primitivesOf = (
         })),
       });
 
-      if (!rests(effect.brightness, 1))
+      if (!rests(effect.brightness, 1)) {
         out.push(transfer(() => [amount("slope", effect.brightness)]));
+      }
 
       if (!rests(effect.contrast, 1)) {
         const intercept = settled(
@@ -534,17 +552,20 @@ const DIGITS = 5;
 
 const still = (value: string): Moving => ({ value, still: value, nodes: [] });
 
+const frequencyText = ([fx, fy]: Vec): string =>
+  `${num(length(fx), DIGITS)} ${num(length(fy), DIGITS)}`;
+
 /** A `baseFrequency`: one number when both axes match, else `fx fy`, animated as SMIL when it moves. */
 const frequencyOf = (defs: Defs, given: Animated<Vec>, where: string): Moving => {
   const value = settled(given);
-  const text = ([fx, fy]: Vec): string => `${num(length(fx), DIGITS)} ${num(length(fy), DIGITS)}`;
 
-  if (!isLane(value))
+  if (!isLane(value)) {
     return value[0] === value[1]
       ? smil(defs, "baseFrequency", value[0], where, length)
-      : still(text(value));
+      : still(frequencyText(value));
+  }
 
-  if (value.keys.every((key) => key.value[0] === key.value[1]))
+  if (value.keys.every((key) => key.value[0] === key.value[1])) {
     return smil(
       defs,
       "baseFrequency",
@@ -552,13 +573,13 @@ const frequencyOf = (defs: Defs, given: Animated<Vec>, where: string): Moving =>
       where,
       length,
     );
-  const held = text(valueAt(value, defs.scene.still ?? 0, blendVec));
+  }
+  const held = frequencyText(valueAt(value, defs.scene.still ?? 0, blendVec));
 
   const lane = defs.lane(
     "baseFrequency",
     smilSafeWith(value, mixVec, where),
-    // SAFETY: a smil lane writes its value as the attribute's text, and a pair is two numbers apart.
-    (each) => ({ d: text(each) as PathData }),
+    (each) => ({ text: frequencyText(each) }),
     "smil",
   );
 
@@ -578,11 +599,14 @@ const noisePrimitives = (
   input: string,
   id: string,
   where: string,
-): Primitive[] => {
+): Array<Primitive> => {
   const noise = `${id}n`;
-  const [first, ...rest] = effect.ramp;
+  const [first, ...rest] = effect.stops;
+  if (!first) {
+    throw new Error("A noise ramp must contain a color stop.");
+  }
 
-  const out: Primitive[] = [
+  const out: Array<Primitive> = [
     {
       tag: "feTurbulence",
       attrs: {
@@ -594,13 +618,16 @@ const noisePrimitives = (
       },
       numbers: [["baseFrequency", frequencyOf(defs, effect.frequency, where)]],
     },
-    { tag: "feFlood", attrs: { result: `${id}c0` }, numbers: [], flood: first!.color },
+    { tag: "feFlood", attrs: { result: `${id}c0` }, numbers: [], flood: first.color },
   ];
 
   rest.forEach((stop, i) => {
-    const from = effect.ramp[i]!.offset;
+    const from = indexed(effect.stops, i, "Noise ramp stops").offset;
     const slope = stop.offset > from ? 1 / (stop.offset - from) : 1e4;
-    const [weight, color, mine, kept] = ["w", "f", "a", "b"].map((part) => `${id}${part}${i + 1}`);
+    const weight = `${id}w${i + 1}`;
+    const color = `${id}f${i + 1}`;
+    const mine = `${id}a${i + 1}`;
+    const kept = `${id}b${i + 1}`;
 
     out.push(
       {
@@ -608,26 +635,26 @@ const noisePrimitives = (
         attrs: {
           in: noise,
           values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${num(slope, DIGITS)} ${num(-from * slope, DIGITS)}`,
-          result: weight!,
+          result: weight,
         },
         numbers: [],
       },
-      { tag: "feFlood", attrs: { result: color! }, numbers: [], flood: stop.color },
+      { tag: "feFlood", attrs: { result: color }, numbers: [], flood: stop.color },
       {
         tag: "feComposite",
-        attrs: { in: color!, in2: weight!, operator: "in", result: mine! },
+        attrs: { in: color, in2: weight, operator: "in", result: mine },
         numbers: [],
       },
       {
         tag: "feComposite",
-        attrs: { in: `${id}c${i}`, in2: weight!, operator: "out", result: kept! },
+        attrs: { in: `${id}c${i}`, in2: weight, operator: "out", result: kept },
         numbers: [],
       },
       {
         tag: "feComposite",
         attrs: {
-          in: mine!,
-          in2: kept!,
+          in: mine,
+          in2: kept,
           operator: "arithmetic",
           k2: "1",
           k3: "1",
@@ -657,7 +684,7 @@ const embossPrimitives = (
   input: string,
   id: string,
   _where: string,
-): Primitive[] => {
+): Array<Primitive> => {
   const light: Primitive = {
     tag: "feDistantLight",
     attrs: { azimuth: num(effect.azimuth), elevation: num(effect.elevation) },
@@ -670,7 +697,7 @@ const embossPrimitives = (
   const flat = Math.sin((effect.elevation * Math.PI) / 180);
   const color = { "lighting-color": colorText(effect.color) };
 
-  const out: Primitive[] = [
+  const out: Array<Primitive> = [
     {
       tag: "feGaussianBlur",
       attrs: { in: input, result: height },
@@ -701,7 +728,9 @@ const embossPrimitives = (
     },
   ];
 
-  if (effect.specular === 0) return out;
+  if (effect.specular === 0) {
+    return out;
+  }
 
   return [
     ...out,
@@ -733,18 +762,20 @@ const embossPrimitives = (
 
 export const filterUrl = (
   defs: Defs,
-  effects: readonly Effect[],
+  effects: ReadonlyArray<Effect>,
   region: Box,
   key: string,
 ): string => {
   const where = `the effects on "${key}"`;
-  const primitives: Primitive[] = [];
+  const primitives: Array<Primitive> = [];
 
   /** Names what the primitives so far make, so a later one can read it again: the input of the next effect. */
   const named = (): string => {
     const before = primitives.pop();
 
-    if (before === undefined) return "SourceGraphic";
+    if (before === undefined) {
+      return "SourceGraphic";
+    }
     const input = before.attrs.result ?? `e${primitives.length}`;
 
     primitives.push({ ...before, attrs: { ...before.attrs, result: input } });
@@ -755,10 +786,12 @@ export const filterUrl = (
   for (const effect of effects) {
     if (effect.kind === "noise" || effect.kind === "emboss") {
       const input = named();
-      const make = effect.kind === "noise" ? noisePrimitives : embossPrimitives;
-
-      // SAFETY: make is the builder for this very effect's kind.
-      primitives.push(...make(defs, effect as never, input, `z${primitives.length}`, where));
+      const id = `z${primitives.length}`;
+      primitives.push(
+        ...(effect.kind === "noise"
+          ? noisePrimitives(defs, effect, input, id, where)
+          : embossPrimitives(defs, effect, input, id, where)),
+      );
       continue;
     }
 
@@ -771,8 +804,9 @@ export const filterUrl = (
     const input = before === undefined ? "SourceGraphic" : `e${primitives.length}`;
     const noise = `n${primitives.length}`;
 
-    if (before !== undefined)
+    if (before !== undefined) {
       primitives.push({ ...before, attrs: { ...before.attrs, result: input } });
+    }
     primitives.push(
       {
         tag: "feTurbulence",
@@ -806,7 +840,9 @@ export const filterUrl = (
     ),
   }));
 
-  if (twin) swap(defs, "filter", id);
+  if (twin) {
+    swap(defs, "filter", id);
+  }
 
   return `url(#${id})`;
 };
@@ -839,10 +875,11 @@ export const clipUrl = (defs: Defs, clip: Animated<Geometry>, shift: Vec, key: s
 
     const drawn = defs.draw(outline);
 
-    if (drawn.kind !== "element" || drawn.tag === "g")
+    if (drawn.kind !== "element" || drawn.tag === "g") {
       throw new Error(
         `The clip on "${key}" moves in a way its outline can't carry on its own, which lowering never writes. This is a bug in svjeez; please report it with the scene.`,
       );
+    }
     const { fill: _fill, "fill-rule": rule, ...attrs } = drawn.attrs;
 
     return {
@@ -885,10 +922,15 @@ export const pathId = (defs: Defs, path: Geometry, shift: Vec, key: string): str
       geometry,
     });
 
-    if (drawn.kind !== "element" || drawn.tag !== "path")
+    if (drawn.kind !== "element" || drawn.tag !== "path") {
       throw new Error(
         `The path of "${key}" did not draw as a single <path>, which lowering never writes. This is a bug in svjeez; please report it with the scene.`,
       );
+    }
 
-    return { moves: false, node: element("path", { d: drawn.attrs.d!, id: own }) };
+    const { d } = drawn.attrs;
+    if (d === undefined) {
+      throw new Error(`The path of "${key}" has no path data.`);
+    }
+    return { moves: false, node: element("path", { d, id: own }) };
   }).id;

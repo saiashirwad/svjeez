@@ -1,53 +1,72 @@
+import { required } from "../../required.ts";
 import { Group, Sequence, Shape, Text, moved, path, rect, span, track } from "svjeez";
 import { intro } from "./annotations";
 import { HEIGHT, STEP, UNIT, WIDTH, equipotential } from "./field";
 import { COOL, INK, MUTED, TEXT, WARM, mono } from "./style";
 
 /** The engineering frame: a hairline border, rulers along the top and left in u, and a scale bar. On the intro clock the border and ticks draw in and the numbers follow them. */
+const marksFixture = (length: number, every: number) =>
+  Array.from(
+    { length: Math.floor((length - 40) / every) },
+    (_, index) => 20 + every * (index + 1),
+  ).filter((at) => at < length - 20);
+
+const numbersFixture = (length: number) =>
+  Array.from({ length: Math.floor(length / UNIT) - 1 }, (_, index) => (index + 1) * UNIT);
+
+const drawnFixture = (start: number, duration: number) => track(0).to(1, span(start, duration));
+
+const shownFixture = (at: number, length: number) =>
+  track(0).to(1, span(0.1 + (0.8 * at) / length, 0.25));
+
+const ticksFixture = (length: number, every: number, long: number, across: boolean) =>
+  marksFixture(length, every).reduce(
+    (drawn, at) =>
+      across
+        ? drawn.moveTo([at, 20]).lineTo([at, 20 + long])
+        : drawn.moveTo([20, at]).lineTo([20 + long, at]),
+    path(),
+  );
+
 export const Rulers = () => {
-  const marks = (length: number, every: number) =>
-    Array.from(
-      { length: Math.floor((length - 40) / every) },
-      (_, index) => 20 + every * (index + 1),
-    ).filter((at) => at < length - 20);
-
-  const ticks = (length: number, every: number, long: number, across: boolean) =>
-    marks(length, every).reduce(
-      (drawn, at) =>
-        across
-          ? drawn.moveTo([at, 20]).lineTo([at, 20 + long])
-          : drawn.moveTo([20, at]).lineTo([20 + long, at]),
-      path(),
-    );
-
-  const numbers = (length: number) =>
-    Array.from({ length: Math.floor(length / UNIT) - 1 }, (_, index) => (index + 1) * UNIT);
-
-  const hair = { color: "#3A4556", width: 1 } as const;
+  const hair = { paint: "#3A4556", width: 1 } as const;
 
   /** Drawn in from 0 to 1 over `over` seconds from `start`. */
-  const drawn = (start: number, over: number) => track(0).to(1, span(start, over));
 
   /** A number fades in as the tick beside it is drawn: `at` along a ruler of `length` drawn from 0.1s for 0.8s. */
-  const shown = (at: number, length: number) =>
-    track(0).to(1, span(0.1 + (0.8 * at) / length, 0.25));
 
   return (
     <Sequence clock={intro}>
       <Group>
         <Shape
           geometry={moved(rect(WIDTH - 40, HEIGHT - 40), [20, 20])}
-          stroke={{ color: "#1E2633", width: 1 }}
-          draw={drawn(0, 1)}
+          stroke={{ paint: "#1E2633", width: 1 }}
+          draw={drawnFixture(0, 1)}
         />
-        <Shape geometry={ticks(WIDTH, 20, 4, true)} stroke={hair} draw={drawn(0.1, 0.8)} />
-        <Shape geometry={ticks(HEIGHT, 20, 4, false)} stroke={hair} draw={drawn(0.1, 0.8)} />
-        <Shape geometry={ticks(WIDTH, UNIT, 9, true)} stroke={hair} draw={drawn(0.1, 0.8)} />
-        <Shape geometry={ticks(HEIGHT, UNIT, 9, false)} stroke={hair} draw={drawn(0.1, 0.8)} />
-        {numbers(WIDTH).map((at) => (
+        <Shape
+          geometry={ticksFixture(WIDTH, 20, 4, true)}
+          stroke={hair}
+          draw={drawnFixture(0.1, 0.8)}
+        />
+        <Shape
+          geometry={ticksFixture(HEIGHT, 20, 4, false)}
+          stroke={hair}
+          draw={drawnFixture(0.1, 0.8)}
+        />
+        <Shape
+          geometry={ticksFixture(WIDTH, UNIT, 9, true)}
+          stroke={hair}
+          draw={drawnFixture(0.1, 0.8)}
+        />
+        <Shape
+          geometry={ticksFixture(HEIGHT, UNIT, 9, false)}
+          stroke={hair}
+          draw={drawnFixture(0.1, 0.8)}
+        />
+        {numbersFixture(WIDTH).map((at) => (
           <Text
             key={`x-${at}`}
-            opacity={shown(at, WIDTH)}
+            opacity={shownFixture(at, WIDTH)}
             font={mono}
             size={10}
             fill={MUTED}
@@ -57,10 +76,10 @@ export const Rulers = () => {
             {String(at / UNIT)}
           </Text>
         ))}
-        {numbers(HEIGHT).map((at) => (
+        {numbersFixture(HEIGHT).map((at) => (
           <Text
             key={`y-${at}`}
-            opacity={shown(at, HEIGHT)}
+            opacity={shownFixture(at, HEIGHT)}
             font={mono}
             size={10}
             fill={MUTED}
@@ -76,8 +95,8 @@ export const Rulers = () => {
             .lineTo([60, 958])
             .lineTo([60 + UNIT, 958])
             .lineTo([60 + UNIT, 950])}
-          stroke={{ color: TEXT, width: 1.5 }}
-          draw={drawn(0.6, 0.4)}
+          stroke={{ paint: TEXT, width: 1.5 }}
+          draw={drawnFixture(0.6, 0.4)}
         />
         <Text
           font={mono}
@@ -85,7 +104,7 @@ export const Rulers = () => {
           fill={TEXT}
           at={[60 + UNIT + 12, 958]}
           anchor={[0, 0.5]}
-          opacity={shown(HEIGHT, HEIGHT)}
+          opacity={shownFixture(HEIGHT, HEIGHT)}
         >
           1 u
         </Text>
@@ -107,10 +126,12 @@ export const Fallback = () => (
         key={`level-${value}`}
         geometry={equipotential(value, 8).reduce(
           (drawn, points) =>
-            points.slice(1).reduce((more, point) => more.lineTo(point), drawn.moveTo(points[0]!)),
+            points
+              .slice(1)
+              .reduce((more, point) => more.lineTo(point), drawn.moveTo(required(points[0]))),
           path(),
         )}
-        stroke={{ color: value > 0 ? WARM : COOL, width: 1.2 }}
+        stroke={{ paint: value > 0 ? WARM : COOL, width: 1.2 }}
         opacity={0.25 + 0.1 * Math.abs(value)}
       />
     ))}

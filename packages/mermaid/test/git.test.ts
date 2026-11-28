@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
-import { drawGit, parseGit, type GitDoc } from "../src/git.ts";
+import { drawGit, parseGit } from "../src/git.ts";
+import type { GitDoc } from "../src/git.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -19,9 +20,11 @@ const parse = (text: string): GitDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parseGit() did not throw");
@@ -82,8 +85,9 @@ describe("parse git", () => {
   });
 
   test("accepts every header spelling, and a quoted branch name with a slash", () => {
-    for (const header of ["gitGraph", "gitGraph:", "gitGraph LR", "gitGraph LR:"])
+    for (const header of ["gitGraph", "gitGraph:", "gitGraph LR", "gitGraph LR:"]) {
       expect(parse(`${header}\n commit`).direction).toBe("LR");
+    }
     expect(parse("gitGraph\n commit\n branch feature/login\n commit").branches).toEqual([
       "main",
       "feature/login",

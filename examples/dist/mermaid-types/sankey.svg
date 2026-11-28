@@ -2,7 +2,7 @@
   <title id="t">Sankey diagram</title>
   <desc id="d">A Mermaid sankey diagram drawn by @svjeez/mermaid.</desc>
   <style><![CDATA[
-svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--magenta-55-background:color-mix(in srgb,var(--magenta) 55%,var(--background));--blue-55-background:color-mix(in srgb,var(--blue) 55%,var(--background));--cyan-55-background:color-mix(in srgb,var(--cyan) 55%,var(--background));--orange-55-background:color-mix(in srgb,var(--orange) 55%,var(--background));--magenta-35-background:color-mix(in srgb,var(--magenta) 35%,var(--background));--blue-35-background:color-mix(in srgb,var(--blue) 35%,var(--background));--cyan-35-background:color-mix(in srgb,var(--cyan) 35%,var(--background))}
+svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--magenta-44_99999999999999-background:color-mix(in srgb,var(--magenta) 55%,var(--background));--blue-44_99999999999999-background:color-mix(in srgb,var(--blue) 55%,var(--background));--cyan-44_99999999999999-background:color-mix(in srgb,var(--cyan) 55%,var(--background));--orange-44_99999999999999-background:color-mix(in srgb,var(--orange) 55%,var(--background));--magenta-65-background:color-mix(in srgb,var(--magenta) 35%,var(--background));--blue-65-background:color-mix(in srgb,var(--blue) 35%,var(--background));--cyan-65-background:color-mix(in srgb,var(--cyan) 35%,var(--background))}
 @media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0}}
 
 @font-face{font-family:'JetBrains Mono';src:url(data:font/ttf;base64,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) format('truetype');font-weight:400;font-style:normal}
@@ -66,31 +66,31 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
     </linearGradient>
     <linearGradient id="g4" gradientUnits="userSpaceOnUse" x1="256.06" x2="414.06">
       <stop stop-color="var(--blue)"/>
-      <stop offset="1" stop-color="var(--magenta-55-background)"/>
+      <stop offset="1" stop-color="var(--magenta-44_99999999999999-background)"/>
     </linearGradient>
     <linearGradient id="g5" gradientUnits="userSpaceOnUse" x1="256.06" x2="414.06">
       <stop stop-color="var(--blue)"/>
-      <stop offset="1" stop-color="var(--blue-55-background)"/>
+      <stop offset="1" stop-color="var(--blue-44_99999999999999-background)"/>
     </linearGradient>
     <linearGradient id="g6" gradientUnits="userSpaceOnUse" x1="256.06" x2="584.06">
       <stop stop-color="var(--blue)"/>
-      <stop offset="1" stop-color="var(--cyan-55-background)"/>
+      <stop offset="1" stop-color="var(--cyan-44_99999999999999-background)"/>
     </linearGradient>
     <linearGradient id="g7" gradientUnits="userSpaceOnUse" x1="426.06" x2="584.06">
-      <stop stop-color="var(--magenta-55-background)"/>
-      <stop offset="1" stop-color="var(--orange-55-background)"/>
+      <stop stop-color="var(--magenta-44_99999999999999-background)"/>
+      <stop offset="1" stop-color="var(--orange-44_99999999999999-background)"/>
     </linearGradient>
     <linearGradient id="g8" gradientUnits="userSpaceOnUse" x1="426.06" x2="584.06">
-      <stop stop-color="var(--magenta-55-background)"/>
-      <stop offset="1" stop-color="var(--magenta-35-background)"/>
+      <stop stop-color="var(--magenta-44_99999999999999-background)"/>
+      <stop offset="1" stop-color="var(--magenta-65-background)"/>
     </linearGradient>
     <linearGradient id="g9" gradientUnits="userSpaceOnUse" x1="426.06" x2="584.06">
-      <stop stop-color="var(--blue-55-background)"/>
-      <stop offset="1" stop-color="var(--blue-35-background)"/>
+      <stop stop-color="var(--blue-44_99999999999999-background)"/>
+      <stop offset="1" stop-color="var(--blue-65-background)"/>
     </linearGradient>
     <linearGradient id="g10" gradientUnits="userSpaceOnUse" x1="426.06" x2="584.06">
-      <stop stop-color="var(--blue-55-background)"/>
-      <stop offset="1" stop-color="var(--cyan-35-background)"/>
+      <stop stop-color="var(--blue-44_99999999999999-background)"/>
+      <stop offset="1" stop-color="var(--cyan-65-background)"/>
     </linearGradient>
   </defs>
   <rect width="758" height="418" fill="var(--background)"/>
@@ -127,39 +127,39 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
       <text x="54.8" y="292.232" font-size="11.05" fill="var(--muted)">45</text>
     </g>
     <g class="a m15">
-      <rect x="414.06" y="123.069" width="12" height="112.5" rx="2" fill="var(--magenta-55-background)"/>
+      <rect x="414.06" y="123.069" width="12" height="112.5" rx="2" fill="var(--magenta-44_99999999999999-background)"/>
       <rect x="429.06" y="170.319" width="66.06" height="18" rx="3" fill="var(--background)" opacity="0.72"/>
       <text x="432.06" y="183.999" font-size="13" fill="var(--text)">Homes</text>
       <text x="478.86" y="183.297" font-size="11.05" fill="var(--muted)">50</text>
     </g>
     <g class="a m16">
-      <rect x="414.06" y="260.569" width="12" height="78.75" rx="2" fill="var(--blue-55-background)"/>
+      <rect x="414.06" y="260.569" width="12" height="78.75" rx="2" fill="var(--blue-44_99999999999999-background)"/>
       <rect x="429.06" y="290.944" width="89.46" height="18" rx="3" fill="var(--background)" opacity="0.72"/>
       <text x="432.06" y="304.624" font-size="13" fill="var(--text)">Industry</text>
       <text x="502.26" y="303.922" font-size="11.05" fill="var(--muted)">35</text>
     </g>
     <g class="a m17">
-      <rect x="584.06" y="14.5" width="12" height="33.75" rx="2" fill="var(--cyan-55-background)"/>
+      <rect x="584.06" y="14.5" width="12" height="33.75" rx="2" fill="var(--cyan-44_99999999999999-background)"/>
       <text x="602.06" y="36.055" font-size="13" fill="var(--text)">Losses</text>
       <text x="656.66" y="35.353" font-size="11.05" fill="var(--muted)">15</text>
     </g>
     <g class="a m18">
-      <rect x="584.06" y="73.25" width="12" height="63" rx="2" fill="var(--orange-55-background)"/>
+      <rect x="584.06" y="73.25" width="12" height="63" rx="2" fill="var(--orange-44_99999999999999-background)"/>
       <text x="602.06" y="109.43" font-size="13" fill="var(--text)">Heating</text>
       <text x="664.46" y="108.728" font-size="11.05" fill="var(--muted)">28</text>
     </g>
     <g class="a m19">
-      <rect x="584.06" y="161.25" width="12" height="49.5" rx="2" fill="var(--magenta-35-background)"/>
+      <rect x="584.06" y="161.25" width="12" height="49.5" rx="2" fill="var(--magenta-65-background)"/>
       <text x="602.06" y="190.68" font-size="13" fill="var(--text)">Lighting</text>
       <text x="672.26" y="189.978" font-size="11.05" fill="var(--muted)">22</text>
     </g>
     <g class="a m20">
-      <rect x="584.06" y="235.75" width="12" height="56.25" rx="2" fill="var(--blue-35-background)"/>
+      <rect x="584.06" y="235.75" width="12" height="56.25" rx="2" fill="var(--blue-65-background)"/>
       <text x="602.06" y="268.555" font-size="13" fill="var(--text)">Motors</text>
       <text x="656.66" y="267.853" font-size="11.05" fill="var(--muted)">25</text>
     </g>
     <g class="a m21">
-      <rect x="584.06" y="317" width="12" height="22.5" rx="2" fill="var(--cyan-35-background)"/>
+      <rect x="584.06" y="317" width="12" height="22.5" rx="2" fill="var(--cyan-65-background)"/>
       <text x="602.06" y="332.93" font-size="13" fill="var(--text)">Heat</text>
       <text x="641.06" y="332.228" font-size="11.05" fill="var(--muted)">10</text>
     </g>

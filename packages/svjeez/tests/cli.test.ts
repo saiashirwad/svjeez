@@ -6,13 +6,13 @@ import type { LaneReport } from "svjeez/tools";
 
 interface Build {
   readonly svg: string;
-  readonly warnings: readonly string[];
-  readonly lanes: readonly LaneReport[];
+  readonly warnings: ReadonlyArray<string>;
+  readonly lanes: ReadonlyArray<LaneReport>;
   readonly duration?: number;
   readonly loop?: boolean;
 }
 
-const cli = (...args: string[]) =>
+const cli = (...args: Array<string>) =>
   Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), ...args]);
 
 const skill = readFileSync(join(import.meta.dir, "../skills/svjeez/SKILL.md"), "utf8");
@@ -24,8 +24,9 @@ test("svjeez skill prints the skill", () => {
 test("svjeez skill --install copies the skill, its examples and its modules, and can run again", () => {
   const dir = mkdtempSync(join(tmpdir(), "svjeez-skill-"));
 
-  for (let run = 0; run < 2; run++)
+  for (let run = 0; run < 2; run++) {
     expect(cli("skill", "--install", "--dir", dir).exitCode).toBe(0);
+  }
   expect(readFileSync(join(dir, "svjeez/SKILL.md"), "utf8")).toBe(skill);
 
   for (const folder of ["examples", "modules"]) {
@@ -86,7 +87,7 @@ test("svjeez video rejects a --format that contradicts --out", () => {
 });
 
 /** A stand-in @svjeez/video that writes the options it got as the file's bytes. */
-const videoOptions = (...flags: string[]) => {
+const videoOptions = (...flags: Array<string>) => {
   const dir = mkdtempSync(join(tmpdir(), "svjeez-preview-"));
   const module = join(dir, "node_modules/@svjeez/video");
   mkdirSync(module, { recursive: true });
@@ -96,7 +97,7 @@ const videoOptions = (...flags: string[]) => {
   );
   writeFileSync(
     join(module, "index.js"),
-    "exports.video = async (svg, o) => ({ bytes: new TextEncoder().encode(JSON.stringify(o)), codec: 'x', frames: 1, playTime: 1, colorScheme: 'light' });",
+    "exports.video = async (svg, o) => ({ bytes: new TextEncoder().encode(JSON.stringify(o)), codec: 'x', frames: 1, duration: 1, scheme: 'light' });",
   );
   writeFileSync(join(dir, "package.json"), "{}");
 
@@ -119,7 +120,10 @@ const videoOptions = (...flags: string[]) => {
 
   expect(result.exitCode).toBe(0);
 
-  return JSON.parse(readFileSync(out, "utf8"));
+  const options: { fps: number; scale: number; quality: string } = JSON.parse(
+    readFileSync(out, "utf8"),
+  );
+  return options;
 };
 
 test("svjeez video --preview defaults fps 12, scale 1 and quality low", () => {
@@ -190,7 +194,7 @@ test("svjeez svg says what is wrong with a param, naming its path", () => {
   const { dir, file } = template();
   const data = join(dir, "data.json");
 
-  const fails = (args: string[], message: string) => {
+  const fails = (args: Array<string>, message: string) => {
     const result = cli("svg", file, ...args);
     expect(result.exitCode).toBe(1);
     expect(result.stderr.toString()).toContain(message);
@@ -226,7 +230,7 @@ test("svjeez svg emits a scene model default export, and --json reports its buil
   const build: Build = JSON.parse(cli("svg", file, "--json").stdout.toString());
 
   expect(build.svg).toContain(`data-key="#1" data-source="${file}:`);
-  expect(build.svg.replace(/ data-(key|source)="[^"]*"/g, "")).toBe(out.stdout.toString());
+  expect(build.svg.replaceAll(/ data-(key|source)="[^"]*"/g, "")).toBe(out.stdout.toString());
   expect(build).toMatchObject({ duration: 2, loop: true, warnings: [] });
 });
 
@@ -286,7 +290,9 @@ test("svjeez dev serves the scene with its params and rebuilds it when the scene
     while (!/at (http:\S+)/.test(printed)) {
       const { value, done } = await reader.read();
 
-      if (done) throw new Error(`dev ended: ${printed}${await new Response(server.stderr).text()}`);
+      if (done) {
+        throw new Error(`dev ended: ${printed}${await new Response(server.stderr).text()}`);
+      }
       printed += new TextDecoder().decode(value);
     }
 
@@ -297,7 +303,9 @@ test("svjeez dev serves the scene with its params and rebuilds it when the scene
       fetch(`${url}/state`).then((r) => r.json());
 
     const until = async (version: number) => {
-      for (let i = 0; i < 100 && (await state()).version < version; i++) await Bun.sleep(50);
+      for (let i = 0; i < 100 && (await state()).version < version; i++) {
+        await Bun.sleep(50);
+      }
 
       return state();
     };
@@ -361,11 +369,15 @@ test("svjeez frames samples a scene that plays once to its end and clears the fr
   writeFileSync(file, ONCE);
   mkdirSync(out);
 
-  for (const stale of ["frame-09-9_000s.png", "sheet.png"]) writeFileSync(join(out, stale), "old");
+  for (const stale of ["frame-09-9_000s.png", "sheet.png"]) {
+    writeFileSync(join(out, stale), "old");
+  }
   writeFileSync(join(out, "notes.txt"), "keep");
   const result = cli("frames", file, "--out", out, "--count", "3");
 
-  if (result.exitCode !== 0 && /Chromium|playwright-core/.test(result.stderr.toString())) return;
+  if (result.exitCode !== 0 && /Chromium|playwright-core/.test(result.stderr.toString())) {
+    return;
+  }
   expect(result.exitCode).toBe(0);
   expect(result.stdout.toString()).toContain("plays once, 5s");
   expect(result.stdout.toString()).not.toContain("loop 5s");
@@ -383,7 +395,9 @@ test("frames and check --browser sample the scene's duration, not the shorter pe
   const dir = mkdtempSync(join(tmpdir(), "svjeez-period-"));
   const result = cli("frames", scene, "--out", dir, "--count", "4");
 
-  if (result.exitCode !== 0 && /Chromium|playwright-core/.test(result.stderr.toString())) return;
+  if (result.exitCode !== 0 && /Chromium|playwright-core/.test(result.stderr.toString())) {
+    return;
+  }
   expect(result.exitCode).toBe(0);
   expect(result.stdout.toString()).toContain("loop 8s");
   expect(readdirSync(dir).sort()).toEqual([
@@ -498,7 +512,7 @@ const tiny = () => {
 test("svjeez perf rejects bad flags before launching a browser", () => {
   const file = tiny();
 
-  const cases: [string[], string][] = [
+  const cases: Array<[Array<string>, string]> = [
     [["--ms", "0"], "--ms needs a positive number of milliseconds, got 0."],
     [["--ms", "fast"], '--ms needs a number, got "fast".'],
     [["--windows", "1.5"], "--windows needs a positive whole number, got 1.5."],

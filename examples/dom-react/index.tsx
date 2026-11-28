@@ -8,11 +8,11 @@ export default await film(
     await snap("start");
 
     await page.locator('[data-key="col-todo"] button').first().click();
-    await snap("moved", { over: 0.7 });
+    await snap("moved", { duration: 0.7 });
 
     await page.locator("input").pressSequentially("Write the docs", { delay: 15 });
     await page.getByRole("button", { name: "Add" }).click();
-    await snap("added", { over: 0.7 });
+    await snap("added", { duration: 0.7 });
   },
   {
     scheme: "both",

@@ -18,11 +18,12 @@ export const reactIdentify = (el: Element): string | undefined => {
     return: Fiber | null;
   }
 
-  const hosts = [3, 4, 5, 26, 27];
+  const hosts = new Set([3, 4, 5, 26, 27]);
 
   const fiberOf = (node: Element): Fiber | null => {
     const prop = Object.keys(node).find((name) => name.startsWith("__reactFiber$"));
     // SAFETY: React stores the fiber of a DOM node under this property.
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- React's private expando has no public DOM typing; this adapter reads its documented internal Fiber shape.
     const stored: Record<string, Fiber | undefined> = Object(node);
 
     return prop ? (stored[prop] ?? null) : null;
@@ -30,11 +31,16 @@ export const reactIdentify = (el: Element): string | undefined => {
 
   /** Where the children of the host fiber `host` are: its own identity, or else its tag and position under whatever scopes it. */
   const scopeOf = (host: Fiber | null): string => {
-    if (!host || host.tag !== 5) return "";
+    if (!host || host.tag !== 5) {
+      return "";
+    }
 
+    // oxlint-disable-next-line @nkzw/no-instanceof -- Fiber stateNode may be a component or root; only native DOM elements have an identity here.
     const own = host.stateNode instanceof Element ? identify(host.stateNode) : undefined;
 
-    if (own !== undefined) return own;
+    if (own !== undefined) {
+      return own;
+    }
 
     return `${scopeOf(hostAbove(host))}|${String(host.type)}${host.index}`;
   };
@@ -42,7 +48,9 @@ export const reactIdentify = (el: Element): string | undefined => {
   const hostAbove = (fiber: Fiber): Fiber | null => {
     let above = fiber.return;
 
-    while (above && !hosts.includes(above.tag)) above = above.return;
+    while (above && !hosts.has(above.tag)) {
+      above = above.return;
+    }
 
     return above;
   };
@@ -51,11 +59,15 @@ export const reactIdentify = (el: Element): string | undefined => {
     let fiber = fiberOf(node);
 
     while (fiber) {
-      if (fiber.key !== null) return `${scopeOf(hostAbove(fiber))}|${fiber.key}`;
+      if (fiber.key !== null) {
+        return `${scopeOf(hostAbove(fiber))}|${fiber.key}`;
+      }
 
       const above: Fiber | null = fiber.return;
 
-      if (!above || hosts.includes(above.tag) || above.child !== fiber || fiber.sibling) return;
+      if (!above || hosts.has(above.tag) || above.child !== fiber || fiber.sibling) {
+        return;
+      }
 
       fiber = above;
     }

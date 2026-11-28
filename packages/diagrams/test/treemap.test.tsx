@@ -1,10 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { Group, Shape, circle, font, scene, span } from "svjeez";
-import { SceneError, check, svg, type Child } from "svjeez/tools";
+import type { Child } from "svjeez";
+
+import { SceneError, check, svg } from "svjeez/tools";
 import type { DiagramColors } from "../src/kit.tsx";
 import { layoutTreemap } from "../src/layout/treemap.ts";
 import { treemap } from "../src/treemap.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const leafHelper = (id: string, value: number) => ({ id, value, children: [] });
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
@@ -29,7 +33,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -45,23 +51,29 @@ const nodes = {
 
 describe("treemap layout", () => {
   test("leaves fill the rectangle in proportion to their value without overlapping", () => {
-    const leaf = (id: string, value: number) => ({ id, value, children: [] });
-
-    const boxes = layoutTreemap([leaf("a", 6), leaf("b", 3), leaf("c", 1)], 200, 100, {
-      gap: 0,
-      header: 28,
-      short: 18,
-      side: 4,
-    });
+    const boxes = layoutTreemap(
+      [leafHelper("a", 6), leafHelper("b", 3), leafHelper("c", 1)],
+      200,
+      100,
+      {
+        gap: 0,
+        header: 28,
+        short: 18,
+        side: 4,
+      },
+    );
 
     const area = (id: string) => {
-      const b = boxes.find((x) => x.id === id)!;
+      const b = boxes.find((x) => x.id === id);
+      if (b === undefined || b === null) {
+        throw new Error("Expected b to be present.");
+      }
 
       return b.w * b.h;
     };
 
     expect(area("a") + area("b") + area("c")).toBe(200 * 100);
-    expect(area("a")).toBeCloseTo(12000, -2);
+    expect(area("a")).toBeCloseTo(12_000, -2);
     expect(area("c")).toBeCloseTo(2000, -2);
   });
 
@@ -154,6 +166,7 @@ describe("treemap", () => {
     ).toContain("loop");
     expect(thrown(() => treemap({ nodes: {} }, options)).problem).toContain("at least one node");
     // SAFETY: a value the types forbid, on purpose, to read the runtime error
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
     expect(thrown(() => treemap({ nodes }, options).part("x" as never)).problem).toBe(
       'treemap() has no part "x".',
     );

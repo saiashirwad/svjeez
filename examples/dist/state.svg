@@ -2,7 +2,7 @@
   <title id="t">Agent lifecycle</title>
   <desc id="d">A state machine for an agent run, walked once: idle, then working (planning and calling tools in turn), waiting on the user, working again, done.</desc>
   <style><![CDATA[
-svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--muted-8-background:color-mix(in srgb,var(--muted) 8%,var(--background));--blue-22-muted-8-background:color-mix(in srgb,var(--blue) 22%,var(--muted-8-background));--magenta-10-muted-8-background:color-mix(in srgb,var(--magenta) 10%,var(--muted-8-background));--orange-22-muted-8-background:color-mix(in srgb,var(--orange) 22%,var(--muted-8-background));--cyan-22-muted-8-background:color-mix(in srgb,var(--cyan) 22%,var(--muted-8-background));--red-22-muted-8-background:color-mix(in srgb,var(--red) 22%,var(--muted-8-background));--muted-16-background:color-mix(in srgb,var(--muted) 16%,var(--background));--blue-22-muted-16-background:color-mix(in srgb,var(--blue) 22%,var(--muted-16-background));--orange-22-muted-16-background:color-mix(in srgb,var(--orange) 22%,var(--muted-16-background))}
+svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--muted-92-background:color-mix(in srgb,var(--muted) 8%,var(--background));--blue-78-muted-92-background:color-mix(in srgb,var(--blue) 22%,var(--muted-92-background));--magenta-90-muted-92-background:color-mix(in srgb,var(--magenta) 10%,var(--muted-92-background));--orange-78-muted-92-background:color-mix(in srgb,var(--orange) 22%,var(--muted-92-background));--cyan-78-muted-92-background:color-mix(in srgb,var(--cyan) 22%,var(--muted-92-background));--red-78-muted-92-background:color-mix(in srgb,var(--red) 22%,var(--muted-92-background));--muted-84-background:color-mix(in srgb,var(--muted) 16%,var(--background));--blue-78-muted-84-background:color-mix(in srgb,var(--blue) 22%,var(--muted-84-background));--orange-78-muted-84-background:color-mix(in srgb,var(--orange) 22%,var(--muted-84-background))}
 @media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0}}
 
 @font-face{font-family:'JetBrains Mono';src:url(data:font/ttf;base64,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) format('truetype');font-weight:400;font-style:normal}
@@ -30,36 +30,36 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
   <g transform="translate(480 270)" class="a m8">
     <g transform="translate(-584.535 -151.5)" style="transform-origin:0 0;scale:0.77" font-size="11.9" fill="none">
       <g transform="translate(62 112.5)">
-        <rect width="67.2" height="39" rx="8" fill="var(--blue-22-muted-8-background)" stroke="var(--blue)" stroke-width="1.5"/>
+        <rect width="67.2" height="39" rx="8" fill="var(--blue-78-muted-92-background)" stroke="var(--blue)" stroke-width="1.5"/>
         <text x="16.8" y="24.54" font-size="14" fill="var(--text)">Idle</text>
       </g>
       <g transform="translate(278.32 56)">
-        <rect width="486.72" height="152" rx="10" fill="var(--magenta-10-muted-8-background)" stroke="var(--magenta)" stroke-width="1.5"/>
+        <rect width="486.72" height="152" rx="10" fill="var(--magenta-90-muted-92-background)" stroke="var(--magenta)" stroke-width="1.5"/>
         <line x1="0" y1="36" x2="486.72" y2="36" fill="none" stroke="var(--magenta)"/>
         <text x="213.96" y="23.04" font-size="14" fill="var(--text)">Working</text>
       </g>
       <g transform="translate(942.72 225)">
-        <rect width="159.6" height="39" rx="8" fill="var(--orange-22-muted-8-background)" stroke="var(--orange)" stroke-width="1.5"/>
+        <rect width="159.6" height="39" rx="8" fill="var(--orange-78-muted-92-background)" stroke="var(--orange)" stroke-width="1.5"/>
         <text x="16.8" y="24.54" font-size="14" fill="var(--text)">Waiting on user</text>
       </g>
       <g transform="translate(988.92 0)">
-        <rect width="67.2" height="39" rx="8" fill="var(--cyan-22-muted-8-background)" stroke="var(--cyan)" stroke-width="1.5"/>
+        <rect width="67.2" height="39" rx="8" fill="var(--cyan-78-muted-92-background)" stroke="var(--cyan)" stroke-width="1.5"/>
         <text x="16.8" y="24.54" font-size="14" fill="var(--text)">Done</text>
       </g>
       <g transform="translate(980.52 75)">
-        <rect width="84" height="39" rx="8" fill="var(--red-22-muted-8-background)" stroke="var(--red)" stroke-width="1.5"/>
+        <rect width="84" height="39" rx="8" fill="var(--red-78-muted-92-background)" stroke="var(--red)" stroke-width="1.5"/>
         <text x="16.8" y="24.54" font-size="14" fill="var(--text)">Failed</text>
       </g>
       <g transform="translate(967.92 150)">
-        <rect width="109.2" height="39" rx="8" fill="var(--muted-8-background)" stroke="var(--muted)"/>
+        <rect width="109.2" height="39" rx="8" fill="var(--muted-92-background)" stroke="var(--muted)"/>
         <text x="16.8" y="24.54" font-size="14" fill="var(--text)">Cancelled</text>
       </g>
       <g transform="translate(356.32 108)">
-        <rect width="100.8" height="39" rx="8" fill="var(--blue-22-muted-16-background)" stroke="var(--blue)" stroke-width="1.5"/>
+        <rect width="100.8" height="39" rx="8" fill="var(--blue-78-muted-84-background)" stroke="var(--blue)" stroke-width="1.5"/>
         <text x="16.8" y="24.54" font-size="14" fill="var(--text)">Planning</text>
       </g>
       <g transform="translate(606.24 108)">
-        <rect width="142.8" height="39" rx="8" fill="var(--orange-22-muted-16-background)" stroke="var(--orange)" stroke-width="1.5"/>
+        <rect width="142.8" height="39" rx="8" fill="var(--orange-78-muted-84-background)" stroke="var(--orange)" stroke-width="1.5"/>
         <text x="16.8" y="24.54" font-size="14" fill="var(--text)">Calling tools</text>
       </g>
       <path d="M14 132L55 132" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -113,9 +113,9 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
       <text x="854.93" y="98.784" fill="var(--text)">error</text>
       <rect x="840.06" y="160.5" width="52.84" height="18" rx="3" fill="var(--background)"/>
       <text x="845.06" y="173.784" fill="var(--text)">cancel</text>
-      <rect x="512.4" y="118.5" width="38.56" height="18" rx="3" fill="var(--muted-8-background)"/>
+      <rect x="512.4" y="118.5" width="38.56" height="18" rx="3" fill="var(--muted-92-background)"/>
       <text x="517.4" y="131.784" fill="var(--text)">plan</text>
-      <rect x="515.76" y="174" width="52.84" height="18" rx="3" fill="var(--muted-8-background)"/>
+      <rect x="515.76" y="174" width="52.84" height="18" rx="3" fill="var(--muted-92-background)"/>
       <text x="520.76" y="187.284" fill="var(--text)">result</text>
     </g>
   </g>

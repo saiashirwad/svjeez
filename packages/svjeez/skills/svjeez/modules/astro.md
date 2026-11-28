@@ -81,7 +81,7 @@ const theme = tokens({
   dark: { background: "#090A0C", text: "#F5F5F7" },
 });
 const t = span(0, 2);
-const bob = track(0).to(-6, t, ease.inOut).to(0, t.next(2), ease.inOut).loop(4);
+const bob = track(0).to(-6, t, { curve: ease.inOut }).to(0, t.next(2), { curve: ease.inOut }).loop(4);
 
 export default ogScene({ theme, title: "Home card", desc: "Home page link preview." }, (canvas) => (
   <Group>

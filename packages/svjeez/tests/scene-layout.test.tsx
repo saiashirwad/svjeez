@@ -21,10 +21,11 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
 } from "svjeez";
-import type { StackProps } from "svjeez/tools";
-import { boxesOf, isLane, placements, svg, valueAt, type Model } from "svjeez/tools";
+import type { SceneElement, StackProps } from "svjeez";
+
+import { boxesOf, isLane, placements, svg, valueAt } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -42,7 +43,9 @@ const find = (model: Model.Scene, key: string): Model.SceneNode => {
 
   const found = visit(model.root);
 
-  if (!found) throw new Error(`no node "${key}"`);
+  if (!found) {
+    throw new Error(`no node "${key}"`);
+  }
 
   return found;
 };
@@ -58,12 +61,16 @@ const placed = (node: Model.SceneNode): Model.Box => {
 const sampled =
   <T,>(blend: (a: T, b: T, u: number) => T) =>
   (value: Model.Animated<T>, t: number): T => {
-    if (!isLane(value)) return value;
+    if (!isLane(value)) {
+      return value;
+    }
     const keys = value.keys;
     const i = keys.findLastIndex((key) => key.t <= t);
     const [a, b] = [keys[Math.max(0, i)]!, keys[i + 1]];
 
-    if (i < 0 || !b) return a.value;
+    if (i < 0 || !b) {
+      return a.value;
+    }
 
     return blend(a.value, b.value, (t - a.t) / (b.t - a.t));
   };
@@ -139,7 +146,9 @@ describe("text", () => {
       "t",
     );
 
-    if (node.kind !== "text") throw new Error("not text");
+    if (node.kind !== "text") {
+      throw new Error("not text");
+    }
 
     expect(node.lines.map(said)).toEqual(["aa bb", "cc dd", "abcdef", "ghij"]);
     expect(node.lines.every((line) => mono.measure(said(line), 10) <= 40)).toBe(true);
@@ -156,7 +165,9 @@ describe("text", () => {
       "t",
     );
 
-    if (node.kind !== "text") throw new Error("not text");
+    if (node.kind !== "text") {
+      throw new Error("not text");
+    }
     const [one, three] = node.lines;
 
     expect(node.box.x).toBe(0);
@@ -183,19 +194,19 @@ describe("text", () => {
   });
 });
 
-describe("baseline-center", () => {
-  const placed = (anchor: "baseline" | "baseline-center") =>
-    placements(
-      made(() => (
-        <Text key="t" font={mono} size={10} at={[30, 20]} anchor={anchor} fill="#000000">
-          Ab
-        </Text>
-      )),
-      0,
-    )[0]!.box;
+const placedBaselineCenter = (anchor: "baseline" | "baseline-center") =>
+  placements(
+    made(() => (
+      <Text key="t" font={mono} size={10} at={[30, 20]} anchor={anchor} fill="#000000">
+        Ab
+      </Text>
+    )),
+    0,
+  )[0]!.box;
 
+describe("baseline-center", () => {
   test("places exactly as baseline", () => {
-    expect(placed("baseline-center")).toEqual(placed("baseline"));
+    expect(placedBaselineCenter("baseline-center")).toEqual(placedBaselineCenter("baseline"));
   });
 });
 
@@ -289,7 +300,7 @@ describe("containers", () => {
   });
 
   test("a child that brings its own at, still or moving, is told the container places it", () => {
-    for (const where of [[1, 1] as const, track([0, 0]).to([1, 1], span(0, 1))])
+    for (const where of [[1, 1] as const, track([0, 0]).to([1, 1], span(0, 1))]) {
       expect(() =>
         made(() => (
           <Stack key="s">
@@ -297,6 +308,7 @@ describe("containers", () => {
           </Stack>
         )),
       ).toThrow('<Shape> "a" has its own at, but the <Stack> it sits in places it');
+    }
   });
 
   test("a child turns around where it was placed, since layout reads its box at rest", () => {
@@ -307,7 +319,7 @@ describe("containers", () => {
           fill="#000000"
           key="b"
           geometry={rect(10, 10)}
-          rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)}
+          rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
           motion={{ offset: [0, 5] }}
         />
       </Stack>
@@ -320,6 +332,23 @@ describe("containers", () => {
   });
 });
 
+const colJustifyAndAlignTakeAFractionAndJustifyA = (props: Partial<StackProps>) =>
+  made(() => (
+    <Stack key="col" height={50} width={20} {...props}>
+      <Shape fill="#000000" key="a" geometry={rect(10, 10)} />
+      <Shape fill="#000000" key="b" geometry={rect(10, 10)} />
+    </Stack>
+  ));
+
+const windowAlignStretchWidensEachContainerChildToTheStack = () => (
+  <Stack key="w" stretch fill="#ffffff" stroke={{ paint: "#000000", width: 2 }}>
+    <Stack key="bar" direction="row" padding={2} fill="#cccccc">
+      <Shape fill="#000000" key="dot" geometry={circle(2)} />
+    </Stack>
+    <Shape fill="#000000" key="body" geometry={rect(40, 10)} />
+  </Stack>
+);
+
 describe("containers that draw themselves", () => {
   test("a stack with a fill and a stroke draws a background sized to its content, under it", () => {
     const model = made(() => (
@@ -328,7 +357,7 @@ describe("containers that draw themselves", () => {
         padding={4}
         gap={2}
         fill="#eeeeee"
-        stroke={{ color: "#000000", width: 2 }}
+        stroke={{ paint: "#000000", width: 2 }}
         radius={3}
         at={[10, 10]}
       >
@@ -354,7 +383,7 @@ describe("containers that draw themselves", () => {
 
   test("an unstroked child starts at the stroke's inner edge, never under it", () => {
     const model = made(() => (
-      <Stack key="window" fill="#ffffff" stroke={{ color: "#000000", width: 1.5 }}>
+      <Stack key="window" fill="#ffffff" stroke={{ paint: "#000000", width: 1.5 }}>
         <Shape fill="#000000" key="bar" geometry={rect(40, 10)} />
       </Stack>
     ));
@@ -436,7 +465,7 @@ describe("containers that draw themselves", () => {
       const color = track<`#${string}`>("#ffffff").to("#00ff00", span(0, 1));
 
       return (
-        <Grid key="grid" columns={2} gap={2} padding={2} fill={fill} stroke={{ color }}>
+        <Grid key="grid" columns={2} gap={2} padding={2} fill={fill} stroke={{ paint: color }}>
           <Shape fill="#000000" key="a" geometry={rect(10, 10)} />
           <Shape fill="#000000" key="b" geometry={rect(10, 10)} />
         </Grid>
@@ -451,41 +480,36 @@ describe("containers that draw themselves", () => {
   });
 
   test("justify and align take a fraction, and justify a function of the free room and child count", () => {
-    const col = (props: Partial<StackProps>) =>
-      made(() => (
-        <Stack key="col" height={50} width={20} {...props}>
-          <Shape fill="#000000" key="a" geometry={rect(10, 10)} />
-          <Shape fill="#000000" key="b" geometry={rect(10, 10)} />
-        </Stack>
-      ));
-
-    const quarter = col({ justify: 0.25, align: 0.5 });
+    const quarter = colJustifyAndAlignTakeAFractionAndJustifyA({ justify: 0.25, align: 0.5 });
 
     expect(placed(find(quarter, "col/a"))).toEqual({ x: 5, y: 7.5, width: 10, height: 10 });
 
-    const last = col({ justify: (free: number, count: number) => [0, free].slice(0, count) });
+    const last = colJustifyAndAlignTakeAFractionAndJustifyA({
+      justify: (free: number, count: number) => [0, free].slice(0, count),
+    });
 
     expect(placed(find(last, "col/b"))).toEqual({ x: 0, y: 40, width: 10, height: 10 });
-    expect(() => col({ justify: 2 })).toThrow("<Stack> justify takes");
-    expect(() => col({ justify: () => [0] })).toThrow("gave 1 offsets for 2 children");
+    expect(() => colJustifyAndAlignTakeAFractionAndJustifyA({ justify: 2 })).toThrow(
+      "<Stack> justify takes",
+    );
+    expect(() => colJustifyAndAlignTakeAFractionAndJustifyA({ justify: () => [0] })).toThrow(
+      "gave 1 offsets for 2 children",
+    );
   });
 
   test("align stretch widens each container child to the stack's inner width, in a morph too", () => {
-    const window = () => (
-      <Stack key="w" stretch fill="#ffffff" stroke={{ color: "#000000", width: 2 }}>
-        <Stack key="bar" direction="row" padding={2} fill="#cccccc">
-          <Shape fill="#000000" key="dot" geometry={circle(2)} />
-        </Stack>
-        <Shape fill="#000000" key="body" geometry={rect(40, 10)} />
-      </Stack>
-    );
-
-    const model = made(window);
+    const model = made(windowAlignStretchWidensEachContainerChildToTheStack);
 
     expect(placed(find(model, "w/bar"))).toEqual({ x: 2, y: 2, width: 40, height: 8 });
     expect(placed(find(model, "w/bar/background"))).toEqual({ x: 2, y: 2, width: 40, height: 8 });
 
-    const morphed = made(() => morph(window(), window(), span(1, 1)));
+    const morphed = made(() =>
+      morph(
+        windowAlignStretchWidensEachContainerChildToTheStack(),
+        windowAlignStretchWidensEachContainerChildToTheStack(),
+        span(1, 1),
+      ),
+    );
 
     expect(placed(find(morphed, "w/bar"))).toEqual({ x: 2, y: 2, width: 40, height: 8 });
   });
@@ -560,7 +584,7 @@ describe("anchors", () => {
 
     const model = made(() => (
       <Group>
-        <Group offset={track([0, 0]).to([100, 40], span(1, 2), ease.inOut)}>
+        <Group offset={track([0, 0]).to([100, 40], span(1, 2), { curve: ease.inOut })}>
           <Shape fill="#000000" key="target" ref={target} geometry={rect(10, 10)} />
         </Group>
         <Group key="other" offset={[7, 3]}>
@@ -581,7 +605,9 @@ describe("anchors", () => {
       if (u !== undefined) {
         expect(x).toBeCloseTo(-2 + 100 * u, 1);
         expect(y).toBeCloseTo(2 + 40 * u, 1);
-      } else expect(y).toBeCloseTo((x + 2) * 0.4 + 2, 0);
+      } else {
+        expect(y).toBeCloseTo((x + 2) * 0.4 + 2, 0);
+      }
     }
   });
 
@@ -590,7 +616,10 @@ describe("anchors", () => {
 
     const model = made(() => (
       <Group>
-        <Group offset={[100, 50]} rotate={track(0).to(360, span(0, 4), ease.linear).loop(4)}>
+        <Group
+          offset={[100, 50]}
+          rotate={track(0).to(360, span(0, 4), { curve: ease.linear }).loop(4)}
+        >
           <Shape
             fill="#000000"
             key="target"
@@ -679,7 +708,7 @@ describe("arrows", () => {
       <Group>
         <Shape fill="#000000" key="a" ref={a} geometry={rect(20, 20)} at={[0, 0]} />
         <Shape fill="#000000" key="b" ref={b} geometry={rect(20, 20)} at={[100, 0]} />
-        <Arrow key="link" from={a.right} to={b.left} inset={5} stroke={{ color: "#000000" }} />
+        <Arrow key="link" from={a.right} to={b.left} inset={5} stroke={{ paint: "#000000" }} />
       </Group>
     ));
 
@@ -709,14 +738,16 @@ describe("arrows", () => {
           geometry={rect(20, 20)}
           at={track([100, 0]).to([100, 60], span(1, 1))}
         />
-        <Arrow key="link" from={a.right} to={b.left} stroke={{ color: "#000000" }} />
+        <Arrow key="link" from={a.right} to={b.left} stroke={{ paint: "#000000" }} />
       </Group>
     ));
 
     const shaft = find(model, "link/shaft");
     const head = find(model, "link/head");
 
-    if (shaft.kind !== "shape") throw new Error("not a shape");
+    if (shaft.kind !== "shape") {
+      throw new Error("not a shape");
+    }
     expect(isLane(shaft.geometry)).toBe(false);
     expect(isLane(shaft.trim!)).toBe(true);
     expect(isLane(shaft.layers[0]!.rotate)).toBe(true);
@@ -749,14 +780,16 @@ describe("arrows", () => {
           from={a.right}
           to={b.left}
           bend={0.3}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       </Group>
     ));
 
     const shaft = find(model, "link/shaft");
 
-    if (shaft.kind !== "shape" || !isLane(shaft.geometry)) throw new Error("no geometry lane");
+    if (shaft.kind !== "shape" || !isLane(shaft.geometry)) {
+      throw new Error("no geometry lane");
+    }
     expect(
       shaft.geometry.keys.every(
         (key) =>
@@ -785,7 +818,7 @@ describe("arrows", () => {
           key="link"
           from={a.right}
           to={b.left}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
           draw={track(0).to(1, span(2, 1))}
         />
       </Group>
@@ -804,8 +837,8 @@ describe("arrows", () => {
           key="link"
           from={[0, 0]}
           to={[100, 0]}
-          stroke={{ color: "#000000" }}
-          draw={track(0).to(1, span(1, 1), ease.linear)}
+          stroke={{ paint: "#000000" }}
+          draw={track(0).to(1, span(1, 1), { curve: ease.linear })}
         />
       </Group>
     ));
@@ -822,19 +855,19 @@ describe("arrows", () => {
   });
 });
 
-describe("clip in layout", () => {
-  const trace = (clip: Parameters<typeof Group>[0]["clip"]) =>
-    made(() => (
-      <Stack key="card" gap={4}>
-        <Group key="spark" clip={clip}>
-          <Shape geometry={line([0, 0], [900, 40])} stroke={{ color: "#000", width: 1 }} />
-        </Group>
-        <Shape key="below" geometry={rect(20, 10)} fill="#000" />
-      </Stack>
-    ));
+const traceClipInLayout = (clip: Parameters<typeof Group>[0]["clip"]) =>
+  made(() => (
+    <Stack key="card" gap={4}>
+      <Group key="spark" clip={clip}>
+        <Shape geometry={line([0, 0], [900, 40])} stroke={{ paint: "#000", width: 1 }} />
+      </Group>
+      <Shape key="below" geometry={rect(20, 10)} fill="#000" />
+    </Stack>
+  ));
 
+describe("clip in layout", () => {
   test("a static clip sizes the node, so the stack fits the clip", () => {
-    const model = trace(rect(96, 18));
+    const model = traceClipInLayout(rect(96, 18));
 
     expect(find(model, "card/spark").box).toEqual({ x: 0, y: 0, width: 96, height: 18 });
     expect(find(model, "card").box.width).toBe(96);
@@ -843,20 +876,20 @@ describe("clip in layout", () => {
   });
 
   test("a clip larger than the content leaves the box alone", () => {
-    const model = trace(rect(2000, 2000));
+    const model = traceClipInLayout(rect(2000, 2000));
 
     expect(find(model, "card/spark").box.width).toBeGreaterThanOrEqual(900);
     expect(find(model, "card/spark").box.height).toBeLessThan(2000);
   });
 
   test("an animated clip takes the union of its keyframes", () => {
-    const model = trace(track(rect(50, 18)).to(rect(96, 18), span(0, 2)));
+    const model = traceClipInLayout(track(rect(50, 18)).to(rect(96, 18), span(0, 2)));
 
     expect(find(model, "card/spark").box).toEqual({ x: 0, y: 0, width: 96, height: 18 });
   });
 
   test("refs and check boxes see the clipped box", () => {
-    const model = trace(rect(96, 18));
+    const model = traceClipInLayout(rect(96, 18));
     const boxes = boxesOf(model, 0);
 
     expect(boxes[find(model, "card/spark").key]!.width).toBe(96);

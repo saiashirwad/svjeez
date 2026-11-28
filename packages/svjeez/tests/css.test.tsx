@@ -1,15 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { Shape, enter, ease, rect, scene, span, track } from "svjeez";
 import { svg } from "svjeez/tools";
-import { cssGroups, type Emit } from "../src/svg/css";
+import { cssGroups } from "../src/svg/css";
+import type { Emit } from "../src/svg/css";
 import type { Key } from "../src/svg/keys";
 
 const key = (t: number, values: Key["values"], e = ease.linear): Key => ({ t, values, ease: e });
 
-const alone = (key: string, emit: Emit, keys: Key[], period: number) =>
+const alone = (key: string, emit: Emit, keys: Array<Key>, period: number) =>
   cssGroups([{ key, emit, keys, period, snapped: period }])[0]!;
 
-const lane = (keys: Key[], name = "opacity", period = 4) => ({
+const lane = (keys: Array<Key>, name = "opacity", period = 4) => ({
   key: name,
   emit: "value" as const,
   keys,
@@ -34,8 +35,8 @@ describe("holds", () => {
     const { body } = alone(
       "opacity",
       "value",
-      [key(0, { opacity: 0 }, ease.hold), key(1, { opacity: 1 }), key(100000, { opacity: 1 })],
-      100000,
+      [key(0, { opacity: 0 }, ease.hold), key(1, { opacity: 1 }), key(100_000, { opacity: 1 })],
+      100_000,
     );
 
     expect(body).toContain("steps(1)");
@@ -65,15 +66,19 @@ describe("holds", () => {
   });
 });
 
-describe("lanes that share stops", () => {
-  const pair = (second: Key[]) => [
-    lane([key(0, { x: 0, y: 6 }), key(1, { x: 0, y: 0 }), key(4, { x: 0, y: 0 })], "translate"),
-    lane(second),
-  ];
+const pairLanesThatShareStops = (second: Array<Key>) => [
+  lane([key(0, { x: 0, y: 6 }), key(1, { x: 0, y: 0 }), key(4, { x: 0, y: 0 })], "translate"),
+  lane(second),
+];
 
+describe("lanes that share stops", () => {
   test("write one @keyframes with the declarations side by side", () => {
     const groups = cssGroups(
-      pair([key(0, { opacity: 0 }), key(1, { opacity: 1 }), key(4, { opacity: 1 })]),
+      pairLanesThatShareStops([
+        key(0, { opacity: 0 }),
+        key(1, { opacity: 1 }),
+        key(4, { opacity: 1 }),
+      ]),
     );
 
     expect(groups).toHaveLength(1);
@@ -83,19 +88,27 @@ describe("lanes that share stops", () => {
   test("stay apart when their stops, easing or clocks differ", () => {
     const keys = [key(0, { opacity: 0 }), key(2, { opacity: 1 }), key(4, { opacity: 1 })];
 
-    expect(cssGroups(pair(keys))).toHaveLength(2);
+    expect(cssGroups(pairLanesThatShareStops(keys))).toHaveLength(2);
     expect(
       cssGroups(
-        pair([key(0, { opacity: 0 }, ease.out), key(1, { opacity: 1 }), key(4, { opacity: 1 })]),
+        pairLanesThatShareStops([
+          key(0, { opacity: 0 }, ease.out),
+          key(1, { opacity: 1 }),
+          key(4, { opacity: 1 }),
+        ]),
       ),
     ).toHaveLength(2);
 
     const slow = {
-      ...pair([key(0, { opacity: 0 }), key(1, { opacity: 1 }), key(4, { opacity: 1 })])[1]!,
+      ...pairLanesThatShareStops([
+        key(0, { opacity: 0 }),
+        key(1, { opacity: 1 }),
+        key(4, { opacity: 1 }),
+      ])[1]!,
       snapped: 2,
     };
 
-    expect(cssGroups([pair([])[0]!, slow])).toHaveLength(2);
+    expect(cssGroups([pairLanesThatShareStops([])[0]!, slow])).toHaveLength(2);
   });
 
   test("an element that fades and moves in is one running animation", () => {

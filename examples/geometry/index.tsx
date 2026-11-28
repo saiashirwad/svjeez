@@ -11,9 +11,8 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const CELL = 128;
@@ -61,11 +60,11 @@ export default scene(
 
       <Shape
         geometry={track(rect(36, 36, { radius: 4 }))
-          .to(rect(96, 64, { radius: 20 }), span(0.4, 1.4), ease.inOut)
-          .rewind(0.8, ease.inOut)}
+          .to(rect(96, 64, { radius: 20 }), span(0.4, 1.4), { curve: ease.inOut })
+          .rewind(0.8, { curve: ease.inOut })}
         at={track<Vec>([center(0)[0] - 18, MIDDLE - 18])
-          .to([center(0)[0] - 48, MIDDLE - 32], span(0.4, 1.4), ease.inOut)
-          .rewind(0.8, ease.inOut)}
+          .to([center(0)[0] - 48, MIDDLE - 32], span(0.4, 1.4), { curve: ease.inOut })
+          .rewind(0.8, { curve: ease.inOut })}
         fill={theme.blue}
       />
       <Label i={0}>rect grows</Label>
@@ -73,13 +72,13 @@ export default scene(
       <Group offset={center(1)}>
         <Shape
           geometry={arc({ radius: 38, start: -90, sweep: 300 })}
-          stroke={{ color: theme.raised, width: 8, cap: "round" }}
+          stroke={{ paint: theme.raised, width: 8, cap: "round" }}
         />
         <Shape
           geometry={track(arc({ radius: 38, start: -90, sweep: 0 }))
-            .to(arc({ radius: 38, start: -90, sweep: 300 }), span(0.4, 1.8), ease.inOut)
-            .rewind(0.8, ease.inOut)}
-          stroke={{ color: theme.cyan, width: 8, cap: "round" }}
+            .to(arc({ radius: 38, start: -90, sweep: 300 }), span(0.4, 1.8), { curve: ease.inOut })
+            .rewind(0.8, { curve: ease.inOut })}
+          stroke={{ paint: theme.cyan, width: 8, cap: "round" }}
         />
       </Group>
       <Label i={1}>arc opens</Label>
@@ -87,8 +86,8 @@ export default scene(
       <Group offset={center(2)}>
         <Shape
           geometry={track(star)
-            .to(heart, span(0.6, 1.2), ease.inOut)
-            .to(star, span(2.8, 1.2), ease.inOut)}
+            .to(heart, span(0.6, 1.2), { curve: ease.inOut })
+            .to(star, span(2.8, 1.2), { curve: ease.inOut })}
           fill={theme.magenta}
         />
       </Group>
@@ -98,22 +97,24 @@ export default scene(
         geometry={circle(30)}
         offset={center(3)}
         stroke={{
-          color: theme.green,
-          width: track(2).to(18, span(0.4, 1.4), ease.inOut).rewind(1.2, ease.inOut),
+          paint: theme.green,
+          width: track(2)
+            .to(18, span(0.4, 1.4), { curve: ease.inOut })
+            .rewind(1.2, { curve: ease.inOut }),
         }}
       />
       <Label i={3}>stroke swells</Label>
 
-      <Shape geometry={circle(36)} offset={center(4)} stroke={{ color: theme.raised, width: 6 }} />
+      <Shape geometry={circle(36)} offset={center(4)} stroke={{ paint: theme.raised, width: 6 }} />
       <Shape
         geometry={circle(36)}
         offset={center(4)}
         rotate={-90}
-        stroke={{ color: theme.orange, width: 6, cap: "round" }}
+        stroke={{ paint: theme.orange, width: 6, cap: "round" }}
         trim={track<Vec>([0, 0])
           .to([0, 0.35], span(0.3, 0.8))
-          .to([0.65, 1], span(1.1, 1.8), ease.inOut)
-          .to([1, 1], span(2.9, 0.8), ease.in)}
+          .to([0.65, 1], span(1.1, 1.8), { curve: ease.inOut })
+          .to([1, 1], span(2.9, 0.8), { curve: ease.in })}
       />
       <Label i={4}>trim travels</Label>
     </Group>

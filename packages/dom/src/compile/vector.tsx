@@ -1,19 +1,13 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  circle,
-  ellipse,
-  line,
-  path,
-  polygon,
-  type Geometry,
-  type SceneElement,
-} from "svjeez";
-import type { ShapeProps, StrokeProps } from "svjeez/tools";
-import { isThemed, type Rect, type SvgNode, type Themed } from "../schema.ts";
-import { fade, keyer, painted, type Context } from "./context.ts";
-import { rounded, type Vec } from "./geometry.ts";
+import { Group, Shape, circle, ellipse, line, path, polygon } from "svjeez";
+import type { Geometry, SceneElement, ShapeProps, StrokeProps } from "svjeez";
+
+import { isThemed } from "../schema.ts";
+import type { Rect, SvgNode, Themed } from "../schema.ts";
+import { fade, keyer, painted } from "./context.ts";
+import type { Context } from "./context.ts";
+import { rounded } from "./geometry.ts";
+import type { Vec } from "./geometry.ts";
 import { decompose, parseTransform } from "./transform.ts";
 
 /** A style value that is not a color pair: `Themed` shows up only in the paints. */
@@ -21,23 +15,23 @@ const text = (value: string | Themed | undefined): string | undefined =>
   isThemed(value) ? undefined : value;
 
 const number = (value: string | undefined, fallback = 0): number => {
-  const n = parseFloat(value ?? "");
+  const n = Number.parseFloat(value ?? "");
 
   return Number.isNaN(n) ? fallback : n;
 };
 
-const numbers = (value: string | undefined): number[] =>
+const numbers = (value: string | undefined): Array<number> =>
   (value ?? "")
     .split(/[\s,]+/)
     .filter(Boolean)
     .map(Number);
 
-const points = (value: string | undefined): Vec[] => {
+const points = (value: string | undefined): Array<Vec> => {
   const all = numbers(value);
 
   return Array.from({ length: Math.floor(all.length / 2) }, (_, i): Vec => [
-    all[i * 2]!,
-    all[i * 2 + 1]!,
+    required(all[i * 2], "point x"),
+    required(all[i * 2 + 1], "point y"),
   ]);
 };
 
@@ -59,12 +53,15 @@ const looks = (node: SvgNode, { ctx, path: where }: Lowering) => {
   const colored = (name: "fill" | "stroke") => {
     const value = style[name];
 
-    if (!isThemed(value) && value?.startsWith("url("))
+    if (!isThemed(value) && value?.startsWith("url(")) {
       ctx.note(where, `a ${name} that is a paint server (${value}) is not drawn`);
+    }
 
     const color = painted(value);
 
-    if (!color) return undefined;
+    if (!color) {
+      return undefined;
+    }
 
     return fade(color, number(text(style[`${name}-opacity`]), 1));
   };
@@ -79,7 +76,7 @@ const looks = (node: SvgNode, { ctx, path: where }: Lowering) => {
   const stroke: StrokeProps | undefined =
     color && width > 0
       ? {
-          color,
+          paint: color,
           width,
           cap: capOf(text(style["stroke-linecap"])),
           join: joinOf(text(style["stroke-linejoin"])),
@@ -117,7 +114,9 @@ const geometry = (
       const rx = number(attrs.rx, number(attrs.ry));
       const ry = number(attrs.ry, rx);
 
-      if (!(width > 0 && height > 0)) return undefined;
+      if (!(width > 0 && height > 0)) {
+        return undefined;
+      }
 
       const radius = [Math.min(rx, width / 2), Math.min(ry, height / 2)] as const;
 
@@ -151,7 +150,9 @@ const geometry = (
     case "polygon": {
       const all = points(attrs.points);
 
-      if (all.length < 2) return undefined;
+      if (all.length < 2) {
+        return undefined;
+      }
 
       return { geometry: node.tag === "polygon" ? polygon(...all) : line(...all) };
     }
@@ -178,7 +179,9 @@ const dressing = (node: SvgNode, { ctx, path: where }: Lowering) => {
   const matrix = parseTransform(node.attrs.transform);
   const opacity = number(text(node.style.opacity), 1);
 
-  if (!matrix) ctx.note(where, `the transform "${node.attrs.transform}" could not be read`);
+  if (!matrix) {
+    ctx.note(where, `the transform "${node.attrs.transform}" could not be read`);
+  }
 
   const placed = matrix && decompose(matrix);
 
@@ -203,7 +206,7 @@ const dressing = (node: SvgNode, { ctx, path: where }: Lowering) => {
   };
 };
 
-const lower = (node: SvgNode, key: string, parent: Lowering): SceneElement[] => {
+const lower = (node: SvgNode, key: string, parent: Lowering): Array<SceneElement> => {
   const here = { ctx: parent.ctx, path: `${parent.path}/${key}` };
   const dress = dressing(node, here);
   const dressed = Object.keys(dress).length > 0;
@@ -233,12 +236,14 @@ const lower = (node: SvgNode, key: string, parent: Lowering): SceneElement[] => 
   const { fill, stroke, width } = looks(node, here);
   const shape = geometry(node, width, here);
 
-  if (!shape) return [];
+  if (!shape) {
+    return [];
+  }
 
   const bare = width > 0 ? (geometry(node, 0, here) ?? shape) : shape;
 
   const filled = node.tag === "line" ? undefined : fill;
-  const parts: [string, ShapeProps][] = [];
+  const parts: Array<[string, ShapeProps]> = [];
 
   if (filled) {
     const geometry =
@@ -253,13 +258,19 @@ const lower = (node: SvgNode, key: string, parent: Lowering): SceneElement[] => 
     parts.push(["fill", { ...bare, geometry, fill: filled }]);
   }
 
-  if (stroke) parts.push(["stroke", { ...shape, stroke }]);
+  if (stroke) {
+    parts.push(["stroke", { ...shape, stroke }]);
+  }
 
   const [only] = parts;
 
-  if (!only) return [];
+  if (!only) {
+    return [];
+  }
 
-  if (parts.length === 1 && !dressed) return [<Shape key={key} {...only[1]} />];
+  if (parts.length === 1 && !dressed) {
+    return [<Shape key={key} {...only[1]} />];
+  }
 
   return [
     <Group key={key} {...dress}>
@@ -286,11 +297,15 @@ const viewBox = (svg: SvgNode, box: Rect): Fit => {
     .trim()
     .split(/\s+/);
 
-  if (!(vw > 0 && vh > 0)) return { scale: [1, 1], shift: [box.x, box.y] };
+  if (!(vw > 0 && vh > 0)) {
+    return { scale: [1, 1], shift: [box.x, box.y] };
+  }
 
   const [sx, sy] = [box.width / vw, box.height / vh];
 
-  if (align === "none") return { scale: [sx, sy], shift: [box.x - vx * sx, box.y - vy * sy] };
+  if (align === "none") {
+    return { scale: [sx, sy], shift: [box.x - vx * sx, box.y - vy * sy] };
+  }
 
   const s = rule === "slice" ? Math.max(sx, sy) : Math.min(sx, sy);
   const ax = share(/x(Min|Mid|Max)/.exec(align)?.[1] ?? "Mid");
@@ -328,3 +343,4 @@ export const vector = (
     </Group>
   );
 };
+import { required } from "../required.ts";

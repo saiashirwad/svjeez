@@ -11,12 +11,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const response = await next();
   const load = cards[context.routePattern];
 
-  if (!load || !response.headers.get("content-type")?.includes("text/html")) return response;
+  if (!load || !response.headers.get("content-type")?.includes("text/html")) {
+    return response;
+  }
 
   const html = await response.text();
   const kept = new Response(html, response);
 
-  if (html.includes('property="og:image"')) return kept;
+  if (html.includes('property="og:image"')) {
+    return kept;
+  }
 
   const { default: card } = await load();
 

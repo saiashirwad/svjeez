@@ -18,9 +18,13 @@ const joined = (from: string, relative: string): string | undefined => {
 
   for (const part of relative.split("/")) {
     if (part === "..") {
-      if (parts.length <= 1) return undefined;
+      if (parts.length <= 1) {
+        return undefined;
+      }
       parts.pop();
-    } else if (part !== "." && part !== "") parts.push(part);
+    } else if (part !== "." && part !== "") {
+      parts.push(part);
+    }
   }
 
   return parts.join("/");

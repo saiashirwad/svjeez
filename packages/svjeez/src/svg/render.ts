@@ -1,10 +1,12 @@
 import { SceneError } from "../model/scene-error";
 import { compile } from "./compile";
-import { cssFontStyle, type FontValue } from "../font/font";
+import { cssFontStyle } from "../font/font";
+import type { FontValue } from "../font/font";
 import { RATE_ATTR } from "./rate";
 import { num } from "../model/format";
 import type { Seconds } from "../model/time";
-import { element, raw, serialize, text, type SvgNode } from "./tree";
+import { element, raw, serialize, text } from "./tree";
+import type { SvgNode } from "./tree";
 import { inherit } from "./inherit";
 import { share } from "./share";
 import { validateSvg } from "./validate";
@@ -31,19 +33,21 @@ interface RootFont {
   readonly italic?: boolean;
 }
 
-export const render = (options: RenderOptions, nodes: readonly SvgNode[]): string => {
+export const render = (nodes: ReadonlyArray<SvgNode>, options: RenderOptions): string => {
   const { width, height, duration } = options;
 
   const playbackRate = options.playbackRate ?? 1;
 
-  if (!(playbackRate > 0 && Number.isFinite(playbackRate)))
+  if (!(playbackRate > 0 && Number.isFinite(playbackRate))) {
     throw new SceneError(`svg.emit() needs a positive, finite playbackRate, got ${playbackRate}.`);
+  }
   const prefix = options.prefix ?? "";
 
-  if (prefix !== "" && !/^[A-Za-z][\w-]*$/.test(prefix))
+  if (prefix !== "" && !/^[A-Za-z][\w-]*$/.test(prefix)) {
     throw new SceneError(
       `svg.emit() needs a prefix of letters, digits, _ and -, starting with a letter, got ${JSON.stringify(prefix)}.`,
     );
+  }
 
   const stillAt =
     options.still === false
@@ -90,10 +94,11 @@ export const render = (options: RenderOptions, nodes: readonly SvgNode[]): strin
   const source = serialize(root);
   const { errors } = validateSvg(source);
 
-  if (errors.length > 0)
+  if (errors.length > 0) {
     throw new Error(
       `Generated SVG is invalid:\n${errors.map((error) => `  - ${error}`).join("\n")}`,
     );
+  }
 
   return `${source}\n`;
 };

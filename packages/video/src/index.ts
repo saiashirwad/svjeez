@@ -1,8 +1,21 @@
 import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
-import type * as Mediabunny from "mediabunny";
-import type { Seconds } from "svjeez/tools";
-import { openScene, type ColorScheme, type SceneOptions } from "svjeez/frames";
+import type {
+  BufferTarget,
+  Output,
+  OutputFormat,
+  VideoSampleSource,
+  VideoSample,
+  Mp4OutputFormat,
+  WebMOutputFormat,
+  canEncodeVideo,
+  QUALITY_LOW,
+  QUALITY_MEDIUM,
+  QUALITY_HIGH,
+} from "mediabunny";
+import type { Seconds } from "svjeez";
+import { openScene } from "svjeez/frames";
+import type { Scheme, CaptureOptions } from "svjeez/frames";
 
 const FORMATS = {
   mp4: { mime: "video/mp4", codecs: ["avc", "hevc", "vp9", "av1"], alpha: false },
@@ -17,12 +30,12 @@ const QUALITIES = { low: "QUALITY_LOW", medium: "QUALITY_MEDIUM", high: "QUALITY
 
 export type VideoQuality = keyof typeof QUALITIES;
 
-export type VideoOptions = SceneOptions & {
+export type VideoOptions = CaptureOptions & {
   readonly fps?: number;
   readonly loops?: number;
   readonly quality?: VideoQuality;
   /** How many browser tabs capture frames in parallel. More is faster and uses more memory. Default 4. */
-  readonly workers?: number;
+  readonly pages?: number;
 } & (
     | { readonly format?: "mp4"; readonly codec?: VideoCodec<"mp4"> }
     | { readonly format: "webm"; readonly codec?: VideoCodec<"webm"> }
@@ -33,9 +46,9 @@ export interface Video {
   readonly mime: string;
   readonly format: VideoFormat;
   readonly codec: VideoCodec;
-  readonly playTime: Seconds;
+  readonly duration: Seconds;
   readonly frames: number;
-  readonly colorScheme: ColorScheme;
+  readonly scheme: Scheme;
 }
 
 const isFormat = (format: string): format is VideoFormat => Object.hasOwn(FORMATS, format);
@@ -51,52 +64,72 @@ const BUNDLE = join(
 );
 
 type Page = typeof globalThis & {
-  Mediabunny: typeof Mediabunny;
+  Mediabunny: {
+    Output: typeof Output;
+    BufferTarget: typeof BufferTarget;
+    Mp4OutputFormat: typeof Mp4OutputFormat;
+    WebMOutputFormat: typeof WebMOutputFormat;
+    VideoSampleSource: typeof VideoSampleSource;
+    VideoSample: typeof VideoSample;
+    canEncodeVideo: typeof canEncodeVideo;
+    QUALITY_LOW: typeof QUALITY_LOW;
+    QUALITY_MEDIUM: typeof QUALITY_MEDIUM;
+    QUALITY_HIGH: typeof QUALITY_HIGH;
+  };
   svjeezVideo: {
-    output: Mediabunny.Output<Mediabunny.OutputFormat, Mediabunny.BufferTarget>;
-    source: Mediabunny.VideoSampleSource;
+    output: Output<OutputFormat, BufferTarget>;
+    source: VideoSampleSource;
   };
 };
 
 export const video = async (svg: string, options: VideoOptions = {}): Promise<Video> => {
   const format = options.format ?? "mp4";
 
-  if (!isFormat(format)) throw new Error(`video() needs a format of mp4 or webm, got ${format}.`);
+  if (!isFormat(format)) {
+    throw new Error(`video() needs a format of mp4 or webm, got ${format}.`);
+  }
   const { mime, codecs, alpha } = FORMATS[format];
   const codec = options.codec ?? codecs[0];
 
-  if (!allows(format, codec))
+  if (!allows(format, codec)) {
     throw new Error(`video() needs a ${format} codec of ${codecs.join(", ")}, got ${codec}.`);
+  }
   const fps = options.fps ?? 30;
 
-  if (!(fps > 0 && Number.isFinite(fps)))
+  if (!(fps > 0 && Number.isFinite(fps))) {
     throw new Error(`video() needs a positive, finite fps, got ${fps}.`);
+  }
   const loops = options.loops ?? 1;
 
-  if (!(Number.isInteger(loops) && loops > 0))
+  if (!(Number.isInteger(loops) && loops > 0)) {
     throw new Error(`video() needs a positive whole number of loops, got ${loops}.`);
+  }
   const quality = options.quality ?? "high";
 
-  if (!isQuality(quality))
+  if (!isQuality(quality)) {
     throw new Error(`video() needs a quality of low, medium or high, got ${quality}.`);
-  const workers = options.workers ?? 4;
+  }
+  const pages = options.pages ?? 4;
 
-  if (!(Number.isInteger(workers) && workers > 0))
-    throw new Error(`video() needs a positive whole number of workers, got ${workers}.`);
+  if (!(Number.isInteger(pages) && pages > 0)) {
+    throw new Error(`video() needs a positive whole number of pages, got ${pages}.`);
+  }
   const transparent = options.background === "transparent";
 
-  if (transparent && !alpha)
+  if (transparent && !alpha) {
     throw new Error(
       `video() can't keep a transparent background in ${format}. Use format: "webm", or pass a background color.`,
     );
+  }
 
-  const scene = await openScene(svg, { ...options, pages: workers }, "video()");
+  const scene = await openScene(svg, { ...options, pages, caller: "video()" });
 
   try {
-    if (!(scene.duration > 0))
+    if (!(scene.duration > 0)) {
       throw new Error(
         "video() needs an animated scene, got one whose loop lasts 0s. Use renderFrames() for a still.",
       );
+    }
     const { playbackRate } = scene;
     const frames = Math.max(1, Math.round((scene.duration / playbackRate) * loops * fps));
     await scene.addScript(BUNDLE);
@@ -120,7 +153,7 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
 
     const supported = await scene.evaluate(
       ({ codec, width, height, fps, quality, transparent }) => {
-        // SAFETY: runs in the page after addScript() loaded the bundle that defines Mediabunny.
+        // eslint-disable-next-line typescript/no-unsafe-type-assertion -- addScript() installed Mediabunny in this isolated browser realm.
         const M = (globalThis as Page).Mediabunny;
 
         return M.canEncodeVideo(codec, {
@@ -134,14 +167,15 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
       { codec, width, height, fps, quality: QUALITIES[quality], transparent },
     );
 
-    if (!supported)
+    if (!supported) {
       throw new Error(
         `video() needs a Chromium that can encode ${codec} at ${width} by ${height}, and this one can't. Try another codec or format: "webm", or pass executablePath to Google Chrome.`,
       );
+    }
 
     await scene.evaluate(
       async ({ format, codec, fps, quality, transparent }) => {
-        // SAFETY: runs in the page after addScript() loaded the bundle that defines Mediabunny.
+        // eslint-disable-next-line typescript/no-unsafe-type-assertion -- addScript() installed Mediabunny in this isolated browser realm.
         const page = globalThis as Page;
         const M = page.Mediabunny;
 
@@ -164,11 +198,11 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
     );
 
     // Captures run ahead of the encoder, which still takes the frames in order.
-    const pending: Promise<Uint8Array>[] = [];
+    const pending: Array<Promise<Uint8Array>> = [];
     let next = 0;
 
     for (let i = 0; i < frames; i++) {
-      for (; next < frames && next < i + workers * 2; next++) {
+      for (; next < frames && next < i + pages * 2; next++) {
         const shot =
           next === 0
             ? Promise.resolve(first)
@@ -179,11 +213,15 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
         pending.push(shot);
       }
 
-      const shot = await pending.shift()!;
+      const capture = pending.shift();
+      if (!capture) {
+        throw new Error("Video frame capture queue is empty.");
+      }
+      const shot = await capture;
 
       await scene.evaluate(
         async ({ shot, type, i, fps, width, height }) => {
-          // SAFETY: runs in the page after the call above stored svjeezVideo.
+          // eslint-disable-next-line typescript/no-unsafe-type-assertion -- The preceding evaluate() initialized svjeezVideo in this browser realm.
           const page = globalThis as Page;
           const blob = await (await fetch(`data:${type};base64,${shot}`)).blob();
           const bitmap = await createImageBitmap(blob, 0, 0, width, height);
@@ -202,15 +240,19 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
     }
 
     const bytes = await scene.evaluate(async () => {
-      // SAFETY: runs in the page after the encoder was stored as svjeezVideo.
+      // eslint-disable-next-line typescript/no-unsafe-type-assertion -- The preceding evaluate() initialized svjeezVideo in this browser realm.
       const { output } = (globalThis as Page).svjeezVideo;
       await output.finalize();
-      // SAFETY: finalize() has resolved, and a BufferTarget holds the whole file from then on.
-      const bytes = new Uint8Array(output.target.buffer!);
+      const buffer = output.target.buffer;
+      if (!buffer) {
+        throw new Error("Video encoder finalized without a buffer.");
+      }
+      const bytes = new Uint8Array(buffer);
       let binary = "";
 
-      for (let i = 0; i < bytes.length; i += 0x8000)
-        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      for (let i = 0; i < bytes.length; i += 0x80_00) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x80_00));
+      }
 
       return btoa(binary);
     }, undefined);
@@ -220,9 +262,9 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
       mime,
       format,
       codec,
-      playTime: frames / fps,
+      duration: frames / fps,
       frames,
-      colorScheme: scene.colorScheme,
+      scheme: scene.scheme,
     };
   } finally {
     await scene.close();

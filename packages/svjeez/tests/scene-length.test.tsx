@@ -15,10 +15,10 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
-import { check, isLane, svg, type Model } from "svjeez/tools";
+import type { SceneElement, Vec } from "svjeez";
+import { check, isLane, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { darkOf } from "../src/model/dark";
 import { blendVec, valueAt } from "../src/model/sample";
 
@@ -26,7 +26,10 @@ const red = "#FF0000";
 
 /** A point that goes round a 1 s loop. */
 const looping = (from: Vec, to: Vec) =>
-  track<Vec>(from).to(to, span(0, 0.5), ease.inOut).to(from, span(0.5, 0.5), ease.inOut).loop(1);
+  track<Vec>(from)
+    .to(to, span(0, 0.5), { curve: ease.inOut })
+    .to(from, span(0.5, 0.5), { curve: ease.inOut })
+    .loop(1);
 
 /** Two beads riding 1 s loops, with an arrow between them. */
 const Beads = (): SceneElement => {
@@ -52,7 +55,7 @@ const Beads = (): SceneElement => {
         to={b.center}
         bend={0.2}
         inset={4}
-        stroke={{ color: red }}
+        stroke={{ paint: red }}
       />
     </Group>
   );
@@ -85,25 +88,34 @@ describe("what is emitted scales with what is on screen", () => {
     const model = scene({ size: [200, 100], duration: 10, title: "Loop" }, () => <Beads />);
     const arrow = find(model.root, "arrow")!;
 
-    if (arrow.kind !== "group") throw new Error("an arrow is a group");
+    if (arrow.kind !== "group") {
+      throw new Error("an arrow is a group");
+    }
 
-    // SAFETY: an arrow lowers to a group of its shaft, then its head, both shapes.
-    const [shaft, head] = arrow.children as Model.ShapeNode[];
+    const [shaft, head] = arrow.children;
+    if (shaft?.kind !== "shape" || head?.kind !== "shape") {
+      throw new Error("Expected the arrow's shaft and head shapes");
+    }
 
     const lanes = [
-      shaft!.geometry,
-      ...shaft!.layers.map((l) => l.rotate),
-      ...head!.layers.map((l) => l.offset),
+      shaft.geometry,
+      ...shaft.layers.map((l) => l.rotate),
+      ...head.layers.map((l) => l.offset),
     ];
 
     expect(lanes.some(isLane)).toBe(true);
 
-    for (const lane of lanes) if (isLane(lane)) expect(lane.period).toBe(1);
+    for (const lane of lanes) {
+      if (isLane(lane)) {
+        expect(lane.period).toBe(1);
+      }
+    }
 
-    const offset = head!.layers[1]!.offset;
+    const offset = head.layers[1]!.offset;
 
-    for (const t of [0.2, 0.55, 0.9])
+    for (const t of [0.2, 0.55, 0.9]) {
       expect(valueAt(offset, t + 7, blendVec)[0]).toBeCloseTo(valueAt(offset, t, blendVec)[0], 6);
+    }
 
     expect(svg.emit(model).length).toBeLessThan(
       svg.emit(scene({ size: [200, 100], duration: 2, title: "Loop" }, () => <Beads />)).length *
@@ -125,7 +137,7 @@ describe("what is emitted scales with what is on screen", () => {
         key="rider"
         geometry={circle(3)}
         fill={red}
-        motion={ride(route, track(0).to(1, span(0, 5), ease.linear), { turn: true })}
+        motion={ride(route, track(0).to(1, span(0, 5), { curve: ease.linear }), { turn: true })}
       />
     );
 
@@ -138,7 +150,7 @@ describe("what is emitted scales with what is on screen", () => {
   });
 
   test("a looped fade wraps back up each cycle instead of reading as hidden from its first wrap", () => {
-    const fade = track(1).to(0, span(0, 1), ease.out).loop(1);
+    const fade = track(1).to(0, span(0, 1), { curve: ease.out }).loop(1);
 
     const model = scene({ size: [200, 100], duration: 10, title: "Fade" }, () => (
       <Shape geometry={rect(10, 10)} fill={red} opacity={fade} />
@@ -154,9 +166,9 @@ describe("what is emitted scales with what is on screen", () => {
       <Shape
         key="ripple"
         geometry={circle(10)}
-        stroke={{ color: red, width: 2 }}
-        scale={track(0.15).to(1, span(0, 1.4), ease.out).loop(1.4)}
-        opacity={track(0.95).to(0, span(0, 1.4), ease.out).loop(1.4)}
+        stroke={{ paint: red, width: 2 }}
+        scale={track(0.15).to(1, span(0, 1.4), { curve: ease.out }).loop(1.4)}
+        opacity={track(0.95).to(0, span(0, 1.4), { curve: ease.out }).loop(1.4)}
       />
     );
 

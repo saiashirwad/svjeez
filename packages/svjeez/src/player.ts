@@ -1,7 +1,8 @@
 import type { Theme } from "./author/values";
+import type { Scheme } from "./model/ir";
 import { restyle } from "./restyle";
 
-export type Scheme = "light" | "dark";
+export type { Scheme };
 
 /** How a scene must look right now: its scheme, and another theme for its tokens than the one it was built with. */
 export interface Look {
@@ -20,7 +21,7 @@ export interface PlayerOptions {
   readonly poster?: (scheme: Scheme, img: HTMLImageElement) => string | undefined;
   /** How the scene must look now. Defaults to the OS's scheme and the scene as built. */
   readonly look?: (img: HTMLImageElement) => Look;
-  /** How long a change of picture fades, in milliseconds. */
+  /** How long a change of picture fades, in seconds (default 0.2). */
   readonly fade?: number;
   /** The img already plays `live` as its `src` in the HTML, so its clock starts now and it is only swapped when it must differ. */
   readonly adopt?: boolean;
@@ -28,7 +29,7 @@ export interface PlayerOptions {
   readonly near?: number;
 }
 
-interface ShowOptions {
+export interface ShowOptions {
   readonly fade?: boolean;
 }
 
@@ -51,12 +52,46 @@ export interface Player {
 /** What `<Scene poster>` writes into an img's `data-svjeez`. */
 interface Embedded {
   readonly live?: string;
-  readonly posters?: Readonly<Partial<Record<Scheme, readonly { src: string; width: number }[]>>>;
+  readonly posters?: Readonly<
+    Partial<Record<Scheme, ReadonlyArray<{ src: string; width: number }>>>
+  >;
 }
+
+const isPoster = (value: unknown): value is { src: string; width: number } =>
+  typeof value === "object" &&
+  value !== null &&
+  "src" in value &&
+  typeof value.src === "string" &&
+  "width" in value &&
+  typeof value.width === "number";
+
+const isPosterList = (value: unknown): value is ReadonlyArray<{ src: string; width: number }> =>
+  Array.isArray(value) && value.every(isPoster);
+
+const isEmbedded = (value: unknown): value is Embedded => {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if ("live" in value && value.live !== undefined && typeof value.live !== "string") {
+    return false;
+  }
+  if (!("posters" in value) || value.posters === undefined) {
+    return true;
+  }
+  const posters = value.posters;
+  if (typeof posters !== "object" || posters === null) {
+    return false;
+  }
+  return (
+    (!("light" in posters) || posters.light === undefined || isPosterList(posters.light)) &&
+    (!("dark" in posters) || posters.dark === undefined || isPosterList(posters.dark))
+  );
+};
 
 const embeddedIn = (img: HTMLImageElement): Embedded => {
   try {
-    return img.dataset.svjeez ? JSON.parse(img.dataset.svjeez) : {};
+    const value: unknown = img.dataset.svjeez ? JSON.parse(img.dataset.svjeez) : {};
+    return isEmbedded(value) ? value : {};
   } catch {
     return {};
   }
@@ -105,7 +140,9 @@ const FIT = new Map([
 ]);
 
 const crossfade = (img: HTMLImageElement, old: string, duration: number) => {
-  if (!img.offsetParent) return revoke(old);
+  if (!img.offsetParent) {
+    return revoke(old);
+  }
   const style = getComputedStyle(img);
   const veil = document.createElement("span");
   veil.setAttribute("aria-hidden", "true");
@@ -120,13 +157,13 @@ const crossfade = (img: HTMLImageElement, old: string, duration: number) => {
     pointerEvents: "none",
   });
   img.after(veil);
+  const cleanup = () => {
+    veil.remove();
+    revoke(old);
+  };
   veil
     .animate({ opacity: [1, 0] }, { duration, easing: "ease-out" })
-    .finished.catch(() => {})
-    .then(() => {
-      veil.remove();
-      revoke(old);
-    });
+    .finished.then(cleanup, cleanup);
 };
 
 const letGo = (img: HTMLImageElement) => {
@@ -155,23 +192,33 @@ const show = async (
   }
 
   if (turns.get(img) !== turn) {
-    if (frame.url !== img.getAttribute("src")) revoke(frame.url);
+    if (frame.url !== img.getAttribute("src")) {
+      revoke(frame.url);
+    }
 
     return false;
   }
 
-  if (frame.url === old) return true;
+  if (frame.url === old) {
+    return true;
+  }
 
-  if (frame.live)
+  if (frame.live) {
     clocks.set(img, { live: frame.live, at: frame.at ?? 0, started: performance.now() });
-  else clocks.delete(img);
+  } else {
+    clocks.delete(img);
+  }
   const fades = fade && old && !calm();
 
-  if (fades) crossfade(img, old, duration);
+  if (fades) {
+    crossfade(img, old, duration);
+  }
   img.src = frame.url;
   letGo(img);
 
-  if (!fades) revoke(old);
+  if (!fades) {
+    revoke(old);
+  }
 
   return true;
 };
@@ -203,7 +250,10 @@ const watch = (img: HTMLImageElement, margin: number, change: (near: boolean) =>
  */
 export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Player => {
   const embedded = embeddedIn(img);
-  const live = options.live ?? embedded.live ?? img.dataset.live ?? img.getAttribute("src")!;
+  const live = options.live ?? embedded.live ?? img.dataset.live ?? img.getAttribute("src");
+  if (live === null) {
+    throw new Error("player() needs a live URL or an img src");
+  }
 
   const look: (img: HTMLImageElement) => Look =
     options.look ?? (() => ({ scheme: systemScheme() }));
@@ -217,7 +267,7 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
       return (list.find((each) => each.width >= wide) ?? list.at(-1))?.src;
     });
 
-  const duration = options.fade ?? 200;
+  const duration = (options.fade ?? 0.2) * 1000;
 
   let wanted: "live" | "still" | undefined;
   let state: Player["state"];
@@ -229,7 +279,9 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const paint = async (now: Look, { at = 0, still = false } = {}) => {
     const svg = await source(live);
 
-    if (!svg) return undefined;
+    if (!svg) {
+      return undefined;
+    }
     const out = restyle(svg, { theme: now.theme?.(svg), scheme: pinTo(now), at, still });
 
     return URL.createObjectURL(new Blob([out], { type: "image/svg+xml" }));
@@ -237,8 +289,9 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
 
   /** The scene playing from `at` seconds in, in the look it must have: the plain file when that needs nothing. */
   const playing = async (now: Look, at = 0): Promise<Frame> => {
-    if (!now.theme && !pinTo(now) && (!at || img.getAttribute("src") === live))
+    if (!now.theme && !pinTo(now) && (!at || img.getAttribute("src") === live)) {
       return { url: live, live, at: 0 };
+    }
     const url = await paint(now, { at });
 
     return url ? { url, live, at } : { url: live, live, at: 0 };
@@ -247,13 +300,17 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const frozen = async (now: Look, withPoster: boolean): Promise<Frame> => {
     const known = withPoster ? poster(now.scheme, img) : undefined;
 
-    if (!now.theme && (known || !pinTo(now))) return { url: known ?? live };
+    if (!now.theme && (known || !pinTo(now))) {
+      return { url: known ?? live };
+    }
 
     return { url: (await paint(now, { still: true })) ?? known ?? live };
   };
 
   const settle = (now: Look, ok: boolean) => {
-    if (ok) shown = now;
+    if (ok) {
+      shown = now;
+    }
 
     return ok;
   };
@@ -272,9 +329,13 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   };
 
   const play = async () => {
-    if (calm()) return state === "still" ? true : still();
+    if (calm()) {
+      return state === "still" ? true : still();
+    }
 
-    if (wanted === "live") return true;
+    if (wanted === "live") {
+      return true;
+    }
     wanted = "live";
     mark("loading");
     const now = look(img);
@@ -291,13 +352,17 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const replay = async () => {
     const clock = clocks.get(img);
 
-    if (!clock) return false;
+    if (!clock) {
+      return false;
+    }
     const asked = performance.now();
     const before = img.getAttribute("src");
     const now = look(img);
     const ok = await show(img, playing(now, elapsed(img) + lead), { fade: true, duration });
 
-    if (ok && img.getAttribute("src") !== before) lead = (performance.now() - asked) / 1000;
+    if (ok && img.getAttribute("src") !== before) {
+      lead = (performance.now() - asked) / 1000;
+    }
 
     return settle(now, ok);
   };
@@ -309,9 +374,13 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   };
 
   const refresh = async ({ fade = false }: ShowOptions = {}) => {
-    if (options.adopt) return follow(fade);
+    if (options.adopt) {
+      return follow(fade);
+    }
 
-    if (state === "live") return replay();
+    if (state === "live") {
+      return replay();
+    }
 
     if (wanted === "live") {
       wanted = undefined;
@@ -319,7 +388,9 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
       return play();
     }
 
-    if (stale() && near) return still({ fade });
+    if (stale() && near) {
+      return still({ fade });
+    }
 
     return false;
   };
@@ -327,10 +398,13 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const follow = async (fade: boolean) => {
     const now = look(img);
 
-    if (calm() && now.theme) return settle(now, await show(img, frozen(now, false), { duration }));
+    if (calm() && now.theme) {
+      return settle(now, await show(img, frozen(now, false), { duration }));
+    }
 
-    if (calm())
+    if (calm()) {
       return settle(now, await show(img, pinTo(now) ? playing(now) : { url: live }, { duration }));
+    }
 
     return clocks.has(img)
       ? replay()
@@ -342,28 +416,40 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   if (options.adopt) {
     const now = look(img);
 
-    if (calm() || now.theme || pinTo(now)) ready = follow(false);
-    else {
+    if (calm() || now.theme || pinTo(now)) {
+      ready = follow(false);
+    } else {
       const start = (started: number) => clocks.set(img, { live, at: 0, started });
 
-      if (!img.complete)
+      if (!img.complete) {
         img.addEventListener("load", () => start(performance.now()), { once: true });
-      else {
+      } else {
         const [entry] = performance.getEntriesByName(img.src);
-        start(entry instanceof PerformanceResourceTiming ? entry.responseEnd : performance.now());
+        start(
+          entry && "responseEnd" in entry && typeof entry.responseEnd === "number"
+            ? entry.responseEnd
+            : performance.now(),
+        );
       }
     }
-  } else
+  } else {
     watch(img, options.near ?? 400, (isNear) => {
       near = isNear;
 
-      if (!isNear) return;
+      if (!isNear) {
+        return;
+      }
 
-      if (wanted !== "live" && stale()) still();
+      if (wanted !== "live" && stale()) {
+        still().catch(reportError);
+      }
     });
+  }
 
   const stop = async ({ fade = true }: ShowOptions = {}) => {
-    if (wanted !== "live") return false;
+    if (wanted !== "live") {
+      return false;
+    }
     wanted = undefined;
 
     return still({ fade });
@@ -385,6 +471,17 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
 /** Something that plays and stops a player, and the way to undo it. */
 export type Trigger = (player: Player) => () => void;
 
+const listen = (target: EventTarget, type: string, run: (event: Event) => void) => {
+  target.addEventListener(type, run);
+  return () => target.removeEventListener(type, run);
+};
+
+const isNode = (value: unknown): value is Node =>
+  typeof value === "object" &&
+  value !== null &&
+  "nodeType" in value &&
+  typeof value.nodeType === "number";
+
 /**
  * Plays while the pointer rests on `on` for `delay` milliseconds, and stops when it leaves. Focus on `focus` does the same
  * at once. Over `ignore` (a menu in the card) the wait starts over.
@@ -399,24 +496,14 @@ export const hovered =
 
     const later = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => void player.play(), delay);
+      timer = setTimeout(() => {
+        player.play().catch(reportError);
+      }, delay);
     };
 
     const leave = () => {
       clearTimeout(timer);
-      void player.stop();
-    };
-
-    const listen = <E extends Event>(
-      target: EventTarget,
-      type: string,
-      run: (event: E) => void,
-    ) => {
-      // SAFETY: the listener is only ever added for the event type it is given, which carries an E.
-      const handler = run as (event: Event) => void;
-      target.addEventListener(type, handler);
-
-      return () => target.removeEventListener(type, handler);
+      player.stop().catch(reportError);
     };
 
     const undo = [
@@ -425,13 +512,21 @@ export const hovered =
       ...(ignore
         ? [
             listen(ignore, "pointerenter", () => clearTimeout(timer)),
-            listen<PointerEvent>(ignore, "pointerleave", ({ relatedTarget: to }) => {
-              if (to instanceof Node && on.contains(to) && !ignore.contains(to)) later();
+            listen(ignore, "pointerleave", (event) => {
+              const to = "relatedTarget" in event ? event.relatedTarget : null;
+              if (isNode(to) && on.contains(to) && !ignore.contains(to)) {
+                later();
+              }
             }),
           ]
         : []),
       ...(focus
-        ? [listen(focus, "focus", () => void player.play()), listen(focus, "blur", leave)]
+        ? [
+            listen(focus, "focus", () => {
+              player.play().catch(reportError);
+            }),
+            listen(focus, "blur", leave),
+          ]
         : []),
     ];
 
@@ -447,7 +542,9 @@ export const seen =
   (player) => {
     const observer = new IntersectionObserver(
       (entries) =>
-        entries.forEach((entry) => void (entry.isIntersecting ? player.play() : player.stop())),
+        entries.forEach((entry) => {
+          (entry.isIntersecting ? player.play() : player.stop()).catch(reportError);
+        }),
       { threshold },
     );
 

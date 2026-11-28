@@ -1,20 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { restyle } from "svjeez/page";
-import {
-  Shape,
-  ease,
-  path,
-  rect,
-  sampled,
-  scene,
-  span as clock,
-  track,
-  type Paint,
-  type Track,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
-import { svg, type Layer } from "svjeez/tools";
+import { Shape, ease, path, rect, sampled, scene, span as clock, track } from "svjeez";
+import type { Paint, Track, SceneElement, Vec, Layer } from "svjeez";
+
+import { svg } from "svjeez/tools";
 import { easeAt } from "../src/model/ease-at";
 
 const DURATION = 10;
@@ -30,19 +19,21 @@ interface Held {
   readonly value: number;
 }
 
-const keys = (out: string, property: string, duration = DURATION): Held[] => {
+const keys = (out: string, property: string, duration = DURATION): Array<Held> => {
   const block = [...out.matchAll(/@keyframes [\w-]+\{(.*)\}$/gm)].find((match) =>
     match[1]!.includes(`${property}:`),
   );
 
-  if (!block) throw new Error(`no keyframes set ${property}`);
+  if (!block) {
+    throw new Error(`no keyframes set ${property}`);
+  }
 
   return [...block[1]!.matchAll(/([\d.%,]+)\{([^}]*)\}/g)]
     .flatMap(([, percents, body]) => {
       const value = new RegExp(`${property}:(-?[\\d.]+)`).exec(body!)?.[1];
 
       return percents!.split(",").map((percent) => ({
-        t: Math.round((parseFloat(percent) / 100) * duration * 1e5) / 1e5,
+        t: Math.round((Number.parseFloat(percent) / 100) * duration * 1e5) / 1e5,
         value: Number(value),
       }));
     })
@@ -69,9 +60,9 @@ describe("span()", () => {
   test(".chain() puts spans end to end, one length after another", () => {
     const [crouch, launch, rise] = clock(0.1, 0.3).chain(0.12, 0.25);
 
-    expect([crouch.start, crouch.over]).toEqual([0.1, 0.3]);
-    expect([launch.start, launch.over]).toEqual([crouch.end, 0.12]);
-    expect([rise.start, rise.over]).toEqual([launch.end, 0.25]);
+    expect([crouch.start, crouch.duration]).toEqual([0.1, 0.3]);
+    expect([launch.start, launch.duration]).toEqual([crouch.end, 0.12]);
+    expect([rise.start, rise.duration]).toEqual([launch.end, 0.25]);
     expect(clock(2, 1).chain()).toHaveLength(1);
     expect(() => clock(1, 1).chain(-1)).toThrow("next() needs a length of 0 or more, got -1.");
 
@@ -92,24 +83,27 @@ describe("span()", () => {
     const grab = reach.next(1, 0.2);
 
     expect(reach.end).toBeCloseTo(0.7, 9);
-    expect([grab.start, grab.over, grab.end]).toEqual(
+    expect([grab.start, grab.duration, grab.end]).toEqual(
+      // oxlint-disable-next-line typescript/no-unsafe-return -- Bun's asymmetric closeTo matcher is declared as any.
       [0.9, 1, 1.9].map((n) => expect.closeTo(n, 9)),
     );
-    expect(clock(1, 2).shift(2)).toMatchObject({ start: 3, over: 2 });
-    expect(clock(1, 2).next(1)).toMatchObject({ start: 3, over: 1 });
+    expect(clock(1, 2).shift(2)).toMatchObject({ start: 3, duration: 2 });
+    expect(clock(1, 2).next(1)).toMatchObject({ start: 3, duration: 1 });
   });
 
   test("a span is not a thenable, so awaiting or returning one from an async function works", async () => {
     expect("then" in clock(1, 2)).toBe(false);
     expect("then" in clock(1)).toBe(false);
-    expect(await clock(1, 2)).toMatchObject({ start: 1, over: 2 });
-    expect(await (async () => clock(1, 2).next(1))()).toMatchObject({ start: 3, over: 1 });
+    // Awaiting this non-thenable is the regression: a span must not be assimilated as a promise.
+    // oxlint-disable-next-line typescript/await-thenable
+    expect(await clock(1, 2)).toMatchObject({ start: 1, duration: 2 });
+    expect(await (async () => clock(1, 2).next(1))()).toMatchObject({ start: 3, duration: 1 });
   });
 
   test("a span without over runs to the end, and never ends", () => {
     const open = clock(2);
 
-    expect(open.over).toBeUndefined();
+    expect(open.duration).toBeUndefined();
     expect(open.end).toBe(Infinity);
     expect(open.shift(1).start).toBe(3);
   });
@@ -117,13 +111,13 @@ describe("span()", () => {
   test(".cascade() lays out spans step apart, each as long as the first", () => {
     const cascade = clock(1, 0.5).cascade(3, 0.25);
 
-    expect(cascade.map((s) => [s.start, s.over])).toEqual([
+    expect(cascade.map((s) => [s.start, s.duration])).toEqual([
       [1, 0.5],
       [1.25, 0.5],
       [1.5, 0.5],
     ]);
     expect(cascade.at(-1)!.end).toBe(2);
-    expect(clock(0, 1).cascade(2, 0)[1]).toMatchObject({ start: 0, over: 1 });
+    expect(clock(0, 1).cascade(2, 0)[1]).toMatchObject({ start: 0, duration: 1 });
   });
 
   test("a span before 0, or with a negative or infinite length throws", () => {
@@ -134,11 +128,17 @@ describe("span()", () => {
   });
 });
 
-describe(".repeat()", () => {
-  const spin = () => track(0).to(360, clock(0, 2), ease.linear);
+const spinRepeat = () => track(0).to(360, clock(0, 2), { curve: ease.linear });
 
+const steppedStoppingAStepsTransitionOffAStepEdgeThrows = () =>
+  track<Vec>(x(0)).to(x(100), clock(0, 2), { curve: ease.steps(4) });
+
+const tintStoppingAColourTransitionPartwayThrowsButAColour = () =>
+  track<Paint>("#000000").to("#FFFFFF", clock(0, 2), { curve: ease.linear });
+
+describe(".repeat()", () => {
   test("a count plays the passage that many times, each from the initial values", () => {
-    expect(keys(turn(spin().repeat(3)), "rotate")).toEqual([
+    expect(keys(turn(spinRepeat().repeat(3)), "rotate")).toEqual([
       { t: 0, value: 0 },
       { t: 2, value: 360 },
       { t: 2.0001, value: 0 },
@@ -150,11 +150,11 @@ describe(".repeat()", () => {
   });
 
   test("repeat(1) changes nothing", () => {
-    expect(turn(spin().repeat(1))).toBe(turn(spin()));
+    expect(turn(spinRepeat().repeat(1))).toBe(turn(spinRepeat()));
   });
 
   test("the passage runs from the earliest step's start to the latest step's end", () => {
-    const out = box(track<Vec>(x(0)).to(x(10), clock(1, 1), ease.linear).repeat(2));
+    const out = box(track<Vec>(x(0)).to(x(10), clock(1, 1), { curve: ease.linear }).repeat(2));
 
     expect(keys(out, "translate").map((key) => Math.round(key.t * 1000) / 1000)).toEqual([
       0, 1, 2, 2, 3, 10,
@@ -162,8 +162,8 @@ describe(".repeat()", () => {
 
     const late = box(
       track<Vec>(x(0))
-        .to(x(0), clock(3, 1), ease.linear)
-        .to(x(10), clock(1, 1), ease.linear)
+        .to(x(0), clock(3, 1), { curve: ease.linear })
+        .to(x(10), clock(1, 1), { curve: ease.linear })
         .repeat(2),
     );
 
@@ -173,8 +173,8 @@ describe(".repeat()", () => {
   test("a passage that ends where it began restarts without a cut", () => {
     const out = box(
       track<Vec>(x(0))
-        .to(x(10), clock(0, 1), ease.linear)
-        .to(x(0), clock(0, 1).next(1), ease.linear)
+        .to(x(10), clock(0, 1), { curve: ease.linear })
+        .to(x(0), clock(0, 1).next(1), { curve: ease.linear })
         .repeat(3),
     );
 
@@ -182,7 +182,7 @@ describe(".repeat()", () => {
   });
 
   test("until repeats to that time, cutting the last pass short, and holds the value it reached", () => {
-    const held = keys(turn(spin().repeat({ until: 7 })), "rotate");
+    const held = keys(turn(spinRepeat().repeat({ until: 7 })), "rotate");
 
     expect(held.at(-2)).toEqual({ t: 7, value: 180 });
     expect(held.at(-1)).toEqual({ t: 10, value: 180 });
@@ -190,12 +190,17 @@ describe(".repeat()", () => {
   });
 
   test("until on a pass boundary plays whole passes", () => {
-    expect(keys(turn(spin().repeat({ until: 6 })), "rotate").at(-2)).toEqual({ t: 6, value: 360 });
-    expect(turn(spin().repeat({ until: 6 }))).toBe(turn(spin().repeat(3)));
+    expect(keys(turn(spinRepeat().repeat({ until: 6 })), "rotate").at(-2)).toEqual({
+      t: 6,
+      value: 360,
+    });
+    expect(turn(spinRepeat().repeat({ until: 6 }))).toBe(turn(spinRepeat().repeat(3)));
   });
 
   test("a transition cut partway ends on the value the whole transition passed through there", () => {
-    const out = box(track<Vec>(x(0)).to(x(100), clock(0, 2), ease.out).repeat({ until: 3 }));
+    const out = box(
+      track<Vec>(x(0)).to(x(100), clock(0, 2), { curve: ease.out }).repeat({ until: 3 }),
+    );
 
     const held = keys(out, "translate");
 
@@ -204,22 +209,24 @@ describe(".repeat()", () => {
   });
 
   test("a cut transition keeps the shape of the curve, not a straight line to the cut", () => {
-    const out = box(track<Vec>(x(0)).to(x(100), clock(0, 2), ease.inOut).repeat({ until: 3 }));
+    const out = box(
+      track<Vec>(x(0)).to(x(100), clock(0, 2), { curve: ease.inOut }).repeat({ until: 3 }),
+    );
 
     expect(out).toMatch(/cubic-bezier\(/);
     expect(out).not.toContain("cubic-bezier(.77,0,.175,1);animation-timing-function:linear");
   });
 
   test("a later step may follow the repeat", () => {
-    const out = turn(spin().repeat({ until: 4 }).to(90, clock(5, 1), ease.linear));
+    const out = turn(spinRepeat().repeat({ until: 4 }).to(90, clock(5, 1), { curve: ease.linear }));
 
     expect(keys(out, "rotate").at(-2)).toEqual({ t: 6, value: 90 });
   });
 
   test("two channels restart together, each from its own initial value", () => {
     const out = box({
-      offset: track<Vec>(x(5)).to(x(25), clock(0, 1), ease.linear).repeat(2),
-      opacity: track(0.5).to(1, clock(0, 1), ease.linear).repeat(2),
+      offset: track<Vec>(x(5)).to(x(25), clock(0, 1), { curve: ease.linear }).repeat(2),
+      opacity: track(0.5).to(1, clock(0, 1), { curve: ease.linear }).repeat(2),
     });
 
     expect(keys(out, "translate").map((key) => key.value)).toEqual([5, 25, 5, 25, 25]);
@@ -227,48 +234,56 @@ describe(".repeat()", () => {
   });
 
   test("asks for a whole number of plays, a passage, a length and an until after the passage", () => {
-    expect(() => spin().repeat(0)).toThrow(/whole number of plays/);
-    expect(() => spin().repeat(1.5)).toThrow(/whole number of plays/);
+    expect(() => spinRepeat().repeat(0)).toThrow(/whole number of plays/);
+    expect(() => spinRepeat().repeat(1.5)).toThrow(/whole number of plays/);
     expect(() => track<Vec>(x(0)).repeat(2)).toThrow(/needs a passage to repeat/);
     expect(() => track<Vec>(x(0)).set(x(5), clock(0)).repeat(2)).toThrow(
       /needs a passage with a length/,
     );
-    expect(() => spin().repeat({ until: 2 })).toThrow(/needs a time after the passage ends, at 2s/);
-    expect(() => spin().repeat({ until: Infinity })).toThrow(/finite until/);
+    expect(() => spinRepeat().repeat({ until: 2 })).toThrow(
+      /needs a time after the passage ends, at 2s/,
+    );
+    expect(() => spinRepeat().repeat({ until: Infinity })).toThrow(/finite until/);
   });
 
   test("a runaway count fails before it unrolls, and a lane past its key cap says why", () => {
-    expect(() => spin().repeat(100000)).toThrow(/would unroll 100000 passes/);
+    expect(() => spinRepeat().repeat(100_000)).toThrow(/would unroll 100000 passes/);
     expect(() =>
-      box(track<Vec>(x(0)).to(x(1), clock(0, 1), ease.linear).repeat(1500), 3000),
+      box(track<Vec>(x(0)).to(x(1), clock(0, 1), { curve: ease.linear }).repeat(1500), 3000),
     ).toThrow(
       /has 3\d{3} keys; the cap is 2000. repeat\(\) unrolls every pass, so use .loop\(period\)/,
     );
   });
 
   test("stopping a steps() transition off a step edge throws, and on one it cuts cleanly", () => {
-    const stepped = () => track<Vec>(x(0)).to(x(100), clock(0, 2), ease.steps(4));
+    expect(() =>
+      box(steppedStoppingAStepsTransitionOffAStepEdgeThrows().repeat({ until: 3.2 })),
+    ).toThrow(/repeat\(\{ until \}\) cuts a steps\(4\) transition between two of its steps/);
 
-    expect(() => box(stepped().repeat({ until: 3.2 }))).toThrow(
-      /repeat\(\{ until \}\) cuts a steps\(4\) transition between two of its steps/,
-    );
-
-    expect(keys(box(stepped().repeat({ until: 3 })), "translate").at(-2)).toEqual({
+    expect(
+      keys(
+        box(steppedStoppingAStepsTransitionOffAStepEdgeThrows().repeat({ until: 3 })),
+        "translate",
+      ).at(-2),
+    ).toEqual({
       t: 3,
       value: 50,
     });
   });
 
   test("stopping a colour transition partway throws, but a colour that holds there is fine", () => {
-    const tint = () => track<Paint>("#000000").to("#FFFFFF", clock(0, 2), ease.linear);
+    const painted = (
+      fill: ReturnType<typeof tintStoppingAColourTransitionPartwayThrowsButAColour>,
+    ) => emit(() => <Shape geometry={rect(10, 10)} fill={fill} />);
 
-    const painted = (fill: ReturnType<typeof tint>) =>
-      emit(() => <Shape geometry={rect(10, 10)} fill={fill} />);
-
-    expect(() => painted(tint().repeat({ until: 3 }))).toThrow(
+    expect(() =>
+      painted(tintStoppingAColourTransitionPartwayThrowsButAColour().repeat({ until: 3 })),
+    ).toThrow(
       /repeat\(\{ until \}\) is cut partway through a transition, and only numbers and points can be cut/,
     );
-    expect(painted(tint().repeat({ until: 4 }))).toContain("fill");
+    expect(
+      painted(tintStoppingAColourTransitionPartwayThrowsButAColour().repeat({ until: 4 })),
+    ).toContain("fill");
   });
 
   test("nothing follows rewind(), and a repeat can't follow it", () => {
@@ -280,13 +295,13 @@ describe(".repeat()", () => {
   });
 
   test("a loop shorter than the repeated passages throws", () => {
-    expect(() => spin().repeat(3).loop(5)).toThrow(/shorter than the motion/);
+    expect(() => spinRepeat().repeat(3).loop(5)).toThrow(/shorter than the motion/);
   });
 
   test("a repeat that stops mid-pass moves every channel it touches to where that pass had got", () => {
     const out = box({
-      offset: track<Vec>(x(0)).to(x(100), clock(0, 2), ease.linear).repeat({ until: 5 }),
-      opacity: track(0).to(1, clock(0, 2), ease.linear).repeat({ until: 5 }),
+      offset: track<Vec>(x(0)).to(x(100), clock(0, 2), { curve: ease.linear }).repeat({ until: 5 }),
+      opacity: track(0).to(1, clock(0, 2), { curve: ease.linear }).repeat({ until: 5 }),
     });
 
     expect(keys(out, "translate").at(-2)).toEqual({ t: 5, value: 50 });
@@ -295,20 +310,23 @@ describe(".repeat()", () => {
 
   test("a repeat of a path morph can stop partway too", () => {
     const morph = track(path.parse("M0 0L10 0"))
-      .to(path.parse("M0 0L30 0"), clock(0, 2), ease.linear)
+      .to(path.parse("M0 0L30 0"), clock(0, 2), { curve: ease.linear })
       .repeat({ until: 3 });
 
-    const out = emit(() => <Shape geometry={morph} stroke={{ color: "#000000", width: 1 }} />);
+    const out = emit(() => <Shape geometry={morph} stroke={{ paint: "#000000", width: 1 }} />);
 
     expect(out).toMatch(/M0 0(?:L20 0|h20)/);
   });
 });
 
-describe(".rewind()", () => {
-  const out = () => track<Vec>(x(0)).to(x(50), clock(0, 2), ease.linear);
+const outRewind = () => track<Vec>(x(0)).to(x(50), clock(0, 2), { curve: ease.linear });
 
+const homeAddsNothingToAMotionThatIsAlreadyHome = () =>
+  track<Vec>(x(0)).to(x(5), clock(0, 1)).to(x(0), clock(0, 1).next(1));
+
+describe(".rewind()", () => {
   test("glides every channel back to its initial value, ending at the scene's end", () => {
-    expect(keys(box(out().rewind(1)), "translate")).toEqual([
+    expect(keys(box(outRewind().rewind(1)), "translate")).toEqual([
       { t: 0, value: 0 },
       { t: 2, value: 50 },
       { t: 9, value: 50 },
@@ -317,7 +335,7 @@ describe(".rewind()", () => {
   });
 
   test("a loop's clock ends at its period, so the loop closes", () => {
-    const held = keys(box(out().loop(5).rewind(1)), "translate", 5);
+    const held = keys(box(outRewind().loop(5).rewind(1)), "translate", 5);
 
     expect(held.at(0)).toEqual({ t: 0, value: 0 });
     expect(held.at(-1)).toEqual({ t: 5, value: 0 });
@@ -325,10 +343,10 @@ describe(".rewind()", () => {
   });
 
   test("adds nothing to a motion that is already home, and uses the ease it is given", () => {
-    const home = () => track<Vec>(x(0)).to(x(5), clock(0, 1)).to(x(0), clock(0, 1).next(1));
-
-    expect(box(home().rewind(1))).toBe(box(home()));
-    expect(box(out().rewind(1, ease.linear))).not.toBe(box(out().rewind(1)));
+    expect(box(homeAddsNothingToAMotionThatIsAlreadyHome().rewind(1))).toBe(
+      box(homeAddsNothingToAMotionThatIsAlreadyHome()),
+    );
+    expect(box(outRewind().rewind(1, { curve: ease.linear }))).not.toBe(box(outRewind().rewind(1)));
   });
 
   test("needs the room: a motion still running when the rewind must start throws", () => {
@@ -345,9 +363,14 @@ describe(".rewind()", () => {
   });
 });
 
+const lineAsksForAPositiveDurationAndAStartOf = (window: { start: number; duration: number }) =>
+  sampled((t) => t * 10, window, { tolerance: 0.01 });
+
+const frameASampledPathPlaysInASMILWindowOn = (t: number) => path.parse(`M0 0L${10 + t} 0`);
+
 describe("sampled() with a window", () => {
   test("plays from the window's start, hands the function time from 0 to over, and holds either side", () => {
-    const seen: number[] = [];
+    const seen: Array<number> = [];
 
     const layer = sampled(
       (t) => {
@@ -369,45 +392,47 @@ describe("sampled() with a window", () => {
     expect(held.find((key) => key.value === 20)?.t).toBe(6);
   });
 
-  test("asks for a positive over and a start of 0 or later", () => {
-    const line = (window: { start: number; over: number }) =>
-      sampled((t) => t * 10, window, { tolerance: 0.01 });
-
-    expect(() => line({ start: 0, over: 0 })).toThrow(/sampled\(\) needs a positive over, got 0/);
-    expect(() => line({ start: -1, over: 2 })).toThrow(/start of 0 or later/);
+  test("asks for a positive duration and a start of 0 or later", () => {
+    expect(() => lineAsksForAPositiveDurationAndAStartOf({ start: 0, duration: 0 })).toThrow(
+      /sampled\(\) needs a positive duration, got 0/,
+    );
+    expect(() => lineAsksForAPositiveDurationAndAStartOf({ start: -1, duration: 2 })).toThrow(
+      /start of 0 or later/,
+    );
   });
 
   test("a sampled path plays in a SMIL window on the scene's loop", () => {
-    const frame = (t: number) => path.parse(`M0 0L${10 + t} 0`);
-    const geometry = sampled(frame, clock(2, 3), { tolerance: 0.1 });
+    const geometry = sampled(frameASampledPathPlaysInASMILWindowOn, clock(2, 3), {
+      tolerance: 0.1,
+    });
 
-    const out = emit(() => <Shape geometry={geometry} stroke={{ color: "#000000", width: 1 }} />);
+    const out = emit(() => <Shape geometry={geometry} stroke={{ paint: "#000000", width: 1 }} />);
 
     expect(out).toContain('keyTimes="0;1" begin="2s;w1.begin+10s" dur="3s"');
   });
 });
 
-describe("one clock in the tools", () => {
-  const faster = (rate: number) =>
-    emit(
-      () => (
-        <Shape
-          geometry={rect(10, 10)}
-          fill="#000000"
-          motion={{ offset: track<Vec>(x(0)).to(x(4), clock(0, 4), ease.linear) }}
-        />
-      ),
-      4,
-      rate,
-    );
+const fasterOneClockInTheTools = (rate: number) =>
+  emit(
+    () => (
+      <Shape
+        geometry={rect(10, 10)}
+        fill="#000000"
+        motion={{ offset: track<Vec>(x(0)).to(x(4), clock(0, 4), { curve: ease.linear }) }}
+      />
+    ),
+    4,
+    rate,
+  );
 
+describe("one clock in the tools", () => {
   test("a scene played at another rate says so on its root, and one at rate 1 stays as it was", () => {
-    expect(faster(2)).toContain('data-playback-rate="2"');
-    expect(faster(1)).not.toContain("data-playback-rate");
+    expect(fasterOneClockInTheTools(2)).toContain('data-playback-rate="2"');
+    expect(fasterOneClockInTheTools(1)).not.toContain("data-playback-rate");
   });
 
   test("restyle starts a copy at scene seconds, whatever the rate", () => {
-    expect(restyle(faster(1), { at: 2 })).toContain("--t0:-2s");
-    expect(restyle(faster(2), { at: 2 })).toContain("--t0:-1s");
+    expect(restyle(fasterOneClockInTheTools(1), { at: 2 })).toContain("--t0:-2s");
+    expect(restyle(fasterOneClockInTheTools(2), { at: 2 })).toContain("--t0:-1s");
   });
 });

@@ -51,14 +51,16 @@ const declared = (
 
   const properties = entry?.jsonSchema?.["properties"];
 
-  if (!isObject(properties) || !Object.hasOwn(properties, name)) return undefined;
+  if (!isObject(properties) || !Object.hasOwn(properties, name)) {
+    return undefined;
+  }
   const property = properties[name];
 
   return isObject(property) ? property : undefined;
 };
 
 const propOf = (program: Program, definition: string | undefined, attribute: Attribute): Prop => {
-  if (attribute.kind !== "literal")
+  if (attribute.kind !== "literal") {
     return {
       editable: false,
       reason: attribute.kind,
@@ -66,6 +68,7 @@ const propOf = (program: Program, definition: string | undefined, attribute: Att
       range: attribute.range,
       ...(attribute.param !== undefined && { param: attribute.param }),
     };
+  }
 
   const schema = declared(program, definition, attribute.name);
 

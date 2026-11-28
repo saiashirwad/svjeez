@@ -1,9 +1,12 @@
 /** @jsxImportSource svjeez */
 import { describe, expect, test } from "bun:test";
 import { Group, font, scene, span } from "svjeez";
+import type { Child } from "svjeez";
 import type { DiagramColors } from "../src/kit.tsx";
-import { SceneError, check, svg, type Child } from "svjeez/tools";
-import { journey, type JourneySpec } from "../src/journey.tsx";
+
+import { SceneError, check, svg } from "svjeez/tools";
+import { journey } from "../src/journey.tsx";
+import type { JourneySpec } from "../src/journey.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -31,7 +34,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 

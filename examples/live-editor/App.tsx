@@ -1,8 +1,10 @@
 import { useContext, useEffect, useId, useRef } from "react";
 import type { MouseEvent } from "react";
+
 import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react";
 import { locate } from "@svjeez/live";
 import type { Json, JsonObject, Range, State } from "@svjeez/live";
+
 import {
   apply,
   bannerAtom,
@@ -13,6 +15,7 @@ import {
   lockedAtom,
   paramsAtom,
   pick,
+  problemAtom,
   recolor,
   recolorFromAtom,
   recolorToAtom,
@@ -52,7 +55,9 @@ const Source = ({ text, range }: { readonly text: string; readonly range?: Range
     mark.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [range?.file, range?.from, range?.to]);
 
-  if (!range) return <pre className="code">{text}</pre>;
+  if (!range) {
+    return <pre className="code">{text}</pre>;
+  }
 
   return (
     <pre className="code">
@@ -103,25 +108,36 @@ export const App = () => {
   const [recolorFrom, setRecolorFrom] = useAtom(recolorFromAtom);
   const [recolorTo, setRecolorTo] = useAtom(recolorToAtom);
 
+  const reportProblem = (error: unknown) => {
+    registry.set(problemAtom, error instanceof Error ? error.message : String(error));
+  };
+
   const node = state && selection ? state.describe.nodes[selection.id] : undefined;
 
   const range =
     (state && selection?.svgId ? locate(state.parsed, selection.svgId) : undefined) ?? node?.range;
 
   const onStageClick = (event: MouseEvent) => {
-    if (!state || rendered?.revision !== state.revision || !(event.target instanceof Element))
+    // DOM event targets must be narrowed to the actual browser Element interface.
+    // oxlint-disable-next-line @nkzw/no-instanceof
+    if (!state || rendered?.revision !== state.revision || !(event.target instanceof Element)) {
       return;
+    }
     const svgId = event.target.closest("[data-svz-id]")?.getAttribute("data-svz-id");
 
-    if (svgId) pick(registry, state, svgId);
+    if (svgId) {
+      pick(registry, state, svgId);
+    }
   };
 
   const rename = () => {
     const to = renameTo.trim();
 
-    if (!node || to === "" || to === node.id) return;
+    if (!node || to === "" || to === node.id) {
+      return;
+    }
 
-    return renameNode(registry, node.id, to);
+    renameNode(registry, node.id, to).catch(reportProblem);
   };
 
   const colors = state ? colorsIn(state) : [];
@@ -232,9 +248,11 @@ export const App = () => {
                   key={name}
                   name={name}
                   prop={prop}
-                  onCommit={(value) =>
-                    apply(registry, [{ op: "set", target: node.id, prop: name, value }])
-                  }
+                  onCommit={(value) => {
+                    apply(registry, [{ op: "set", target: node.id, prop: name, value }]).catch(
+                      reportProblem,
+                    );
+                  }}
                 />
               ))}
             </div>
@@ -261,7 +279,11 @@ export const App = () => {
                 type="button"
                 className="primary"
                 disabled={!state}
-                onClick={() => state && insertNote(registry, state)}
+                onClick={() => {
+                  if (state) {
+                    insertNote(registry, state).catch(reportProblem);
+                  }
+                }}
               >
                 Insert NoteCard
               </button>
@@ -269,12 +291,13 @@ export const App = () => {
                 type="button"
                 className="danger"
                 disabled={!node}
-                onClick={() =>
-                  node &&
-                  apply(registry, [{ op: "remove", target: node.id }], () =>
-                    registry.set(selectionAtom, undefined),
-                  )
-                }
+                onClick={() => {
+                  if (node) {
+                    apply(registry, [{ op: "remove", target: node.id }], () =>
+                      registry.set(selectionAtom, undefined),
+                    ).catch(reportProblem);
+                  }
+                }}
               >
                 Remove {node?.id ?? ""}
               </button>
@@ -300,7 +323,9 @@ export const App = () => {
                 type="button"
                 className="secondary"
                 disabled={!state || from === ""}
-                onClick={() => recolor(registry, from, recolorTo)}
+                onClick={() => {
+                  recolor(registry, from, recolorTo).catch(reportProblem);
+                }}
               >
                 Recolor
               </button>

@@ -1,22 +1,11 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  line,
-  polygon,
-  rect,
-  sampled,
-  span,
-  track,
-  type SceneElement,
-  type Span,
-  type Vec,
-} from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+import { Group, Shape, Text, circle, line, polygon, rect, sampled, span, track } from "svjeez";
+import type { SceneElement, Span, Vec, Child, Color } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
-import { DIRECTIONS, type Box, type Point } from "./layout/box.ts";
+import { DIRECTIONS } from "./layout/box.ts";
+import type { Box, Point } from "./layout/box.ts";
 import {
   Route,
   checkIds,
@@ -31,14 +20,33 @@ import {
   labelSize,
   look,
   mix,
-  type Look,
   partsOf,
   spanOf,
-  type Diagram,
-  type DiagramOptions,
-  type EdgeId,
 } from "./kit.tsx";
+import type { Look, Diagram, EdgeDiagramOptions, EdgeId } from "./kit.tsx";
 import type { Direction, NodeRole, StateNote, StateSpec, StateTransition } from "./types.ts";
+
+const emptyHelper = (w: number, h: number): Local => ({
+  w,
+  h,
+  boxes: new Map(),
+  lines: [],
+  dots: [],
+  ends: [],
+  rules: [],
+  notes: [],
+});
+
+const absorbHelper = (into: Local, from: Local, dx: number, dy: number) => {
+  for (const [k, v] of from.boxes) {
+    into.boxes.set(k, shift(v, dx, dy));
+  }
+  into.lines.push(...from.lines.map((x) => moved(x, dx, dy)));
+  into.dots.push(...from.dots.map((d) => shift(d, dx, dy)));
+  into.ends.push(...from.ends.map((d) => shift(d, dx, dy)));
+  into.rules.push(...from.rules.map((r) => r.map((p) => ({ x: p.x + dx, y: p.y + dy }))));
+  into.notes.push(...from.notes.map((n) => ({ ...n, box: shift(n.box, dx, dy) })));
+};
 
 type StateIds<S> = {
   [K in keyof S & string]:
@@ -48,7 +56,7 @@ type StateIds<S> = {
       }
         ? StateIds<I>
         : never)
-    | (S[K] extends { readonly parallel: readonly (infer R)[] }
+    | (S[K] extends { readonly parallel: ReadonlyArray<infer R> }
         ? R extends { readonly states: infer J }
           ? StateIds<J>
           : never
@@ -66,26 +74,26 @@ type Checked<S> = {
     : S[K];
 };
 
-export interface StateMachineOptions extends DiagramOptions {
+export interface StateMachineOptions extends EdgeDiagramOptions {
   readonly direction?: Direction;
 }
 
 export interface WalkOptions {
-  readonly at: Span | readonly Span[];
+  readonly at: Span | ReadonlyArray<Span>;
   readonly speed?: number;
 }
 
 export interface Walk<S extends string> {
   readonly node: SceneElement;
   readonly span: Span;
-  readonly spans: Readonly<Record<S, readonly Span[]>>;
+  readonly spans: Readonly<Record<S, ReadonlyArray<Span>>>;
 }
 
 export interface StateMachine<S extends string, T extends string = `${S}->${S}`> extends Diagram<
   S | T
 > {
   edge(from: S, to: S): Route;
-  walk(path: readonly S[], options: WalkOptions): Walk<S>;
+  walk(path: ReadonlyArray<S>, options: WalkOptions): Walk<S>;
 }
 
 interface Node {
@@ -93,19 +101,19 @@ interface Node {
   readonly label: string;
   readonly final: boolean;
   readonly kind: "state" | "choice" | "bar";
-  readonly detail: readonly string[];
+  readonly detail: ReadonlyArray<string>;
   readonly role?: NodeRole;
   readonly parent?: string;
   readonly region: number;
   readonly depth: number;
-  readonly inner?: readonly Scope[];
+  readonly inner?: ReadonlyArray<Scope>;
 }
 
 interface Note {
   readonly name: string;
   readonly of: string;
   readonly side: "left" | "right";
-  readonly lines: readonly string[];
+  readonly lines: ReadonlyArray<string>;
   readonly w: number;
   readonly h: number;
 }
@@ -120,7 +128,7 @@ interface StateBoxProps {
 }
 
 const StateBox = ({ look: l, node: n, box: b, header, ground }: StateBoxProps): SceneElement => {
-  if (n.kind === "choice")
+  if (n.kind === "choice") {
     return (
       <Shape
         key={n.id}
@@ -129,8 +137,9 @@ const StateBox = ({ look: l, node: n, box: b, header, ground }: StateBoxProps): 
         fill={l.colors.text}
       />
     );
+  }
 
-  if (n.kind === "bar")
+  if (n.kind === "bar") {
     return (
       <Shape
         key={n.id}
@@ -139,6 +148,7 @@ const StateBox = ({ look: l, node: n, box: b, header, ground }: StateBoxProps): 
         fill={l.colors.text}
       />
     );
+  }
 
   const tint = n.role && l.tint(n.role);
   const radius = n.inner ? 10 : 8;
@@ -150,14 +160,14 @@ const StateBox = ({ look: l, node: n, box: b, header, ground }: StateBoxProps): 
       <Shape
         key="shape"
         geometry={rect(b.w, b.h, { radius })}
-        fill={n.role ? mix(l.tint(n.role), ground, n.inner ? 0.1 : 0.22) : ground}
-        stroke={{ color: rule, width: tint ? 1.5 : 1 }}
+        fill={n.role ? mix(l.tint(n.role), ground, 1 - (n.inner ? 0.1 : 0.22)) : ground}
+        stroke={{ paint: rule, width: tint ? 1.5 : 1 }}
       />
       {split && (
         <Shape
           key="rule"
           geometry={line([0, header], [b.w, header])}
-          stroke={{ color: rule, width: 1 }}
+          stroke={{ paint: rule, width: 1 }}
         />
       )}
       <Text
@@ -200,8 +210,8 @@ const NoteBox = ({ look: l, note, box: b, ground }: NoteBoxProps): SceneElement 
     <Shape
       key="shape"
       geometry={rect(b.w, b.h, { radius: 3 })}
-      fill={mix(l.tint("decision"), ground, 0.16)}
-      stroke={{ color: l.tint("decision"), width: 1 }}
+      fill={mix(l.tint("decision"), ground, 0.84)}
+      stroke={{ paint: l.tint("decision"), width: 1 }}
     />
     {note.lines.map((text, k) => (
       <Text
@@ -223,14 +233,14 @@ interface Scope {
   readonly region: number;
   readonly direction: Direction;
   readonly depth: number;
-  readonly nodes: readonly Node[];
+  readonly nodes: ReadonlyArray<Node>;
   readonly initial: string;
 }
 
 interface Line {
   readonly from: string;
   readonly to: string;
-  readonly points: Point[];
+  readonly points: Array<Point>;
   readonly depth: number;
   readonly of: number | "start" | "end";
   readonly label?: Box;
@@ -240,11 +250,11 @@ interface Local {
   readonly w: number;
   readonly h: number;
   readonly boxes: Map<string, Box>;
-  readonly lines: Line[];
-  readonly dots: Box[];
-  readonly ends: Box[];
-  readonly rules: Point[][];
-  readonly notes: Placed[];
+  readonly lines: Array<Line>;
+  readonly dots: Array<Box>;
+  readonly ends: Array<Box>;
+  readonly rules: Array<Array<Point>>;
+  readonly notes: Array<Placed>;
 }
 
 interface Placed {
@@ -272,7 +282,7 @@ const isTransition = (
   readonly of: number;
 } => typeof line.of === "number";
 
-const isList = (at: Span | readonly Span[]): at is readonly Span[] => Array.isArray(at);
+const isList = (at: Span | ReadonlyArray<Span>): at is ReadonlyArray<Span> => Array.isArray(at);
 
 const shift = (b: Box, dx: number, dy: number): Box => ({
   x: b.x + dx,
@@ -291,27 +301,66 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 const centerOf = (b: Box): Vec => [b.x + b.w / 2, b.y + b.h / 2];
 
+const join = (parts: ReadonlyArray<Local>, lr: boolean): Local => {
+  const along = (x: Local) => (lr ? x.h : x.w);
+  const across = (x: Local) => (lr ? x.w : x.h);
+  const total = parts.reduce((t, x) => t + along(x), 0) + SPLIT * (parts.length - 1);
+
+  const out = emptyHelper(
+    lr ? Math.max(...parts.map(across)) : total,
+    lr ? total : Math.max(...parts.map(across)),
+  );
+
+  let at = 0;
+
+  parts.forEach((x, k) => {
+    absorbHelper(out, x, lr ? 0 : at, lr ? at : 0);
+    at += along(x);
+
+    if (k < parts.length - 1) {
+      const mid = at + SPLIT / 2;
+
+      out.rules.push(
+        lr
+          ? [
+              { x: -PAD, y: mid },
+              { x: out.w + PAD, y: mid },
+            ]
+          : [
+              { x: mid, y: -PAD },
+              { x: mid, y: out.h + PAD },
+            ],
+      );
+    }
+
+    at += SPLIT;
+  });
+
+  return out;
+};
+
 export function stateMachine<
   const S extends Record<string, StateSpec>,
-  const T extends readonly StateTransition<NoInfer<StateIds<S>>>[],
+  const T extends ReadonlyArray<StateTransition<NoInfer<StateIds<S>>>>,
 >(
   spec: {
     readonly states: Checked<S>;
     readonly initial: NoInfer<keyof S & string>;
     readonly transitions: T;
-    readonly notes?: readonly StateNote<NoInfer<StateIds<S>>>[];
+    readonly notes?: ReadonlyArray<StateNote<NoInfer<StateIds<S>>>>;
   },
   options: StateMachineOptions,
 ): StateMachine<StateIds<S>, EdgeId<T[number]>> {
   type Id = StateIds<S>;
 
-  const l = look(options, WHAT);
+  const l = look(WHAT, true, options);
   const { direction = "TB" } = options;
 
-  if (!DIRECTIONS.includes(direction))
+  if (!DIRECTIONS.includes(direction)) {
     throw new SceneError(
       `${WHAT} takes direction "TB", "LR", "BT" or "RL", got "${String(direction)}".`,
     );
+  }
   const header = Math.round(l.size * 2.6);
   const nodes = new Map<string, Node>();
 
@@ -325,13 +374,14 @@ export function stateMachine<
     checkIds(Object.keys(r.states), owner ? `${WHAT} state "${owner}"` : WHAT, "state");
 
     const list = Object.entries(r.states).map(([id, s]): Node => {
-      if (nodes.has(id))
+      if (nodes.has(id)) {
         throw new SceneError(
           `${WHAT} has two states named "${id}".`,
           "Give each state its own name, inner states too.",
         );
+      }
 
-      const none: readonly string[] = [];
+      const none: ReadonlyArray<string> = [];
       const base = { id, parent: owner, region, depth, detail: none };
 
       const node: Node = isBare(s)
@@ -371,7 +421,7 @@ export function stateMachine<
 
   const root = scope(
     // SAFETY: Checked<S> only adds initial and states to S's composites, which StateSpec already admits
-    { states: spec.states as Readonly<Record<string, StateSpec>>, initial: spec.initial },
+    { states: spec.states, initial: spec.initial },
     0,
     direction,
     0,
@@ -379,8 +429,11 @@ export function stateMachine<
 
   const ids = [...nodes.keys()];
 
-  const chain = (id: string): string[] => {
-    const node = nodes.get(id)!;
+  const chain = (id: string): Array<string> => {
+    const node = nodes.get(id);
+    if (node === undefined || node === null) {
+      throw new Error("Expected node to be present.");
+    }
 
     return node.parent === undefined ? [id] : [...chain(node.parent), id];
   };
@@ -389,22 +442,29 @@ export function stateMachine<
     const [a, b] = [chain(from), chain(to)];
     let k = 0;
 
-    while (k < a.length - 1 && k < b.length - 1 && a[k] === b[k]) k++;
+    while (k < a.length - 1 && k < b.length - 1 && a[k] === b[k]) {
+      k++;
+    }
 
-    if (from !== to && (a.includes(to) || b.includes(from)))
+    if (from !== to && (a.includes(to) || b.includes(from))) {
       throw new SceneError(
         `${WHAT} can't draw a transition between "${from}" and "${to}", because one holds the other.`,
         "Draw it from a sibling of the composite, or from one of its inner states.",
       );
+    }
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const region = nodes.get(a[k]!)!.region;
 
-    if (region !== nodes.get(b[k]!)!.region)
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+    if (region !== nodes.get(b[k]!)!.region) {
       throw new SceneError(
         `${WHAT} can't draw a transition between "${from}" and "${to}", because they sit in concurrent regions.`,
         "Regions run side by side: draw transitions inside a region, or to the composite.",
       );
+    }
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     return { owner: k === 0 ? undefined : a[k - 1], region, from: a[k]!, to: b[k]! };
   };
 
@@ -422,15 +482,21 @@ export function stateMachine<
   const notes = (spec.notes ?? []).map((n: StateNote, i): Note => {
     const lines = n.text.split("\n").map((x) => x.trim());
 
-    if (lines.every((x) => x === "")) throw new SceneError(`${WHAT} note ${i + 1} has no text.`);
+    if (lines.every((x) => x === "")) {
+      throw new SceneError(`${WHAT} note ${i + 1} has no text.`);
+    }
 
     known(n.of, ids, WHAT, "state", `note ${i + 1}`);
 
-    if (nodes.get(n.of)!.kind !== "state")
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+    if (nodes.get(n.of)!.kind !== "state") {
+      /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
       throw new SceneError(
         `${WHAT} note ${i + 1} is attached to "${n.of}", a ${nodes.get(n.of)!.kind}.`,
         "Attach notes to ordinary states.",
       );
+      /* oxlint-enable typescript/no-non-null-assertion */
+    }
 
     return {
       name: `note-${i + 1}`,
@@ -443,9 +509,13 @@ export function stateMachine<
   });
 
   const nodeSize = (n: Node, lr: boolean) => {
-    if (n.kind === "choice") return { w: CHOICE, h: CHOICE };
+    if (n.kind === "choice") {
+      return { w: CHOICE, h: CHOICE };
+    }
 
-    if (n.kind === "bar") return lr ? { w: BAR[1], h: BAR[0] } : { w: BAR[0], h: BAR[1] };
+    if (n.kind === "bar") {
+      return lr ? { w: BAR[1], h: BAR[0] } : { w: BAR[0], h: BAR[1] };
+    }
 
     const lead = l.measure(n.label, l.size, l.weight);
     const w = Math.max(lead, ...n.detail.map((x) => l.measure(x, l.small) + l.size * 0.4));
@@ -458,69 +528,12 @@ export function stateMachine<
     };
   };
 
-  const empty = (w: number, h: number): Local => ({
-    w,
-    h,
-    boxes: new Map(),
-    lines: [],
-    dots: [],
-    ends: [],
-    rules: [],
-    notes: [],
-  });
-
-  const absorb = (into: Local, from: Local, dx: number, dy: number) => {
-    for (const [k, v] of from.boxes) into.boxes.set(k, shift(v, dx, dy));
-    into.lines.push(...from.lines.map((x) => moved(x, dx, dy)));
-    into.dots.push(...from.dots.map((d) => shift(d, dx, dy)));
-    into.ends.push(...from.ends.map((d) => shift(d, dx, dy)));
-    into.rules.push(...from.rules.map((r) => r.map((p) => ({ x: p.x + dx, y: p.y + dy }))));
-    into.notes.push(...from.notes.map((n) => ({ ...n, box: shift(n.box, dx, dy) })));
-  };
-
-  const join = (parts: readonly Local[], lr: boolean): Local => {
-    const along = (x: Local) => (lr ? x.h : x.w);
-    const across = (x: Local) => (lr ? x.w : x.h);
-    const total = parts.reduce((t, x) => t + along(x), 0) + SPLIT * (parts.length - 1);
-
-    const out = empty(
-      lr ? Math.max(...parts.map(across)) : total,
-      lr ? total : Math.max(...parts.map(across)),
-    );
-
-    let at = 0;
-
-    parts.forEach((x, k) => {
-      absorb(out, x, lr ? 0 : at, lr ? at : 0);
-      at += along(x);
-
-      if (k < parts.length - 1) {
-        const mid = at + SPLIT / 2;
-
-        out.rules.push(
-          lr
-            ? [
-                { x: -PAD, y: mid },
-                { x: out.w + PAD, y: mid },
-              ]
-            : [
-                { x: mid, y: -PAD },
-                { x: mid, y: out.h + PAD },
-              ],
-        );
-      }
-
-      at += SPLIT;
-    });
-
-    return out;
-  };
-
   const lay = (s: Scope): Local => {
     const lr = s.direction === "LR";
 
     const inner = new Map(
       s.nodes.flatMap((n) =>
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
         n.inner ? [[n.id, join(n.inner.map(lay), n.inner[0]!.direction === "LR")] as const] : [],
       ),
     );
@@ -565,6 +578,7 @@ export function stateMachine<
       direction: s.direction,
       nodes: [
         { id: START, w: DOT, h: DOT },
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
         ...s.nodes.map((n) => ({ id: n.id, w: slots.get(n.id)!.w, h: slots.get(n.id)!.h })),
         ...(finals.length > 0 ? [{ id: END, w: RING, h: RING }] : []),
       ],
@@ -580,11 +594,12 @@ export function stateMachine<
     });
 
     const [dx, dy] = [-out.bounds.x, -out.bounds.y];
-    const result = empty(out.bounds.w, out.bounds.h);
+    const result = emptyHelper(out.bounds.w, out.bounds.h);
     const slotBox = new Map([...out.nodes].map(([id, b]) => [id, shift(b, dx, dy)]));
     const boxes = new Map(slotBox);
 
     for (const n of s.nodes) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       const [sb, own, slot] = [slotBox.get(n.id)!, size(n), slots.get(n.id)!];
 
       const b: Box = {
@@ -627,17 +642,23 @@ export function stateMachine<
       }
     }
 
-    const keep = (points: Point[], id: string, end: 0 | -1): Point[] => {
+    const keep = (points: Array<Point>, id: string, end: 0 | -1): Array<Point> => {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       const [b, sb] = [boxes.get(id)!, slotBox.get(id)!];
 
-      if (b.x === sb.x && b.y === sb.y && b.w === sb.w && b.h === sb.h) return points;
+      if (b.x === sb.x && b.y === sb.y && b.w === sb.w && b.h === sb.h) {
+        return points;
+      }
       const flat = (p: Point): Point => (lr ? { x: p.y, y: p.x } : p);
       const [lo, hi] = lr ? [b.y + 6, b.y + b.h - 6] : [b.x + 6, b.x + b.w - 6];
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       const [tip, next] = end === 0 ? [points[0]!, points[1]!] : [points.at(-1)!, points.at(-2)!];
       const [t, n] = [flat(tip), flat(next)];
       const now = clamp(t.x, lo, hi);
 
-      if (now === t.x) return points;
+      if (now === t.x) {
+        return points;
+      }
       const mid = (t.y + n.y) / 2;
       const back = (x: number, y: number): Point => (lr ? { x: y, y: x } : { x, y });
       const jog = [back(now, t.y), back(now, mid), back(t.x, mid)];
@@ -654,38 +675,50 @@ export function stateMachine<
         to: e.to,
         points: e.to === END ? first : keep(first, e.to, -1),
         depth: s.depth,
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
         of: k === 0 ? "start" : k > mine.length ? "end" : mine[k - 1]!.i,
         ...(k > 0 && k <= mine.length && e.label && { label: shift(e.label, dx, dy) }),
       };
     });
 
     result.lines.push(...lines);
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     result.dots.push(slotBox.get(START)!);
 
-    if (finals.length > 0) result.ends.push(slotBox.get(END)!);
+    if (finals.length > 0) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+      result.ends.push(slotBox.get(END)!);
+    }
 
-    for (const [k, v] of boxes) result.boxes.set(k, v);
+    for (const [k, v] of boxes) {
+      result.boxes.set(k, v);
+    }
 
     for (const [id, local] of inner) {
-      const b = boxes.get(id)!;
+      const b = boxes.get(id);
+      if (b === undefined || b === null) {
+        throw new Error("Expected b to be present.");
+      }
 
-      absorb(result, local, b.x + (b.w - local.w) / 2, b.y + header + PAD);
+      absorbHelper(result, local, b.x + (b.w - local.w) / 2, b.y + header + PAD);
     }
 
     return result;
   };
 
   const local = lay(root);
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const boxes = new Map(ids.map((id) => [id, local.boxes.get(id)!]));
 
   const ground = (depth: number): Color =>
-    depth === 0 ? l.colors.background : mix(l.colors.line, l.colors.background, 0.08 * depth);
+    depth === 0 ? l.colors.background : mix(l.colors.line, l.colors.background, 1 - 0.08 * depth);
 
   const transitionKeys = keyed(transitions.map((t) => edgeKey(t.source, t.target)));
 
   const lineKeys = local.lines.map((x) =>
     isTransition(x)
-      ? transitionKeys[x.of]!
+      ? // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+        transitionKeys[x.of]!
       : x.of === "start"
         ? `start->${x.to}`
         : `${x.from}->end`,
@@ -700,6 +733,7 @@ export function stateMachine<
 
   const handle = partsOf<Id | EdgeId<T[number]>>(WHAT, parts);
 
+  /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {[...nodes.values()]
@@ -718,11 +752,14 @@ export function stateMachine<
         <Shape
           key={`divider-${k + 1}`}
           geometry={line([r[0]!.x, r[0]!.y], [r[1]!.x, r[1]!.y])}
-          stroke={{ color: l.colors.line, width: 1, dash: [6, 4] }}
+          stroke={{ paint: l.colors.line, width: 1, dash: [6, 4] }}
         />
       ))}
       {local.notes.map(({ i, box, lr }) => {
-        const b = boxes.get(notes[i]!.of)!;
+        const b = boxes.get(notes[i]!.of);
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
         const side = notes[i]!.side;
 
         return (
@@ -751,7 +788,7 @@ export function stateMachine<
                     ],
                   )
             }
-            stroke={{ color: l.colors.line, width: 1, dash: [3, 3] }}
+            stroke={{ paint: l.colors.line, width: 1, dash: [3, 3] }}
           />
         );
       })}
@@ -787,7 +824,7 @@ export function stateMachine<
             geometry={circle(RING / 2)}
             anchor="center"
             at={[0, 0]}
-            stroke={{ color: l.colors.text, width: 1.5 }}
+            stroke={{ paint: l.colors.text, width: 1.5 }}
           />
           <Shape geometry={circle(RING / 2 - 4)} anchor="center" at={[0, 0]} fill={l.colors.text} />
         </Group>
@@ -809,10 +846,12 @@ export function stateMachine<
       )}
     </Group>
   );
+  /* oxlint-enable typescript/no-non-null-assertion */
 
   const find = (from: string, to: string) =>
     local.lines.find(
       (x) =>
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
         isTransition(x) && transitions[x.of]!.source === from && transitions[x.of]!.target === to,
     );
 
@@ -820,13 +859,21 @@ export function stateMachine<
     for (const from of chain(a).reverse()) {
       const found = find(from, b);
 
-      if (found) return new Route([found.points]);
+      if (found) {
+        return new Route([found.points]);
+      }
     }
 
-    const target = nodes.get(b)!;
+    const target = nodes.get(b);
+    if (target === undefined || target === null) {
+      throw new Error("Expected target to be present.");
+    }
 
-    if (target.parent === a && nodes.get(a)!.inner![target.region]!.initial === b)
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+    if (target.parent === a && nodes.get(a)!.inner![target.region]!.initial === b) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return new Route([local.lines.find((x) => x.of === "start" && x.to === b)!.points]);
+    }
     throw new SceneError(
       `walk() has no way from "${a}" to "${b}".`,
       "Each next state needs a transition from the one before, or is the initial state inside it.",
@@ -845,86 +892,122 @@ export function stateMachine<
         known(to, ids, WHAT, "state", "edge()"),
       );
 
-      if (!found) throw new SceneError(`${WHAT} has no transition from "${from}" to "${to}".`);
+      if (!found) {
+        throw new SceneError(`${WHAT} has no transition from "${from}" to "${to}".`);
+      }
 
       return new Route([found.points]);
     },
     walk: (path, { at, speed = 220 }) => {
-      if (path.length === 0) throw new SceneError("walk() needs at least one state, got none.");
+      if (path.length === 0) {
+        throw new SceneError("walk() needs at least one state, got none.");
+      }
 
-      for (const s of path) known(s, ids, "walk()", "state", "its path");
+      for (const s of path) {
+        known(s, ids, "walk()", "state", "its path");
+      }
 
-      if (!(speed > 0 && Number.isFinite(speed)))
+      if (!(speed > 0 && Number.isFinite(speed))) {
         throw new SceneError(`walk() needs a speed above 0, got ${speed}.`);
+      }
 
       const legs = path.slice(1).map((next, k) => {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
         const route = step(path[k]!, next);
 
-        return { route, over: Math.max(0.35, route.length / speed) };
+        return { route, duration: Math.max(0.35, route.length / speed) };
       });
 
       const list = isList(at) ? at : undefined;
 
-      if (list && list.length !== path.length)
+      if (list && list.length !== path.length) {
         throw new SceneError(
           `walk() has ${list.length} spans for a path of ${path.length} states.`,
           "Give one span per state, or one span for the first state to start from.",
         );
+      }
       const first = isList(at) ? undefined : spanOf(at, "walk() at");
-      const lit: Span[] = [];
+      const lit: Array<Span> = [];
 
-      const runs: {
+      const runs: Array<{
         readonly route: Route;
         readonly when: Span;
-      }[] = [];
+      }> = [];
 
       path.forEach((_, k) => {
         if (list) {
           lit.push(spanOf(list[k], `walk() at for state ${k + 1}`));
 
           if (k > 0) {
-            const gap = lit[k]!.start - (lit[k - 1]!.start + lit[k - 1]!.over);
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+            const gap = lit[k]!.start - (lit[k - 1]!.start + lit[k - 1]!.duration);
 
-            const over = Math.max(
+            const duration = Math.max(
               0.05,
-              Math.min(legs[k - 1]!.over, gap > 0 ? gap : lit[k]!.start - lit[k - 1]!.start) /
+              // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+              Math.min(legs[k - 1]!.duration, gap > 0 ? gap : lit[k]!.start - lit[k - 1]!.start) /
                 (gap > 0 ? 1 : 2),
             );
 
-            runs.push({ route: legs[k - 1]!.route, when: span(lit[k]!.start - over, over) });
+            runs.push({
+              // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+              route: legs[k - 1]!.route,
+              // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+              when: span(lit[k]!.start - duration, duration),
+            });
           }
 
           return;
         }
 
-        const start = k === 0 ? first!.start : runs[k - 1]!.when.start + runs[k - 1]!.when.over;
-        lit.push(span(start, first!.over));
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+        const start = k === 0 ? first!.start : runs[k - 1]!.when.start + runs[k - 1]!.when.duration;
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+        lit.push(span(start, first!.duration));
 
-        if (k < legs.length)
-          runs.push({ route: legs[k]!.route, when: span(start + first!.over, legs[k]!.over) });
+        if (k < legs.length) {
+          runs.push({
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+            route: legs[k]!.route,
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+            when: span(start + first!.duration, legs[k]!.duration),
+          });
+        }
       });
 
-      if (list)
+      if (list) {
         for (let k = 1; k < lit.length; k++) {
-          const prev = lit[k - 1]!;
+          const prev = lit[k - 1];
+          if (prev === undefined || prev === null) {
+            throw new Error("Expected prev to be present.");
+          }
 
-          if (prev.start + prev.over > runs[k - 1]!.when.start)
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+          if (prev.start + prev.duration > runs[k - 1]!.when.start) {
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
             lit[k - 1] = span(prev.start, Math.max(0.05, runs[k - 1]!.when.start - prev.start));
+          }
         }
+      }
 
-      const byState = new Map<string, Span[]>();
+      const byState = new Map<string, Array<Span>>();
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       path.forEach((s, k) => byState.set(s, [...(byState.get(s) ?? []), lit[k]!]));
 
       const highlights = [...byState].map(([s, spans]) => {
-        const b = boxes.get(s)!;
+        const b = boxes.get(s);
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
 
         const opacity = spans.reduce((t, x) => {
-          const edge = Math.min(0.15, x.over / 2);
+          const edge = Math.min(0.15, x.duration / 2);
 
-          return t.to(1, span(x.start, edge)).to(0, span(x.start + x.over - edge, edge));
+          return t.to(1, span(x.start, edge)).to(0, span(x.start + x.duration - edge, edge));
         }, track(0));
 
         const pad = 6;
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
         const radius = (nodes.get(s)!.inner ? 10 : 8) + pad;
 
         return (
@@ -932,33 +1015,41 @@ export function stateMachine<
             key={s}
             geometry={rect(b.w + 2 * pad, b.h + 2 * pad, { radius })}
             at={[b.x - pad, b.y - pad]}
-            stroke={{ color: l.colors.highlight, width: 2 }}
+            stroke={{ paint: l.colors.highlight, width: 2 }}
             opacity={opacity}
           />
         );
       });
 
-      const end = lit.at(-1)!.start + lit.at(-1)!.over;
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+      const end = lit.at(-1)!.start + lit.at(-1)!.duration;
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       const whole = span(lit[0]!.start, end - lit[0]!.start);
 
       const token =
         runs.length > 0 &&
         (() => {
           const [from, to] = [
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
             runs[0]!.when.start,
-            runs.at(-1)!.when.start + runs.at(-1)!.when.over,
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+            runs.at(-1)!.when.start + runs.at(-1)!.when.duration,
           ];
 
           const where = (t: number): Vec => {
             const now = from + t;
-            const run = runs.find((r) => now <= r.when.start + r.when.over + 1e-9) ?? runs.at(-1)!;
-            const share = (now - run.when.start) / run.when.over;
+
+            const run =
+              // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+              runs.find((r) => now <= r.when.start + r.when.duration + 1e-9) ?? runs.at(-1)!;
+
+            const share = (now - run.when.start) / run.when.duration;
 
             return run.route.at(Math.min(1, Math.max(0, share)));
           };
 
           const opacity = runs.reduce(
-            (t, r) => t.set(1, r.when).set(0, span(r.when.start + r.when.over)),
+            (t, r) => t.set(1, r.when).set(0, span(r.when.start + r.when.duration)),
             track(0),
           );
 
@@ -975,9 +1066,11 @@ export function stateMachine<
         })();
       // SAFETY: ids are exactly the states of S, and each gets an entry, empty when the walk never lights it
 
+      // ids enumerates every validated state key; Object.fromEntries erases that key union.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       const spans = Object.fromEntries(ids.map((s) => [s, byState.get(s) ?? []])) as Record<
         Id,
-        Span[]
+        Array<Span>
       >;
 
       return {

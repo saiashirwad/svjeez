@@ -1,24 +1,10 @@
 import { Code, codeLayout, codeTokens, lines, ts } from "@svjeez/code";
 import { palette } from "@svjeez/code/palettes";
-import {
-  Group,
-  Shape,
-  alpha,
-  ease,
-  enter,
-  exit,
-  morph,
-  rect,
-  span,
-  track,
-  type Color,
-  type Paint,
-  type Track,
-  type Span,
-  type SceneElement,
-} from "svjeez";
+import { Group, Shape, alpha, ease, enter, exit, morph, rect, span, track } from "svjeez";
+import type { Color, Paint, Track, Span, SceneElement } from "svjeez";
 import { Caption, Chapter, H, W, clay, horizon, ivory, mono, slate } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 
 export const SOURCE = 7;
 
@@ -98,7 +84,7 @@ const after = render("risoBlue", riso);
 
 /** One of the pelican's paints: a track from its color in the first look to its color in the second. */
 const fade = (key: keyof Colors): Track<Paint> =>
-  track<Paint>(studio[key]).to(riso[key], SWAP, ease.inOut);
+  track<Paint>(studio[key]).to(riso[key], SWAP, { curve: ease.inOut });
 
 const dressed: Look = {
   line: fade("line"),
@@ -121,7 +107,7 @@ const style = {
   anchor: [0.5, 0.5] as const,
 };
 
-const layout = codeLayout(style, before);
+const layout = codeLayout(before, style);
 const codeAt = layout.origin;
 
 /** Lines that differ between the two sources: where the highlight goes. */
@@ -155,7 +141,7 @@ export const Source = (): SceneElement => (
       key="horizon"
       geometry={ground.visible(ground.reach)}
       offset={ground.center}
-      stroke={{ color: alpha(slate, 0.5), width: 1 }}
+      stroke={{ paint: alpha(slate, 0.5), width: 1 }}
     />
     <Group
       motion={enter(span(0.2, 0.7), { from: { opacity: 0, offset: [0, 14] }, curve: ease.out })}
@@ -176,7 +162,7 @@ export const Source = (): SceneElement => (
             fill={clay}
             opacity={track(0)
               .to(0.3, span(SWAP.start - 0.2, 0.3))
-              .to(0, span(SWAP.start + SWAP.over + 0.3, 0.6))}
+              .to(0, span(SWAP.start + SWAP.duration + 0.3, 0.6))}
           />
         );
       })}

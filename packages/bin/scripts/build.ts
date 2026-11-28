@@ -4,7 +4,7 @@ import { Command, Flag } from "effect/cli";
 import { Digest } from "effect/crypto";
 import { read } from "../../../scripts/package-manifest.ts";
 import { compile, pack, TARGETS } from "./binary.ts";
-import * as Services from "../../../scripts/services.ts";
+import { layer as services } from "../../../scripts/services.ts";
 
 Command.make(
   "build",
@@ -42,4 +42,4 @@ Command.make(
 
     yield* fs.writeFileString(path.join(out, "svjeez-checksums.txt"), `${sums.join("\n")}\n`);
   }),
-).pipe(Command.run({ version: "internal" }), Effect.provide(Services.layer), BunRuntime.runMain);
+).pipe(Command.run({ version: "internal" }), Effect.provide(services), BunRuntime.runMain);

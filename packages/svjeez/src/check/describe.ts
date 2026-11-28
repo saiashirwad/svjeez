@@ -21,9 +21,8 @@ import {
   units,
   valuesOf,
   zerosOf,
-  type Entry,
-  type Stretch,
 } from "./survey";
+import type { Entry, Stretch } from "./survey";
 
 interface Changing {
   readonly value: string;
@@ -43,32 +42,32 @@ export interface DescribedNode {
   readonly scale?: Vec;
   readonly fill?: string;
   readonly stroke?: string;
-  readonly changing?: readonly Changing[];
+  readonly changing?: ReadonlyArray<Changing>;
   /** The one color scheme it shows in, when it shows in only one. */
   readonly scheme?: Scheme;
 }
 
 export interface DescribedFrame {
   readonly t: Seconds;
-  readonly nodes: readonly DescribedNode[];
+  readonly nodes: ReadonlyArray<DescribedNode>;
 }
 
 interface Animates {
   readonly value: string;
-  readonly spans: readonly Stretch[];
+  readonly spans: ReadonlyArray<Stretch>;
   readonly every?: Seconds;
 }
 
 export interface NodeTimeline {
   readonly key: string;
   readonly kind: SceneNode["kind"];
-  readonly shown: readonly Stretch[];
-  readonly animates: readonly Animates[];
+  readonly shown: ReadonlyArray<Stretch>;
+  readonly animates: ReadonlyArray<Animates>;
 }
 
 export interface Description {
-  readonly frames: readonly DescribedFrame[];
-  readonly timeline: readonly NodeTimeline[];
+  readonly frames: ReadonlyArray<DescribedFrame>;
+  readonly timeline: ReadonlyArray<NodeTimeline>;
   readonly text: string;
 }
 
@@ -82,18 +81,21 @@ const paintAt = (paint: Animated<Paint>, t: Seconds): string => {
   return amount >= 0.5 ? paintName(to) : paintName(from);
 };
 
-const changingAt = (node: SceneNode, t: Seconds, duration: Seconds): Changing[] => {
-  const out: Changing[] = [];
+const changingAt = (node: SceneNode, t: Seconds, duration: Seconds): Array<Changing> => {
+  const out: Array<Changing> = [];
 
   for (const { name, value } of valuesOf(node)) {
-    if (!isLane(value)) continue;
+    if (!isLane(value)) {
+      continue;
+    }
 
     const span = merged(changesOf(value, duration)).find(
       ([a, b]) => b > a && t > a + 1e-6 && t < b - 1e-6,
     );
 
-    if (span && !out.some((c) => c.value === name))
+    if (span && !out.some((c) => c.value === name)) {
       out.push({ value: name, from: span[0], to: span[1] });
+    }
   }
 
   return out;
@@ -107,16 +109,23 @@ const nodeAt = (entry: Entry, placed: Placed, t: Seconds, duration: Seconds): De
   const changing = changingAt(node, t, duration);
   const { x, y, width, height } = placed.box;
   const count = countOf(node);
+  const countFill = count ? firstText(node)?.lines[0]?.runs[0]?.fill : undefined;
+  if (count && countFill === undefined) {
+    throw new Error("A count must contain a text run.");
+  }
 
-  const fill = count
-    ? paintAt(firstText(node)!.lines[0]!.runs[0]!.fill, t)
-    : node.kind === "shape" && node.fill !== undefined
-      ? paintAt(node.fill, t)
-      : node.kind === "text"
-        ? [
-            ...new Set(node.lines.flatMap((line) => line.runs.map((run) => paintAt(run.fill, t)))),
-          ].join("+")
-        : undefined;
+  const fill =
+    countFill !== undefined
+      ? paintAt(countFill, t)
+      : node.kind === "shape" && node.fill !== undefined
+        ? paintAt(node.fill, t)
+        : node.kind === "text"
+          ? [
+              ...new Set(
+                node.lines.flatMap((line) => line.runs.map((run) => paintAt(run.fill, t))),
+              ),
+            ].join("+")
+          : undefined;
 
   const stroke =
     node.kind === "shape" && node.stroke
@@ -150,14 +159,14 @@ const firstText = (node: SceneNode): TextNode | undefined =>
       ? node.children.map(firstText).find(Boolean)
       : undefined;
 
-const countSpans = (node: SceneNode): Stretch[] => {
+const countSpans = (node: SceneNode): Array<Stretch> => {
   const ticks = countOf(node)?.ticks.slice(1) ?? [];
 
   return merged(
-    ticks.map((tick, i): Stretch => [
-      ticks[i - 1] && tick.t - ticks[i - 1]!.t <= 0.5 ? ticks[i - 1]!.t : tick.t,
-      tick.t,
-    ]),
+    ticks.map((tick, i): Stretch => {
+      const previous = ticks[i - 1];
+      return [previous && tick.t - previous.t <= 0.5 ? previous.t : tick.t, tick.t];
+    }),
   );
 };
 
@@ -173,7 +182,7 @@ const valueOf = (value: Animated<number>, t: Seconds): number => {
   return from + (to - from) * amount;
 };
 
-const trimmedAway = (node: SceneNode, duration: Seconds): Stretch[] =>
+const trimmedAway = (node: SceneNode, duration: Seconds): Array<Stretch> =>
   node.kind === "shape" && node.fill === undefined && node.trim !== undefined
     ? zerosOf(
         isLane(node.trim)
@@ -183,15 +192,17 @@ const trimmedAway = (node: SceneNode, duration: Seconds): Stretch[] =>
       )
     : [];
 
-const unseenOf = (entry: Entry, duration: Seconds): Stretch[] =>
+const unseenOf = (entry: Entry, duration: Seconds): Array<Stretch> =>
   merged([...hiddenOf(entry, duration), ...trimmedAway(entry.node, duration)]);
 
 const timelineOf = (entry: Entry, duration: Seconds): NodeTimeline | undefined => {
   const hidden = unseenOf(entry, duration);
-  const animates: Animates[] = [];
+  const animates: Array<Animates> = [];
 
   for (const { name, value } of valuesOf(entry.node)) {
-    if (!isLane(value)) continue;
+    if (!isLane(value)) {
+      continue;
+    }
 
     const spans = merged(
       value.period === undefined
@@ -199,10 +210,14 @@ const timelineOf = (entry: Entry, duration: Seconds): NodeTimeline | undefined =
         : changesOf({ ...value, period: undefined }, value.period),
     );
 
-    if (spans.length === 0) continue;
+    if (spans.length === 0) {
+      continue;
+    }
     const known = animates.find((a) => a.value === name);
 
-    if (known) continue;
+    if (known) {
+      continue;
+    }
     animates.push({
       value: name,
       spans,
@@ -212,22 +227,27 @@ const timelineOf = (entry: Entry, duration: Seconds): NodeTimeline | undefined =
 
   const counting = countSpans(entry.node);
 
-  if (counting.length > 0) animates.push({ value: "count", spans: counting });
+  if (counting.length > 0) {
+    animates.push({ value: "count", spans: counting });
+  }
 
   if (
     ownHidden(entry.node, duration).length === 0 &&
     trimmedAway(entry.node, duration).length === 0 &&
     animates.length === 0
-  )
+  ) {
     return undefined;
+  }
 
   return { key: entry.node.key, kind: entry.node.kind, shown: shownOf(hidden, duration), animates };
 };
 
-export const describe = (scene: Scene, times: readonly Seconds[]): Description => {
-  for (const t of times)
-    if (!(Number.isFinite(t) && t >= 0))
+export const describe = (scene: Scene, times: ReadonlyArray<Seconds>): Description => {
+  for (const t of times) {
+    if (!(Number.isFinite(t) && t >= 0)) {
       throw new Error(`describe() takes times in seconds from 0, got ${t}.`);
+    }
+  }
   const { duration } = scene;
 
   const entries = entriesOf(scene)
@@ -254,7 +274,13 @@ export const describe = (scene: Scene, times: readonly Seconds[]): Description =
 
     return {
       t,
-      nodes: visible.map((entry) => nodeAt(entry, frame.get(entry.node.key)!, t, duration)),
+      nodes: visible.map((entry) => {
+        const placed = frame.get(entry.node.key);
+        if (!placed) {
+          throw new Error(`Visible node "${entry.node.key}" must have a placement.`);
+        }
+        return nodeAt(entry, placed, t, duration);
+      }),
     };
   });
 
@@ -271,14 +297,15 @@ const span = ([a, b]: Stretch, duration: Seconds): string =>
   a === b ? `at ${seconds(a)}` : `${seconds(a)}–${b >= duration - 1e-6 ? "end" : seconds(b)}`;
 
 const timelineText = (line: NodeTimeline, duration: Seconds): string => {
+  const first = line.shown[0];
   const shown =
     line.shown.length === 0
       ? "never shown"
-      : line.shown.length === 1 && line.shown[0]![0] <= 1e-6 && line.shown[0]![1] >= duration - 1e-6
+      : line.shown.length === 1 && first && first[0] <= 1e-6 && first[1] >= duration - 1e-6
         ? "shown throughout"
         : `shown ${line.shown.map((s) => span(s, duration)).join(", ")}`;
 
-  const together = new Map<string, string[]>();
+  const together = new Map<string, Array<string>>();
 
   for (const a of line.animates) {
     const when =
@@ -295,13 +322,20 @@ const timelineText = (line: NodeTimeline, duration: Seconds): string => {
 const relative = (key: string, parent: string | undefined): string =>
   parent !== undefined && key.startsWith(`${parent}/`) ? key.slice(parent.length + 1) : key;
 
-const keysText = (keys: readonly string[]): string => {
-  if (keys.length === 1) return keys[0]!;
+const keysText = (keys: ReadonlyArray<string>): string => {
+  const first = keys[0];
+  if (first === undefined) {
+    return "{}";
+  }
+  if (keys.length === 1) {
+    return first;
+  }
   const parts = keys.map((key) => key.split("/"));
-  const head = parts[0]!.slice(0, -1).join("/");
+  const head = first.split("/").slice(0, -1).join("/");
 
-  if (parts.every((p) => p.slice(0, -1).join("/") === head))
+  if (parts.every((p) => p.slice(0, -1).join("/") === head)) {
     return `${head === "" ? "" : `${head}/`}{${parts.map((p) => p.at(-1)).join(",")}}`;
+  }
 
   return `{${keys.join(",")}}`;
 };
@@ -327,7 +361,7 @@ const look = (node: DescribedNode, around: DescribedNode | undefined): string =>
 const worthALine = (node: SceneNode): boolean =>
   node.kind !== "group" ||
   countOf(node) !== undefined ||
-  !/^\d+$/.test(node.key.split("/").at(-1)!) ||
+  !/^\d+$/.test(node.key.slice(node.key.lastIndexOf("/") + 1)) ||
   node.layers.length > 0 ||
   isLane(node.at) ||
   node.clip !== undefined ||
@@ -341,14 +375,20 @@ const place = (look: string, at: string): string => {
   return [kind, `at ${at}`, rest.join(" × ").trim()].filter((part) => part !== "").join(" ");
 };
 
-const frameText = (frame: DescribedFrame, byKey: ReadonlyMap<string, Entry>): string[] => {
-  const lines: { indent: number; parent: string; key: string; look: string; at: string }[] = [];
+const frameText = (frame: DescribedFrame, byKey: ReadonlyMap<string, Entry>): Array<string> => {
+  const lines: Array<{ indent: number; parent: string; key: string; look: string; at: string }> =
+    [];
   const described = new Map(frame.nodes.map((node) => [node.key, node]));
 
   for (const node of frame.nodes) {
-    const entry = byKey.get(node.key)!;
+    const entry = byKey.get(node.key);
+    if (!entry) {
+      throw new Error(`Described node "${node.key}" must have a survey entry.`);
+    }
 
-    if (!worthALine(entry.node)) continue;
+    if (!worthALine(entry.node)) {
+      continue;
+    }
     const parents = entry.ancestors.slice(1).filter(worthALine);
     const parent = parents.at(-1)?.key ?? "";
 
@@ -361,20 +401,27 @@ const frameText = (frame: DescribedFrame, byKey: ReadonlyMap<string, Entry>): st
     });
   }
 
-  const out: string[] = [];
+  const out: Array<string> = [];
 
   for (let i = 0; i < lines.length;) {
-    const line = lines[i]!;
+    const line = lines[i];
+    if (!line) {
+      throw new Error("A frame text run must start with a line.");
+    }
     let j = i + 1;
 
-    while (
-      j < lines.length &&
-      lines[j]!.parent === line.parent &&
-      lines[j]!.indent === line.indent &&
-      lines[j]!.look === line.look &&
-      !line.look.startsWith("group")
-    )
+    while (j < lines.length && !line.look.startsWith("group")) {
+      const next = lines[j];
+      if (
+        !next ||
+        next.parent !== line.parent ||
+        next.indent !== line.indent ||
+        next.look !== line.look
+      ) {
+        break;
+      }
       j++;
+    }
     const run = lines.slice(i, j);
     const pad = "  ".repeat(line.indent + 1);
 
@@ -389,27 +436,36 @@ const frameText = (frame: DescribedFrame, byKey: ReadonlyMap<string, Entry>): st
   return out;
 };
 
+const parentKey = (key: string) => key.split("/").slice(0, -1).join("/");
+
 const textFor = (
   scene: Scene,
-  entries: readonly Entry[],
-  frames: readonly DescribedFrame[],
-  timeline: readonly NodeTimeline[],
+  entries: ReadonlyArray<Entry>,
+  frames: ReadonlyArray<DescribedFrame>,
+  timeline: ReadonlyArray<NodeTimeline>,
 ): string => {
   const { duration } = scene;
   const byKey = new Map(entries.map((entry) => [entry.node.key, entry]));
   const [width, height] = scene.size;
   const lines = [`scene ${width}×${height}, ${seconds(duration)}${scene.loop ? ", loops" : ""}`];
 
-  const said: { keys: string[]; text: string }[] = [];
+  const said: Array<{ keys: Array<string>; text: string }> = [];
 
   for (const line of timeline) {
     const text = timelineText(line, duration);
     const last = said.at(-1);
-    const parent = (key: string) => key.split("/").slice(0, -1).join("/");
+    const firstKey = last?.keys[0];
 
-    if (last && last.text === text && parent(last.keys[0]!) === parent(line.key))
+    if (
+      last &&
+      firstKey !== undefined &&
+      last.text === text &&
+      parentKey(firstKey) === parentKey(line.key)
+    ) {
       last.keys.push(line.key);
-    else said.push({ keys: [line.key], text });
+    } else {
+      said.push({ keys: [line.key], text });
+    }
   }
 
   const listed = new Set(timeline.map((line) => line.key));
@@ -420,14 +476,19 @@ const textFor = (
 
   lines.push("timeline:");
 
-  for (const { keys, text } of said) lines.push(`  ${keysText(keys)}: ${text}`);
+  for (const { keys, text } of said) {
+    lines.push(`  ${keysText(keys)}: ${text}`);
+  }
 
-  if (still > 0)
+  if (still > 0) {
     lines.push(
       `  the ${still} other shapes, texts and images show when their groups do and never change`,
     );
+  }
 
-  for (const frame of frames) lines.push(`at ${seconds(frame.t)}:`, ...frameText(frame, byKey));
+  for (const frame of frames) {
+    lines.push(`at ${seconds(frame.t)}:`, ...frameText(frame, byKey));
+  }
 
   return lines.join("\n");
 };

@@ -8,11 +8,14 @@ const RAD = Math.PI / 180;
 const wrap = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
 
 export function sun(date: Date): LonLat {
-  if (!(date instanceof Date) || !Number.isFinite(date.getTime()))
+  // Validate the native Date brand for JavaScript callers before calling getTime.
+  // oxlint-disable-next-line @nkzw/no-instanceof
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
     throw new SceneError(
       `sun() needs a valid Date, got ${String(date)}.`,
       "Pass a Date such as new Date(Date.UTC(2026, 5, 21)).",
     );
+  }
 
   const n = date.getTime() / 86_400_000 - 10_957.5;
   const g = (357.528 + 0.9856003 * n) * RAD;

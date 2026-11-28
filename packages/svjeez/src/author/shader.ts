@@ -1,11 +1,14 @@
 import type { d } from "typegpu";
-import { hexBytes, hexOf, type Hex } from "../model/color";
+import { hexBytes, hexOf } from "../model/color";
+import type { Hex } from "../model/color";
 import { SceneError } from "../model/scene-error";
 import type { Rgb, ShaderField, ShaderMark, ShaderValue, Vec } from "../model/ir";
-import { isClock, type Clock } from "./clock";
+import { isClock } from "./clock";
+import type { Clock } from "./clock";
 import { checkName } from "./names";
 import { Slot } from "./slot";
-import { isAnchor, type Anchor } from "./refs";
+import { isAnchor } from "./refs";
+import type { Anchor } from "./refs";
 import type { Child, Common, SceneElement } from "./nodes";
 import { typeGpuOf, uncompiled } from "./typegpu";
 import type { Color, Token } from "./values";
@@ -78,17 +81,24 @@ interface Typed {
 /** What an input is: the type its field has in the struct, and how a page writes it. */
 const typedOf = (label: string, name: string, input: ShaderInput): Typed => {
   if (isNumber(input)) {
-    if (!Number.isFinite(input))
+    if (!Number.isFinite(input)) {
       throw new SceneError(`${label} input "${name}" is ${input}, but a number must be finite.`);
+    }
 
     return { type: "f32", value: { kind: "number", value: input } };
   }
 
-  if (isClock(input)) return { type: "f32", value: { kind: "clock", clock: input.name } };
+  if (isClock(input)) {
+    return { type: "f32", value: { kind: "clock", clock: input.name } };
+  }
 
-  if (isAnchor(input)) return { type: "vec2f", value: { kind: "point", value: [0, 0] } };
+  if (isAnchor(input)) {
+    return { type: "vec2f", value: { kind: "point", value: [0, 0] } };
+  }
 
-  if (isVec(input)) return { type: "vec2f", value: { kind: "vec", value: input } };
+  if (isVec(input)) {
+    return { type: "vec2f", value: { kind: "vec", value: input } };
+  }
 
   if (isHex(input) || isToken(input)) {
     const [light, dark] = isToken(input)
@@ -106,10 +116,10 @@ const typedOf = (label: string, name: string, input: ShaderInput): Typed => {
 
 const align = (at: number, to: number): number => Math.ceil(at / to) * to;
 
-const FIXED = ["time", "resolution"];
+const FIXED = new Set(["time", "resolution"]);
 
 interface Laid {
-  readonly fields: readonly ShaderField[];
+  readonly fields: ReadonlyArray<ShaderField>;
   /** Each field's type in the struct, by name. */
   readonly types: Readonly<Record<string, Kind>>;
   readonly size: number;
@@ -117,21 +127,23 @@ interface Laid {
 
 /** The uniform struct: time, resolution, then the inputs as declared, each at the offset WGSL gives it. */
 const layout = (label: string, inputs: ShaderInputs): Laid => {
-  const wanted: readonly (Typed & { readonly name: string })[] = [
+  const wanted: ReadonlyArray<Typed & { readonly name: string }> = [
     { name: "time", type: "f32", value: { kind: "time" } },
     { name: "resolution", type: "vec2f", value: { kind: "resolution" } },
     ...Object.entries(inputs).map(([name, input]) => {
-      if (FIXED.includes(name))
+      if (FIXED.has(name)) {
         throw new SceneError(
           `${label} has an input named "${name}", which every shader already has.`,
           "Give the input another name.",
         );
+      }
 
-      if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name))
+      if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) {
         throw new SceneError(
           `${label} has an input named ${JSON.stringify(name)}, but a name is letters, digits and _, and starts with a letter.`,
           "Name it as in inputs={{ storm }}.",
         );
+      }
 
       return { name, ...typedOf(label, name, input) };
     }),
@@ -179,7 +191,9 @@ struct SvjeezVarying {
 const causeOf = (error: Error): string => {
   let at = error;
 
-  while (at.cause instanceof Error) at = at.cause;
+  while (at.cause instanceof Error) {
+    at = at.cause;
+  }
 
   return at.message;
 };
@@ -191,11 +205,12 @@ const wgslOf = (
 ): string => {
   const gpu = typeGpuOf();
 
-  if (!gpu)
+  if (!gpu) {
     throw new SceneError(
       `${label} needs TypeGPU, which this scene was not loaded with.`,
       "Install typegpu and unplugin-typegpu, and build the scene with the svjeez CLI or @svjeez/vite, which turn on its transform when typegpu is installed.",
     );
+  }
 
   const { d, default: tgpu } = gpu;
   const kinds = { f32: d.f32, vec2f: d.vec2f, vec3f: d.vec3f };
@@ -210,6 +225,7 @@ const wgslOf = (
       .fn(
         [d.vec2f, inputs],
         d.vec4f,
+        // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Runtime input layout matches the fragment's generic input; TypeGPU cannot infer that struct.
       )(fragment as never)
       .$name("shade");
 
@@ -218,16 +234,19 @@ const wgslOf = (
       externals: { SvjeezInputs: inputs, svjeez_shade: shade },
     });
   } catch (error) {
-    if (!(error instanceof Error)) throw error;
+    if (!(error instanceof Error)) {
+      throw error;
+    }
     const reason = uncompiled();
 
-    if (reason)
+    if (reason) {
       throw new SceneError(
         `${label}'s fragment function can't be turned into WGSL. ${reason.why}`,
         reason.fix,
         {},
         { cause: error },
       );
+    }
 
     throw new SceneError(
       `${label}'s fragment function can't be turned into WGSL: ${causeOf(error)}`,
@@ -246,6 +265,7 @@ const wgslOf = (
  * uniform layout in `data-shader-inputs`. A point input is the anchor's resting place: the shader does not follow it
  * when it moves on a clock.
  */
+// eslint-disable-next-line typescript/no-empty-object-type -- With no inputs, the shader's mapped input type has no fields.
 export const Shader = <const I extends ShaderInputs = {}>({
   name,
   inputs,
@@ -256,11 +276,12 @@ export const Shader = <const I extends ShaderInputs = {}>({
 
   checkName(name, "<Shader>", '<Shader name="sky" width={240} height={160} fragment={...} />');
 
-  if (!isFragment(fragment))
+  if (!isFragment(fragment)) {
     throw new SceneError(
       `${label} needs a fragment function, got ${String(fragment)}.`,
       'Write one that starts with "use gpu", as in fragment={(uv, input) => { "use gpu"; return d.vec4f(uv, 0, 1); }}.',
     );
+  }
 
   const { fields, types, size } = layout(label, inputs ?? {});
 

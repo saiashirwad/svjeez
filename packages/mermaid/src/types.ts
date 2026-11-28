@@ -1,3 +1,5 @@
+import type { DiagramOptions } from "@svjeez/diagrams";
+import type { Span } from "svjeez";
 import type { Where } from "svjeez/tools";
 import type { ArchitectureDoc } from "./architecture.ts";
 import type { BlockDoc } from "./block.ts";
@@ -20,6 +22,10 @@ import type { RadarDoc } from "./radar.ts";
 import type { TreemapDoc } from "./treemap.ts";
 
 export type Place = NonNullable<Where["source"]>;
+
+export interface MermaidDrawOptions extends DiagramOptions {
+  readonly reveal?: Span;
+}
 
 export type MermaidDirection = "TB" | "LR" | "BT" | "RL";
 
@@ -45,7 +51,7 @@ export interface FlowStyle {
   readonly stroke?: `#${string}`;
   readonly color?: `#${string}`;
   readonly width?: number;
-  readonly dash?: readonly number[];
+  readonly dash?: ReadonlyArray<number>;
 }
 
 export type FlowEnd = "none" | "arrow" | "circle" | "cross";
@@ -71,16 +77,16 @@ export interface MermaidFlowEdge {
 export interface FlowSubgraph {
   readonly id: string;
   readonly title: string;
-  readonly nodes: readonly string[];
+  readonly nodes: ReadonlyArray<string>;
 }
 
 export interface FlowchartDoc {
   readonly kind: "flowchart";
   readonly source: Place;
   readonly direction: "TD" | MermaidDirection;
-  readonly nodes: readonly MermaidFlowNode[];
-  readonly edges: readonly MermaidFlowEdge[];
-  readonly subgraphs: readonly FlowSubgraph[];
+  readonly nodes: ReadonlyArray<MermaidFlowNode>;
+  readonly edges: ReadonlyArray<MermaidFlowEdge>;
+  readonly subgraphs: ReadonlyArray<FlowSubgraph>;
 }
 
 export interface MermaidParticipant {
@@ -125,7 +131,7 @@ export interface SequenceAutonumber {
 export interface SequenceSection {
   /** The text after `else`, `and` or `option`. */
   readonly label: string;
-  readonly items: readonly SequenceItem[];
+  readonly items: ReadonlyArray<SequenceItem>;
 }
 
 export interface MermaidSequenceBlock {
@@ -135,9 +141,9 @@ export interface MermaidSequenceBlock {
   /** For `rect`: `#rrggbb` and how opaque it is. */
   readonly color?: `#${string}`;
   readonly opacity?: number;
-  readonly items: readonly SequenceItem[];
+  readonly items: ReadonlyArray<SequenceItem>;
   /** The `else`, `and` or `option` sections after the first. */
-  readonly sections: readonly SequenceSection[];
+  readonly sections: ReadonlyArray<SequenceSection>;
 }
 
 export type SequenceItem =
@@ -151,23 +157,23 @@ export interface SequenceBox {
   readonly label?: string;
   readonly color?: `#${string}`;
   readonly opacity?: number;
-  readonly actors: readonly string[];
+  readonly actors: ReadonlyArray<string>;
 }
 
 export interface SequenceDoc {
   readonly kind: "sequence";
   readonly source: Place;
   readonly title?: string;
-  readonly participants: readonly MermaidParticipant[];
-  readonly boxes: readonly SequenceBox[];
-  readonly items: readonly SequenceItem[];
+  readonly participants: ReadonlyArray<MermaidParticipant>;
+  readonly boxes: ReadonlyArray<SequenceBox>;
+  readonly items: ReadonlyArray<SequenceItem>;
 }
 
 export type StateShape = "choice" | "fork" | "join";
 
 export interface StateRegion {
   readonly initial: string;
-  readonly states: readonly StateNode[];
+  readonly states: ReadonlyArray<StateNode>;
 }
 
 export interface StateNode {
@@ -175,11 +181,11 @@ export interface StateNode {
   readonly label: string;
   readonly final: boolean;
   readonly shape?: StateShape;
-  readonly detail?: readonly string[];
+  readonly detail?: ReadonlyArray<string>;
   /** The first region; `parallel` holds the regions after a `--`. */
   readonly inner?: StateRegion & {
     readonly direction?: "TB" | "LR";
-    readonly parallel?: readonly StateRegion[];
+    readonly parallel?: ReadonlyArray<StateRegion>;
   };
 }
 
@@ -200,9 +206,9 @@ export interface StateDoc {
   readonly source: Place;
   readonly direction?: MermaidDirection;
   readonly initial: string;
-  readonly states: readonly StateNode[];
-  readonly transitions: readonly MermaidStateTransition[];
-  readonly notes?: readonly StateNote[];
+  readonly states: ReadonlyArray<StateNode>;
+  readonly transitions: ReadonlyArray<MermaidStateTransition>;
+  readonly notes?: ReadonlyArray<StateNote>;
 }
 
 export type MermaidDoc =

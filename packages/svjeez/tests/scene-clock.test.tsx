@@ -16,10 +16,10 @@ import {
   scene,
   span,
   track,
-  type Paint,
-  type SceneElement,
 } from "svjeez";
-import { svg, type Model } from "svjeez/tools";
+import type { Paint, SceneElement } from "svjeez";
+import { svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const space = font.family(
@@ -32,7 +32,7 @@ const made = (build: () => SceneElement, duration = 4): Model.Scene =>
 
 const emitted = (build: () => SceneElement): string => svg.emit(made(build));
 
-const unmarked = (out: string): string => out.replace(/ data-clock[a-z-]*="[^"]*"/g, "");
+const unmarked = (out: string): string => out.replaceAll(/ data-clock[a-z-]*="[^"]*"/g, "");
 
 const open = clock("open", span(0.5, 0.4));
 
@@ -42,7 +42,7 @@ const card = (key: string) => (
 
 describe("clock()", () => {
   test("is a value with a name, a start and a length", () => {
-    expect(open).toMatchObject({ name: "open", start: 0.5, over: 0.4 });
+    expect(open).toMatchObject({ name: "open", start: 0.5, duration: 0.4 });
   });
 
   test("needs a name that is an identifier and a span with a length", () => {
@@ -51,7 +51,7 @@ describe("clock()", () => {
     expect(() => clock("a b", span(0, 1))).toThrow("starts with a letter");
     // @ts-expect-error a clock needs a span with a length
     expect(() => clock("open", span(1))).toThrow('clock("open") needs the span it plays at');
-    expect(() => clock("open", span(1, 0))).toThrow("needs a positive over");
+    expect(() => clock("open", span(1, 0))).toThrow("needs a positive duration");
   });
 });
 
@@ -59,7 +59,7 @@ describe("<Sequence clock>", () => {
   test("takes when or clock, and exactly one of them", () => {
     // @ts-expect-error neither when nor clock is a type error as well as a runtime one
     expect(() => made(() => <Sequence>{card("a")}</Sequence>)).toThrow(
-      "takes when={span(start, over)}",
+      "takes when={span(start, duration)}",
     );
     expect(() =>
       made(() => (
@@ -69,8 +69,8 @@ describe("<Sequence clock>", () => {
         </Sequence>
       )),
     ).toThrow("takes when or clock, not both");
-    expect(() => made(() => <Sequence clock={{ name: "x", start: 0, over: 1 }} />)).toThrow(
-      "with a c from clock(name, span(start, over))",
+    expect(() => made(() => <Sequence clock={{ name: "x", start: 0, duration: 1 }} />)).toThrow(
+      "with a c from clock(name, span(start, duration))",
     );
   });
 
@@ -209,7 +209,7 @@ describe("<Sequence clock>", () => {
       </Sequence>
     ));
 
-    const mark = { name: "open", start: 1.5, over: 0.4 };
+    const mark = { name: "open", start: 1.5, duration: 0.4 };
 
     expect(model.root.children.map((node) => [node.key, node.clock])).toEqual([
       ["row", mark],
@@ -257,8 +257,8 @@ describe("clocks inside clocks", () => {
     ));
 
     const marks = {
-      body: { name: "body", start: 0.5, over: 1 },
-      eye: { name: "eye", start: 0.7, over: 0.4 },
+      body: { name: "body", start: 0.5, duration: 1 },
+      eye: { name: "eye", start: 0.7, duration: 0.4 },
     };
 
     expect(model.root.children.map((node) => [node.key, node.clock])).toEqual([
@@ -286,6 +286,18 @@ describe("clocks inside clocks", () => {
     ).toThrow("count time on different clocks");
   });
 });
+
+const readsATrackReadOnAClockAndAnywhereElse = (...parts: Array<SceneElement>) =>
+  made(() => (
+    <>
+      {parts.map((part, i) => (
+        <Group key={`p${i}`}>{part}</Group>
+      ))}
+    </>
+  ));
+
+const gAMorphAMovingGradientAndATextPath = (x: number) =>
+  linear({ from: [0, 0], to: [x, 0], stops: ["#000000", "#ff0000"] });
 
 describe("what a clock refuses", () => {
   test("a clocked sequence that runs past the clock it sits in", () => {
@@ -324,39 +336,33 @@ describe("what a clock refuses", () => {
     const fade = track(0).to(1, span(0, 0.4));
     const other = clock("other", span(0.5, 0.4));
 
-    const reads = (...parts: SceneElement[]) =>
-      made(() => (
-        <>
-          {parts.map((part, i) => (
-            <Group key={`p${i}`}>{part}</Group>
-          ))}
-        </>
-      ));
-
     const fading = (key: string) => (
       <Shape key={key} geometry={rect(5, 5)} fill="#000000" opacity={fade} />
     );
 
     expect(() =>
-      reads(
+      readsATrackReadOnAClockAndAnywhereElse(
         <Sequence clock={open}>{fading("a")}</Sequence>,
         <Sequence when={span(0.5)}>{fading("b")}</Sequence>,
       ),
     ).toThrow("read the same track, but they count time on different clocks");
 
-    expect(() => reads(<Sequence clock={open}>{fading("a")}</Sequence>, fading("b"))).toThrow(
-      'the clock "open" and the scene\'s clock',
-    );
+    expect(() =>
+      readsATrackReadOnAClockAndAnywhereElse(
+        <Sequence clock={open}>{fading("a")}</Sequence>,
+        fading("b"),
+      ),
+    ).toThrow('the clock "open" and the scene\'s clock');
 
     expect(() =>
-      reads(
+      readsATrackReadOnAClockAndAnywhereElse(
         <Sequence clock={open}>{fading("a")}</Sequence>,
         <Sequence clock={other}>{fading("b")}</Sequence>,
       ),
     ).toThrow('the clock "open" and the clock "other"');
 
     expect(() =>
-      reads(
+      readsATrackReadOnAClockAndAnywhereElse(
         <Sequence clock={open}>{fading("a")}</Sequence>,
         <Sequence clock={open}>{fading("b")}</Sequence>,
       ),
@@ -364,14 +370,15 @@ describe("what a clock refuses", () => {
   });
 
   test("a morph, a moving gradient and a text-path start play by SMIL, which the page's clock takes over", () => {
-    const g = (x: number) => linear({ from: [0, 0], to: [x, 0], stops: ["#000000", "#ff0000"] });
-
     const out = emitted(() => (
       <Sequence clock={open}>
         <Shape
           key="bar"
           geometry={track(rect(20, 20)).to(circle(10), span(0, 0.4))}
-          fill={track<Paint>(g(10)).to(g(30), span(0, 0.4))}
+          fill={track<Paint>(gAMorphAMovingGradientAndATextPath(10)).to(
+            gAMorphAMovingGradientAndATextPath(30),
+            span(0, 0.4),
+          )}
         />
         <Text
           key="word"

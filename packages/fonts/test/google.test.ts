@@ -41,6 +41,22 @@ afterEach(() => {
 });
 
 describe("google", () => {
+  test("invalid family and weight are rejected before fetching", async () => {
+    let calls = 0;
+    stubFetch(async () => {
+      calls++;
+      throw new Error("unexpected network");
+    });
+
+    for (const weight of [0, -1, 1001, Number.NaN, Infinity]) {
+      expect(google("ABeeZee", { weight })).rejects.toThrow("weight between 1 and 1000");
+    }
+    expect(google(" ")).rejects.toThrow("non-empty");
+    // @ts-expect-error a family needs a non-empty list even for untyped callers
+    expect(google.family("ABeeZee", [])).rejects.toThrow("at least one face");
+    expect(calls).toBe(0);
+  });
+
   test("a cached font loads with no network", async () => {
     copyFileSync(fixture, join(cache, "ABeeZee-400-normal.ttf"));
     stubFetch(() => {
@@ -56,7 +72,7 @@ describe("google", () => {
   });
 
   test.skipIf(!online)("an unknown family names itself and carries Google's message", async () => {
-    await expect(google("Nopeface Not A Font")).rejects.toThrow(
+    expect(google("Nopeface Not A Font")).rejects.toThrow(
       /"Nopeface Not A Font" at weight 400.*400.*Font family not found/,
     );
     expect(readdirSync(cache)).toEqual([]);
@@ -65,13 +81,20 @@ describe("google", () => {
   test("families that differ only in punctuation get their own cache files", async () => {
     stubFetch(() => Promise.reject(new TypeError("fetch failed")));
 
-    for (const family of ["Open Sans", "Open-Sans", "Open_Sans"])
+    for (const family of ["Open Sans", "Open-Sans", "Open_Sans"]) {
       await google(family).catch(() => {});
+    }
 
     const paths = new Set<string>();
 
-    for (const family of ["Open Sans", "Open-Sans", "Open_Sans"])
-      await google(family).catch((e: Error) => paths.add(/(\S+\.ttf)/.exec(e.message)![1]!));
+    for (const family of ["Open Sans", "Open-Sans", "Open_Sans"]) {
+      await google(family).catch((error: unknown) => {
+        if (!(error instanceof Error)) {
+          throw error;
+        }
+        paths.add(/(\S+\.ttf)/.exec(error.message)![1]!);
+      });
+    }
 
     expect(paths.size).toBe(3);
   });
@@ -117,14 +140,15 @@ describe("google", () => {
 
   test("when Google serves WOFF2, as it does to a browser, the TTF comes from Fontsource", async () => {
     const whole = readFileSync(fixture);
-    const asked: string[] = [];
+    const asked: Array<string> = [];
 
     globalThis.fetch = Object.assign(
       async (url: string | URL | Request) => {
         asked.push(String(url));
 
-        if (String(url).includes("googleapis"))
+        if (String(url).includes("googleapis")) {
           return new Response("@font-face { src: url(https://fonts.gstatic.com/a.woff2) }");
+        }
 
         return String(url).includes("gstatic")
           ? new Response("wOF2 not a ttf")
@@ -145,8 +169,9 @@ describe("google", () => {
   test("when the fallback has no TTF either, the error names its URL", async () => {
     globalThis.fetch = Object.assign(
       async (url: string | URL | Request) => {
-        if (String(url).includes("googleapis"))
+        if (String(url).includes("googleapis")) {
           return new Response("@font-face { src: url(https://fonts.gstatic.com/a.woff2) }");
+        }
 
         return String(url).includes("gstatic")
           ? new Response("wOF2 not a ttf")
@@ -155,7 +180,7 @@ describe("google", () => {
       { preconnect: realFetch.preconnect },
     );
 
-    await expect(google("ABeeZee")).rejects.toThrow(
+    expect(google("ABeeZee")).rejects.toThrow(
       /not a font, and the TTF fallback https:\/\/cdn\.jsdelivr\.net\/fontsource\/fonts\/abeezee@latest\/latin-400-normal\.ttf answered HTTP 404/,
     );
     expect(readdirSync(cache)).toEqual([]);
@@ -164,8 +189,10 @@ describe("google", () => {
   test("a failed network on a cold cache names the family and the cache path", async () => {
     stubFetch(() => Promise.reject(new TypeError("fetch failed")));
 
-    await expect(google("ABeeZee")).rejects.toThrow(
-      new RegExp(`"ABeeZee".*${join(cache, "ABeeZee-400-normal.ttf").replace(/\./g, "\\.")}`),
+    expect(google("ABeeZee")).rejects.toThrow(
+      new RegExp(
+        `"ABeeZee".*${join(cache, "ABeeZee-400-normal.ttf").replaceAll(".", String.raw`\.`)}`,
+      ),
     );
   });
 

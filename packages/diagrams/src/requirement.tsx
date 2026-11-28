@@ -1,18 +1,11 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  line,
-  rect,
-  span,
-  through,
-  type SceneElement,
-  type Span,
-} from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+import { Group, Shape, Text, line, rect, span, through } from "svjeez";
+import type { SceneElement, Span, Child } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
-import { DIRECTIONS, isVertical, type Box, type Point } from "./layout/box.ts";
+import { DIRECTIONS, isVertical } from "./layout/box.ts";
+import type { Box, Point } from "./layout/box.ts";
 import {
   Chip,
   Edge,
@@ -29,11 +22,8 @@ import {
   partsOf,
   pop,
   schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Look,
-  type Reveal,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions, Look, Reveal } from "./kit.tsx";
 import type { Direction, NodeRole } from "./types.ts";
 import { wrap } from "./wrap.ts";
 
@@ -52,7 +42,7 @@ export interface RequirementNode {
   /** A requirement is drawn in the task color, an element in the input color. Default "requirement". */
   readonly kind?: "requirement" | "element";
   /** Rows under the name, as [name, value] pairs. */
-  readonly fields?: readonly (readonly [string, string])[];
+  readonly fields?: ReadonlyArray<readonly [string, string]>;
 }
 
 export interface RequirementRelation<N extends string = string> {
@@ -61,7 +51,7 @@ export interface RequirementRelation<N extends string = string> {
   readonly type: RequirementLink;
 }
 
-export interface RequirementDiagramOptions<N extends string = string> extends DiagramOptions {
+export interface RequirementDiagramOptions<N extends string = string> extends EdgeDiagramOptions {
   readonly direction?: Direction;
   readonly reveal?: Reveal<N>;
 }
@@ -82,7 +72,7 @@ export interface RequirementDiagram<
 
 const WHAT = "requirementDiagram()";
 
-const LINKS: readonly RequirementLink[] = [
+const LINKS: ReadonlyArray<RequirementLink> = [
   "contains",
   "copies",
   "derives",
@@ -106,7 +96,7 @@ interface Built {
   readonly id: string;
   readonly role: NodeRole;
   readonly stereotype: string;
-  readonly rows: readonly { readonly key: string; readonly lines: readonly string[] }[];
+  readonly rows: ReadonlyArray<{ readonly key: string; readonly lines: ReadonlyArray<string> }>;
   readonly keyWidth: number;
   readonly lineHeight: number;
   readonly head: number;
@@ -123,7 +113,7 @@ const build = (l: Look, id: string, node: RequirementNode): Built => {
     lines: wrap(l, value, l.small, VALUE_WRAP),
   }));
 
-  const widest = (texts: readonly string[], size: number) =>
+  const widest = (texts: ReadonlyArray<string>, size: number) =>
     Math.max(0, ...texts.map((t) => l.measure(t, size, l.weight)));
 
   const keyWidth = widest(
@@ -160,7 +150,7 @@ const build = (l: Look, id: string, node: RequirementNode): Built => {
 
 export function requirementDiagram<
   const C extends Record<string, RequirementNode>,
-  const R extends readonly RequirementRelation<NoInfer<keyof C & string>>[],
+  const R extends ReadonlyArray<RequirementRelation<NoInfer<keyof C & string>>>,
 >(
   spec: {
     readonly nodes: C;
@@ -170,13 +160,14 @@ export function requirementDiagram<
 ): RequirementDiagram<keyof C & string, RelationId<R[number]>> {
   type Id = keyof C & string;
 
-  const l = look(options, WHAT);
+  const l = look(WHAT, true, options);
   const { direction = "TB" } = options;
 
-  if (!DIRECTIONS.includes(direction))
+  if (!DIRECTIONS.includes(direction)) {
     throw new SceneError(
       `${WHAT} takes direction "TB", "LR", "BT" or "RL", got "${String(direction)}".`,
     );
+  }
 
   const built = Object.entries<RequirementNode>(spec.nodes).map(([id, n]) => build(l, id, n));
   const ids = built.map((n) => n.id);
@@ -185,11 +176,12 @@ export function requirementDiagram<
   const relations = (spec.relations ?? []).map((r, i): RequirementRelation => {
     const where = `relation ${i + 1}`;
 
-    if (!LINKS.includes(r.type))
+    if (!LINKS.includes(r.type)) {
       throw new SceneError(
         `${WHAT} ${where} has the type "${String(r.type)}".`,
         `A relation is one of ${LINKS.map((t) => `"${t}"`).join(", ")}.`,
       );
+    }
 
     return {
       type: r.type,
@@ -215,6 +207,7 @@ export function requirementDiagram<
   const boxes = new Map([...out.nodes].map(([id, b]) => [id, move(b)]));
 
   const lines = out.edges.map((e, i) => ({
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     relation: relations[i]!,
     points: e.points.map((p): Point => ({ x: p.x + dx, y: p.y + dy })),
     box: e.label && move(e.label),
@@ -223,6 +216,7 @@ export function requirementDiagram<
   const cross = (b: Box) => (isVertical(direction) ? b.x : b.y);
 
   const order = [...ids].sort(
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     (a, b) => out.rank.get(a)! - out.rank.get(b)! || cross(boxes.get(a)!) - cross(boxes.get(b)!),
   );
 
@@ -231,10 +225,13 @@ export function requirementDiagram<
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const over = Math.min(0.4, (b ?? a)!.over);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.4, end.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   const keys = keyed(lines.map((e) => edgeKey(e.relation.from, e.relation.to)));
@@ -246,7 +243,8 @@ export function requirementDiagram<
     ...lines.map((e, i) => {
       const t = timed[i];
 
-      return [keys[i]!, t && span(t.start, t.over + LABEL)] as const;
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+      return [keys[i]!, t && span(t.start, t.duration + LABEL)] as const;
     }),
   ]);
 
@@ -257,11 +255,12 @@ export function requirementDiagram<
     key: string,
     progress: ReturnType<typeof drawnBy>,
   ) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const [a, b] = [e.points[0]!, e.points[1]!];
     const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length];
     const [cx, cy] = [a.x + ux * RING, a.y + uy * RING];
-    const mark = { color: l.colors.line, width: 1.5, cap: "round", join: "round" } as const;
+    const mark = { paint: l.colors.line, width: 1.5, cap: "round", join: "round" } as const;
 
     return (
       <Group
@@ -292,11 +291,14 @@ export function requirementDiagram<
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {lines.map((e, i) => {
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         const progress = drawnBy(options.draw, keys[i]!, timed[i], WHAT);
+        /* oxlint-enable typescript/no-non-null-assertion */
         const holds = e.relation.type === "contains";
 
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         return (
-          <Group key={keys[i]!}>
+          <Group key={keys[i]}>
             <Edge
               key="line"
               look={l}
@@ -308,11 +310,15 @@ export function requirementDiagram<
             {holds && contains(e, keys[i]!, progress)}
           </Group>
         );
+        /* oxlint-enable typescript/no-non-null-assertion */
       })}
       {between}
       {built.map((c) => {
         const at = shown.get(c.id);
-        const b = boxes.get(c.id)!;
+        const b = boxes.get(c.id);
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
         const tint = l.tint(c.role);
 
         return (
@@ -325,13 +331,13 @@ export function requirementDiagram<
               <Shape
                 key="rule"
                 geometry={line([0, c.head], [b.w, c.head])}
-                stroke={{ color: tint, width: 1 }}
+                stroke={{ paint: tint, width: 1 }}
               />
             )}
             <Shape
               key="frame"
               geometry={rect(b.w, b.h, { radius: 6 })}
-              stroke={{ color: tint, width: 1.5 }}
+              stroke={{ paint: tint, width: 1.5 }}
             />
             <Text
               key="stereotype"
@@ -394,6 +400,7 @@ export function requirementDiagram<
       {lines.map((e, i) => {
         const t = timed[i];
 
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         return (
           e.box && (
             <Chip
@@ -401,10 +408,11 @@ export function requirementDiagram<
               look={l}
               box={e.box}
               text={`«${e.relation.type}»`}
-              motion={t && pop(span(t.start + t.over, LABEL))}
+              motion={t && pop(span(t.start + t.duration, LABEL))}
             />
           )
         );
+        /* oxlint-enable typescript/no-non-null-assertion */
       })}
     </Group>
   );
@@ -420,7 +428,9 @@ export function requirementDiagram<
       known(to, ids, WHAT, "node", "edge()");
       const found = lines.find((e) => e.relation.from === from && e.relation.to === to);
 
-      if (!found) throw new SceneError(`${WHAT} has no relation from "${from}" to "${to}".`);
+      if (!found) {
+        throw new SceneError(`${WHAT} has no relation from "${from}" to "${to}".`);
+      }
 
       return new Route([found.points]);
     },

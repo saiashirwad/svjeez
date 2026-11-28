@@ -16,9 +16,10 @@ import {
   track,
   ease,
   circle,
-  type SceneElement,
 } from "svjeez";
-import { check, svg, SceneError, type Model } from "svjeez/tools";
+import type { SceneElement } from "svjeez";
+import { check, svg, SceneError } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -31,9 +32,9 @@ const theme = tokens({
 const made = (build: () => SceneElement, duration = 4): Model.Scene =>
   scene({ size: [200, 100], duration, title: "Test", still: 2, theme }, build);
 
-const emitted = (model: Model.Scene): string => svg.emit(model).replace(/>\s+</g, "><");
+const emitted = (model: Model.Scene): string => svg.emit(model).replaceAll(/>\s+</g, "><");
 
-const paper = noise({ frequency: 0.02, octaves: 2, seed: 7, ramp: ["#0D2F63", "#1D58A8"] });
+const paper = noise({ frequency: 0.02, octaves: 2, seed: 7, stops: ["#0D2F63", "#1D58A8"] });
 
 const sheet = (fill: Parameters<typeof Shape>[0]["fill"], extra = {}) =>
   emitted(made(() => <Shape geometry={rect(40, 20)} at={[10, 10]} fill={fill} {...extra} />));
@@ -59,7 +60,7 @@ describe("noise()", () => {
         seed: 2,
         type: "turbulence",
         stitch: true,
-        ramp: [
+        stops: [
           [0.25, "#000000"],
           [0.75, "#ffffff80"],
         ],
@@ -75,9 +76,9 @@ describe("noise()", () => {
   test("an animated frequency writes SMIL on baseFrequency", () => {
     const one = sheet(
       noise({
-        frequency: track(0.01).to(0.03, span(0, 2), ease.linear),
+        frequency: track(0.01).to(0.03, span(0, 2), { curve: ease.linear }),
         seed: 1,
-        ramp: ["#000000", "#ffffff"],
+        stops: ["#000000", "#ffffff"],
       }),
     );
 
@@ -87,9 +88,11 @@ describe("noise()", () => {
 
     const two = sheet(
       noise({
-        frequency: track<[number, number]>([0.01, 0.02]).to([0.03, 0.08], span(0, 2), ease.linear),
+        frequency: track<[number, number]>([0.01, 0.02]).to([0.03, 0.08], span(0, 2), {
+          curve: ease.linear,
+        }),
         seed: 1,
-        ramp: ["#000000", "#ffffff"],
+        stops: ["#000000", "#ffffff"],
       }),
     );
 
@@ -97,7 +100,7 @@ describe("noise()", () => {
   });
 
   test("tokens in the ramp stay live CSS colors", () => {
-    const out = sheet(noise({ frequency: 0.02, seed: 7, ramp: [theme.paper, theme.ink] }));
+    const out = sheet(noise({ frequency: 0.02, seed: 7, stops: [theme.paper, theme.ink] }));
 
     expect(out).toContain('flood-color="var(--paper)"');
     expect(out).toContain('flood-color="var(--ink)"');
@@ -131,19 +134,19 @@ describe("noise()", () => {
   });
 
   test("bad options throw SceneErrors that say what to give", () => {
-    expect(() => noise({ frequency: -1, seed: 1, ramp: ["#000", "#fff"] })).toThrow(
+    expect(() => noise({ frequency: -1, seed: 1, stops: ["#000", "#fff"] })).toThrow(
       /noise\(\) needs a frequency of 0 or more/,
     );
-    expect(() => noise({ frequency: 0.1, seed: 1.5, ramp: ["#000", "#fff"] })).toThrow(
+    expect(() => noise({ frequency: 0.1, seed: 1.5, stops: ["#000", "#fff"] })).toThrow(
       /whole-number seed/,
     );
-    expect(() => noise({ frequency: 0.1, seed: 1, octaves: 0, ramp: ["#000", "#fff"] })).toThrow(
+    expect(() => noise({ frequency: 0.1, seed: 1, octaves: 0, stops: ["#000", "#fff"] })).toThrow(
       /1 or more octaves/,
     );
-    expect(() => noise({ frequency: 0.1, seed: 1, ramp: ["#000"] })).toThrow(SceneError);
+    expect(() => noise({ frequency: 0.1, seed: 1, stops: ["#000"] })).toThrow(SceneError);
     expect(() =>
       made(() => (
-        <Text font={mono} size={20} at={[10, 40]} fill={paper} stroke={{ color: "#000" }}>
+        <Text font={mono} size={20} at={[10, 40]} fill={paper} stroke={{ paint: "#000" }}>
           Kraft
         </Text>
       )),
@@ -154,12 +157,12 @@ describe("noise()", () => {
   });
 });
 
-describe("noise rotate", () => {
-  const turn = (rotate: number) =>
-    noise({ frequency: 0.02, octaves: 2, seed: 7, rotate, ramp: ["#0D2F63", "#1D58A8"] });
+const turnNoiseRotate = (rotate: number) =>
+  noise({ frequency: 0.02, octaves: 2, seed: 7, rotate, stops: ["#0D2F63", "#1D58A8"] });
 
+describe("noise rotate", () => {
   test("turns the noise field about the box center, and the shape back, so only the noise turns", () => {
-    const out = sheet(turn(30));
+    const out = sheet(turnNoiseRotate(30));
 
     expect(out).toMatch(
       /<g transform="translate\(10 10\)" filter="url\(#[a-z0-9]+\)" style="transform-origin:30px 20px;rotate:30deg"><rect [^>]*style="transform-origin:20px 10px;rotate:-30deg"\/><\/g>/,
@@ -167,14 +170,18 @@ describe("noise rotate", () => {
   });
 
   test("rotate 0 writes exactly what no rotate writes", () => {
-    expect(sheet(turn(0))).toBe(sheet(paper));
+    expect(sheet(turnNoiseRotate(0))).toBe(sheet(paper));
   });
 
   test("turns a noise layer and a noise <Text> fill the same way", () => {
     const model = made(() => (
       <Group>
-        <Shape key="part" geometry={rect(40, 20)} fill={["#FF0000", { paint: turn(45) }]} />
-        <Text key="word" font={mono} size={20} at={[10, 40]} fill={turn(-20)}>
+        <Shape
+          key="part"
+          geometry={rect(40, 20)}
+          fill={["#FF0000", { paint: turnNoiseRotate(45) }]}
+        />
+        <Text key="word" font={mono} size={20} at={[10, 40]} fill={turnNoiseRotate(-20)}>
           Kraft
         </Text>
       </Group>
@@ -201,7 +208,9 @@ describe("noise rotate", () => {
   });
 
   test("a bad rotate throws", () => {
-    expect(() => turn(Number.NaN)).toThrow(/noise\(\) needs rotate as a finite number of degrees/);
+    expect(() => turnNoiseRotate(Number.NaN)).toThrow(
+      /noise\(\) needs rotate as a finite number of degrees/,
+    );
   });
 });
 
@@ -215,7 +224,7 @@ describe("layered fills", () => {
         geometry={rect(40, 20)}
         at={[10, 10]}
         fill={[base, { paint: paper, blend: "multiply", opacity: 0.5 }]}
-        stroke={{ color: "#000000", width: 2 }}
+        stroke={{ paint: "#000000", width: 2 }}
       />
     ));
 
@@ -223,7 +232,9 @@ describe("layered fills", () => {
 
     expect(part.kind).toBe("group");
 
-    if (part.kind !== "group") return;
+    if (part.kind !== "group") {
+      return;
+    }
     expect(part.children.map((child) => child.key)).toEqual([
       "part#fill1",
       "part#fill2",
@@ -244,7 +255,7 @@ describe("layered fills", () => {
         geometry={rect(40, 20)}
         at={[10, 10]}
         fill={[base, "#00000040"]}
-        stroke={{ color: "#000000", width: 2, under: true }}
+        stroke={{ paint: "#000000", width: 2, under: true }}
       />
     ));
 
@@ -259,16 +270,16 @@ describe("layered fills", () => {
 
   test("a noise fill and a stroke split, so the noise stays off the stroke", () => {
     const part = made(() => (
-      <Shape key="p" geometry={rect(40, 20)} fill={paper} stroke={{ color: "#000000" }} />
+      <Shape key="p" geometry={rect(40, 20)} fill={paper} stroke={{ paint: "#000000" }} />
     )).root.children[0]!;
 
     expect(part.kind).toBe("group");
   });
 
   test("a single paint, bare or in a one-item list, writes what it always has", () => {
-    const one = sheet("#FF0000", { stroke: { color: "#000000" } });
+    const one = sheet("#FF0000", { stroke: { paint: "#000000" } });
 
-    expect(sheet(["#FF0000"], { stroke: { color: ["#000000"] } })).toBe(one);
+    expect(sheet(["#FF0000"], { stroke: { paint: ["#000000"] } })).toBe(one);
     expect(one).not.toContain("<g");
   });
 
@@ -315,7 +326,8 @@ describe("layered fills", () => {
   test("a layered stroke on <Text> or a bad layer opacity says what to do", () => {
     expect(() =>
       made(() => (
-        <Text font={mono} size={20} at={[10, 40]} fill="#000" stroke={{ color: ["#000", "#fff"] }}>
+        // @ts-expect-error text strokes take one paint
+        <Text font={mono} size={20} at={[10, 40]} fill="#000" stroke={{ paint: ["#000", "#fff"] }}>
           Hi
         </Text>
       )),
@@ -337,7 +349,7 @@ describe("none", () => {
           geometry={rect(10, 10)}
           at={[10, 10]}
           fill={none}
-          stroke={{ color: none }}
+          stroke={{ paint: none }}
         />
         <Text key="words" font={mono} size={12} at={[10, 40]} fill={none}>
           Hi
@@ -355,11 +367,11 @@ describe("none", () => {
   });
 
   test("a none stroke drops just the stroke, a none fill just the fill", () => {
-    expect(sheet("#FF0000", { stroke: { color: none, width: 4 } })).toBe(sheet("#FF0000"));
+    expect(sheet("#FF0000", { stroke: { paint: none, width: 4 } })).toBe(sheet("#FF0000"));
 
     const stroked = emitted(
       made(() => (
-        <Shape geometry={rect(40, 20)} at={[10, 10]} fill={none} stroke={{ color: "#000000" }} />
+        <Shape geometry={rect(40, 20)} at={[10, 10]} fill={none} stroke={{ paint: "#000000" }} />
       )),
     );
 
@@ -379,6 +391,9 @@ describe("none", () => {
   });
 });
 
+const badBadOptionsThrowSceneErrors = (effect: ReturnType<typeof emboss>) => () =>
+  made(() => <Shape geometry={rect(10, 10)} fill="#000" effects={[effect]} />);
+
 describe("emboss()", () => {
   test("lights the node's alpha as a bump map, kept inside it", () => {
     const out = emitted(
@@ -386,7 +401,7 @@ describe("emboss()", () => {
         <Shape
           geometry={circle(30)}
           at={[100, 50]}
-          stroke={{ color: "#C08040", width: 8 }}
+          stroke={{ paint: "#C08040", width: 8 }}
           effects={[emboss({ light: { azimuth: 200, elevation: 30 }, depth: 4, specular: 0.8 })]}
         />
       )),
@@ -421,12 +436,11 @@ describe("emboss()", () => {
   });
 
   test("bad options throw SceneErrors", () => {
-    const bad = (effect: ReturnType<typeof emboss>) => () =>
-      made(() => <Shape geometry={rect(10, 10)} fill="#000" effects={[effect]} />);
-
-    expect(bad(emboss({ depth: -1 }))).toThrow(
+    expect(badBadOptionsThrowSceneErrors(emboss({ depth: -1 }))).toThrow(
       /emboss depth .* needs a number of 0 or more, got -1/,
     );
-    expect(bad(emboss({ light: { elevation: 0 } }))).toThrow(/elevation .* degrees above 0/);
+    expect(badBadOptionsThrowSceneErrors(emboss({ light: { elevation: 0 } }))).toThrow(
+      /elevation .* degrees above 0/,
+    );
   });
 });

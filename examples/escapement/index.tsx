@@ -13,11 +13,9 @@ import {
   span,
   subtract,
   track,
-  type Paint,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
-import type { Child } from "svjeez/tools";
+import type { Paint, SceneElement, Vec, Child } from "svjeez";
+
 import { mono } from "../theme";
 import {
   BALANCE,
@@ -36,8 +34,8 @@ import {
   tooth,
   turn,
   wheelAt,
-  type P,
 } from "./mechanism";
+import type { P } from "./mechanism";
 
 const SIZE = 1000;
 const D = 60;
@@ -116,10 +114,13 @@ const swing = span(0, SWING_TIME);
 const sine = ease.bezier(0.37, 0, 0.63, 1);
 const [there, back] = span(0, SWING_TIME / 2).chain(SWING_TIME / 2);
 
-const theta = track(SWING).to(-SWING, there, sine).to(SWING, back, sine).loop(SWING_TIME);
+const theta = track(SWING)
+  .to(-SWING, there, { curve: sine })
+  .to(SWING, back, { curve: sine })
+  .loop(SWING_TIME);
 
 const advance = track(0)
-  .to((PITCH / 2) * BEATS, span(0, D), ease.linear)
+  .to((PITCH / 2) * BEATS, span(0, D), { curve: ease.linear })
   .loop(D);
 
 const stepping = sampled(
@@ -165,7 +166,7 @@ const windows = (
   width: number,
   a: number,
   places = 1,
-): string[] => {
+): Array<string> => {
   const half = (radius: number): number => (Math.asin(width / 2 / radius) * 180) / Math.PI;
   const at = (radius: number, deg: number): string => pt(polar(radius, deg), places);
 
@@ -197,7 +198,7 @@ const windows = (
   });
 };
 
-const pierced = (outline: string, holes: readonly string[]) =>
+const pierced = (outline: string, holes: ReadonlyArray<string>) =>
   subtract(path.parse(outline), ...holes.map(path.parse));
 
 const spiral = (from: number, to: number, a0: number, a1: number, places = 1): string => {
@@ -253,7 +254,7 @@ const Wheel = ({
     <Shape
       geometry={pierced(teethOf(gear), windows(gear.r * 0.16, rim, spokes, gear.r * 0.085, gear.a))}
       fill={fill}
-      stroke={{ color: BRASS_EDGE, width: 0.6, join: "round" }}
+      stroke={{ paint: BRASS_EDGE, width: 0.6, join: "round" }}
     />
   );
 };
@@ -261,7 +262,7 @@ const Wheel = ({
 const Bevel = ({ gear }: { readonly gear: Gear }): SceneElement => (
   <Shape
     geometry={circle(Number(n(gear.r - (2.6 * gear.r) / gear.teeth - 1.6)))}
-    stroke={{ color: "#F3E2B48C", width: 0.7 }}
+    stroke={{ paint: "#F3E2B48C", width: 0.7 }}
   />
 );
 
@@ -270,7 +271,7 @@ const Pinion = ({ gear }: { readonly gear: Gear }): SceneElement => (
     <Shape
       geometry={path.parse(teethOf(gear, 2))}
       fill={STEEL}
-      stroke={{ color: STEEL_EDGE, width: 0.5, join: "round" }}
+      stroke={{ paint: STEEL_EDGE, width: 0.5, join: "round" }}
     />
     <Shape geometry={circle(gear.r * 0.3)} fill={STEEL_EDGE} />
   </Group>
@@ -280,13 +281,13 @@ const Shade = ({ c, r }: { readonly c: Vec; readonly r: number }): SceneElement 
   <Shape
     geometry={circle(r * 0.94)}
     offset={add(c, [2.5, 4])}
-    stroke={{ color: "#00000052", width: r * 0.14 }}
+    stroke={{ paint: "#00000052", width: r * 0.14 }}
   />
 );
 
 const Jewel = ({ c, r = 4.2 }: { readonly c: Vec; readonly r?: number }): SceneElement => (
   <Group offset={c}>
-    <Shape geometry={circle(r)} fill={RUBY} stroke={{ color: RUBY_EDGE, width: 0.5 }} />
+    <Shape geometry={circle(r)} fill={RUBY} stroke={{ paint: RUBY_EDGE, width: 0.5 }} />
     <Shape geometry={circle(r * 0.36)} fill={STEEL} />
   </Group>
 );
@@ -296,21 +297,26 @@ const Pin = ({ c }: { readonly c: Vec }): SceneElement => (
     geometry={circle(2.2)}
     offset={c}
     fill={STEEL}
-    stroke={{ color: STEEL_EDGE, width: 0.4 }}
+    stroke={{ paint: STEEL_EDGE, width: 0.4 }}
   />
 );
 
+const toothPoint = (q: P, k: number): string => pt(turn(q, k * PITCH), 2);
+
 const escapeWheel = (() => {
   const [toe, heel, backOf, neckBack, rootBack, rootFront, neckFront] = tooth;
-  const at = (q: P, k: number): string => pt(turn(q, k * PITCH), 2);
+
   let d = "";
 
-  for (let k = 0; k < TEETH; k++)
+  for (let k = 0; k < TEETH; k++) {
     d +=
       (k ? "L" : "M") +
-      [rootBack, neckBack, backOf, heel, toe, neckFront, rootFront].map((q) => at(q, k)).join("L") +
+      [rootBack, neckBack, backOf, heel, toe, neckFront, rootFront]
+        .map((q) => toothPoint(q, k))
+        .join("L") +
       "A42 42 0 0 1 " +
-      at(rootBack, k + 1);
+      toothPoint(rootBack, k + 1);
+  }
 
   return pierced(d + "Z", windows(8.5, 36.5, 5, 4.2, 0, 2));
 })();
@@ -318,18 +324,20 @@ const escapeWheel = (() => {
 const SLICES = 10;
 const COILS = 8.5;
 
+const coilRadius = (u: number): number => 41 - 32 * u;
+
 const hairspring = Array.from({ length: SLICES + 1 }, (_, j) => {
   const pad = (SWING / SLICES / 2 / (360 * COILS)) * 1.1;
   const u0 = Math.max(0, (j - 0.5) / SLICES - pad);
   const u1 = Math.min(1, (j + 0.5) / SLICES + pad);
-  const radius = (u: number): number => 41 - 32 * u;
+
   const angle = (u: number): number => 62 + 360 * COILS * u;
 
   return (
     <Group offset={STAFF} origin="at" rotate={theta.map((v) => (v * j) / SLICES)}>
       <Shape
-        geometry={path.parse(spiral(radius(u0), radius(u1), angle(u0), angle(u1), 2))}
-        stroke={{ color: "#6F8FE8", width: 0.8, cap: "round" }}
+        geometry={path.parse(spiral(coilRadius(u0), coilRadius(u1), angle(u0), angle(u1), 2))}
+        stroke={{ paint: "#6F8FE8", width: 0.8, cap: "round" }}
       />
     </Group>
   );
@@ -337,49 +345,52 @@ const hairspring = Array.from({ length: SLICES + 1 }, (_, j) => {
 
 const balanceWheel = subtract(circle(88), ...windows(9, 77, 3, 7, 30, 2).map(path.parse));
 
+const forkPoint = (x: number, y: number): string => pt([x, y], 2);
+
+const forkLocal = (p: P): P => [p[0] - FORK[0], p[1] - FORK[1]];
+
+const stoneMidpoint = (s: typeof entry): P =>
+  forkLocal([(s[2][0] + s[3][0]) / 2, (s[2][1] + s[3][1]) / 2]);
+
+const stoneOutline = (s: ReadonlyArray<P>) =>
+  path.parse("M" + s.map((p) => pt(forkLocal(p), 2)).join("L") + "Z");
+
 const fork = (() => {
   const top = -(REACH - PIN);
-  const q = (x: number, y: number): string => pt([x, y], 2);
 
   const lever = path.parse(
     "M" +
       [
-        q(-4.6, 0),
-        q(-2.6, top + 16),
-        q(-7.4, top + 5),
-        q(-7.4, top - 4.5),
-        q(-2.5, top - 4.5),
-        q(-2.5, top + 3.2),
-        q(2.5, top + 3.2),
-        q(2.5, top - 4.5),
-        q(7.4, top - 4.5),
-        q(7.4, top + 5),
-        q(2.6, top + 16),
-        q(4.6, 0),
+        forkPoint(-4.6, 0),
+        forkPoint(-2.6, top + 16),
+        forkPoint(-7.4, top + 5),
+        forkPoint(-7.4, top - 4.5),
+        forkPoint(-2.5, top - 4.5),
+        forkPoint(-2.5, top + 3.2),
+        forkPoint(2.5, top + 3.2),
+        forkPoint(2.5, top - 4.5),
+        forkPoint(7.4, top - 4.5),
+        forkPoint(7.4, top + 5),
+        forkPoint(2.6, top + 16),
+        forkPoint(4.6, 0),
       ].join("L") +
       "Z",
   );
 
-  const local = (p: P): P => [p[0] - FORK[0], p[1] - FORK[1]];
-  const mid = (s: typeof entry): P => local([(s[2][0] + s[3][0]) / 2, (s[2][1] + s[3][1]) / 2]);
-
   const anchor = path.parse(
     "M" +
-      q(...mid(entry)) +
+      forkPoint(...stoneMidpoint(entry)) +
       "Q" +
-      q(-14, -3) +
+      forkPoint(-14, -3) +
       " " +
-      q(0, 0) +
+      forkPoint(0, 0) +
       "Q" +
-      q(14, -3) +
+      forkPoint(14, -3) +
       " " +
-      q(...mid(exitStone)),
+      forkPoint(...stoneMidpoint(exitStone)),
   );
 
-  const stone = (s: readonly P[]) =>
-    path.parse("M" + s.map((p) => pt(local(p), 2)).join("L") + "Z");
-
-  return { lever, anchor, entry: stone(entry), exit: stone(exitStone) };
+  return { lever, anchor, entry: stoneOutline(entry), exit: stoneOutline(exitStone) };
 })();
 
 const arm = path.parse(spiral(100, 34, 0, 200));
@@ -405,7 +416,7 @@ const tour = {
 
 type Stop = keyof typeof tour;
 
-const order: readonly Stop[] = ["barrel", "train", "escapement", "pin", "stones", "close"];
+const order: ReadonlyArray<Stop> = ["barrel", "train", "escapement", "pin", "stones", "close"];
 
 const zoom = (v: View): number => SIZE / v.size;
 
@@ -416,8 +427,8 @@ const shift = (v: View): Vec => [
 
 const camera = order.reduce(
   (cam, stop) => ({
-    scale: cam.scale.to(zoom(tour[stop].view), tour[stop].move, ease.inOut),
-    at: cam.at.to(shift(tour[stop].view), tour[stop].move, ease.inOut),
+    scale: cam.scale.to(zoom(tour[stop].view), tour[stop].move, { curve: ease.inOut }),
+    at: cam.at.to(shift(tour[stop].view), tour[stop].move, { curve: ease.inOut }),
   }),
   { scale: track(zoom(WIDE)), at: track(shift(WIDE)) },
 );
@@ -457,7 +468,7 @@ const Label = ({ name, note, at: [x, y], to, stop, after = 0, end }: Note): Scen
     <Group motion={[enter(span(shown.start, 0.8)), exit(span(shown.end, 0.8))]}>
       <Shape
         geometry={line(tail, to)}
-        stroke={{ color: "#ECE9E2B3", width: size * 0.05 }}
+        stroke={{ paint: "#ECE9E2B3", width: size * 0.05 }}
         draw={track(0).to(1, span(shown.start + 0.2, 1))}
       />
       <Shape geometry={circle(size * 0.14)} offset={to} fill={INK} />
@@ -487,7 +498,7 @@ const Label = ({ name, note, at: [x, y], to, stop, after = 0, end }: Note): Scen
 
 const at = (c: Vec, r: number, deg: number): Vec => add(c, polar(r, deg));
 
-const notes: readonly Note[] = [
+const notes: ReadonlyArray<Note> = [
   {
     name: "Barrel",
     note: "54 teeth",
@@ -613,22 +624,22 @@ export default scene(
           <Shape
             geometry={path.parse(teethOf({ ...barrel, c: [0, 0] }))}
             fill={BRASS}
-            stroke={{ color: BRASS_EDGE, width: 0.6, join: "round" }}
+            stroke={{ paint: BRASS_EDGE, width: 0.6, join: "round" }}
           />
           <Shape
             geometry={circle(barrel.r * 0.88)}
             fill="#17191E"
-            stroke={{ color: BRASS_EDGE, width: 1 }}
+            stroke={{ paint: BRASS_EDGE, width: 1 }}
           />
           {Array.from({ length: 9 }, (_, i) => (
             <Shape
               geometry={arm}
-              stroke={{ color: "#8C96A8", width: 4.2, cap: "round" }}
+              stroke={{ paint: "#8C96A8", width: 4.2, cap: "round" }}
               rotate={i * 40}
               origin="at"
             />
           ))}
-          <Shape geometry={circle(24)} fill={STEEL} stroke={{ color: STEEL_EDGE, width: 0.8 }} />
+          <Shape geometry={circle(24)} fill={STEEL} stroke={{ paint: STEEL_EDGE, width: 0.8 }} />
           <Shape geometry={circle(8)} fill={STEEL_EDGE} />
         </Axle>
         <Shade c={ESCAPE} r={60 / 0.94 / 1.9} />
@@ -638,35 +649,35 @@ export default scene(
             rotate={WHEEL0 + wheelAt(BEAT0)}
             origin="at"
             fill={STEEL}
-            stroke={{ color: STEEL_EDGE, width: 0.4, join: "round" }}
+            stroke={{ paint: STEEL_EDGE, width: 0.4, join: "round" }}
           />
         </Axle>
         <Jewel c={third.c} />
         <Jewel c={fourth.c} />
         <Group offset={STAFF} origin="at" rotate={theta}>
-          <Shape geometry={balanceWheel} fill={GILT} stroke={{ color: BRASS_EDGE, width: 0.5 }} />
+          <Shape geometry={balanceWheel} fill={GILT} stroke={{ paint: BRASS_EDGE, width: 0.5 }} />
         </Group>
         {hairspring}
         <Pin c={at(STAFF, 41, 62)} />
         <Pin c={add(PIVOT, [-8.6, -30])} />
         <Pin c={add(PIVOT, [8.6, -30])} />
         <Group offset={PIVOT} origin="at" rotate={rocking}>
-          <Shape geometry={fork.anchor} stroke={{ color: STEEL_EDGE, width: 9.8, cap: "round" }} />
-          <Shape geometry={fork.anchor} stroke={{ color: STEEL, width: 9, cap: "round" }} />
+          <Shape geometry={fork.anchor} stroke={{ paint: STEEL_EDGE, width: 9.8, cap: "round" }} />
+          <Shape geometry={fork.anchor} stroke={{ paint: STEEL, width: 9, cap: "round" }} />
           <Shape
             geometry={fork.lever}
             fill={STEEL}
-            stroke={{ color: STEEL_EDGE, width: 0.4, join: "round" }}
+            stroke={{ paint: STEEL_EDGE, width: 0.4, join: "round" }}
           />
           <Shape
             geometry={fork.entry}
             fill={RUBY}
-            stroke={{ color: RUBY_EDGE, width: 0.3, join: "round" }}
+            stroke={{ paint: RUBY_EDGE, width: 0.3, join: "round" }}
           />
           <Shape
             geometry={fork.exit}
             fill={RUBY}
-            stroke={{ color: RUBY_EDGE, width: 0.3, join: "round" }}
+            stroke={{ paint: RUBY_EDGE, width: 0.3, join: "round" }}
           />
         </Group>
         <Jewel c={PIVOT} r={3.4} />
@@ -675,13 +686,13 @@ export default scene(
           <Shape
             geometry={circle(PIN + 4.5)}
             fill="#B4BCC847"
-            stroke={{ color: STEEL, width: 0.6 }}
+            stroke={{ paint: STEEL, width: 0.6 }}
           />
           <Shape
             geometry={circle(2.2)}
             offset={[0, PIN]}
             fill={RUBY}
-            stroke={{ color: RUBY_EDGE, width: 0.3 }}
+            stroke={{ paint: RUBY_EDGE, width: 0.3 }}
           />
         </Group>
         <Jewel c={STAFF} r={5} />

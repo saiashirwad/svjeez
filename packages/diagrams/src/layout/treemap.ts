@@ -2,7 +2,7 @@ export interface TreemapInput {
   readonly id: string;
   /** A leaf's own value; a section's value is the sum of what it holds. */
   readonly value: number;
-  readonly children: readonly TreemapInput[];
+  readonly children: ReadonlyArray<TreemapInput>;
 }
 
 export interface TreemapBox {
@@ -32,7 +32,7 @@ export interface TreemapInsets {
 interface Work {
   readonly input: TreemapInput;
   readonly series: number;
-  readonly children: Work[];
+  readonly children: Array<Work>;
   value: number;
   headed: boolean;
   header: number;
@@ -46,7 +46,7 @@ const clamp = (v: number, low: number, high: number): number =>
   v >= low ? Math.min(v, high) : low;
 
 const squarify = (
-  boxes: readonly Work[],
+  boxes: ReadonlyArray<Work>,
   total: number,
   [x0, y0, w0, h0]: readonly [number, number, number, number],
   gap: number,
@@ -58,6 +58,7 @@ const squarify = (
   while (from < boxes.length) {
     const scale = (w * h) / rest;
     const side = Math.min(w, h);
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- The squarify loop bounds from/to by boxes.length before reading either endpoint.
     let sum = boxes[from]!.value * scale;
     const largest = sum;
 
@@ -69,6 +70,7 @@ const squarify = (
     let to = from + 1;
 
     while (to < boxes.length) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- The squarify loop bounds from/to by boxes.length before reading either endpoint.
       const smallest = boxes[to]!.value * scale;
       const next = sum + smallest;
 
@@ -77,7 +79,9 @@ const squarify = (
         (next * next) / (side * side * smallest),
       );
 
-      if (ratio > worst) break;
+      if (ratio > worst) {
+        break;
+      }
       worst = ratio;
       sum = next;
       to++;
@@ -87,7 +91,10 @@ const squarify = (
     let offset = 0;
 
     for (let i = from; i < to; i++) {
-      const b = boxes[i]!;
+      const b = boxes[i];
+      if (b === undefined || b === null) {
+        throw new Error("Expected b to be present.");
+      }
       const length = i === to - 1 ? side - offset : (b.value * scale) / thickness;
       const [bx, by] = w >= h ? [x, y + offset] : [x + offset, y];
       const [bw, bh] = w >= h ? [thickness, length] : [length, thickness];
@@ -124,23 +131,32 @@ const build = (input: TreemapInput, series: number): Work => {
 
 /** Squarified boxes for every node with a value, parents before their children. */
 export const layoutTreemap = (
-  roots: readonly TreemapInput[],
+  roots: ReadonlyArray<TreemapInput>,
   width: number,
   height: number,
   { gap, header, short, side }: TreemapInsets,
-): TreemapBox[] => {
+): Array<TreemapBox> => {
   const top = roots.map(build);
-  const placed: Work[] = [];
+  const placed: Array<Work> = [];
 
-  const place = (children: readonly Work[], x: number, y: number, w: number, h: number): void => {
+  const place = (
+    children: ReadonlyArray<Work>,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): void => {
     const shown = children.filter((b) => b.value > 0).toSorted((a, b) => b.value - a.value);
     const total = shown.reduce((s, b) => s + b.value, 0);
 
-    if (shown.length === 0 || !Number.isFinite(total)) return;
+    if (shown.length === 0 || !Number.isFinite(total)) {
+      return;
+    }
     const [pw, ph] = [Math.max(0, w), Math.max(0, h)];
 
-    if (pw > 0 && ph > 0)
+    if (pw > 0 && ph > 0) {
       squarify(shown, total, [x - gap / 2, y - gap / 2, pw + gap, ph + gap], gap);
+    }
 
     for (const b of shown) {
       const x0 = clamp(b.x, x, x + pw);
@@ -156,15 +172,23 @@ export const layoutTreemap = (
   place(top, 0, 0, width, height);
 
   for (let i = 0; i < placed.length; i++) {
-    const b = placed[i]!;
+    const b = placed[i];
+    if (b === undefined || b === null) {
+      throw new Error("Expected b to be present.");
+    }
 
-    if (b.children.length === 0) continue;
+    if (b.children.length === 0) {
+      continue;
+    }
     const head = b.h - header - side >= 12 ? header : short;
     b.headed = b.w > Math.max(24, 2 * side) && b.h - head - side >= 8;
     b.header = b.headed ? head : 0;
 
-    if (b.headed) place(b.children, b.x + side, b.y + head, b.w - 2 * side, b.h - head - side);
-    else place(b.children, b.x, b.y, b.w, b.h);
+    if (b.headed) {
+      place(b.children, b.x + side, b.y + head, b.w - 2 * side, b.h - head - side);
+    } else {
+      place(b.children, b.x, b.y, b.w, b.h);
+    }
   }
 
   return placed.map((b) => ({

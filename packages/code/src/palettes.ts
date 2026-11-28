@@ -1,6 +1,8 @@
 import { tokens } from "svjeez";
-import type { Hex } from "svjeez/tools";
-import { ROLES, type CodeRole, type Palette } from "./roles.ts";
+import type { Hex } from "svjeez";
+
+import { ROLES } from "./roles.ts";
+import type { CodeRole, Palette } from "./roles.ts";
 
 export type { CodeRole, Palette } from "./roles.ts";
 
@@ -9,14 +11,20 @@ export interface PaletteColors {
   readonly dark: Readonly<Record<CodeRole, Hex>>;
 }
 
+const complete = (value: Partial<Palette>): value is Palette =>
+  ROLES.every((role) => value[role] !== undefined);
+
 export const palette = (name: string, { light, dark }: PaletteColors): Palette => {
   const named = (colors: Readonly<Record<CodeRole, Hex>>) =>
     Object.fromEntries(ROLES.map((role) => [`${name}-${role}`, colors[role]]));
 
   const made = tokens({ light: named(light), dark: named(dark) });
 
-  // SAFETY: ROLES lists every CodeRole, and each of them was given a token named after it above.
-  return Object.fromEntries(ROLES.map((role) => [role, made[`${name}-${role}`]!])) as Palette;
+  const result = Object.fromEntries(ROLES.map((role) => [role, made[`${name}-${role}`]]));
+  if (!complete(result)) {
+    throw new Error(`Palette "${name}" is missing a color role.`);
+  }
+  return result;
 };
 
 type Slots = readonly [

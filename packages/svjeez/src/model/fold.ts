@@ -3,15 +3,19 @@ import { DEFAULT_EASE, EPSILON, ease, isHold } from "./time";
 import { isCurved } from "./curve";
 import type { Animated, Key, Lane, Layer, Vec } from "./ir";
 import { isLane, mapLane } from "./lane";
-import { mixNumber, mixVec, same, type Mix } from "./steps";
+import { mixNumber, mixVec, same } from "./steps";
+import type { Mix } from "./steps";
 import { valueAt } from "./sample";
 import { add } from "./vec";
+import { itemAt } from "./array";
 
-const windows = <T>(lane: Lane<T>): (readonly [number, number])[] =>
+const windows = <T>(lane: Lane<T>): Array<readonly [number, number]> =>
   lane.keys.slice(1).flatMap((key, i) => {
-    const from = lane.keys[i]!;
+    const from = itemAt(lane.keys, i);
 
-    if (same(from.value, key.value)) return [];
+    if (same(from.value, key.value)) {
+      return [];
+    }
 
     return [isHold(key.ease) ? [key.t, key.t] : [from.t, key.t]];
   });
@@ -25,10 +29,14 @@ const apart = <T>(a: Lane<T>, b: Lane<T>): boolean =>
 const easeOver = <T>(lane: Lane<T>, t0: number, t1: number) => {
   const next = lane.keys.findIndex((key) => key.t >= t1 - EPSILON);
 
-  if (next <= 0) return undefined;
-  const [from, to] = [lane.keys[next - 1]!, lane.keys[next]!];
+  if (next <= 0) {
+    return undefined;
+  }
+  const [from, to] = [itemAt(lane.keys, next - 1), itemAt(lane.keys, next)];
 
-  if (same(from.value, to.value)) return undefined;
+  if (same(from.value, to.value)) {
+    return undefined;
+  }
   const span = to.t - from.t;
 
   return easeBetween(
@@ -46,38 +54,54 @@ const joined = <T>(
   mix: Mix<T>,
 ): Animated<T> | undefined => {
   if (!isLane(a)) {
-    if (!isLane(b)) return op(a, b);
+    if (!isLane(b)) {
+      return op(a, b);
+    }
 
     return isCurved(b.keys) ? undefined : mapLane(b, (value) => op(a, value));
   }
 
-  if (isCurved(a.keys)) return undefined;
+  if (isCurved(a.keys)) {
+    return undefined;
+  }
 
-  if (!isLane(b)) return mapLane(a, (value) => op(value, b));
+  if (!isLane(b)) {
+    return mapLane(a, (value) => op(value, b));
+  }
 
-  if (isCurved(b.keys)) return undefined;
+  if (isCurved(b.keys)) {
+    return undefined;
+  }
 
-  if (a.period !== b.period || !apart(a, b)) return undefined;
+  if (a.period !== b.period || !apart(a, b)) {
+    return undefined;
+  }
 
   const times = [...a.keys, ...b.keys]
     .map((key) => key.t)
     .sort((x, y) => x - y)
-    .filter((t, i, all) => i === 0 || t - all[i - 1]! > EPSILON);
+    .filter((t, i, all) => i === 0 || t - itemAt(all, i - 1) > EPSILON);
 
   const keys = times.map((t, i): Key<T> => {
     const value = op(valueAt(a, t, mix, "a folded layer"), valueAt(b, t, mix, "a folded layer"));
 
-    if (i === 0) return { t, value };
-    const before = times[i - 1]!;
+    if (i === 0) {
+      return { t, value };
+    }
+    const before = itemAt(times, i - 1);
 
     return { t, value, ease: easeOver(a, before, t) ?? easeOver(b, before, t) ?? ease.linear };
   });
 
-  if (keys.every((key) => same(key.value, keys[0]!.value))) return keys[0]!.value;
+  const first = itemAt(keys, 0);
+
+  if (keys.every((key) => same(key.value, first.value))) {
+    return first.value;
+  }
 
   return {
     kind: "lane",
-    keys: [keys[0]!, keys[1]!, ...keys.slice(2)],
+    keys: [first, itemAt(keys, 1), ...keys.slice(2)],
     ...(a.period !== undefined && { period: a.period }),
   };
 };
@@ -98,25 +122,32 @@ const fold = (outer: Layer, inner: Layer): Layer | undefined => {
 
   const turns = always(inner.rotate, 0) || isUniform(outer.scale);
 
-  if (!still || !turns || !always(outer.skew, 0)) return undefined;
+  if (!still || !turns || !always(outer.skew, 0)) {
+    return undefined;
+  }
   const offset = joined(outer.offset, inner.offset, add, mixVec);
   const rotate = joined(outer.rotate, inner.rotate, (a, b) => a + b, mixNumber);
   const scale = joined(outer.scale, inner.scale, timesVec, mixVec);
   const opacity = joined(outer.opacity, inner.opacity, (a, b) => a * b, mixNumber);
 
-  if (!offset || rotate === undefined || !scale || opacity === undefined) return undefined;
+  if (!offset || rotate === undefined || !scale || opacity === undefined) {
+    return undefined;
+  }
 
   return { offset, rotate, scale, skew: inner.skew, opacity };
 };
 
-export const foldLayers = (layers: readonly Layer[]): Layer[] => {
-  const folded: Layer[] = [];
+export const foldLayers = (layers: ReadonlyArray<Layer>): Array<Layer> => {
+  const folded: Array<Layer> = [];
 
   for (const layer of [...layers].reverse()) {
     const one = folded[0] && fold(layer, folded[0]);
 
-    if (one) folded[0] = one;
-    else folded.unshift(layer);
+    if (one) {
+      folded[0] = one;
+    } else {
+      folded.unshift(layer);
+    }
   }
 
   return folded;

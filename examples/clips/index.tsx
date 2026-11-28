@@ -12,10 +12,8 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Span,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Span, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const DURATION = 9;
@@ -25,7 +23,7 @@ const LINE = 1.5;
 
 const outlined = (width: number, height: number, radius: number) => ({
   geometry: rect(width, height, { radius }),
-  stroke: { color: theme.border, width: 1.5 },
+  stroke: { paint: theme.border, width: 1.5 },
 });
 
 const Keycap = ({ label, held }: { readonly label: string; readonly held: Span }): SceneElement => (
@@ -35,7 +33,7 @@ const Keycap = ({ label, held }: { readonly label: string; readonly held: Span }
       key="lit"
       geometry={rect(48, 40, { radius: 9 })}
       fill={theme.raised}
-      stroke={{ color: theme.blue, width: 2 }}
+      stroke={{ paint: theme.blue, width: 2 }}
       opacity={track(0)
         .to(1, span(held.start, 0.08))
         .to(0, span(held.end - 0.08, 0.08))}
@@ -62,20 +60,20 @@ const Desktop = ({ x, start, from, to }: DesktopProps): SceneElement => {
   const drag = span(held.start + 0.15, 1);
 
   const winAt = track<Vec>(from)
-    .to(to, drag, ease.inOut)
-    .to(from, span(DURATION - start - 0.8, 0.8), ease.out);
+    .to(to, drag, { curve: ease.inOut })
+    .to(from, span(DURATION - start - 0.8, 0.8), { curve: ease.out });
 
   const cursorAt = track<Vec>(IDLE)
-    .to(grip.center, reach, ease.inOut)
-    .to(grip.center, drag, ease.inOut)
-    .to(IDLE, held.next(0.5, 0.1), ease.inOut);
+    .to(grip.center, reach, { curve: ease.inOut })
+    .to(grip.center, drag, { curve: ease.inOut })
+    .to(IDLE, held.next(0.5, 0.1), { curve: ease.inOut });
 
   return (
     <Group offset={[x, 30]}>
       <Shape
         geometry={rect(290, 240, { radius: 14 })}
         fill={theme.background}
-        stroke={{ color: theme.raised, width: 1.5 }}
+        stroke={{ paint: theme.raised, width: 1.5 }}
       />
       <Sequence when={span(start)}>
         <Keycap label="opt" held={held} />
@@ -87,7 +85,7 @@ const Desktop = ({ x, start, from, to }: DesktopProps): SceneElement => {
           stretch
           radius={RADIUS}
           fill={theme.surface}
-          stroke={{ color: theme.border, width: LINE }}
+          stroke={{ paint: theme.border, width: LINE }}
         >
           <Stack
             key="titlebar"
@@ -110,7 +108,7 @@ const Desktop = ({ x, start, from, to }: DesktopProps): SceneElement => {
           ref={cursor}
           geometry={path.parse("M0 0V16l4.2-3.8 3 6.8 2.8-1.2-3-6.6H12Z")}
           fill={theme.text}
-          stroke={{ color: theme.background, width: 1.2, join: "round" }}
+          stroke={{ paint: theme.background, width: 1.2, join: "round" }}
           at={cursorAt}
         />
       </Sequence>

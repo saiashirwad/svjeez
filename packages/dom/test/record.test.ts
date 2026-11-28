@@ -30,11 +30,13 @@ const server = Bun.serve({
   fetch: ({ url }) => {
     const { pathname } = new URL(url);
 
-    if (pathname === "/space.ttf")
+    if (pathname === "/space.ttf") {
       return new Response(FONT, { headers: { "content-type": "font/ttf" } });
+    }
 
-    if (pathname === "/dot.png")
+    if (pathname === "/dot.png") {
       return new Response(IMAGE, { headers: { "content-type": "image/png" } });
+    }
 
     return new Response(html, { headers: { "content-type": "text/html" } });
   },
@@ -64,13 +66,13 @@ describe("record", () => {
       async (snap) => {
         await snap("empty");
         await page.click("button");
-        await snap("typed", { over: 0.8, ease: ease.out });
+        await snap("typed", { duration: 0.8, curve: ease.out });
       },
       { scheme: "both" },
     );
 
     expect(states.map((s) => s.name)).toEqual(["empty", "typed"]);
-    expect(states[1]).toMatchObject({ over: 0.8, ease: ease.out });
+    expect(states[1]).toMatchObject({ duration: 0.8, curve: ease.out });
     expect(states[0]!.snapshot.fonts?.[0]).toMatchObject({ family: "Space" });
     expect(states[0]!.snapshot.root.background).toEqual({
       light: "rgb(255, 255, 255)",

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
-import { ease, keyframes, span, track, type Vec } from "svjeez";
+import { ease, keyframes, span, track } from "svjeez";
+import type { Vec } from "svjeez";
 import { valueAt } from "svjeez/tools";
-import { laneOf, mixNumber, mixVec, type Timing } from "../src/model/steps";
+import { laneOf, mixNumber, mixVec } from "../src/model/steps";
+import type { Timing } from "../src/model/steps";
 import { passageOf } from "../src/author/track";
 
 const timing: Timing = { duration: 4, clock: { offset: 0, end: 4, clips: [] }, reads: new Map() };
@@ -26,18 +28,22 @@ test("values at the frame times, held before the first and after the last", () =
   expect(sample(bounce, 3.5)).toBeCloseTo(40, 6);
 });
 
+const madeItIsTheChainOfToCallsItStands = () =>
+  keyframes([
+    [0, 0],
+    [1, 10, ease.out],
+    [3, 0, ease.in],
+  ]);
+
 test("it is the chain of to() calls it stands for, and the same every time", () => {
-  const written = track(0).to(10, span(0, 1), ease.out).to(0, span(1, 2), ease.in);
+  const written = track(0)
+    .to(10, span(0, 1), { curve: ease.out })
+    .to(0, span(1, 2), { curve: ease.in });
 
-  const made = () =>
-    keyframes([
-      [0, 0],
-      [1, 10, ease.out],
-      [3, 0, ease.in],
-    ]);
-
-  expect(passageOf(made())).toEqual(passageOf(written));
-  expect(passageOf(made())).toEqual(passageOf(made()));
+  expect(passageOf(madeItIsTheChainOfToCallsItStands())).toEqual(passageOf(written));
+  expect(passageOf(madeItIsTheChainOfToCallsItStands())).toEqual(
+    passageOf(madeItIsTheChainOfToCallsItStands()),
+  );
 });
 
 test("it is a track: it loops, and it takes points", () => {
@@ -74,4 +80,13 @@ test("frames out of order, or none, are an error", () => {
     ]),
   ).toThrow("increasing order");
   expect(() => keyframes<number>([])).toThrow("at least one frame");
+});
+
+test("a single keyframe validates its time just like a multi-frame track", () => {
+  for (const time of [-1, Number.NaN, Infinity, -Infinity]) {
+    expect(() => keyframes([[time, 10]])).toThrow("keyframes()");
+  }
+
+  expect(sample(keyframes([[0, 10]]), 0)).toBe(10);
+  expect(sample(keyframes([[2, 10]]), 3)).toBe(10);
 });

@@ -43,7 +43,7 @@ const SOURCE = `import { Group, Shape, ease, rect, scene, span, track } from "sv
 export default scene({ size: [200, 100], duration: 2, title: "Live", loop: false }, () => (
   <Group id="all">
     <Shape id="box" geometry={rect(40, 30)} fill="#D1242F" at={[10, 10]}
-      motion={{ rotate: track(0).to(10, span(0, 1), ease.inOut) }} />
+      motion={{ rotate: track(0).to(10, span(0, 1), { curve: ease.inOut }) }} />
   </Group>
 ));`;
 

@@ -9,6 +9,7 @@
   ],
   "type": "module",
   "scripts": {
+    "postinstall": "bun run --filter svjeez-site sync",
     "check": "bun run lint && bun run format:check && bun run typecheck",
     "lint": "oxlint . --deny-warnings --report-unused-disable-directives",
     "lint:fix": "oxlint . --fix",
@@ -24,13 +25,16 @@
     "deploy": "bun run --filter svjeez-site deploy"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.2.0",
     "@effect/platform-bun": "^4.1.4",
-    "@oxlint/plugins": "1.90.0",
+    "@oxlint/plugins": "^1.95.0",
     "@types/bun": "latest",
+    "@types/node": "^26.6.11",
     "effect": "^4.1.4",
     "oxfmt": "0.75.0",
-    "oxlint": "1.90.0",
+    "oxlint": "^1.95.0",
     "pkg-pr-new": "^0.0.94",
-    "typescript": "latest"
+    "tsrs": "^7.1.0-beta.tsrs2",
+    "typescript": "7.1.0-dev.20261128.1"
   }
 }

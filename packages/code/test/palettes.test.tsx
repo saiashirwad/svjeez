@@ -1,9 +1,12 @@
 import { expect, test } from "bun:test";
 import { Shape, scene } from "svjeez";
 import { svg } from "svjeez/tools";
+// eslint-disable-next-line import/no-namespace -- This test checks the complete exported palette set.
 import * as palettes from "../src/palettes.ts";
+// eslint-disable-next-line import/no-namespace -- This test detects accidental palette exports from the package root.
 import * as root from "../src/index.ts";
-import { ROLES, type CodeRole } from "../src/roles.ts";
+import { ROLES } from "../src/roles.ts";
+import type { CodeRole } from "../src/roles.ts";
 
 const { palette, ...ready } = palettes;
 
@@ -13,12 +16,13 @@ test("every palette fills every role with a token that has a light and a dark va
   for (const each of Object.values(ready)) {
     expect(Object.keys(each).toSorted()).toEqual([...ROLES].toSorted());
 
-    for (const token of Object.values(each))
+    for (const token of Object.values(each)) {
       expect(token).toMatchObject({
         kind: "token",
         light: expect.any(String),
         dark: expect.any(String),
       });
+    }
   }
 });
 

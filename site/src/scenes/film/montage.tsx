@@ -1,17 +1,8 @@
+import { required } from "../../required.ts";
 import { Tex } from "@svjeez/math";
 import { mermaid } from "@svjeez/mermaid";
-import {
-  Group,
-  Shape,
-  Text,
-  ease,
-  enter,
-  morph,
-  rect,
-  span,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, Text, ease, enter, morph, rect, span } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { Pivot } from "../blip";
 import { DotMap, WeekChart } from "./data";
 import { ACCENTS, SHOTS, STAGE, mono, shown, theme } from "./kit";
@@ -35,7 +26,7 @@ const flow = mermaid(
   {
     font: mono,
     textSize: 15,
-    reveal: span(beats[0]!.start + 0.3, 0.25),
+    reveal: span(beats[0].start + 0.3, 0.25),
     colors: {
       background: theme.surface,
       text: theme.text,
@@ -94,7 +85,7 @@ const tiles = [
     label: "@svjeez/geo",
     body: (
       <Fit size={[400, 200]}>
-        <DotMap start={beats[1]!.start} />
+        <DotMap start={beats[1].start} />
       </Fit>
     ),
   },
@@ -107,34 +98,37 @@ const tiles = [
       <Tex size={TEX} at={centered(after)} fill={theme.text} colors={colors}>
         {after}
       </Tex>,
-      span(beats[2]!.start + 1, 1),
+      span(beats[2].start + 1, 1),
     ),
   },
   {
     label: "@svjeez/charts",
     body: (
       <Group offset={[50, 22]}>
-        <WeekChart start={beats[3]!.start + 0.2} size={[TILE[0] - 90, TILE[1] - 70]} />
+        <WeekChart start={beats[3].start + 0.2} size={[TILE[0] - 90, TILE[1] - 70]} />
       </Group>
     ),
   },
 ];
 
 export const Montage = (): SceneElement => {
-  const { over } = SHOTS.montage;
+  const { duration } = SHOTS.montage;
 
   return (
     <Group>
-      <Group motion={shown(over!, 0)}>
+      <Group motion={shown(duration, 0)}>
         {tiles.map(({ label, body }, i) => (
           <Group
             offset={corner(i)}
-            motion={enter(beats[i]!, { from: { opacity: 0, offset: [0, 12] }, curve: ease.out })}
+            motion={enter(required(beats[i]), {
+              from: { opacity: 0, offset: [0, 12] },
+              curve: ease.out,
+            })}
           >
             <Shape
               geometry={rect(TILE[0], TILE[1], { radius: 12 })}
               fill={theme.surface}
-              stroke={{ color: theme.line, width: 1 }}
+              stroke={{ paint: theme.line, width: 1 }}
             />
             {body}
             <Text

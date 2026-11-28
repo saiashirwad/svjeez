@@ -1,20 +1,8 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  ease,
-  enter,
-  line,
-  polygon,
-  rect,
-  span,
-  track,
-  type SceneElement,
-  type Span,
-} from "svjeez";
-import { SceneError, type Child, type When } from "svjeez/tools";
+import { Group, Shape, Text, circle, ease, enter, line, polygon, rect, span, track } from "svjeez";
+import type { SceneElement, Span, Child, When } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { lanes as layout } from "./layout/lanes.ts";
 import {
   Route,
@@ -31,14 +19,13 @@ import {
   mix,
   partsOf,
   pop,
-  type Diagram,
-  type DiagramOptions,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions } from "./kit.tsx";
 import type { LaneBar, LaneEvent, LaneLink, Labelled } from "./types.ts";
 
-export interface LanesOptions extends DiagramOptions {
+export interface LanesOptions extends EdgeDiagramOptions {
   readonly scale: number;
-  /** `span(start, over)` fits the lanes' timeline into `over`; an open `span(start)` plays it at its own rate. */
+  /** `span(start, duration)` fits the lanes' timeline into that duration; an open `span(start)` plays it at its own rate. */
   readonly reveal?: When;
 }
 
@@ -52,19 +39,20 @@ const BAR = 18;
 export function lanes<const L extends Record<string, Labelled>>(
   spec: {
     readonly lanes: L;
-    readonly spans?: readonly LaneBar<NoInfer<keyof L & string>>[];
-    readonly events?: readonly LaneEvent<NoInfer<keyof L & string>>[];
-    readonly links?: readonly LaneLink<NoInfer<keyof L & string>>[];
+    readonly spans?: ReadonlyArray<LaneBar<NoInfer<keyof L & string>>>;
+    readonly events?: ReadonlyArray<LaneEvent<NoInfer<keyof L & string>>>;
+    readonly links?: ReadonlyArray<LaneLink<NoInfer<keyof L & string>>>;
   },
   options: LanesOptions,
 ): Lanes<keyof L & string> {
   type Id = keyof L & string;
 
-  const l = look(options, WHAT);
+  const l = look(WHAT, true, options);
   const { scale, reveal } = options;
 
-  if (!(scale > 0 && Number.isFinite(scale)))
+  if (!(scale > 0 && Number.isFinite(scale))) {
     throw new SceneError(`${WHAT} needs a scale above 0, in pixels per second, got ${scale}.`);
+  }
   const rows = Object.entries<Labelled>(spec.lanes).map(([id, s]) => ({ id, ...labelOf(s) }));
   const ids = rows.map((r) => r.id);
   checkIds(ids, WHAT, "lane");
@@ -72,29 +60,33 @@ export function lanes<const L extends Record<string, Labelled>>(
   bars.forEach((s, i) => {
     known(s.lane, ids, WHAT, "lane", `span ${i + 1}`);
 
-    if (!(s.at >= 0 && s.over > 0 && Number.isFinite(s.at + s.over)))
+    if (!(s.at >= 0 && s.duration > 0 && Number.isFinite(s.at + s.duration))) {
       throw new SceneError(
-        `${WHAT} span ${i + 1} needs an at of 0 or later and an over above 0, got at ${s.at} and over ${s.over}.`,
+        `${WHAT} span ${i + 1} needs an at of 0 or later and a duration above 0, got at ${s.at} and duration ${s.duration}.`,
       );
+    }
   });
   events.forEach((e, i) => {
     known(e.lane, ids, WHAT, "lane", `event ${i + 1}`);
 
-    if (!(e.at >= 0 && Number.isFinite(e.at)))
+    if (!(e.at >= 0 && Number.isFinite(e.at))) {
       throw new SceneError(`${WHAT} event ${i + 1} needs an at of 0 or later, got ${e.at}.`);
+    }
   });
   links.forEach((k, i) => {
     known(k.from, ids, WHAT, "lane", `link ${i + 1}`);
     known(k.to, ids, WHAT, "lane", `link ${i + 1}`);
 
-    if (k.from === k.to)
+    if (k.from === k.to) {
       throw new SceneError(
         `${WHAT} link ${i + 1} runs from "${k.from}" to itself.`,
         "Link two different lanes.",
       );
+    }
 
-    if (!(k.at >= 0 && Number.isFinite(k.at)))
+    if (!(k.at >= 0 && Number.isFinite(k.at))) {
       throw new SceneError(`${WHAT} link ${i + 1} needs an at of 0 or later, got ${k.at}.`);
+    }
   });
 
   const out = layout({
@@ -102,7 +94,7 @@ export function lanes<const L extends Record<string, Labelled>>(
       id: r.id,
       label: { w: l.measure(r.label, l.size, l.weight) + 16, h: l.size },
     })),
-    spans: bars.map((s) => ({ lane: s.lane, from: s.at, to: s.at + s.over })),
+    spans: bars.map((s) => ({ lane: s.lane, from: s.at, to: s.at + s.duration })),
     events: events.map((e) => ({
       ...e,
       label: e.label === undefined ? undefined : labelSize(l, e.label),
@@ -119,15 +111,17 @@ export function lanes<const L extends Record<string, Labelled>>(
     !(
       reveal.start >= 0 &&
       Number.isFinite(reveal.start) &&
-      (reveal.over === undefined || reveal.over > 0)
+      (reveal.duration === undefined || reveal.duration > 0)
     )
-  )
+  ) {
     throw new SceneError(
-      `${WHAT} reveal needs a start of 0 or later and an over above 0, got span(${reveal.start}, ${reveal.over}).`,
+      `${WHAT} reveal needs a start of 0 or later and a duration above 0, got span(${reveal.start}, ${reveal.duration}).`,
     );
-  const rate = reveal?.over === undefined ? 1 : reveal.over / out.end;
+  }
+  const rate = reveal?.duration === undefined ? 1 : reveal.duration / out.end;
   const when = (t: number): number => (reveal?.start ?? 0) + t * rate;
-  const at = (t: number, over: number): Span => span(when(t), over * rate);
+  const at = (t: number, duration: number): Span => span(when(t), duration * rate);
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const role = (lane: string) => rows.find((r) => r.id === lane)!.role;
   checkDraws(
     options.draw,
@@ -136,12 +130,12 @@ export function lanes<const L extends Record<string, Labelled>>(
   );
 
   const area = { x: out.track.x + dx, y: out.track.y + dy, w: out.track.w, h: out.track.h };
-  const stripe = mix(l.colors.line, l.colors.background, 0.08);
+  const stripe = mix(l.colors.line, l.colors.background, 0.92);
 
   const busy = (lane: string): Span | undefined =>
     reveal &&
     extent([
-      ...bars.filter((s) => s.lane === lane).map((s) => at(s.at, s.over)),
+      ...bars.filter((s) => s.lane === lane).map((s) => at(s.at, s.duration)),
       ...events.filter((e) => e.lane === lane).map((e) => at(e.at, 0.3)),
       ...links.filter((k) => k.from === lane || k.to === lane).map((k) => at(k.at, 0.3)),
     ]);
@@ -152,8 +146,14 @@ export function lanes<const L extends Record<string, Labelled>>(
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {rows.map((r, i) => {
-        const b = out.rows.get(r.id)!;
-        const label = out.labels.get(r.id)!;
+        const b = out.rows.get(r.id);
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
+        const label = out.labels.get(r.id);
+        if (label === undefined || label === null) {
+          throw new Error("Expected label to be present.");
+        }
         const mid = b.y + dy + b.h / 2;
 
         return (
@@ -187,7 +187,7 @@ export function lanes<const L extends Record<string, Labelled>>(
             <Shape
               key="track"
               geometry={line([area.x, mid], [area.x + area.w, mid])}
-              stroke={{ color: l.colors.line, width: 1, dash: [2, 4] }}
+              stroke={{ paint: l.colors.line, width: 1, dash: [2, 4] }}
             />
           </Group>
         );
@@ -196,7 +196,7 @@ export function lanes<const L extends Record<string, Labelled>>(
         <Group key={`tick-${i}`}>
           <Shape
             geometry={line([x + dx, area.y], [x + dx, area.y + area.h + 4])}
-            stroke={{ color: l.colors.line, width: 1 }}
+            stroke={{ paint: l.colors.line, width: 1 }}
             opacity={0.4}
           />
           <Text
@@ -209,7 +209,10 @@ export function lanes<const L extends Record<string, Labelled>>(
         </Group>
       ))}
       {bars.map((s, i) => {
-        const b = out.spans[i]!;
+        const b = out.spans[i];
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
         const tint = l.tint(s.role ?? role(s.lane));
 
         return (
@@ -220,13 +223,13 @@ export function lanes<const L extends Record<string, Labelled>>(
                 reveal
                   ? track(rect(0, b.h, { radius: 4 })).to(
                       rect(b.w, b.h, { radius: 4 }),
-                      at(s.at, s.over),
-                      ease.linear,
+                      at(s.at, s.duration),
+                      { curve: ease.linear },
                     )
                   : rect(b.w, b.h, { radius: 4 })
               }
-              fill={mix(tint, l.colors.background, 0.25)}
-              stroke={{ color: tint, width: 1 }}
+              fill={mix(tint, l.colors.background, 0.75)}
+              stroke={{ paint: tint, width: 1 }}
             />
             {s.label !== undefined && (
               <Text
@@ -244,7 +247,9 @@ export function lanes<const L extends Record<string, Labelled>>(
         );
       })}
       {links.map((k, i) => {
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         const [a, b] = out.links[i]!;
+        /* oxlint-enable typescript/no-non-null-assertion */
 
         const points = [
           { x: a.x + dx, y: a.y + dy },
@@ -270,7 +275,7 @@ export function lanes<const L extends Record<string, Labelled>>(
                 at={new Route([points]).travel(fire)}
                 opacity={track(0)
                   .set(1, fire)
-                  .set(0, span(fire.start + fire.over))}
+                  .set(0, span(fire.start + fire.duration))}
               />
             )}
           </Group>
@@ -278,10 +283,13 @@ export function lanes<const L extends Record<string, Labelled>>(
       })}
       {between}
       {events.map((e, i) => {
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         const { at: p, label } = out.events[i]!;
+        /* oxlint-enable typescript/no-non-null-assertion */
         const tint = l.tint(e.role ?? role(e.lane));
         const r = BAR / 2 + 1;
 
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         return (
           <Group key={`event-${i + 1}`}>
             <Shape
@@ -290,7 +298,7 @@ export function lanes<const L extends Record<string, Labelled>>(
               anchor="center"
               at={[p.x + dx, p.y + dy]}
               fill={tint}
-              stroke={{ color: l.colors.background, width: 1 }}
+              stroke={{ paint: l.colors.background, width: 1 }}
               motion={
                 reveal &&
                 enter(at(e.at, 0.3), { from: { opacity: 0, scale: 0.3 }, curve: ease.pop })
@@ -309,13 +317,16 @@ export function lanes<const L extends Record<string, Labelled>>(
             )}
           </Group>
         );
+        /* oxlint-enable typescript/no-non-null-assertion */
       })}
       {reveal && (
         <Shape
           key="playhead"
           geometry={line([0, 0], [0, area.h])}
-          stroke={{ color: l.colors.highlight, width: 1.5 }}
-          at={track([area.x, area.y]).to([area.x + area.w, area.y], at(0, out.end), ease.linear)}
+          stroke={{ paint: l.colors.highlight, width: 1.5 }}
+          at={track([area.x, area.y]).to([area.x + area.w, area.y], at(0, out.end), {
+            curve: ease.linear,
+          })}
         />
       )}
     </Group>

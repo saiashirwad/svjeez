@@ -58,15 +58,15 @@ export default scene(
         <Axes
           plane={graph}
           ticks={[1, 2]}
-          stroke={{ color: theme.muted, width: 1 }}
+          stroke={{ paint: theme.muted, width: 1 }}
           grid={{ color: theme.border, width: 0.5 }}
           labels={{ font: mono, size: 12, fill: theme.muted }}
         />
         {sum.bars.map((bar, i) => (
           <Shape key={`bar${bar.key}`} geometry={bar.geometry} fill={theme.blue} opacity={track(0).to(0.35, span(1.4 + i * 0.1, 0.3))} />
         ))}
-        <Shape geometry={graph.plot(f)} stroke={{ color: theme.text, width: 2.5, cap: "round", join: "round" }} draw={track(0).to(1, span(0.2, 1.1), ease.inOut)} />
-        <Shape geometry={graph.tangent(f, 3, { length: 120 })} stroke={{ color: theme.red, width: 2, cap: "round" }} draw={track(0).to(1, span(2.8, 0.6))} />
+        <Shape geometry={graph.plot(f)} stroke={{ paint: theme.text, width: 2.5, cap: "round", join: "round" }} draw={track(0).to(1, span(0.2, 1.1), { curve: ease.inOut })} />
+        <Shape geometry={graph.tangent(f, 3, { length: 120 })} stroke={{ paint: theme.red, width: 2, cap: "round" }} draw={track(0).to(1, span(2.8, 0.6))} />
       </Group>
       <Tex size={22} at={[40, 20]} fill={theme.text} draw={track(0).to(1, span(0.2, 1.2))}>
         {String.raw`\int_0^6 f(x)\,dx \approx ${sum.sum.toFixed(2)}`}

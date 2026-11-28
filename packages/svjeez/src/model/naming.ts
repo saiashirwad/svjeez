@@ -10,7 +10,9 @@ const KINDS = {
 export const tagOf = (kind: SceneNode["kind"]): string => `<${KINDS[kind]}>`;
 
 export const nodeName = (node: SceneNode): string => {
-  if (node.name !== undefined) return node.name;
+  if (node.name !== undefined) {
+    return node.name;
+  }
   const last = node.key.split("/").at(-1) ?? "";
 
   return /^\d+$/.test(last) || last === "root" ? tagOf(node.kind) : `${tagOf(node.kind)} "${last}"`;

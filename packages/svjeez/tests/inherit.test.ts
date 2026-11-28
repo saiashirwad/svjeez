@@ -3,7 +3,8 @@ import { Group, Shape, Text, font, h, rect as box, scene } from "svjeez";
 import { svg } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 import { inherit } from "../src/svg/inherit";
-import { element, type Element, type SvgNode } from "../src/svg/tree";
+import { element } from "../src/svg/tree";
+import type { Element, SvgNode } from "../src/svg/tree";
 
 type Attrs = Record<string, string>;
 
@@ -11,21 +12,36 @@ const mono = await font.load(fontFixture("SpaceMono-Regular"));
 
 const red = { fill: "#FF0000" };
 const rect = (attrs: Attrs = {}): Element => element("rect", attrs);
-const group = (children: SvgNode[], attrs: Attrs = {}): Element => element("g", attrs, children);
+const group = (children: Array<SvgNode>, attrs: Attrs = {}): Element =>
+  element("g", attrs, children);
 
 const run = (node: Element, css = ""): Element => {
   const [out] = inherit([node], css, "");
 
-  if (out?.kind !== "element") throw new Error("inherit lost its element");
+  if (out?.kind !== "element") {
+    throw new Error("inherit lost its element");
+  }
 
   return out;
 };
 
-const names = (node: Element): (Attrs | undefined)[] =>
+const names = (node: Element): Array<Attrs | undefined> =>
   node.children.map((child) => (child.kind === "element" ? attrsOf(child) : undefined));
 
 const attrsOf = (node: Element): Attrs =>
   Object.fromEntries(Object.entries(node.attrs).map(([name, value]) => [name, String(value)]));
+
+const textAnImageCoversAnyAttributeAShapeOnlyThe = (attrs: Record<string, string>) =>
+  element("text", attrs);
+
+const barASceneSTextInAPlainGroupKeeps = (x: number) =>
+  h(Shape, {
+    key: x,
+    geometry: box(10, 10),
+    at: [x, 20],
+    fill: "#0000FF",
+    stroke: { paint: "#0000FF", width: 1 },
+  });
 
 describe("inherit", () => {
   test("a value that two children repeat moves to the group", () => {
@@ -71,9 +87,16 @@ describe("inherit", () => {
     expect(run(group([rect(red), rect(red), rect()])).attrs).toEqual({});
 
     const sized = { "font-size": "12" };
-    const text = (attrs: Record<string, string>) => element("text", attrs);
 
-    expect(run(group([text(sized), text(sized), rect()])).attrs).toEqual(sized);
+    expect(
+      run(
+        group([
+          textAnImageCoversAnyAttributeAShapeOnlyThe(sized),
+          textAnImageCoversAnyAttributeAShapeOnlyThe(sized),
+          rect(),
+        ]),
+      ).attrs,
+    ).toEqual(sized);
   });
 
   test("a group whose children are all covered covers its parent", () => {
@@ -140,15 +163,6 @@ describe("inherit", () => {
   });
 
   test("a scene's text in a plain group keeps its paint when stroked bars sit beside it", () => {
-    const bar = (x: number) =>
-      h(Shape, {
-        key: x,
-        geometry: box(10, 10),
-        at: [x, 20],
-        fill: "#0000FF",
-        stroke: { color: "#0000FF", width: 1 },
-      });
-
     const labels = h(
       Group,
       null,
@@ -157,7 +171,13 @@ describe("inherit", () => {
     );
 
     const made = scene({ size: [60, 40], duration: 1, title: "Bars" }, () =>
-      h(Group, { offset: [5, 5] }, labels, bar(0), bar(20)),
+      h(
+        Group,
+        { offset: [5, 5] },
+        labels,
+        barASceneSTextInAPlainGroupKeeps(0),
+        barASceneSTextInAPlainGroupKeeps(20),
+      ),
     );
 
     const out = svg.emit(made);

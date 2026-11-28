@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { validateSvg } from "svjeez/frames";
-import { RULES, check, isScene, svg as backend, type Scene } from "svjeez/tools";
+import { RULES, check, isScene, svg as backend } from "svjeez/tools";
+import type { Scene } from "svjeez/tools";
 
 const root = join(import.meta.dir, "../skills/svjeez");
 const examples = join(root, "examples");
@@ -47,7 +48,9 @@ describe("skill examples", () => {
       const { default: exported }: { default: Made } = await import(join(examples, file));
       const made = madeBy(exported);
 
-      if (!isScene(made)) throw new Error(`${file} does not export a scene.`);
+      if (!isScene(made)) {
+        throw new Error(`${file} does not export a scene.`);
+      }
 
       const found = check(made).problems.filter((problem) => problem.severity !== "info");
       expect(found.map((problem) => `${problem.code}: ${problem.message}`)).toEqual([]);
@@ -64,7 +67,7 @@ describe("skill examples", () => {
   }
 });
 
-const fences = (source: string): string[] =>
+const fences = (source: string): Array<string> =>
   [...source.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((match) => match[1]!);
 
 // Modules that cannot be imported under bun test, so their names are not checked.
@@ -76,20 +79,30 @@ const locate = (from: string): string =>
 
 const MODULES = /^(svjeez(\/(tools|frames|page))?|@svjeez\/[a-z]+(\/[a-z]+)?)$/;
 
+const codesOfEveryCheckCodeIsDocumentedInSKILLMdAnd = (section: string): Array<string> =>
+  [...section.matchAll(/^\| ((?:`[a-z-]+`(?:, )?)+) \|/gm)].flatMap((match) =>
+    [...match[1]!.matchAll(/`([a-z-]+)`/g)].map((code) => code[1]!),
+  );
+
 describe("skill docs", () => {
   test("every relative link in the docs points to a file that exists", () => {
-    const broken: string[] = [];
+    const broken: Array<string> = [];
     let seen = 0;
 
-    for (const { file, source } of text)
+    for (const { file, source } of text) {
       for (const [, target] of source.matchAll(/\]\(([^)\s]+)\)/g)) {
-        if (/^(https?:|mailto:|#)/.test(target!)) continue;
+        if (/^(https?:|mailto:|#)/.test(target!)) {
+          continue;
+        }
         seen++;
 
         const path = resolve(dirname(join(root, file)), target!.split("#")[0]!);
 
-        if (!existsSync(path)) broken.push(`${file}: ${target}`);
+        if (!existsSync(path)) {
+          broken.push(`${file}: ${target}`);
+        }
       }
+    }
 
     expect(seen).toBeGreaterThanOrEqual(18);
     expect(broken).toEqual([]);
@@ -110,12 +123,16 @@ describe("skill docs", () => {
       .flatMap((name) => {
         const manifest = join(packages, name, "package.json");
 
-        if (name === "svjeez" || !existsSync(manifest)) return [];
+        if (name === "svjeez" || !existsSync(manifest)) {
+          return [];
+        }
 
         // SAFETY: every package.json in this repo is a JSON object; only `private` is read.
-        const { private: hidden } = JSON.parse(readFileSync(manifest, "utf8")) as {
+        const {
+          private: hidden,
+        }: {
           private?: boolean;
-        };
+        } = JSON.parse(readFileSync(manifest, "utf8"));
 
         return hidden ? [] : [name];
       })
@@ -160,12 +177,14 @@ describe("skill docs", () => {
   test("every name imported in a code block is an export of its module", async () => {
     const modules = new Map<string, Set<string>>();
 
-    for (const { file, source } of text)
-      for (const block of fences(source))
+    for (const { file, source } of text) {
+      for (const block of fences(source)) {
         for (const [, kind, names, from] of block.matchAll(
           /import\s+(type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)"/g,
         )) {
-          if (kind || !MODULES.test(from!) || UNIMPORTABLE.has(from!)) continue;
+          if (kind || !MODULES.test(from!) || UNIMPORTABLE.has(from!)) {
+            continue;
+          }
 
           const wanted = names!
             .split(",")
@@ -177,9 +196,12 @@ describe("skill docs", () => {
 
           modules.set(from!, exported);
 
-          for (const name of wanted)
+          for (const name of wanted) {
             expect(exported.has(name), `${file} imports ${name} from "${from}"`).toBe(true);
+          }
         }
+      }
+    }
 
     expect(modules.size).toBeGreaterThanOrEqual(10);
   });
@@ -187,13 +209,8 @@ describe("skill docs", () => {
   test("every check code is documented in SKILL.md, and only those", () => {
     const skill = /\n## Check rule codes\n([\s\S]*?)(?:\n## |$)/.exec(read("SKILL.md"))?.[1] ?? "";
 
-    const codesOf = (section: string): string[] =>
-      [...section.matchAll(/^\| ((?:`[a-z-]+`(?:, )?)+) \|/gm)].flatMap((match) =>
-        [...match[1]!.matchAll(/`([a-z-]+)`/g)].map((code) => code[1]!),
-      );
-
     const known = Object.keys(RULES).sort();
-    expect(codesOf(skill).sort()).toEqual(known);
+    expect(codesOfEveryCheckCodeIsDocumentedInSKILLMdAnd(skill).sort()).toEqual(known);
   });
 
   test("every svjeez command and flag in the docs is in the CLI usage, and every command is documented", () => {
@@ -203,7 +220,7 @@ describe("skill docs", () => {
     const commands = [...usage.matchAll(/^ {2}svjeez (\w+)/gm)].map((match) => match[1]!);
     expect(commands.length).toBeGreaterThanOrEqual(6);
 
-    const help = (...args: string[]): string =>
+    const help = (...args: Array<string>): string =>
       Bun.spawnSync([process.execPath, cli, ...args]).stdout.toString();
 
     const everyHelp = [

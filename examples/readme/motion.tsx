@@ -20,8 +20,8 @@ export default scene(
         geometry={rect(48, 48, { radius: 8 })}
         at={[76, 36]}
         fill={theme.blue}
-        opacity={track(0).to(1, fadeIn).to(0, shrink, ease.in)}
-        scale={track(1).to(0.8, shrink, ease.in).set(1, span(shrink.end))}
+        opacity={track(0).to(1, fadeIn).to(0, shrink, { curve: ease.in })}
+        scale={track(1).to(0.8, shrink, { curve: ease.in }).set(1, span(shrink.end))}
       />
     </Group>
   ),

@@ -12,8 +12,8 @@ import {
   scene,
   span,
   track,
-  type Vec,
 } from "svjeez";
+import type { Vec } from "svjeez";
 import { geist, mono } from "../../../examples/fonts/faces";
 import { theme } from "../../../examples/theme";
 import { Bulb } from "./bulb";
@@ -41,14 +41,17 @@ const walkBack = settle.next(1.9);
 const LOOP = 6;
 
 const x = track(START + 20)
-  .to(EDGE_X, walkOut, ease.inOut)
-  .to(START + 20, walkBack, ease.inOut)
+  .to(EDGE_X, walkOut, { curve: ease.inOut })
+  .to(START + 20, walkBack, { curve: ease.inOut })
   .loop(LOOP);
 
 const hop = (at: number): number => -Math.abs(Math.sin((at / STEP) * Math.PI)) * 7;
 const body = x.map((at): Vec => [at, REST_Y + hop(at)]);
 
-const tip = track(0).to(14, lean, ease.pop).to(0, settle, ease.inOut).loop(LOOP);
+const tip = track(0)
+  .to(14, lean, { curve: ease.pop })
+  .to(0, settle, { curve: ease.inOut })
+  .loop(LOOP);
 
 const ticks = Array.from({ length: (END - START) / TICK + 1 }, (_, i) => START + i * TICK);
 
@@ -78,11 +81,11 @@ export default scene(
 
       <Shape
         geometry={line([START, GROUND_Y], [END, GROUND_Y])}
-        stroke={{ color: theme.raised, width: 4, cap: "round" }}
+        stroke={{ paint: theme.raised, width: 4, cap: "round" }}
       />
       <Shape
         geometry={line([END + 14, GROUND_Y], [canvas.width - MARGIN, GROUND_Y])}
-        stroke={{ color: theme.raised, width: 4, cap: "round", dash: [2, 12] }}
+        stroke={{ paint: theme.raised, width: 4, cap: "round", dash: [2, 12] }}
       />
       {ticks.map((at) => (
         <Shape

@@ -1,25 +1,26 @@
 import { SceneError } from "../model/scene-error";
-import { DEFAULT_EASE, EPSILON, ease, type Seconds } from "../model/time";
+import { DEFAULT_EASE, EPSILON, ease } from "../model/time";
+import type { Seconds } from "../model/time";
 import { num } from "../model/format";
-import { span, type Span, type When } from "./span";
+import { checkWindow, span } from "./span";
+import type { Span, When } from "./span";
 import type { Vec } from "../model/ir";
-import { isSpring, type Curve } from "./spring";
-import { isAnchor, type Anchor } from "./refs";
+import type { Curve } from "./spring";
+import { isAnchor } from "./refs";
+import type { Anchor } from "./refs";
 import type { Geometry } from "./values";
-import { Passage, type LoopOptions, type Timing } from "../model/steps";
-import {
-  mappedTrack,
-  together,
-  type Derived,
-  type MapOptions,
-  type Source,
-  type Together,
-  type ValuesOf,
-} from "./derived";
+import { Passage } from "../model/steps";
+import type { LoopOptions, Timing } from "../model/steps";
+import { mappedTrack, together } from "./derived";
+import type { Derived, MapOptions, Source, Together, ValuesOf } from "./derived";
 import { isString } from "../model/guards";
 
 /** What a step of a track can go to: a point track can also go to an anchor, resolved after layout. */
 export type Goal<T> = T extends Vec ? T | Anchor : T;
+
+export interface TransitionOptions {
+  readonly curve?: Curve;
+}
 
 /**
  * A timeline nodes read. A track is a value: `to`, `set`, `loop`, `repeat` and `rewind` each return a new track with
@@ -28,7 +29,7 @@ export type Goal<T> = T extends Vec ? T | Anchor : T;
 export interface Track<T> {
   /** The span of the last step. */
   readonly span: Span;
-  to(value: Goal<T>, when: When, curve?: Curve): Track<T>;
+  to(value: Goal<T>, when: When, options?: TransitionOptions): Track<T>;
   set(value: Goal<T>, when: When): Track<T>;
   /**
    * Repeats the clock's first `period` seconds forever: the cycle is [0, period), counted from 0s and not from the
@@ -42,9 +43,16 @@ export interface Track<T> {
    */
   loop(period: Seconds, options?: LoopOptions): Track<T>;
   repeat(times: number | { readonly until: Seconds }): Track<T>;
-  rewind(over: Seconds, curve?: Curve): Track<T>;
-  map<const U>(fn: (value: T) => U, options?: MapOptions): Derived<U>;
-  with<const S extends readonly Source[]>(...others: S): Together<[T, ...ValuesOf<S>]>;
+  rewind(duration: Seconds, options?: TransitionOptions): Track<T>;
+  map<const U>(
+    this: T extends number | Vec ? Track<T> : never,
+    fn: (value: T) => U,
+    options?: MapOptions,
+  ): Derived<U>;
+  with<const S extends ReadonlyArray<Source>>(
+    this: T extends number | Vec ? Track<T> : never,
+    ...others: S
+  ): Together<[T, ...ValuesOf<S>]>;
 }
 
 export type Anim<T> = T | Track<T> | Derived<T>;
@@ -53,6 +61,7 @@ export type Anim<T> = T | Track<T> | Derived<T>;
 const curveFor = <T>(value: T): Curve => (isString(value) ? ease.linear : DEFAULT_EASE);
 
 // SAFETY: a step may hold an anchor where a point track expects a point; goals.ts resolves it before any mix sees it, and readOf refuses it anywhere else.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const stored = <T>(goal: Goal<T>): T => goal as T;
 
 class ValueTrack<T> implements Track<T> {
@@ -65,20 +74,25 @@ class ValueTrack<T> implements Track<T> {
   }
 
   get span(): Span {
-    if (!this.#last)
+    if (!this.#last) {
       throw new SceneError(
         "span is the span of the last step, but this track has no step yet.",
         "Add a to() or set() first, then read its span.",
       );
+    }
 
     return this.#last;
   }
 
-  to(value: Goal<T>, when: When, curve: Curve = curveFor(value)): Track<T> {
-    const next = this.passage.to({ value: stored(value) }, when, curve);
-    const over = when.over ?? (isSpring(curve) ? curve.settle : 0);
+  to(value: Goal<T>, when: When, { curve = curveFor(value) }: TransitionOptions = {}): Track<T> {
+    const next = this.passage.to({ value: stored(value) }, when, { curve });
+    const last = next.data.steps.at(-1);
+    if (!last) {
+      throw new SceneError("A transition must append a step to its track.");
+    }
+    const { duration } = last;
 
-    return new ValueTrack(next, span(when.start, over));
+    return new ValueTrack(next, span(when.start, duration));
   }
 
   set(value: Goal<T>, when: When): Track<T> {
@@ -93,16 +107,20 @@ class ValueTrack<T> implements Track<T> {
     return new ValueTrack(this.passage.repeat(times), this.#last);
   }
 
-  rewind(over: Seconds, curve: Curve = curveFor(this.passage.data.initial.value)): Track<T> {
-    return new ValueTrack(this.passage.rewind(over, curve), this.#last);
+  rewind(
+    duration: Seconds,
+    { curve = curveFor(this.passage.data.initial.value) }: TransitionOptions = {},
+  ): Track<T> {
+    return new ValueTrack(this.passage.rewind(duration, { curve }), this.#last);
   }
 
   map<const U>(fn: (value: T) => U, options: MapOptions = {}): Derived<U> {
     return mappedTrack(this, fn, options);
   }
 
-  with<const S extends readonly Source[]>(...others: S): Together<[T, ...ValuesOf<S>]> {
-    // SAFETY: a track of anything but numbers or points is refused when it is lowered, where its values are read.
+  with<const S extends ReadonlyArray<Source>>(...others: S): Together<[T, ...ValuesOf<S>]> {
+    // SAFETY: together() validates numeric/point sources; Together retains each source's type and position.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return together([this as Track<number>, ...others]) as Together<[T, ...ValuesOf<S>]>;
   }
 }
@@ -113,11 +131,12 @@ export function track(initial: Vec): Track<Vec>;
 export function track(initial: Geometry): Track<Geometry>;
 export function track<T>(initial: T): Track<T>;
 export function track<T>(initial: T): Track<T> {
-  if (isAnchor(initial))
+  if (isAnchor(initial)) {
     throw new SceneError(
       `A track starts at a value, but track(${initial.label}) starts at an anchor.`,
       "Start it at a point, as in track([0, 0]), then write .to(anchor, span(…)).",
     );
+  }
 
   return new ValueTrack(new Passage({ initial: { value: initial }, steps: [] }));
 }
@@ -131,40 +150,51 @@ export type Keyframe<T> = readonly [time: Seconds, value: Goal<T>, curve?: Curve
  * the previous frame's time and arrives at its own, with its own curve (the default one when left out; the first
  * frame's curve has no leg to shape and is ignored). It is an ordinary track: chain `.loop()`, `.set()` and the rest.
  */
-export function keyframes(frames: readonly Keyframe<number>[]): Track<number>;
-export function keyframes(frames: readonly Keyframe<string>[]): Track<string>;
-export function keyframes(frames: readonly Keyframe<Vec>[]): Track<Vec>;
-export function keyframes<T>(frames: readonly Keyframe<T>[]): Track<T>;
-export function keyframes<T>(frames: readonly Keyframe<T>[]): Track<T> {
+export function keyframes(frames: ReadonlyArray<Keyframe<number>>): Track<number>;
+export function keyframes(frames: ReadonlyArray<Keyframe<string>>): Track<string>;
+export function keyframes(frames: ReadonlyArray<Keyframe<Vec>>): Track<Vec>;
+export function keyframes<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T>;
+export function keyframes<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T> {
   const [head, ...rest] = frames;
 
-  if (!head)
+  if (!head) {
     throw new SceneError(
       "keyframes() needs at least one frame.",
       "Write keyframes([[0, start], [1, end]]), each frame [time, value, curve?].",
     );
+  }
 
+  checkWindow(head[0], 0, "keyframes()", true);
   let result = track<T>(stored(head[1]));
   let previous = head[0];
 
   for (const [time, value, curve] of rest) {
-    if (!(time > previous))
+    if (!(time > previous)) {
       throw new SceneError(
         `keyframes() takes times in increasing order, but ${num(time)}s comes after ${num(previous)}s.`,
         "Sort the frames by time and give each its own time; use .set() for a cut.",
       );
-    result = result.to(value, span(previous, time - previous), curve);
+    }
+    result = result.to(value, span(previous, time - previous), { curve });
     previous = time;
   }
 
   return result;
 }
 
+// Tracks must carry ValueTrack's implementation, not merely a matching public shape.
+// oxlint-disable-next-line @nkzw/no-instanceof
 export const isTrack = <T>(value: Anim<T>): value is Track<T> => value instanceof ValueTrack;
 
+const isValueTrack = <T>(value: Track<T>): value is ValueTrack<T> =>
+  // Preserve the nominal check before accessing the implementation's passage.
+  // oxlint-disable-next-line @nkzw/no-instanceof
+  value instanceof ValueTrack;
+
 export const passageOf = <T>(value: Track<T>): Passage<{ readonly value: T }> => {
-  if (!(value instanceof ValueTrack))
+  if (!isValueTrack(value)) {
     throw new SceneError("A track is built with track() or a recipe.");
+  }
 
   return value.passage;
 };
@@ -186,8 +216,9 @@ export const readGoals = <T>(
   { clock, reads }: Timing,
   where: string,
 ): Passage<{ readonly value: T }> => {
-  if (!(value instanceof ValueTrack))
+  if (!isValueTrack(value)) {
     throw new SceneError("A track is built with track() or a recipe.");
+  }
   const { passage } = value;
   const first = reads.get(value);
 
@@ -198,18 +229,20 @@ export const readGoals = <T>(
       first &&
       (first.clock !== named ||
         (named === undefined && Math.abs(first.offset - clock.offset) > EPSILON))
-    )
+    ) {
       throw new SceneError(
         `${first.where} and ${where} read the same track, but they count time on different clocks: ${clockOf(first.offset, first.clock)} and ${clockOf(clock.offset, named)}.`,
         "A track's spans mean one clock. Make a track for each clock, or put both nodes in the same <Sequence>.",
       );
+    }
 
-    if (!first)
+    if (!first) {
       reads.set(value, {
         offset: clock.offset,
         where,
         ...(named !== undefined && { clock: named }),
       });
+    }
   }
 
   return passage;
@@ -221,11 +254,12 @@ export const readOf = <T>(
   timing: Timing,
   where: string,
 ): Passage<{ readonly value: T }> => {
-  if (goesToAnchor(value))
+  if (goesToAnchor(value)) {
     throw new SceneError(
       `${where} follows a track with a step that goes to an anchor, which only the at or offset of a node can follow.`,
       "Use that track for at or offset, or write a point track of its own here.",
     );
+  }
 
   return readGoals(value, timing, where);
 };
@@ -248,30 +282,34 @@ export interface Layer {
   readonly opacity?: Anim<number>;
 }
 
-export type Layers = Layer | readonly (Layer | false | null | undefined)[];
+export type Layers = Layer | ReadonlyArray<Layer | false | null | undefined>;
 
-const LAYER_KEYS = ["offset", "rotate", "scale", "skew", "opacity"];
+const LAYER_KEYS = new Set(["offset", "rotate", "scale", "skew", "opacity"]);
 
-export const layersOf = (stack: Layers | undefined, where: string): Layer[] => {
-  const list: readonly (Layer | false | null | undefined)[] = Array.isArray(stack)
+export const layersOf = (stack: Layers | undefined, where: string): Array<Layer> => {
+  const list: ReadonlyArray<Layer | false | null | undefined> = Array.isArray(stack)
     ? stack
     : [stack];
 
   return list.filter((entry): entry is Layer => {
-    if (!entry) return false;
+    if (!entry) {
+      return false;
+    }
 
-    if (Object.getPrototypeOf(entry) !== Object.prototype)
+    if (Object.getPrototypeOf(entry) !== Object.prototype) {
       throw new SceneError(
         `motion on ${where} takes layers: plain objects of offset, rotate, scale, skew and opacity, each a value or a track.`,
         "Write motion={{ opacity: track(0).to(1, span(1, 0.3)) }}, or use enter(), exit() or wiggle().",
       );
-    const unknown = Object.keys(entry).find((key) => !LAYER_KEYS.includes(key));
+    }
+    const unknown = Object.keys(entry).find((key) => !LAYER_KEYS.has(key));
 
-    if (unknown !== undefined)
+    if (unknown !== undefined) {
       throw new SceneError(
         `A motion layer holds offset, rotate, scale, skew and opacity, and ${where} gives it "${unknown}".`,
         "Keep those five keys, and move anything else onto the node.",
       );
+    }
 
     return true;
   });

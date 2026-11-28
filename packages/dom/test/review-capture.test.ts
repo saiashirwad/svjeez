@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chromium, type Browser, type Page } from "playwright-core";
-import { captureScript, type ElementNode, type Node, type Snapshot } from "../src/index.ts";
+import { chromium } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
+import { captureScript } from "../src/index.ts";
+import type { ElementNode, Node, Snapshot } from "../src/index.ts";
 
 let browser: Browser;
 let page: Page;
@@ -23,14 +25,20 @@ const snap = async (html: string): Promise<Snapshot> => {
 };
 
 const find = (node: Node, test: (el: ElementNode) => boolean): ElementNode | undefined => {
-  if (node.type !== "element") return undefined;
+  if (node.type !== "element") {
+    return undefined;
+  }
 
-  if (test(node)) return node;
+  if (test(node)) {
+    return node;
+  }
 
   for (const child of node.children) {
     const found = find(child, test);
 
-    if (found) return found;
+    if (found) {
+      return found;
+    }
   }
 
   return undefined;
@@ -39,12 +47,14 @@ const find = (node: Node, test: (el: ElementNode) => boolean): ElementNode | und
 const byId = (snapshot: Snapshot, id: string) => {
   const found = find(snapshot.root, (el) => el.id === id);
 
-  if (!found) throw new Error(`no #${id} in the snapshot`);
+  if (!found) {
+    throw new Error(`no #${id} in the snapshot`);
+  }
 
   return found;
 };
 
-const words = (node: Node): string[] =>
+const words = (node: Node): Array<string> =>
   node.type === "text"
     ? [node.runs.map((run) => run.text ?? "").join("")]
     : node.children.flatMap(words);
@@ -52,7 +62,9 @@ const words = (node: Node): string[] =>
 const angleOf = (snapshot: Snapshot, id: string) => {
   const layer = byId(snapshot, id).backgrounds?.[0];
 
-  if (layer?.kind !== "linear") throw new Error("not a linear gradient");
+  if (layer?.kind !== "linear") {
+    throw new Error("not a linear gradient");
+  }
 
   return layer.angle;
 };
@@ -93,11 +105,11 @@ describe("linear-gradient corner keywords", () => {
   });
 });
 
+const face = (name: string) =>
+  `@font-face{font-family:"${name}";src:url(https://example.test/${name}.woff2)}`;
+
 describe("@font-face collection", () => {
   test("rules inside @media, @supports, @layer and @import are found", async () => {
-    const face = (name: string) =>
-      `@font-face{font-family:"${name}";src:url(https://example.test/${name}.woff2)}`;
-
     const imported = `data:text/css,${encodeURIComponent(face("Imported"))}`;
 
     const snapshot = await snap(

@@ -39,6 +39,8 @@ export { themeCss } from "./compile/theme.ts";
 
 export type * from "./schema.ts";
 
+export type { Json as JsonValue } from "./schema.ts";
+
 export { film, settleScript, type FilmContext, type FilmOptions } from "./film.ts";
 
 export type { Target } from "./target.ts";

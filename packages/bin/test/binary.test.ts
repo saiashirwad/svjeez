@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compile, pack } from "../scripts/binary.ts";
-import * as Services from "../../../scripts/services.ts";
+import { layer as services } from "../../../scripts/services.ts";
 
 let bin = "";
 let dir = "";
@@ -14,14 +14,14 @@ beforeAll(async () => {
   bin = await Effect.runPromise(
     pack("0.0.0-test").pipe(
       Effect.andThen(compile("0.0.0-test", undefined, join(dir, "out"))),
-      Effect.provide(Services.layer),
+      Effect.provide(services),
     ),
   );
 }, 120_000);
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-const run = (...args: string[]) => {
+const run = (...args: Array<string>) => {
   const result = Bun.spawnSync([bin, ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
 
   return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };
@@ -68,7 +68,7 @@ export default scene({ size: [200, 100], duration: 2, title: "Lone", desc: "Dots
     {[0, 1].map((i) => (
       <Shape key={\`dot-\${i}\`} geometry={circle(5)} at={[50 + i * 50, 50]} fill="#000000" />
     ))}
-    <Shape key="mover" geometry={circle(5)} at={track([0, 80]).to([200, 80], span(0, 1), ease.out)} fill="#000000" />
+    <Shape key="mover" geometry={circle(5)} at={track([0, 80]).to([200, 80], span(0, 1), { curve: ease.out })} fill="#000000" />
   </Group>
 ));
 `,

@@ -6,7 +6,7 @@ Each entry says what the film needed and what changed in svjeez. The example sce
 
 | # | Gap | Fix |
 |---|---|---|
-| 1 | No noise or texture paint; paper, plumage and stains were raw `feTurbulence` strings in `picture()` | `noise({ frequency, seed, ramp, octaves?, type?, stitch? })` paint. `frequency` animates (SMIL on `baseFrequency`); ramp stops take tokens and alpha. |
+| 1 | No noise or texture paint; paper, plumage and stains were raw `feTurbulence` strings in `picture()` | `noise({ frequency, seed, stops, octaves?, type?, stitch? })` paint. `frequency` animates (SMIL on `baseFrequency`); ramp stops take tokens and alpha. |
 | 2 | No lighting; lace, glaze and paper tooth couldn't read as raised | `emboss({ light?, depth?, radius?, color?, specular? })` effect, lighting the node's own alpha. |
 | 3 | `origin` couldn't name the node's own `[0, 0]`; an offset + scale group flew off-screen | `origin: "own"` and `{ own: [x, y] }`. SKILL.md now says `{ frame }` is in the parent's coordinates. |
 | 4 | Keys from two `.map()` lists in one parent collided | Lists may reuse keys, React-style. Written keys stay as written; only a real collision gets an internal name, and an ambiguous `part(key)` throws naming the candidates. Across morph states the internal name is chosen over all states at once, so a list's node pairs with itself. |
@@ -19,7 +19,7 @@ Each entry says what the film needed and what changed in svjeez. The example sce
 | 11 | `Stops` type wasn't exported | Exported from `svjeez`. |
 | 12 | Feather grain couldn't run along a limb, so the neck and arm clipped a rotated noise rect | `noise({ rotate })` turns the noise field about the box center; the shape stays put. |
 | 13 | `emboss` lit the whole node, so the cold-press tooth was a second shape | Layer entries take `effects`: `{ paint: noise(...), effects: [emboss()] }`. |
-| 14 | Ramp color space was undocumented | The `ramp` JSDoc says stops blend in sRGB, unlike raw `feTurbulence` (linearRGB). |
+| 14 | Ramp color space was undocumented | The `stops` JSDoc says stops blend in sRGB, unlike raw `feTurbulence` (linearRGB). |
 | 15 | Radial gradients were circles only; vignettes scaled a circle in a group | `radial({ radius: [rx, ry] })` and `radial.across({ shape: "ellipse" })`. |
 
 ## Still open (found while building the film's shots)
@@ -55,7 +55,6 @@ Still open:
 - **No public way to read an `Anim<number>` at a time.** `valueAt` rejects derived tracks, so `earth.ride` takes a span and an ease instead of a progress track.
 - **No scrolling-window chart.** The odometer's cadence sparkline is a long polyline slid under a clip.
 - **Video can't render `<Shader>`.** Out of scope here (the film is SVG only).
-
 
 ## Round 3: a believable globe
 

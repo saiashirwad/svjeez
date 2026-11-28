@@ -1,32 +1,33 @@
 declare module "*?svjeez" {
-  const scene: import("@svjeez/vite").SceneModule;
+  import type { SceneModule } from "@svjeez/vite";
+  const scene: SceneModule;
   export default scene;
 }
 
 declare module "*?svjeez&inline" {
-  const scene: import("@svjeez/vite").SceneModule &
-    Required<Pick<import("@svjeez/vite").SceneModule, "svg">>;
+  import type { SceneModule } from "@svjeez/vite";
+  const scene: SceneModule & Required<Pick<SceneModule, "svg">>;
 
   export default scene;
 }
 
 declare module "*?svjeez&posters" {
-  const scene: import("@svjeez/vite").SceneModule &
-    Required<Pick<import("@svjeez/vite").SceneModule, "posters">>;
+  import type { SceneModule } from "@svjeez/vite";
+  const scene: SceneModule & Required<Pick<SceneModule, "posters">>;
 
   export default scene;
 }
 
 declare module "*?svjeez&posters&inline" {
-  const scene: import("@svjeez/vite").SceneModule &
-    Required<Pick<import("@svjeez/vite").SceneModule, "svg" | "posters">>;
+  import type { SceneModule } from "@svjeez/vite";
+  const scene: SceneModule & Required<Pick<SceneModule, "svg" | "posters">>;
 
   export default scene;
 }
 
 declare module "*?svjeez&inline&posters" {
-  const scene: import("@svjeez/vite").SceneModule &
-    Required<Pick<import("@svjeez/vite").SceneModule, "svg" | "posters">>;
+  import type { SceneModule } from "@svjeez/vite";
+  const scene: SceneModule & Required<Pick<SceneModule, "svg" | "posters">>;
 
   export default scene;
 }

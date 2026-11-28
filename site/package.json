@@ -9,7 +9,8 @@
     "preview": "bun --conditions @svjeez/source --bun astro preview",
     "deploy": "bun --conditions @svjeez/source --bun alchemy deploy",
     "destroy": "bun --conditions @svjeez/source --bun alchemy destroy",
-    "typecheck": "astro check && tsc --noEmit -p src/scenes/board"
+    "sync": "astro sync",
+    "typecheck": "astro sync && tsc --noEmit --runExternalCode -p tsconfig.check.json && tsc --noEmit -p src/scenes/board"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
@@ -35,7 +36,7 @@
   },
   "devDependencies": {
     "@alchemy.run/frontend-frameworks": "2.0.0-beta.87",
-    "@astrojs/check": "^0.9.12",
+    "@astrojs/ts-content-mapper": "^0.2.0",
     "@types/bun": "^1.4.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -44,7 +45,7 @@
     "playwright-core": "^1.64.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typescript": "6",
+    "typescript": "7.1.0-dev.20261128.1",
     "vite": "8.3.5"
   }
 }

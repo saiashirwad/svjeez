@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Group, Shape, circle, font, scene, span } from "svjeez";
-import { SceneError, check, svg, type Child } from "svjeez/tools";
+import type { Child } from "svjeez";
+
+import { SceneError, check, svg } from "svjeez/tools";
 import type { DiagramColors } from "../src/kit.tsx";
 import { radar } from "../src/radar.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
@@ -28,7 +30,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -90,6 +94,7 @@ describe("radar", () => {
       "at least one curve",
     );
     // SAFETY: a value the types forbid, on purpose, to read the runtime error
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
     expect(thrown(() => radar({ axes, curves }, options).part("x" as never)).problem).toBe(
       'radar() has no part "x".',
     );

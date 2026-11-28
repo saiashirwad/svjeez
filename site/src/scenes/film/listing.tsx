@@ -1,16 +1,7 @@
+import { required } from "../../required.ts";
 import { Code, codeLayout, tsx } from "@svjeez/code";
-import {
-  Shape,
-  Text,
-  ease,
-  morph,
-  rect,
-  span,
-  track,
-  type SceneElement,
-  type Span,
-  type Vec,
-} from "svjeez";
+import { Shape, Text, ease, morph, rect, span, track } from "svjeez";
+import type { SceneElement, Span, Vec } from "svjeez";
 import { Pivot } from "../blip";
 import { geistCode } from "./palette";
 import { STAGE, mono, spring, theme } from "./kit";
@@ -21,10 +12,10 @@ const BLEED = 10;
 const LEADING = 1.5;
 
 /** The room every state of a listing takes at a font size, from the code's own layout: its widest line, and the lowest cell's bottom below the label's top. */
-const panelOf = (states: readonly string[], size: number): Vec => {
+const panelOf = (states: ReadonlyArray<string>, size: number): Vec => {
   const boxes = states.map(
     (source) =>
-      codeLayout({ font: mono, size, lineHeight: LEADING, at: [0, LABEL] }, source).bounds,
+      codeLayout(source, { font: mono, size, lineHeight: LEADING, at: [0, LABEL] }).bounds,
   );
 
   return [
@@ -35,13 +26,13 @@ const panelOf = (states: readonly string[], size: number): Vec => {
 
 /** A short name for a line's text: keys only take letters, digits, - and _. */
 const hash = (text: string): string =>
-  [...text]
+  Array.from(text)
     .reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)
     .toString(36)
     .replace("-", "n");
 
 /** One key per line: its text, and how many times that text came before, so repeated lines stay apart. */
-const keysOf = (source: string): string[] => {
+const keysOf = (source: string): Array<string> => {
   const seen = new Map<string, number>();
 
   return source.split("\n").map((text) => {
@@ -63,9 +54,9 @@ const changed = (before: string, after: string): number => {
 export interface ListingProps {
   readonly name: string;
   /** The file at each step: the first is shown from the start. */
-  readonly states: readonly string[];
+  readonly states: ReadonlyArray<string>;
   /** When each later state comes in. */
-  readonly steps: readonly Span[];
+  readonly steps: ReadonlyArray<Span>;
   /** How many of the steps are edits, made after the listing has stepped aside. */
   readonly edits: number;
   /** The panel while the code is written, then where it steps aside to, and when. */
@@ -80,7 +71,7 @@ export interface ListingProps {
   /** The box the listing steps aside into once written, if it does: it scales to fit it, against its left edge. */
   readonly aside?: { readonly box: readonly [number, number, number, number]; readonly when: Span };
   /** A highlight that steps from line to line, a line (counting from 0) at each time: what is running now. */
-  readonly trace?: readonly { readonly line: number; readonly at: number }[];
+  readonly trace?: ReadonlyArray<{ readonly line: number; readonly at: number }>;
 }
 
 export const Listing = ({
@@ -110,13 +101,15 @@ export const Listing = ({
       ? [aside.box[0], aside.box[1] + (aside.box[3] - h * fit) / 2]
       : undefined;
 
-  const moved = aside && tucked ? track<Vec>(at).to(tucked, aside.when, spring) : at;
-  const scaled = aside && fit !== undefined ? track(scale).to(fit, aside.when, ease.inOut) : scale;
+  const moved = aside && tucked ? track<Vec>(at).to(tucked, aside.when, { curve: spring }) : at;
+
+  const scaled =
+    aside && fit !== undefined ? track(scale).to(fit, aside.when, { curve: ease.inOut }) : scale;
 
   const flashes = steps.slice(-edits || steps.length).map((when, i) => {
     const index = steps.length - edits + i;
 
-    return { when, line: changed(states[index]!, states[index + 1]!) };
+    return { when, line: changed(required(states[index]), required(states[index + 1])) };
   });
 
   /** Where a highlight sits behind a line. */
@@ -168,17 +161,18 @@ export const Listing = ({
           at={trace
             .slice(1)
             .reduce(
-              (t, { line: index, at: when }) => t.to(behind(index), span(when, 0.25), ease.inOut),
-              track<Vec>(behind(trace[0]!.line)),
+              (t, { line: index, at: when }) =>
+                t.to(behind(index), span(when, 0.25), { curve: ease.inOut }),
+              track<Vec>(behind(required(trace[0]).line)),
             )}
           fill={theme.blue}
-          opacity={track(0).to(0.14, span(trace[0]!.at, 0.2))}
+          opacity={track(0).to(0.14, span(required(trace[0]).at, 0.2))}
         />
       )}
       {states.length === 1
-        ? code(states[0]!)
+        ? code(required(states[0]))
         : morph.between(states.map(code), steps, {
-            curve: steps.every(({ over }) => over >= spring.settle) ? spring : ease.out,
+            curve: steps.every(({ duration }) => duration >= spring.settle) ? spring : ease.out,
           })}
     </Pivot>
   );

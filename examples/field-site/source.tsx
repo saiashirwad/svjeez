@@ -1,4 +1,6 @@
-import { useMemo, type ReactNode } from "react";
+import { required } from "../required.ts";
+import { useMemo } from "react";
+import type { ReactNode } from "react";
 
 /** The scene's own file, cut to what sits between its `// source: begin` and `// source: end` lines. */
 export const trimmed = (file: string): string => {
@@ -18,15 +20,17 @@ const TOKENS =
 const KINDS = ["comment", "gpu", "string", "tag", "keyword", "number"] as const;
 
 /** One line's text as spans, each token wrapped in a class that names its kind. */
-const painted = (text: string): ReactNode[] => {
-  const out: ReactNode[] = [];
+const painted = (text: string): Array<ReactNode> => {
+  const out: Array<ReactNode> = [];
   let last = 0;
 
   for (const match of text.matchAll(TOKENS)) {
     const index = match.index;
     const kind = KINDS[match.slice(1).findIndex((group) => group !== undefined)];
 
-    if (index > last) out.push(text.slice(last, index));
+    if (index > last) {
+      out.push(text.slice(last, index));
+    }
     out.push(
       <span key={index} className={`t-${kind}`}>
         {match[0]}
@@ -35,7 +39,9 @@ const painted = (text: string): ReactNode[] => {
     last = index + match[0].length;
   }
 
-  if (last < text.length) out.push(text.slice(last));
+  if (last < text.length) {
+    out.push(text.slice(last));
+  }
 
   return out;
 };
@@ -44,21 +50,29 @@ const painted = (text: string): ReactNode[] => {
  * Which lines run on the GPU: each function whose body starts with "use gpu", from the line that opens it to the
  * line where its braces close.
  */
-const gpuLines = (lines: readonly string[]): Set<number> => {
+const gpuLines = (lines: ReadonlyArray<string>): Set<number> => {
   const gpu = new Set<number>();
 
   lines.forEach((line, index) => {
-    if (!line.includes('"use gpu"')) return;
+    if (!line.includes('"use gpu"')) {
+      return;
+    }
     let depth = 0;
     let start = index - 1;
 
-    while (start > 0 && !/=>\s*\{$|\{$/.test(lines[start]!.trimEnd())) start -= 1;
+    while (start > 0 && !/=>\s*\{$|\{$/.test(required(lines[start]).trimEnd())) {
+      start -= 1;
+    }
 
     for (let at = start; at < lines.length; at++) {
       gpu.add(at);
-      depth += (lines[at]!.match(/\{/g) ?? []).length - (lines[at]!.match(/\}/g) ?? []).length;
+      depth +=
+        (required(lines[at]).match(/\{/g) ?? []).length -
+        (required(lines[at]).match(/\}/g) ?? []).length;
 
-      if (depth <= 0 && at > start) break;
+      if (depth <= 0 && at > start) {
+        break;
+      }
     }
   });
 

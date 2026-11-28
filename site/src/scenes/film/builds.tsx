@@ -1,4 +1,5 @@
-import { Group, span, type SceneElement, type Span } from "svjeez";
+import { Group, span } from "svjeez";
+import type { SceneElement, Span } from "svjeez";
 import { Listing } from "./listing";
 import { CODE_COLUMN, shown, spring } from "./kit";
 
@@ -7,21 +8,21 @@ export interface BuildsProps {
   /** The file with its first n pieces in place. */
   readonly file: (n: number) => string;
   /** When each piece lands in the file, in the slide's seconds. */
-  readonly lands: readonly number[];
+  readonly lands: ReadonlyArray<number>;
   /** How long the slide lasts. */
-  readonly over: number;
+  readonly duration: number;
   /** What the pieces draw, given when each one starts playing. */
-  readonly result: (plays: readonly number[]) => SceneElement;
+  readonly result: (plays: ReadonlyArray<number>) => SceneElement;
 }
 
 /** A beat after a piece lands, it plays. */
-export const playsOf = (lands: readonly number[]): number[] => lands.map((t) => t + 0.6);
+export const playsOf = (lands: ReadonlyArray<number>): Array<number> => lands.map((t) => t + 0.6);
 
-export const Builds = ({ name, file, lands, over, result }: BuildsProps): SceneElement => {
-  const steps: Span[] = lands.map((t) => span(t, spring.settle));
+export const Builds = ({ name, file, lands, duration, result }: BuildsProps): SceneElement => {
+  const steps: Array<Span> = lands.map((t) => span(t, spring.settle));
 
   return (
-    <Group motion={shown(over, 0.1)}>
+    <Group motion={shown(duration, 0.1)}>
       <Listing
         name={name}
         size={20}

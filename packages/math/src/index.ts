@@ -14,6 +14,7 @@ export {
   type PlaneOptions,
   type PlotOptions,
   type Range,
+  type SampleOptions,
   type Riemann,
   type RiemannOptions,
   type VectorOptions,

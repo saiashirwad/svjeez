@@ -1,24 +1,88 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { union, type Box, type Point } from "../src/layout/box.ts";
+import { union } from "../src/layout/box.ts";
+import type { Box, Point } from "../src/layout/box.ts";
 import { lanes } from "../src/layout/lanes.ts";
-import { layered, type LayeredInput } from "../src/layout/layered.ts";
+import { layered } from "../src/layout/layered.ts";
+import type { LayeredInput } from "../src/layout/layered.ts";
 import { curve } from "../src/curve.ts";
 import { sequence } from "../src/layout/sequence.ts";
 import { tree } from "../src/layout/tree.ts";
+
+const labelHelper = (text: string) => ({ w: text.length * 7.2, h: 17 });
+
+const segmentsHelper = (points: ReadonlyArray<Point>) =>
+  points.slice(1).map((q, k) => [points[k]!, q] as const);
+
+const collinearHelper = ([a, b]: readonly [Point, Point], [c, d]: readonly [Point, Point]) => {
+  if (a.x === b.x && c.x === d.x && Math.abs(a.x - c.x) < 0.5) {
+    return (
+      Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) -
+        Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) >
+      0.5
+    );
+  }
+
+  if (a.y === b.y && c.y === d.y && Math.abs(a.y - c.y) < 0.5) {
+    return (
+      Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) -
+        Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) >
+      0.5
+    );
+  }
+
+  return false;
+};
+
+const throughHelper = ([p, q]: readonly [Point, Point], b: Box) =>
+  Math.max(p.x, q.x) > b.x + 0.5 &&
+  Math.min(p.x, q.x) < b.x + b.w - 0.5 &&
+  Math.max(p.y, q.y) > b.y + 0.5 &&
+  Math.min(p.y, q.y) < b.y + b.h - 0.5;
+
+const wiresHelper = (out: ReturnType<typeof layered>) =>
+  out.edges.flatMap((e, i) => e.points.slice(1).map((q, k) => [e.points[k]!, q, i] as const));
+
+const centerHelper = (b: Box) => b.x + b.w / 2;
+
+const kinksHelper = (e: { readonly points: ReadonlyArray<Point> }) =>
+  Math.max(0, e.points.slice(1).filter((q, k) => Math.abs(q.x - e.points[k]!.x) > 0.5).length - 2);
+
+const nearHelper = (u: number, v: number) => Math.abs(u - v) < 1e-6;
+
+const crossingsHelper = (out: ReturnType<typeof layered>) => {
+  const all = wiresHelper(out);
+  let n = 0;
+
+  for (const [i, [a, b, e]] of all.entries()) {
+    for (const [c, d, f] of all.slice(i + 1)) {
+      if (
+        e !== f &&
+        ccwHelper(a, b, c) * ccwHelper(a, b, d) < 0 &&
+        ccwHelper(c, d, a) * ccwHelper(c, d, b) < 0
+      ) {
+        n++;
+      }
+    }
+  }
+
+  return n;
+};
+
+const ccwHelper = (a: Point, b: Point, c: Point) =>
+  (c.y - a.y) * (b.x - a.x) - (b.y - a.y) * (c.x - a.x);
 
 const overlap = (a: Box, b: Box) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 const onBorder = (p: Point, b: Box) => {
-  const near = (u: number, v: number) => Math.abs(u - v) < 1e-6;
   const inX = p.x >= b.x - 1e-6 && p.x <= b.x + b.w + 1e-6;
   const inY = p.y >= b.y - 1e-6 && p.y <= b.y + b.h + 1e-6;
 
   return (
-    ((near(p.x, b.x) || near(p.x, b.x + b.w)) && inY) ||
-    ((near(p.y, b.y) || near(p.y, b.y + b.h)) && inX)
+    ((nearHelper(p.x, b.x) || nearHelper(p.x, b.x + b.w)) && inY) ||
+    ((nearHelper(p.y, b.y) || nearHelper(p.y, b.y + b.h)) && inX)
   );
 };
 
@@ -59,19 +123,25 @@ describe("layered", () => {
       const boxes = [...out.nodes.entries()];
 
       test(`${name} ${direction}: no two nodes overlap`, () => {
-        for (const [i, [a, ba]] of boxes.entries())
-          for (const [b, bb] of boxes.slice(i + 1))
+        for (const [i, [a, ba]] of boxes.entries()) {
+          for (const [b, bb] of boxes.slice(i + 1)) {
             expect(`${a}/${b} ${overlap(ba, bb)}`).toBe(`${a}/${b} false`);
+          }
+        }
       });
 
       test(`${name} ${direction}: no node sits inside a group it is not in`, () => {
         for (const g of graph.groups ?? []) {
-          const box = out.groups.get(g.id)!;
+          const box = out.groups.get(g.id);
+          if (box === undefined || box === null) {
+            throw new Error("Expected box to be present.");
+          }
 
-          for (const [id, b] of boxes)
+          for (const [id, b] of boxes) {
             expect(`${id} in ${g.id}: ${overlap(b, box)}`).toBe(
               `${id} in ${g.id}: ${g.members.includes(id)}`,
             );
+          }
         }
       });
 
@@ -80,14 +150,15 @@ describe("layered", () => {
           expect(onBorder(e.points[0]!, out.nodes.get(e.from)!)).toBe(true);
           expect(onBorder(e.points.at(-1)!, out.nodes.get(e.to)!)).toBe(true);
 
-          for (const [k, p] of e.points.slice(1).entries())
+          for (const [k, p] of e.points.slice(1).entries()) {
             expect(p.x === e.points[k]!.x || p.y === e.points[k]!.y).toBe(true);
+          }
         }
       });
 
-      test(`${name} ${direction}: ranks advance along the direction`, () => {
-        const along = (b: Box) => (direction === "TB" ? [b.y, b.y + b.h] : [b.x, b.x + b.w]);
+      const along = (b: Box) => (direction === "TB" ? [b.y, b.y + b.h] : [b.x, b.x + b.w]);
 
+      test(`${name} ${direction}: ranks advance along the direction`, () => {
         for (const e of graph.edges) {
           const [from, to] = [out.nodes.get(e.from)!, out.nodes.get(e.to)!];
           const [ra, rb] = [out.rank.get(e.from)!, out.rank.get(e.to)!];
@@ -100,7 +171,7 @@ describe("layered", () => {
   }
 
   test("BT and RL mirror TB and LR, and every edge ends on its nodes", () => {
-    const g = graphs.diamond!;
+    const g = graphs.diamond;
 
     const [tb, bt, lr, rl] = (["TB", "BT", "LR", "RL"] as const).map((direction) =>
       layered({ ...g, direction }),
@@ -116,16 +187,20 @@ describe("layered", () => {
     expect(bt!.bounds.h).toBeCloseTo(tb!.bounds.h, 3);
     expect(rl!.bounds.w).toBeCloseTo(lr!.bounds.w, 3);
 
-    for (const out of [bt!, rl!])
+    for (const out of [bt!, rl!]) {
       for (const e of out.edges) {
         expect(onBorder(e.points[0]!, out.nodes.get(e.from)!)).toBe(true);
         expect(onBorder(e.points.at(-1)!, out.nodes.get(e.to)!)).toBe(true);
       }
+    }
   });
 
   test("a cycle reverses one edge for ranking but still points the right way", () => {
-    const out = layered(graphs.cycle!);
-    const back = out.edges.find((e) => e.from === "wait" && e.to === "run")!;
+    const out = layered(graphs.cycle);
+    const back = out.edges.find((e) => e.from === "wait" && e.to === "run");
+    if (back === undefined || back === null) {
+      throw new Error("Expected back to be present.");
+    }
     expect(onBorder(back.points.at(-1)!, out.nodes.get("run")!)).toBe(true);
     expect(out.rank.get("wait")).toBeGreaterThan(out.rank.get("run")!);
   });
@@ -140,9 +215,13 @@ describe("layered", () => {
       (id) => out.nodes.get(id)!.x + out.nodes.get(id)!.w / 2,
     );
 
-    for (const x of centers) expect(x).toBeCloseTo(centers[0]!, 3);
+    for (const x of centers) {
+      expect(x).toBeCloseTo(centers[0]!, 3);
+    }
 
-    for (const e of out.edges.slice(0, 3)) expect(e.points).toHaveLength(2);
+    for (const e of out.edges.slice(0, 3)) {
+      expect(e.points).toHaveLength(2);
+    }
   });
 
   test("a wide node sends each of its edges out from above its target", () => {
@@ -151,13 +230,21 @@ describe("layered", () => {
       edges: edges("hub>a hub>b hub>c"),
     });
 
-    for (const e of out.edges) expect(e.points.length).toBeLessThanOrEqual(2);
+    for (const e of out.edges) {
+      expect(e.points.length).toBeLessThanOrEqual(2);
+    }
   });
 
   test("a self loop leaves and returns to the node's far side", () => {
     const out = layered({ nodes: nodes("a b"), edges: edges("a>b b>b") });
-    const loop = out.edges[1]!;
-    const b = out.nodes.get("b")!;
+    const loop = out.edges[1];
+    if (loop === undefined || loop === null) {
+      throw new Error("Expected loop to be present.");
+    }
+    const b = out.nodes.get("b");
+    if (b === undefined || b === null) {
+      throw new Error("Expected b to be present.");
+    }
     expect(loop.points.every((p) => p.x >= b.x + b.w - 1e-6)).toBe(true);
     expect([onBorder(loop.points[0]!, b), onBorder(loop.points.at(-1)!, b)]).toEqual([true, true]);
   });
@@ -171,8 +258,11 @@ describe("layered", () => {
       ],
     });
 
-    for (const e of out.edges)
-      for (const b of out.nodes.values()) expect(overlap(e.label!, b)).toBe(false);
+    for (const e of out.edges) {
+      for (const b of out.nodes.values()) {
+        expect(overlap(e.label!, b)).toBe(false);
+      }
+    }
   });
 
   test("edges both ways between two nodes take separate lines and labels", () => {
@@ -198,8 +288,6 @@ describe("layered", () => {
   });
 
   describe("edges keep clear of each other", () => {
-    const label = (text: string) => ({ w: text.length * 7.2, h: 17 });
-
     const routed = {
       "state example": {
         nodes: [
@@ -221,7 +309,7 @@ describe("layered", () => {
             ["waiting", "planning", "reply"],
             ["acting", "done", "finish"],
             ["acting", "failed", "error"],
-          ].map(([from, to, text]) => ({ from: from!, to: to!, label: label(text!) })),
+          ].map(([from, to, text]) => ({ from: from!, to: to!, label: labelHelper(text!) })),
         ],
       },
       "decision fanning out": {
@@ -236,91 +324,83 @@ describe("layered", () => {
         ],
         edges: [
           { from: "in", to: "check" },
-          ...["a", "b", "c", "d"].map((to) => ({ from: "check", to, label: label(`go ${to}`) })),
+          ...["a", "b", "c", "d"].map((to) => ({
+            from: "check",
+            to,
+            label: labelHelper(`go ${to}`),
+          })),
           ...["a", "b", "c", "d"].map((from) => ({ from, to: "out" })),
-          { from: "d", to: "check", label: label("again") },
+          { from: "d", to: "check", label: labelHelper("again") },
         ],
       },
       "two-cycle": {
         nodes: nodes("a b"),
         edges: [
-          { from: "a", to: "b", label: label("go") },
-          { from: "b", to: "a", label: label("back") },
+          { from: "a", to: "b", label: labelHelper("go") },
+          { from: "b", to: "a", label: labelHelper("back") },
         ],
       },
       ...graphs,
     } satisfies Record<string, LayeredInput>;
 
-    const segments = (points: readonly Point[]) =>
-      points.slice(1).map((q, k) => [points[k]!, q] as const);
-
-    const collinear = ([a, b]: readonly [Point, Point], [c, d]: readonly [Point, Point]) => {
-      if (a.x === b.x && c.x === d.x && Math.abs(a.x - c.x) < 0.5)
-        return (
-          Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) -
-            Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) >
-          0.5
-        );
-
-      if (a.y === b.y && c.y === d.y && Math.abs(a.y - c.y) < 0.5)
-        return (
-          Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) -
-            Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) >
-          0.5
-        );
-
-      return false;
-    };
-
-    const through = ([p, q]: readonly [Point, Point], b: Box) =>
-      Math.max(p.x, q.x) > b.x + 0.5 &&
-      Math.min(p.x, q.x) < b.x + b.w - 0.5 &&
-      Math.max(p.y, q.y) > b.y + 0.5 &&
-      Math.min(p.y, q.y) < b.y + b.h - 0.5;
-
     for (const [name, graph] of Object.entries<LayeredInput>(routed)) {
       for (const direction of ["TB", "LR"] as const) {
         const out = layered({ ...graph, direction });
-        const lines = out.edges.map((e) => ({ ...e, segments: segments(e.points) }));
+        const lines = out.edges.map((e) => ({ ...e, segments: segmentsHelper(e.points) }));
 
         test(`${name} ${direction}: no two edges share a stretch of line`, () => {
-          for (const [i, e] of lines.entries())
-            for (const f of lines.slice(i + 1))
-              for (const s of e.segments)
-                for (const t of f.segments)
-                  expect(`${e.from}>${e.to} / ${f.from}>${f.to}: ${collinear(s, t)}`).toEndWith(
-                    "false",
-                  );
+          for (const [i, e] of lines.entries()) {
+            for (const f of lines.slice(i + 1)) {
+              for (const s of e.segments) {
+                for (const t of f.segments) {
+                  expect(
+                    `${e.from}>${e.to} / ${f.from}>${f.to}: ${collinearHelper(s, t)}`,
+                  ).toEndWith("false");
+                }
+              }
+            }
+          }
         });
 
         test(`${name} ${direction}: no edge runs through a node`, () => {
-          for (const e of lines)
-            for (const [id, b] of out.nodes)
-              for (const s of e.segments)
-                expect(`${e.from}>${e.to} through ${id}: ${through(s, b)}`).toEndWith("false");
+          for (const e of lines) {
+            for (const [id, b] of out.nodes) {
+              for (const s of e.segments) {
+                expect(`${e.from}>${e.to} through ${id}: ${throughHelper(s, b)}`).toEndWith(
+                  "false",
+                );
+              }
+            }
+          }
         });
 
         test(`${name} ${direction}: labels clear nodes, other labels and other edges`, () => {
           const labelled = lines.filter((e) => e.label);
 
           for (const e of labelled) {
-            for (const [id, b] of out.nodes)
+            for (const [id, b] of out.nodes) {
               expect(`${e.from}>${e.to} label on ${id}: ${overlap(e.label!, b)}`).toEndWith(
                 "false",
               );
+            }
 
-            for (const f of labelled)
-              if (f !== e)
+            for (const f of labelled) {
+              if (f !== e) {
                 expect(
                   `${e.from}>${e.to} label on ${f.from}>${f.to} label: ${overlap(e.label!, f.label!)}`,
                 ).toEndWith("false");
+              }
+            }
 
-            for (const f of lines)
-              if (f !== e)
-                for (const s of f.segments)
+            for (const f of lines) {
+              if (f !== e) {
+                for (const s of f.segments) {
                   expect(
-                    `${e.from}>${e.to} label on ${f.from}>${f.to}: ${through(s, e.label!)}`,
+                    `${e.from}>${e.to} label on ${f.from}>${f.to}: ${throughHelper(s, e.label!)}`,
                   ).toEndWith("false");
+                }
+              }
+            }
           }
         });
       }
@@ -328,30 +408,13 @@ describe("layered", () => {
   });
 
   describe("crossings and ports", () => {
-    const wires = (out: ReturnType<typeof layered>) =>
-      out.edges.flatMap((e, i) => e.points.slice(1).map((q, k) => [e.points[k]!, q, i] as const));
-
-    const crossings = (out: ReturnType<typeof layered>) => {
-      const ccw = (a: Point, b: Point, c: Point) =>
-        (c.y - a.y) * (b.x - a.x) - (b.y - a.y) * (c.x - a.x);
-
-      const all = wires(out);
-      let n = 0;
-
-      for (const [i, [a, b, e]] of all.entries())
-        for (const [c, d, f] of all.slice(i + 1))
-          if (e !== f && ccw(a, b, c) * ccw(a, b, d) < 0 && ccw(c, d, a) * ccw(c, d, b) < 0) n++;
-
-      return n;
-    };
-
     test("a shuffled matching comes out with no crossings", () => {
       const out = layered({
         nodes: nodes("a1 a2 a3 a4 a5 b1 b2 b3 b4 b5"),
         edges: edges("a1>b3 a2>b5 a3>b1 a4>b4 a5>b2"),
       });
 
-      expect(crossings(out)).toBe(0);
+      expect(crossingsHelper(out)).toBe(0);
     });
 
     test("a tree declared in a scrambled order comes out with no crossings", () => {
@@ -360,7 +423,7 @@ describe("layered", () => {
         edges: edges("r>c r>a r>b c>c2 a>a2 b>b1 c>c1 a>a1 b>b2 c>c3"),
       });
 
-      expect(crossings(out)).toBe(0);
+      expect(crossingsHelper(out)).toBe(0);
     });
 
     test("a three-layer lattice is drawn with the fewest crossings it allows", () => {
@@ -369,7 +432,7 @@ describe("layered", () => {
         edges: edges("a>d a>e b>d b>f c>e c>f d>g d>h e>h e>i f>g f>i"),
       });
 
-      expect(crossings(out)).toBeLessThanOrEqual(4);
+      expect(crossingsHelper(out)).toBeLessThanOrEqual(4);
     });
 
     test("edges leaving one node start at separate points along its side", () => {
@@ -381,7 +444,9 @@ describe("layered", () => {
       const xs = out.edges.map((e) => e.points[0]!.x).sort((p, q) => p - q);
       expect(new Set(xs).size).toBe(3);
 
-      for (let k = 1; k < xs.length; k++) expect(xs[k]! - xs[k - 1]!).toBeGreaterThanOrEqual(8);
+      for (let k = 1; k < xs.length; k++) {
+        expect(xs[k]! - xs[k - 1]!).toBeGreaterThanOrEqual(8);
+      }
     });
 
     test("edges entering one node end at separate points along its side", () => {
@@ -393,7 +458,9 @@ describe("layered", () => {
       const xs = out.edges.map((e) => e.points.at(-1)!.x).sort((p, q) => p - q);
       expect(new Set(xs).size).toBe(3);
 
-      for (let k = 1; k < xs.length; k++) expect(xs[k]! - xs[k - 1]!).toBeGreaterThanOrEqual(8);
+      for (let k = 1; k < xs.length; k++) {
+        expect(xs[k]! - xs[k - 1]!).toBeGreaterThanOrEqual(8);
+      }
     });
 
     test("a lone edge between nodes with overlapping spans runs straight", () => {
@@ -425,24 +492,18 @@ describe("layered", () => {
   });
 
   describe("straightening", () => {
-    const center = (b: Box) => b.x + b.w / 2;
-
-    const kinks = (e: { readonly points: readonly Point[] }) =>
-      Math.max(
-        0,
-        e.points.slice(1).filter((q, k) => Math.abs(q.x - e.points[k]!.x) > 0.5).length - 2,
-      );
-
     test("a long edge runs straight between its bends", () => {
       const out = layered({
         nodes: nodes("a b c d e f g h"),
         edges: edges("a>b b>c c>d d>e a>e a>f f>g g>h b>h c>h"),
       });
 
-      for (const e of out.edges) expect(kinks(e)).toBe(0);
+      for (const e of out.edges) {
+        expect(kinksHelper(e)).toBe(0);
+      }
     });
 
-    for (const [name, graph] of Object.entries<LayeredInput>(graphs))
+    for (const [name, graph] of Object.entries<LayeredInput>(graphs)) {
       test(`${name}: no long edge kinks between its bends`, () => {
         const out = layered(graph);
 
@@ -450,28 +511,33 @@ describe("layered", () => {
           (e) => Math.abs(out.rank.get(e.from)! - out.rank.get(e.to)!) > 1,
         );
 
-        expect(long.reduce((n, e) => n + kinks(e), 0)).toBe(0);
+        expect(long.reduce((n, e) => n + kinksHelper(e), 0)).toBe(0);
       });
+    }
 
     test("a chain of nodes of different widths stays perfectly straight", () => {
       const out = layered({ nodes: nodes("a b c d e"), edges: edges("a>b b>c c>d d>e") });
-      const xs = [...out.nodes.values()].map(center);
+      const xs = [...out.nodes.values()].map(centerHelper);
 
-      for (const x of xs) expect(x).toBeCloseTo(xs[0]!, 6);
+      for (const x of xs) {
+        expect(x).toBeCloseTo(xs[0]!, 6);
+      }
 
-      for (const e of out.edges) expect(e.points).toHaveLength(2);
+      for (const e of out.edges) {
+        expect(e.points).toHaveLength(2);
+      }
     });
 
     test("a parent with two children sits centred over them", () => {
       const out = layered({ nodes: nodes("p a b"), edges: edges("p>a p>b") });
-      const [p, a, b] = ["p", "a", "b"].map((id) => center(out.nodes.get(id)!));
+      const [p, a, b] = ["p", "a", "b"].map((id) => centerHelper(out.nodes.get(id)!));
 
       expect(p!).toBeCloseTo((a! + b!) / 2, 6);
     });
 
     test("a child with two parents sits centred under them", () => {
       const out = layered({ nodes: nodes("a b c"), edges: edges("a>c b>c") });
-      const [a, b, c] = ["a", "b", "c"].map((id) => center(out.nodes.get(id)!));
+      const [a, b, c] = ["a", "b", "c"].map((id) => centerHelper(out.nodes.get(id)!));
 
       expect(c!).toBeCloseTo((a! + b!) / 2, 6);
     });
@@ -498,7 +564,9 @@ describe("layered", () => {
         expect(x).toBeGreaterThanOrEqual(-1e-6);
         expect(x).toBeLessThanOrEqual(100 + 1e-6);
 
-        if (k > 0) expect(y).toBeGreaterThanOrEqual(samples[k - 1]![1] - 1e-6);
+        if (k > 0) {
+          expect(y).toBeGreaterThanOrEqual(samples[k - 1]![1] - 1e-6);
+        }
       }
     });
   });
@@ -551,19 +619,23 @@ describe("tree", () => {
     test(`${direction}: subtrees never overlap and siblings keep their order`, () => {
       const boxes = [...out.nodes.values()];
 
-      for (const [i, a] of boxes.entries())
-        for (const b of boxes.slice(i + 1)) expect(overlap(a, b)).toBe(false);
+      for (const [i, a] of boxes.entries()) {
+        for (const b of boxes.slice(i + 1)) {
+          expect(overlap(a, b)).toBe(false);
+        }
+      }
       expect(["a", "b", "c"].map((id) => cross(out.nodes.get(id)!))).toEqual(
         ["a", "b", "c"].map((id) => cross(out.nodes.get(id)!)).sort((p, q) => p - q),
       );
     });
 
     test(`${direction}: edges run from the parent's border to the child's`, () => {
-      for (const e of out.edges)
+      for (const e of out.edges) {
         expect([
           onBorder(e.points[0]!, out.nodes.get(e.from)!),
           onBorder(e.points.at(-1)!, out.nodes.get(e.to)!),
         ]).toEqual([true, true]);
+      }
     });
   }
 
@@ -645,7 +717,10 @@ describe("sequence", () => {
   });
 
   test("a self message's label clears the next lifeline", () => {
-    const self = out.rows[3]!;
+    const self = out.rows[3];
+    if (self === undefined || self === null) {
+      throw new Error("Expected self to be present.");
+    }
     expect(self.points[1]!.x).toBeGreaterThan(x("api"));
     expect(self.box.x + self.box.w).toBeLessThan(x("db"));
   });
@@ -800,7 +875,8 @@ test("src/layout imports nothing but itself, the types and SceneError", () => {
       (m) => m[1]!,
     );
 
-    for (const path of imports)
+    for (const path of imports) {
       expect(`${file}: ${path}`).toMatch(/: (svjeez\/tools|\.\/[\w-]+\.ts|\.\.\/types\.ts)$/);
+    }
   }
 });

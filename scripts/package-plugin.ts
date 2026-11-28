@@ -3,7 +3,7 @@ import { Effect, FileSystem, Path, Predicate, Record, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Exited } from "./errors.ts";
 import { read, writeManifest } from "./package-manifest.ts";
-import * as Services from "./services.ts";
+import { layer as services } from "./services.ts";
 
 Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -26,7 +26,9 @@ Effect.gen(function* () {
     })`${path.join(dir, "node_modules/.bin/tsc")} -p tsconfig.package.json`,
   );
 
-  if (code !== 0) return yield* new Exited({ code });
+  if (code !== 0) {
+    return yield* new Exited({ code });
+  }
 
   yield* Effect.forEach(
     (yield* fs.glob("**/*.js", { root: out })).map((file) => path.join(out, file)),
@@ -57,8 +59,9 @@ Effect.gen(function* () {
   yield* writeManifest(dir, out, {
     exports: yield* Effect.all(
       Record.map(exports, (target) => {
-        if (!Predicate.isString(target))
+        if (!Predicate.isString(target)) {
           return copy(target.types, target.types).pipe(Effect.as(target));
+        }
 
         const file = target.replace(/^\.\/src\//, "./");
 
@@ -72,4 +75,4 @@ Effect.gen(function* () {
       { concurrency: "unbounded" },
     ),
   });
-}).pipe(Effect.provide(Services.layer), BunRuntime.runMain);
+}).pipe(Effect.provide(services), BunRuntime.runMain);

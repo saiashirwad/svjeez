@@ -1,16 +1,6 @@
 import { Lettering, handwrite } from "@svjeez/fonts/handwriting";
-import {
-  Group,
-  Shape,
-  ease,
-  path,
-  scene,
-  span,
-  tokens,
-  track,
-  type SceneElement,
-  type Span,
-} from "svjeez";
+import { Group, Shape, ease, path, scene, span, tokens, track } from "svjeez";
+import type { SceneElement, Span } from "svjeez";
 import { hand } from "./cue";
 
 const W = 160;
@@ -40,8 +30,8 @@ const arrow = (
 const Stroke = ({ d, when }: { d: string; when: Span }): SceneElement => (
   <Shape
     geometry={path.parse(d)}
-    stroke={{ color: page.ink, width: 3.4, cap: "round", join: "round" }}
-    draw={track(0).to(1, when, ease.linear)}
+    stroke={{ paint: page.ink, width: 3.4, cap: "round", join: "round" }}
+    draw={track(0).to(1, when, { curve: ease.linear })}
   />
 );
 

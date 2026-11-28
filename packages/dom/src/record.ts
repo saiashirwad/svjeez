@@ -2,8 +2,10 @@ import type { Page } from "playwright-core";
 import type { Curve } from "svjeez";
 import { captureScript } from "./capture.ts";
 import { mergeSchemes } from "./scheme.ts";
-import { checkVersion, type Snapshot } from "./schema.ts";
+import { checkVersion } from "./schema.ts";
+import type { Snapshot } from "./schema.ts";
 import type { TextPolicy } from "./compile/typing.ts";
+import { checkTiming } from "./timing.ts";
 
 /**
  * How the scene gets from the previous state to this one. States play in the order they were snapped, one after another.
@@ -11,14 +13,14 @@ import type { TextPolicy } from "./compile/typing.ts";
  */
 export interface Timing {
   /** How long the move from the previous state into this one takes. Ignored on the first state. */
-  readonly over?: number;
+  readonly duration?: number;
   /** How long this state rests before the move to the next one. */
   readonly hold?: number;
   /**
    * The easing of the move into this state: any `Curve` (`ease.out`, `ease.spring()`, ...). A curve is not JSON (a spring is
-   * a class), so a cached film can't keep one per snap: it throws. Give a cached film's curve to `film`'s `ease` instead.
+   * a class), so a cached film can't keep one per snap: it throws. Give a cached film's curve to `film`'s `curve` instead.
    */
-  readonly ease?: Curve;
+  readonly curve?: Curve;
   /**
    * How each text that changes in the move gets there: a policy that sees the change and returns `typing()` (erase back
    * to what the two texts share, then type the rest), `fade`, or undefined to fade. Default: compile's `text`, which
@@ -37,7 +39,7 @@ export interface Pointer {
   /** Whether a button is held. */
   readonly down: boolean;
   /** Where a button went down since the previous snap, in order. */
-  readonly presses: readonly Point[];
+  readonly presses: ReadonlyArray<Point>;
 }
 
 /** One named moment of the page, as `snap` saw it. */
@@ -88,7 +90,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const watchPointer = async (page: Page): Promise<{ take: () => Pointer | undefined }> => {
   let at: Point | undefined;
   let down = false;
-  let presses: Point[] = [];
+  let presses: Array<Point> = [];
 
   await page.exposeBinding(BINDING, (_, kind: "move" | "down" | "up", x: number, y: number) => {
     at = [round(x), round(y)];
@@ -98,7 +100,9 @@ const watchPointer = async (page: Page): Promise<{ take: () => Pointer | undefin
       presses.push(at);
     }
 
-    if (kind === "up") down = false;
+    if (kind === "up") {
+      down = false;
+    }
   });
   await page.addInitScript(WATCH);
   await page.evaluate(WATCH);
@@ -153,7 +157,7 @@ const emulate = async (page: Page, scheme: "light" | "dark"): Promise<void> => {
  *     const states = await record(page, "#app", async (snap) => {
  *       await snap("empty");
  *       await page.fill("input", "Ada");
- *       await snap("typed", { over: 0.8 });
+ *       await snap("typed", { duration: 0.8 });
  *     });
  *
  * `selector` is the element to capture, and `page` is yours: navigate and interact however you like.
@@ -163,19 +167,29 @@ export const record = async (
   selector: string,
   run: (snap: Snap) => Promise<void>,
   { scheme, identify, cursor }: RecordOptions = {},
-): Promise<State[]> => {
-  const states: State[] = [];
+): Promise<Array<State>> => {
+  const states: Array<State> = [];
   const mouse = cursor ? await watchPointer(page) : undefined;
 
-  if (scheme === "light" || scheme === "dark") await page.emulateMedia({ colorScheme: scheme });
+  if (scheme === "light" || scheme === "dark") {
+    await page.emulateMedia({ colorScheme: scheme });
+  }
 
-  if (scheme === "both") await emulate(page, "light");
+  if (scheme === "both") {
+    await emulate(page, "light");
+  }
 
   await run(async (name, timing = {}) => {
-    if (states.some((state) => state.name === name))
+    checkTiming(
+      { ...timing, duration: states.length ? timing.duration : undefined },
+      `snap("${name}")`,
+    );
+
+    if (states.some((state) => state.name === name)) {
       throw new Error(
         `record: there is already a state named "${name}". Name each snap differently.`,
       );
+    }
 
     let snapshot: Snapshot;
 
@@ -189,7 +203,9 @@ export const record = async (
       await emulate(page, "light");
 
       snapshot = mergeSchemes(light, dark);
-    } else snapshot = await grab(page, selector, identify);
+    } else {
+      snapshot = await grab(page, selector, identify);
+    }
 
     const pointer = mouse?.take();
     const state: State = { name, snapshot, ...timing, ...(pointer && { pointer }) };
@@ -233,11 +249,14 @@ export const openPage = async ({
   try {
     browser = await chromium.launch({ executablePath });
   } catch (error) {
-    if (executablePath) throw error;
+    if (executablePath) {
+      throw error;
+    }
 
     browser = await chromium.launch({ channel: "chrome" }).catch(() => {
       throw new Error(
         `No Chromium to open the page with. Run \`npx playwright-core install chromium-headless-shell\`, or pass executablePath.\n${error instanceof Error ? error.message : error}`,
+        { cause: error },
       );
     });
   }
@@ -247,11 +266,15 @@ export const openPage = async ({
   if (onError) {
     page.on("pageerror", (error) => onError(error.message));
     page.on("console", (message) => {
-      if (message.type() !== "error") return;
+      if (message.type() !== "error") {
+        return;
+      }
 
       const { url: failed } = message.location();
 
-      if (failed && new URL(failed).pathname === "/favicon.ico") return;
+      if (failed && new URL(failed).pathname === "/favicon.ico") {
+        return;
+      }
 
       onError(
         failed && message.text().startsWith("Failed to load resource")
@@ -263,19 +286,21 @@ export const openPage = async ({
       const kind = response.request().resourceType();
       const type = response.headers()["content-type"] ?? "";
 
-      if (ASSETS.has(kind) && type.includes("text/html"))
+      if (ASSETS.has(kind) && type.includes("text/html")) {
         onError(
           `${kind} ${response.url()} came back as ${type.split(";")[0]} instead of a ${kind}: the server has no such file (or does not serve it from there).`,
         );
+      }
     });
   }
 
-  if (css)
+  if (css) {
     await page.addInitScript((text) => {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(text);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     }, css);
+  }
 
   try {
     await page.goto(url);

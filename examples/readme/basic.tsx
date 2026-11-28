@@ -16,7 +16,7 @@ export default scene(
       <Shape geometry={canvas.rect} fill={theme.background} />
       <Shape
         geometry={path().moveTo([20, 100]).curveTo([60, 20], [140, 20], [180, 100])}
-        stroke={{ color: "#FF5FA8", width: 4 }}
+        stroke={{ paint: "#FF5FA8", width: 4 }}
         draw={track(0).to(1, span(0.2, 1.2))}
       />
       <Shape

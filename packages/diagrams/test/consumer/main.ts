@@ -1,4 +1,5 @@
-import { flowchart, stateMachine, type DiagramColors } from "@svjeez/diagrams";
+import { flowchart, stateMachine } from "@svjeez/diagrams";
+import type { DiagramColors } from "@svjeez/diagrams";
 import { Group, font, scene, span } from "svjeez";
 import { jsx } from "svjeez/jsx-runtime";
 

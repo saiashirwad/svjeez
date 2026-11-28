@@ -16,6 +16,10 @@ export interface Hooks<R = never> {
   /** `next` carries `files`, `revision` and `requestIds`: store them together and pass them back as `SessionOptions`. */
   readonly afterEdit?: (
     next: State,
-    change: { readonly diff: string; readonly edits: readonly Edit[]; readonly requestId?: string },
+    change: {
+      readonly diff: string;
+      readonly edits: ReadonlyArray<Edit>;
+      readonly requestId?: string;
+    },
   ) => Effect.Effect<void, Denied | Rejected | StorageError, R>;
 }

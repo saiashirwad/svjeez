@@ -43,7 +43,7 @@ const theme = tokens({
 });
 
 const route = path().moveTo([20, 90]).curveTo([60, 10], [140, 10], [180, 90]);
-const run = track(0).to(1, span(0.3, 1.5), ease.inOut);
+const run = track(0).to(1, span(0.3, 1.5), { curve: ease.inOut });
 const [a, b, c] = span(0.2, 0.4).cascade(3, 0.15);
 const landed = timeAt(run, 1) ?? 1.8;
 
@@ -86,7 +86,7 @@ export default scene(
   (canvas) => (
     <Group>
       <Shape geometry={canvas.rect} fill={theme.background} />
-      <Shape geometry={route} stroke={{ color: theme.border, width: 2 }} draw={run} />
+      <Shape geometry={route} stroke={{ paint: theme.border, width: 2 }} draw={run} />
       <Shape
         geometry={circle(5)}
         fill={theme.blue}
@@ -127,8 +127,8 @@ export default scene(
       <Shape
         key="footer"
         geometry={path().moveTo([20, 114]).lineTo([180, 114])}
-        stroke={{ color: theme.border, width: 2 }}
-        draw={track(0).to(1, span(0, durationOf(steps)), ease.linear)}
+        stroke={{ paint: theme.border, width: 2 }}
+        draw={track(0).to(1, span(0, durationOf(steps)), { curve: ease.linear })}
       />
     </Group>
   ),

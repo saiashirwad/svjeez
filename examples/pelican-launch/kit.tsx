@@ -1,18 +1,6 @@
 import { google } from "@svjeez/fonts";
-import {
-  Group,
-  Sequence,
-  Text,
-  arc,
-  ease,
-  enter,
-  exit,
-  span,
-  type Geometry,
-  type Paint,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { Group, Sequence, Text, arc, ease, enter, exit, span } from "svjeez";
+import type { Geometry, Paint, SceneElement, Vec } from "svjeez";
 
 export const W = 1280;
 export const H = 720;
@@ -48,7 +36,7 @@ export const Shot = ({
   readonly length: number;
   readonly first?: boolean;
   readonly last?: boolean;
-  readonly children: SceneElement | readonly SceneElement[];
+  readonly children: SceneElement | ReadonlyArray<SceneElement>;
 }): SceneElement => (
   <Sequence when={span(0, length)}>
     <Group
@@ -75,7 +63,7 @@ export const Caption = ({
   italic = false,
 }: {
   readonly children: string;
-  readonly when: readonly [start: number, over: number];
+  readonly when: readonly [start: number, duration: number];
   readonly fill: Paint;
   readonly y?: number;
   readonly size?: number;

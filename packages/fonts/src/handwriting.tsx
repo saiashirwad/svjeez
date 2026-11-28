@@ -1,6 +1,8 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, ease, path, span, track, type Paint, type SceneElement } from "svjeez";
-import { strokeFont, type StrokeFont } from "./stroke-font.ts";
+import { Group, Shape, ease, path, span, track } from "svjeez";
+import type { Paint, SceneElement } from "svjeez";
+import { strokeFont } from "./stroke-font.ts";
+import type { StrokeFont } from "./stroke-font.ts";
 
 export { strokeFont, type StrokeFont };
 
@@ -25,7 +27,11 @@ export interface HandwriteOptions {
 
 export interface Pen {
   /** Where each stroke starts, how long it takes, and its path data. */
-  readonly strokes: readonly { readonly d: string; readonly at: number; readonly over: number }[];
+  readonly strokes: ReadonlyArray<{
+    readonly d: string;
+    readonly at: number;
+    readonly duration: number;
+  }>;
   /** When the last stroke is done. */
   readonly end: number;
 }
@@ -35,8 +41,15 @@ const lengthOf = (d: string) => {
   const xy = (d.match(/-?[\d.]+/g) ?? []).map(Number);
   let sum = 0;
 
-  for (let i = 2; i + 1 < xy.length; i += 2)
-    sum += Math.hypot(xy[i]! - xy[i - 2]!, xy[i + 1]! - xy[i - 1]!);
+  for (let i = 2; i + 1 < xy.length; i += 2) {
+    const x = xy[i];
+    const y = xy[i + 1];
+    const previousX = xy[i - 2];
+    const previousY = xy[i - 1];
+    if (x !== undefined && y !== undefined && previousX !== undefined && previousY !== undefined) {
+      sum += Math.hypot(x - previousX, y - previousY);
+    }
+  }
 
   return sum;
 };
@@ -56,9 +69,9 @@ export const handwrite = (
   let at = from;
 
   const strokes = d.split(/(?=M)/).map((piece) => {
-    const over = Math.max(0.06, lengthOf(piece) / speed);
-    const stroke = { d: piece, at, over };
-    at += over + 0.02;
+    const duration = Math.max(0.06, lengthOf(piece) / speed);
+    const stroke = { d: piece, at, duration };
+    at += duration + 0.02;
 
     return stroke;
   });
@@ -76,12 +89,12 @@ export interface LetteringProps extends HandwriteOptions {
 /** `text` handwritten in a marker, stroke by stroke: see `handwrite`. */
 export const Lettering = ({ font, text, ink, ...place }: LetteringProps): SceneElement => (
   <Group>
-    {handwrite(font, text, place).strokes.map(({ d, at, over }, i) => (
+    {handwrite(font, text, place).strokes.map(({ d, at, duration }, i) => (
       <Shape
         key={`stroke${i}`}
         geometry={path.parse(d)}
-        stroke={{ color: ink, width: 3.4, cap: "round", join: "round" }}
-        draw={track(0).to(1, span(at, over), ease.linear)}
+        stroke={{ paint: ink, width: 3.4, cap: "round", join: "round" }}
+        draw={track(0).to(1, span(at, duration), { curve: ease.linear })}
       />
     ))}
   </Group>

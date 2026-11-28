@@ -1,5 +1,6 @@
-import { path, type Vec } from "svjeez";
-import type { PathBuilder } from "svjeez/tools";
+import { path } from "svjeez";
+import type { Vec, PathBuilder } from "svjeez";
+
 import type { Point } from "./layout/box.ts";
 
 const LEAD = 6;
@@ -29,30 +30,35 @@ export const vec = (p: Point): Vec => [round(p.x), round(p.y)];
 
 export interface Curve {
   readonly geometry: PathBuilder;
-  readonly samples: readonly Vec[];
+  readonly samples: ReadonlyArray<Vec>;
 }
 
-export const curve = (points: readonly Point[]): Curve => {
+export const curve = (points: ReadonlyArray<Point>): Curve => {
   const n = points.length;
 
   const length = (i: number) =>
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
     Math.hypot(points[i + 1]!.x - points[i]!.x, points[i + 1]!.y - points[i]!.y);
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
   const dir = (i: number) => unit(points[i]!, points[i + 1]!);
 
   const reach = (i: number, other: number) =>
     other === 0 || other === n - 1 ? Math.max(0, length(i) - LEAD) : length(i) / 2;
 
-  const pieces: Piece[] = [];
+  const pieces: Array<Piece> = [];
 
   for (let i = 1; i < n - 1; i++) {
     const [din, dout] = [dir(i - 1), dir(i)];
     const [before, after] = [reach(i - 1, i - 1), reach(i, i + 1)];
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
     const [a, b] = [along(points[i]!, din, -before), along(points[i]!, dout, after)];
 
     pieces.push({
       from: a,
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
       c1: along(points[i]!, din, -before * (1 - HANDLE)),
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
       c2: along(points[i]!, dout, after * (1 - HANDLE)),
       to: b,
     });
@@ -68,23 +74,34 @@ export const curve = (points: readonly Point[]): Curve => {
     };
   };
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
   let geometry = path().moveTo(vec(points[0]!));
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
   let pen = points[0]!;
 
   for (const p of pieces) {
-    if (!same(p.from, pen)) geometry = geometry.lineTo(vec(p.from));
+    if (!same(p.from, pen)) {
+      geometry = geometry.lineTo(vec(p.from));
+    }
     geometry = geometry.curveTo(vec(p.c1), vec(p.c2), vec(p.to));
     pen = p.to;
   }
 
-  if (!same(points[n - 1]!, pen)) geometry = geometry.lineTo(vec(points[n - 1]!));
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
+  if (!same(points[n - 1]!, pen)) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
+    geometry = geometry.lineTo(vec(points[n - 1]!));
+  }
 
   return {
     geometry,
     samples: [
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
       points[0]!,
       ...pieces.flatMap((p) => Array.from({ length: 9 }, (_, k) => at(p, k / 8))),
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
       points[n - 1]!,
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Segment construction and bounded neighbor scans establish these control-point indices.
     ].flatMap((p, k, all) => (k === 0 || !same(p, all[k - 1]!) ? [vec(p)] : [])),
   };
 };

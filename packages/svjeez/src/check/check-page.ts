@@ -14,8 +14,8 @@ export interface PageElement {
 export interface PageSetup {
   readonly width: number;
   readonly height: number;
-  readonly leaves: readonly PageElement[];
-  readonly animated: readonly PageElement[];
+  readonly leaves: ReadonlyArray<PageElement>;
+  readonly animated: ReadonlyArray<PageElement>;
 }
 
 export type PageBox = readonly [
@@ -33,8 +33,8 @@ export type PageBox = readonly [
 
 export interface PageSeries {
   readonly changes: boolean;
-  readonly opacity: readonly number[];
-  readonly drawn: readonly number[];
+  readonly opacity: ReadonlyArray<number>;
+  readonly drawn: ReadonlyArray<number>;
   readonly shown: number;
   readonly filled: boolean;
   readonly hold?: number;
@@ -45,13 +45,13 @@ export interface PageSeries {
 interface State {
   readonly seek: (time: number) => void;
   readonly svg: SVGSVGElement;
-  readonly leaves: readonly Element[];
-  readonly animated: readonly {
+  readonly leaves: ReadonlyArray<Element>;
+  readonly animated: ReadonlyArray<{
     readonly el: Element;
-    readonly css: readonly string[];
-    readonly smil: readonly string[];
+    readonly css: ReadonlyArray<string>;
+    readonly smil: ReadonlyArray<string>;
     readonly keyed: boolean;
-  }[];
+  }>;
 }
 
 interface Scope {
@@ -62,7 +62,33 @@ interface Scope {
 const setupPage = (seekPage: typeof seek): PageSetup => {
   const svg = document.querySelector("svg");
 
-  if (!svg) throw new Error("checkPixels() found no <svg> in the page.");
+  if (!svg) {
+    throw new Error("checkPixels() found no <svg> in the page.");
+  }
+
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- This function is serialized into the browser, so its guards must travel with it.
+  const isKeyframeEffect = (effect: AnimationEffect | null): effect is KeyframeEffect =>
+    effect !== null && "getKeyframes" in effect && typeof effect.getKeyframes === "function";
+
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- CSSOM's base CSSRule type does not discriminate subclasses, and this guard must be serialized.
+  const isKeyframesRule = (rule: CSSRule): rule is CSSKeyframesRule =>
+    rule.type === CSSRule.KEYFRAMES_RULE;
+
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- CSSOM's base CSSRule type does not discriminate subclasses, and this guard must be serialized.
+  const isKeyframeRule = (rule: CSSRule): rule is CSSKeyframeRule =>
+    rule.type === CSSRule.KEYFRAME_RULE;
+
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Grouping rules expose their child rule list; the guard is part of the serialized callback.
+  const hasRules = (rule: CSSRule): rule is CSSRule & { cssRules: CSSRuleList } =>
+    "cssRules" in rule &&
+    typeof rule.cssRules === "object" &&
+    rule.cssRules !== null &&
+    "item" in rule.cssRules &&
+    typeof rule.cssRules.item === "function";
+
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Animation's base type does not expose CSSAnimation.animationName; this guard must be serialized.
+  const isCSSAnimation = (animation: Animation): animation is CSSAnimation =>
+    "animationName" in animation && typeof animation.animationName === "string";
 
   const UNPAINTED = new Set([
     "defs",
@@ -96,8 +122,11 @@ const setupPage = (seekPage: typeof seek): PageSetup => {
   ]);
 
   const painted = (el: Element): boolean => {
-    for (let at: Element | null = el.parentElement; at && at !== svg; at = at.parentElement)
-      if (UNPAINTED.has(at.localName.toLowerCase()) || at.localName === "text") return false;
+    for (let at: Element | null = el.parentElement; at && at !== svg; at = at.parentElement) {
+      if (UNPAINTED.has(at.localName.toLowerCase()) || at.localName === "text") {
+        return false;
+      }
+    }
 
     return true;
   };
@@ -111,25 +140,26 @@ const setupPage = (seekPage: typeof seek): PageSetup => {
 
     const text =
       el.localName === "text"
-        ? (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40)
+        ? (el.textContent ?? "").replaceAll(/\s+/g, " ").trim().slice(0, 40)
         : undefined;
 
     let masked = false;
 
-    for (let at: Element | null = el; at && at !== svg && !masked; at = at.parentElement)
+    for (let at: Element | null = el; at && at !== svg && !masked; at = at.parentElement) {
       masked = getComputedStyle(at).mask !== "none" && getComputedStyle(at).mask !== "";
+    }
 
     const paint = getComputedStyle(el);
     const soft = paint.fill.startsWith("url(") && paint.stroke === "none";
-    const rate = parseFloat(svg.getAttribute("data-playback-rate") ?? "") || 1;
+    const rate = Number.parseFloat(svg.getAttribute("data-playback-rate") ?? "") || 1;
     let cycle: number | undefined;
 
-    for (let at: Element | null = el; at && at !== svg; at = at.parentElement)
+    for (let at: Element | null = el; at && at !== svg; at = at.parentElement) {
       for (const animation of at.getAnimations()) {
         const effect = animation.effect;
         const timing = effect?.getTiming();
         const length = Number(timing?.duration) || 0;
-        const keys = effect instanceof KeyframeEffect ? effect.getKeyframes() : [];
+        const keys = isKeyframeEffect(effect) ? effect.getKeyframes() : [];
 
         const stepped =
           keys.length > 1 &&
@@ -140,9 +170,11 @@ const setupPage = (seekPage: typeof seek): PageSetup => {
           timing?.iterations === Infinity &&
           length > 0 &&
           Math.abs((((timing.delay ?? 0) / length) % 1) * length) < 1
-        )
+        ) {
           cycle = Math.min(cycle ?? Infinity, (length / 1000) * rate);
+        }
       }
+    }
 
     return {
       tag: el.localName,
@@ -178,55 +210,82 @@ const setupPage = (seekPage: typeof seek): PageSetup => {
 
   const scan = (rules: CSSRuleList) => {
     for (const rule of rules) {
-      if (rule instanceof CSSKeyframesRule) {
+      if (isKeyframesRule(rule)) {
         const names = declared.get(rule.name) ?? new Set<string>();
         declared.set(rule.name, names);
 
         const seen = new Map<string, string>();
 
-        for (const frame of rule.cssRules)
-          if (frame instanceof CSSKeyframeRule)
+        for (const frame of rule.cssRules) {
+          if (isKeyframeRule(frame)) {
             for (let i = 0; i < frame.style.length; i++) {
               const property = frame.style.item(i);
               const value = frame.style.getPropertyValue(property).trim();
               names.add(property);
 
-              if (property === "animation-timing-function") continue;
+              if (property === "animation-timing-function") {
+                continue;
+              }
 
-              if (seen.has(property) && seen.get(property) !== value) varies.add(rule.name);
+              if (seen.has(property) && seen.get(property) !== value) {
+                varies.add(rule.name);
+              }
               seen.set(property, value);
             }
-      } else if ("cssRules" in rule && rule.cssRules instanceof CSSRuleList) scan(rule.cssRules);
+          }
+        }
+      } else if (hasRules(rule)) {
+        scan(rule.cssRules);
+      }
     }
   };
 
-  for (const sheet of document.styleSheets) scan(sheet.cssRules);
+  for (const sheet of document.styleSheets) {
+    scan(sheet.cssRules);
+  }
 
   for (const el of all) {
     for (const animation of el.getAnimations()) {
       const effect = animation.effect;
 
-      if (!(effect instanceof KeyframeEffect) || effect.target !== el) continue;
+      if (!isKeyframeEffect(effect) || effect.target !== el) {
+        continue;
+      }
       const css = entry(el).css;
 
-      for (const frame of effect.getKeyframes())
-        for (const key of Object.keys(frame)) if (!SKIP.has(key)) css.add(key);
+      for (const frame of effect.getKeyframes()) {
+        for (const key of Object.keys(frame)) {
+          if (!SKIP.has(key)) {
+            css.add(key);
+          }
+        }
+      }
 
-      if (animation instanceof CSSAnimation && varies.has(animation.animationName))
+      if (isCSSAnimation(animation) && varies.has(animation.animationName)) {
         entry(el).keyed = true;
+      }
 
-      if (animation instanceof CSSAnimation)
-        for (const key of declared.get(animation.animationName) ?? [])
-          if (key !== "animation-timing-function") css.add(key);
+      if (isCSSAnimation(animation)) {
+        for (const key of declared.get(animation.animationName) ?? []) {
+          if (key !== "animation-timing-function") {
+            css.add(key);
+          }
+        }
+      }
     }
   }
 
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes setupPage without module bindings.
   const moves = (animation: Element, target: Element, name: string): boolean => {
     const values = animation.getAttribute("values");
 
-    if (values !== null) return new Set(values.split(";").map((value) => value.trim())).size > 1;
+    if (values !== null) {
+      return new Set(values.split(";").map((value) => value.trim())).size > 1;
+    }
 
-    if (animation.localName === "animateMotion" || animation.hasAttribute("by")) return true;
+    if (animation.localName === "animateMotion" || animation.hasAttribute("by")) {
+      return true;
+    }
 
     const to = animation.getAttribute("to");
     const from = animation.getAttribute("from") ?? target.getAttribute(name);
@@ -238,7 +297,9 @@ const setupPage = (seekPage: typeof seek): PageSetup => {
     const href = animation.getAttribute("href") ?? animation.getAttribute("xlink:href");
     const target = href ? document.getElementById(href.slice(1)) : animation.parentElement;
 
-    if (!target) continue;
+    if (!target) {
+      continue;
+    }
 
     const name =
       animation.localName === "animateMotion"
@@ -248,7 +309,9 @@ const setupPage = (seekPage: typeof seek): PageSetup => {
     const found = entry(target);
     found.smil.add(name);
 
-    if (moves(animation, target, name)) found.keyed = true;
+    if (moves(animation, target, name)) {
+      found.keyed = true;
+    }
   }
 
   const animated = [...targets].map(([el, { css, smil, keyed }]) => ({
@@ -271,14 +334,21 @@ const setupPage = (seekPage: typeof seek): PageSetup => {
 };
 
 // SAFETY: Playwright serializes this callback, including both function bodies and no imports.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Function's constructor type cannot express the return type of the embedded, typed setupPage callback.
 export const setup = new Function(`return (${setupPage})(${seek});`) as () => PageSetup;
 
-export const measure = ({ time, before }: { time: number; before: number }): PageBox[] => {
+export const measure = ({ time, before }: { time: number; before: number }): Array<PageBox> => {
   const scope: Scope = window;
   const state = scope.__svjeezCheck;
 
-  if (!state) throw new Error("checkPixels() measured a page it had not set up.");
+  if (!state) {
+    throw new Error("checkPixels() measured a page it had not set up.");
+  }
   const { seek, svg, leaves } = state;
+  const isGraphics = (el: Element): el is SVGGraphicsElement =>
+    el.namespaceURI === svg.namespaceURI && "getBBox" in el && "getScreenCTM" in el;
+  const isClip = (el: Element | null): el is SVGClipPathElement =>
+    el !== null && el.namespaceURI === svg.namespaceURI && el.localName === "clipPath";
   const frame = svg.getBoundingClientRect();
   const view = svg.viewBox.baseVal;
   const sx = view && view.width > 0 ? view.width / frame.width : 1;
@@ -304,15 +374,14 @@ export const measure = ({ time, before }: { time: number; before: number }): Pag
       const id = /url\(["']?#([^"')]+)/.exec(style(el).clipPath)?.[1];
       const clip = id ? document.getElementById(id) : null;
 
-      if (
-        !(clip instanceof SVGClipPathElement) ||
-        clip.clipPathUnits.baseVal !== 1 ||
-        !(el instanceof SVGGraphicsElement)
-      )
+      if (!isClip(clip) || clip.clipPathUnits.baseVal !== 1 || !isGraphics(el)) {
         return undefined;
+      }
       const ctm = el.getScreenCTM();
 
-      if (!ctm) return undefined;
+      if (!ctm) {
+        return undefined;
+      }
 
       let x0 = Infinity,
         y0 = Infinity,
@@ -320,7 +389,9 @@ export const measure = ({ time, before }: { time: number; before: number }): Pag
         y1 = -Infinity;
 
       for (const child of clip.children) {
-        if (!(child instanceof SVGGraphicsElement)) continue;
+        if (!isGraphics(child)) {
+          continue;
+        }
         const b = child.getBBox();
         const own = child.transform.baseVal.consolidate()?.matrix;
         const m = own ? ctm.multiply(own) : ctm;
@@ -355,9 +426,11 @@ export const measure = ({ time, before }: { time: number; before: number }): Pag
 
       for (let at: Element | null = el; at && at !== svg; at = at.parentElement) {
         const s = style(at);
-        opacity *= parseFloat(s.opacity) || 0;
+        opacity *= Number.parseFloat(s.opacity) || 0;
 
-        if (s.clipPath === "none") continue;
+        if (s.clipPath === "none") {
+          continue;
+        }
         let clip = clips.get(at);
 
         if (clip === undefined) {
@@ -394,7 +467,7 @@ export const measure = ({ time, before }: { time: number; before: number }): Pag
       );
       let middle = [(r.left + r.right) / 2, (r.top + r.bottom) / 2, Math.sqrt(r.width * r.height)];
 
-      if (el instanceof SVGGraphicsElement) {
+      if (isGraphics(el)) {
         const own = el.getBBox();
         const m = el.getScreenCTM();
 
@@ -449,26 +522,31 @@ export const sweep = ({
   duration: number;
   steps: number;
   within: number;
-}): PageSeries[] => {
+}): Array<PageSeries> => {
   const scope: Scope = window;
   const state = scope.__svjeezCheck;
 
-  if (!state) throw new Error("checkPixels() measured a page it had not set up.");
+  if (!state) {
+    throw new Error("checkPixels() measured a page it had not set up.");
+  }
   const { seek, svg, animated } = state;
+  const isGraphics = (el: Element): el is SVGGraphicsElement =>
+    el.namespaceURI === svg.namespaceURI && "getCTM" in el;
 
   const smilValue = (el: Element, name: string, style: CSSStyleDeclaration): string => {
-    if (name !== "transform" || !(el instanceof SVGGraphicsElement))
+    if (name !== "transform" || !isGraphics(el)) {
       return style.getPropertyValue(name);
+    }
     const m = el.getCTM();
 
     return m ? [m.a, m.b, m.c, m.d, m.e, m.f].map((v) => v.toFixed(3)).join(",") : "";
   };
 
-  const signatures: string[][] = animated.map(() => []);
-  const opacity: number[][] = animated.map(() => []);
-  const drawn: number[][] = animated.map(() => []);
-  const shown: number[] = [];
-  const filled: boolean[] = [];
+  const signatures: Array<Array<string>> = animated.map(() => []);
+  const opacity: Array<Array<number>> = animated.map(() => []);
+  const drawn: Array<Array<number>> = animated.map(() => []);
+  const shown: Array<number> = [];
+  const filled: Array<boolean> = [];
 
   const UNPAINTED = [
     "defs",
@@ -493,27 +571,34 @@ export const sweep = ({
         [
           ...css.map((name) =>
             style.getPropertyValue(
-              name.startsWith("--") ? name : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`),
+              name.startsWith("--")
+                ? name
+                : name.replaceAll(/[A-Z]/g, (c) => `-${c.toLowerCase()}`),
             ),
           ),
           ...smil.map((name) => smilValue(el, name, style)),
         ].join("|"),
       );
-      opacity[index]?.push(parseFloat(style.opacity) || 0);
+      opacity[index]?.push(Number.parseFloat(style.opacity) || 0);
       const rect = el.getBoundingClientRect();
 
-      if (rect.width > 0 || rect.height > 0) boxed[index] = true;
-      const dash = parseFloat(style.strokeDasharray.split(/[\s,]+/)[0] ?? "");
-      const offset = parseFloat(style.strokeDashoffset);
+      if (rect.width > 0 || rect.height > 0) {
+        boxed[index] = true;
+      }
+      const dash = Number.parseFloat(style.strokeDasharray.split(/[\s,]+/)[0] ?? "");
+      const offset = Number.parseFloat(style.strokeDashoffset);
       drawn[index]?.push(
         dash > 0 && Number.isFinite(offset) ? Math.max(0, Math.min(1, 1 - offset / dash)) : 1,
       );
 
-      if (step > 0) return;
+      if (step > 0) {
+        return;
+      }
       let product = style.visibility === "hidden" ? 0 : 1;
 
-      for (let at: Element | null = el; at && at !== svg; at = at.parentElement)
-        product *= parseFloat(getComputedStyle(at).opacity) || 0;
+      for (let at: Element | null = el; at && at !== svg; at = at.parentElement) {
+        product *= Number.parseFloat(getComputedStyle(at).opacity) || 0;
+      }
       const box = el.getBoundingClientRect();
       const frame = svg.getBoundingClientRect();
 
@@ -527,7 +612,7 @@ export const sweep = ({
       shown.push(onCanvas ? product : 0);
       filled.push(
         style.fill !== "none" &&
-          (parseFloat(style.fillOpacity) || 0) > 0 &&
+          (Number.parseFloat(style.fillOpacity) || 0) > 0 &&
           el.localName !== "g" &&
           !css.includes("fill"),
       );
@@ -545,26 +630,31 @@ export const sweep = ({
       (values[0] ?? 0) <= 0.5 ||
       cut <= 0 ||
       values.slice(0, cut).some((value) => Math.abs(value - (values[0] ?? 0)) > 0.01)
-    )
+    ) {
       return undefined;
+    }
 
     const valueAt = (time: number) => {
       seek(time);
 
-      return parseFloat(getComputedStyle(el).opacity) || 0;
+      return Number.parseFloat(getComputedStyle(el).opacity) || 0;
     };
 
     const found = (cut * duration) / steps;
     let hidden = found;
 
-    for (let time = ((cut - 1) * duration) / steps; time < found; time += 0.01)
+    for (let time = ((cut - 1) * duration) / steps; time < found; time += 0.01) {
       if (valueAt(time) <= 0.05) {
         hidden = time;
         break;
       }
+    }
 
-    for (let time = found; time <= found + within; time += 0.01)
-      if (valueAt(time) > 0.05) return time - hidden;
+    for (let time = found; time <= found + within; time += 0.01) {
+      if (valueAt(time) > 0.05) {
+        return time - hidden;
+      }
+    }
 
     return undefined;
   });

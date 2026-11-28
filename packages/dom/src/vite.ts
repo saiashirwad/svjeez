@@ -19,12 +19,13 @@ import {
   pageHtml,
   pickFramework,
   SELECTOR,
-  type ComponentOptions,
-  type Located,
 } from "./component.ts";
-import { serializeProps, type Bag, type Fn, type Prop, type PropsFor } from "./props.ts";
+import type { ComponentOptions, Located } from "./component.ts";
+import { serializeProps } from "./props.ts";
+import type { Fn, Prop, PropsFor } from "./props.ts";
 import type { Scene } from "svjeez/tools";
 import type { Target } from "./target.ts";
+import { required } from "./required.ts";
 
 export type { ComponentOptions } from "./component.ts";
 
@@ -52,17 +53,22 @@ export const outsideRoot = (html: string, entryDir: string, root: string): Map<s
   const found = new Map<string, string>();
 
   for (const [, , reference] of html.matchAll(ATTRIBUTE)) {
-    const file = resolve(entryDir, reference!);
+    if (reference === undefined) {
+      continue;
+    }
+    const file = resolve(entryDir, reference);
     const out = relative(root, file);
 
-    if (out.startsWith("..") || isAbsolute(out)) found.set(reference!, file);
+    if (out.startsWith("..") || isAbsolute(out)) {
+      found.set(reference, file);
+    }
   }
 
   return found;
 };
 
 const inProject = (file: string | null | undefined): file is string =>
-  Boolean(file) && !file!.includes("/node_modules/");
+  typeof file === "string" && file.length > 0 && !file.includes("/node_modules/");
 
 /** Vite's optimized copies of dependencies live in the dependency cache: crawled (so they are settled), but never hashed, as their path and bundle names differ per run. */
 const isCached = (server: ViteDevServer, file: string): boolean =>
@@ -78,20 +84,29 @@ const privateCache = (config: InlineConfig | undefined): Promise<string | undefi
 const closeServer = async (server: ViteDevServer, cacheDir: string | undefined): Promise<void> => {
   await server.close();
 
-  if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
+  if (cacheDir) {
+    await rm(cacheDir, { recursive: true, force: true });
+  }
 };
 
 const listen = async (server: ViteDevServer): Promise<string> => {
-  if (!server.resolvedUrls) await server.listen();
+  if (!server.resolvedUrls) {
+    await server.listen();
+  }
 
   const origin = server.resolvedUrls?.local[0];
 
-  if (!origin) throw new Error("svjeez/dom: Vite did not report a local URL.");
+  if (!origin) {
+    throw new Error("svjeez/dom: Vite did not report a local URL.");
+  }
 
   return origin;
 };
 
-const crawlOnce = async (server: ViteDevServer, urls: readonly string[]): Promise<Set<string>> => {
+const crawlOnce = async (
+  server: ViteDevServer,
+  urls: ReadonlyArray<string>,
+): Promise<Set<string>> => {
   const files = new Set<string>();
   const queue = [...urls];
   const seen = new Set(queue);
@@ -101,13 +116,16 @@ const crawlOnce = async (server: ViteDevServer, urls: readonly string[]): Promis
 
     const module = await server.moduleGraph.getModuleByUrl(url);
 
-    if (inProject(module?.file) && !isCached(server, module.file)) files.add(module.file);
+    if (inProject(module?.file) && !isCached(server, module.file)) {
+      files.add(module.file);
+    }
 
-    for (const next of module?.importedModules ?? [])
+    for (const next of module?.importedModules ?? []) {
       if (inProject(next.file) && !seen.has(next.url)) {
         seen.add(next.url);
         queue.push(next.url);
       }
+    }
   }
 
   return files;
@@ -120,32 +138,44 @@ const crawlOnce = async (server: ViteDevServer, urls: readonly string[]): Promis
  * Vite re-optimizes a dependency it finds late, and the requests caught in the middle fail with `ERR_OUTDATED_OPTIMIZED_DEP`
  * (a page would reload and ask again). So do we: start the crawl over once the optimizer has settled.
  */
-const crawl = async (server: ViteDevServer, urls: readonly string[]): Promise<Set<string>> => {
-  for (let attempt = 1; ; attempt++)
+const crawl = async (server: ViteDevServer, urls: ReadonlyArray<string>): Promise<Set<string>> => {
+  for (let attempt = 1; ; attempt++) {
     try {
       return await crawlOnce(server, urls);
     } catch (error) {
       // SAFETY: only reading `code`, which Vite sets on this error and which is absent otherwise.
-      const outdated = (error as { code?: string } | null)?.code === "ERR_OUTDATED_OPTIMIZED_DEP";
+      const outdated =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "ERR_OUTDATED_OPTIMIZED_DEP";
 
-      if (!outdated || attempt >= 10) throw error;
+      if (!outdated || attempt >= 10) {
+        throw error;
+      }
 
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 200);
+      });
     }
+  }
 };
 
 /** Paths are hashed relative to `base`, so the same project hashes the same in any checkout. */
 const hashFiles = async (
   base: string,
   files: Iterable<string>,
-  ...extra: string[]
+  ...extra: Array<string>
 ): Promise<string> => {
   const hash = createHash("sha256");
 
-  for (const file of [...files].sort())
+  for (const file of [...files].sort()) {
     hash.update(relative(base, file)).update(await readFile(file));
+  }
 
-  for (const text of extra) hash.update(text.replaceAll(base, ""));
+  for (const text of extra) {
+    hash.update(text.replaceAll(base, ""));
+  }
 
   return hash.digest("hex");
 };
@@ -154,6 +184,8 @@ const hashFiles = async (
  * Starts a Vite dev server and makes it a `film` target.
  * `sources()` hashes the entry HTML and every project module it imports (node_modules excluded), wherever they live.
  */
+const fsUrl = (file: string) => `/@fs${file}`;
+
 export const serve = async ({
   selector,
   root: given,
@@ -164,7 +196,9 @@ export const serve = async ({
   const film = host?.film ?? callerFile();
   const root = given ?? (film && dirname(film));
 
-  if (!root) throw new Error("serve: could not tell which file called it, so pass { root }.");
+  if (!root) {
+    throw new Error("serve: could not tell which file called it, so pass { root }.");
+  }
 
   const { createServer, searchForWorkspaceRoot } = await import("vite").catch(() => {
     throw new Error("serve from @svjeez/dom/vite needs vite. Install it with `npm i -D vite`.");
@@ -173,7 +207,6 @@ export const serve = async ({
   const cacheDir = await privateCache(config);
   const html = await readFile(join(root, entry), "utf8");
   const outside = outsideRoot(html, dirname(join(root, entry)), root);
-  const fsUrl = (file: string) => `/@fs${file}`;
 
   const allow = [
     ...(config?.server?.fs?.allow ?? [searchForWorkspaceRoot(root)]),
@@ -185,7 +218,7 @@ export const serve = async ({
     transformIndexHtml: {
       order: "pre",
       handler: (page) =>
-        page.replace(ATTRIBUTE, (all, attribute: string, reference: string) => {
+        page.replaceAll(ATTRIBUTE, (all, attribute: string, reference: string) => {
           const file = outside.get(reference);
 
           return file ? `${attribute}="${fsUrl(file)}"` : all;
@@ -214,16 +247,19 @@ export const serve = async ({
     const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1]?.trim();
 
     const references = [...html.matchAll(REFERENCE)].map(([, reference]) => {
-      const file = outside.get(reference!);
+      const path = required(reference, "HTML asset reference");
+      const file = outside.get(path);
 
-      return file ? fsUrl(file) : reference!;
+      return file ? fsUrl(file) : path;
     });
 
     const files = await crawl(server, references);
 
     files.add(join(root, entry));
 
-    for (const file of files) host?.files.add(file);
+    for (const file of files) {
+      host?.files.add(file);
+    }
 
     return {
       url: new URL(entry === "index.html" ? "/" : entry, origin).href,
@@ -249,6 +285,7 @@ interface Page {
 /** What `serve()` and `component()` need from the `runFilm` that is loading their film file. */
 interface Bridge {
   readonly server: ViteDevServer;
+  readonly environment: RunnableDevEnvironment;
   readonly film: string;
   readonly base: string;
   readonly pages: Map<string, Page>;
@@ -271,18 +308,23 @@ const pages = (pagesById: Map<string, Page>, film: string): Plugin => ({
   resolveId: (id) => (id.startsWith(PREFIX) ? id : undefined),
   transform: (code, id) =>
     id === film
-      ? code.replace(/\bimport\.meta\.dir\b(?!name)/g, JSON.stringify(dirname(id)))
+      ? code.replaceAll(/\bimport\.meta\.dir\b(?!name)/g, JSON.stringify(dirname(id)))
       : undefined,
   load: (id) => (id.startsWith(PREFIX) ? pagesById.get(id.slice(PREFIX.length))?.entry : undefined),
   configureServer: (server) => {
-    server.middlewares.use(async (request, response, next) => {
-      const match = /^\/__svjeez-dom\/([\w-]+)\.html/.exec(request.url ?? "");
-      const page = match && pagesById.get(match[1]!);
+    server.middlewares.use((request, response, next) => {
+      const url = request.url ?? "";
+      const id = /^\/__svjeez-dom\/([\w-]+)\.html/.exec(url)?.[1];
+      const page = id ? pagesById.get(id) : undefined;
 
-      if (!page) return next();
+      if (!page) {
+        return next();
+      }
 
       response.setHeader("content-type", "text/html");
-      response.end(await server.transformIndexHtml(request.url!, page.html));
+      void server.transformIndexHtml(url, page.html).then((html) => {
+        response.end(html);
+      }, next);
     });
   },
 });
@@ -300,7 +342,7 @@ export interface Film {
   /** The scene as SVG, emitted by the `svjeez` that made it (another copy of the package may not read its model). */
   readonly svg: string;
   /** The source files it was made from: the film file, what it imports, and its target's app or component. */
-  readonly files: readonly string[];
+  readonly files: ReadonlyArray<string>;
 }
 
 const CONFIG = /^vite\.config\.[mc]?[jt]s$/;
@@ -308,20 +350,25 @@ const CONFIG = /^vite\.config\.[mc]?[jt]s$/;
 /** The nearest folder from `dir` up with a Vite config, stopping at the first `package.json`. */
 const projectOf = async (dir: string): Promise<string | undefined> => {
   for (let at = dir; ; at = dirname(at)) {
-    const names = await readdir(at).catch((): string[] => []);
+    const names = await readdir(at).catch((): Array<string> => []);
 
-    if (names.some((name) => CONFIG.test(name))) return at;
+    if (names.some((name) => CONFIG.test(name))) {
+      return at;
+    }
 
-    if (names.includes("package.json") || dirname(at) === at) return;
+    if (names.includes("package.json") || dirname(at) === at) {
+      return;
+    }
   }
 };
 
 const project = (node: EnvironmentModuleNode, found: Set<string>): void => {
-  for (const next of node.importedModules)
+  for (const next of node.importedModules) {
     if (inProject(next.file) && !found.has(next.file)) {
       found.add(next.file);
       project(next, found);
     }
+  }
 };
 
 /**
@@ -357,13 +404,15 @@ export const runFilm = async (file: string, options: RunFilmOptions = {}): Promi
   try {
     const environment = server.environments.ssr;
 
-    if (!isRunnableDevEnvironment(environment))
+    if (!isRunnableDevEnvironment(environment)) {
       throw new Error("runFilm: this Vite setup has no runnable SSR environment.");
+    }
 
     await listen(server);
 
     const bridge: Bridge = {
       server,
+      environment,
       film,
       base: searchForWorkspaceRoot(root),
       pages: byId,
@@ -374,8 +423,9 @@ export const runFilm = async (file: string, options: RunFilmOptions = {}): Promi
       environment.runner.import<{ default: Scene }>(film),
     );
 
-    for (const node of environment.moduleGraph.getModulesByFile(film) ?? [])
+    for (const node of environment.moduleGraph.getModulesByFile(film) ?? []) {
       project(node, bridge.files);
+    }
 
     const { svg } = await import("svjeez/tools");
 
@@ -391,16 +441,23 @@ export const runFilm = async (file: string, options: RunFilmOptions = {}): Promi
 
 const locate = (host: Bridge, component: Prop): Located => {
   // SAFETY: `runFilm` checked that the SSR environment is runnable before it made the bridge.
-  const { runner } = host.server.environments.ssr as RunnableDevEnvironment;
-  const found: { file: string; name: string; imports: Set<string> }[] = [];
+  const { runner } = host.environment;
+  const found: Array<{ file: string; name: string; imports: Set<string> }> = [];
 
   for (const node of runner.evaluatedModules.idToModuleMap.values()) {
-    if (!node.exports) continue;
+    if (!node.exports) {
+      continue;
+    }
 
     const name = exportNameOf(node.exports, component);
 
-    if (name)
-      found.push({ file: node.file ?? node.id.split("?")[0]!, name, imports: node.imports });
+    if (name) {
+      found.push({
+        file: node.file ?? node.id.split("?")[0] ?? node.id,
+        name,
+        imports: node.imports,
+      });
+    }
   }
 
   const ids = new Set(found.map((module) => module.file));
@@ -408,20 +465,22 @@ const locate = (host: Bridge, component: Prop): Located => {
   const [defining] = found.filter(
     (module) =>
       ![...module.imports].some(
-        (id) => ids.has(id.split("?")[0]!) && id.split("?")[0] !== module.file,
+        (id) => ids.has(id.split("?")[0] ?? id) && id.split("?")[0] !== module.file,
       ),
   );
 
-  if (!defining)
+  if (!defining) {
     throw notFound(
       component,
       "Is its module loaded? Import the component from its own file, and load this film file through Vite: a ?svjeez import with @svjeez/vite, or runFilm().",
     );
+  }
 
-  if (defining.file === host.film)
+  if (defining.file === host.film) {
     throw new Error(
       `component: ${nameOf(component)} is defined in the film file itself (${defining.file}). Move it to its own module and import it, so the browser can load it.`,
     );
+  }
 
   return { file: defining.file, name: defining.name };
 };
@@ -447,13 +506,14 @@ export const component = async <C extends Fn>(
   options: ComponentOptions = {},
 ): Promise<Target<Partial<PropsFor<C>>>> => {
   // SAFETY: `PropsFor` is a plain object type; the runtime check in `serializeProps` is what holds it to JSON.
-  const wire = serializeProps(props as Bag, "component");
+  const wire = serializeProps(props, "component");
   const host = hosts.getStore();
 
-  if (!host)
+  if (!host) {
     throw new Error(
       "component() from @svjeez/dom/vite needs the film file to be loaded through Vite, which is how it finds the component's module. Import it with ?svjeez through @svjeez/vite, or run it with runFilm(file) from @svjeez/dom/vite.",
     );
+  }
 
   const located = locate(host, Component);
   const framework = pickFramework(located, Component, options.framework);
@@ -469,7 +529,9 @@ export const component = async <C extends Fn>(
   const origin = await listen(host.server);
   const files = await crawl(host.server, [virtual]);
 
-  for (const file of files) host.files.add(file);
+  for (const file of files) {
+    host.files.add(file);
+  }
 
   await host.server.environments.client.depsOptimizer?.scanProcessing;
   await host.server.waitForRequestsIdle();

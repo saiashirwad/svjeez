@@ -13,7 +13,7 @@
     "live": "vite live-editor",
     "test:browsers": "bun test ./scripts/browsers.ts",
     "test:node": "tsx scripts/node-check.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p dom-react && tsc --noEmit -p dom-react-vite && tsc --noEmit -p dom-component && tsc --noEmit -p live-editor && tsc --noEmit -p clocks && tsc --noEmit -p gpu-card && svelte-check --tsconfig dom-svelte/tsconfig.json --fail-on-warnings"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p dom-react && tsc --noEmit -p dom-react-vite && tsc --noEmit -p dom-component && tsc --noEmit -p live-editor && tsc --noEmit -p clocks && tsc --noEmit -p gpu-card && svelte-check --workspace dom-svelte --fail-on-warnings --tsgo"
   },
   "devDependencies": {
     "@effect/atom-react": "4.1.4",
@@ -33,6 +33,7 @@
     "@types/bun": "latest",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@7.1.0-dev.20261128.1",
     "@vitejs/plugin-react": "^6.1.2",
     "@webgpu/types": "^0.1.74",
     "bun-plugin-svelte": "^0.0.6",

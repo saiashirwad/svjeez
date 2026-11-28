@@ -110,7 +110,9 @@ export default scene({ size: [100, 100], duration: 2, title: "Warn" }, () =>
       expect(jsonRun.exitCode).toBe(0);
       const report = JSON.parse(jsonRun.stdout.toString());
       expect(report.ok).toBe(true);
-      expect(report.problems.some((p: { code: string }) => p.code === "static")).toBe(true);
+      expect(report.problems).toEqual(
+        expect.arrayContaining([expect.objectContaining({ code: "static" })]),
+      );
 
       const strictRun = Bun.spawnSync([
         process.execPath,

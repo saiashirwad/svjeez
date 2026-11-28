@@ -1,7 +1,9 @@
+import { required } from "../required.ts";
 import { afterAll, beforeAll, describe, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { chromium, firefox, webkit, type Browser, type Page } from "playwright-core";
+import { chromium, firefox, webkit } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { loopLength, seek } from "svjeez/page";
 
 const DIST = join(import.meta.dir, "..", "dist");
@@ -20,7 +22,7 @@ const CURVES = 0.02;
 const TIMES = 60;
 const PAGES = 4;
 
-const DIFFERS = new Map<string, { props: string[]; why: string }>(
+const DIFFERS = new Map<string, { props: Array<string>; why: string }>(
   Object.entries({
     "firefox escapement.svg": {
       props: ["bcx", "bcy"],
@@ -54,12 +56,12 @@ const files = [...new Bun.Glob("**/*.svg").scanSync(DIST)].sort();
 type Snapshot = Record<string, string>;
 
 type Run = {
-  times: number[];
-  animated: number[];
-  labels: string[];
-  texty: string[];
-  forward: Snapshot[];
-  backward: Snapshot[];
+  times: Array<number>;
+  animated: Array<number>;
+  labels: Array<string>;
+  texty: Array<string>;
+  forward: Array<Snapshot>;
+  backward: Array<Snapshot>;
 };
 
 declare global {
@@ -69,7 +71,14 @@ declare global {
   }
 }
 
-const plan = ({ loop, count }: { loop: number; count: number }): number[] => {
+const plan = ({ loop, count }: { loop: number; count: number }): Array<number> => {
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- This function is serialized by page.evaluate.
+  const required = <T>(value: T | undefined): T => {
+    if (value === undefined) {
+      throw new Error("Expected a sampled time");
+    }
+    return value;
+  };
   const marks = new Set<number>();
 
   const add = (time: number) =>
@@ -80,8 +89,8 @@ const plan = ({ loop, count }: { loop: number; count: number }): number[] => {
   for (const element of document.querySelectorAll(
     "animate, animateTransform, animateMotion, set",
   )) {
-    const begin = parseFloat(element.getAttribute("begin") ?? "0") || 0;
-    const dur = parseFloat(element.getAttribute("dur") ?? "0") || 0;
+    const begin = Number.parseFloat(element.getAttribute("begin") ?? "0") || 0;
+    const dur = Number.parseFloat(element.getAttribute("dur") ?? "0") || 0;
 
     for (const lap of [0, loop]) {
       add(begin + lap - 0.04);
@@ -90,9 +99,13 @@ const plan = ({ loop, count }: { loop: number; count: number }): number[] => {
     }
   }
 
-  for (let k = 0; k < 8; k++) add((loop * k) / 8 + 0.013);
+  for (let k = 0; k < 8; k++) {
+    add((loop * k) / 8 + 0.013);
+  }
 
-  for (let k = 0; k < 4; k++) add(loop + (loop * k) / 4 + 0.007);
+  for (let k = 0; k < 4; k++) {
+    add(loop + (loop * k) / 4 + 0.007);
+  }
   add(0);
   add(loop - 0.04);
   add(loop + 0.002);
@@ -101,22 +114,34 @@ const plan = ({ loop, count }: { loop: number; count: number }): number[] => {
 
   const all = [...marks].sort((a, b) => a - b);
 
-  if (all.length <= count) return all;
+  if (all.length <= count) {
+    return all;
+  }
 
-  const picked = Array.from(
-    { length: count },
-    (_, k) => all[Math.round((k * (all.length - 1)) / (count - 1))]!,
+  const picked = Array.from({ length: count }, (_, k) =>
+    required(all[Math.round((k * (all.length - 1)) / (count - 1))]),
   );
 
   return picked.filter((time, k) => picked.indexOf(time) === k);
 };
 
-const probe = ({ times, indices }: { times: number[]; indices?: number[] }) => {
+const probe = ({ times, indices }: { times: Array<number>; indices?: Array<number> }) => {
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- This function is serialized by page.evaluate.
+  const required = <T>(value: T | undefined): T => {
+    if (value === undefined) {
+      throw new Error("Expected a sampled element");
+    }
+    return value;
+  };
   const targets = new Set<Element>();
 
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Keep browser helpers inside the serialized callback.
   const hidden = (element: Element) => {
-    for (let node: Element | null = element; node; node = node.parentElement)
-      if (getComputedStyle(node).display === "none") return true;
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      if (getComputedStyle(node).display === "none") {
+        return true;
+      }
+    }
 
     return false;
   };
@@ -127,50 +152,64 @@ const probe = ({ times, indices }: { times: number[]; indices?: number[] }) => {
     const href = element.getAttribute("href") ?? element.getAttribute("xlink:href");
     const target = href ? document.getElementById(href.slice(1)) : element.parentElement;
 
-    if (target) targets.add(target);
+    if (target) {
+      targets.add(target);
+    }
   }
 
   for (const animation of document.getAnimations()) {
+    // oxlint-disable-next-line @nkzw/no-instanceof -- Narrow the native animation effect before accessing its target.
     const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
 
-    if (target) targets.add(target);
+    if (target) {
+      targets.add(target);
+    }
   }
 
-  for (const element of targets) if (hidden(element)) targets.delete(element);
+  for (const element of targets) {
+    if (hidden(element)) {
+      targets.delete(element);
+    }
+  }
 
   const all = [...document.querySelectorAll("*")];
 
   const list = indices
-    ? indices.map((index) => all[index]!)
+    ? indices.map((index) => required(all[index]))
     : [...targets].sort((a, b) => all.indexOf(a) - all.indexOf(b));
 
   const labels = list.map(
     (element) => `${element.tagName}${element.id ? "#" + element.id : ""}[${all.indexOf(element)}]`,
   );
 
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Keep browser helpers inside the serialized callback.
   const round = (n: number) => String(Math.round(n * 100) / 100);
 
   const read = () => {
     const snapshot: Snapshot = {};
 
     list.forEach((element, k) => {
-      const key = labels[k]!;
+      const key = required(labels[k]);
       const style = getComputedStyle(element);
 
       const unlaidOut = element.closest("mask, clipPath") !== null;
 
+      // oxlint-disable-next-line @nkzw/no-instanceof -- SVG width and height are animated lengths on these DOM types.
       if (element instanceof SVGRectElement || element instanceof SVGImageElement) {
         const { width, height } = element;
 
-        if (width.animVal.unitType === SVGLength.SVG_LENGTHTYPE_NUMBER)
+        if (width.animVal.unitType === SVGLength.SVG_LENGTHTYPE_NUMBER) {
           snapshot[key + " aw"] = round(width.animVal.value);
+        }
 
-        if (height.animVal.unitType === SVGLength.SVG_LENGTHTYPE_NUMBER)
+        if (height.animVal.unitType === SVGLength.SVG_LENGTHTYPE_NUMBER) {
           snapshot[key + " ah"] = round(height.animVal.value);
+        }
       }
 
       if (
         !unlaidOut &&
+        // oxlint-disable-next-line @nkzw/no-instanceof -- Only graphics elements expose getBBox.
         element instanceof SVGGraphicsElement &&
         !element.matches("g, svg, use, tspan")
       ) {
@@ -182,7 +221,9 @@ const probe = ({ times, indices }: { times: number[]; indices?: number[] }) => {
           snapshot[key + " y"] = empty ? "0" : round(box.y);
           snapshot[key + " width"] = empty ? "0" : round(box.width);
           snapshot[key + " height"] = empty ? "0" : round(box.height);
-        } catch {}
+        } catch {
+          /* Some engines cannot measure hidden SVG geometry. */
+        }
       }
 
       if (!unlaidOut && !element.matches("g, svg, use, line")) {
@@ -195,9 +236,11 @@ const probe = ({ times, indices }: { times: number[]; indices?: number[] }) => {
         snapshot[key + " bh"] = nothing ? "0" : round(bounds.height);
       }
 
-      for (const prop of ["display", "opacity", "visibility", "translate", "rotate", "scale"])
+      for (const prop of ["display", "opacity", "visibility", "translate", "rotate", "scale"]) {
         snapshot[key + " " + prop] = style.getPropertyValue(prop);
+      }
 
+      // oxlint-disable-next-line @nkzw/no-instanceof -- Read the browser's animated blur lengths.
       if (element instanceof SVGFEGaussianBlurElement) {
         snapshot[key + " stdDeviation"] = round(element.stdDeviationX.animVal);
         snapshot[key + " stdDeviationY"] = round(element.stdDeviationY.animVal);
@@ -217,7 +260,7 @@ const probe = ({ times, indices }: { times: number[]; indices?: number[] }) => {
   const backward = [...times].reverse().map(at).reverse();
 
   const texty = labels.filter(
-    (_, k) => list[k]!.matches("text, tspan") || list[k]!.querySelector("text"),
+    (_, k) => required(list[k]).matches("text, tspan") || required(list[k]).querySelector("text"),
   );
 
   const animated = [...targets].map((element) => all.indexOf(element)).sort((a, b) => a - b);
@@ -228,13 +271,19 @@ const probe = ({ times, indices }: { times: number[]; indices?: number[] }) => {
 const numbers = /(-?\d*\.?\d+(?:e[-+]?\d+)?)/;
 
 const close = (prop: string, a: string, b: string | undefined, slack: number): boolean => {
-  if (a === b) return true;
+  if (a === b) {
+    return true;
+  }
 
-  if (b === undefined) return false;
+  if (b === undefined) {
+    return false;
+  }
   const x = a.split(numbers);
   const y = b.split(numbers);
 
-  if (x.length !== y.length) return false;
+  if (x.length !== y.length) {
+    return false;
+  }
 
   const tolerance = prop.startsWith("stdDeviation")
     ? BLUR
@@ -249,25 +298,28 @@ const close = (prop: string, a: string, b: string | undefined, slack: number): b
 
 type Mismatch = { when: string; key: string; expected: string; got: string };
 
-const diff = (reference: Run, run: Run, skip: string[]): Mismatch[] => {
-  const found: Mismatch[] = [];
+const diff = (reference: Run, run: Run, skip: Array<string>): Array<Mismatch> => {
+  const found: Array<Mismatch> = [];
   const lacks = reference.animated.filter((index) => !run.animated.includes(index));
 
-  if (lacks.length || run.animated.length !== reference.animated.length)
+  if (lacks.length || run.animated.length !== reference.animated.length) {
     found.push({
       when: "targets",
       key: "animated elements",
       expected: `${reference.animated.length}, ${lacks.length} of them without an animation here: ${lacks.map((index) => reference.labels[reference.animated.indexOf(index)]).join(" ")}`,
       got: String(run.animated.length),
     });
+  }
 
-  for (const direction of ["forward", "backward"] as const)
+  for (const direction of ["forward", "backward"] as const) {
     reference.times.forEach((time, k) => {
-      const want = reference[direction][k]!;
-      const have = run[direction][k]!;
+      const want = required(reference[direction][k]);
+      const have = required(run[direction][k]);
 
       for (const key of Object.keys(want)) {
-        if (!(key in have)) continue;
+        if (!(key in have)) {
+          continue;
+        }
         const prop = key.slice(key.lastIndexOf(" ") + 1);
         const label = key.slice(0, key.lastIndexOf(" "));
         const box = ["x", "y", "width", "height", "bcx", "bcy", "bw", "bh"].includes(prop);
@@ -282,22 +334,28 @@ const diff = (reference: Run, run: Run, skip: string[]): Mismatch[] => {
           ? size * (prop === "bw" || prop === "bh" ? ROTATED : loose ? TEXT : CURVES)
           : 0;
 
-        if (prop === "display" || skip.includes(prop) || close(prop, want[key]!, have[key], slack))
+        if (
+          prop === "display" ||
+          skip.includes(prop) ||
+          close(prop, required(want[key]), have[key], slack)
+        ) {
           continue;
+        }
         found.push({
           when: `${direction} at ${time}s`,
           key,
-          expected: want[key]!,
+          expected: required(want[key]),
           got: have[key] ?? "missing",
         });
       }
     });
+  }
 
   return found;
 };
 
-const describeMismatches = (found: Mismatch[]) => {
-  const kinds = new Map<string, Mismatch[]>();
+const describeMismatches = (found: Array<Mismatch>) => {
+  const kinds = new Map<string, Array<Mismatch>>();
 
   for (const m of found) {
     const kind = m.key.replace(/\[\d+\]\S* /, " ");
@@ -309,7 +367,7 @@ const describeMismatches = (found: Mismatch[]) => {
     .slice(0, 12)
     .map(([kind, list]) => {
       const times = [...new Set(list.map((m) => m.when))];
-      const m = list[0]!;
+      const m = required(list[0]);
 
       return `  ${kind} x${list.length}: ${m.when}: ${m.key} is ${m.got}, Chromium has ${m.expected} (also ${times.slice(1, 4).join(", ") || "-"})`;
     })
@@ -340,14 +398,14 @@ const collect = async (browser: Browser, reference?: Map<string, Run | Error>) =
 
         try {
           const want = reference?.get(file);
-          const chosen = want instanceof Error ? undefined : want;
+          const chosen = Error.isError(want) ? undefined : want;
           const loop = await page.evaluate(() => window.loopOf(document));
           const when = chosen?.times ?? (await page.evaluate(plan, { loop, count: TIMES }));
           const found = await page.evaluate(probe, { times: when, indices: chosen?.animated });
 
           runs.set(file, { times: when, ...found });
         } catch (error) {
-          runs.set(file, error instanceof Error ? error : new Error(String(error)));
+          runs.set(file, Error.isError(error) ? error : new Error(String(error)));
         } finally {
           await page.close();
         }
@@ -361,12 +419,17 @@ const collect = async (browser: Browser, reference?: Map<string, Run | Error>) =
 const launched = new Map<string, Browser>();
 
 for (const [name, type] of Object.entries(ENGINES)) {
-  const browser = await type.launch().catch((error: Error) => {
-    if (process.env.CI) throw error;
-    console.warn(`skipping ${name}: ${error.message.split("\n")[0]}`);
+  const browser = await type.launch().catch((error: unknown) => {
+    if (process.env.CI) {
+      throw error;
+    }
+    // oxlint-disable-next-line no-console -- Report unavailable optional browser engines to the test runner.
+    console.warn(`skipping ${name}: ${String(error).split("\n")[0]}`);
   });
 
-  if (browser) launched.set(name, browser);
+  if (browser) {
+    launched.set(name, browser);
+  }
 }
 
 afterAll(async () => {
@@ -380,10 +443,13 @@ describe("every example seeks the same in each engine", () => {
   beforeAll(async () => {
     const browser = launched.get("chromium");
 
-    if (!browser) throw new Error("Chromium is the reference, so it has to be installed.");
+    if (!browser) {
+      throw new Error("Chromium is the reference, so it has to be installed.");
+    }
     const start = performance.now();
 
     chromiumRuns = await collect(browser);
+    // oxlint-disable-next-line no-console -- Progress output for the cross-browser verification CLI.
     console.log(`chromium: ${files.length} files in ${seconds(start)}s`);
   }, 600_000);
 
@@ -395,24 +461,31 @@ describe("every example seeks the same in each engine", () => {
         const start = performance.now();
 
         runs = name === "chromium" ? chromiumRuns : await collect(browser, chromiumRuns);
+        // oxlint-disable-next-line no-console -- Progress output for the cross-browser verification CLI.
         console.log(`${name}: ${files.length} files in ${seconds(start)}s`);
       }, 600_000);
 
-      for (const file of files)
+      for (const file of files) {
         test(file, () => {
-          const run = runs.get(file)!;
-          const want = chromiumRuns.get(file)!;
+          const run = required(runs.get(file));
+          const want = required(chromiumRuns.get(file));
 
-          if (run instanceof Error) throw run;
+          if (Error.isError(run)) {
+            throw run;
+          }
 
-          if (want instanceof Error) throw want;
+          if (Error.isError(want)) {
+            throw want;
+          }
           const found = diff(want, run, DIFFERS.get(`${name} ${file}`)?.props ?? []);
 
-          if (found.length)
+          if (found.length) {
             throw new Error(
               `${found.length} differences from Chromium\n${describeMismatches(found)}`,
             );
+          }
         });
+      }
     });
   }
 });

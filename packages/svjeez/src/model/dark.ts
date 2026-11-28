@@ -1,58 +1,76 @@
 import type { Animated, Scene, SceneNode } from "./ir";
 import { isLane } from "./lane";
 import { wrapped } from "./sample";
-import { EPSILON, isHold, type Seconds } from "./time";
+import { EPSILON, isHold } from "./time";
+import type { Seconds } from "./time";
+import { itemAt, lastOf } from "./array";
 
 export type Stretch = readonly [from: Seconds, to: Seconds];
 
 const CLEAR = 1e-6;
 
 /** The stretches, sorted and apart, that cover every stretch given. */
-export const merged = (stretches: readonly Stretch[]): Stretch[] => {
+export const merged = (stretches: ReadonlyArray<Stretch>): Array<Stretch> => {
   const sorted = [...stretches].sort((a, b) => a[0] - b[0]);
-  const out: [Seconds, Seconds][] = [];
+  const out: Array<[Seconds, Seconds]> = [];
 
   for (const [from, to] of sorted) {
     const last = out.at(-1);
 
-    if (last && from <= last[1] + CLEAR) last[1] = Math.max(last[1], to);
-    else out.push([from, to]);
+    if (last && from <= last[1] + CLEAR) {
+      last[1] = Math.max(last[1], to);
+    } else {
+      out.push([from, to]);
+    }
   }
 
   return out;
 };
 
 /** When an opacity holds at 0, so nothing under it shows: sorted, merged stretches of the scene's `duration`. */
-export const darkOf = (opacity: Animated<number>, duration: Seconds): Stretch[] => {
-  if (!isLane(opacity)) return opacity <= CLEAR ? [[0, duration]] : [];
+export const darkOf = (opacity: Animated<number>, duration: Seconds): Array<Stretch> => {
+  if (!isLane(opacity)) {
+    return opacity <= CLEAR ? [[0, duration]] : [];
+  }
   const keys = wrapped(opacity, duration);
-  const [first, last] = [keys[0]!, keys.at(-1)!];
-  const out: Stretch[] = [];
+  const [first, last] = [itemAt(keys, 0), lastOf(keys)];
+  const out: Array<Stretch> = [];
 
-  if (first.value <= CLEAR && first.t > 0) out.push([0, first.t]);
-
-  for (let i = 1; i < keys.length; i++) {
-    const [a, b] = [keys[i - 1]!, keys[i]!];
-
-    if (a.value <= CLEAR && (b.value <= CLEAR || isHold(b.ease))) out.push([a.t, b.t]);
+  if (first.value <= CLEAR && first.t > 0) {
+    out.push([0, first.t]);
   }
 
-  if (last.value <= CLEAR && last.t < duration) out.push([last.t, duration]);
+  for (let i = 1; i < keys.length; i++) {
+    const [a, b] = [itemAt(keys, i - 1), itemAt(keys, i)];
+
+    if (a.value <= CLEAR && (b.value <= CLEAR || isHold(b.ease))) {
+      out.push([a.t, b.t]);
+    }
+  }
+
+  if (last.value <= CLEAR && last.t < duration) {
+    out.push([last.t, duration]);
+  }
 
   return merged(out);
 };
 
 /** When none of `nodes` shows, any one of them being at opacity 0 enough. */
-export const hiddenOf = (nodes: readonly SceneNode[], duration: Seconds): Stretch[] =>
+export const hiddenOf = (nodes: ReadonlyArray<SceneNode>, duration: Seconds): Array<Stretch> =>
   merged(nodes.flatMap((node) => node.layers.flatMap((layer) => darkOf(layer.opacity, duration))));
 
 /** What of `stretches` falls outside `dark`. */
-export const outside = (stretches: readonly Stretch[], dark: readonly Stretch[]): Stretch[] =>
+export const outside = (
+  stretches: ReadonlyArray<Stretch>,
+  dark: ReadonlyArray<Stretch>,
+): Array<Stretch> =>
   stretches.flatMap((stretch) =>
-    dark.reduce<Stretch[]>(
+    dark.reduce<Array<Stretch>>(
       (left, [from, to]) =>
-        left.flatMap(([a, b]): Stretch[] => {
-          if (to <= a + CLEAR || from >= b - CLEAR) return [[a, b]];
+        left.flatMap(([a, b]): Array<Stretch> => {
+          if (to <= a + CLEAR || from >= b - CLEAR) {
+            return [[a, b]];
+          }
 
           return [
             ...(from > a + CLEAR ? [[a, from] as const] : []),
@@ -79,7 +97,7 @@ export const culledOf = (
   node: SceneNode,
   scene: Pick<Scene, "duration" | "loop" | "still">,
   { moves, clocked }: { readonly moves: boolean; readonly clocked: boolean },
-): Stretch[] => {
+): Array<Stretch> => {
   const { duration, loop, still } = scene;
 
   if (
@@ -87,15 +105,18 @@ export const culledOf = (
     clocked ||
     !moves ||
     !node.layers.some((layer) => isLane(layer.opacity))
-  )
+  ) {
     return [];
+  }
   const dark = hiddenOf([node], duration);
 
-  if (still !== undefined && !dark.some(([from, to]) => still >= from && still <= to)) return [];
+  if (still !== undefined && !dark.some(([from, to]) => still >= from && still <= to)) {
+    return [];
+  }
   const wraps = dark[0]?.[0] === 0 && dark.at(-1)?.[1] === duration;
   const free = !loop || wraps;
 
-  return dark.flatMap(([from, to]): Stretch[] => {
+  return dark.flatMap(([from, to]): Array<Stretch> => {
     const start = from <= EPSILON && free ? 0 : from + MARGIN;
     const end = to >= duration - EPSILON && free ? duration : to - MARGIN;
 

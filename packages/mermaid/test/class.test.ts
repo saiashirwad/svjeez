@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
-import { drawClass, parseClass, type ClassDoc } from "../src/class.ts";
+import { drawClass, parseClass } from "../src/class.ts";
+import type { ClassDoc } from "../src/class.ts";
 import type { Line } from "../src/errors.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
-const lines = (text: string): Line[] =>
+const lines = (text: string): Array<Line> =>
   text
     .split("\n")
     .map((t, i) => ({ file: "class.mmd", line: i + 1, text: t.trim() }))
@@ -22,10 +23,12 @@ const parse = (text: string): ClassDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
 
-    throw e;
+    throw error;
   }
 
   throw new Error("parseClass() did not throw");

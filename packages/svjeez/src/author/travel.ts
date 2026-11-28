@@ -1,29 +1,34 @@
 import { isLane } from "../model/lane";
-import type { Lane, SceneNode, Vec } from "../model/ir";
+import type { Key, Lane, SceneNode, Vec } from "../model/ir";
+import { SceneError } from "../model/scene-error";
 import type { Names } from "./names";
 import { isPlaced, placedLike } from "./identity";
 import { same } from "../model/steps";
 import { add } from "../model/vec";
 
 export const shifted = (lane: Lane<Vec>, move: (value: Vec) => Vec): Lane<Vec> => {
-  const [head, next, ...rest] = lane.keys.map((key) => ({
+  const moveKey = (key: Key<Vec>): Key<Vec> => ({
     ...key,
     value: move(key.value),
     ...(key.via && { via: [move(key.via[0]), move(key.via[1])] as const }),
-  }));
+  });
+  const [head, next, ...rest] = lane.keys;
 
-  return { ...lane, keys: [head!, next!, ...rest] };
+  return { ...lane, keys: [moveKey(head), moveKey(next), ...rest.map(moveKey)] };
 };
 
 interface Spot {
   readonly node: SceneNode;
   /** The groups above it, outermost first. */
-  readonly chain: readonly SceneNode[];
+  readonly chain: ReadonlyArray<SceneNode>;
 }
 
 const leafOf = (key: string): string => key.slice(key.lastIndexOf("/") + 1);
 
-const spotsOf = (list: readonly SceneNode[], chain: readonly SceneNode[] = []): Spot[] =>
+const spotsOf = (
+  list: ReadonlyArray<SceneNode>,
+  chain: ReadonlyArray<SceneNode> = [],
+): Array<Spot> =>
   list.flatMap((node) => [
     { node, chain },
     ...(node.kind === "group" ? spotsOf(node.children, [...chain, node]) : []),
@@ -44,13 +49,17 @@ const carries = (group: SceneNode): boolean =>
   );
 
 /** How far the groups between a node and the group it travels in carry it; each of them carries. */
-const carried = (chain: readonly SceneNode[]): Vec =>
+const carried = (chain: ReadonlyArray<SceneNode>): Vec =>
   chain.reduce<Vec>(
     (sum, group) => {
-      // SAFETY: carries() found the group still, so its at and every layer's offset are plain points.
-      const offsets = [group.at, ...group.layers.map((layer) => layer.offset)] as Vec[];
+      const offsets = [group.at, ...group.layers.map((layer) => layer.offset)];
 
-      return offsets.reduce<Vec>(add, sum);
+      return offsets.reduce<Vec>((total, offset) => {
+        if (isLane(offset)) {
+          throw new SceneError("A travelling node cannot be carried by an animated group.");
+        }
+        return add(total, offset);
+      }, sum);
     },
     [0, 0],
   );
@@ -75,14 +84,19 @@ const moved = (node: SceneNode, [dx, dy]: Vec): SceneNode => {
   );
 };
 
-const commonPrefix = (chains: readonly (readonly SceneNode[])[]): number => {
+const commonPrefix = (chains: ReadonlyArray<ReadonlyArray<SceneNode>>): number => {
   const [first, ...rest] = chains;
-  let length = first!.length;
+  if (!first) {
+    return 0;
+  }
+  let length = first.length;
 
   for (const chain of rest) {
     let same = 0;
 
-    while (same < length && same < chain.length && chain[same]!.key === first![same]!.key) same++;
+    while (same < length && same < chain.length && chain[same]?.key === first[same]?.key) {
+      same++;
+    }
     length = same;
   }
 
@@ -96,31 +110,37 @@ const commonPrefix = (chains: readonly (readonly SceneNode[])[]): number => {
  * it has in the last state it is in. A key that repeats inside a state keeps matching per parent.
  */
 export const travelling = (
-  states: readonly (readonly SceneNode[])[],
+  states: ReadonlyArray<ReadonlyArray<SceneNode>>,
   names: Names,
-): readonly (readonly SceneNode[])[] => {
+): ReadonlyArray<ReadonlyArray<SceneNode>> => {
   const all = states.map((list) => spotsOf(list));
-  const found = new Map<string, (Spot | undefined)[]>();
+  const found = new Map<string, Array<Spot | undefined>>();
   const repeats = new Set<string>();
 
   all.forEach((spots, s) => {
     for (const spot of spots) {
-      if (isPlaced(spot.node)) continue;
+      if (isPlaced(spot.node)) {
+        continue;
+      }
       const leaf = leafOf(spot.node.key);
       const seen = found.get(leaf) ?? states.map(() => undefined);
 
-      if (seen[s]) repeats.add(leaf);
+      if (seen[s]) {
+        repeats.add(leaf);
+      }
       found.set(leaf, seen.with(s, spot));
     }
   });
 
   const changes = [...found].filter(([leaf, seen]) => {
     const present = seen.filter((spot) => spot !== undefined);
+    const [first] = present;
 
     return (
+      first !== undefined &&
       !repeats.has(leaf) &&
       present.length > 1 &&
-      present.some((spot) => parentOf(spot.node.key) !== parentOf(present[0]!.node.key))
+      present.some((spot) => parentOf(spot.node.key) !== parentOf(first.node.key))
     );
   });
 
@@ -137,17 +157,30 @@ export const travelling = (
     );
   });
 
-  if (travellers.length === 0) return states;
+  if (travellers.length === 0) {
+    return states;
+  }
 
-  const removing = states.map(() => new Set<SceneNode>());
-  const adding = states.map(() => new Map<string, SceneNode[]>());
+  const edits = states.map((list) => ({
+    list,
+    removing: new Set<SceneNode>(),
+    adding: new Map<string, Array<SceneNode>>(),
+  }));
 
   for (const [, seen] of travellers) {
     const present = seen.flatMap((spot, s) => (spot ? [{ spot, s }] : []));
     const depth = commonPrefix(present.map(({ spot }) => spot.chain));
-    const home = present.at(-1)!.spot.node.key;
+    const last = present.at(-1);
+    if (!last) {
+      continue;
+    }
+    const home = last.spot.node.key;
 
     for (const { spot, s } of present) {
+      const edit = edits[s];
+      if (!edit) {
+        throw new SceneError("A travelling node has no matching state.");
+      }
       const shift = carried(spot.chain.slice(depth));
       const container = spot.chain[depth - 1]?.key ?? "";
       const node = moved(renamed(spot.node, spot.node.key, home), shift);
@@ -155,33 +188,39 @@ export const travelling = (
       for (const key of subtree(node)) {
         const before = names.entryOf(key.replace(home, spot.node.key));
 
-        if (before && !names.entryOf(key)) names.set(key, before);
+        if (before && !names.entryOf(key)) {
+          names.set(key, before);
+        }
       }
 
-      removing[s]!.add(spot.node);
-      adding[s]!.set(container, [...(adding[s]!.get(container) ?? []), node]);
+      edit.removing.add(spot.node);
+      edit.adding.set(container, [...(edit.adding.get(container) ?? []), node]);
     }
   }
 
-  return states.map((list, s) => {
-    const rewrite = (nodes: readonly SceneNode[]): SceneNode[] =>
-      nodes.flatMap((node): SceneNode[] => {
-        if (removing[s]!.has(node)) return [];
+  return edits.map(({ list, removing, adding }) => {
+    const rewrite = (nodes: ReadonlyArray<SceneNode>): Array<SceneNode> =>
+      nodes.flatMap((node): Array<SceneNode> => {
+        if (removing.has(node)) {
+          return [];
+        }
 
-        if (node.kind !== "group") return [node];
+        if (node.kind !== "group") {
+          return [node];
+        }
 
-        const children = [...rewrite(node.children), ...(adding[s]!.get(node.key) ?? [])];
+        const children = [...rewrite(node.children), ...(adding.get(node.key) ?? [])];
 
         return [placedLike({ ...node, children }, node)];
       });
 
-    return [...rewrite(list), ...(adding[s]!.get("") ?? [])];
+    return [...rewrite(list), ...(adding.get("") ?? [])];
   });
 };
 
 const parentOf = (key: string): string => key.slice(0, Math.max(0, key.lastIndexOf("/")));
 
-const subtree = (node: SceneNode): string[] => [
+const subtree = (node: SceneNode): Array<string> => [
   node.key,
   ...(node.kind === "group" ? node.children.flatMap(subtree) : []),
 ];

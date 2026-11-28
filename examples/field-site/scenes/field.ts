@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import type { Vec } from "svjeez";
 
 /** The scene's size, in its own units. */
@@ -22,7 +23,7 @@ export interface Charge {
   readonly at: Vec;
 }
 
-export const CHARGES: readonly Charge[] = [
+export const CHARGES: ReadonlyArray<Charge> = [
   { name: "a", q: 2, at: [520, 420] },
   { name: "b", q: -2, at: [1080, 560] },
   { name: "c", q: 1, at: [800, 760] },
@@ -51,7 +52,7 @@ export interface Sample {
  * The field and potential of line charges seen end on, at `point`: each pushes with q / r along the line from it and
  * adds -q ln r to the potential. The shader works the same sums per pixel.
  */
-export const sample = (point: Vec, charges: readonly Pick<Charge, "q" | "at">[]): Sample => {
+export const sample = (point: Vec, charges: ReadonlyArray<Pick<Charge, "q" | "at">>): Sample => {
   let [ex, ey, phi] = [0, 0, 0];
 
   for (const { q, at } of charges) {
@@ -70,34 +71,44 @@ export const sample = (point: Vec, charges: readonly Pick<Charge, "q" | "at">[])
 const key = ([x, y]: Vec): string => `${Math.round(x * 10)},${Math.round(y * 10)}`;
 
 /** Joins loose segments end to end into lines. */
-const join = (segments: readonly (readonly [Vec, Vec])[]): Vec[][] => {
-  const ends = new Map<string, number[]>();
+const join = (segments: ReadonlyArray<readonly [Vec, Vec]>): Array<Array<Vec>> => {
+  const ends = new Map<string, Array<number>>();
   const used = new Set<number>();
 
   segments.forEach(([a, b], index) => {
-    for (const end of [a, b]) ends.set(key(end), [...(ends.get(key(end)) ?? []), index]);
+    for (const end of [a, b]) {
+      ends.set(key(end), [...(ends.get(key(end)) ?? []), index]);
+    }
   });
 
   const next = (point: Vec): readonly [Vec, Vec] | undefined => {
     const index = ends.get(key(point))?.find((each) => !used.has(each));
 
-    if (index === undefined) return undefined;
+    if (index === undefined) {
+      return undefined;
+    }
     used.add(index);
-    const [a, b] = segments[index]!;
+    const [a, b] = required(segments[index]);
 
     return key(a) === key(point) ? [a, b] : [b, a];
   };
 
-  const lines: Vec[][] = [];
+  const lines: Array<Array<Vec>> = [];
 
   segments.forEach(([a, b], index) => {
-    if (used.has(index)) return;
+    if (used.has(index)) {
+      return;
+    }
     used.add(index);
-    const line: Vec[] = [a, b];
+    const line: Array<Vec> = [a, b];
 
-    for (let step = next(b); step; step = next(step[1])) line.push(step[1]);
+    for (let step = next(b); step; step = next(step[1])) {
+      line.push(step[1]);
+    }
 
-    for (let step = next(a); step; step = next(step[1])) line.unshift(step[1]);
+    for (let step = next(a); step; step = next(step[1])) {
+      line.unshift(step[1]);
+    }
     lines.push(line);
   });
 
@@ -105,7 +116,7 @@ const join = (segments: readonly (readonly [Vec, Vec])[]): Vec[][] => {
 };
 
 /** The equipotential where the potential is `level`, as lines, by marching squares over a grid `cell` units apart, kept 2 units inside the edges. */
-export const equipotential = (level: number, cell: number): Vec[][] => {
+export const equipotential = (level: number, cell: number): Array<Array<Vec>> => {
   const columns = Math.floor((WIDTH - 4) / cell) + 1;
   const rows = Math.floor((HEIGHT - 4) / cell) + 1;
   const point = (column: number, row: number): Vec => [2 + column * cell, 2 + row * cell];
@@ -114,7 +125,7 @@ export const equipotential = (level: number, cell: number): Vec[][] => {
     Array.from({ length: columns }, (_, column) => sample(point(column, row), CHARGES).phi),
   );
 
-  const segments: [Vec, Vec][] = [];
+  const segments: Array<[Vec, Vec]> = [];
 
   const cross = (a: Vec, va: number, b: Vec, vb: number): Vec => {
     const t = (level - va) / (vb - va);
@@ -132,22 +143,31 @@ export const equipotential = (level: number, cell: number): Vec[][] => {
       ];
 
       const values = [
-        grid[row]![column]!,
-        grid[row]![column + 1]!,
-        grid[row + 1]![column + 1]!,
-        grid[row + 1]![column]!,
+        required(required(grid[row])[column]),
+        required(required(grid[row])[column + 1]),
+        required(required(grid[row + 1])[column + 1]),
+        required(required(grid[row + 1])[column]),
       ];
 
-      const hits = [0, 1, 2, 3].flatMap((edge): Vec[] => {
+      const hits = [0, 1, 2, 3].flatMap((edge): Array<Vec> => {
         const [i, j] = [edge, (edge + 1) % 4];
-        const [vi, vj] = [values[i]!, values[j]!];
+        const [vi, vj] = [required(values[i]), required(values[j])];
 
-        return vi < level !== vj < level ? [cross(corners[i]!, vi, corners[j]!, vj)] : [];
+        return vi < level !== vj < level
+          ? [cross(required(corners[i]), vi, required(corners[j]), vj)]
+          : [];
       });
 
-      if (hits.length === 2) segments.push([hits[0]!, hits[1]!]);
+      if (hits.length === 2) {
+        segments.push([required(hits[0]), required(hits[1])]);
+      }
 
-      if (hits.length === 4) segments.push([hits[0]!, hits[1]!], [hits[2]!, hits[3]!]);
+      if (hits.length === 4) {
+        segments.push(
+          [required(hits[0]), required(hits[1])],
+          [required(hits[2]), required(hits[3])],
+        );
+      }
     }
   }
 

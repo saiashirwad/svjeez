@@ -33,7 +33,7 @@ assert.ok(stateMachine({ states: { a: "A" }, initial: "a", transitions: [] }, o)
 assert.ok(tree({ nodes: { root: "Root" } }, o).size[0] > 0);
 
 assert.ok(
-  lanes({ lanes: { a: "A" }, spans: [{ lane: "a", at: 0, over: 1 }] }, { ...o, scale: 10 })
+  lanes({ lanes: { a: "A" }, spans: [{ lane: "a", at: 0, duration: 1 }] }, { ...o, scale: 10 })
     .size[0] > 0,
 );
 

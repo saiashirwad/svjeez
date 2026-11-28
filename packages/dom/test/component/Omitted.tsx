@@ -5,7 +5,7 @@ export default memo(function Omitted({ label, onDone }: { label: string; onDone:
   useEffect(() => onDone(), [onDone]);
 
   return (
-    <button id="omitted" onClick={() => onDone()}>
+    <button type="button" id="omitted" onClick={() => onDone()}>
       {label}
     </button>
   );

@@ -4,14 +4,14 @@ import { seek } from "./browser-seek";
 import { loopLength } from "./page";
 import { systemColorScheme } from "./scheme";
 import { launch, size } from "./browser";
-import type { ColorScheme } from "./frames";
+import type { Scheme } from "./frames";
 
 export interface PerfOptions {
   /** How long each window plays, in milliseconds. Default 3000. */
   readonly ms?: number;
   /** How many windows, spread across the scene's duration. Default 4. */
   readonly windows?: number;
-  readonly colorScheme?: ColorScheme | "system";
+  readonly scheme?: Scheme | "system";
   /** The scene's length in seconds, when the caller knows it. Without it, read from the animations' periods. */
   readonly duration?: number;
   /** Whether the scene repeats. Without it, read from the animations. A scene that plays once keeps every window inside its length. */
@@ -53,9 +53,9 @@ export interface PerfReport {
   readonly animations: number;
   readonly duration: number;
   readonly loops: boolean;
-  readonly colorScheme: ColorScheme;
+  readonly scheme: Scheme;
   readonly size: { readonly raw: number; readonly gzip: number; readonly brotli: number };
-  readonly windows: readonly PerfWindow[];
+  readonly windows: ReadonlyArray<PerfWindow>;
   /** The window with the lowest fps. */
   readonly slowest: PerfWindow;
   /** Main-thread ms per second by trace event, over all windows. */
@@ -72,6 +72,39 @@ interface TraceEvent {
   readonly args?: { readonly name?: string };
 }
 
+const isTraceEvent = (value: unknown): value is TraceEvent =>
+  typeof value === "object" &&
+  value !== null &&
+  "name" in value &&
+  typeof value.name === "string" &&
+  "pid" in value &&
+  typeof value.pid === "number" &&
+  "tid" in value &&
+  typeof value.tid === "number" &&
+  "ts" in value &&
+  typeof value.ts === "number" &&
+  (!("ph" in value) || value.ph === undefined || typeof value.ph === "string") &&
+  (!("dur" in value) || value.dur === undefined || typeof value.dur === "number") &&
+  (!("args" in value) ||
+    value.args === undefined ||
+    (typeof value.args === "object" &&
+      value.args !== null &&
+      (!("name" in value.args) ||
+        value.args.name === undefined ||
+        typeof value.args.name === "string")));
+
+const traceEvents = (text: string): ReadonlyArray<TraceEvent> => {
+  const trace: unknown = JSON.parse(text);
+  const events: unknown =
+    typeof trace === "object" && trace !== null && "traceEvents" in trace
+      ? trace.traceEvents
+      : trace;
+  if (!Array.isArray(events) || !events.every(isTraceEvent)) {
+    throw new Error("Browser trace contains invalid events");
+  }
+  return events;
+};
+
 const CATEGORIES = [
   "devtools.timeline",
   "blink",
@@ -79,12 +112,12 @@ const CATEGORIES = [
   "disabled-by-default-devtools.timeline",
 ];
 
-const TASKS = ["ThreadControllerImpl::RunTask", "RunTask"];
+const TASKS = new Set(["ThreadControllerImpl::RunTask", "RunTask"]);
 
-const total = (events: readonly { readonly dur: number }[]): number =>
+const total = (events: ReadonlyArray<{ readonly dur: number }>): number =>
   events.reduce((sum, event) => sum + event.dur, 0);
 
-const mean = (values: readonly number[]): number =>
+const mean = (values: ReadonlyArray<number>): number =>
   values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length;
 
 interface MainThread {
@@ -97,7 +130,7 @@ interface MainThread {
 }
 
 /** Main-thread time per second of trace, in total and by event name. */
-export const mainThread = (events: readonly TraceEvent[]): MainThread => {
+export const mainThread = (events: ReadonlyArray<TraceEvent>): MainThread => {
   const renderers = new Set(
     events.flatMap((e) =>
       e.ph === "M" && e.name === "thread_name" && e.args?.name === "CrRendererMain"
@@ -106,14 +139,17 @@ export const mainThread = (events: readonly TraceEvent[]): MainThread => {
     ),
   );
 
-  const threads = new Map<string, { ts: number; dur: number; name: string }[]>();
+  const threads = new Map<string, Array<{ ts: number; dur: number; name: string }>>();
 
   for (const e of events) {
-    if (!e.dur) continue;
+    if (!e.dur) {
+      continue;
+    }
     const key = `${e.pid}:${e.tid}`;
 
-    if (renderers.has(key))
+    if (renderers.has(key)) {
       threads.set(key, [...(threads.get(key) ?? []), { ts: e.ts, dur: e.dur, name: e.name }]);
+    }
   }
 
   const [main = []] = [...threads.values()].sort((a, b) => total(b) - total(a));
@@ -123,28 +159,32 @@ export const mainThread = (events: readonly TraceEvent[]): MainThread => {
       main.reduce((first, e) => Math.min(first, e.ts), Infinity)) /
     1e6;
 
-  if (!(seconds > 0)) return { byName: {}, main: 0, worst: 0 };
+  if (!(seconds > 0)) {
+    return { byName: {}, main: 0, worst: 0 };
+  }
 
   const out: Record<string, number> = {};
   let worst = 0;
   let running = 0;
 
   for (const e of main) {
-    if (TASKS.includes(e.name)) {
+    if (TASKS.has(e.name)) {
       running += e.dur;
       worst = Math.max(worst, e.dur);
-    } else out[e.name] = (out[e.name] ?? 0) + e.dur / 1000 / seconds;
+    } else {
+      out[e.name] = (out[e.name] ?? 0) + e.dur / 1000 / seconds;
+    }
   }
 
   return { byName: out, main: running / 1000 / seconds, worst: worst / 1000 };
 };
 
-const page = (svg: string, colorScheme: ColorScheme): string =>
-  `<!doctype html><style>:root{color-scheme:${colorScheme}}body{margin:0}</style><div id="host">${svg}</div>`;
+const page = (svg: string, scheme: Scheme): string =>
+  `<!doctype html><style>:root{color-scheme:${scheme}}body{margin:0}</style><div id="host">${svg}</div>`;
 
 /** Runs in the page: frame gaps from requestAnimationFrame, read and cleared per window. */
 const install = (): void => {
-  const stamps: number[] = [];
+  const stamps: Array<number> = [];
 
   const tick = (now: number): void => {
     stamps.push(now);
@@ -155,10 +195,15 @@ const install = (): void => {
 
   Object.assign(window, {
     frames: () => {
-      const gaps = stamps
-        .slice(1)
-        .map((t, i) => t - stamps[i]!)
-        .sort((a, b) => a - b);
+      const gaps: Array<number> = [];
+      let previous: number | undefined;
+      for (const stamp of stamps) {
+        if (previous !== undefined) {
+          gaps.push(stamp - previous);
+        }
+        previous = stamp;
+      }
+      gaps.sort((a, b) => a - b);
 
       stamps.length = 0;
       const sum = gaps.reduce((a, g) => a + g, 0);
@@ -174,7 +219,9 @@ const install = (): void => {
       const t = performance.now();
       let n = 0;
 
-      while (performance.now() - t < 100) n++;
+      while (performance.now() - t < 100) {
+        n++;
+      }
 
       return n;
     },
@@ -182,7 +229,9 @@ const install = (): void => {
 };
 
 const play = (): void => {
-  for (const animation of document.getAnimations()) animation.play();
+  for (const animation of document.getAnimations()) {
+    animation.play();
+  }
   document.querySelector("svg")?.unpauseAnimations();
 };
 
@@ -200,21 +249,22 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
   const count = options.windows ?? 4;
   const throttle = options.throttle ?? 1;
 
-  if (!(Number.isFinite(ms) && ms > 0))
+  if (!(Number.isFinite(ms) && ms > 0)) {
     throw new Error(`measurePerf() needs a positive ms, got ${ms}.`);
+  }
 
-  if (!(Number.isInteger(count) && count > 0))
+  if (!(Number.isInteger(count) && count > 0)) {
     throw new Error(`measurePerf() needs a positive whole number of windows, got ${count}.`);
+  }
 
-  if (!(Number.isFinite(throttle) && throttle >= 1))
+  if (!(Number.isFinite(throttle) && throttle >= 1)) {
     throw new Error(`measurePerf() needs a throttle of 1 or more, got ${throttle}.`);
+  }
 
   const { width, height } = size("measurePerf()", svg);
 
-  const colorScheme =
-    !options.colorScheme || options.colorScheme === "system"
-      ? systemColorScheme()
-      : options.colorScheme;
+  const scheme =
+    !options.scheme || options.scheme === "system" ? systemColorScheme() : options.scheme;
 
   const browser = await launch("measurePerf()", options.executablePath, true);
 
@@ -225,12 +275,12 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
         width: Math.max(400, Math.ceil(width)),
         height: Math.max(400, Math.ceil(height)),
       },
-      colorScheme,
+      colorScheme: scheme,
       reducedMotion: "no-preference",
     });
 
     await tab.route("https://svjeez.local/", (route) =>
-      route.fulfill({ contentType: "text/html; charset=utf-8", body: page(svg, colorScheme) }),
+      route.fulfill({ contentType: "text/html; charset=utf-8", body: page(svg, scheme) }),
     );
 
     await tab.goto("https://svjeez.local/");
@@ -247,15 +297,16 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
       await session.send("Emulation.setCPUThrottlingRate", { rate: throttle });
       const slowed = before / Number(await tab.evaluate("spin()"));
 
-      if (slowed < throttle * 0.5)
+      if (slowed < throttle * 0.5) {
         throw new Error(`CPU throttling ${throttle}x did not take effect (${slowed.toFixed(1)}x).`);
+      }
     }
 
     const length = ms / 1000;
     // A scene that plays once holds its last frame; a window past the end would measure nothing.
     const room = loops ? duration : Math.max(0, duration - length);
-    const windows: PerfWindow[] = [];
-    const events: Record<string, number>[] = [];
+    const windows: Array<PerfWindow> = [];
+    const events: Array<Record<string, number>> = [];
 
     for (let k = 0; k < count; k++) {
       const from = (k / count) * room;
@@ -265,10 +316,10 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
       await tab.evaluate("frames()");
       await browser.startTracing(tab, { categories: CATEGORIES });
       await tab.waitForTimeout(ms);
-      const trace = JSON.parse((await browser.stopTracing()).toString());
+      const trace = traceEvents((await browser.stopTracing()).toString());
       const frames = await tab.evaluate<{ fps: number; p95: number; dropped: number }>("frames()");
 
-      const { byName, main, worst } = mainThread(Array.isArray(trace) ? trace : trace.traceEvents);
+      const { byName, main, worst } = mainThread(trace);
 
       events.push(byName);
 
@@ -288,6 +339,9 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
 
     const average = (pick: (w: PerfWindow) => number) => mean(windows.map(pick));
     const [slowest] = [...windows].sort((a, b) => a.fps - b.fps);
+    if (slowest === undefined) {
+      throw new Error("Performance measurement needs at least one window");
+    }
     const names = new Set(events.flatMap((byName) => Object.keys(byName)));
 
     const bytes = Buffer.from(svg);
@@ -304,7 +358,7 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
       animations: costOf(svg).animations,
       duration,
       loops,
-      colorScheme,
+      scheme,
       size: {
         raw: bytes.length,
         gzip: gzipSync(bytes).length,
@@ -312,7 +366,7 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
           .length,
       },
       windows,
-      slowest: slowest!,
+      slowest,
       events: Object.fromEntries(
         [...names].map((name) => [name, mean(events.map((byName) => byName[name] ?? 0))]),
       ),
@@ -337,5 +391,5 @@ export const formatPerf = (report: PerfReport): string =>
     `main thread ${rounded(report.main)} ms/s (style ${rounded(report.style)}, smil ${rounded(report.smil)}, paint ${rounded(report.paint)}), worst task ${rounded(report.worst, 1)} ms`,
     `size ${kb(report.size.raw)} raw, ${kb(report.size.gzip)} gzip, ${kb(report.size.brotli)} brotli`,
     `slowest window ${range(report.slowest)}: ${rounded(report.slowest.fps)} fps, p95 ${rounded(report.slowest.p95, 1)} ms, ${rounded(report.slowest.dropped)}% dropped`,
-    `${report.windows.length} windows over ${Number(report.duration.toFixed(2))}s, ${report.loops ? "looping" : "plays once"}, ${report.colorScheme}`,
+    `${report.windows.length} windows over ${Number(report.duration.toFixed(2))}s, ${report.loops ? "looping" : "plays once"}, ${report.scheme}`,
   ].join("\n");

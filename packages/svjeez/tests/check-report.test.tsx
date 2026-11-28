@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { Group, Shape, blur, circle, morph, rect, scene, span, track } from "svjeez";
-import { check, svg, type LaneReport } from "svjeez/tools";
+import { check, svg } from "svjeez/tools";
+import type { LaneReport } from "svjeez/tools";
 import { startTrace, stopTrace } from "../src/svg/traced";
 
 const traced = <T,>(build: () => T): T => {
@@ -40,7 +41,7 @@ const model = traced(() =>
   )),
 );
 
-const find = (lanes: readonly LaneReport[], key: string, lane: string) =>
+const find = (lanes: ReadonlyArray<LaneReport>, key: string, lane: string) =>
   lanes.find((each) => each.key === key && each.lane === lane);
 
 describe("check(scene)", () => {
@@ -49,19 +50,20 @@ describe("check(scene)", () => {
 
     expect(find(lanes, "fade", "opacity")).toMatchObject({
       backend: "css",
-      spans: [{ start: 0.5, over: 1 }],
+      spans: [{ start: 0.5, duration: 1 }],
       period: 4,
     });
     expect(find(lanes, "blob", "d")).toMatchObject({ backend: "smil" });
     expect(find(lanes, "glow", "stdDeviation")).toMatchObject({
       backend: "smil",
-      spans: [{ start: 0, over: 2 }],
+      spans: [{ start: 0, duration: 2 }],
     });
 
-    for (const key of ["fade", "blob", "glow"])
+    for (const key of ["fade", "blob", "glow"]) {
       expect(lanes.find((each) => each.key === key)?.source?.file).toBe(
         join(import.meta.dir, "check-report.test.tsx"),
       );
+    }
   });
 
   test("a lane written twice is reported once, and a still scene has none", () => {
@@ -78,19 +80,19 @@ describe("check(scene)", () => {
   });
 
   test("emitting with onLane writes the same SVG as emitting without it", () => {
-    const seen: LaneReport[] = [];
+    const seen: Array<LaneReport> = [];
 
     expect(svg.emit(model, { onLane: (lane) => seen.push(lane) })).toBe(svg.emit(model));
     expect(seen.length).toBeGreaterThan(0);
   });
 });
 
-describe("moving-filter", () => {
-  const filtered = (build: Parameters<typeof scene>[1]) =>
-    check(scene({ size: [200, 100], duration: 4, title: "Filter" }, build)).problems.filter(
-      (problem) => problem.code === "moving-filter",
-    );
+const filteredMovingFilter = (build: Parameters<typeof scene>[1]) =>
+  check(scene({ size: [200, 100], duration: 4, title: "Filter" }, build)).problems.filter(
+    (problem) => problem.code === "moving-filter",
+  );
 
+describe("moving-filter", () => {
   test("a blur that changes is rastered again every frame, info while the frame has room for it", () => {
     const [problem, ...rest] = check(model).problems.filter(
       (each) => each.code === "moving-filter",
@@ -105,7 +107,7 @@ describe("moving-filter", () => {
   });
 
   test("a small filter is only info", () => {
-    const [problem] = filtered(() => (
+    const [problem] = filteredMovingFilter(() => (
       <Shape geometry={rect(10, 10)} fill="#FFFFFF" effects={[blur(track(1).to(2, span(0, 2)))]} />
     ));
 
@@ -114,7 +116,7 @@ describe("moving-filter", () => {
 
   test("a still blur is free to move, and a node moved under it is not", () => {
     expect(
-      filtered(() => (
+      filteredMovingFilter(() => (
         <Shape
           geometry={rect(40, 40)}
           fill="#FFFFFF"
@@ -125,7 +127,7 @@ describe("moving-filter", () => {
       )),
     ).toEqual([]);
 
-    const [problem] = filtered(() => (
+    const [problem] = filteredMovingFilter(() => (
       <Shape
         geometry={rect(40, 40)}
         fill={track<`#${string}`>("#000000").to("#FFFFFF", span(0, 1))}
@@ -148,20 +150,20 @@ describe("cost", () => {
   });
 });
 
-describe("svjeez check", () => {
-  const cli = (...flags: string[]) =>
-    Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "check", ...flags]);
+const cliSvjeezCheck = (...flags: Array<string>) =>
+  Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "check", ...flags]);
 
+describe("svjeez check", () => {
   const file = join(import.meta.dir, "fixtures/check/lanes.tsx");
 
   test("prints the cost line", () => {
-    expect(cli(file).stdout.toString()).toMatch(
+    expect(cliSvjeezCheck(file).stdout.toString()).toMatch(
       /^cost: [\d.]+ animations?, [\d.]+ repaint, filters [\d.]+M of 21M a frame$/m,
     );
   });
 
   test("prints the lanes block with one line per SMIL lane", () => {
-    const out = cli(file).stdout.toString();
+    const out = cliSvjeezCheck(file).stdout.toString();
 
     expect(out).toMatch(/^lanes: \d+ css, 2 smil$/m);
     expect(out).toMatch(/^ {2}smil {2}d on <Shape> "blob" {2}.*lanes\.tsx:\d+$/m);
@@ -169,11 +171,12 @@ describe("svjeez check", () => {
   });
 
   test("--json lists the same lanes, with sources as objects", () => {
-    const report = JSON.parse(cli(file, "--json").stdout.toString());
+    const report = JSON.parse(cliSvjeezCheck(file, "--json").stdout.toString());
 
     expect(Object.keys(report)).toEqual(["ok", "file", "scene", "problems", "lanes", "cost"]);
     expect(report.ok).toBe(true);
-    expect(report.lanes.filter((lane: LaneReport) => lane.backend === "smil")).toHaveLength(2);
+    const lanes: Array<LaneReport> = report.lanes;
+    expect(lanes.filter((lane) => lane.backend === "smil")).toHaveLength(2);
     expect(report.lanes[0].source).toEqual({
       file: expect.stringMatching(/lanes\.tsx$/),
       line: expect.any(Number),

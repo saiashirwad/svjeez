@@ -14,8 +14,8 @@ import {
   scene,
   span,
   track,
-  type Vec,
 } from "svjeez";
+import type { Vec } from "svjeez";
 import { d, std } from "typegpu";
 import { BOTTOM, CHARGES, HEIGHT, LEFT, RIGHT, STEP, TOP, UNIT, WIDTH } from "./field";
 import { Distance, Equations, Legend, Reveal, Superposition } from "./annotations";
@@ -63,10 +63,10 @@ type Clock = ReturnType<typeof clock>;
 
 /** A node's x on its x clock, and its y on its y clock, nested inside. */
 const slideX = (x: Clock) =>
-  track<Vec>([across(0), 0]).to([across(1), 0], span(0, x.over), ease.linear);
+  track<Vec>([across(0), 0]).to([across(1), 0], span(0, x.duration), { curve: ease.linear });
 
 const slideY = (y: Clock) =>
-  track<Vec>([0, down(0)]).to([0, down(1)], span(0, y.over), ease.linear);
+  track<Vec>([0, down(0)]).to([0, down(1)], span(0, y.duration), { curve: ease.linear });
 
 /** One charge's pull at `p`: its field (xy), its potential (z) and its stream function (w), in units of u. */
 const pull = (p: d.v2f, x: number, y: number, q: number): d.v4f => {
@@ -138,15 +138,15 @@ const Charge = ({ q, x, y }: { q: number; x: Clock; y: Clock }) => (
       <Sequence clock={y}>
         <Group offset={slideY(y)}>
           <Shape geometry={circle(30)} fill={charge(q)} opacity={0.14} />
-          <Shape geometry={circle(17)} fill={INK} stroke={{ color: charge(q), width: 2 }} />
+          <Shape geometry={circle(17)} fill={INK} stroke={{ paint: charge(q), width: 2 }} />
           <Shape
             geometry={line([-7, 0], [7, 0])}
-            stroke={{ color: charge(q), width: 2.5, cap: "round" }}
+            stroke={{ paint: charge(q), width: 2.5, cap: "round" }}
           />
           {q > 0 && (
             <Shape
               geometry={line([0, -7], [0, 7])}
-              stroke={{ color: charge(q), width: 2.5, cap: "round" }}
+              stroke={{ paint: charge(q), width: 2.5, cap: "round" }}
             />
           )}
           <Arrow
@@ -154,7 +154,7 @@ const Charge = ({ q, x, y }: { q: number; x: Clock; y: Clock }) => (
             to={[0, 0]}
             inset={24}
             head={5}
-            stroke={{ color: MUTED, width: 1 }}
+            stroke={{ paint: MUTED, width: 1 }}
           />
           <Text font={mono} size={15} fill={TEXT} at={[58, -46]} anchor={[0, 0.5]}>
             {label(q)}
@@ -169,10 +169,10 @@ const AXES = { a: [ax, ay], b: [bx, by], c: [cx, cy], d: [dx, dy] } as const;
 
 /** The readout's numbers: the field's strength on a log scale from 0.01 to 100, the potential from -8 to 8. */
 const strong = track(0)
-  .to(1, span(0, strength.over), ease.linear)
+  .to(1, span(0, strength.duration), { curve: ease.linear })
   .map((progress) => 10 ** (progress * 4 - 2));
 
-const level = track(-8).to(8, span(0, potential.over), ease.linear);
+const level = track(-8).to(8, span(0, potential.duration), { curve: ease.linear });
 const figures = (value: number) => (value < 10 ? value.toFixed(2) : value.toFixed(1));
 const signed = (value: number) => `${value < 0 ? "−" : "+"}${Math.abs(value).toFixed(1)}`;
 
@@ -188,10 +188,10 @@ const Probe = () => (
           <Distance />
           <Superposition />
           <Sequence clock={heading}>
-            <Group rotate={track(-180).to(180, span(0, heading.over), ease.linear)}>
+            <Group rotate={track(-180).to(180, span(0, heading.duration), { curve: ease.linear })}>
               <Shape
                 geometry={line([-150, 0], [150, 0])}
-                stroke={{ color: MUTED, width: 1, dash: [3, 5] }}
+                stroke={{ paint: MUTED, width: 1, dash: [3, 5] }}
                 opacity={0.45}
               />
               <Sequence clock={reach}>
@@ -200,13 +200,13 @@ const Probe = () => (
                   to={[140, 0]}
                   inset={0}
                   head={10}
-                  draw={track(0).to(1, span(0, reach.over), ease.linear)}
-                  stroke={{ color: TEXT, width: 2, cap: "round" }}
+                  draw={track(0).to(1, span(0, reach.duration), { curve: ease.linear })}
+                  stroke={{ paint: TEXT, width: 2, cap: "round" }}
                 />
               </Sequence>
             </Group>
           </Sequence>
-          <Shape geometry={circle(9)} fill={INK} stroke={{ color: TEXT, width: 1.5 }} />
+          <Shape geometry={circle(9)} fill={INK} stroke={{ paint: TEXT, width: 1.5 }} />
           <Shape geometry={circle(2)} fill={TEXT} />
           <Group offset={[20, 18]}>
             <Stack
@@ -214,7 +214,7 @@ const Probe = () => (
               gap={4}
               padding={[8, 10]}
               fill="#0A0E14D9"
-              stroke={{ color: "#2A3342", width: 1 }}
+              stroke={{ paint: "#2A3342", width: 1 }}
               radius={3}
             >
               <Sequence clock={strength}>

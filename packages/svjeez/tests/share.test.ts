@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { PER_ELEMENT, WORTH, share } from "../src/svg/share";
-import { element, inline, type Element, type SvgNode } from "../src/svg/tree";
+import { element, inline } from "../src/svg/tree";
+import type { Element, SvgNode } from "../src/svg/tree";
 
 const path = (length: number, attrs: Record<string, string> = {}): Element =>
   element("path", { d: `M${"0".repeat(length)}`, ...attrs });
@@ -12,8 +13,8 @@ const group = (length: number, children = 3): Element =>
     Array.from({ length: children }, (_, index) => path(length + index)),
   );
 
-const wrap = (...nodes: SvgNode[]): SvgNode[] => [element("g", {}, nodes)];
-const markup = (body: readonly SvgNode[]): string => body.map((node) => inline(node)).join("");
+const wrap = (...nodes: Array<SvgNode>): Array<SvgNode> => [element("g", {}, nodes)];
+const markup = (body: ReadonlyArray<SvgNode>): string => body.map((node) => inline(node)).join("");
 
 /** What sharing the copies would save, worked out from the markup like share() does. */
 const net = (node: Element, count: number): number =>
@@ -24,10 +25,20 @@ const net = (node: Element, count: number): number =>
 const shortest = (make: (length: number) => Element, count: number, bytes: number): number => {
   let length = 1;
 
-  while (net(make(length), count) < bytes) length += 1;
+  while (net(make(length), count) < bytes) {
+    length += 1;
+  }
 
   return length;
 };
+
+const movingDrawingsThatMoveAreLeftWhereTheyAre = (child: SvgNode) =>
+  wrap(...[1, 2, 3].map(() => element("g", {}, [path(400), path(401), child])));
+
+const strokedAStrokedDrawingThatHasAClassIsNot = (): Element => ({
+  ...path(3000, { "stroke-width": "2", class: "m1" }),
+  drawn: ["d", "stroke-width"],
+});
 
 describe("share", () => {
   test("a drawing that appears once is left as it is", () => {
@@ -63,24 +74,29 @@ describe("share", () => {
   });
 
   test("drawings that move are left where they are", () => {
-    const moving = (child: SvgNode) =>
-      wrap(...[1, 2, 3].map(() => element("g", {}, [path(400), path(401), child])));
-
     for (const child of [
       element("path", { d: "M0", class: "m1" }),
       element("animate", { attributeName: "d" }),
       element("set", { attributeName: "d" }),
-    ])
-      expect(markup(share(moving(child), ""))).not.toContain("<use");
+    ]) {
+      expect(markup(share(movingDrawingsThatMoveAreLeftWhereTheyAre(child), ""))).not.toContain(
+        "<use",
+      );
+    }
   });
 
   test("a stroked drawing that has a class is not shared", () => {
-    const stroked = (): Element => ({
-      ...path(3000, { "stroke-width": "2", class: "m1" }),
-      drawn: ["d", "stroke-width"],
-    });
-
-    expect(markup(share(wrap(stroked(), stroked()), ""))).not.toContain("<use");
+    expect(
+      markup(
+        share(
+          wrap(
+            strokedAStrokedDrawingThatHasAClassIsNot(),
+            strokedAStrokedDrawingThatHasAClassIsNot(),
+          ),
+          "",
+        ),
+      ),
+    ).not.toContain("<use");
   });
 
   test("nothing inside text, clipPath, mask, pattern or filter is counted", () => {

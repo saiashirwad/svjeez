@@ -1,31 +1,12 @@
 /** @jsxImportSource svjeez */
 import { geoContains } from "d3-geo";
 import type { GeoJsonProperties } from "geojson";
-import {
-  Group,
-  Shape,
-  circle,
-  ease,
-  path,
-  sampled,
-  span,
-  track,
-  type Anim,
-  type Geometry,
-  type SceneElement,
-  type Span,
-  type Vec,
-} from "svjeez";
-import { SceneError, easeAt, type Ease, type ShapeProps } from "svjeez/tools";
-import {
-  finder,
-  lonLat,
-  positive,
-  read,
-  type GeoData,
-  type LonLat,
-  type ReadOptions,
-} from "./data.ts";
+import { Group, Shape, circle, ease, path, sampled, span, track } from "svjeez";
+import type { Anim, Geometry, SceneElement, Span, Vec, Curve, ShapeProps } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
+import { finder, lonLat, positive, read } from "./data.ts";
+import type { GeoData, LonLat, ReadOptions } from "./data.ts";
 import { rings } from "./outline.ts";
 import {
   ORIGIN,
@@ -40,16 +21,50 @@ import {
   coarsen,
   unit,
   vec,
-  type Outline,
-  type Strand,
-  type Unit,
-  type Vec3,
 } from "./sphere.ts";
+import type { Outline, Strand, Unit, Vec3 } from "./sphere.ts";
 import { sun } from "./sun.ts";
+
+const bandsHelper = (list: ReadonlyArray<Unit>): Array<[number, Array<Unit>]> => {
+  const found = new Map<number, Array<Unit>>();
+
+  for (const one of list) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
+    const middle = one.strands[0]!.points.reduce(add, ORIGIN);
+    const band = Math.floor((Math.atan2(middle[1], middle[0]) / RAD + 180) / BAND);
+    found.set(band, [...(found.get(band) ?? []), one]);
+  }
+
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
+  return [...found.keys()].sort((a, b) => a - b).map((band) => [band, found.get(band)!]);
+};
+
+const datedHelper = (date: Dated, caller: string) => {
+  const at = (t: number): Date => {
+    const found = typeof date === "function" ? date(t) : date;
+
+    // This public boundary validates the native Date brand before calling getTime.
+    // oxlint-disable-next-line @nkzw/no-instanceof
+    if (!(found instanceof Date) || !Number.isFinite(found.getTime())) {
+      throw new SceneError(
+        `${caller} needs a Date, or a function from seconds to a Date, and got ${String(found)}.`,
+        "Pass new Date(Date.UTC(2026, 5, 21)), or (t) => new Date(start + t * 3_600_000).",
+      );
+    }
+
+    return found;
+  };
+
+  return (t: number) => {
+    const [lon, lat] = sun(at(t));
+
+    return vec([lon + 180, -lat]);
+  };
+};
 
 export interface Turn {
   readonly by: number;
-  readonly over: Span;
+  readonly when: Span;
 }
 
 /** Where the globe sits on its canvas: its centre, in canvas px, and the canvas's size. */
@@ -76,18 +91,18 @@ export interface GlobeOptions extends ReadOptions {
 export interface Turning {
   readonly what: string;
   readonly radius: number;
-  readonly pieces: readonly Anim<Geometry>[];
+  readonly pieces: ReadonlyArray<Anim<Geometry>>;
   /** One name per piece, such as "land-30E-60E": what `svjeez check` calls it. */
-  readonly keys: readonly string[];
+  readonly keys: ReadonlyArray<string>;
 }
 
 export interface RideOptions {
   /** Also turn to the route's heading on the screen (degrees; 0 faces +x). */
   readonly turn?: boolean;
   /** The seconds to follow the globe over; the turn's own span by default. */
-  readonly over?: Span;
+  readonly when?: Span;
   /** Reshapes the share of the route flown, 0 to 1: `ease.inOut`, or a function such as `(u) => u * u`. Steady by default. */
-  readonly ease?: Ease | ((share: number) => number);
+  readonly curve?: Curve;
   /** The share of the radius, past the horizon, over which the rider fades out. Default 0.08. */
   readonly fade?: number;
 }
@@ -113,12 +128,17 @@ export interface GlobeRegion {
 
 export type Dated = Date | ((t: number) => Date);
 
+export interface PlaceOptions {
+  /** The share of the radius, past the horizon, over which the marker fades out. Default 0.08. */
+  readonly fade?: number;
+}
+
 export interface Globe {
   readonly radius: number;
   readonly sphere: Geometry;
   readonly land: Turning;
   readonly borders: Turning;
-  readonly regions: readonly GlobeRegion[];
+  readonly regions: ReadonlyArray<GlobeRegion>;
   region(key: string | number): GlobeRegion;
   shape(object: Outline): Turning;
   graticule(step?: number): Turning;
@@ -127,7 +147,8 @@ export interface Globe {
   ride(from: LonLat, to: LonLat, progress: Span, options?: RideOptions): Rider;
   night(date: Dated): Turning;
   terminator(date: Dated): Turning;
-  place(at: LonLat, options?: { readonly fade?: number }): Riding;
+  place(at: LonLat, options?: PlaceOptions): Riding;
+  /** Facing at time t in the enclosing clock, in seconds. */
   facing(t: number): LonLat;
   locate(at: LonLat, t: number): { readonly point: Vec; readonly z: number };
 }
@@ -151,7 +172,7 @@ interface Arc {
   readonly end: number;
 }
 
-type Ring = readonly (readonly [number, number])[];
+type Ring = ReadonlyArray<readonly [number, number]>;
 
 const BEYOND = 1;
 
@@ -176,6 +197,7 @@ const viewOf = ([lon, lat]: LonLat): View => {
 
 const area = (ring: Ring) =>
   ring.reduce((sum, [x, y], i) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
     const [nx, ny] = ring[(i + 1) % ring.length]!;
 
     return sum + x * ny - nx * y;
@@ -216,8 +238,25 @@ interface Fitted {
 const slug = (name: string) =>
   name
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-|-$/g, "");
+
+const checkSpan = (when: Span, what: string): void => {
+  if (
+    !(
+      when &&
+      Number.isFinite(when.start) &&
+      when.start >= 0 &&
+      Number.isFinite(when.duration) &&
+      when.duration > 0
+    )
+  ) {
+    throw new SceneError(
+      `${what} needs a finite span starting at 0 or later, with positive duration.`,
+      "Write span(0, 24) for a window that starts at 0 and lasts 24 seconds.",
+    );
+  }
+};
 
 const lonName = (lon: number) => `${Math.abs(lon)}${lon < 0 ? "W" : lon > 0 ? "E" : ""}`;
 
@@ -238,39 +277,39 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     "Give the globe's radius in px, such as 200.",
   );
 
-  const [lon0, lat0] = lonLat(options.facing ?? [NaN, NaN], "globe()'s facing");
+  const [lon0, lat0] = lonLat(options.facing ?? [Number.NaN, Number.NaN], "globe()'s facing");
   positive(step, "globe()'s step", "Give the most degrees between two points, such as 6.");
   positive(tolerance, "globe()'s tolerance", "Give the px a turning outline may stray, such as 1.");
 
-  if (!(simplify >= 0))
+  if (!(simplify >= 0 && Number.isFinite(simplify))) {
     throw new SceneError(
       `globe()'s simplify needs 0 or more degrees, got ${simplify}.`,
       "Give the degrees an outline may stray, such as 0.6.",
     );
-
-  if (turn !== undefined) {
-    if (!Number.isFinite(turn.by))
-      throw new SceneError(
-        `globe()'s turn needs a finite number of degrees, got ${turn.by}.`,
-        "Write turn: { by: -360, over: span(0, 24) } for one day, west to east.",
-      );
-
-    if (!(turn.over && turn.over.over > 0 && Number.isFinite(turn.over.start)))
-      throw new SceneError(
-        "globe()'s turn needs a span that lasts longer than 0.",
-        "Write turn: { by: -360, over: span(0, 24) }.",
-      );
   }
 
-  const over = turn?.over.over ?? 0;
+  if (turn !== undefined) {
+    if (!Number.isFinite(turn.by)) {
+      throw new SceneError(
+        `globe()'s turn needs a finite number of degrees, got ${turn.by}.`,
+        "Write turn: { by: -360, when: span(0, 24) } for one day, west to east.",
+      );
+    }
+
+    checkSpan(turn.when, "globe()'s turn.when");
+  }
+
+  const duration = turn?.when.duration ?? 0;
 
   const facing = (t: number): LonLat => [
-    lon0 + (turn ? turn.by * Math.min(1, Math.max(0, t / over)) : 0),
+    lon0 + (turn ? turn.by * Math.min(1, Math.max(0, t / duration)) : 0),
     lat0,
   ];
 
   const times = turn
-    ? Array.from({ length: Math.ceil(over / SAMPLE) + 1 }, (_, i) => Math.min(over, i * SAMPLE))
+    ? Array.from({ length: Math.ceil(duration / SAMPLE) + 1 }, (_, i) =>
+        Math.min(duration, i * SAMPLE),
+      )
     : [0];
 
   const views = new Map<number, View>();
@@ -278,7 +317,9 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
   const view = (t: number) => {
     let found = views.get(t);
 
-    if (!found) views.set(t, (found = viewOf(facing(t))));
+    if (!found) {
+      views.set(t, (found = viewOf(facing(t))));
+    }
 
     return found;
   };
@@ -299,9 +340,11 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
 
   const watching = times.filter((_, i) => i % 10 === 0 || i === times.length - 1);
 
-  const made = (what: string, pieces: readonly Fitted[]): Turning => {
+  const made = (what: string, pieces: ReadonlyArray<Fitted>): Turning => {
     const seen = pieces.filter(({ reach: [x0, y0, x1, y1] }) => {
-      if (!frame) return true;
+      if (!frame) {
+        return true;
+      }
 
       return (
         x1 > frame[0] + 0.5 && y1 > frame[1] + 0.5 && x0 < frame[2] - 0.5 && y0 < frame[3] - 0.5
@@ -316,20 +359,26 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     };
   };
 
-  const source = read(data, options, "globe()");
+  const source = read(data, "globe()", options);
 
   const fit = (sample: (t: number) => string, key: string, slack = 1): Fitted => {
     const frames = times.map(sample);
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
     const values = frames.map((d) => d.match(/-?[\d.]+/g)!.map(Number));
     const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
 
-    for (const v of values)
+    for (const v of values) {
       for (let k = 0; k + 1 < v.length; k += 2) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         box[0] = Math.min(box[0], v[k]!);
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         box[1] = Math.min(box[1], v[k + 1]!);
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         box[2] = Math.max(box[2], v[k]!);
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         box[3] = Math.max(box[3], v[k + 1]!);
       }
+    }
 
     // Anything past the disc is clipped away, so only the part inside it can reach the canvas.
     const reach: [number, number, number, number] = [
@@ -342,25 +391,38 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     return { geometry: fitted(frames, values, tolerance * slack), reach, key };
   };
 
-  const fitted = (frames: string[], values: number[][], tolerance: number): Anim<Geometry> => {
-    if (!turn) return path.parse(frames[0]!);
+  const fitted = (
+    frames: Array<string>,
+    values: Array<Array<number>>,
+    tolerance: number,
+  ): Anim<Geometry> => {
+    if (!turn) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
+      return path.parse(frames[0]!);
+    }
 
     const room = values.map((v) =>
       Float64Array.from({ length: v.length >> 1 }, (_, k) =>
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         Math.max(0, (Math.hypot(v[2 * k]!, v[2 * k + 1]!) - radius - 1) / 2),
       ),
     );
 
     const miss = (a: number, b: number, i: number) => {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
       const u = (times[i]! - times[a]!) / (times[b]! - times[a]!);
       let worst = 0;
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
       for (let k = 0; k + 1 < values[i]!.length; k += 2) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         const x = values[a]![k]! + (values[b]![k]! - values[a]![k]!) * u - values[i]![k]!;
 
         const y =
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
           values[a]![k + 1]! + (values[b]![k + 1]! - values[a]![k + 1]!) * u - values[i]![k + 1]!;
 
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         worst = Math.max(worst, Math.hypot(x, y) - room[i]![k >> 1]!);
       }
 
@@ -376,10 +438,14 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
       for (let i = a + 1; i < b; i++) {
         const m = miss(a, b, i);
 
-        if (m > error) [worst, error] = [i, m];
+        if (m > error) {
+          [worst, error] = [i, m];
+        }
       }
 
-      if (worst < 0) return;
+      if (worst < 0) {
+        return;
+      }
       kept.push(worst);
       divide(a, worst);
       divide(worst, b);
@@ -387,27 +453,31 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
 
     divide(0, frames.length - 1);
     kept.sort((a, b) => a - b);
-    const start = turn.over.start;
+    const start = turn.when.start;
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
     let out = track<Geometry>(path.parse(frames[0]!));
 
     for (let j = 1; j < kept.length; j++) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
       const [a, b] = [kept[j - 1]!, kept[j]!];
-      out = out.to(
-        path.parse(frames[b]!),
-        span(start + times[a]!, times[b]! - times[a]!),
-        ease.linear,
-      );
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
+      out = out.to(path.parse(frames[b]!), span(start + times[a]!, times[b]! - times[a]!), {
+        curve: ease.linear,
+      });
     }
 
     return out;
   };
 
-  const pivot = (lines: readonly Strand[]): Pivot => {
+  const pivot = (lines: ReadonlyArray<Strand>): Pivot => {
     const lats = times.map((t) => facing(t)[1]);
 
     const segments = lines.flatMap((s) =>
       s.points.map((p, i) => {
-        const q = s.points[(i + 1) % s.points.length]!;
+        const q = s.points[(i + 1) % s.points.length];
+        if (q === undefined || q === null) {
+          throw new Error("Expected q to be present.");
+        }
 
         return [Math.asin(p[2]) / RAD, Math.asin(q[2]) / RAD] as const;
       }),
@@ -439,11 +509,12 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
           a.reach - b.reach,
       )[0];
 
-    if (!best)
+    if (!best) {
       throw new SceneError(
         "globe() found no parallel behind the globe clear of every outline to fold the far side around.",
         "Tilt the globe further with facing, raise simplify, or filter out the shapes that cross every parallel.",
       );
+    }
 
     return { at: (t) => vec([facing(t)[0] + 180, best.lat]), lat: best.lat };
   };
@@ -451,13 +522,18 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
   const place = (p: Vec3, v: View, hole: readonly [number, number]): [number, number] => {
     const [x, y, z] = [dot(p, v.right), dot(p, v.up), dot(p, v.toward)];
 
-    if (z >= 0) return screen(x, y);
+    if (z >= 0) {
+      return screen(x, y);
+    }
     const [sx, sy] = hole;
     let [ux, uy] = [x - sx, y - sy];
     const length = Math.hypot(ux, uy);
 
-    if (length < 1e-12) [ux, uy] = [1, 0];
-    else [ux, uy] = [ux / length, uy / length];
+    if (length < 1e-12) {
+      [ux, uy] = [1, 0];
+    } else {
+      [ux, uy] = [ux / length, uy / length];
+    }
     const along = sx * ux + sy * uy;
     const reach = -along + Math.sqrt(Math.max(0, along * along - (sx * sx + sy * sy) + 1));
     const share = Math.min(1, length / reach);
@@ -482,44 +558,41 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
 
     const sweep = (a: Vec3, b: Vec3) =>
       moments.reduce((most, { v, h }) => {
-        if (dot(a, v.toward) >= 0 && dot(b, v.toward) >= 0) return most;
+        if (dot(a, v.toward) >= 0 && dot(b, v.toward) >= 0) {
+          return most;
+        }
         const [ax, ay] = place(a, v, h);
         const [bx, by] = place(b, v, h);
 
         return Math.max(most, Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by)));
       }, 0);
 
-    const split = (a: Vec3, b: Vec3, depth: number, out: Vec3[]): void => {
+    const split = (a: Vec3, b: Vec3, depth: number, out: Array<Vec3>): void => {
       if (depth < 16 && angle(a, b) > 1e-5 && sweep(a, b) > fold) {
         const middle = slerp(a, b, 0.5);
         split(a, middle, depth + 1, out);
         split(middle, b, depth + 1, out);
-      } else out.push(b);
+      } else {
+        out.push(b);
+      }
     };
 
     return (strand: Strand): Strand => {
       const { points, closed } = strand;
-      const out: Vec3[] = [points[0]!];
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
+      const out: Array<Vec3> = [points[0]!];
 
-      for (let i = 1; i < points.length + (closed ? 1 : 0); i++)
+      for (let i = 1; i < points.length + (closed ? 1 : 0); i++) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         split(points[i - 1]!, points[i % points.length]!, 0, out);
+      }
 
-      if (closed) out.pop();
+      if (closed) {
+        out.pop();
+      }
 
       return { points: out, closed };
     };
-  };
-
-  const bands = (list: readonly Unit[]): [number, Unit[]][] => {
-    const found = new Map<number, Unit[]>();
-
-    for (const one of list) {
-      const middle = one.strands[0]!.points.reduce(add, ORIGIN);
-      const band = Math.floor((Math.atan2(middle[1], middle[0]) / RAD + 180) / BAND);
-      found.set(band, [...(found.get(band) ?? []), one]);
-    }
-
-    return [...found.keys()].sort((a, b) => a - b).map((band) => [band, found.get(band)!]);
   };
 
   const seen = (p: Vec3): boolean =>
@@ -527,7 +600,9 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     watching.some((t) => {
       const v = view(t);
 
-      if (dot(p, v.toward) < -0.2) return false;
+      if (dot(p, v.toward) < -0.2) {
+        return false;
+      }
       const [x, y] = screen(dot(p, v.right), dot(p, v.up));
 
       return x > frame[0] - 80 && x < frame[2] + 80 && y > frame[1] - 80 && y < frame[3] + 80;
@@ -541,15 +616,16 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
         : one.strands,
     }));
 
-    if (list.length === 0)
+    if (list.length === 0) {
       throw new SceneError(
         `globe() found no lines or rings to draw in ${what}.`,
         "Pass GeoJSON with a line or a polygon larger than simplify.",
       );
+    }
     const hole = pivot(list.flatMap((one) => one.strands));
     const fine = folded(hole);
 
-    const all = bands(list);
+    const all = bandsHelper(list);
 
     const pieces = all.map(([band, group]) => {
       const lo = band * BAND - 180;
@@ -567,7 +643,9 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
 
       const inside = group.some((one) => one.polygon && geoContains(one.polygon, [0, hole.lat]));
 
-      if (!inside) return fit((t) => rings(placed(t), closed), key);
+      if (!inside) {
+        return fit((t) => rings(placed(t), closed), key);
+      }
 
       const sign = Math.sign(
         placed(0).reduce((sum, ring, i) => sum + (closed[i] ? area(ring) : 0), 0),
@@ -589,7 +667,7 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     return made(what, pieces);
   };
 
-  const visible = (arc: Arc, v: View, count: number): [number, number][] => {
+  const visible = (arc: Arc, v: View, count: number): Array<[number, number]> => {
     const side = cross(arc.axis, arc.zero);
 
     const at = (theta: number) =>
@@ -611,17 +689,21 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     let lo: number;
     let hi: number;
 
-    if (full)
+    if (full) {
       [lo, hi] = half >= Math.PI ? [peak - Math.PI, peak + Math.PI] : [peak - half, peak + half];
-    else {
+    } else {
       const middle = (arc.start + arc.end) / 2;
       const near = peak + 2 * Math.PI * Math.round((middle - peak) / (2 * Math.PI));
       [lo, hi] = [Math.max(arc.start, near - half), Math.min(arc.end, near + half)];
 
-      if (lo > hi) lo = hi = near - half > arc.end ? arc.end : arc.start;
+      if (lo > hi) {
+        lo = hi = near - half > arc.end ? arc.end : arc.start;
+      }
     }
 
-    if (hi - lo < 1e-9) lo = hi = full ? peak : lo;
+    if (hi - lo < 1e-9) {
+      lo = hi = full ? peak : lo;
+    }
 
     return Array.from({ length: count }, (_, i) => {
       const p = at(lo + ((hi - lo) * i) / (count - 1));
@@ -633,7 +715,7 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
   };
 
   const arcs = (
-    all: readonly ((t: number) => Arc)[],
+    all: ReadonlyArray<(t: number) => Arc>,
     what: string,
     name: string,
     slack = 1,
@@ -648,6 +730,7 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     const near = all.flatMap((arcAt, i) =>
       !frame ||
       watching.some((t) =>
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         visible(arcAt(t), view(t), counts[i]!).some(
           ([x, y]) =>
             x > frame[0] - 80 && x < frame[2] + 80 && y > frame[1] - 80 && y < frame[3] + 80,
@@ -657,12 +740,15 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
         : [],
     );
 
-    if (near.length === 0) return made(what, []);
+    if (near.length === 0) {
+      return made(what, []);
+    }
 
     return made(what, [
       fit(
         (t) =>
           rings(
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
             near.map((i) => visible(all[i]!(t), view(t), counts[i]!)),
             near.map(() => false),
           ),
@@ -670,26 +756,6 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
         slack,
       ),
     ]);
-  };
-
-  const dated = (date: Dated, caller: string) => {
-    const at = (t: number): Date => {
-      const found = date instanceof Date ? date : date(t);
-
-      if (!(found instanceof Date) || !Number.isFinite(found.getTime()))
-        throw new SceneError(
-          `${caller} needs a Date, or a function from seconds to a Date, and got ${String(found)}.`,
-          "Pass new Date(Date.UTC(2026, 5, 21)), or (t) => new Date(start + t * 3_600_000).",
-        );
-
-      return found;
-    };
-
-    return (t: number) => {
-      const [lon, lat] = sun(at(t));
-
-      return vec([lon + 180, -lat]);
-    };
   };
 
   const regions = source.places.map((one): GlobeRegion => ({
@@ -714,11 +780,12 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
       return outline(source.land, "the globe's land", "land");
     },
     get borders() {
-      if (!source.borders)
+      if (!source.borders) {
         throw new SceneError(
           "globe() reads borders only from TopoJSON, which knows which edges two regions share, and this data is GeoJSON.",
           "Load TopoJSON, such as world-atlas's countries-110m.json.",
         );
+      }
 
       return outline(source.borders, "the globe's borders", "borders");
     },
@@ -765,11 +832,12 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     route(from, to) {
       const [a, b] = [vec(lonLat(from, "route()")), vec(lonLat(to, "route()"))];
 
-      if (angle(a, b) < 1e-9)
+      if (angle(a, b) < 1e-9) {
         throw new SceneError(
           `route([${from.join(", ")}], [${to.join(", ")}]) starts where it ends.`,
           "Give two different places.",
         );
+      }
 
       const arc: Arc = {
         axis: unit(cross(a, b)),
@@ -785,39 +853,51 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
       from,
       to,
       progress,
-      { turn: heading = false, over: window, fade = 0.08, ease: curve = (u: number) => u } = {},
+      { turn: heading = false, when: window, fade = 0.08, curve = ease.linear } = {},
     ) {
       const [a, b] = [vec(lonLat(from, "ride()")), vec(lonLat(to, "ride()"))];
 
-      if (angle(a, b) < 1e-9)
+      if (angle(a, b) < 1e-9) {
         throw new SceneError(
           `ride([${from.join(", ")}], [${to.join(", ")}]) starts where it ends.`,
           "Give two different places.",
         );
+      }
 
       positive(fade, "ride()'s fade", "Give the share of the radius to fade over, such as 0.08.");
-      const span = window ?? turn?.over;
+      const span = window ?? turn?.when;
 
-      if (!span)
+      if (!span) {
         throw new SceneError(
-          "ride() on a globe that does not turn needs the seconds to follow, as over.",
-          "Write ride(from, to, progress, { over: span(0, 8) }).",
+          "ride() on a globe that does not turn needs the seconds to follow, as when.",
+          "Write ride(from, to, progress, { when: span(0, 8) }).",
+        );
+      }
+
+      checkSpan(progress, "ride()'s progress");
+      checkSpan(span, "ride()'s when");
+      const globeTime = (t: number) => t + span.start - (turn?.when.start ?? 0);
+
+      const share = (t: number) => {
+        const progressAt = Math.min(
+          1,
+          Math.max(0, (t + span.start - progress.start) / progress.duration),
         );
 
-      const shape = curve instanceof Function ? curve : (u: number) => easeAt(curve, u);
-
-      const share = (t: number) =>
-        Math.min(1, Math.max(0, shape((t - progress.start) / progress.over)));
+        return progressAt === 0 || progressAt === 1
+          ? progressAt
+          : Math.min(1, Math.max(0, ease.at(curve, progressAt)));
+      };
 
       const at = (s: number, t: number) => {
-        const [p, v] = [slerp(a, b, s), view(t)];
+        const [p, v] = [slerp(a, b, s), view(globeTime(t))];
 
         return screen(dot(p, v.right), dot(p, v.up));
       };
 
       const first = (() => {
-        const [x, y] = at(0.5, span.start);
-        const [x2, y2] = at(0.51, span.start);
+        const [x, y] = at(0.5, 0);
+        const [x2, y2] = at(0.51, 0);
 
         return Math.atan2(y2 - y, x2 - x) / RAD;
       })();
@@ -832,7 +912,7 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
       };
 
       const shown = (t: number) =>
-        Math.min(1, Math.max(0, dot(slerp(a, b, share(t)), view(t).toward) / fade));
+        Math.min(1, Math.max(0, dot(slerp(a, b, share(t)), view(globeTime(t)).toward) / fade));
 
       return {
         offset: sampled((t) => at(share(t), t), span, { tolerance }),
@@ -841,12 +921,12 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
       };
     },
     terminator(date) {
-      const dark = dated(date, "terminator()");
+      const dark = datedHelper(date, "terminator()");
 
       return arcs([(t) => circleArc(dark(t), Math.PI / 2)], "terminator()", "terminator");
     },
     night(date) {
-      const dark = dated(date, "night()");
+      const dark = datedHelper(date, "night()");
       const count = 49;
 
       const sample = (t: number) => {
@@ -857,13 +937,16 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
         const a: Vec3 = flat < 1e-9 ? [1, 0, 0] : [n[1] / flat, -n[0] / flat, 0];
         let b = cross(n, a);
 
-        if (b[2] < 0) b = scale(b, -1);
+        if (b[2] < 0) {
+          b = scale(b, -1);
+        }
         let c: Vec3 = [-a[1], a[0], 0];
         const toward = dot(c, n);
         const bulge = c[0] * b[0] + c[1] * b[1];
 
-        if (Math.abs(toward) > 1e-9 ? toward < 0 : n[2] >= 0 ? bulge > 0 : bulge < 0)
+        if (Math.abs(toward) > 1e-9 ? toward < 0 : n[2] >= 0 ? bulge > 0 : bulge < 0) {
           c = scale(c, -1);
+        }
 
         const edge = Array.from({ length: count }, (_, i) => {
           const theta = (Math.PI * i) / (count - 1);
@@ -897,23 +980,28 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
 
       const shown = (t: number) => Math.min(1, Math.max(0, dot(p, view(t).toward) / fade));
 
-      if (!turn) return { offset: where(0), opacity: shown(0) };
+      if (!turn) {
+        return { offset: where(0), opacity: shown(0) };
+      }
       const seen = times.filter((t) => shown(t) > 0);
 
       const held = (t: number): Vec => {
-        if (shown(t) > 0 || seen.length === 0) return where(t);
+        if (shown(t) > 0 || seen.length === 0) {
+          return where(t);
+        }
 
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Prepared strands and aligned frame samples keep these bounded geometry indices populated.
         return where(seen.find((s) => s >= t) ?? seen.findLast((s) => s <= t)!);
       };
 
       return {
-        offset: sampled(held, turn.over, { tolerance }),
-        opacity: sampled(shown, turn.over, { tolerance: 0.02 }),
+        offset: sampled(held, turn.when, { tolerance }),
+        opacity: sampled(shown, turn.when, { tolerance: 0.02 }),
       };
     },
-    facing,
+    facing: (t) => facing(t - (turn?.when.start ?? 0)),
     locate(at, t) {
-      const v = view(t);
+      const v = view(t - (turn?.when.start ?? 0));
       const p = vec(lonLat(at, "locate()"));
       const [x, y] = screen(dot(p, v.right), dot(p, v.up));
 
@@ -936,23 +1024,27 @@ export const GlobeShape = ({
   trim,
   ...rest
 }: GlobeShapeProps): SceneElement => {
-  if (!of || !Array.isArray(of.pieces))
+  const pieces = of?.pieces;
+  if (!of || !Array.isArray(of.pieces)) {
     throw new SceneError(
       `<GlobeShape> takes of={…} from a globe, such as of={earth.land}, got ${String(of)}.`,
       "Pass what a globe() returns: land, borders, region(…).outline, route(…), night(…).",
     );
+  }
 
-  if (fill === undefined && stroke === undefined)
+  if (fill === undefined && stroke === undefined) {
     throw new SceneError(
       `<GlobeShape> of ${of.what} paints nothing: it has no fill and no stroke.`,
       "Give it fill or stroke.",
     );
+  }
 
-  if (draw !== undefined && trim !== undefined)
+  if (draw !== undefined && trim !== undefined) {
     throw new SceneError(
       `<GlobeShape> of ${of.what} has both draw and trim.`,
       "Give draw or trim, not both: draw={x} is trim={[0, x]}.",
     );
+  }
 
   const paint = {
     ...(fill !== undefined && { fill }),
@@ -965,8 +1057,8 @@ export const GlobeShape = ({
 
   return (
     <Group {...rest} clip={circle(of.radius)}>
-      {of.pieces.map((geometry, i) => (
-        <Shape key={of.keys[i]!} geometry={geometry} {...paint} />
+      {pieces.map((geometry, i) => (
+        <Shape key={of.keys[i]} geometry={geometry} {...paint} />
       ))}
     </Group>
   );

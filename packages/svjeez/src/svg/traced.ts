@@ -31,10 +31,12 @@ const pathOf = (raw: string): string =>
     ? decodeURIComponent(raw.slice(7).replace(/^\/([A-Za-z]:)/, "$1"))
     : raw;
 
-const slash = (path: string): string => path.replace(/\\/g, "/");
+const slash = (path: string): string => path.replaceAll("\\", "/");
 
 export const caller = (): JsxSource | undefined => {
-  if (!scope[TRACE]?.within) return undefined;
+  if (!scope[TRACE]?.within) {
+    return undefined;
+  }
   const limit = Error.stackTraceLimit;
   Error.stackTraceLimit = 80;
   const stack = new Error().stack ?? "";
@@ -49,16 +51,22 @@ export const thrownFrom = (error: Error): JsxSource | undefined =>
 const frameIn = (stack: string): JsxSource | undefined => {
   const directory = scope[TRACE]?.within;
 
-  if (!directory) return undefined;
+  if (!directory) {
+    return undefined;
+  }
   const within = slash(directory).replace(/\/?$/, "/");
 
   for (const line of stack.split("\n")) {
     const match = FRAME.exec(line);
 
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const fileName = slash(pathOf(match[1] ?? ""));
 
-    if (!fileName.startsWith(within) || fileName.includes("/node_modules/")) continue;
+    if (!fileName.startsWith(within) || fileName.includes("/node_modules/")) {
+      continue;
+    }
 
     return { fileName, lineNumber: Number(match[2]), columnNumber: Number(match[3]) };
   }

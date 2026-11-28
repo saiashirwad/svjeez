@@ -15,12 +15,12 @@ npm install @svjeez/diagrams @svjeez/fonts svjeez
 
 - **Builder functions, not JSX components:** Call `const chart = flowchart(spec, options)` at module top level. Layout runs immediately and returns a `Diagram` object: `{ node, with(between), size, ref, part(id), when(id), span }` (plus type-specific helpers like `.route()`, `.edge()`, `.message()`, `.walk()`).
 - **Natural top-left sizing:** Diagrams draw at `[0, 0]` to `chart.size` with no background. Size the scene from `chart.size` (`[chart.size[0] + 2 * M, chart.size[1] + 2 * M]`) or center/scale with `<Align>` + `<Group scale={...}>`. Add `<Shape geometry={canvas.rect} fill={theme.background} />` yourself.
-- **`reveal` is a per-item beat, not total duration:** `reveal: span(0.2, 0.3)` reveals item `i` at `0.2 + i * 0.3` over `0.3s` (total = `start + n * over`). Passing a record `{ id: span(...) }` reveals only the named ids; unnamed items start visible.
+- **`reveal` is a per-item beat, not total duration:** `reveal: span(0.2, 0.3)` reveals item `i` at `0.2 + i * 0.3` over `0.3s` (total = `start + n * duration`). Passing a record `{ id: span(...) }` reveals only the named ids; unnamed items start visible.
 - **Type-specific reveal & travel:**
   - `flowchart`: edges draw automatically when endpoints reveal; use `draw: { "a->b": Anim<number> }` only when those nodes are omitted from `reveal`. `chart.route(from, to)` returns a `Route` with `.geometry` and `.travel(span)` (draw overlays between edges and nodes via `chart.with(<Group>...</Group>)`).
   - `sequence`: `reveal` keys are 1-based across messages and notes together (`"message-1"`, `"note-2"`), while `chart.message(i)` is 0-based and returns `{ span, route }`. `part()`/`when()` address actors only.
   - `stateMachine`: has no `reveal`. Play transitions with `const walk = machine.walk(path, { at: span(...) })` and render `machine.with(walk.node)`.
-  - `lanes`: requires `scale` (px/sec); `reveal: span(start, over)` fits the entire timeline into `over`.
+  - `lanes`: requires `scale` (px/sec); `reveal: span(start, duration)` fits the entire timeline into `duration`.
 - **Roles and ids:** Node ids are TS-checked object keys (non-empty, no `/`). `role: "task" | "input" | "output" | "tool" | "decision" | "store"` picks both outline and color from `colors.roles`; `shape` overrides outline only; `style` overrides paint.
 
 ## API map
@@ -86,7 +86,7 @@ export default scene(
       <Align motion={exit(span(3.9, 0.5))}>
         {chart.with(
           <Group>
-            <Shape geometry={route.geometry} stroke={{ color: theme.orange, width: 2.5, cap: "round" }} draw={track(0).to(1, trip, ease.linear)} />
+            <Shape geometry={route.geometry} stroke={{ paint: theme.orange, width: 2.5, cap: "round" }} draw={track(0).to(1, trip, { curve: ease.linear })} />
             <Shape geometry={circle(5)} fill={theme.orange} offset={route.travel(trip)} opacity={track(0).to(1, span(trip.start, 0.15)).to(0, span(trip.end - 0.2, 0.2))} />
           </Group>,
         )}
@@ -98,7 +98,7 @@ export default scene(
 
 ## Gotchas
 
-- `offset in motion of <Group> "c" runs until Ns, past the Ms scene` → `reveal: span(start, over)` is per item; shorten `over`, use a reveal record, or lengthen `duration`.
+- `offset in motion of <Group> "c" runs until Ns, past the Ms scene` → `reveal: span(start, duration)` is per item; shorten `duration`, use a reveal record, or lengthen `duration`.
 - `off-canvas error` on diagram nodes → Size the scene from `chart.size` or wrap in `<Align><Group scale={...}>`.
 - `flowchart() draws "a->b" from a draw timeline, but its reveal already draws it` → Either drop `draw["a->b"]` or omit its endpoints from `reveal`.
 - `sequence() has no part "message-5"` → Use `chart.message(i).span` (0-based) for row timing; `part()` addresses actors only.

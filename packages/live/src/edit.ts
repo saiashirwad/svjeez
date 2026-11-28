@@ -1,12 +1,6 @@
 import { Effect } from "effect";
-import {
-  DuplicateId,
-  InvalidValue,
-  NotEditable,
-  StaleSource,
-  UnknownId,
-  type EditError,
-} from "./errors.ts";
+import { DuplicateId, InvalidValue, NotEditable, StaleSource, UnknownId } from "./errors.ts";
+import type { EditError } from "./errors.ts";
 import { chainOf, elementOf, parse, verbatimBreaks } from "./source.ts";
 import { attributeValue, hash, jsString, PROTOTYPE_KEYS, unified } from "./text.ts";
 import type {
@@ -34,15 +28,16 @@ const PROP = /^[A-Za-z_$][\w$-]*$/;
 const COMPONENT = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
 const LOCAL_ID = /^[A-Za-z0-9_-]+$/;
 
-const applyText = (files: Files, edits: readonly TextEdit[]): Files => {
+const applyText = (files: Files, edits: ReadonlyArray<TextEdit>): Files => {
   const out = new Map(Object.entries(files));
   const sorted = [...edits].sort((a, b) => b.from - a.from);
 
   sorted.forEach((later, i) => {
     const earlier = sorted[i + 1];
 
-    if (earlier && earlier.file === later.file && earlier.to > later.from)
+    if (earlier && earlier.file === later.file && earlier.to > later.from) {
       throw new Error(`Two edits overlap in ${later.file}, at ${later.from}.`);
+    }
   });
 
   for (const { file, from, to, text } of sorted) {
@@ -99,26 +94,32 @@ const reindent = (text: string, indent: string) =>
 const need = (parsed: Parsed, target: Id): Effect.Effect<Element, UnknownId | DuplicateId> => {
   const twice = parsed.duplicates.find((d) => d.id === target);
 
-  if (twice) return Effect.fail(new DuplicateId({ id: twice.id, ranges: twice.ranges }));
+  if (twice) {
+    return Effect.fail(new DuplicateId({ id: twice.id, ranges: twice.ranges }));
+  }
   const found = elementOf(parsed, target);
 
   return found ? Effect.succeed(found) : Effect.fail(new UnknownId({ target }));
 };
 
 const checkProp = (target: Id, prop: string): Effect.Effect<void, InvalidValue | NotEditable> => {
-  if (prop.startsWith("..."))
+  if (prop.startsWith("...")) {
     return Effect.fail(new NotEditable({ target, prop, reason: "spread" }));
+  }
 
-  if (PROTOTYPE_KEYS.has(prop))
+  if (PROTOTYPE_KEYS.has(prop)) {
     return Effect.fail(
       new InvalidValue({ target, prop, issue: `the prop name "${prop}" is not allowed` }),
     );
+  }
 
-  if (!PROP.test(prop))
+  if (!PROP.test(prop)) {
     return Effect.fail(new InvalidValue({ target, prop, issue: "this is not a prop name" }));
+  }
 
-  if (prop === "id")
+  if (prop === "id") {
     return Effect.fail(new InvalidValue({ target, prop, issue: 'use "rename" to change an id' }));
+  }
 
   return Effect.void;
 };
@@ -156,19 +157,23 @@ const setProp = (parsed: Parsed, e: Extract<Edit, { op: "set" }>) =>
     yield* checkProp(e.target, e.prop);
     const existing = own(el.props, e.prop);
 
-    if (existing && existing.kind !== "literal")
+    if (existing && existing.kind !== "literal") {
       return yield* Effect.fail(
         new NotEditable({ target: e.target, prop: e.prop, reason: existing.kind }),
       );
+    }
     const value = yield* written(e.target, e.prop, e.value, existing);
     const file = el.range.file;
 
-    if (!existing) return applyText(parsed.files, [addAttribute(parsed, el, `${e.prop}${value}`)]);
+    if (!existing) {
+      return applyText(parsed.files, [addAttribute(parsed, el, `${e.prop}${value}`)]);
+    }
 
-    if (existing.kind === "literal" && existing.valueRange)
+    if (existing.kind === "literal" && existing.valueRange) {
       return applyText(parsed.files, [
         { file, from: existing.valueRange.from, to: existing.valueRange.to, text: value.slice(1) },
       ]);
+    }
 
     return applyText(parsed.files, [
       { file, from: existing.range.to, to: existing.range.to, text: value },
@@ -182,12 +187,15 @@ const unsetProp = (parsed: Parsed, e: Extract<Edit, { op: "unset" }>) =>
     yield* checkProp(e.target, e.prop);
     const existing = own(el.props, e.prop);
 
-    if (!existing) return parsed.files;
+    if (!existing) {
+      return parsed.files;
+    }
 
-    if (existing.kind !== "literal")
+    if (existing.kind !== "literal") {
       return yield* Effect.fail(
         new NotEditable({ target: e.target, prop: e.prop, reason: existing.kind }),
       );
+    }
     const index = el.attributes.indexOf(existing);
     const before = el.attributes[index - 1];
 
@@ -249,7 +257,9 @@ const place = (
     if (isAfter(at)) {
       const anchor = kids.includes(at.after) ? elementOf(parsed, at.after) : undefined;
 
-      if (!anchor) return yield* Effect.fail(new UnknownId({ target: at.after }));
+      if (!anchor) {
+        return yield* Effect.fail(new UnknownId({ target: at.after }));
+      }
       const beside = direct(anchor);
       const anchorCode = src(parsed, beside.file);
       const own = startsLine(anchorCode, beside.from);
@@ -263,7 +273,7 @@ const place = (
       };
     }
 
-    if (!Number.isInteger(at) || at < 0 || at > kids.length)
+    if (!Number.isInteger(at) || at < 0 || at > kids.length) {
       return yield* Effect.fail(
         new InvalidValue({
           target: parent.id,
@@ -271,6 +281,7 @@ const place = (
           issue: `at must be a whole number from 0 to ${kids.length}`,
         }),
       );
+    }
     const anchor = kids[at] ? elementOf(parsed, kids[at]) : undefined;
 
     if (anchor) {
@@ -303,13 +314,14 @@ const place = (
 
     const content = code.slice(parent.open.to, parent.closeStart);
 
-    if (!content.trim())
+    if (!content.trim()) {
       return {
         file,
         from: parent.open.to,
         to: parent.closeStart,
         text: `\n${childIndent}${body}\n${parentIndent}`,
       };
+    }
     const end = parent.open.to + content.trimEnd().length;
 
     return { file, from: end, to: end, text: `\n${childIndent}${body}` };
@@ -320,20 +332,23 @@ const insertElement = (parsed: Parsed, e: Extract<Edit, { op: "insert" }>) =>
     const parent = yield* need(parsed, e.parent);
     const { component, id, props = {}, from } = e.element;
 
-    if (!COMPONENT.test(component))
+    if (!COMPONENT.test(component)) {
       return yield* Effect.fail(
         new InvalidValue({ target: id, prop: "", issue: "this is not a component name" }),
       );
+    }
 
-    if (!LOCAL_ID.test(id))
+    if (!LOCAL_ID.test(id)) {
       return yield* Effect.fail(
         new InvalidValue({ target: id, prop: "id", issue: "an id is letters, digits, _ and -" }),
       );
+    }
     const full = parent.scope ? `${parent.scope}/${id}` : id;
     const clash = elementOf(parsed, full);
 
-    if (clash)
+    if (clash) {
       return yield* Effect.fail(new DuplicateId({ id: full, ranges: [clash.range, parent.range] }));
+    }
     const text = yield* elementText(component, id, props, full);
 
     const file = parent.range.file;
@@ -367,7 +382,7 @@ const removeElement = (parsed: Parsed, e: Extract<Edit, { op: "remove" }>) =>
   Effect.gen(function* () {
     const el = yield* need(parsed, e.target);
 
-    if (el.parent === undefined)
+    if (el.parent === undefined) {
       return yield* Effect.fail(
         new InvalidValue({
           target: e.target,
@@ -375,6 +390,7 @@ const removeElement = (parsed: Parsed, e: Extract<Edit, { op: "remove" }>) =>
           issue: "an element with no parent can't be removed",
         }),
       );
+    }
 
     return applyText(parsed.files, [removal(parsed, el)]);
   });
@@ -387,26 +403,34 @@ const moveElement = (parsed: Parsed, e: Extract<Edit, { op: "move" }>) =>
     const refuse = (issue: string) =>
       Effect.fail(new InvalidValue({ target: e.target, prop: "", issue }));
 
-    if (el.parent === undefined) return yield* refuse("an element with no parent can't be moved");
+    if (el.parent === undefined) {
+      return yield* refuse("an element with no parent can't be moved");
+    }
 
-    if (parent.scope !== el.scope)
+    if (parent.scope !== el.scope) {
       return yield* refuse("moving between components would change its id");
+    }
 
     for (
       let up: Element | undefined = parent;
       up;
       up = up.parent ? elementOf(parsed, up.parent) : undefined
-    )
-      if (up.id === el.id) return yield* refuse("an element can't move into itself");
+    ) {
+      if (up.id === el.id) {
+        return yield* refuse("an element can't move into itself");
+      }
+    }
 
-    if (isAfter(e.at) && e.at.after === el.id)
+    if (isAfter(e.at) && e.at.after === el.id) {
       return yield* refuse("an element can't move after itself");
+    }
 
     if (parent.id === el.parent) {
       const index = parent.children.indexOf(el.id);
 
-      if (isAfter(e.at) ? parent.children[index - 1] === e.at.after : e.at === index)
+      if (isAfter(e.at) ? parent.children[index - 1] === e.at.after : e.at === index) {
         return parsed.files;
+      }
     }
 
     const code = src(parsed, el.range.file);
@@ -421,7 +445,7 @@ const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
   Effect.gen(function* () {
     const el = yield* need(parsed, e.target);
 
-    if (!LOCAL_ID.test(e.to))
+    if (!LOCAL_ID.test(e.to)) {
       return yield* Effect.fail(
         new InvalidValue({
           target: e.target,
@@ -429,13 +453,17 @@ const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
           issue: "an id is letters, digits, _ and -",
         }),
       );
+    }
 
-    if (e.to === el.local) return parsed.files;
+    if (e.to === el.local) {
+      return parsed.files;
+    }
     const full = el.scope ? `${el.scope}/${e.to}` : e.to;
     const clash = elementOf(parsed, full);
 
-    if (clash)
+    if (clash) {
       return yield* Effect.fail(new DuplicateId({ id: full, ranges: [clash.range, el.range] }));
+    }
     const code = src(parsed, el.idRange.file);
 
     const written =
@@ -443,15 +471,17 @@ const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
         ? `{"${e.to}"}`
         : `${code[el.idRange.from]}${e.to}${code[el.idRange.from]}`;
 
-    const edits: TextEdit[] = [{ ...el.idRange, text: written }];
+    const edits: Array<TextEdit> = [{ ...el.idRange, text: written }];
 
     for (const ref of parsed.refs) {
       const rewritten = renamedRef(parsed, ref, el, full, e.to);
 
-      if (rewritten === undefined) continue;
+      if (rewritten === undefined) {
+        continue;
+      }
       const head = rewritten.text.split("/")[0] ?? "";
 
-      if (rewritten.fromScene && ref.scope && elementOf(parsed, `${ref.scope}/${head}`))
+      if (rewritten.fromScene && ref.scope && elementOf(parsed, `${ref.scope}/${head}`)) {
         return yield* Effect.fail(
           new InvalidValue({
             target: e.target,
@@ -459,6 +489,7 @@ const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
             issue: `ref("${ref.id}") in ${ref.scope} would point at that component's own "${head}", not at this element`,
           }),
         );
+      }
 
       edits.push({ ...ref.range, text: jsString(rewritten.text) });
     }
@@ -487,15 +518,19 @@ const renamedRef = (
   const head = id.split("/")[0] ?? "";
   const shadow = scope ? elementOf(parsed, `${scope}/${head}`) : undefined;
 
-  if (!shadow && (id === el.id || id.startsWith(`${el.id}/`)))
+  if (!shadow && (id === el.id || id.startsWith(`${el.id}/`))) {
     return { text: full + id.slice(el.id.length), fromScene: true };
+  }
 
-  if (scope && scope === el.scope && (id === el.local || id.startsWith(`${el.local}/`)))
+  if (scope && scope === el.scope && (id === el.local || id.startsWith(`${el.local}/`))) {
     return { text: to + id.slice(el.local.length), fromScene: false };
+  }
 
-  const at = chainOf(parsed, scope, id)?.findIndex((step) => step === el) ?? -1;
+  const at = chainOf(parsed, scope, id)?.indexOf(el) ?? -1;
 
-  if (at > 0) return { text: id.split("/").with(at, to).join("/"), fromScene: false };
+  if (at > 0) {
+    return { text: id.split("/").with(at, to).join("/"), fromScene: false };
+  }
 
   return undefined;
 };
@@ -542,7 +577,7 @@ export interface Edited extends Change {
  */
 export const edit = (
   parsed: Parsed,
-  edits: readonly Edit[],
+  edits: ReadonlyArray<Edit>,
   current?: Files,
 ): Effect.Effect<Edited, EditError> =>
   Effect.gen(function* () {
@@ -554,10 +589,11 @@ export const edit = (
         const text = Object.hasOwn(current, file) ? current[file] : undefined;
         const actual = text === undefined ? undefined : hash(text);
 
-        if (expected !== actual)
+        if (expected !== actual) {
           return yield* Effect.fail(
             new StaleSource({ file, expected: expected ?? "", actual: actual ?? "" }),
           );
+        }
       }
     }
 

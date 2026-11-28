@@ -5,7 +5,8 @@ import { settings } from "@svjeez/og/settings";
 import type { Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import { assets, ROUTE } from "./assets.ts";
 import type { PosterOptions } from "./posters.ts";
-import { createRunner, type Runner } from "./runner.ts";
+import { createRunner } from "./runner.ts";
+import type { Runner } from "./runner.ts";
 import type { Poster, SceneModule } from "./scene.ts";
 
 export { ROUTE, writeScenes } from "./assets.ts";
@@ -14,7 +15,7 @@ export type { PosterOptions } from "./posters.ts";
 
 export type { RenderOptions as StillOptions } from "@svjeez/og/render";
 
-export type { Poster, SceneModule } from "./scene.ts";
+export type { Poster, SceneModule, GetSceneOptions } from "./scene.ts";
 
 export interface SvjeezOptions {
   readonly posters?: PosterOptions;
@@ -43,62 +44,81 @@ export default function svjeez(options: SvjeezOptions = {}): Plugin {
 
       inFilm = resolved.plugins.some((plugin) => plugin.name === "svjeez-dom");
 
-      if (inFilm) return;
+      if (inFilm) {
+        return;
+      }
       settings.cache = pathToFileURL(`${options.cacheDir ?? join(config.cacheDir, "svjeez")}/`);
     },
     configureServer(dev) {
-      if (inFilm) return;
+      if (inFilm) {
+        return;
+      }
       devServer = dev;
       assets.limit = settings.limit = 500;
 
-      dev.middlewares.use(ROUTE, async (request, response, next) => {
-        const asset = assets.files.get(
-          decodeURIComponent(new URL(request.url!, "http://dev").pathname.slice(1)),
-        );
+      dev.middlewares.use(ROUTE, (request, response, next) => {
+        void (async () => {
+          if (!request.url) {
+            return next();
+          }
+          const asset = assets.files.get(
+            decodeURIComponent(new URL(request.url, "http://dev").pathname.slice(1)),
+          );
 
-        if (!asset) return next();
+          if (!asset) {
+            return next();
+          }
 
-        try {
           const bytes = await asset.bytes();
           response.setHeader("Content-Type", asset.type);
           response.setHeader("Cache-Control", "no-store");
           response.end(bytes);
-        } catch (error) {
-          next(error);
-        }
+        })().catch(next);
       });
     },
     watchChange(file) {
-      for (const runner of runners.values()) runner.invalidate(file);
+      for (const runner of runners.values()) {
+        runner.invalidate(file);
+      }
       const ids = feeds.get(file);
 
-      if (!devServer || !ids) return;
+      if (!devServer || !ids) {
+        return;
+      }
 
-      for (const environment of Object.values(devServer.environments))
+      for (const environment of Object.values(devServer.environments)) {
         for (const id of ids) {
           const node = environment.moduleGraph.getModuleById(id);
 
-          if (node) environment.moduleGraph.invalidateModule(node);
+          if (node) {
+            environment.moduleGraph.invalidateModule(node);
+          }
         }
+      }
 
       devServer.ws.send({ type: "full-reload" });
     },
     async load(id) {
       const query = QUERY.exec(id);
 
-      if (!query) return;
+      if (!query) {
+        return;
+      }
       const file = id.slice(0, query.index);
       let runner = runners.get(this.environment.name);
 
-      if (!runner) runners.set(this.environment.name, (runner = createRunner(config)));
+      if (!runner) {
+        runners.set(this.environment.name, (runner = createRunner(config)));
+      }
 
-      const flags = query[1]!.split("&").slice(1);
+      const flags = (query[1] ?? "").split("&").slice(1);
       const unknown = flags.find((flag) => !FLAGS.includes(flag));
 
-      if (unknown !== undefined)
+      if (unknown !== undefined) {
         throw new Error(
           `${id} has the unknown flag "${unknown}". The flags of ?svjeez are ${FLAGS.map((flag) => `&${flag}`).join(" and ")}, in any order.`,
         );
+      }
 
       const inline = flags.includes("inline");
 
@@ -121,18 +141,24 @@ export default function svjeez(options: SvjeezOptions = {}): Plugin {
       const { src, width, height, title, desc, svg, posters } = image;
       const server = this.environment.config.consumer === "server" || inline;
 
-      if (config.command === "serve")
+      if (config.command === "serve") {
         return `export default ${JSON.stringify({ src, width, height, title, desc, posters, ...(server && { svg }) } satisfies SceneModule)}`;
+      }
 
       const name = basename(file, extname(file));
 
       const emit = (fileName: string, source: string | Uint8Array) =>
         `import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: "asset", name: fileName, source })}`;
 
-      const still = async ({ src: url, width: wide }: Poster, scheme: string) =>
-        `{ src: ${emit(`${name}-${scheme}-${wide}.webp`, await assets.files.get(url.slice(ROUTE.length))!.bytes())}, width: ${wide} }`;
+      const still = async ({ src: url, width: wide }: Poster, scheme: string) => {
+        const asset = assets.files.get(url.slice(ROUTE.length));
+        if (!asset) {
+          throw new Error(`Missing scene poster asset: ${url}`);
+        }
+        return `{ src: ${emit(`${name}-${scheme}-${wide}.webp`, await asset.bytes())}, width: ${wide} }`;
+      };
 
-      const stills = async (list: readonly Poster[], scheme: string) =>
+      const stills = async (list: ReadonlyArray<Poster>, scheme: string) =>
         `[${(await Promise.all(list.map((one) => still(one, scheme)))).join(", ")}]`;
 
       return `export default {

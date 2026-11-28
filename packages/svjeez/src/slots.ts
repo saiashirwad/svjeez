@@ -26,11 +26,15 @@ const hosting = new WeakMap<Element, () => void>();
 
 const SVG = "http://www.w3.org/2000/svg";
 
+const isSvgElement = (element: Element): element is SVGElement => element.namespaceURI === SVG;
+const isSvgGroup = (element: Element | null): element is SVGGElement =>
+  element !== null && isSvgElement(element) && element.localName === "g";
+
 export const slotOf = (root: Element, name: string): SlotControl => {
   const selector = `g[data-slot="${CSS.escape(name)}"]`;
   const element = root.matches(selector) ? root : root.querySelector(selector);
 
-  if (!(element instanceof SVGGElement)) {
+  if (!isSvgGroup(element)) {
     const names = [...root.querySelectorAll("[data-slot]")].map(
       (one) => `"${one.getAttribute("data-slot")}"`,
     );
@@ -48,12 +52,13 @@ export const slotOf = (root: Element, name: string): SlotControl => {
 
   const host = (node: HTMLElement) => {
     hosting.get(element)?.();
-    const fallback = [...element.children].filter((child) => child instanceof SVGElement);
+    const fallback = [...element.children].filter(isSvgElement);
     const styles = fallback.map((child) => child.getAttribute("style"));
     const frame = document.createElementNS(SVG, "foreignObject");
 
-    for (const [attribute, value] of Object.entries(box))
+    for (const [attribute, value] of Object.entries(box)) {
       frame.setAttribute(attribute, String(value));
+    }
 
     for (const child of fallback) {
       child.style.setProperty("opacity", "0", "important");
@@ -64,15 +69,20 @@ export const slotOf = (root: Element, name: string): SlotControl => {
     element.append(frame);
 
     const release = () => {
-      if (hosting.get(element) !== release) return;
+      if (hosting.get(element) !== release) {
+        return;
+      }
       hosting.delete(element);
       frame.remove();
 
       fallback.forEach((child, at) => {
         const style = styles[at];
 
-        if (style === null || style === undefined) child.removeAttribute("style");
-        else child.setAttribute("style", style);
+        if (style === null || style === undefined) {
+          child.removeAttribute("style");
+        } else {
+          child.setAttribute("style", style);
+        }
       });
     };
 

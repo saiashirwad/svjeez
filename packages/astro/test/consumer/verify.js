@@ -22,4 +22,4 @@ assert.equal(
 
 assert.ok(existsSync(`dist${src("imported")}`), "the ?svjeez import's file is in the build");
 
-console.log(`✓ built ${scene}, its poster, and the ?svjeez import`);
+process.stdout.write(`✓ built ${scene}, its poster, and the ?svjeez import\n`);

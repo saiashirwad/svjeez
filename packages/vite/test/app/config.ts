@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
-import { defaultServerConditions, type InlineConfig } from "vite";
+import { defaultServerConditions } from "vite";
+import type { InlineConfig } from "vite";
 import svjeez from "../../src/index.ts";
 
 export const appConfig = (root = import.meta.dirname): InlineConfig => ({

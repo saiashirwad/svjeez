@@ -1,4 +1,6 @@
-import { highlight, tsx, type CodeRole } from "@svjeez/code";
+import { required } from "../required.ts";
+import { highlight, tsx } from "@svjeez/code";
+import type { CodeRole } from "@svjeez/code";
 import {
   Center,
   Group,
@@ -12,14 +14,9 @@ import {
   path,
   rect,
   track,
-  type Anim,
-  type Paint,
-  type Ref,
-  type SceneElement,
-  type Span,
-  type Vec,
 } from "svjeez";
-import type { Anchor, Child, Layers } from "svjeez/tools";
+import type { Anim, Paint, Ref, SceneElement, Span, Vec, Anchor, Child, Layers } from "svjeez";
+
 import { mono, theme } from "../../../examples/theme";
 import { CODE } from "../palettes";
 
@@ -40,7 +37,7 @@ export const Window = ({ handle, size: [w, h], title, children }: WindowProps): 
     height={h}
     radius={12}
     fill={theme.background}
-    stroke={{ color: theme.raised, width: 1 }}
+    stroke={{ paint: theme.raised, width: 1 }}
   >
     <Group>
       <Center width={w - 2} height={BAR}>
@@ -70,7 +67,7 @@ export const Selection = ({ size: [w, h], march }: SelectionProps): SceneElement
   <Group>
     <Shape
       geometry={rect(w, h, { radius: 4 })}
-      stroke={{ color: theme.blue, width: 1.5, dash: [7, 5], dashOffset: march }}
+      stroke={{ paint: theme.blue, width: 1.5, dash: [7, 5], dashOffset: march }}
     />
     {[0, w].flatMap((x) =>
       [0, h].map((y) => (
@@ -79,7 +76,7 @@ export const Selection = ({ size: [w, h], march }: SelectionProps): SceneElement
           at={[x, y]}
           anchor="center"
           fill={theme.background}
-          stroke={{ color: theme.blue, width: 1.5 }}
+          stroke={{ paint: theme.blue, width: 1.5 }}
         />
       )),
     )}
@@ -102,7 +99,7 @@ export interface Word {
 export const word = (code: Ref, source: string, text: string): Word => {
   const lines = source.split("\n");
   const n = lines.findIndex((l) => l.includes(text));
-  const before = mono.measure(lines[n]!.slice(0, lines[n]!.indexOf(text)), SIZE);
+  const before = mono.measure(required(lines[n]).slice(0, required(lines[n]).indexOf(text)), SIZE);
 
   return {
     baseline: code.part(`line${n}`).topLeft.map(([x, y]) => [x + before, y + ascent * SIZE]),
@@ -115,7 +112,7 @@ export const word = (code: Ref, source: string, text: string): Word => {
  * text, as the theme's yellow is too light to read on a light background at this size.
  */
 const ink = (role: CodeRole): Paint =>
-  role === "type" ? mix(theme.yellow, theme.text, 0.55) : theme[CODE[role]];
+  role === "type" ? mix(theme.yellow, theme.text, 0.45) : theme[CODE[role]];
 
 /** One line of TSX, colored by role from the theme's tokens. */
 export const CodeLine = ({
@@ -131,7 +128,7 @@ export const CodeLine = ({
   scheme?: "light" | "dark";
 }) => (
   <Text key={key} font={mono} size={SIZE} motion={motion} scheme={scheme}>
-    {highlight(source, tsx)[0]!.map(([role, text]) => (
+    {required(highlight(source, tsx)[0]).map(([role, text]) => (
       <Run fill={ink(role)}>{text}</Run>
     ))}
   </Text>
@@ -186,8 +183,8 @@ export const Squiggle = ({
     >
       <Shape
         geometry={wave}
-        stroke={{ color, width: 3, cap: "round" }}
-        draw={track(0).to(1, draw, ease.linear)}
+        stroke={{ paint: color, width: 3, cap: "round" }}
+        draw={track(0).to(1, draw, { curve: ease.linear })}
       />
     </Group>
   );

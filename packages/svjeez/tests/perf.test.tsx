@@ -8,15 +8,23 @@ import { measurePerf } from "svjeez/frames";
 
 const pulse = svg.emit(
   scene({ size: [40, 40], duration: 2, title: "Perf" }, () => (
-    <Shape geometry={circle(10)} fill="#3EE6D6" scale={track(1).to(1.5, span(0, 1), ease.inOut)} />
+    <Shape
+      geometry={circle(10)}
+      fill="#3EE6D6"
+      scale={track(1).to(1.5, span(0, 1), { curve: ease.inOut })}
+    />
   )),
 );
 
 const browser = await measurePerf(pulse, { ms: 200, windows: 1 }).then(
   () => true,
-  (error: Error) => {
-    if (process.env.CI) throw error;
-    console.warn(`skipping perf tests: ${error.message.split("\n")[0]}`);
+  (error: unknown) => {
+    if (process.env.CI) {
+      throw error;
+    }
+    console.warn(
+      `skipping perf tests: ${(Error.isError(error) ? error.message : String(error)).split("\n")[0]}`,
+    );
 
     return false;
   },
@@ -24,9 +32,9 @@ const browser = await measurePerf(pulse, { ms: 200, windows: 1 }).then(
 
 describe("measurePerf input", () => {
   test("rejects bad options before launching a browser", async () => {
-    await expect(measurePerf(pulse, { ms: 0 })).rejects.toThrow("positive ms");
-    await expect(measurePerf(pulse, { windows: 1.5 })).rejects.toThrow("whole number of windows");
-    await expect(measurePerf(pulse, { throttle: 0.5 })).rejects.toThrow("throttle of 1 or more");
+    expect(measurePerf(pulse, { ms: 0 })).rejects.toThrow("positive ms");
+    expect(measurePerf(pulse, { windows: 1.5 })).rejects.toThrow("whole number of windows");
+    expect(measurePerf(pulse, { throttle: 0.5 })).rejects.toThrow("throttle of 1 or more");
   });
 });
 
@@ -51,14 +59,16 @@ describe.if(browser)("measurePerf", () => {
   test("keeps windows inside a scene that plays once", async () => {
     const report = await measurePerf(pulse, { ms: 500, windows: 2, duration: 2, loops: false });
 
-    for (const w of report.windows) expect(w.to).toBeLessThanOrEqual(2);
+    for (const w of report.windows) {
+      expect(w.to).toBeLessThanOrEqual(2);
+    }
   });
 
   test("svjeez perf prints a summary and --fail-under exits 1", () => {
     const file = join(mkdtempSync(join(tmpdir(), "svjeez-perf-")), "scene.svg");
     writeFileSync(file, pulse);
 
-    const cli = (...args: string[]) =>
+    const cli = (...args: Array<string>) =>
       Bun.spawnSync([
         process.execPath,
         join(import.meta.dir, "../src/cli.ts"),

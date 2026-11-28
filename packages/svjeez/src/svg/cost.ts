@@ -13,7 +13,7 @@ export interface Cost {
 interface Tag {
   readonly name: string;
   readonly attrs: string;
-  readonly children: Tag[];
+  readonly children: Array<Tag>;
 }
 
 const attr = (tag: string, name: string): string | undefined =>
@@ -29,15 +29,22 @@ const treeOf = (svg: string): Tag => {
     /<(\/?)([A-Za-z][\w:-]*)((?:[^>"]|"[^"]*")*?)(\/?)>/g,
   )) {
     if (closing) {
-      if (stack.length > 1) stack.pop();
+      if (stack.length > 1) {
+        stack.pop();
+      }
       continue;
     }
 
-    const tag: Tag = { name: name!, attrs: whole!.slice(1 + name!.length), children: [] };
+    if (name === undefined) {
+      continue;
+    }
+    const tag: Tag = { name, attrs: whole.slice(1 + name.length), children: [] };
 
-    stack.at(-1)!.children.push(tag);
+    (stack.at(-1) ?? root).children.push(tag);
 
-    if (!selfClosing && attrs !== undefined) stack.push(tag);
+    if (!selfClosing && attrs !== undefined) {
+      stack.push(tag);
+    }
   }
 
   return root;
@@ -55,14 +62,19 @@ const shareOf = (tag: string): number => {
 
 /** What a page built from this SVG keeps busy: running animations, and the area of filters redrawn every frame. */
 export const costOf = (svg: string): Cost => {
-  const styles = [...svg.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]!).join("\n");
-  const markup = svg.replace(/<style[^>]*>[\s\S]*?<\/style>/g, "");
+  const styles = [...svg.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)]
+    .map((m) => m[1] ?? "")
+    .join("\n");
+  const markup = svg.replaceAll(/<style[^>]*>[\s\S]*?<\/style>/g, "");
   const counts = new Map<string, number>();
 
-  for (const m of styles.matchAll(/\.([\w-]+)\{animation-name:([^;}]*)/g))
-    counts.set(m[1]!, m[2]!.split(",").length);
+  for (const [, name, list] of styles.matchAll(/\.([\w-]+)\{animation-name:([^;}]*)/g)) {
+    if (name !== undefined && list !== undefined) {
+      counts.set(name, list.split(",").length);
+    }
+  }
 
-  const classesOf = (tag: Tag): string[] =>
+  const classesOf = (tag: Tag): Array<string> =>
     (attr(tag.attrs, "class") ?? "").split(/\s+/).filter(Boolean);
 
   const own = (tag: Tag): number =>
@@ -79,13 +91,16 @@ export const costOf = (svg: string): Cost => {
         attr(child.attrs, "calcMode") === "discrete",
     );
 
-    if (!cull) return 1;
+    if (!cull) {
+      return 1;
+    }
     const times = (attr(cull.attrs, "keyTimes") ?? "").split(";").map(Number);
 
     return (attr(cull.attrs, "values") ?? "")
       .split(";")
       .reduce(
-        (sum, value, index) => sum + (value === "0" ? 0 : (times[index + 1] ?? 1) - times[index]!),
+        (sum, value, index) =>
+          sum + (value === "0" ? 0 : (times[index + 1] ?? 1) - (times[index] ?? Number.NaN)),
         0,
       );
   };
@@ -112,7 +127,9 @@ export const costOf = (svg: string): Cost => {
     if (tag.name === "filter") {
       const id = attr(tag.attrs, "id");
 
-      if (id !== undefined) filters.set(id, { tag, share: redrawn(tag) });
+      if (id !== undefined) {
+        filters.set(id, { tag, share: redrawn(tag) });
+      }
     }
 
     tag.children.forEach(visit);
@@ -128,8 +145,9 @@ export const costOf = (svg: string): Cost => {
 
     const here = shown * drawn(tag);
 
-    if (found && tag.children.some((child) => total(child) > 0))
+    if (found && tag.children.some((child) => total(child) > 0)) {
       found.share = Math.max(found.share, here);
+    }
     tag.children.forEach((child) => referenced(child, here));
   };
 
@@ -138,14 +156,18 @@ export const costOf = (svg: string): Cost => {
   let repaint = 0;
 
   for (const { tag, share } of filters.values()) {
-    if (share === 0) continue;
+    if (share === 0) {
+      continue;
+    }
 
     const [w, h] = [
       Number.parseFloat(attr(tag.attrs, "width") ?? ""),
       Number.parseFloat(attr(tag.attrs, "height") ?? ""),
     ];
 
-    if (w > 0 && h > 0) repaint += ((w * h) / 10000) * share;
+    if (w > 0 && h > 0) {
+      repaint += ((w * h) / 10_000) * share;
+    }
   }
 
   return {

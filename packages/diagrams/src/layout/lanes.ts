@@ -1,11 +1,24 @@
 import { SceneError } from "svjeez/tools";
-import { indexing, maxOf, union, type Box, type Point, type Size } from "./box.ts";
+import { indexing, maxOf, union } from "./box.ts";
+import type { Box, Point, Size } from "./box.ts";
 
 interface LanesInput {
-  readonly lanes: readonly { readonly id: string; readonly label: Size }[];
-  readonly spans: readonly { readonly lane: string; readonly from: number; readonly to: number }[];
-  readonly events: readonly { readonly lane: string; readonly at: number; readonly label?: Size }[];
-  readonly links: readonly { readonly from: string; readonly to: string; readonly at: number }[];
+  readonly lanes: ReadonlyArray<{ readonly id: string; readonly label: Size }>;
+  readonly spans: ReadonlyArray<{
+    readonly lane: string;
+    readonly from: number;
+    readonly to: number;
+  }>;
+  readonly events: ReadonlyArray<{
+    readonly lane: string;
+    readonly at: number;
+    readonly label?: Size;
+  }>;
+  readonly links: ReadonlyArray<{
+    readonly from: string;
+    readonly to: string;
+    readonly at: number;
+  }>;
   readonly scale: number;
   readonly rowHeight?: number;
   readonly bar?: number;
@@ -17,10 +30,10 @@ export interface LanesLayout {
   readonly track: Box;
   readonly end: number;
   x(t: number): number;
-  readonly spans: readonly Box[];
-  readonly events: readonly { readonly at: Point; readonly label?: Box }[];
-  readonly links: readonly (readonly [Point, Point])[];
-  readonly ticks: readonly { readonly t: number; readonly x: number }[];
+  readonly spans: ReadonlyArray<Box>;
+  readonly events: ReadonlyArray<{ readonly at: Point; readonly label?: Box }>;
+  readonly links: ReadonlyArray<readonly [Point, Point]>;
+  readonly ticks: ReadonlyArray<{ readonly t: number; readonly x: number }>;
   readonly bounds: Box;
 }
 
@@ -29,15 +42,18 @@ const NICE = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 export function lanes(input: LanesInput): LanesLayout {
   const { scale, rowHeight = 56, bar = 18 } = input;
 
-  if (!(scale > 0)) throw new SceneError(`lanes() needs a positive scale, got ${scale}.`);
+  if (!(scale > 0)) {
+    throw new SceneError(`lanes() needs a positive scale, got ${scale}.`);
+  }
 
   const { unique, at: row } = indexing(
     input.lanes.map((l) => l.id),
     (id) => `lanes() has no lane ${JSON.stringify(id)}.`,
   );
 
-  if (!unique || input.lanes.length === 0)
+  if (!unique || input.lanes.length === 0) {
     throw new SceneError("lanes() needs lanes with unique ids.");
+  }
 
   const times = [
     ...input.spans.flatMap((s) => [s.from, s.to]),
@@ -48,10 +64,11 @@ export function lanes(input: LanesInput): LanesLayout {
   if (
     times.some((t) => !(t >= 0 && Number.isFinite(t))) ||
     input.spans.some((s) => !(s.to > s.from))
-  )
+  ) {
     throw new SceneError(
       "lanes() times must be finite and non-negative, and each span must end after it starts.",
     );
+  }
   const end = Math.max(1, maxOf(times));
   const column = maxOf(input.lanes.map((l) => l.label.w)) + 24;
   const x = (t: number) => column + t * scale;
@@ -89,6 +106,7 @@ export function lanes(input: LanesInput): LanesLayout {
     ];
   });
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated lane IDs index the layout tables built from those same lanes.
   const step = NICE.find((s) => s * scale >= 56) ?? NICE.at(-1)!;
 
   const ticks = Array.from({ length: Math.floor(end / step + 1e-9) + 1 }, (_, k) => ({

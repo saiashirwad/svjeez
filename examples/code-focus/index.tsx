@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import { Code, codeLayout, codeTokens, ts } from "@svjeez/code";
 import { tomorrow } from "@svjeez/code/palettes";
 import {
@@ -26,7 +27,7 @@ parse(words, "hello world");`;
 const style = { font: mono, size: 16, lineHeight: 1.6 } as const;
 
 /** The top-center of the code's cells lands at (W / 2, 60): no measuring first. */
-const layout = codeLayout({ ...style, at: [W / 2, 60], anchor: [0.5, 0] }, SRC);
+const layout = codeLayout(SRC, { ...style, at: [W / 2, 60], anchor: [0.5, 0] });
 
 /** Each step lights a few tokens, keyed `text#occurrence`, and dims the rest. */
 const steps = [
@@ -36,7 +37,7 @@ const steps = [
 ];
 
 const brightness = (key: string) => {
-  const at = (i: number) => (steps[i]!.lit.includes(key) ? 1 : 0.25);
+  const at = (i: number) => (required(steps[i]).lit.includes(key) ? 1 : 0.25);
 
   return steps
     .slice(1)
@@ -102,7 +103,7 @@ export default scene(
           at={[40, 226]}
           fill={theme.blue}
           origin="at"
-          scale={track<[number, number]>([0, 1]).to([1, 1], span(0, total), ease.linear)}
+          scale={track<[number, number]>([0, 1]).to([1, 1], span(0, total), { curve: ease.linear })}
         />
       </Sequence>
     </Group>

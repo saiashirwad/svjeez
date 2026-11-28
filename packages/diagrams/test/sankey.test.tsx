@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { Group, Shape, circle, font, scene, span } from "svjeez";
-import { SceneError, check, svg, type Child } from "svjeez/tools";
+import type { Child } from "svjeez";
+
+import { SceneError, check, svg } from "svjeez/tools";
 import type { DiagramColors } from "../src/kit.tsx";
 import { sankey as place } from "../src/layout/sankey.ts";
-import { sankey, type SankeyLink } from "../src/sankey.tsx";
+import { sankey } from "../src/sankey.tsx";
+import type { SankeyLink } from "../src/sankey.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -29,14 +32,16 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
   throw new Error("it did not throw");
 };
 
-const links: SankeyLink[] = [
+const links: Array<SankeyLink> = [
   ["Coal", "Power", 40],
   ["Gas", "Power", 20],
   ["Power", "Homes", 35],
@@ -63,9 +68,9 @@ describe("sankey layout", () => {
     expect(out.column.get("Industry")).toBe(2);
   });
 
-  test("sizes nodes by flow with one scale, and keeps a column inside the height", () => {
-    const h = (id: string) => out.nodes.get(id)!.h;
+  const h = (id: string) => out.nodes.get(id)!.h;
 
+  test("sizes nodes by flow with one scale, and keeps a column inside the height", () => {
     expect(h("Power") / h("Coal")).toBeCloseTo(60 / 40);
     expect(h("Homes") / h("Industry")).toBeCloseTo(35 / 35);
 
@@ -75,17 +80,18 @@ describe("sankey layout", () => {
     }
   });
 
-  test("never overlaps two nodes of a column", () => {
-    const column = (c: number) =>
-      [...out.nodes.entries()]
-        .flatMap(([id, box]) => (out.column.get(id) === c ? [box] : []))
-        .sort((a, b) => a.y - b.y);
+  const column = (c: number) =>
+    [...out.nodes.entries()]
+      .flatMap(([id, box]) => (out.column.get(id) === c ? [box] : []))
+      .sort((a, b) => a.y - b.y);
 
+  test("never overlaps two nodes of a column", () => {
     for (let c = 0; c < out.columns; c++) {
       const boxes = column(c);
 
-      for (let i = 1; i < boxes.length; i++)
+      for (let i = 1; i < boxes.length; i++) {
         expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.y + boxes[i - 1]!.h);
+      }
     }
   });
 

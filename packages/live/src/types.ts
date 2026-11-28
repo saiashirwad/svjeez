@@ -1,6 +1,6 @@
 /** Plain data only: everything here survives `JSON.stringify`, so a facade, an MCP server or another language can use it. */
 
-export type Json = string | number | boolean | null | readonly Json[] | JsonObject;
+export type Json = string | number | boolean | null | ReadonlyArray<Json> | JsonObject;
 
 export interface JsonObject {
   readonly [key: string]: Json;
@@ -69,7 +69,7 @@ export interface Node {
   readonly definition?: string;
   readonly range: Range;
   readonly props: Readonly<Record<string, Prop>>;
-  readonly children: readonly Id[];
+  readonly children: ReadonlyArray<Id>;
 }
 
 export interface Description {
@@ -133,12 +133,12 @@ export interface Element {
   /** The `"…"` of `id="…"`, quotes included. */
   readonly idRange: Range;
   /** The elements and `{…}` holes written directly between its tags, ids or not, in source order. */
-  readonly childRanges: readonly Range[];
+  readonly childRanges: ReadonlyArray<Range>;
   readonly props: Readonly<Record<string, Attribute>>;
   /** Attributes in source order, `{...spread}` included. */
-  readonly attributes: readonly Attribute[];
+  readonly attributes: ReadonlyArray<Attribute>;
   readonly parent?: Id;
-  readonly children: readonly Id[];
+  readonly children: ReadonlyArray<Id>;
 }
 
 /** The component a JSX tag stands for. */
@@ -174,9 +174,9 @@ export interface Parsed {
   /** A short hash of each file's text, to tell whether the source an edit was planned against has changed. */
   readonly hashes: Readonly<Record<string, string>>;
   /** Every element with an id, in source order. */
-  readonly order: readonly Id[];
+  readonly order: ReadonlyArray<Id>;
   readonly elements: Readonly<Record<Id, Element>>;
-  readonly refs: readonly Ref[];
+  readonly refs: ReadonlyArray<Ref>;
   /** Ids written twice in one scope. Only the first element of each is in `elements`. */
-  readonly duplicates: readonly Duplicate[];
+  readonly duplicates: ReadonlyArray<Duplicate>;
 }

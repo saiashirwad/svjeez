@@ -1,8 +1,10 @@
 import { createRequire } from "node:module";
-import { GlobeShape, globe, sun, type LonLat, type Topology } from "@svjeez/geo";
+import { GlobeShape, globe, sun } from "@svjeez/geo";
+import type { LonLat, Topology } from "@svjeez/geo";
 import { Group, Shape, Text, blur, circle, scene, span } from "svjeez";
 import { mono, theme } from "../theme";
 
+// oxlint-disable-next-line typescript/no-unsafe-assignment -- world-atlas ships this TopoJSON asset without TypeScript declarations.
 const world: Topology = createRequire(import.meta.url)("world-atlas/countries-110m.json");
 
 const DAY = 24;
@@ -13,11 +15,11 @@ const hour = (t: number) => new Date(SOLSTICE + t * 3_600_000);
 const earth = globe(world, {
   radius: RADIUS,
   facing: [sun(hour(0))[0] + 72, 22],
-  turn: { by: -360, over: span(0, DAY) },
+  turn: { by: -360, when: span(0, DAY) },
   simplify: 0.8,
 });
 
-const CITIES: readonly { readonly name: string; readonly at: LonLat }[] = [
+const CITIES: ReadonlyArray<{ readonly name: string; readonly at: LonLat }> = [
   { name: "London", at: [-0.13, 51.51] },
   { name: "Cairo", at: [31.24, 30.04] },
   { name: "Delhi", at: [77.21, 28.61] },
@@ -55,11 +57,11 @@ export default scene(
         <GlobeShape of={earth.night(hour)} fill="#000000" opacity={0.5} />
         <GlobeShape
           of={earth.terminator(hour)}
-          stroke={{ color: theme.orange, width: 10 }}
+          stroke={{ paint: theme.orange, width: 10 }}
           opacity={0.35}
           effects={[blur(6)]}
         />
-        <Shape geometry={earth.sphere} stroke={{ color: theme.cyan, width: 1 }} opacity={0.3} />
+        <Shape geometry={earth.sphere} stroke={{ paint: theme.cyan, width: 1 }} opacity={0.3} />
         {CITIES.map((city) => (
           <Group key={city.name} {...earth.place(city.at)}>
             <Shape geometry={circle(3)} fill={theme.orange} />

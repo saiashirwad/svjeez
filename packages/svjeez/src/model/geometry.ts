@@ -3,7 +3,9 @@ import { easeAt, easeBetween, staysInside } from "./ease-at";
 import { ease } from "./time";
 import { matchRings } from "./paths";
 import type { Box, Contour, Cubic, Geometry, Key, Lane, Vec } from "./ir";
-import { alongCurve, curveLength, lerpPoint, lineCubic, type Controls } from "./curve";
+import { alongCurve, curveLength, lerpPoint, lineCubic } from "./curve";
+import type { Controls } from "./curve";
+import { itemAt } from "./array";
 
 const DEG = Math.PI / 180;
 const KAPPA = (4 / 3) * Math.tan(Math.PI / 8);
@@ -22,7 +24,7 @@ export const growBox = ({ x, y, width, height }: Box, by: number): Box => ({
   height: height + by * 2,
 });
 
-export const boundsOfPoints = (points: readonly Vec[]): Box => {
+export const boundsOfPoints = (points: ReadonlyArray<Vec>): Box => {
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
@@ -35,7 +37,7 @@ export const onCircle = (radius: number, angle: number): Vec => [
   radius * Math.sin(angle * DEG),
 ];
 
-const extremes = (a: number, b: number, c: number, d: number): number[] => {
+const extremes = (a: number, b: number, c: number, d: number): Array<number> => {
   const [p, q, r] = [-a + 3 * b - 3 * c + d, 2 * (a - 2 * b + c), -a + b];
 
   const roots =
@@ -56,8 +58,10 @@ const extremes = (a: number, b: number, c: number, d: number): number[] => {
   );
 };
 
-const around = (xs: readonly number[], ys: readonly number[]): Box => {
-  if (xs.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
+const around = (xs: ReadonlyArray<number>, ys: ReadonlyArray<number>): Box => {
+  if (xs.length === 0) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
 
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
@@ -87,8 +91,8 @@ export const outlineBoxOf = (outline: Geometry): Box => {
         outline.points.map((point) => point[1]),
       );
     case "path": {
-      const xs: number[] = [];
-      const ys: number[] = [];
+      const xs: Array<number> = [];
+      const ys: Array<number> = [];
 
       for (const contour of outline.contours) {
         let from = contour.start;
@@ -111,7 +115,7 @@ export const outlineBoxOf = (outline: Geometry): Box => {
 export const arcPieces = (sweep: number): number =>
   Math.max(1, Math.ceil(Math.abs(sweep) / 90 - 1e-9));
 
-const arcCurves = (radius: number, start: number, sweep: number, pieces: number): Cubic[] => {
+const arcCurves = (radius: number, start: number, sweep: number, pieces: number): Array<Cubic> => {
   const step = sweep / pieces;
   const reach = (4 / 3) * Math.tan((step * Math.PI) / 720) * radius;
 
@@ -128,7 +132,7 @@ const arcCurves = (radius: number, start: number, sweep: number, pieces: number)
   });
 };
 
-export const contoursOf = (geometry: Geometry, pieces?: number): Contour[] => {
+export const contoursOf = (geometry: Geometry, pieces?: number): Array<Contour> => {
   switch (geometry.kind) {
     case "rect": {
       const [w, h] = geometry.size;
@@ -140,7 +144,7 @@ export const contoursOf = (geometry: Geometry, pieces?: number): Contour[] => {
         to,
       ];
 
-      const points: Vec[] = [
+      const points: Array<Vec> = [
         [tl, 0],
         [w - tr, 0],
         [w, tr],
@@ -151,23 +155,23 @@ export const contoursOf = (geometry: Geometry, pieces?: number): Contour[] => {
         [0, tl],
       ];
 
-      const bends: Vec[] = [
+      const bends: Array<Vec> = [
         [w, 0],
         [w, h],
         [0, h],
         [0, 0],
       ];
 
-      const curves: Cubic[] = [];
+      const curves: Array<Cubic> = [];
 
       for (let side = 0; side < 4; side++) {
-        const [from, to] = [points[side * 2]!, points[side * 2 + 1]!];
-        const next = points[(side * 2 + 2) % 8]!;
+        const [from, to] = [itemAt(points, side * 2), itemAt(points, side * 2 + 1)];
+        const next = itemAt(points, (side * 2 + 2) % 8);
 
-        curves.push(lineCubic(from, to), round(to, next, bends[side]!));
+        curves.push(lineCubic(from, to), round(to, next, itemAt(bends, side)));
       }
 
-      return [{ start: points[0]!, curves, closed: true }];
+      return [{ start: itemAt(points, 0), curves, closed: true }];
     }
 
     case "ellipse": {
@@ -205,9 +209,11 @@ export const contoursOf = (geometry: Geometry, pieces?: number): Contour[] => {
     case "points": {
       const [first, ...rest] = geometry.points;
 
-      if (!first) return [];
+      if (!first) {
+        return [];
+      }
       const ends = geometry.closed ? [...rest, first] : rest;
-      const curves = ends.map((to, i) => lineCubic(i === 0 ? first : rest[i - 1]!, to));
+      const curves = ends.map((to, i) => lineCubic(i === 0 ? first : itemAt(rest, i - 1), to));
 
       return [{ start: first, curves, closed: geometry.closed }];
     }
@@ -217,8 +223,8 @@ export const contoursOf = (geometry: Geometry, pieces?: number): Contour[] => {
   }
 };
 
-const mixAll = (a: readonly Vec[], b: readonly Vec[], u: number): Vec[] =>
-  a.map((point, i) => lerpPoint(point, b[i]!, u));
+const mixAll = (a: ReadonlyArray<Vec>, b: ReadonlyArray<Vec>, u: number): Array<Vec> =>
+  a.map((point, i) => lerpPoint(point, itemAt(b, i), u));
 
 const mixCurve = (a: Cubic, b: Cubic, u: number): Cubic => [
   lerpPoint(a[0], b[0], u),
@@ -226,12 +232,17 @@ const mixCurve = (a: Cubic, b: Cubic, u: number): Cubic => [
   lerpPoint(a[2], b[2], u),
 ];
 
-const same = (a: readonly Contour[], b: readonly Contour[]): boolean =>
+const same = (a: ReadonlyArray<Contour>, b: ReadonlyArray<Contour>): boolean =>
   a.length === b.length &&
-  a.every(
-    (contour, i) =>
-      contour.closed === b[i]!.closed && contour.curves.length === b[i]!.curves.length,
-  );
+  a.every((contour, i) => {
+    const other = b[i];
+
+    return (
+      other !== undefined &&
+      contour.closed === other.closed &&
+      contour.curves.length === other.curves.length
+    );
+  });
 
 const mixNumber = (a: number, b: number, u: number): number => a + (b - a) * u;
 
@@ -240,7 +251,9 @@ export const mixGeometry = (a: Geometry, b: Geometry, amount: number, where: str
 
   switch (a.kind) {
     case "rect":
-      if (b.kind !== "rect") break;
+      if (b.kind !== "rect") {
+        break;
+      }
 
       return {
         kind: "rect",
@@ -253,11 +266,15 @@ export const mixGeometry = (a: Geometry, b: Geometry, amount: number, where: str
         ],
       };
     case "ellipse":
-      if (b.kind !== "ellipse") break;
+      if (b.kind !== "ellipse") {
+        break;
+      }
 
       return { kind: "ellipse", radius: lerpPoint(a.radius, b.radius, u) };
     case "arc":
-      if (b.kind !== "arc") break;
+      if (b.kind !== "arc") {
+        break;
+      }
 
       return {
         kind: "arc",
@@ -266,26 +283,31 @@ export const mixGeometry = (a: Geometry, b: Geometry, amount: number, where: str
         sweep: mixNumber(a.sweep, b.sweep, u),
       };
     case "line":
-      if (b.kind !== "line") break;
+      if (b.kind !== "line") {
+        break;
+      }
 
       return { kind: "line", from: lerpPoint(a.from, b.from, u), to: lerpPoint(a.to, b.to, u) };
     case "points":
-      if (b.kind !== "points" || b.points.length !== a.points.length || b.closed !== a.closed)
+      if (b.kind !== "points" || b.points.length !== a.points.length || b.closed !== a.closed) {
         break;
+      }
 
       return { kind: "points", points: mixAll(a.points, b.points, u), closed: a.closed };
     case "path":
-      if (b.kind !== "path" || a.rule !== b.rule || !same(a.contours, b.contours)) break;
+      if (b.kind !== "path" || a.rule !== b.rule || !same(a.contours, b.contours)) {
+        break;
+      }
 
       return {
         kind: "path",
         rule: a.rule,
         contours: a.contours.map((contour, i) => {
-          const other = b.contours[i]!;
+          const other = itemAt(b.contours, i);
 
           return {
             start: lerpPoint(contour.start, other.start, u),
-            curves: contour.curves.map((curve, k) => mixCurve(curve, other.curves[k]!, u)),
+            curves: contour.curves.map((curve, k) => mixCurve(curve, itemAt(other.curves, k), u)),
             closed: contour.closed,
           };
         }),
@@ -297,46 +319,56 @@ export const mixGeometry = (a: Geometry, b: Geometry, amount: number, where: str
   );
 };
 
-const alike = (values: readonly Geometry[]): boolean => {
+const alike = (values: ReadonlyArray<Geometry>): boolean => {
   const [first, ...rest] = values;
 
-  if (!first) return true;
+  if (!first) {
+    return true;
+  }
 
   return rest.every((value) => {
-    if (value.kind !== first.kind) return false;
+    if (value.kind !== first.kind) {
+      return false;
+    }
 
-    if (value.kind === "points" && first.kind === "points")
+    if (value.kind === "points" && first.kind === "points") {
       return value.points.length === first.points.length && value.closed === first.closed;
+    }
 
-    if (value.kind === "path" && first.kind === "path")
+    if (value.kind === "path" && first.kind === "path") {
       return value.rule === first.rule && same(value.contours, first.contours);
+    }
 
     return true;
   });
 };
 
-export const matched = (values: readonly Geometry[], where: string): Geometry[] => {
-  if (values.length === 0 || alike(values)) return [...values];
+export const matched = (values: ReadonlyArray<Geometry>, where: string): Array<Geometry> => {
+  if (values.length === 0 || alike(values)) {
+    return [...values];
+  }
   const rules = new Set(values.flatMap((value) => (value.kind === "path" ? [value.rule] : [])));
 
-  if (rules.size > 1)
+  if (rules.size > 1) {
     throw new SceneError(
       `${where} morphs between a shape with holes cut by subtract() and one without, and a hole can't blend into none. Cut holes in every state, or in none.`,
     );
+  }
 
   const outlines = values.map((value) => {
     const contours = contoursOf(value);
 
-    if (contours.length === 0)
+    if (contours.length === 0) {
       throw new SceneError(
         `${where} morphs to or from a ${value.kind} with no outline. Give every key a point at least.`,
       );
+    }
 
     return contours;
   });
 
   const rings = matchRings(outlines);
-  const open = rings[0]!.map((_, r) => rings.some((each) => !each[r]!.closed));
+  const open = itemAt(rings, 0).map((_, r) => rings.some((each) => !itemAt(each, r).closed));
   const [rule] = rules;
 
   return rings.map((each) => ({
@@ -356,12 +388,14 @@ export const smilSafeWith = <T>(
   mix: (a: T, b: T, amount: number, where: string) => T,
   where: string,
 ): Lane<T> => {
-  if (lane.keys.every((key) => staysInside(key.ease))) return lane;
+  if (lane.keys.every((key) => staysInside(key.ease))) {
+    return lane;
+  }
   const [first] = lane.keys;
-  const keys: Key<T>[] = [first];
+  const keys: Array<Key<T>> = [first];
 
   lane.keys.slice(1).forEach((key, i) => {
-    const from = lane.keys[i]!;
+    const from = itemAt(lane.keys, i);
     const curve = key.ease;
 
     if (!curve || staysInside(curve)) {
@@ -384,7 +418,11 @@ export const smilSafeWith = <T>(
 
   const [head, next, ...rest] = keys;
 
-  return { ...lane, keys: [head!, next!, ...rest] };
+  if (!head || !next) {
+    throw new Error("A SMIL-safe lane must have at least two keys");
+  }
+
+  return { ...lane, keys: [head, next, ...rest] };
 };
 
 export const lengthOf = (geometry: Geometry): number => {
@@ -437,7 +475,7 @@ export const alongOutline = (geometry: Geometry, distance: number): Heading => {
     const all = closed ? [...curves, lineCubic(curves.at(-1)?.[2] ?? start, start)] : curves;
 
     return all.map((curve, i): Piece => ({
-      from: i === 0 ? start : all[i - 1]![2],
+      from: i === 0 ? start : itemAt(all, i - 1)[2],
       via: [curve[0], curve[1]],
       to: curve[2],
     }));

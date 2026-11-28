@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 /** A tree sways in the wind over a meadow: branches are brushes, leaves and grass are scatters. */
 import {
   Group,
@@ -15,10 +16,8 @@ import {
   span,
   spline,
   track,
-  type Color,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Color, SceneElement, Vec } from "svjeez";
 
 const PERIOD = 6;
 const GROUND = 322;
@@ -40,10 +39,10 @@ const next = random("tree");
 
 interface Bough {
   readonly start: Vec;
-  readonly points: Vec[];
+  readonly points: Array<Vec>;
   readonly widths: [number, number];
   readonly level: number;
-  readonly kids: Bough[];
+  readonly kids: Array<Bough>;
 }
 
 /** One branch from the origin of its own frame, with children rooted on points along its spline. */
@@ -54,7 +53,7 @@ const grow = (start: Vec, heading: number, length: number, width: number, level:
   const end: Vec = [dir[0] * length, dir[1] * length];
 
   // Two-point brushes are exact and tiny; only the thick limbs get a curve (a bent brush stores ~40 cubics).
-  const points: Vec[] =
+  const points: Array<Vec> =
     level < 2
       ? [
           [0, 0],
@@ -64,10 +63,10 @@ const grow = (start: Vec, heading: number, length: number, width: number, level:
       : [[0, 0], end];
 
   const tip = width * 0.5;
-  const kids: Bough[] = [];
+  const kids: Array<Bough> = [];
 
   if (level < 3) {
-    const forks: [number, number][] =
+    const forks: Array<[number, number]> =
       level === 0
         ? [
             [0.55, -38],
@@ -101,7 +100,7 @@ const TREE = grow([0, 0], 0, 112, 30, 0);
 
 /** Sway for one branch level: a lag per level makes the wind travel up the tree. */
 const sway = (level: number, strength: number) => {
-  const lag = SWAY[level]! * 0.35;
+  const lag = required(SWAY[level]) * 0.35;
 
   return keyframes([
     [0, 0],
@@ -120,13 +119,13 @@ const Branch = ({ limb: b }: { limb: Bough }): SceneElement => (
       <Shape
         geometry={scatter(LEAF, {
           along: spline(b.points),
-          count: [0, 3, 5, 8][b.level]!,
+          count: required([0, 3, 5, 8][b.level]),
           angle: 52,
           alternate: true,
           jitter: 0.5,
-          seed: b.level * 10 + Math.round(b.points.at(-1)![0]),
+          seed: b.level * 10 + Math.round(required(b.points.at(-1))[0]),
         })}
-        fill={LEAVES[b.level]!}
+        fill={LEAVES[b.level]}
       />
     )}
     {b.level === 3 &&
@@ -137,10 +136,10 @@ const Branch = ({ limb: b }: { limb: Bough }): SceneElement => (
           angle: 52,
           alternate: true,
           jitter: 0.5,
-          seed: 30 + Math.round(b.points.at(-1)![0]),
+          seed: 30 + Math.round(required(b.points.at(-1))[0]),
         })
         .map((leaf, i) => (
-          <Shape key={i} geometry={leaf} fill={LEAVES[(i + Math.round(b.start[0])) % 2 ? 3 : 2]!} />
+          <Shape key={i} geometry={leaf} fill={LEAVES[(i + Math.round(b.start[0])) % 2 ? 3 : 2]} />
         ))}
     {b.kids.map((kid, i) => (
       <Branch key={i} limb={kid} />
@@ -148,7 +147,7 @@ const Branch = ({ limb: b }: { limb: Bough }): SceneElement => (
   </Group>
 );
 
-const CLOUD: readonly Vec[] = [
+const CLOUD: ReadonlyArray<Vec> = [
   [-60, 8],
   [-44, -8],
   [-22, -18],
@@ -167,8 +166,8 @@ const Cloud = ({ at, size, opacity }: { at: Vec; size: number; opacity: number }
       { round: 0.6 },
     )}
     offset={track<Vec>(at)
-      .to([at[0] + 40, at[1]], span(0, PERIOD / 2), ease.inOut)
-      .to(at, span(PERIOD / 2, PERIOD / 2), ease.inOut)}
+      .to([at[0] + 40, at[1]], span(0, PERIOD / 2), { curve: ease.inOut })
+      .to(at, span(PERIOD / 2, PERIOD / 2), { curve: ease.inOut })}
     fill="#FFFFFF"
     opacity={opacity}
   />

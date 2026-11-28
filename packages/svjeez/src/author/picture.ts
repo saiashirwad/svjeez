@@ -29,19 +29,21 @@ interface Codec {
 }
 
 const ascii = (bytes: Uint8Array, at: number, text: string): boolean =>
+  // eslint-disable-next-line typescript/no-misused-spread -- File signatures are ASCII code points, not grapheme clusters.
   [...text].every((char, i) => bytes[at + i] === char.charCodeAt(0));
 
-const be16 = (b: Uint8Array, at: number): number => (b[at]! << 8) | b[at + 1]!;
-const le16 = (b: Uint8Array, at: number): number => b[at]! | (b[at + 1]! << 8);
-const le24 = (b: Uint8Array, at: number): number => le16(b, at) | (b[at + 2]! << 16);
+// Missing bytes retain the zero coercion of the bitwise decoders on truncated metadata.
+const be16 = (b: Uint8Array, at: number): number => ((b[at] ?? 0) << 8) | (b[at + 1] ?? 0);
+const le16 = (b: Uint8Array, at: number): number => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
+const le24 = (b: Uint8Array, at: number): number => le16(b, at) | ((b[at + 2] ?? 0) << 16);
 
 const png: Codec = {
   mime: "image/png",
   matches: (b) =>
     b.length >= 24 && b[0] === 0x89 && ascii(b, 1, "PNG\r\n") && b[6] === 0x1a && b[7] === 0x0a,
   size: (b) => ({
-    width: be16(b, 16) * 65536 + be16(b, 18),
-    height: be16(b, 20) * 65536 + be16(b, 22),
+    width: be16(b, 16) * 65_536 + be16(b, 18),
+    height: be16(b, 20) * 65_536 + be16(b, 22),
   }),
 };
 
@@ -52,24 +54,30 @@ const hasNoLength = (marker: number): boolean =>
   marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9);
 
 const exifOrientation = (b: Uint8Array, start: number, end: number): number | undefined => {
-  if (end > b.length || !ascii(b, start, "Exif\0\0")) return undefined;
+  if (end > b.length || !ascii(b, start, "Exif\0\0")) {
+    return undefined;
+  }
   const tiff = start + 6;
   const little = ascii(b, tiff, "II");
   const u16 = (at: number) => (little ? le16(b, at) : be16(b, at));
 
   const u32 = (at: number) =>
-    little ? (le16(b, at) | (le16(b, at + 2) << 16)) >>> 0 : be16(b, at) * 65536 + be16(b, at + 2);
+    little ? (le16(b, at) | (le16(b, at + 2) << 16)) >>> 0 : be16(b, at) * 65_536 + be16(b, at + 2);
 
   const ifd = tiff + u32(tiff + 4);
 
-  if (ifd + 2 > end) return undefined;
+  if (ifd + 2 > end) {
+    return undefined;
+  }
 
   for (
     let entry = ifd + 2, count = u16(ifd);
     count > 0 && entry + 12 <= end;
     count--, entry += 12
   ) {
-    if (u16(entry) === 0x0112) return u16(entry + 8);
+    if (u16(entry) === 0x01_12) {
+      return u16(entry + 8);
+    }
   }
 
   return undefined;
@@ -88,13 +96,20 @@ const jpeg: Codec = {
         continue;
       }
 
-      const marker = b[at + 1]!;
+      const marker = b[at + 1];
 
-      if (marker === 0xe1)
+      if (marker === undefined) {
+        return undefined;
+      }
+
+      if (marker === 0xe1) {
         orientation = exifOrientation(b, at + 4, at + 2 + be16(b, at + 2)) ?? orientation;
+      }
 
       if (isSof(marker)) {
-        if (at + 9 > b.length) return undefined;
+        if (at + 9 > b.length) {
+          return undefined;
+        }
         const [height, width] = [be16(b, at + 5), be16(b, at + 7)];
 
         return orientation >= 5 && orientation <= 8
@@ -120,15 +135,19 @@ const webp: Codec = {
   mime: "image/webp",
   matches: (b) => b.length >= 30 && ascii(b, 0, "RIFF") && ascii(b, 8, "WEBP"),
   size: (b) => {
-    if (ascii(b, 12, "VP8X")) return { width: 1 + le24(b, 24), height: 1 + le24(b, 27) };
-
-    if (ascii(b, 12, "VP8L")) {
-      const bits = (b[21]! | (b[22]! << 8) | (b[23]! << 16) | (b[24]! << 24)) >>> 0;
-
-      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    if (ascii(b, 12, "VP8X")) {
+      return { width: 1 + le24(b, 24), height: 1 + le24(b, 27) };
     }
 
-    if (ascii(b, 12, "VP8 ")) return { width: le16(b, 26) & 0x3fff, height: le16(b, 28) & 0x3fff };
+    if (ascii(b, 12, "VP8L")) {
+      const bits = (le16(b, 21) | (le16(b, 23) << 16)) >>> 0;
+
+      return { width: (bits & 0x3f_ff) + 1, height: ((bits >>> 14) & 0x3f_ff) + 1 };
+    }
+
+    if (ascii(b, 12, "VP8 ")) {
+      return { width: le16(b, 26) & 0x3f_ff, height: le16(b, 28) & 0x3f_ff };
+    }
 
     return undefined;
   },
@@ -154,21 +173,37 @@ const svgSize = (markup: string): Size | undefined => {
   const width = pixels(attribute(attrs, "width"));
   const height = pixels(attribute(attrs, "height"));
 
-  if (width && height) return { width, height };
+  if (width && height) {
+    return { width, height };
+  }
 
   const box = attribute(attrs, "viewBox")
     ?.trim()
     .split(/[\s,]+/)
     .map(Number);
 
-  if (!(box?.length === 4 && box[2]! > 0 && box[3]! > 0)) return undefined;
-  const ratio = box[2]! / box[3]!;
+  const boxWidth = box?.[2];
+  const boxHeight = box?.[3];
 
-  if (width) return { width, height: width / ratio };
+  if (
+    box?.length !== 4 ||
+    boxWidth === undefined ||
+    boxHeight === undefined ||
+    !(boxWidth > 0 && boxHeight > 0)
+  ) {
+    return undefined;
+  }
+  const ratio = boxWidth / boxHeight;
 
-  if (height) return { width: height * ratio, height };
+  if (width) {
+    return { width, height: width / ratio };
+  }
 
-  return { width: box[2]!, height: box[3]! };
+  if (height) {
+    return { width: height * ratio, height };
+  }
+
+  return { width: boxWidth, height: boxHeight };
 };
 
 const svg: Codec = {
@@ -178,9 +213,10 @@ const svg: Codec = {
 };
 
 const FORMATS: Readonly<Record<ImageFormat, Codec>> = { png, jpeg, gif, webp, svg };
+const isFormat = (key: string): key is ImageFormat => Object.hasOwn(FORMATS, key);
 
 const svgHref = (markup: string): `data:${string}` =>
-  `data:image/svg+xml,${markup.trim().replace(/[%#<>"\r\n\t]/g, encodeURIComponent)}`;
+  `data:image/svg+xml,${markup.trim().replaceAll(/[%#<>"\r\n\t]/g, encodeURIComponent)}`;
 
 const SUPPORTED = Object.keys(FORMATS).join(", ");
 
@@ -188,16 +224,17 @@ export const picture = Object.assign(
   (source: Uint8Array | ArrayBuffer | string): PictureData => {
     const bytes = isString(source)
       ? new TextEncoder().encode(source)
-      : source instanceof Uint8Array
+      : ArrayBuffer.isView(source)
         ? source
         : new Uint8Array(source);
 
-    // SAFETY: FORMATS is typed Record<ImageFormat, Codec>, so its keys are exactly the image formats.
-    const format = (Object.keys(FORMATS) as ImageFormat[]).find((key) =>
-      FORMATS[key].matches(bytes),
-    );
+    const format = Object.keys(FORMATS)
+      .filter(isFormat)
+      .find((key) => FORMATS[key].matches(bytes));
 
-    if (!format) throw new SceneError(`Unknown image format. picture() reads ${SUPPORTED}.`);
+    if (!format) {
+      throw new SceneError(`Unknown image format. picture() reads ${SUPPORTED}.`);
+    }
     const codec = FORMATS[format];
     const size = codec.size(bytes);
 
@@ -219,10 +256,11 @@ export const picture = Object.assign(
   {
     /** Draws an image by URL instead of embedding it. The size is the file's own, as the SVG cannot read it. */
     ref: (href: string, size: Size): PictureData => {
-      if (!(size.width > 0 && size.height > 0))
+      if (!(size.width > 0 && size.height > 0)) {
         throw new SceneError(
           `picture.ref() needs the image's width and height, got ${size.width} by ${size.height}.`,
         );
+      }
 
       return { href, ...size, format: undefined, bytes: href.length, mode: "ref" };
     },

@@ -1,5 +1,6 @@
 import { SceneError } from "../model/scene-error";
-import { hexBytes, hexOf, type Hex } from "../model/color";
+import { hexBytes, hexOf } from "../model/color";
+import type { Hex } from "../model/color";
 import { lineCubic, quadraticCubic } from "../model/curve";
 import { contoursOf } from "../model/geometry";
 import { arcToCubics, ringsOf } from "../model/paths";
@@ -10,34 +11,44 @@ import { isTrack } from "./track";
 
 export type { Hex };
 
+export const finitePoint = (point: Vec, what: string): void => {
+  if (!isArray(point) || point.length !== 2 || !point.every(Number.isFinite)) {
+    throw new SceneError(`${what} needs a finite point, got ${JSON.stringify(point)}.`);
+  }
+};
+
 const positive = (value: number, what: string): number => {
-  if (isTrack(value))
+  if (isTrack(value)) {
     throw new SceneError(
       `${what} takes plain numbers, but got an animated value.`,
-      `To animate the size, track the shape: geometry={track(${what.replace("()", "(w0, h0)")}).to(${what.replace("()", "(w1, h1)")}, span(0, 1), ease.inOut)}.`,
+      `To animate the size, track the shape: geometry={track(${what.replace("()", "(w0, h0)")}).to(${what.replace("()", "(w1, h1)")}, span(0, 1), { curve: ease.inOut })}.`,
     );
+  }
 
-  if (!(value >= 0 && Number.isFinite(value)))
+  if (!(value >= 0 && Number.isFinite(value))) {
     throw new SceneError(`${what} needs a finite size of 0 or more, got ${value}.`);
+  }
 
   return value;
 };
 
 export class PathBuilder {
-  readonly #done: readonly Contour[];
+  readonly #done: ReadonlyArray<Contour>;
   readonly #open: Contour | undefined;
 
-  constructor(done: readonly Contour[] = [], open?: Contour) {
+  constructor(done: ReadonlyArray<Contour> = [], open?: Contour) {
     this.#done = done;
     this.#open = open;
   }
 
-  get contours(): readonly Contour[] {
+  get contours(): ReadonlyArray<Contour> {
     return this.#open ? [...this.#done, this.#open] : this.#done;
   }
 
   #pen(what: string): Contour {
-    if (!this.#open) throw new SceneError(`${what} needs a start: call moveTo() first.`);
+    if (!this.#open) {
+      throw new SceneError(`${what} needs a start: call moveTo() first.`);
+    }
 
     return this.#open;
   }
@@ -49,20 +60,30 @@ export class PathBuilder {
   }
 
   moveTo(to: Vec): PathBuilder {
+    finitePoint(to, "moveTo()");
+
     return new PathBuilder(this.contours, { start: to, curves: [], closed: false });
   }
 
   lineTo(to: Vec): PathBuilder {
+    finitePoint(to, "lineTo()");
     const open = this.#pen("lineTo()");
 
     return this.#add(lineCubic(open.curves.at(-1)?.[2] ?? open.start, to), "lineTo()");
   }
 
   curveTo(control1: Vec, control2: Vec, to: Vec): PathBuilder {
+    for (const point of [control1, control2, to]) {
+      finitePoint(point, "curveTo()");
+    }
+
     return this.#add([control1, control2, to], "curveTo()");
   }
 
   quadTo(control: Vec, to: Vec): PathBuilder {
+    for (const point of [control, to]) {
+      finitePoint(point, "quadTo()");
+    }
     const open = this.#pen("quadTo()");
     const from = open.curves.at(-1)?.[2] ?? open.start;
 
@@ -84,10 +105,11 @@ export class PathBuilder {
       !Number.isFinite(ry) ||
       !Number.isFinite(rotation) ||
       !to.every((n) => Number.isFinite(n))
-    )
+    ) {
       throw new SceneError(
         `arcTo() needs finite radii, rotation and endpoint, got (${rx}, ${ry}, ${rotation}, [${to.join(", ")}]).`,
       );
+    }
 
     const from = open.curves.at(-1)?.[2] ?? open.start;
     const pieces = arcToCubics(from, rx, ry, rotation, largeArc, sweep, to);
@@ -114,6 +136,8 @@ export class PathBuilder {
 export type Geometry = Outline | PathBuilder;
 
 export const outlineOf = (geometry: Geometry): Outline =>
+  // PathBuilder is a nominal authoring object; its getter materializes the outline.
+  // oxlint-disable-next-line @nkzw/no-instanceof
   geometry instanceof PathBuilder
     ? { kind: "path", contours: geometry.contours, rule: "nonzero" }
     : geometry;
@@ -132,10 +156,11 @@ export interface RectOptions {
 export const rect = (width: number, height: number, options: RectOptions = {}): Geometry => {
   const anchor = options.anchor ?? "top-left";
 
-  if (anchor !== "top-left" && anchor !== "center")
+  if (anchor !== "top-left" && anchor !== "center") {
     throw new SceneError(
       `rect() anchor takes "top-left" or "center", got ${JSON.stringify(anchor)}.`,
     );
+  }
   const radius = options.radius ?? 0;
   const each = isArray(radius) ? radius : ([radius, radius, radius, radius] as const);
   const most = Math.min(positive(width, "rect()"), positive(height, "rect()")) / 2;
@@ -191,38 +216,51 @@ export interface ArcOptions {
 }
 
 export const arc = ({ radius, start = 0, sweep }: ArcOptions): Geometry => {
-  if (!Number.isFinite(start) || !Number.isFinite(sweep))
+  if (!Number.isFinite(start) || !Number.isFinite(sweep)) {
     throw new SceneError(`arc() needs a finite start and sweep, got ${start} and ${sweep}.`);
+  }
 
   return { kind: "arc", radius: positive(radius, "arc()"), start, sweep };
 };
 
 /** The points of a call written either as separate points or as one array of points. */
-const pointList = (args: readonly Vec[] | readonly [readonly Vec[]]): readonly Vec[] => {
-  const [first] = args;
+const isPointListArgument = (
+  args: ReadonlyArray<Vec> | readonly [ReadonlyArray<Vec>],
+): args is readonly [ReadonlyArray<Vec>] =>
+  args.length === 1 && isArray(args[0]) && isArray(args[0][0]);
 
-  // SAFETY: a lone first argument whose own first item is an array is a list of points, not a point.
-  return args.length === 1 && isArray(first) && isArray(first[0])
-    ? [...(first as readonly Vec[])]
-    : (args as readonly Vec[]);
+const pointList = (
+  args: ReadonlyArray<Vec> | readonly [ReadonlyArray<Vec>],
+): ReadonlyArray<Vec> => {
+  return isPointListArgument(args) ? [...args[0]] : args;
 };
 
 /** A straight line from one point to the next: two points, or an open line through more. Also takes one array. */
-export const line = (...args: readonly Vec[] | readonly [readonly Vec[]]): Geometry => {
+export const line = (...args: ReadonlyArray<Vec> | readonly [ReadonlyArray<Vec>]): Geometry => {
   const points = pointList(args);
+
+  for (const point of points) {
+    finitePoint(point, "line()");
+  }
   const [from, to, ...more] = points;
 
-  if (!from || !to) throw new SceneError(`line() needs two points or more, got ${points.length}.`);
+  if (!from || !to) {
+    throw new SceneError(`line() needs two points or more, got ${points.length}.`);
+  }
 
   return more.length === 0 ? { kind: "line", from, to } : { kind: "points", points, closed: false };
 };
 
 /** A closed outline with a corner at each point: `polygon(a, b, c)` or `polygon([a, b, c])`. */
-export const polygon = (...args: readonly Vec[] | readonly [readonly Vec[]]): Geometry => ({
-  kind: "points",
-  points: pointList(args),
-  closed: true,
-});
+export const polygon = (...args: ReadonlyArray<Vec> | readonly [ReadonlyArray<Vec>]): Geometry => {
+  const points = pointList(args);
+
+  for (const point of points) {
+    finitePoint(point, "polygon()");
+  }
+
+  return { kind: "points", points, closed: true };
+};
 
 /** An outline you draw step by step, or `path.parse(text)` for one copied from an icon set or a drawing tool. */
 export const path = Object.assign((): PathBuilder => new PathBuilder(), {
@@ -252,20 +290,30 @@ export const tokens = <const K extends string>(values: {
   readonly light: Readonly<Record<K, Hex>>;
   readonly dark: Readonly<Record<K, Hex>>;
 }): Theme<K> => {
-  // SAFETY: Object.keys of a Record<K, Hex> lists exactly its K keys.
-  const names = Object.keys(values.dark) as K[];
+  // SAFETY: both records have keys K; checking their union also catches incomplete palettes from untyped callers.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const names = [
+    ...new Set([...Object.keys(values.dark), ...Object.keys(values.light)]),
+  ] as Array<K>;
 
   for (const name of names) {
-    if (!/^[A-Za-z_][\w-]*$/.test(name))
+    if (!/^[A-Za-z_][\w-]*$/.test(name)) {
       throw new SceneError(
         `tokens() needs names made of letters, digits, _ and -, starting with a letter or _, got "${name}".`,
       );
+    }
 
-    if (values.light[name] === undefined)
+    if (!Object.hasOwn(values.light, name)) {
       throw new SceneError(`tokens() has a dark "${name}" and no light one.`);
+    }
+
+    if (!Object.hasOwn(values.dark, name)) {
+      throw new SceneError(`tokens() has a light "${name}" and no dark one.`);
+    }
   }
 
-  // SAFETY: names are the keys of `dark`, so each K gets exactly one token.
+  // SAFETY: both records contain every name, so each K gets exactly one token.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return Object.fromEntries(
     names.map((name): [K, Token] => [
       name,
@@ -279,21 +327,22 @@ export const tokens = <const K extends string>(values: {
   ) as Theme<K>;
 };
 
+const byte = (n: number): string => Math.round(n).toString(16).padStart(2, "0");
+
 const blend = (a: Hex, b: Hex, share: number): Hex => {
   const [x, y] = [hexBytes(a), hexBytes(b)];
-  const alpha = x[3] * share + y[3] * (1 - share);
-  const byte = (n: number) => Math.round(n).toString(16).padStart(2, "0");
+  const alpha = x[3] * (1 - share) + y[3] * share;
 
   // Fully transparent keeps the color of the one side that has any, so a gradient to `alpha(c, 0)` fades c out
   // instead of greying through black.
   if (alpha === 0) {
-    const kept = x[3] > 0 && y[3] === 0 ? x : y[3] > 0 && x[3] === 0 ? y : [0, 0, 0];
+    const kept = x[3] > 0 && y[3] === 0 ? x : y[3] > 0 && x[3] === 0 ? y : ([0, 0, 0] as const);
 
-    return `#${[0, 1, 2].map((i) => byte(kept[i]!)).join("")}00`;
+    return `#${[kept[0], kept[1], kept[2]].map(byte).join("")}00`;
   }
 
-  const rgb = [0, 1, 2].map((i) =>
-    byte((x[i]! * x[3] * share + y[i]! * y[3] * (1 - share)) / alpha),
+  const rgb = ([0, 1, 2] as const).map((i) =>
+    byte((x[i] * x[3] * (1 - share) + y[i] * y[3] * share) / alpha),
   );
 
   return `#${rgb.join("")}${alpha >= 255 ? "" : byte(alpha)}`;
@@ -302,43 +351,49 @@ const blend = (a: Hex, b: Hex, share: number): Hex => {
 const isToken = (color: Color): color is Token => typeof color !== "string";
 
 /**
- * `share` of `a` blended into `b`, 0 to 1, as CSS `color-mix()` blends (alpha too: a mix with `#00000000` is a fainter
+ * From `a` at 0 to `b` at 1, with premultiplied alpha (a mix with `#00000000` is a fainter
  * color). Two hex colors give a hex color; with a token in either, a token named
- * `<a>-<percent>-<b>` that the SVG blends live from the two, so restyling a scene's tokens restyles its mixes too.
+ * `<a>-<percent>-<b>` (with `_` for the decimal point) that the SVG blends live from the two,
+ * so restyling a scene's tokens restyles its mixes too.
  */
 export function mix(a: Token, b: Color, share: number): Token;
 export function mix(a: Color, b: Token, share: number): Token;
 export function mix(a: Color, b: Color, share: number): Color;
 export function mix(a: Color, b: Color, share: number): Color {
-  if (!(share >= 0 && share <= 1))
+  if (!(share >= 0 && share <= 1)) {
     throw new SceneError(`mix() needs a share from 0 to 1, got ${share}.`);
+  }
 
-  const [x, y] = [a, b].map((color) => (isToken(color) ? color : hexOf(color, "mix()", true)));
+  const x = isToken(a) ? a : hexOf(a, "mix()", true);
+  const y = isToken(b) ? b : hexOf(b, "mix()", true);
 
-  if (!isToken(x!) && !isToken(y!)) return blend(x!, y!, share);
+  if (!isToken(x) && !isToken(y)) {
+    return blend(x, y, share);
+  }
   const nameOf = (color: Color) => (isToken(color) ? color.name : `c${color.slice(1)}`);
   const scheme = (color: Color, side: "light" | "dark") => (isToken(color) ? color[side] : color);
 
   return {
     kind: "token",
-    name: `${nameOf(x!)}-${Math.round(share * 100)}-${nameOf(y!)}`,
-    light: blend(scheme(x!, "light"), scheme(y!, "light"), share),
-    dark: blend(scheme(x!, "dark"), scheme(y!, "dark"), share),
-    mix: { a: x!, b: y!, share },
+    name: `${nameOf(x)}-${String(share * 100).replace(".", "_")}-${nameOf(y)}`,
+    light: blend(scheme(x, "light"), scheme(y, "light"), share),
+    dark: blend(scheme(x, "dark"), scheme(y, "dark"), share),
+    mix: { a: x, b: y, share },
   };
 }
 
 /**
- * `color` at `opacity` (0 to 1), working on both hex colors and light/dark tokens.
+ * Multiply `color`'s opacity by `opacity` (0 to 1), working on both hex colors and light/dark tokens.
  * Built on `mix()`, so restyling a token restyles its translucent derivatives too.
  */
 export function alpha(color: Token, opacity: number): Token;
 export function alpha(color: Color, opacity: number): Color;
 export function alpha(color: Color, opacity: number): Color {
-  if (!(opacity >= 0 && opacity <= 1 && Number.isFinite(opacity)))
+  if (!(opacity >= 0 && opacity <= 1 && Number.isFinite(opacity))) {
     throw new SceneError(`alpha() needs an opacity from 0 to 1, got ${opacity}.`);
+  }
 
-  return mix(color, "#00000000", opacity);
+  return mix(color, "#00000000", 1 - opacity);
 }
 
 export const rgbaOf = (hex: Hex, caller: string): Rgba => {

@@ -2,8 +2,10 @@ import { alongOutline, contoursOf, lengthOf, outlineBoxOf } from "../model/geome
 import { lineCubic } from "../model/curve";
 import type { Box, Contour, Cubic, Geometry as Outline, Vec } from "../model/ir";
 import { SceneError } from "../model/scene-error";
-import { outlineOf, type Geometry } from "./values";
+import { finitePoint, outlineOf } from "./values";
+import type { Geometry } from "./values";
 import { isNumber, isArray } from "../model/guards";
+import { add } from "../model/vec";
 
 export interface AroundOptions {
   readonly about?: Vec;
@@ -26,14 +28,10 @@ const isBuilder = (
   shape: Geometry | ((deg: number, index: number) => Geometry),
 ): shape is (deg: number, index: number) => Geometry => typeof shape === "function";
 
-const finitePoint = (point: Vec, what: string): void => {
-  if (!point.every((n) => Number.isFinite(n)))
-    throw new SceneError(`${what} needs a finite point, got ${JSON.stringify(point)}.`);
-};
-
 const finiteNumber = (value: number, what: string, label: string): void => {
-  if (!Number.isFinite(value))
+  if (!Number.isFinite(value)) {
     throw new SceneError(`${what} needs a finite ${label}, got ${value}.`);
+  }
 };
 
 const transformOutline = (geometry: Geometry, map: (point: Vec) => Vec): Outline => {
@@ -55,6 +53,14 @@ const transformOutline = (geometry: Geometry, map: (point: Vec) => Vec): Outline
         rule: outline.kind === "path" ? outline.rule : "nonzero",
       };
   }
+};
+
+export const moved = (geometry: Geometry, by: Vec): Outline => {
+  if (!by.every((n) => Number.isFinite(n))) {
+    throw new SceneError(`moved() needs a finite point to move by, got ${JSON.stringify(by)}.`);
+  }
+
+  return transformOutline(geometry, (point) => add(point, by));
 };
 
 /** Rotates `geometry` clockwise by `deg` degrees around `about` (default `[0, 0]`). */
@@ -100,14 +106,19 @@ export const mirrored = (
 
   const [cx, cy] = about;
 
-  if (axis === "x") return transformOutline(geometry, ([x, y]) => [2 * cx - x, y]);
+  if (axis === "x") {
+    return transformOutline(geometry, ([x, y]) => [2 * cx - x, y]);
+  }
 
-  if (axis === "y") return transformOutline(geometry, ([x, y]) => [x, 2 * cy - y]);
+  if (axis === "y") {
+    return transformOutline(geometry, ([x, y]) => [x, 2 * cy - y]);
+  }
 
-  if (!isNumber(axis) || !Number.isFinite(axis))
+  if (!isNumber(axis) || !Number.isFinite(axis)) {
     throw new SceneError(
       `mirrored() takes axis "x", "y" or a finite angle in degrees, got ${String(axis)}.`,
     );
+  }
 
   const rad = 2 * axis * DEG;
   const [cos, sin] = [Math.cos(rad), Math.sin(rad)];
@@ -120,7 +131,7 @@ export const mirrored = (
 };
 
 /** Combines contours from any number of geometries into one compound path (e.g. for one `draw` track). */
-export const merge = (...geometries: readonly Geometry[]): Outline => ({
+export const merge = (...geometries: ReadonlyArray<Geometry>): Outline => ({
   kind: "path",
   contours: geometries.flatMap((geometry) => contoursOf(outlineOf(geometry))),
   rule: "nonzero",
@@ -132,13 +143,16 @@ export const around = (
   shape: Geometry | ((deg: number, index: number) => Geometry),
   { about = [0, 0], offset = 0 }: AroundOptions = {},
 ): Outline => {
-  if (!Number.isInteger(count) || count < 0)
+  if (!Number.isInteger(count) || count < 0) {
     throw new SceneError(`around() needs a whole count of 0 or more, got ${count}.`);
+  }
 
   finitePoint(about, "around()");
   finiteNumber(offset, "around()", "offset");
 
-  if (count === 0) return { kind: "path", contours: [], rule: "nonzero" };
+  if (count === 0) {
+    return { kind: "path", contours: [], rule: "nonzero" };
+  }
 
   const step = 360 / count;
 
@@ -154,17 +168,20 @@ export const around = (
 const reverseContour = (contour: Contour): Contour => {
   const { start, curves, closed } = contour;
 
-  if (curves.length === 0) return contour;
-
-  const end = curves.at(-1)![2];
-  const reversedCurves: Cubic[] = [];
-
-  for (let i = curves.length - 1; i >= 0; i--) {
-    const [c1, c2] = curves[i]!;
-    const prev = i === 0 ? start : curves[i - 1]![2];
-
-    reversedCurves.push([c2, c1, prev]);
+  const last = curves.at(-1);
+  if (!last) {
+    return contour;
   }
+
+  const end = last[2];
+  let prev = start;
+  const reversedCurves = curves
+    .map(([c1, c2, to]): Cubic => {
+      const reversed: Cubic = [c2, c1, prev];
+      prev = to;
+      return reversed;
+    })
+    .reverse();
 
   return { start: end, curves: reversedCurves, closed };
 };
@@ -176,14 +193,15 @@ export const reversed = (geometry: Geometry): Outline => {
   switch (outline.kind) {
     case "line":
       return { kind: "line", from: outline.to, to: outline.from };
-    case "points":
+    case "points": {
+      const [first, ...rest] = outline.points;
       return {
         kind: "points",
-        points: outline.closed
-          ? [outline.points[0]!, ...outline.points.slice(1).reverse()]
-          : [...outline.points].reverse(),
+        points:
+          outline.closed && first ? [first, ...rest.reverse()] : [...outline.points].reverse(),
         closed: outline.closed,
       };
+    }
     default:
       return {
         kind: "path",
@@ -201,8 +219,9 @@ export const length = (geometry: Geometry): number => lengthOf(outlineOf(geometr
 
 /** Point and tangent angle (in degrees) at normalized arc-length `t` (0 to 1) along `geometry`. */
 export const pointAt = (geometry: Geometry, t: number): PointAt => {
-  if (!(t >= 0 && t <= 1 && Number.isFinite(t)))
+  if (!(t >= 0 && t <= 1 && Number.isFinite(t))) {
     throw new SceneError(`pointAt() needs t from 0 to 1, got ${t}.`);
+  }
 
   const outline = outlineOf(geometry);
   const total = lengthOf(outline);
@@ -227,17 +246,22 @@ const isClosedOutline = (outline: Outline): boolean => {
 };
 
 /** `count` points spread evenly by arc length along `geometry`. */
-export const along = (geometry: Geometry, count: number): Vec[] => {
-  if (!Number.isInteger(count) || count < 0)
+export const along = (geometry: Geometry, count: number): Array<Vec> => {
+  if (!Number.isInteger(count) || count < 0) {
     throw new SceneError(`along() needs a whole count of 0 or more, got ${count}.`);
+  }
 
-  if (count === 0) return [];
+  if (count === 0) {
+    return [];
+  }
 
   const outline = outlineOf(geometry);
   const closed = isClosedOutline(outline);
   const total = lengthOf(outline);
 
-  if (count === 1) return [alongOutline(outline, closed ? 0 : total * 0.5).point];
+  if (count === 1) {
+    return [alongOutline(outline, closed ? 0 : total * 0.5).point];
+  }
 
   const denom = closed ? count : count - 1;
 
@@ -246,20 +270,24 @@ export const along = (geometry: Geometry, count: number): Vec[] => {
 
 /** Smooth Catmull–Rom cubic spline passing through `points`. */
 export const spline = (
-  points: readonly Vec[],
+  points: ReadonlyArray<Vec>,
   { closed = false, tension = 0.5 }: SplineOptions = {},
 ): Outline => {
-  if (points.length < 2)
+  const [first, second] = points;
+  if (!first || !second) {
     throw new SceneError(`spline() needs two points or more, got ${points.length}.`);
+  }
 
   finiteNumber(tension, "spline()", "tension");
 
-  for (const point of points) finitePoint(point, "spline()");
+  for (const point of points) {
+    finitePoint(point, "spline()");
+  }
 
   const n = points.length;
 
   if (n === 2) {
-    const [a, b] = [points[0]!, points[1]!];
+    const [a, b] = [first, second];
 
     return {
       kind: "path",
@@ -274,8 +302,13 @@ export const spline = (
     };
   }
 
-  const at = (i: number): Vec =>
-    closed ? points[((i % n) + n) % n]! : points[Math.max(0, Math.min(n - 1, i))]!;
+  const at = (i: number): Vec => {
+    const point = points[closed ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i))];
+    if (!point) {
+      throw new SceneError("spline() needs a point at every index.");
+    }
+    return point;
+  };
 
   const scale = tension / 3;
   const count = closed ? n : n - 1;
@@ -290,5 +323,5 @@ export const spline = (
     ];
   });
 
-  return { kind: "path", contours: [{ start: points[0]!, curves, closed }], rule: "nonzero" };
+  return { kind: "path", contours: [{ start: first, curves, closed }], rule: "nonzero" };
 };

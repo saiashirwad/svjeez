@@ -28,7 +28,7 @@ export const diagrams = [
   chart.route("a", "b"),
   chart.part("a->b"),
   tree({ nodes: { root: "Root", kid: { label: "Kid", parent: "root" } } }, o).part("root->kid"),
-  lanes({ lanes: { a: "A" }, spans: [{ lane: "a", at: 0, over: 1 }] }, { ...o, scale: 10 }),
+  lanes({ lanes: { a: "A" }, spans: [{ lane: "a", at: 0, duration: 1 }] }, { ...o, scale: 10 }),
 ];
 
 export const badDiagrams = [
@@ -66,7 +66,7 @@ export const badDiagrams = [
   // @ts-expect-error a parent that does not exist
   tree({ nodes: { root: "Root", kid: { label: "Kid", parent: "rot" } } }, o),
   // @ts-expect-error a span on a lane that does not exist
-  lanes({ lanes: { a: "A" }, spans: [{ lane: "b", at: 0, over: 1 }] }, { ...o, scale: 10 }),
+  lanes({ lanes: { a: "A" }, spans: [{ lane: "b", at: 0, duration: 1 }] }, { ...o, scale: 10 }),
   // @ts-expect-error a link to a lane that does not exist
   lanes({ lanes: { a: "A" }, links: [{ from: "a", to: "b", at: 1 }] }, { ...o, scale: 10 }),
 ];

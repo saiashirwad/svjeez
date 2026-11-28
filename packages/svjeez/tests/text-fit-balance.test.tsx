@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { Group, Text, font, scene } from "svjeez";
 import { validateSvg } from "svjeez/frames";
-import { svg, type Model } from "svjeez/tools";
+import { svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const regular = await font.load(fontFixture("ABeeZee-Regular"));
@@ -14,10 +15,15 @@ const mono = await font.load(fontFixture("SpaceMono-Regular"));
 const textOf = (model: Model.Scene, key = "t"): Model.TextNode => {
   const node = model.root.children.find((each) => each.key === key);
 
-  if (node?.kind !== "text") throw new Error(`no text "${key}"`);
+  if (node?.kind !== "text") {
+    throw new Error(`no text "${key}"`);
+  }
 
   return node;
 };
+
+const charsTextBalanceEvensWrappedLineWidthsToAvoidOrphan = (line: Model.TextLine) =>
+  line.runs.map((r) => r.text).join("").length;
 
 describe("typography: letterSpacing, italic fallback, fit, balance", () => {
   test("font.measure supports letterSpacing without trailing space", () => {
@@ -138,9 +144,15 @@ describe("typography: letterSpacing, italic fallback, fit, balance", () => {
     const bLines = textOf(balanced).lines;
 
     expect(bLines.length).toBe(gLines.length);
-    const chars = (line: Model.TextLine) => line.runs.map((r) => r.text).join("").length;
-    const gSpread = Math.abs(chars(gLines[0]!) - chars(gLines[1]!));
-    const bSpread = Math.abs(chars(bLines[0]!) - chars(bLines[1]!));
+
+    const gSpread = Math.abs(
+      charsTextBalanceEvensWrappedLineWidthsToAvoidOrphan(gLines[0]!) -
+        charsTextBalanceEvensWrappedLineWidthsToAvoidOrphan(gLines[1]!),
+    );
+    const bSpread = Math.abs(
+      charsTextBalanceEvensWrappedLineWidthsToAvoidOrphan(bLines[0]!) -
+        charsTextBalanceEvensWrappedLineWidthsToAvoidOrphan(bLines[1]!),
+    );
     expect(bSpread).toBeLessThan(gSpread);
   });
 });

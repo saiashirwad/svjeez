@@ -17,10 +17,10 @@ export default await film(
     await snap("todo");
 
     await update({ task: { ...task, note: "Wired up, waiting on review" } });
-    await snap("note", { over: 0.5 });
+    await snap("note", { duration: 0.5 });
 
     await update({ task: { ...task, note: "Wired up, waiting on review", done: true } });
-    await snap("done", { over: 0.6 });
+    await snap("done", { duration: 0.6 });
   },
   {
     scheme: "both",

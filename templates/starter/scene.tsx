@@ -2,7 +2,8 @@ import { Chart, area, line } from "@svjeez/charts";
 import { Code, ts } from "@svjeez/code";
 import { tomorrow } from "@svjeez/code/palettes";
 import { google } from "@svjeez/fonts";
-import { Icon, type IconData } from "@svjeez/icons";
+import { Icon } from "@svjeez/icons";
+import type { IconData } from "@svjeez/icons";
 import { flask, gitCommit, hammer, rocket } from "@svjeez/icons/tabler";
 import {
   Align,
@@ -24,10 +25,8 @@ import {
   spread,
   tokens,
   track,
-  type Ref,
-  type SceneElement,
-  type Span,
 } from "svjeez";
+import type { Ref, SceneElement, Span } from "svjeez";
 
 const theme = tokens({
   light: {
@@ -96,7 +95,7 @@ const Card = ({
   readonly icon: IconData;
   readonly title: string;
   readonly aside: SceneElement;
-  readonly children: SceneElement | readonly SceneElement[];
+  readonly children: SceneElement | ReadonlyArray<SceneElement>;
 }): SceneElement => (
   <Stack
     ref={handle}
@@ -105,7 +104,7 @@ const Card = ({
     padding={18}
     radius={14}
     fill={theme.surface}
-    stroke={{ color: theme.border, width: 1 }}
+    stroke={{ paint: theme.border, width: 1 }}
   >
     <Stack direction="row" justify={spread} align="center" width={INNER}>
       <Stack direction="row" gap={8} align="center">
@@ -139,8 +138,8 @@ const Stage = ({
         <Shape
           geometry={circle(11)}
           rotate={-90}
-          stroke={{ color: theme.blue, width: 2.5, cap: "round" }}
-          draw={track(0).to(1, run, ease.linear)}
+          stroke={{ paint: theme.blue, width: 2.5, cap: "round" }}
+          draw={track(0).to(1, run, { curve: ease.linear })}
           motion={exit(span(run.end, 0.2))}
         />
         <Group motion={enter(span(run.end, pop.settle), { from: { scale: 0 }, curve: pop })}>
@@ -149,7 +148,7 @@ const Stage = ({
             geometry={path().moveTo([0, 3]).lineTo([2.5, 5.5]).lineTo([7, 0])}
             at={[0, 0]}
             anchor="center"
-            stroke={{ color: theme.surface, width: 1.8, cap: "round", join: "round" }}
+            stroke={{ paint: theme.surface, width: 1.8, cap: "round", join: "round" }}
             draw={track(0).to(1, span(run.end + 0.1, 0.25))}
           />
         </Group>
@@ -160,7 +159,9 @@ const Stage = ({
       </Text>
     </Stack>
     <Text font={mono} size={12} fill={theme.muted} align="end">
-      {count(track(0).to(seconds, run, ease.linear), { format: (n) => `${Math.round(n)}s` })}
+      {count(track(0).to(seconds, run, { curve: ease.linear }), {
+        format: (n) => `${Math.round(n)}s`,
+      })}
     </Text>
   </Stack>
 );
@@ -227,7 +228,7 @@ export default scene(
             >
               <Stack gap={12}>
                 {STAGES.map((stage, i) => (
-                  <Stage {...stage} run={runs[i]!} />
+                  <Stage {...stage} run={runs[i]} />
                 ))}
               </Stack>
               <Group>
@@ -269,7 +270,7 @@ export default scene(
           from={commit.right}
           to={deploy.left}
           inset={8}
-          stroke={{ color: theme.muted }}
+          stroke={{ paint: theme.muted }}
           draw={track(0).to(1, handoff)}
         />
       </Group>

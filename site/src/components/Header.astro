@@ -3,7 +3,8 @@ import { getScene } from "@svjeez/astro/scene";
 import { inline as icon } from "../inline";
 import mascot from "../scenes/mascot";
 import { github, moon, sun, system } from "../scenes/nav-icons";
-import { PALETTES, type Palette } from "../palettes";
+import { PALETTES } from '../palettes';
+import type { Palette } from '../palettes';
 
 interface Props {
   current?: "examples";
@@ -14,9 +15,9 @@ const { current, wide } = Astro.props;
 
 const blip = getScene(mascot);
 
-const links: { href: string; label: string; page?: string }[] = [{ href: "/examples", label: "Examples", page: "examples" }, { href: "https://github.com/saiashirwad/svjeez", label: "GitHub" }];
+const links: Array<{ href: string; label: string; page?: string }> = [{ href: "/examples", label: "Examples", page: "examples" }, { href: "https://github.com/saiashirwad/svjeez", label: "GitHub" }];
 
-const optional: string[] = [];
+const optional: Array<string> = [];
 const SWATCH = ["background", "red", "green", "blue", "magenta"] as const;
 const swatches = ({ theme }: Palette) => SWATCH.map((name, i) => `--s${i}: light-dark(${theme[name].light}, ${theme[name].dark})`).join("; ");
 
@@ -64,14 +65,15 @@ const swatches = ({ theme }: Palette) => SWATCH.map((name, i) => `--s${i}: light
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   const play = (icon: HTMLElement) => {
-    if (!calm.matches) icon.setAttribute("data-on", "");
+    if (!calm.matches) {icon.setAttribute("data-on", "");}
   };
 
   for (const icon of icons) {
-    const host = icon.closest("a, button")!;
+    const host = icon.closest("a, button");
+    if (!host) {continue;}
     host.addEventListener("pointerenter", () => play(icon));
     icon.addEventListener("animationiteration", () => {
-      if (!host.matches(":hover")) icon.removeAttribute("data-on");
+      if (!host.matches(":hover")) {icon.removeAttribute("data-on");}
     });
   }
 
@@ -80,10 +82,14 @@ const swatches = ({ theme }: Palette) => SWATCH.map((name, i) => `--s${i}: light
   setInterval(() => {
     const shown = icons.filter((icon) => icon.offsetParent !== null);
 
-    if (shown.length) play(shown[next++ % shown.length]!);
+    if (shown.length) {
+      const icon = shown[next++ % shown.length];
+      if (icon) {play(icon);}
+    }
   }, 6000);
 
-  const slider = document.querySelector<HTMLElement>(".scheme")!;
+  const slider = document.querySelector<HTMLElement>(".scheme");
+  if (!slider) {throw new Error("Expected the scheme picker");}
   const stops = [...slider.querySelectorAll<HTMLButtonElement>("[data-scheme]")];
   const chosen = () => document.documentElement.dataset.theme ?? "system";
 
@@ -101,24 +107,25 @@ const swatches = ({ theme }: Palette) => SWATCH.map((name, i) => `--s${i}: light
   showScheme();
 
   slider.addEventListener("click", (event) => {
+    // oxlint-disable-next-line @nkzw/no-instanceof -- Narrow the native event target before accessing DOM methods.
     const stop = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-scheme]") : null;
     const next = stop?.dataset.scheme;
 
-    if (!next || next === chosen()) return;
+    if (!next || next === chosen()) {return;}
     const before = scheme();
 
-    if (next === "system") delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = next;
+    if (next === "system") {delete document.documentElement.dataset.theme;}
+    else {document.documentElement.dataset.theme = next;}
 
     try {
-      if (next === "system") localStorage.removeItem("theme");
-      else localStorage.setItem("theme", next);
-    } catch {}
+      if (next === "system") {localStorage.removeItem("theme");}
+      else {localStorage.setItem("theme", next);}
+    } catch { /* Storage may be unavailable; the current page still updates. */ }
 
     showScheme();
     bump(slider);
 
-    if (scheme() !== before) dispatchEvent(new Event(THEMECHANGE));
+    if (scheme() !== before) {dispatchEvent(new Event(THEMECHANGE));}
   });
 
   const wheels = [...document.querySelectorAll<HTMLButtonElement>(".palettes [data-palette]")];
@@ -127,12 +134,12 @@ const swatches = ({ theme }: Palette) => SWATCH.map((name, i) => `--s${i}: light
   mark();
 
   for (const wheel of wheels)
-    wheel.addEventListener("click", () => {
+    {wheel.addEventListener("click", () => {
       const picked = PALETTES.find((p) => p.id === wheel.dataset.palette);
 
-      if (!picked) return;
+      if (!picked) {return;}
       choose(picked.id);
       mark();
       bump(wheel);
-    });
+    });}
 </script>

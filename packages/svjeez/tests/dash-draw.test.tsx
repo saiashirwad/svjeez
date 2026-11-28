@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Shape, circle, line, scene, span, track, type SceneElement } from "svjeez";
+import { Shape, circle, line, scene, span, track } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { check, svg } from "svjeez/tools";
 
 const make = (shape: () => SceneElement) =>
@@ -7,7 +8,7 @@ const make = (shape: () => SceneElement) =>
 
 const emit = (shape: () => SceneElement): string => svg.emit(make(shape));
 
-const dashed = { color: "#FF0000" as const, width: 2, dash: [9, 7] };
+const dashed = { paint: "#FF0000" as const, width: 2, dash: [9, 7] };
 
 describe("dashed stroke with draw or trim", () => {
   test("draw reveals the dashed stroke through a mask of the same path, solid and animated", () => {
@@ -70,7 +71,7 @@ describe("dashed stroke with draw or trim", () => {
     const out = emit(() => (
       <Shape
         geometry={line([0, 0], [80, 0])}
-        stroke={{ color: "#FF0000" }}
+        stroke={{ paint: "#FF0000" }}
         draw={track(0).to(1, span(0, 1.4))}
       />
     ));

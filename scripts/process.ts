@@ -1,5 +1,6 @@
 import { Effect, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner, CommandLine } from "effect/process";
+import type { ChildProcess } from "effect/process";
+import { ChildProcessSpawner, CommandLine } from "effect/process";
 import { ScriptError } from "./errors";
 
 export const run = Effect.fn("run")(function* (command: ChildProcess.StandardCommand) {
@@ -14,10 +15,11 @@ export const run = Effect.fn("run")(function* (command: ChildProcess.StandardCom
     { concurrency: "unbounded" },
   );
 
-  if (code !== 0)
+  if (code !== 0) {
     return yield* new ScriptError({
       message: `"${CommandLine.display([command.command, ...command.args])}" exited with ${code}. ${stderr}`,
     });
+  }
 
   return stdout.trim();
 }, Effect.scoped);

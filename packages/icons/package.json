@@ -33,7 +33,7 @@
     "effect": "^4.1.4",
     "lucide-static": "1.63.0",
     "svjeez": "workspace:*",
-    "typescript": "latest"
+    "typescript": "7.1.0-dev.20261128.1"
   },
   "peerDependencies": {
     "svjeez": "workspace:^"

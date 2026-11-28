@@ -1,17 +1,182 @@
 import { describe, expect, test } from "bun:test";
 import { Align, Group, Shape, circle, ease, font, scene, span, track } from "svjeez";
-import { SceneError, check, svg, type Child, type Model, type When } from "svjeez/tools";
+import type { Child, When } from "svjeez";
+
+import { SceneError, check, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { Edge, look } from "../src/kit.tsx";
 import { blendNumber, valueAt } from "../../svjeez/src/model/sample";
-import {
-  flowchart,
-  lanes,
-  sequence,
-  stateMachine,
-  tree,
-  type DiagramColors,
-} from "../src/index.ts";
+import { flowchart, lanes, sequence, stateMachine, tree } from "../src/index.ts";
+import type { DiagramColors } from "../src/index.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const teamHelper = () =>
+  tree(
+    {
+      nodes: {
+        lead: "Lead",
+        a: { label: "Search", parent: "lead" },
+        b: { label: "Build", parent: "lead" },
+      },
+    },
+    { ...options, reveal: span(0.5, 0.3) },
+  );
+
+const loginHelper = (reveal = span(0.2, 0.8)) =>
+  sequence(
+    {
+      actors: { user: "Browser", api: "API" },
+      messages: [
+        ["user", "api", "POST /login"],
+        { note: "api", text: "checks" },
+        ["api", "user", "200", { reply: true }],
+      ],
+    },
+    { ...options, reveal },
+  );
+
+const headsHelper = (head: "none" | "cross") =>
+  svg.emit(
+    draw(
+      sequence({ actors: { a: "A", b: "B" }, messages: [["a", "b", "hi", { head }]] }, options)
+        .node,
+    ),
+  );
+
+const arrowPathsHelper = (markup: string) => {
+  const group = markup.match(/<g transform="translate\(20 20\)"([^>]*)>/)?.[1] ?? "";
+  const paths = markup.match(/<path d="M[^"]*"[^>]*stroke="[^"]*"[^>]*>/g) ?? [];
+
+  return paths.filter(
+    (path) => /fill="none"/.test(path) || (!/fill=/.test(path) && /fill="none"/.test(group)),
+  );
+};
+
+const flowHelper = (reveal = span(0, 0.5)) =>
+  sequence(
+    {
+      title: "Flow",
+      actors: { a: "A", b: "B", c: "C" },
+      boxes: [{ label: "Backend", actors: ["b", "c"] }],
+      messages: [
+        { autonumber: 1 },
+        ["a", "b", "start", { activate: true }],
+        {
+          block: "loop",
+          label: "every minute",
+          messages: [
+            ["b", "c", "poll"],
+            {
+              block: "alt",
+              label: "ok",
+              messages: [["c", "b", "data", { reply: true }]],
+              sections: [{ label: "down", messages: [{ note: ["b", "c"], text: "retry" }] }],
+            },
+          ],
+        },
+        { note: "a", side: "left", text: "left" },
+        {
+          block: "rect",
+          color: "#bfdfff",
+          opacity: 0.4,
+          messages: [["b", "a", "done", { deactivate: true }]],
+        },
+      ],
+    },
+    { ...options, reveal },
+  );
+
+const machineHelper = () =>
+  stateMachine(
+    {
+      states: {
+        idle: "Idle",
+        busy: { label: "Busy", states: { plan: "Plan", act: "Act" }, initial: "plan" },
+        done: { label: "Done", final: true },
+      },
+      initial: "idle",
+      transitions: [
+        ["idle", "busy", "go"],
+        ["plan", "act"],
+        ["act", "plan"],
+        ["busy", "done"],
+      ],
+    },
+    options,
+  );
+
+const richHelper = () =>
+  stateMachine(
+    {
+      states: {
+        start: { label: "Start", detail: ["entry: init", "exit: done"] },
+        pick: { kind: "choice" },
+        split: { kind: "bar" },
+        work: {
+          label: "Work",
+          states: { a: "A", b: "B" },
+          initial: "a",
+          parallel: [{ states: { c: "C", d: "D" }, initial: "c" }],
+        },
+        end: { label: "End", final: true },
+      },
+      initial: "start",
+      transitions: [
+        ["start", "pick"],
+        ["pick", "split", "yes"],
+        ["pick", "end", "no"],
+        ["split", "work"],
+        ["a", "b"],
+        ["c", "d"],
+        ["work", "end"],
+      ],
+      notes: [
+        { of: "start", text: "first\nsecond" },
+        { of: "end", text: "left note", side: "left" },
+      ],
+    },
+    { ...options, direction: "LR" },
+  );
+
+const runHelper = (reveal?: When) =>
+  lanes(
+    {
+      lanes: { lead: "Lead", build: "Build" },
+      spans: [{ lane: "lead", at: 0, duration: 2, label: "plan" }],
+      events: [{ lane: "build", at: 1, label: "edit" }],
+      links: [{ from: "lead", to: "build", at: 1.5 }],
+    },
+    { ...options, scale: 50, ...(reveal && { reveal }) },
+  );
+
+const headOpacityHelper = (head: "filled" | "async", dash: boolean, t: number): number => {
+  const l = look("test", false, options);
+
+  const points = [
+    { x: 0, y: 10 },
+    { x: 100, y: 10 },
+  ];
+
+  const model = scene({ size: [200, 40], duration: 2, title: "Edge" }, () => (
+    <Edge
+      key="e"
+      look={l}
+      points={points}
+      head={head}
+      {...(dash && { stroke: { dash: [4, 4] } })}
+      draw={track(0).to(1, span(0, 1), { curve: ease.linear })}
+    />
+  ));
+
+  const visit = (node: Model.SceneNode): Model.SceneNode | undefined =>
+    node.key === "e/head"
+      ? node
+      : node.kind === "group"
+        ? node.children.map(visit).find(Boolean)
+        : undefined;
+
+  return valueAt(visit(model.root)!.layers[0]!.opacity, t, blendNumber);
+};
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
@@ -41,7 +206,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -82,7 +249,7 @@ describe("flowchart", () => {
     expect((["pr", "lint", "ok", "post"] as const).map((id) => chart.when(id)?.start)).toEqual([
       0.5, 0.9, 1.3, 1.7,
     ]);
-    expect(chart.when("pr->lint")).toMatchObject({ start: 0.5, over: 0.4 });
+    expect(chart.when("pr->lint")).toMatchObject({ start: 0.5, duration: 0.4 });
     expect(chart.when("agent")?.start).toBe(0.9);
     expect(chart.span).toMatchObject({ start: 0.5 });
   });
@@ -94,8 +261,8 @@ describe("flowchart", () => {
     );
 
     expect(chart.when("a")).toBeUndefined();
-    expect(chart.when("b")).toMatchObject({ start: 2, over: 0.3 });
-    expect(chart.when("a->b")).toMatchObject({ start: 1.7, over: 0.3 });
+    expect(chart.when("b")).toMatchObject({ start: 2, duration: 0.3 });
+    expect(chart.when("a->b")).toMatchObject({ start: 1.7, duration: 0.3 });
   });
 
   test("an edge can draw from a timeline of its own, but not also from a reveal", () => {
@@ -171,6 +338,7 @@ describe("flowchart", () => {
     const nodes = { a: "A", b: "B" };
 
     // SAFETY: an edge to an unknown node on purpose, which the types forbid, to read the runtime error
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
     expect(thrown(() => flowchart({ nodes, edges: [["a", "c" as "b"]] }, options)).message).toBe(
       'flowchart() edge 1 names "c", which is not one of its nodes. Its nodes are "a", "b".',
     );
@@ -179,6 +347,7 @@ describe("flowchart", () => {
     );
     // SAFETY: no font on purpose, which the types forbid, to read the runtime error
     expect(
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
       thrown(() => flowchart({ nodes, edges: [] }, { font: undefined as never })).message,
     ).toBe(
       "flowchart() needs a font to measure its labels with. Pass one in its options, as in flowchart(spec, { font: sans }).",
@@ -199,6 +368,7 @@ describe("flowchart", () => {
       ).problem,
     ).toBe('flowchart() puts node "a" in two groups, "x" and "y".');
     // SAFETY: an unknown part on purpose, which the types forbid, to read the runtime error
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
     expect(thrown(() => review().part("nope" as "pr")).message).toStartWith(
       'flowchart() has no part "nope". Its parts are "pr", "lint", "ok", "post", "agent", "pr->lint"',
     );
@@ -215,7 +385,7 @@ describe("flowchart", () => {
 
     expect(
       errorsOf(
-        chart.with(<Shape geometry={route.geometry} stroke={{ color: "#FF8800", width: 2 }} />),
+        chart.with(<Shape geometry={route.geometry} stroke={{ paint: "#FF8800", width: 2 }} />),
       ),
     ).toEqual([]);
   });
@@ -260,10 +430,10 @@ describe("flowchart shapes, styles and directions", () => {
       return [last[0] - first[0], last[1] - first[1]];
     };
 
-    expect(end("TB")![1]).toBeGreaterThan(0);
-    expect(end("BT")![1]).toBeLessThan(0);
-    expect(end("LR")![0]).toBeGreaterThan(0);
-    expect(end("RL")![0]).toBeLessThan(0);
+    expect(end("TB")[1]).toBeGreaterThan(0);
+    expect(end("BT")[1]).toBeLessThan(0);
+    expect(end("LR")[0]).toBeGreaterThan(0);
+    expect(end("RL")[0]).toBeLessThan(0);
 
     const grouped = flowchart(
       { ...base, groups: { g: { label: "Group", nodes: ["a", "b"] } } },
@@ -318,20 +488,8 @@ describe("flowchart shapes, styles and directions", () => {
 });
 
 describe("tree", () => {
-  const team = () =>
-    tree(
-      {
-        nodes: {
-          lead: "Lead",
-          a: { label: "Search", parent: "lead" },
-          b: { label: "Build", parent: "lead" },
-        },
-      },
-      { ...options, reveal: span(0.5, 0.3) },
-    );
-
   test("nodes enter breadth first and edges draw on with their child", () => {
-    const t = team();
+    const t = teamHelper();
 
     expect(t.when("lead")).toMatchObject({ start: 0.5 });
     expect(t.when("a")?.start).toBeCloseTo(0.8);
@@ -340,7 +498,7 @@ describe("tree", () => {
   });
 
   test("route goes up to the common ancestor and down again", () => {
-    const route = team().route("a", "b");
+    const route = teamHelper().route("a", "b");
     const ys = route.points.map(([, y]) => y);
 
     expect(Math.min(...ys)).toBeLessThan(route.points[0]![1]);
@@ -355,51 +513,22 @@ describe("tree", () => {
 });
 
 describe("sequence", () => {
-  const login = (reveal = span(0.2, 0.8)) =>
-    sequence(
-      {
-        actors: { user: "Browser", api: "API" },
-        messages: [
-          ["user", "api", "POST /login"],
-          { note: "api", text: "checks" },
-          ["api", "user", "200", { reply: true }],
-        ],
-      },
-      { ...options, reveal },
-    );
-
   test("each message has a beat and a route between the lifelines", () => {
-    const s = login();
+    const s = loginHelper();
     const reply = s.message(2);
 
-    expect(reply.span).toMatchObject({ start: 1.8, over: 0.8 });
+    expect(reply.span).toMatchObject({ start: 1.8, duration: 0.8 });
     expect(reply.route.points[0]![0]).toBeGreaterThan(reply.route.points.at(-1)![0]);
     expect(errorsOf(s.node)).toEqual([]);
   });
 
   test("a cross head is a stroked X at the tip, and no head draws nothing", () => {
-    const heads = (head: "none" | "cross") =>
-      svg.emit(
-        draw(
-          sequence({ actors: { a: "A", b: "B" }, messages: [["a", "b", "hi", { head }]] }, options)
-            .node,
-        ),
-      );
-
-    const cross = heads("cross");
+    const cross = headsHelper("cross");
 
     // A path's fill is its own, or else the group it sits in gives it: either way it must be none.
-    const arrowPaths = (markup: string) => {
-      const group = markup.match(/<g transform="translate\(20 20\)"([^>]*)>/)?.[1] ?? "";
-      const paths = markup.match(/<path d="M[^"]*"[^>]*stroke="[^"]*"[^>]*>/g) ?? [];
 
-      return paths.filter(
-        (path) => /fill="none"/.test(path) || (!/fill=/.test(path) && /fill="none"/.test(group)),
-      );
-    };
-
-    expect(arrowPaths(heads("none"))).toHaveLength(1);
-    expect(arrowPaths(cross)).toHaveLength(2);
+    expect(arrowPathsHelper(headsHelper("none"))).toHaveLength(1);
+    expect(arrowPathsHelper(cross)).toHaveLength(2);
     expect(cross).toMatch(/<path d="M[\d. -]+L[\d. -]+M[\d. -]+L[\d. -]+"[^>]* stroke="#6E6E73"/);
   });
 
@@ -420,51 +549,17 @@ describe("sequence", () => {
         ),
       ).problem,
     ).toContain('reveal names "1", which is not one of its nodes');
-    expect(thrown(() => login().message(7)).message).toBe(
+    expect(thrown(() => loginHelper().message(7)).message).toBe(
       "sequence() has no message 7. Count from 0: it has 3.",
     );
   });
 });
 
 describe("sequence blocks", () => {
-  const flow = (reveal = span(0, 0.5)) =>
-    sequence(
-      {
-        title: "Flow",
-        actors: { a: "A", b: "B", c: "C" },
-        boxes: [{ label: "Backend", actors: ["b", "c"] }],
-        messages: [
-          { autonumber: 1 },
-          ["a", "b", "start", { activate: true }],
-          {
-            block: "loop",
-            label: "every minute",
-            messages: [
-              ["b", "c", "poll"],
-              {
-                block: "alt",
-                label: "ok",
-                messages: [["c", "b", "data", { reply: true }]],
-                sections: [{ label: "down", messages: [{ note: ["b", "c"], text: "retry" }] }],
-              },
-            ],
-          },
-          { note: "a", side: "left", text: "left" },
-          {
-            block: "rect",
-            color: "#bfdfff",
-            opacity: 0.4,
-            messages: [["b", "a", "done", { deactivate: true }]],
-          },
-        ],
-      },
-      { ...options, reveal },
-    );
-
   test("draws frames, dividers, bars, badges and a title without problems", () => {
-    const markup = svg.emit(draw(flow().node));
+    const markup = svg.emit(draw(flowHelper().node));
 
-    expect(errorsOf(flow().node)).toEqual([]);
+    expect(errorsOf(flowHelper().node)).toEqual([]);
     expect(markup).toContain(">loop<");
     expect(markup).toContain(">[every minute]<");
     expect(markup).toContain(">[down]<");
@@ -474,7 +569,7 @@ describe("sequence blocks", () => {
   });
 
   test("messages and notes count together, whatever blocks hold them", () => {
-    const s = flow();
+    const s = flowHelper();
 
     expect(s.message(0).span).toMatchObject({ start: 0 });
     expect(s.message(5).route.points).toHaveLength(2);
@@ -514,49 +609,32 @@ describe("sequence blocks", () => {
 });
 
 describe("state machine", () => {
-  const machine = () =>
-    stateMachine(
-      {
-        states: {
-          idle: "Idle",
-          busy: { label: "Busy", states: { plan: "Plan", act: "Act" }, initial: "plan" },
-          done: { label: "Done", final: true },
-        },
-        initial: "idle",
-        transitions: [
-          ["idle", "busy", "go"],
-          ["plan", "act"],
-          ["act", "plan"],
-          ["busy", "done"],
-        ],
-      },
-      options,
-    );
-
   test("draws composites with their inner states and checks clean", () => {
-    expect(errorsOf(machine().node)).toEqual([]);
+    expect(errorsOf(machineHelper().node)).toEqual([]);
   });
 
   test("a walk lights each state for its span, the token travelling between", () => {
-    const walk = machine().walk(["idle", "busy", "plan", "act", "done"], { at: span(0.5, 0.6) });
+    const walk = machineHelper().walk(["idle", "busy", "plan", "act", "done"], {
+      at: span(0.5, 0.6),
+    });
 
-    expect(walk.spans.idle).toEqual([expect.objectContaining({ start: 0.5, over: 0.6 })]);
+    expect(walk.spans.idle).toEqual([expect.objectContaining({ start: 0.5, duration: 0.6 })]);
     expect(walk.spans.busy[0]!.start).toBeGreaterThan(1.1);
     expect(walk.spans.done).toHaveLength(1);
     expect(walk.span.start).toBe(0.5);
-    expect(errorsOf(machine().with(walk.node))).toEqual([]);
+    expect(errorsOf(machineHelper().with(walk.node))).toEqual([]);
   });
 
   test("a walk with one span per state lights each then", () => {
     const at = [span(0, 1), span(2, 1), span(4, 1)];
-    const walk = machine().walk(["idle", "busy", "plan"], { at });
+    const walk = machineHelper().walk(["idle", "busy", "plan"], { at });
 
     expect(walk.spans.busy[0]).toMatchObject({ start: 2 });
     expect(walk.spans.plan[0]).toMatchObject({ start: 4 });
   });
 
   test("a walk needs transitions between its states", () => {
-    expect(thrown(() => machine().walk(["idle", "done"], { at: span(0, 1) })).problem).toBe(
+    expect(thrown(() => machineHelper().walk(["idle", "done"], { at: span(0, 1) })).problem).toBe(
       'walk() has no way from "idle" to "done".',
     );
   });
@@ -580,45 +658,12 @@ describe("state machine", () => {
 });
 
 describe("state machine extras", () => {
-  const rich = () =>
-    stateMachine(
-      {
-        states: {
-          start: { label: "Start", detail: ["entry: init", "exit: done"] },
-          pick: { kind: "choice" },
-          split: { kind: "bar" },
-          work: {
-            label: "Work",
-            states: { a: "A", b: "B" },
-            initial: "a",
-            parallel: [{ states: { c: "C", d: "D" }, initial: "c" }],
-          },
-          end: { label: "End", final: true },
-        },
-        initial: "start",
-        transitions: [
-          ["start", "pick"],
-          ["pick", "split", "yes"],
-          ["pick", "end", "no"],
-          ["split", "work"],
-          ["a", "b"],
-          ["c", "d"],
-          ["work", "end"],
-        ],
-        notes: [
-          { of: "start", text: "first\nsecond" },
-          { of: "end", text: "left note", side: "left" },
-        ],
-      },
-      { ...options, direction: "LR" },
-    );
-
   test("draws choices, bars, regions and notes, and checks clean", () => {
-    expect(errorsOf(rich().node)).toEqual([]);
+    expect(errorsOf(richHelper().node)).toEqual([]);
   });
 
   test("lays regions side by side in TB and stacked in LR", () => {
-    const tb = rich();
+    const tb = richHelper();
 
     const lr = stateMachine(
       {
@@ -642,7 +687,7 @@ describe("state machine extras", () => {
   });
 
   test("a walk still crosses into a composite's start", () => {
-    const m = rich();
+    const m = richHelper();
     const walk = m.walk(["start", "pick", "split", "work", "a", "b"], { at: span(0, 0.5) });
 
     expect(walk.spans.a).toHaveLength(1);
@@ -681,28 +726,17 @@ describe("state machine extras", () => {
 });
 
 describe("lanes", () => {
-  const run = (reveal?: When) =>
-    lanes(
-      {
-        lanes: { lead: "Lead", build: "Build" },
-        spans: [{ lane: "lead", at: 0, over: 2, label: "plan" }],
-        events: [{ lane: "build", at: 1, label: "edit" }],
-        links: [{ from: "lead", to: "build", at: 1.5 }],
-      },
-      { ...options, scale: 50, ...(reveal && { reveal }) },
-    );
-
   test("x maps lane seconds onto the axis at the scale", () => {
-    const r = run();
+    const r = runHelper();
 
     expect(r.x(2) - r.x(0)).toBeCloseTo(100);
     expect(r.span).toBeUndefined();
   });
 
   test("a reveal plays lane time from its start, stretched to its length", () => {
-    expect(run({ start: 1 }).span).toMatchObject({ start: 1, over: 2 });
-    expect(run({ start: 1, over: 4 }).when("build")).toMatchObject({ start: 3 });
-    expect(errorsOf(run({ start: 0.5 }).node)).toEqual([]);
+    expect(runHelper({ start: 1 }).span).toMatchObject({ start: 1, duration: 2 });
+    expect(runHelper({ start: 1, duration: 4 }).when("build")).toMatchObject({ start: 3 });
+    expect(errorsOf(runHelper({ start: 0.5 }).node)).toEqual([]);
   });
 
   test("a link joins two lanes", () => {
@@ -718,43 +752,14 @@ describe("lanes", () => {
 });
 
 describe("Edge head", () => {
-  const headOpacity = (head: "filled" | "async", dash: boolean, t: number): number => {
-    const l = look(options, "test");
-
-    const points = [
-      { x: 0, y: 10 },
-      { x: 100, y: 10 },
-    ];
-
-    const model = scene({ size: [200, 40], duration: 2, title: "Edge" }, () => (
-      <Edge
-        key="e"
-        look={l}
-        points={points}
-        head={head}
-        {...(dash && { stroke: { dash: [4, 4] } })}
-        draw={track(0).to(1, span(0, 1), ease.linear)}
-      />
-    ));
-
-    const visit = (node: Model.SceneNode): Model.SceneNode | undefined =>
-      node.key === "e/head"
-        ? node
-        : node.kind === "group"
-          ? node.children.map(visit).find(Boolean)
-          : undefined;
-
-    return valueAt(visit(model.root)!.layers[0]!.opacity, t, blendNumber);
-  };
-
   test("the head stays hidden until the drawn line reaches its base", () => {
-    expect(headOpacity("async", false, 0.9)).toBe(0);
-    expect(headOpacity("async", false, 0.95)).toBe(1);
-    expect(headOpacity("filled", false, 0.98)).toBe(0);
-    expect(headOpacity("filled", false, 1)).toBe(1);
+    expect(headOpacityHelper("async", false, 0.9)).toBe(0);
+    expect(headOpacityHelper("async", false, 0.95)).toBe(1);
+    expect(headOpacityHelper("filled", false, 0.98)).toBe(0);
+    expect(headOpacityHelper("filled", false, 1)).toBe(1);
   });
 
   test("a dashed edge's head fades in with its line", () => {
-    expect(headOpacity("filled", true, 0.5)).toBeCloseTo(0.5, 2);
+    expect(headOpacityHelper("filled", true, 0.5)).toBeCloseTo(0.5, 2);
   });
 });

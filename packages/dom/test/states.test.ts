@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { ease, scene } from "svjeez";
 import { boxesOf, svg } from "svjeez/tools";
-import { compile, type ElementNode, type State } from "../src/index.ts";
+import { compile } from "../src/index.ts";
+import type { ElementNode, State } from "../src/index.ts";
 import { box, snapshot, words } from "./fixtures.ts";
 
 const state = (name: string, root: ElementNode, timing: Partial<State> = {}): State => ({
@@ -10,15 +11,15 @@ const state = (name: string, root: ElementNode, timing: Partial<State> = {}): St
   ...timing,
 });
 
-const page = (...children: ElementNode[]) =>
+const page = (...children: Array<ElementNode>) =>
   box({ id: "app", rect: { x: 0, y: 0, width: 300, height: 200 }, children });
 
 const at = (key: string, x: number, y: number, props: Partial<ElementNode> = {}) =>
   box({ key, rect: { x, y, width: 40, height: 20 }, background: "rgb(255, 0, 0)", ...props });
 
 /** Compiles `states` and places everything at time `t`: the boxes by path. */
-const drawn = (states: readonly State[], over = 1, hold = 1) => {
-  const compiled = compile(states, { over, hold });
+const drawn = (states: ReadonlyArray<State>, duration = 1, hold = 1) => {
+  const compiled = compile(states, { duration, hold });
 
   const model = scene(
     { size: compiled.size, duration: compiled.duration, title: "dom" },
@@ -36,6 +37,23 @@ const where = (boxes: ReturnType<typeof boxesOf>, key: string) => {
 };
 
 describe("compileStates", () => {
+  test("invalid timings fail before compilation, while zero holds and the first duration are allowed", () => {
+    const a = state("a", page(at("box", 0, 0)));
+    const b = state("b", page(at("box", 100, 0)));
+
+    for (const duration of [0, -1, Number.NaN, Infinity]) {
+      expect(() => compile([a, b], { duration })).toThrow("duration");
+      expect(() => compile([a, { ...b, duration }])).toThrow("duration");
+    }
+
+    for (const hold of [-1, Number.NaN, Infinity]) {
+      expect(() => compile([a, b], { hold })).toThrow("hold");
+      expect(() => compile([{ ...a, hold }, b])).toThrow("hold");
+    }
+
+    expect(compile([{ ...a, duration: Number.NaN }, b], { duration: 1, hold: 0 }).duration).toBe(1);
+  });
+
   test("rests, moves over the move's seconds, rests again", () => {
     const out = drawn([state("a", page(at("box", 10, 20))), state("b", page(at("box", 110, 70)))]);
 
@@ -61,12 +79,12 @@ describe("compileStates", () => {
 
     expect(compile([a, b]).duration).toBeCloseTo(0.8 + 0.6 + 0.8);
 
-    expect(compile([a, { ...b, over: 2, hold: 0.1 }]).duration).toBeCloseTo(0.8 + 2 + 0.1);
+    expect(compile([a, { ...b, duration: 2, hold: 0.1 }]).duration).toBeCloseTo(0.8 + 2 + 0.1);
   });
 
-  test("a move into a state takes that state's ease", () => {
+  test("a move into a state takes that state's curve", () => {
     const a = state("a", page(at("box", 0, 0)));
-    const b = state("b", page(at("box", 100, 0)), { ease: ease.linear });
+    const b = state("b", page(at("box", 100, 0)), { curve: ease.linear });
 
     const mid = drawn([a, b]).boxes(1.5)["app/@track/box"]!;
 
@@ -81,7 +99,6 @@ describe("compileStates", () => {
   });
 
   test("a list with an item added, one removed and one reordered compiles, and ends where the last state is", () => {
-    const row = (key: string, y: number) => at(key, 0, y);
     const first = state("a", page(row("a", 0), row("b", 30), row("c", 60)));
     const last = state("b", page(row("c", 0), row("d", 30), row("a", 60)));
     const out = drawn([first, last]);
@@ -129,9 +146,6 @@ describe("compileStates", () => {
   });
 
   test("a card with the same data-key under another parent glides across", () => {
-    const column = (id: string, x: number, ...kids: ElementNode[]) =>
-      box({ id, rect: { x, y: 0, width: 100, height: 200 }, children: kids });
-
     const out = drawn([
       state("a", page(column("left", 0, at("card", 10, 20)), column("right", 150))),
       state("b", page(column("left", 0), column("right", 150, at("card", 160, 60)))),
@@ -160,3 +174,7 @@ describe("compileStates", () => {
     expect(JSON.stringify(element)).toContain("@track");
   });
 });
+
+const row = (key: string, y: number) => at(key, 0, y);
+const column = (id: string, x: number, ...kids: Array<ElementNode>) =>
+  box({ id, rect: { x, y: 0, width: 100, height: 200 }, children: kids });

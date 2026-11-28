@@ -1,4 +1,5 @@
-import { Group, Text, ease, enter, exit, span, tokens, type SceneElement } from "svjeez";
+import { Group, Text, ease, enter, exit, span, tokens } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { google } from "@svjeez/fonts";
 import { geist } from "../../../../examples/fonts/faces";
 
@@ -80,15 +81,15 @@ interface HeaderProps {
   readonly title: string;
   readonly from: string;
   /** How long the shot is, so the header can leave before the next one comes in. */
-  readonly over: number;
+  readonly duration: number;
 }
 
 /** A shot's headline on the left and the packages it uses on the right, over the stage. */
-export const Header = ({ title, from, over }: HeaderProps): SceneElement => (
+export const Header = ({ title, from, duration }: HeaderProps): SceneElement => (
   <Group
     motion={[
       enter(span(0.15, 0.4), { from: { opacity: 0, offset: [0, 8] } }),
-      exit(span(over - 0.4, 0.3)),
+      exit(span(duration - 0.4, 0.3)),
     ]}
   >
     <Text
@@ -115,7 +116,7 @@ export const Header = ({ title, from, over }: HeaderProps): SceneElement => (
 );
 
 /** In then out over a shot's own time: the shot's content fades and lifts in, and fades out at its end. */
-export const shown = (over: number, after = 0.3) => [
+export const shown = (duration: number, after = 0.3) => [
   enter(span(after, 0.45), { from: { opacity: 0, offset: [0, 12] }, curve: ease.out }),
-  exit(span(over - 0.45, 0.35), { curve: ease.in }),
+  exit(span(duration - 0.45, 0.35), { curve: ease.in }),
 ];

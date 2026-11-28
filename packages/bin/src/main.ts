@@ -14,8 +14,9 @@ if (!(await downloadChild(process.argv))) {
   plugin({
     name: "svjeez-carried",
     setup(build) {
-      for (const [specifier, load] of MODULES)
+      for (const [specifier, load] of MODULES) {
         build.module(specifier, async () => ({ exports: { ...(await load()) }, loader: "object" }));
+      }
 
       build.onLoad({ filter: /\.[jt]sx$/ }, async ({ path }) => ({
         contents: `/** @jsxImportSource svjeez */ ${await readFile(path, "utf8")}`,

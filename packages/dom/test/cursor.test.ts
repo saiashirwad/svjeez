@@ -1,15 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { check, svg } from "svjeez/tools";
-import { scene, type SceneElement } from "svjeez";
-import {
-  compile,
-  film,
-  openPage,
-  record,
-  type FilmContext,
-  type State,
-  type Target,
-} from "../src/index.ts";
+import { scene } from "svjeez";
+import type { SceneElement } from "svjeez";
+import { compile, film, openPage, record } from "../src/index.ts";
+import type { FilmContext, State, Target } from "../src/index.ts";
 
 const html = `<!doctype html>
 <style>
@@ -35,12 +29,20 @@ const target = (): Target => ({
   close: async () => {},
 });
 
-const keys = (element: SceneElement, into: string[] = []): string[] => {
-  if (!("props" in element)) return into;
+const keys = (element: SceneElement, into: Array<string> = []): Array<string> => {
+  if (!("props" in element)) {
+    return into;
+  }
 
-  if ("key" in element.props && element.props.key) into.push(String(element.props.key));
+  if ("key" in element.props && element.props.key) {
+    into.push(String(element.props.key));
+  }
 
-  if ("children" in element) for (const child of element.children) keys(child, into);
+  if ("children" in element) {
+    for (const child of element.children) {
+      keys(child, into);
+    }
+  }
 
   return into;
 };
@@ -129,7 +131,7 @@ describe("cursor", () => {
       await snap("clicked");
     });
 
-    const { element } = compile(states.map((state) => ({ ...state, over: 0.4 })));
+    const { element } = compile(states.map((state) => ({ ...state, duration: 0.4 })));
     const found = keys(element);
 
     expect(found).toContain("@cursor");
@@ -148,42 +150,39 @@ describe("cursor", () => {
     expect(late[1]!.pointer).toEqual({ at: [250, 150], down: false, presses: [[200, 20]] });
     svg.emit(scene({ size: [320, 240], duration: 2, title: "late" }, () => compile(late).element));
 
-    const bare = compile(states.map(({ name, snapshot }) => ({ name, snapshot, over: 0.4 })));
+    const bare = compile(states.map(({ name, snapshot }) => ({ name, snapshot, duration: 0.4 })));
 
     expect(keys(bare.element)).not.toContain("@cursor");
   }, 60_000);
 
   test("film draws the cursor only when asked", async () => {
-    const script = async ({ page, snap }: FilmContext) => {
-      await page.mouse.move(250, 150);
-      await snap("start");
-      await page.locator("button").click();
-      await snap("clicked");
-    };
-
     const options = { viewport: { width: 320, height: 240 }, onDiagnostics: () => {} };
-    const on = svg.emit(await film(target(), script, { ...options, cursor: true }));
-    const off = svg.emit(await film(target(), script, options));
+    const on = svg.emit(await film(target(), cursorScript, { ...options, cursor: true }));
+    const off = svg.emit(await film(target(), cursorScript, options));
 
     expect(on).toContain("svjeez-cursor-ring");
     expect(off).not.toContain("svjeez-cursor-ring");
   }, 60_000);
 
   test("film's loop: false lets the last state differ from the first without a loop-seam", async () => {
-    const script = async ({ page, snap }: FilmContext) => {
-      await snap("start");
-      await page.locator("button").click();
-      await snap("clicked");
-    };
-
     const options = { viewport: { width: 320, height: 240 }, onDiagnostics: () => {} };
 
     const seams = async (loop?: boolean) =>
       check(
-        await film(target(), script, { ...options, ...(loop !== undefined && { loop }) }),
+        await film(target(), clickScript, { ...options, ...(loop !== undefined && { loop }) }),
       ).problems.filter((p) => p.code === "loop-seam");
 
     expect((await seams()).length).toBeGreaterThan(0);
     expect(await seams(false)).toEqual([]);
   }, 60_000);
 });
+
+const clickScript = async ({ page, snap }: FilmContext) => {
+  await snap("start");
+  await page.locator("button").click();
+  await snap("clicked");
+};
+const cursorScript = async (context: FilmContext) => {
+  await context.page.mouse.move(250, 150);
+  await clickScript(context);
+};

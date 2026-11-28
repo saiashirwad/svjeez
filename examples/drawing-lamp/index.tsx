@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 /** A three-bone desk lamp keeps its head and light cone on a bouncing ball, drawn with <Limb>, brush and blob. */
 import {
   Group,
@@ -13,8 +14,8 @@ import {
   sampled,
   scene,
   span,
-  type Vec,
 } from "svjeez";
+import type { Vec } from "svjeez";
 
 const PERIOD = 6;
 const FLOOR = 336;
@@ -44,12 +45,12 @@ const lamp = limb.pose({ root: ROOT, bones: BONES, reach: tipAt, bend: 1 });
 /** Distance from the real tip joint to the ball, for the light cone. */
 const beam = (t: number): number => {
   const [x, y] = ballAt(t);
-  const [tx, ty] = lamp(t).joints.at(-1)!;
+  const [tx, ty] = required(lamp(t).joints.at(-1));
 
   return Math.hypot(x - tx, y - ty);
 };
 
-const zigzag = (from: number, to: number, y: number): Vec[] =>
+const zigzag = (from: number, to: number, y: number): Array<Vec> =>
   Array.from({ length: 11 }, (_, i): Vec => [
     from + ((to - from) * i) / 10,
     y + (i === 0 || i === 10 ? 0 : i % 2 ? -5 : 5),
@@ -84,7 +85,7 @@ export default scene(
         bones={BONES}
         reach={tipAt}
         aim={ballAt}
-        over={span(0, PERIOD)}
+        when={span(0, PERIOD)}
         bend={1}
         tolerance={0.2}
         step={PERIOD / 96}
@@ -104,7 +105,7 @@ export default scene(
               <Shape
                 geometry={line(...zigzag(18, length - 18, -9))}
                 fill={undefined}
-                stroke={{ color: STEEL_LIGHT, width: 1.5, join: "round" }}
+                stroke={{ paint: STEEL_LIGHT, width: 1.5, join: "round" }}
               />
             )}
           </Group>

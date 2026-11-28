@@ -1,5 +1,7 @@
+import { required } from "../required.ts";
 import { Lettering } from "@svjeez/fonts/handwriting";
-import { Group, Shape, ease, path, rect, scene, span, track, type Paint, type Vec } from "svjeez";
+import { Group, Shape, ease, path, rect, scene, span, track } from "svjeez";
+import type { Paint, Vec } from "svjeez";
 import { theme } from "../../../examples/theme";
 import { BLIP, BULB, Blip, GROUND, Pivot, jumps } from "./blip";
 import { S, hand } from "./cue";
@@ -28,13 +30,16 @@ let play = track(1);
 
 for (let i = 0, pulse = span(0.8, 0.3); i < 3; i++) {
   const settle = pulse.next(0.4);
-  play = play.to(1.2, pulse, ease.out).to(1, settle, ease.inOut);
+  play = play.to(1.2, pulse, { curve: ease.out }).to(1, settle, { curve: ease.inOut });
   pulse = settle.next(0.3, 0.6);
 }
 
 const bob = span(0.9, 0.5)
   .chain(0.5, 0.5, 0.5, 0.5, 0.5)
-  .reduce((t, sway, i) => t.to([5, -5, 5, -5, 5, 0][i]!, sway, ease.inOut), track(0));
+  .reduce(
+    (t, sway, i) => t.to(required([5, -5, 5, -5, 5, 0][i]), sway, { curve: ease.inOut }),
+    track(0),
+  );
 
 const look = track<Vec>([0, 0]).to([6, -5], span(0.5, 0.3)).to([0, 0], span(4.7, 0.3));
 

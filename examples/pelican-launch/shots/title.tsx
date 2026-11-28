@@ -12,9 +12,8 @@ import {
   rect,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { H, W, clay, ivory, mono, serif, slate } from "../kit";
 import { studio } from "../looks";
 import { Pelican } from "../rig";
@@ -37,7 +36,7 @@ const Paper = (): SceneElement => (
             frequency: 0.7,
             octaves: 2,
             seed: 11,
-            ramp: [
+            stops: [
               [0, "#FFFFFF"],
               [1, "#9A9282"],
             ],
@@ -62,7 +61,7 @@ const Paper = (): SceneElement => (
   </Group>
 );
 
-const ride = track<Vec>([-140, 0]).to([REST_X, 0], span(2.6, 2.4), ease.out);
+const ride = track<Vec>([-140, 0]).to([REST_X, 0], span(2.6, 2.4), { curve: ease.out });
 
 export const Title = (): SceneElement => (
   <Group>
@@ -92,7 +91,7 @@ export const Title = (): SceneElement => (
     </Text>
     <Shape
       geometry={line([W / 2 - 420, GROUND_Y], [W / 2 + 420, GROUND_Y])}
-      stroke={{ color: alpha(slate, 0.28), width: 0.8 }}
+      stroke={{ paint: alpha(slate, 0.28), width: 0.8 }}
       motion={enter(span(2.2, 1.2), { curve: ease.out })}
     />
     <Group offset={[0, GROUND_Y]} motion={{ offset: ride }}>

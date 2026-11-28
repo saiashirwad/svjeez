@@ -13,9 +13,8 @@ import {
   shadow,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const TILE = 136;
@@ -45,8 +44,12 @@ const Label = ({
 const card = rect(CARD[0], CARD[1], { radius: 14 });
 
 const sky = track(linear.across({ angle: 0, stops: [theme.blue, theme.magenta] }))
-  .to(linear.across({ angle: 90, stops: [theme.blue, theme.orange] }), span(0.4, 1.6), ease.inOut)
-  .to(linear.across({ angle: 0, stops: [theme.blue, theme.magenta] }), span(3.4, 1.6), ease.inOut);
+  .to(linear.across({ angle: 90, stops: [theme.blue, theme.orange] }), span(0.4, 1.6), {
+    curve: ease.inOut,
+  })
+  .to(linear.across({ angle: 0, stops: [theme.blue, theme.magenta] }), span(3.4, 1.6), {
+    curve: ease.inOut,
+  });
 
 const stripeColors = [
   theme.cyan,
@@ -82,11 +85,15 @@ export default scene(
 
       <Group
         offset={corner(1)}
-        rotate={track(0).to(30, span(0.4, 2), ease.inOut).to(0, span(3.4, 1.6), ease.inOut)}
-        scale={track(1).to(0.85, span(0.4, 2), ease.inOut).to(1, span(3.4, 1.6), ease.inOut)}
+        rotate={track(0)
+          .to(30, span(0.4, 2), { curve: ease.inOut })
+          .to(0, span(3.4, 1.6), { curve: ease.inOut })}
+        scale={track(1)
+          .to(0.85, span(0.4, 2), { curve: ease.inOut })
+          .to(1, span(3.4, 1.6), { curve: ease.inOut })}
         clip={track(moved(circle(28), [30, 34]))
-          .to(moved(circle(28), [82, 78]), span(0.4, 2), ease.inOut)
-          .to(moved(circle(28), [30, 34]), span(3.4, 1.6), ease.inOut)}
+          .to(moved(circle(28), [82, 78]), span(0.4, 2), { curve: ease.inOut })
+          .to(moved(circle(28), [30, 34]), span(3.4, 1.6), { curve: ease.inOut })}
       >
         {stripes}
       </Group>
@@ -97,7 +104,9 @@ export default scene(
         mask={(own) => (
           <Shape
             geometry={rect(own.width + FEATHER, own.height)}
-            at={track<Vec>([-own.width - FEATHER, 0]).to([0, 0], span(0.4, 1.8), ease.inOut)}
+            at={track<Vec>([-own.width - FEATHER, 0]).to([0, 0], span(0.4, 1.8), {
+              curve: ease.inOut,
+            })}
             fill={linear({
               from: [own.width, 0],
               to: [own.width + FEATHER, 0],
@@ -122,7 +131,7 @@ export default scene(
         at={corner(3)}
         fill={theme.green}
         opacity={track(0).to(1, span(0.4, 1.2)).set(0, span(2))}
-        effects={[blur(track(12).to(1.5, span(0.4, 1.4), ease.out))]}
+        effects={[blur(track(12).to(1.5, span(0.4, 1.4), { curve: ease.out }))]}
       />
       <Shape
         geometry={card}
@@ -136,16 +145,18 @@ export default scene(
         geometry={card}
         at={corner(4)}
         fill={theme.surface}
-        stroke={{ color: theme.border, width: 1 }}
-        scale={track(1).to(1.06, span(1, 0.8), ease.out).to(1, span(3.4, 0.8), ease.inOut)}
+        stroke={{ paint: theme.border, width: 1 }}
+        scale={track(1)
+          .to(1.06, span(1, 0.8), { curve: ease.out })
+          .to(1, span(3.4, 0.8), { curve: ease.inOut })}
         effects={[
           shadow({
             color: "#000000",
             opacity: 0.45,
             offset: track<Vec>([0, 2])
-              .to([0, 12], span(1, 0.8), ease.out)
+              .to([0, 12], span(1, 0.8), { curve: ease.out })
               .to([0, 2], span(3.4, 0.8)),
-            blur: track(2).to(10, span(1, 0.8), ease.out).to(2, span(3.4, 0.8)),
+            blur: track(2).to(10, span(1, 0.8), { curve: ease.out }).to(2, span(3.4, 0.8)),
           }),
         ]}
       />

@@ -1,4 +1,6 @@
 import type { Cubic, Key, Vec } from "./ir";
+import { itemAt } from "./array";
+import { isPoint } from "./guards";
 
 export type Controls = readonly [control1: Vec, control2: Vec];
 
@@ -48,15 +50,16 @@ const tableOf = (from: Vec, via: Controls, to: Vec): Table => {
     known.from[1] === from[1] &&
     known.to[0] === to[0] &&
     known.to[1] === to[1]
-  )
+  ) {
     return known;
+  }
   const lengths = new Float64Array(STEPS + 1);
   let last = from;
 
   for (let i = 1; i <= STEPS; i++) {
     const next = point(from, via, to, i / STEPS);
 
-    lengths[i] = lengths[i - 1]! + Math.hypot(next[0] - last[0], next[1] - last[1]);
+    lengths[i] = itemAt(lengths, i - 1) + Math.hypot(next[0] - last[0], next[1] - last[1]);
     last = next;
   }
 
@@ -68,23 +71,27 @@ const tableOf = (from: Vec, via: Controls, to: Vec): Table => {
 };
 
 export const curveLength = (from: Vec, via: Controls, to: Vec): number =>
-  tableOf(from, via, to).lengths[STEPS]!;
+  itemAt(tableOf(from, via, to).lengths, STEPS);
 
 const paramAt = (from: Vec, via: Controls, to: Vec, share: number): number => {
   const { lengths } = tableOf(from, via, to);
-  const goal = Math.min(1, Math.max(0, share)) * lengths[STEPS]!;
+  const goal = Math.min(1, Math.max(0, share)) * itemAt(lengths, STEPS);
   let [lo, hi] = [0, STEPS];
 
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
 
-    if (lengths[mid]! < goal) lo = mid;
-    else hi = mid;
+    if (itemAt(lengths, mid) < goal) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
   }
 
-  const span = lengths[hi]! - lengths[lo]!;
+  const start = itemAt(lengths, lo);
+  const span = itemAt(lengths, hi) - start;
 
-  return (lo + (span > 0 ? (goal - lengths[lo]!) / span : 0)) / STEPS;
+  return (lo + (span > 0 ? (goal - start) / span : 0)) / STEPS;
 };
 
 export const alongCurve = (from: Vec, via: Controls, to: Vec, share: number): Vec =>
@@ -112,15 +119,20 @@ export const hermiteControls = (from: Vec, leave: Vec, arrive: Vec, to: Vec): Co
 ];
 
 export const onCurve = <T>(from: Key<T>, to: Key<T>, share: number): T | undefined => {
-  if (!to.via) return undefined;
-  // SAFETY: only a lane of points has a key with `via` (ir.ts), so both values are points and so is the result.
-  const [a, b] = [from.value as Vec, to.value as Vec];
+  if (!to.via) {
+    return undefined;
+  }
+  const [a, b] = [from.value, to.value];
 
-  // SAFETY: as above, T is Vec.
+  if (!isPoint(a) || !isPoint(b)) {
+    throw new TypeError("A curved lane requires point values");
+  }
+
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only point lanes carry via; TS cannot express this relation on the generic Key<T>.
   return alongCurve(a, to.via, b, share) as T;
 };
 
-export const isCurved = (keys: readonly Key<unknown>[]): boolean =>
+export const isCurved = (keys: ReadonlyArray<Key<unknown>>): boolean =>
   keys.some((key) => key.via !== undefined);
 
 export const fitControls = (
@@ -128,8 +140,8 @@ export const fitControls = (
   leave: Vec,
   arrive: Vec,
   to: Vec,
-  points: readonly Vec[],
-  params: readonly number[],
+  points: ReadonlyArray<Vec>,
+  params: ReadonlyArray<number>,
 ): Controls | undefined => {
   let found = handles(from, leave, arrive, to, points, params);
   let at = params;
@@ -137,7 +149,7 @@ export const fitControls = (
   for (let round = 0; round < REFITS && found; round++) {
     const via = found;
 
-    at = at.map((u, i) => nearest(from, via, to, points[i]!, u));
+    at = at.map((u, i) => nearest(from, via, to, itemAt(points, i), u));
     found = handles(from, leave, arrive, to, points, at) ?? found;
   }
 
@@ -150,20 +162,25 @@ const nearest = (from: Vec, [c1, c2]: Controls, to: Vec, target: Vec, u: number)
   const r = 1 - u;
   const at = point(from, [c1, c2], to, u);
 
-  const d1 = [0, 1].map(
-    (c) =>
-      3 * (r * r * (c1[c]! - from[c]!) + 2 * r * u * (c2[c]! - c1[c]!) + u * u * (to[c]! - c2[c]!)),
-  );
+  const firstDerivative = (c: 0 | 1) =>
+    3 * (r * r * (c1[c] - from[c]) + 2 * r * u * (c2[c] - c1[c]) + u * u * (to[c] - c2[c]));
 
-  const d2 = [0, 1].map(
-    (c) => 6 * (r * (c2[c]! - 2 * c1[c]! + from[c]!) + u * (to[c]! - 2 * c2[c]! + c1[c]!)),
-  );
+  const secondDerivative = (c: 0 | 1) =>
+    6 * (r * (c2[c] - 2 * c1[c] + from[c]) + u * (to[c] - 2 * c2[c] + c1[c]));
 
-  const off = [at[0] - target[0], at[1] - target[1]];
-  const top = off[0]! * d1[0]! + off[1]! * d1[1]!;
-  const bottom = d1[0]! ** 2 + d1[1]! ** 2 + off[0]! * d2[0]! + off[1]! * d2[1]!;
+  const d1: Vec = [firstDerivative(0), firstDerivative(1)];
+  const d2: Vec = [secondDerivative(0), secondDerivative(1)];
+  const off: Vec = [at[0] - target[0], at[1] - target[1]];
+  const top = off[0] * d1[0] + off[1] * d1[1];
+  const bottom = d1[0] ** 2 + d1[1] ** 2 + off[0] * d2[0] + off[1] * d2[1];
 
   return Math.abs(bottom) < 1e-12 ? u : Math.min(1, Math.max(0, u - top / bottom));
+};
+
+const unit = ([x, y]: Vec): Vec | undefined => {
+  const length = Math.hypot(x, y);
+
+  return length > 1e-12 ? [x / length, y / length] : undefined;
 };
 
 const handles = (
@@ -171,22 +188,18 @@ const handles = (
   leave: Vec,
   arrive: Vec,
   to: Vec,
-  points: readonly Vec[],
-  params: readonly number[],
+  points: ReadonlyArray<Vec>,
+  params: ReadonlyArray<number>,
 ): Controls | undefined => {
-  const unit = ([x, y]: Vec): Vec | undefined => {
-    const length = Math.hypot(x, y);
-
-    return length > 1e-12 ? [x / length, y / length] : undefined;
-  };
-
   const [t1, t2] = [unit(leave), unit(arrive)];
 
-  if (!t1 || !t2) return undefined;
+  if (!t1 || !t2) {
+    return undefined;
+  }
   let [c11, c12, c22, x1, x2] = [0, 0, 0, 0, 0];
 
   points.forEach((point, i) => {
-    const u = params[i]!;
+    const u = itemAt(params, i);
     const r = 1 - u;
     const [b0, b1, b2, b3] = [r * r * r, 3 * u * r * r, 3 * u * u * r, u * u * u];
     const a1: Vec = [t1[0] * b1, t1[1] * b1];
@@ -206,10 +219,14 @@ const handles = (
 
   const det = c11 * c22 - c12 * c12;
 
-  if (Math.abs(det) < 1e-12) return undefined;
+  if (Math.abs(det) < 1e-12) {
+    return undefined;
+  }
   const [alpha, beta] = [(x1 * c22 - x2 * c12) / det, (c11 * x2 - c12 * x1) / det];
 
-  if (!(alpha > 0 && beta > 0)) return undefined;
+  if (!(alpha > 0 && beta > 0)) {
+    return undefined;
+  }
 
   return [
     [from[0] + t1[0] * alpha, from[1] + t1[1] * alpha],

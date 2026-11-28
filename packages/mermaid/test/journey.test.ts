@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
-import { drawJourney, parseJourney, type JourneyDoc } from "../src/journey.ts";
+import { drawJourney, parseJourney } from "../src/journey.ts";
+import type { JourneyDoc } from "../src/journey.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -19,9 +20,11 @@ const parse = (text: string): JourneyDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parseJourney() did not throw");

@@ -7,11 +7,15 @@ const isBoolean = (value: Json | undefined): value is boolean => typeof value ==
 const isObject = (value: Json | undefined): value is { readonly [key: string]: Json } =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const isArray = (value: Json): value is ReadonlyArray<Json> => Array.isArray(value);
+
 /** 32-bit FNV-1a over UTF-16 code units, as 8 hex digits. Synchronous, so it works wherever the parser does. */
 export const hash = (text: string): string => {
-  let h = 0x811c9dc5;
+  let h = 0x81_1c_9d_c5;
 
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  for (let i = 0; i < text.length; i++) {
+    h = Math.imul(h ^ text.charCodeAt(i), 0x01_00_01_93);
+  }
 
   return (h >>> 0).toString(16).padStart(8, "0");
 };
@@ -28,7 +32,7 @@ const ESCAPES = new Map([
 
 /** What a JS string literal's body holds, escapes read. */
 export const unescape = (body: string): string =>
-  body.replace(
+  body.replaceAll(
     /\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(\r\n|[\s\S]))/g,
     (all, braced?: string, four?: string, two?: string, one?: string) => {
       const code = braced ?? four ?? two;
@@ -36,10 +40,12 @@ export const unescape = (body: string): string =>
       if (code !== undefined) {
         const point = Number.parseInt(code, 16);
 
-        return point <= 0x10ffff ? String.fromCodePoint(point) : all;
+        return point <= 0x10_ff_ff ? String.fromCodePoint(point) : all;
       }
 
-      if (one === "\n" || one === "\r\n" || one === "\r") return "";
+      if (one === "\n" || one === "\r\n" || one === "\r") {
+        return "";
+      }
 
       return ESCAPES.get(one ?? "") ?? one ?? "";
     },
@@ -71,48 +77,54 @@ const ENTITIES = new Map([
 
 /** What a JSX attribute string holds: no backslash escapes, but HTML entities are read. */
 export const entities = (body: string): string =>
-  body.replace(
+  body.replaceAll(
     /&(?:#x([0-9a-fA-F]+)|#(\d+)|(\w+));/g,
     (all, hex?: string, dec?: string, name?: string) => {
       const point =
         hex !== undefined ? Number.parseInt(hex, 16) : dec !== undefined ? Number(dec) : undefined;
 
-      if (point !== undefined) return point <= 0x10ffff ? String.fromCodePoint(point) : all;
+      if (point !== undefined) {
+        return point <= 0x10_ff_ff ? String.fromCodePoint(point) : all;
+      }
 
       return ENTITIES.get(name ?? "") ?? all;
     },
   );
 
 const JS_ESCAPES = new Map([
-  ['"', '\\"'],
-  ["\\", "\\\\"],
-  ["\n", "\\n"],
-  ["\r", "\\r"],
-  ["\t", "\\t"],
+  ['"', String.raw`\"`],
+  ["\\", String.raw`\\`],
+  ["\n", String.raw`\n`],
+  ["\r", String.raw`\r`],
+  ["\t", String.raw`\t`],
 ]);
 
 const needsUnicode = (c: string) => {
   const code = c.charCodeAt(0);
 
-  return code < 0x20 || code === 0x7f || code === 0x2028 || code === 0x2029 || "<>&".includes(c);
+  return code < 0x20 || code === 0x7f || code === 0x20_28 || code === 0x20_29 || "<>&".includes(c);
 };
 
 /** A double-quoted JS string. `<`, `>` and `&` are written as `\u…` so the text is safe in any markup it lands in. */
 export const jsString = (value: string): string => {
   let out = '"';
 
-  for (const c of value)
+  for (const c of value) {
     out +=
       JS_ESCAPES.get(c) ??
       (needsUnicode(c) ? `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}` : c);
+  }
 
   return `${out}"`;
 };
 
 /** A JSX attribute string takes its text as it is, so anything JSX or HTML would read differently goes in `{"…"}` instead. */
 const plainInAttribute = (value: string, quote: string) => {
-  for (const c of value)
-    if (c === quote || c === "\\" || c === "{" || c === "}" || needsUnicode(c)) return false;
+  for (const c of value) {
+    if (c === quote || c === "\\" || c === "{" || c === "}" || needsUnicode(c)) {
+      return false;
+    }
+  }
 
   return true;
 };
@@ -131,24 +143,35 @@ export const jsValue = (
   value: Json,
   depth = 0,
 ): { readonly text: string } | { readonly issue: string } => {
-  if (depth > MAX_DEPTH) return { issue: "the value nests too deeply" };
+  if (depth > MAX_DEPTH) {
+    return { issue: "the value nests too deeply" };
+  }
 
-  if (isString(value)) return { text: jsString(value) };
+  if (isString(value)) {
+    return { text: jsString(value) };
+  }
 
-  if (isNumber(value))
+  if (isNumber(value)) {
     return Number.isFinite(value) ? { text: String(value) } : { issue: "a number must be finite" };
+  }
 
-  if (isBoolean(value)) return { text: String(value) };
+  if (isBoolean(value)) {
+    return { text: String(value) };
+  }
 
-  if (value === null) return { text: "null" };
+  if (value === null) {
+    return { text: "null" };
+  }
 
-  if (Array.isArray(value)) {
-    const parts: string[] = [];
+  if (isArray(value)) {
+    const parts: Array<string> = [];
 
     for (const item of value) {
       const written = jsValue(item, depth + 1);
 
-      if ("issue" in written) return written;
+      if ("issue" in written) {
+        return written;
+      }
       parts.push(written.text);
     }
 
@@ -156,13 +179,17 @@ export const jsValue = (
   }
 
   if (isObject(value)) {
-    const parts: string[] = [];
+    const parts: Array<string> = [];
 
     for (const [key, item] of Object.entries(value)) {
-      if (PROTOTYPE_KEYS.has(key)) return { issue: `the key "${key}" is not allowed` };
+      if (PROTOTYPE_KEYS.has(key)) {
+        return { issue: `the key "${key}" is not allowed` };
+      }
       const written = jsValue(item, depth + 1);
 
-      if ("issue" in written) return written;
+      if ("issue" in written) {
+        return written;
+      }
       parts.push(`${IDENTIFIER.test(key) ? key : jsString(key)}: ${written.text}`);
     }
 
@@ -180,8 +207,9 @@ export const attributeValue = (
   previous?: Attribute,
 ): { readonly text: string } | { readonly issue: string } => {
   if (isString(value)) {
-    if (previous?.kind === "literal" && previous.lit === "ease" && EASE.test(value))
+    if (previous?.kind === "literal" && previous.lit === "ease" && EASE.test(value)) {
       return { text: `={${value}}` };
+    }
 
     const first =
       previous?.kind === "literal" && previous.form === "string" ? previous.text[0] : undefined;
@@ -200,12 +228,16 @@ export const attributeValue = (
 
 /** A unified diff of one file, as a single hunk with three lines of context. Empty when nothing changed. */
 export const unified = (file: string, before: string, after: string): string => {
-  if (before === after) return "";
+  if (before === after) {
+    return "";
+  }
   const a = lines(before);
   const b = lines(after);
   let start = 0;
 
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  while (start < a.length && start < b.length && a[start] === b[start]) {
+    start++;
+  }
   let endA = a.length;
   let endB = b.length;
 
@@ -233,7 +265,9 @@ export const unified = (file: string, before: string, after: string): string => 
 const lines = (text: string) => {
   const out = text.split("\n");
 
-  if (out.at(-1) === "") out.pop();
+  if (out.at(-1) === "") {
+    out.pop();
+  }
 
   return out;
 };

@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import { lanes } from "@svjeez/diagrams";
 import { Align, Group, Shape, exit, scene, span } from "svjeez";
 import { mono, theme } from "../theme";
@@ -12,13 +13,13 @@ const run = lanes(
       docs: { label: "TH-05 docs", role: "store" },
     },
     spans: [
-      { lane: "lead", at: 0, over: 2.6, label: "planning" },
-      { lane: "lead", at: 4.6, over: 1, label: "review" },
-      { lane: "lead", at: 7.2, over: 1.3, label: "merge" },
-      { lane: "search", at: 1, over: 3.6, label: "researching" },
-      { lane: "build", at: 2.6, over: 4.6, label: "editing" },
-      { lane: "test", at: 4.6, over: 2.6, label: "verifying" },
-      { lane: "docs", at: 5.6, over: 2.4, label: "writing" },
+      { lane: "lead", at: 0, duration: 2.6, label: "planning" },
+      { lane: "lead", at: 4.6, duration: 1, label: "review" },
+      { lane: "lead", at: 7.2, duration: 1.3, label: "merge" },
+      { lane: "search", at: 1, duration: 3.6, label: "researching" },
+      { lane: "build", at: 2.6, duration: 4.6, label: "editing" },
+      { lane: "test", at: 4.6, duration: 2.6, label: "verifying" },
+      { lane: "docs", at: 5.6, duration: 2.4, label: "writing" },
     ],
     events: [
       { lane: "search", at: 1.8, label: "Read", role: "task" },
@@ -60,7 +61,7 @@ const run = lanes(
   },
 );
 
-const LEAVE = run.span!.next(0.6, 1.2);
+const LEAVE = required(run.span).next(0.6, 1.2);
 
 export default scene(
   {

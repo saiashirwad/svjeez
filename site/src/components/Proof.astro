@@ -44,14 +44,15 @@ const id = `proof-${name}-${scene.src.slice(-16, -4)}`;
 
 <script>
   import { copy } from "../scripts/copy";
+  import { required } from "../required";
 
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-proof-copy]")) {
-    const menu = button.closest(".proof-menu")!;
+    const menu = required(button.closest(".proof-menu"));
 
     button.addEventListener("click", () =>
-      copy(button, button.dataset.copy!, {
-        say: menu.querySelector(".copy-say")!,
-        fallback: menu.querySelector("[data-proof-tag]")!,
+      copy(button, required(button.dataset.copy), {
+        say: required(menu.querySelector(".copy-say")),
+        fallback: required(menu.querySelector("[data-proof-tag]")),
         done: "Copied. Paste it anywhere an image goes.",
       }),
     );

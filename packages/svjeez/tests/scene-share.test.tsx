@@ -12,19 +12,11 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
-import {
-  SceneError,
-  boxesOf,
-  isLane,
-  svg,
-  valueAt,
-  type Hex,
-  type Model,
-  type SeriesShare,
-} from "svjeez/tools";
+import type { SceneElement, Vec, Hex, SeriesShare } from "svjeez";
+
+import { SceneError, boxesOf, isLane, svg, valueAt } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { mixGeometry } from "../src/model/geometry";
 
 const LENGTH = 4;
@@ -32,13 +24,17 @@ const LENGTH = 4;
 const made = (build: () => SceneElement, duration = 7): Model.Scene =>
   scene({ size: [400, 300], duration, title: "Share", loop: false, still: duration }, build);
 
-const copies = (model: Model.Scene, key = "horizon"): Model.ShapeNode[] => {
-  const out: Model.ShapeNode[] = [];
+const copies = (model: Model.Scene, key = "horizon"): Array<Model.ShapeNode> => {
+  const out: Array<Model.ShapeNode> = [];
 
   const visit = (node: Model.SceneNode): void => {
-    if (node.key.split("/").at(-1) === key && node.kind === "shape") out.push(node);
+    if (node.key.split("/").at(-1) === key && node.kind === "shape") {
+      out.push(node);
+    }
 
-    if (node.kind === "group") node.children.forEach(visit);
+    if (node.kind === "group") {
+      node.children.forEach(visit);
+    }
   };
 
   visit(model.root);
@@ -77,7 +73,7 @@ const shot = (
           key="horizon"
           geometry={arc({ radius, start: -110, sweep: 40 })}
           offset={[200, 100 + radius]}
-          stroke={{ color, width: 4 }}
+          stroke={{ paint: color, width: 4 }}
         />
       )}
       <Shape geometry={rect(20, 20)} at={[190, 40]} fill="#141413" />
@@ -97,14 +93,17 @@ const film = (
 );
 
 const expectClose = (a: Model.Box, b: Model.Box, within = 1e-6): void => {
-  for (const side of ["x", "y", "width", "height"] as const)
+  for (const side of ["x", "y", "width", "height"] as const) {
     expect(Math.abs(a[side] - b[side])).toBeLessThanOrEqual(within);
+  }
 };
 
 const radiusAt = (node: Model.ShapeNode, t: number): number => {
   const geometry = valueAt(node.geometry, t, mixGeometry);
 
-  if (geometry.kind !== "arc") throw new Error(`expected an arc, got ${geometry.kind}`);
+  if (geometry.kind !== "arc") {
+    throw new Error(`expected an arc, got ${geometry.kind}`);
+  }
 
   return geometry.radius;
 };
@@ -155,7 +154,7 @@ describe("<Series share>", () => {
             key="horizon"
             geometry={arc({ radius: 300, start: -110, sweep: 40 })}
             offset={[80, 320]}
-            stroke={{ color: "#141413", width: 4 }}
+            stroke={{ paint: "#141413", width: 4 }}
           />
         </Group>
       </Group>
@@ -178,12 +177,12 @@ describe("<Series share>", () => {
 
   test("a copy whose parent drifts over its shot follows the drift and still meets the other copy", () => {
     const drifting = (
-      <Group offset={track<Vec>([6, 0]).to([-34, 15], span(0, LENGTH), ease.linear)}>
+      <Group offset={track<Vec>([6, 0]).to([-34, 15], span(0, LENGTH), { curve: ease.linear })}>
         <Shape
           key="horizon"
           geometry={arc({ radius: 400, start: -110, sweep: 40 })}
           offset={[200, 500]}
-          stroke={{ color: "#141413", width: 4 }}
+          stroke={{ paint: "#141413", width: 4 }}
         />
       </Group>
     );
@@ -198,7 +197,9 @@ describe("<Series share>", () => {
       expectClose(boxes[a!]!, boxes[b!]!, 0.5);
     }
 
-    for (const t of [4.5, 6]) expectClose(boxesOf(model, t)[b!]!, boxesOf(alone, t)[b!]!);
+    for (const t of [4.5, 6]) {
+      expectClose(boxesOf(model, t)[b!]!, boxesOf(alone, t)[b!]!);
+    }
   });
 
   test("with no overlap the copies snap, unless an over gives the tween a span centered on the seam", () => {
@@ -209,7 +210,7 @@ describe("<Series share>", () => {
     expect(isLane(after!.geometry)).toBe(false);
     expect(radiusAt(after!, 0)).toBe(400);
 
-    const [tweened] = copies(made(() => film({ keys: "horizon", over: 0.6 }, 0.2), 8.2));
+    const [tweened] = copies(made(() => film({ keys: "horizon", duration: 0.6 }, 0.2), 8.2));
 
     expect(radiusAt(tweened!, 3.79)).toBe(100);
     expect(radiusAt(tweened!, 4.1)).toBeGreaterThan(100);
@@ -228,7 +229,7 @@ describe("<Series share>", () => {
       <Shape
         key="horizon"
         geometry={arc({ radius: 400, start: -110, sweep: 40 })}
-        stroke={{ color: "#141413", width: 4, dash: [4, 4] }}
+        stroke={{ paint: "#141413", width: 4, dash: [4, 4] }}
       />
     );
 

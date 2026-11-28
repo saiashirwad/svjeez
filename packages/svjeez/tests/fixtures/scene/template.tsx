@@ -1,5 +1,5 @@
-import { Shape, circle, param, scene } from "svjeez";
-import { defaults, type Values } from "svjeez/tools";
+import { Shape, circle, param, scene, defaults } from "svjeez";
+import type { Values } from "svjeez";
 
 export const params = {
   title: param.text("Dot", { maxLength: 12 }),

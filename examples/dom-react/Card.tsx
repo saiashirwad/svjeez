@@ -15,7 +15,11 @@ export default function Card({ task, onDone }: CardProps) {
         <div className={styles.title}>{task.title}</div>
         <div className={styles.note}>{task.note}</div>
       </div>
-      {task.done ? null : <button onClick={() => onDone(task.id)}>Done</button>}
+      {task.done ? null : (
+        <button type="button" onClick={() => onDone(task.id)}>
+          Done
+        </button>
+      )}
     </div>
   );
 }

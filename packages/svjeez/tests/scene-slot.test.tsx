@@ -1,23 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Arrow,
-  Center,
-  Group,
-  Shape,
-  Slot,
-  Stack,
-  rect,
-  ref,
-  scene,
-  type SceneElement,
-} from "svjeez";
-import { svg, type Model } from "svjeez/tools";
+import { Arrow, Center, Group, Shape, Slot, Stack, rect, ref, scene } from "svjeez";
+import type { SceneElement } from "svjeez";
+import { svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 
 const made = (build: () => SceneElement): Model.Scene =>
   scene({ size: [200, 160], duration: 2, title: "Test" }, build);
 
 /** The SVG on one line, without the indents. */
-const flat = (out: string): string => out.replace(/\n\s*/g, "");
+const flat = (out: string): string => out.replaceAll(/\n\s*/g, "");
 
 const emitted = (build: () => SceneElement): string => flat(svg.emit(made(build)));
 
@@ -26,7 +17,7 @@ const fallback = <Shape geometry={rect(60, 40)} fill="#00ff00" />;
 const pair = (
   <>
     <Shape geometry={rect(60, 40)} fill="#00ff00" />
-    <Shape geometry={rect(20, 20)} fill="#0000ff" stroke={{ color: "#000000", width: 2 }} />
+    <Shape geometry={rect(20, 20)} fill="#0000ff" stroke={{ paint: "#000000", width: 2 }} />
   </>
 );
 
@@ -72,7 +63,7 @@ describe("Slot", () => {
         <Slot ref={box} key="fx" name="fx" width={80} height={40} at={[100, 60]}>
           {fallback}
         </Slot>
-        <Arrow key="arrow" from={[10, 80]} to={box.left} stroke={{ color: "#000000" }} />
+        <Arrow key="arrow" from={[10, 80]} to={box.left} stroke={{ paint: "#000000" }} />
       </Group>
     ));
 
@@ -95,10 +86,11 @@ describe("Slot", () => {
   });
 
   test("needs a name of letters, digits, - and _ that starts with a letter", () => {
-    for (const name of ["", "1st", "a b", 'a"b'])
+    for (const name of ["", "1st", "a b", 'a"b']) {
       expect(() => emitted(() => <Slot name={name} width={10} height={10} />)).toThrow(
         "<Slot> needs a name of letters, digits, - and _ that starts with a letter",
       );
+    }
   });
 
   test("needs a size above 0", () => {

@@ -25,8 +25,8 @@ const HOLD = 0.001;
 const CULL = /<animateTransform\b[^>]*\stype="scale"[^>]*\/>/g;
 
 const activeDuration = (tag: string): Seconds => {
-  const dur = parseFloat(/\sdur="([\d.]+)s"/.exec(tag)?.[1] ?? "");
-  const repeats = parseFloat(/\srepeatCount="([\d.]+)"/.exec(tag)?.[1] ?? "");
+  const dur = Number.parseFloat(/\sdur="([\d.]+)s"/.exec(tag)?.[1] ?? "");
+  const repeats = Number.parseFloat(/\srepeatCount="([\d.]+)"/.exec(tag)?.[1] ?? "");
 
   return dur * repeats || Infinity;
 };
@@ -38,9 +38,9 @@ const attr = (tag: string, name: string): string =>
   new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? "";
 
 const windowedAt = (tag: string, sets: string, clock: Seconds, paused?: boolean) => {
-  const loop = parseFloat(attr(tag, "data-loop"));
-  const start = parseFloat(attr(tag, "begin"));
-  const length = parseFloat(attr(tag, "dur"));
+  const loop = Number.parseFloat(attr(tag, "data-loop"));
+  const start = Number.parseFloat(attr(tag, "begin"));
+  const length = Number.parseFloat(attr(tag, "dur"));
   const id = attr(tag, "id");
   const name = attr(tag, "attributeName");
   const [first, ...rest] = attr(tag, "values").split(";");
@@ -52,7 +52,9 @@ const windowedAt = (tag: string, sets: string, clock: Seconds, paused?: boolean)
   const from = (begin: string) => tag.replace(/(\sbegin=")[^"]*/, `$1${begin}`);
 
   if (paused) {
-    if (clock <= start) return hold(first);
+    if (clock <= start) {
+      return hold(first);
+    }
     const begin = HOLD - Math.max(Math.min(clock - start, length), HOLD);
 
     return from(`${num(begin)}s`).replace(/\/>$/, ` end="${num(HOLD)}s"/>`);
@@ -70,41 +72,49 @@ const windowedAt = (tag: string, sets: string, clock: Seconds, paused?: boolean)
   );
 };
 
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escaped = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 const timelineCss = (svg: string, timeline: string, range: string | undefined): string => {
-  if (!/^(--[\w-]+|[a-z-]+\(.*\))$/.test(timeline))
+  if (!/^(--[\w-]+|[a-z-]+\(.*\))$/.test(timeline)) {
     throw new Error(
       `restyle() needs a timeline that is a dashed name such as "--story" or a function such as "view()", got ${JSON.stringify(timeline)}.`,
     );
+  }
 
-  if (/<animate\b/.test(svg))
+  if (/<animate\b/.test(svg)) {
     throw new Error(
       "restyle() can't put this scene on a timeline: it morphs, resizes a geometry or animates an effect, which only play on the clock. Call seek() from svjeez/page on scroll instead.",
     );
+  }
 
   const root = /^<svg\b[^>]*\sclass="([^"]*)root"/.exec(svg)?.[1] ?? "";
   const prefix = escaped(root);
   const base = new RegExp(`\\.${prefix}a\\{animation-duration:([\\d.]+)s`).exec(svg);
 
-  if (!base) return "";
+  if (!base?.[1]) {
+    return "";
+  }
 
-  const loop = parseFloat(base[1]!);
-  const rules: string[] = [];
+  const loop = Number.parseFloat(base[1]);
+  const rules: Array<string> = [];
 
   const own = new RegExp(
     `\\.(${prefix}(?:[\\w-]+-)?m\\d+)\\{[^{}]*?animation-duration:([\\d.,s]+)`,
     "g",
   );
 
-  for (const [, name, durations] of svg.matchAll(own))
+  for (const [, name, durations] of svg.matchAll(own)) {
+    if (durations === undefined) {
+      continue;
+    }
     rules.push(
-      `.${name}{animation-iteration-count:${durations!
+      `.${name}{animation-iteration-count:${durations
         .split(",")
-        .map((one) => parseFloat(one))
+        .map((one) => Number.parseFloat(one))
         .map((d) => num(loop / d))
         .join(",")}}`,
     );
+  }
 
   const rangeRule = range === undefined ? "" : `;animation-range:${range}`;
   const head = `.${root}a{animation-timeline:${timeline};animation-delay:0s;animation-iteration-count:1${rangeRule}}`;
@@ -125,7 +135,7 @@ const themeCss = (svg: string, theme: Theme): string => {
 };
 
 const pinned = (svg: string, scheme: "light" | "dark"): string =>
-  svg.replace(/\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/g, (_, query: string) =>
+  svg.replaceAll(/\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/g, (_, query: string) =>
     query === scheme ? "(min-width: 0)" : "(max-width: -1px)",
   );
 
@@ -133,8 +143,9 @@ export const restyle = (
   svg: string,
   { css, theme, scheme, at, paused, still, timeline, range }: RestyleOptions,
 ): string => {
-  if (at !== undefined && !(Number.isFinite(at) && at >= 0))
+  if (at !== undefined && !(Number.isFinite(at) && at >= 0)) {
     throw new Error(`restyle() needs at of 0 or more, got ${at}.`);
+  }
 
   let out = svg;
   const rate = rateOf(svg);
@@ -148,10 +159,13 @@ export const restyle = (
     .filter(Boolean)
     .join("\n");
 
-  if (timeline !== undefined) out = out.replace(CULL, "");
+  if (timeline !== undefined) {
+    out = out.replaceAll(CULL, "");
+  }
 
-  if (still) out = out.replaceAll(REDUCED_MOTION, "@media all{");
-  else if (at || paused) {
+  if (still) {
+    out = out.replaceAll(REDUCED_MOTION, "@media all{");
+  } else if (at || paused) {
     const loop = (at ?? 0) / rate;
     const clocks = `--t0:-${num(loop)}s`;
     out = out.replace(/<svg\b[^>]*>/, (root) =>
@@ -159,10 +173,10 @@ export const restyle = (
         ? root.replace(/\sstyle="/, `$&${clocks};`)
         : root.replace(/\s*\/?>$/, ` style="${clocks}"$&`),
     );
-    out = out.replace(WINDOWED, (_, tag: string, sets: string) =>
-      windowedAt(tag, sets, loop % (parseFloat(attr(tag, "data-loop")) || Infinity), paused),
+    out = out.replaceAll(WINDOWED, (_, tag: string, sets: string) =>
+      windowedAt(tag, sets, loop % (Number.parseFloat(attr(tag, "data-loop")) || Infinity), paused),
     );
-    out = out.replace(/<animate(?:Transform)?\b(?![^>]*\sbegin=)[^>]*>/g, (tag) => {
+    out = out.replaceAll(/<animate(?:Transform)?\b(?![^>]*\sbegin=)[^>]*>/g, (tag) => {
       const runs = activeDuration(tag);
 
       const begin = paused
@@ -176,7 +190,9 @@ export const restyle = (
       return tag.replace(/^<(animate(?:Transform)?)\b/, `<$1 begin="${num(begin)}s"${hold}`);
     });
 
-    if (paused) out = out.replaceAll(REDUCED_MOTION, "@media not all{");
+    if (paused) {
+      out = out.replaceAll(REDUCED_MOTION, "@media not all{");
+    }
   }
 
   if (extra) {

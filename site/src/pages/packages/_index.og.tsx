@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import { ogScene } from "@svjeez/og";
 import { Group } from "svjeez";
 import { theme } from "@examples/theme";
@@ -51,7 +52,7 @@ export default ogScene(
           <Chip
             key={`p${i}`}
             label={name}
-            color={colors[i % colors.length]!}
+            color={required(colors[i % colors.length])}
             size={[W, H]}
             at={[(i % COLUMNS) * (W + GAP), Math.floor(i / COLUMNS) * (H + GAP)]}
           />

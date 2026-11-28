@@ -1,8 +1,10 @@
 /** @jsxImportSource svjeez */
-import { Shape, circle, line, type SceneElement } from "svjeez";
+import { Shape, circle, line } from "svjeez";
+import type { SceneElement } from "svjeez";
 import type { Control, Rect } from "../schema.ts";
 import { painted } from "./context.ts";
 import type { Context } from "./context.ts";
+
 import { rounded } from "./geometry.ts";
 
 /** The unchecked chrome of a native checkbox or radio: white, with a thin gray edge. */
@@ -13,11 +15,13 @@ const EDGE = "#767676" as const;
  * A native control as core shapes, in the element's frame: a box or circle in `accent-color` with a tick, dot or dash,
  * or a select's chevron. Not the operating system's exact chrome, only what the control says.
  */
-export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] => {
+export const control = (kind: Control, box: Rect, ctx: Context): Array<SceneElement> => {
   if (kind.kind === "select") {
     const stroke = painted(kind.color);
 
-    if (!stroke) return [];
+    if (!stroke) {
+      return [];
+    }
 
     const { x, y, width, height } = box;
     const cx = x + width - 14;
@@ -27,7 +31,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
       <Shape
         key="@chevron"
         geometry={line([cx - 4, cy - 2], [cx, cy + 2], [cx + 4, cy - 2])}
-        stroke={{ color: stroke.rgba, width: 1.5, cap: "round", join: "round" }}
+        stroke={{ paint: stroke.rgba, width: 1.5, cap: "round", join: "round" }}
       />,
     ];
   }
@@ -44,7 +48,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
   const edge = on ? accent.rgba : EDGE;
   const { x, y, width, height } = box;
   const size = Math.min(width, height);
-  const out: SceneElement[] = [];
+  const out: Array<SceneElement> = [];
 
   if (kind.kind === "radio") {
     const r = size / 2;
@@ -55,11 +59,11 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
         geometry={circle(r - 0.5)}
         at={[x + 0.5, y + 0.5]}
         fill={FACE}
-        stroke={{ color: edge, width: 1 }}
+        stroke={{ paint: edge, width: 1 }}
       />,
     );
 
-    if (kind.checked)
+    if (kind.checked) {
       out.push(
         <Shape
           key="@dot"
@@ -68,6 +72,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
           fill={accent.rgba}
         />,
       );
+    }
 
     return out;
   }
@@ -88,18 +93,18 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
       key="@face"
       {...face}
       fill={on ? accent.rgba : FACE}
-      stroke={{ color: edge, width: 1 }}
+      stroke={{ paint: edge, width: 1 }}
     />,
   );
 
   const mark = {
-    color: "#ffffff" as const,
+    paint: "#ffffff" as const,
     width: Math.max(1.5, size * 0.15),
     cap: "flat" as const,
     join: "sharp" as const,
   };
 
-  if (kind.indeterminate)
+  if (kind.indeterminate) {
     out.push(
       <Shape
         key="@dash"
@@ -107,7 +112,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
         stroke={mark}
       />,
     );
-  else if (kind.checked)
+  } else if (kind.checked) {
     out.push(
       <Shape
         key="@tick"
@@ -119,6 +124,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
         stroke={mark}
       />,
     );
+  }
 
   return out;
 };

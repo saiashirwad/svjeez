@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { ease, span, track } from "svjeez";
 import { passageOf } from "../src/author/track";
-import { laneOf, mixNumber, type Timing } from "../src/model/steps";
+import { laneOf, mixNumber } from "../src/model/steps";
+import type { Timing } from "../src/model/steps";
 import { changesOf } from "../src/check/survey";
 
 const DURATION = 2;
@@ -17,7 +18,7 @@ const lane = (value: ReturnType<typeof track<number>>) =>
   );
 
 test("a looped sawtooth changes across every period, jump back included", () => {
-  const saw = lane(track(0).to(10, span(0, 0.5), ease.linear).loop(0.5));
+  const saw = lane(track(0).to(10, span(0, 0.5), { curve: ease.linear }).loop(0.5));
   const changes = changesOf(saw, DURATION);
 
   for (const period of [0, 1, 2, 3]) {
@@ -27,6 +28,7 @@ test("a looped sawtooth changes across every period, jump back included", () => 
   }
 
   // the snap back at each wrap is its own change
-  for (const wrap of [0.5, 1, 1.5])
+  for (const wrap of [0.5, 1, 1.5]) {
     expect(changes.some(([a, b]) => a === wrap && b === wrap)).toBe(true);
+  }
 });

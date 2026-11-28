@@ -1,26 +1,16 @@
+import { required } from "../../required.ts";
 import { createRequire } from "node:module";
-import { GlobeShape, globe, type LonLat, type Topology } from "@svjeez/geo";
-import {
-  Group,
-  Shape,
-  Text,
-  alpha,
-  circle,
-  ease,
-  enter,
-  radial,
-  rect,
-  span,
-  track,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { GlobeShape, globe } from "@svjeez/geo";
+import type { LonLat, Topology } from "@svjeez/geo";
+import { Group, Shape, Text, alpha, circle, ease, enter, radial, rect, span, track } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon, mono } from "../kit";
 import { studio } from "../looks";
 import { Pelican } from "../rig";
 
 export const GLOBE = 8;
 
+// oxlint-disable-next-line typescript/no-unsafe-assignment -- world-atlas ships this TopoJSON asset without TypeScript declarations.
 const world: Topology = createRequire(import.meta.url)("world-atlas/countries-110m.json");
 
 const ink = "#3B3226";
@@ -31,12 +21,12 @@ const coast = "#6E5F47";
 const route = "#C2492B";
 
 /** The Danube Delta to Lake Chad: a great white pelican's winter crossing of the Sahara. */
-const PLACES: readonly { readonly at: LonLat; readonly name: string; readonly label: Vec }[] = [
+const PLACES: ReadonlyArray<{ readonly at: LonLat; readonly name: string; readonly label: Vec }> = [
   { at: [29.6, 45.2], name: "DANUBE DELTA", label: [12, -12] },
   { at: [14.1, 13.0], name: "LAKE CHAD", label: [16, 4] },
 ];
 
-const [FROM, TO] = [PLACES[0]!.at, PLACES[1]!.at];
+const [FROM, TO] = [required(PLACES[0]).at, required(PLACES[1]).at];
 
 /** The globe's rim is the shared horizon: the pelican rides its top while the Earth turns beneath it. */
 const rim = horizon(260, 420);
@@ -48,7 +38,7 @@ const SEAT = rim.at(0.45 * W);
 const earth = globe(world, {
   radius: R,
   facing: [16, 12],
-  turn: { by: 10, over: span(0, GLOBE) },
+  turn: { by: 10, when: span(0, GLOBE) },
   canvas: { size: [W, H], center: rim.center },
   simplify: 0.3,
   tolerance: 2,
@@ -90,7 +80,7 @@ const Pin = ({
   <Group {...earth.place(at)}>
     <Group motion={enter(span(when, 0.5), { from: { opacity: 0, scale: 0.6 }, curve: ease.out })}>
       <Shape geometry={circle(4)} fill={route} />
-      <Shape geometry={circle(9)} stroke={{ color: route, width: 1.2 }} />
+      <Shape geometry={circle(9)} stroke={{ paint: route, width: 1.2 }} />
       <Text font={mono} size={11} letterSpacing={2} fill={ink} at={label}>
         {name}
       </Text>
@@ -104,22 +94,22 @@ export const Globe = (): SceneElement => (
     <Group offset={rim.center}>
       <Shape geometry={circle(R + 18)} fill={air} />
       <Shape geometry={earth.sphere} fill={sea} />
-      <GlobeShape of={earth.graticule(15)} stroke={{ color: alpha(ink, 0.14), width: 0.6 }} />
-      <GlobeShape of={earth.land} fill={land} stroke={{ color: coast, width: 0.7 }} />
-      <GlobeShape of={earth.borders} stroke={{ color: alpha(coast, 0.35), width: 0.5 }} />
+      <GlobeShape of={earth.graticule(15)} stroke={{ paint: alpha(ink, 0.14), width: 0.6 }} />
+      <GlobeShape of={earth.land} fill={land} stroke={{ paint: coast, width: 0.7 }} />
+      <GlobeShape of={earth.borders} stroke={{ paint: alpha(coast, 0.35), width: 0.5 }} />
       <Shape geometry={earth.sphere} fill={shade} />
       <GlobeShape
         of={earth.route(FROM, TO)}
-        stroke={{ color: route, width: 2.2, dash: [7, 6] }}
-        draw={track(0).to(1, SORTIE, ease.inOut)}
+        stroke={{ paint: route, width: 2.2, dash: [7, 6] }}
+        draw={track(0).to(1, SORTIE, { curve: ease.inOut })}
       />
-      <Pin {...PLACES[0]!} when={0.7} />
-      <Pin {...PLACES[1]!} when={1.1} />
-      <Group motion={earth.ride(FROM, TO, SORTIE, { ease: ease.inOut })}>
+      <Pin {...required(PLACES[0])} when={0.7} />
+      <Pin {...required(PLACES[1])} when={1.1} />
+      <Group motion={earth.ride(FROM, TO, SORTIE, { curve: ease.inOut })}>
         <Shape
           geometry={circle(6)}
           fill={route}
-          stroke={{ color: paper, width: 2 }}
+          stroke={{ paint: paper, width: 2 }}
           motion={enter(span(0.9, 0.4), { from: { opacity: 0, scale: 0.4 }, curve: ease.out })}
         />
       </Group>
@@ -128,7 +118,7 @@ export const Globe = (): SceneElement => (
       key="horizon"
       geometry={rim.visible(rim.reach)}
       offset={rim.center}
-      stroke={{ color: ink, width: 1.6 }}
+      stroke={{ paint: ink, width: 1.6 }}
     />
     <Group offset={SEAT.point} rotate={SEAT.angle} scale={0.7} origin="own">
       <Pelican look={studio} />

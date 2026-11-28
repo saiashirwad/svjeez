@@ -15,6 +15,7 @@ export {
   type Player,
   type PlayerOptions,
   type Scheme,
+  type ShowOptions,
   type Trigger,
 } from "./player";
 
@@ -22,23 +23,24 @@ export const seek: (time: Seconds, root?: Document | Element) => void = seekBrow
 
 export const loopLength = (root: Document | Element = document): Seconds => {
   const svg =
-    root instanceof Element
+    "closest" in root
       ? (root.closest("svg") ?? root.querySelector("svg"))
       : root.querySelector("svg");
 
-  const rate = parseFloat(svg?.getAttribute("data-playback-rate") ?? "") || 1;
+  const rate = Number.parseFloat(svg?.getAttribute("data-playback-rate") ?? "") || 1;
 
   const animations =
-    root instanceof Element ? root.getAnimations({ subtree: true }) : root.getAnimations();
+    "closest" in root ? root.getAnimations({ subtree: true }) : root.getAnimations();
 
   const css = animations.map((animation) => Number(animation.effect?.getTiming().duration) || 0);
 
   const smil = [...root.querySelectorAll("animate, animateTransform, animateMotion, set")].map(
     (element) =>
-      parseFloat(element.getAttribute("data-loop") ?? element.getAttribute("dur") ?? "") * 1000 ||
-      0,
+      Number.parseFloat(element.getAttribute("data-loop") ?? element.getAttribute("dur") ?? "") *
+        1000 || 0,
   );
 
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- loopLength is serialized by Playwright; its helpers must remain inside it.
   const fits = (loop: number, period: number): boolean => {
     const cycles = Math.round(loop / period);
 
@@ -51,7 +53,9 @@ export const loopLength = (root: Document | Element = document): Seconds => {
   for (let k = 1; k <= 1000; k++) {
     const loop = longest * k;
 
-    if (periods.every((ms) => fits(loop, ms))) return (loop / 1000) * rate;
+    if (periods.every((ms) => fits(loop, ms))) {
+      return (loop / 1000) * rate;
+    }
   }
 
   return (longest / 1000) * rate;

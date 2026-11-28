@@ -17,7 +17,7 @@ npm install @svjeez/charts @svjeez/fonts svjeez
 - **`size` is the plot area only:** Y tick labels spill left (~30–40 px) and X tick labels spill below (~20 px). Place `<Chart at={[60, 30]} size={[w, h]}>` with margins, and reserve right margin when using `line(..., { label })`.
 - **Series builders:** Pass `bars()`, `line()`, and `area()` inside `series={[...]}`. Every series requires `color`. Give each series a unique `name` when a chart has more than one of a kind (defaults are `"bars"`, `"line"`, `"area"`).
 - **Scales:** `x` is `{ kind: "band", domain: [...] }` (required for `bars()`) or `{ kind: "linear", domain?, ticks?, format? }`. `y` auto-fits and includes `0` whenever any bar or area is present (lone `line` fits tightly; override with `y.zero`). Explicit `y.domain` / `x.domain` is a hard constraint—out-of-range data throws rather than clipping.
-- **Animation:** Set `axesIn={span(start, over)}` for axes and `draw: track(0).to(1, span(...))` on each series. Without either, the chart is static (`static` warning). Bars scale from baseline with `stagger` in `[0, 1)`; lines trim on; areas wipe in.
+- **Animation:** Set `axesIn={span(start, duration)}` for axes and `draw: track(0).to(1, span(...))` on each series. Without either, the chart is static (`static` warning). Bars scale from baseline with `stagger` in `[0, 1)`; lines trim on; areas wipe in.
 - **Annotations:** `children` must be a render function `(plot) => Child` receiving `{ size, bandwidth, x(v), y(v) }` in plot coordinates.
 - **Morphing datasets:** Pass keyed `<Chart key="chart">` states to `morph.between(states, spans)`. Omit `draw` on morphing bars (their per-bar scale origin changes with height); fade the wrapper `<Group motion={enter(...)}>` instead.
 

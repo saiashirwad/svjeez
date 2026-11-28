@@ -1,20 +1,13 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, blur, polygon, shadow, type Anim, type SceneElement } from "svjeez";
-import type { Hex, StrokeProps } from "svjeez/tools";
+import { Group, Shape, blur, polygon, shadow } from "svjeez";
+import type { Anim, SceneElement, Hex, StrokeProps } from "svjeez";
+
 import type { Background, BorderStyle, Color, Rect, Shadow, Side } from "../schema.ts";
 import { layer } from "./background.tsx";
-import { colorKey, painted, type Context } from "./context.ts";
-import {
-  expand,
-  innerRadii,
-  inset,
-  outline,
-  ring,
-  rounded,
-  type Radii,
-  type Sides,
-  type Vec,
-} from "./geometry.ts";
+import { colorKey, painted } from "./context.ts";
+import type { Context } from "./context.ts";
+import { expand, innerRadii, inset, outline, ring, rounded } from "./geometry.ts";
+import type { Radii, Sides, Vec } from "./geometry.ts";
 
 /** Where a layer is drawn: the border box in the element's frame, the corners, and who to blame. */
 export interface Where {
@@ -28,7 +21,9 @@ export interface Where {
 export const hides = (sides: readonly [Side, Side, Side, Side] | undefined): boolean =>
   !!sides &&
   sides.every((side) => {
-    if (side.width <= 0 || side.style === "none" || side.style === "hidden") return true;
+    if (side.width <= 0 || side.style === "none" || side.style === "hidden") {
+      return true;
+    }
 
     const paint = painted(side.color);
 
@@ -44,24 +39,29 @@ export const hides = (sides: readonly [Side, Side, Side, Side] | undefined): boo
  */
 export const backgrounds = (
   color: Color | undefined,
-  layers: readonly Background[] | undefined,
+  layers: ReadonlyArray<Background> | undefined,
   where: Where,
   /** The background color as a track, when an animation drives it: drawn even where the page is clear at the captured moment. */
   moving?: Anim<Hex>,
   visible?: Rect,
-): SceneElement[] => {
-  const out: SceneElement[] = [];
+): Array<SceneElement> => {
+  const out: Array<SceneElement> = [];
   const shape = rounded(where.box, where.radii);
   const fill = painted(color);
 
-  if (moving) out.push(<Shape key="background" {...shape} fill={moving} />);
-  else if (fill) out.push(<Shape key="background" {...shape} fill={fill.rgba} />);
+  if (moving) {
+    out.push(<Shape key="background" {...shape} fill={moving} />);
+  } else if (fill) {
+    out.push(<Shape key="background" {...shape} fill={fill.rgba} />);
+  }
 
   [...(layers ?? [])].reverse().forEach((one, i, all) => {
     const n = all.length - i;
     const drawn = layer(one, `${one.kind === "image" ? "image" : "gradient"}${n}`, where, visible);
 
-    if (drawn) out.push(drawn);
+    if (drawn) {
+      out.push(drawn);
+    }
   });
 
   return out;
@@ -87,17 +87,19 @@ const line = (
   width: number,
   style: BorderStyle,
   color: Color,
-): SceneElement[] => {
+): Array<SceneElement> => {
   const paint = painted(color);
   const middle = expand(box, radii, -centre);
 
-  if (!paint || width <= 0 || middle.box.width < 0 || middle.box.height < 0) return [];
+  if (!paint || width <= 0 || middle.box.width < 0 || middle.box.height < 0) {
+    return [];
+  }
 
   return [
     <Shape
       key={key}
       {...rounded(middle.box, middle.radii, width)}
-      stroke={{ color: paint.rgba, width, ...dashes(style, width) }}
+      stroke={{ paint: paint.rgba, width, ...dashes(style, width) }}
     />,
   ];
 };
@@ -110,8 +112,10 @@ const uniform = (
   width: number,
   style: BorderStyle,
   color: Color,
-): SceneElement[] => {
-  if (!PLAIN.has(style)) where.ctx.note(where.path, `${key}-style ${style} is drawn solid`);
+): Array<SceneElement> => {
+  if (!PLAIN.has(style)) {
+    where.ctx.note(where.path, `${key}-style ${style} is drawn solid`);
+  }
 
   if (style === "double" && width >= 3) {
     const third = width / 3;
@@ -133,15 +137,18 @@ const uniform = (
 };
 
 /** The widths of the sides that draw. */
-export const widthsOf = (sides: readonly [Side, Side, Side, Side] | undefined): Sides => {
-  const width = (side: Side) => (side.style === "none" || side.style === "hidden" ? 0 : side.width);
+const width = (side: Side) => (side.style === "none" || side.style === "hidden" ? 0 : side.width);
 
+export const widthsOf = (sides: readonly [Side, Side, Side, Side] | undefined): Sides => {
   return sides
     ? [width(sides[0]), width(sides[1]), width(sides[2]), width(sides[3])]
     : [0, 0, 0, 0];
 };
 
-export const border = (sides: readonly [Side, Side, Side, Side], where: Where): SceneElement[] => {
+export const border = (
+  sides: readonly [Side, Side, Side, Side],
+  where: Where,
+): Array<SceneElement> => {
   const { box, radii, path, ctx } = where;
 
   const widths = widthsOf(sides);
@@ -150,21 +157,23 @@ export const border = (sides: readonly [Side, Side, Side, Side], where: Where): 
   if (
     sides.every(
       (side, i) =>
-        widths[i]! > 0 &&
+        required(widths[i], "border width") > 0 &&
         side.width === top.width &&
         side.style === top.style &&
         side.color === top.color,
     )
-  )
+  ) {
     return uniform("border", where, 0, top.width, top.style, top.color);
+  }
 
-  if (sides.some((side, i) => widths[i]! > 0 && side.style !== "solid"))
+  if (sides.some((side, i) => required(widths[i], "border width") > 0 && side.style !== "solid")) {
     ctx.note(path, "a border with different sides is drawn solid");
+  }
 
   const drawn = sides.flatMap((side, i) => {
     const paint = painted(side.color);
 
-    return paint && widths[i]! > 0 ? [{ side: i, paint }] : [];
+    return paint && required(widths[i], "border width") > 0 ? [{ side: i, paint }] : [];
   });
 
   const inner = inset(box, widths);
@@ -174,13 +183,14 @@ export const border = (sides: readonly [Side, Side, Side, Side], where: Where): 
     inner.width > 0 && inner.height > 0 ? outline(inner, innerRadii(radii, widths)) : undefined,
   );
 
-  if (new Set(drawn.map(({ paint }) => colorKey(paint.rgba))).size <= 1)
+  if (new Set(drawn.map(({ paint }) => colorKey(paint.rgba))).size <= 1) {
     return drawn[0] ? [<Shape key="border" geometry={edge} fill={drawn[0].paint.rgba} />] : [];
+  }
 
   const { x, y, width: w, height: h } = box;
   const [t, r, b, l] = widths;
 
-  const wedges: readonly (readonly Vec[])[] = [
+  const wedges: ReadonlyArray<ReadonlyArray<Vec>> = [
     [
       [x, y],
       [x + w, y],
@@ -212,7 +222,11 @@ export const border = (sides: readonly [Side, Side, Side, Side], where: Where): 
   return [
     <Group key="border" clip={edge}>
       {drawn.map(({ side, paint }) => (
-        <Shape key={names[side]!} geometry={polygon(...wedges[side]!)} fill={paint.rgba} />
+        <Shape
+          key={names[side]}
+          geometry={polygon(...required(wedges[side], "border wedge"))}
+          fill={paint.rgba}
+        />
       ))}
     </Group>,
   ];
@@ -226,7 +240,7 @@ export const outlineOf = (
     style,
   }: { width: number; offset: number; color: Color; style: BorderStyle },
   where: Where,
-): SceneElement[] =>
+): Array<SceneElement> =>
   style === "none" || style === "hidden"
     ? []
     : uniform("outline", where, -(offset + width), width, style, color);
@@ -236,19 +250,21 @@ const deviation = (radius: number): number => radius / 2;
 
 /** What each shadow needs from the box: its padding box, for an inset one. */
 export const shadows = (
-  list: readonly Shadow[],
+  list: ReadonlyArray<Shadow>,
   where: Where,
   padding: { readonly box: Rect; readonly radii: Radii | undefined },
 ) => {
-  const below: SceneElement[] = [];
-  const above: SceneElement[] = [];
+  const below: Array<SceneElement> = [];
+  const above: Array<SceneElement> = [];
   const { box, radii } = where;
 
   [...list].reverse().forEach((one, i, all) => {
     const paint = painted(one.color);
     const n = all.length - i;
 
-    if (!paint) return;
+    if (!paint) {
+      return;
+    }
 
     const sigma = deviation(one.blur);
     const reach = Math.abs(one.x) + Math.abs(one.y) + one.blur * 3 + Math.abs(one.spread) + 1;
@@ -307,7 +323,9 @@ export const shadows = (
 
     const spread = expand(box, radii, one.spread);
 
-    if (spread.box.width <= 0 || spread.box.height <= 0) return;
+    if (spread.box.width <= 0 || spread.box.height <= 0) {
+      return;
+    }
 
     below.push(
       <Group key={`shadow${n}`} clip={cut}>
@@ -327,3 +345,4 @@ export const shadows = (
 
   return { below, above };
 };
+import { required } from "../required.ts";

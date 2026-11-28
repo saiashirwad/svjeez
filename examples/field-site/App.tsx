@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import fields from "./scenes/fields.tsx?svjeez&inline";
 import file from "./scenes/fields.tsx?raw";
 import {
@@ -19,6 +20,7 @@ import type { Mounted } from "svjeez/page";
 import { Scene } from "./scene";
 import { Source, trimmed } from "./source";
 import type { Vec } from "svjeez";
+import { required } from "../required";
 
 const CODE = trimmed(file);
 
@@ -38,7 +40,7 @@ interface Handle {
   readonly label: string;
 }
 
-const HANDLES: readonly Handle[] = [
+const HANDLES: ReadonlyArray<Handle> = [
   ...CHARGES.map(({ name, q }) => ({
     name,
     label: `Charge ${q > 0 ? "+" : "−"}${Math.abs(q) === 1 ? "" : Math.abs(q)}q`,
@@ -46,11 +48,13 @@ const HANDLES: readonly Handle[] = [
   { name: "p", label: "Probe" },
 ];
 
-// SAFETY: CHARGES holds one entry for each of a, b, c and d, and p is the probe, added here.
-const START = {
-  ...Object.fromEntries(CHARGES.map(({ name, at }) => [name, at])),
+const START: Record<Name, Vec> = {
+  a: required(CHARGES[0]).at,
+  b: required(CHARGES[1]).at,
+  c: required(CHARGES[2]).at,
+  d: required(CHARGES[3]).at,
   p: PROBE,
-} as Record<Name, Vec>;
+};
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const within = ([x, y]: Vec): Vec => [clamp(x, LEFT, RIGHT), clamp(y, TOP, BOTTOM)];
@@ -84,7 +88,7 @@ const reading = (places: Record<Name, Vec>) => {
 };
 
 /** One scale for every arrow at the probe, so the total is drawn as the sum of the shares: the longest fits LONGEST, gently. */
-const scaling = (lengths: readonly number[]) => {
+const scaling = (lengths: ReadonlyArray<number>) => {
   const most = Math.max(...lengths, 1e-6);
 
   return (LONGEST * (1 - Math.exp(-most / 1.5))) / most;
@@ -109,7 +113,7 @@ const show = (scene: Mounted, places: Record<Name, Vec>) => {
   scene.clock("reach").progress((strength * scale) / LONGEST);
 
   parts.forEach(({ name, angle: heading, length }, index) => {
-    const before = index === 0 ? 0 : parts[index - 1]!.angle;
+    const before = parts[index - 1]?.angle ?? 0;
     const turn = Math.atan2(Math.sin(heading - before), Math.cos(heading - before));
 
     scene.clock(`${name}angle`).progress(turned(heading));
@@ -134,24 +138,33 @@ export const App = () => {
   const [layer, setLayer] = useState<Show>("both");
 
   useEffect(() => {
-    if (scene.current) show(scene.current, places);
+    if (scene.current) {
+      show(scene.current, places);
+    }
   }, [places]);
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (
+        // Event targets can be non-elements; preserve the native input check.
+        // oxlint-disable-next-line @nkzw/no-instanceof
         event.target instanceof HTMLInputElement ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey
-      )
+      ) {
         return;
+      }
 
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
 
       const picked = LAYERS.find(({ key }) => key === event.key);
 
-      if (picked) setLayer(picked.show);
+      if (picked) {
+        setLayer(picked.show);
+      }
     };
 
     addEventListener("keydown", onKey);
@@ -161,7 +174,7 @@ export const App = () => {
 
   /** The pointer's place in scene units. */
   const toScene = (event: PointerEvent): Vec => {
-    const box = stage.current!.getBoundingClientRect();
+    const box = required(stage.current).getBoundingClientRect();
 
     return [
       ((event.clientX - box.left) / box.width) * WIDTH,
@@ -183,7 +196,9 @@ export const App = () => {
   const onMove = (event: PointerEvent<HTMLButtonElement>) => {
     const held = grab.current;
 
-    if (!held) return;
+    if (!held) {
+      return;
+    }
     const [x, y] = toScene(event);
 
     move(held.name, [held.at[0] + x - held.from[0], held.at[1] + y - held.from[1]]);
@@ -203,7 +218,9 @@ export const App = () => {
 
     const delta = by.get(event.key);
 
-    if (!delta) return;
+    if (!delta) {
+      return;
+    }
     event.preventDefault();
     move(name, [places[name][0] + delta[0], places[name][1] + delta[1]]);
   };
@@ -218,7 +235,7 @@ export const App = () => {
           onMount={(mounted) => {
             scene.current = mounted;
             show(mounted, places);
-            void mounted.clock("intro").play();
+            mounted.clock("intro").play().catch(reportError);
 
             return () => (scene.current = undefined);
           }}
@@ -276,7 +293,7 @@ export const App = () => {
         <header>
           <span>scenes/fields.tsx</span>
           <span className="legend">
-            <i /> "use gpu": compiled to WGSL, runs per pixel
+            <i /> &quot;use gpu&quot;: compiled to WGSL, runs per pixel
           </span>
           <button type="button" aria-label="Close source" onClick={() => setOpen(false)}>
             ×

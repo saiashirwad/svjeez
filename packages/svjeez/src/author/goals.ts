@@ -1,9 +1,12 @@
 import type { Animated, Vec } from "../model/ir";
 import { SceneError, located } from "../model/scene-error";
-import { isAnchor, type Anchor } from "./refs";
+import { isAnchor } from "./refs";
+import type { Anchor } from "./refs";
 import { blendVec, valueAt } from "../model/sample";
-import { outward, type Aim, type Notes } from "./settle";
-import { laneOf, mixVec, type Step, type Timing } from "../model/steps";
+import { outward } from "./settle";
+import type { Aim, Notes } from "./settle";
+import { laneOf, mixVec } from "../model/steps";
+import type { Step, Timing } from "../model/steps";
 import type { NodeElement } from "./nodes";
 import { goesToAnchor, isTrack, readGoals } from "./track";
 import { isPoint } from "../model/guards";
@@ -22,30 +25,35 @@ export const withGoals = (
   const prop = el.props.offset === undefined ? "at" : "offset";
   const written = el.props[prop];
 
-  if (!isTrack(written) || !goesToAnchor(written)) return el;
+  if (!isTrack(written) || !goesToAnchor(written)) {
+    return el;
+  }
 
   const where = `${prop} on ${notes.names.named(key)}`;
   const { data } = readGoals(written, timing, where);
   const initial = data.initial.value;
   const container = notes.nodes.get(parent)?.settle;
 
-  if (container?.kind === "arrange")
+  if (container?.kind === "arrange") {
     throw new SceneError(
       `${notes.names.named(key)} goes to an anchor, but the ${container.label} it sits in places it.`,
       "Wrap it in a <Group> for the container to place, and move the node inside.",
     );
+  }
 
-  if (data.period !== undefined)
+  if (data.period !== undefined) {
     throw new SceneError(
       `${where} loops, and a loop can't go to an anchor, which lands at one moment.`,
       "Go to the anchor in a track that does not loop.",
     );
+  }
 
-  if (!isPoint(initial))
+  if (!isPoint(initial)) {
     throw new SceneError(
       `${where} starts at ${String(initial)}, but a track that goes to an anchor starts at a point.`,
       "Start it with track([x, y]).",
     );
+  }
   notes.onAnchor.add(key);
 
   notes.aims.set(key, (read, self) => {
@@ -62,9 +70,11 @@ export const withGoals = (
     const land = (step: Step<{ readonly value: Vec }>): Step<{ readonly value: Vec }> => {
       const goal = step.values.value;
 
-      if (!isAnchor(goal)) return { ...step, values: goal === undefined ? {} : { value: goal } };
+      if (!isAnchor(goal)) {
+        return { ...step, values: goal === undefined ? {} : { value: goal } };
+      }
 
-      const t = timing.clock.offset + step.start + step.over;
+      const t = timing.clock.offset + step.start + step.duration;
       const lane = seen.get(goal) ?? read(goal);
 
       seen.set(goal, lane);
@@ -85,6 +95,14 @@ export const withGoals = (
     );
   };
 
-  // SAFETY: the node keeps the point the track starts at, which is a point of the prop's own type, a Vec.
-  return { ...el, props: { ...el.props, [prop]: initial } } as NodeElement;
+  switch (el.type) {
+    case "group":
+      return { ...el, props: { ...el.props, [prop]: initial } };
+    case "shape":
+      return { ...el, props: { ...el.props, [prop]: initial } };
+    case "text":
+      return { ...el, props: { ...el.props, [prop]: initial } };
+    case "picture":
+      return { ...el, props: { ...el.props, [prop]: initial } };
+  }
 };

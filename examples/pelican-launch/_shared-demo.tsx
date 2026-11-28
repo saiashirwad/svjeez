@@ -14,8 +14,8 @@ import {
   rect,
   scene,
   span,
-  type Paint,
 } from "svjeez";
+import type { Paint } from "svjeez";
 import { H, W, clay, horizon, ivory, oat, slate } from "./kit";
 
 const FADE = 1.2;
@@ -37,7 +37,7 @@ const shot = (fill: Paint, line: Paint, top: number, radius: number, sweep: numb
           key="horizon"
           geometry={world.visible(sweep)}
           offset={world.center}
-          stroke={{ color: line, width: i === 0 ? 4 : 10, cap: "round" }}
+          stroke={{ paint: line, width: i === 0 ? 4 : 10, cap: "round" }}
         />
       </Group>
     </Sequence>

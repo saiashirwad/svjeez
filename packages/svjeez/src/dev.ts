@@ -1,19 +1,21 @@
 import { spawn } from "node:child_process";
 import { watch } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { createServer, type ServerResponse } from "node:http";
+import { createServer } from "node:http";
+import type { ServerResponse } from "node:http";
 import { basename, dirname, resolve } from "node:path";
 import { loopLength, seek } from "./page";
 import { escapeText } from "./model/format";
 import type { LaneReport } from "./model/backend";
+import { isNumber, isObject, isString } from "./model/guards";
 
 export interface DevOptions {
   readonly file: string;
   /** The argv that runs the CLI, executable first: node or bun and the script, or a compiled svjeez on its own. */
-  readonly command: readonly string[];
-  readonly args?: readonly string[];
-  readonly files?: readonly string[];
-  readonly dirs?: readonly string[];
+  readonly command: ReadonlyArray<string>;
+  readonly args?: ReadonlyArray<string>;
+  readonly files?: ReadonlyArray<string>;
+  readonly dirs?: ReadonlyArray<string>;
   readonly port?: number;
   readonly out?: string;
 }
@@ -25,11 +27,54 @@ interface Build {
 
 interface Preview {
   readonly svg: string;
-  readonly warnings: readonly string[];
-  readonly lanes: readonly LaneReport[];
+  readonly warnings: ReadonlyArray<string>;
+  readonly lanes: ReadonlyArray<LaneReport>;
   readonly duration?: number;
   readonly loop?: boolean;
 }
+
+const isSpan = (value: unknown): value is LaneReport["spans"][number] =>
+  isObject(value) &&
+  "start" in value &&
+  isNumber(value.start) &&
+  "duration" in value &&
+  isNumber(value.duration);
+
+const isSource = (value: unknown): value is LaneReport["source"] =>
+  value === undefined ||
+  (isObject(value) &&
+    "file" in value &&
+    isString(value.file) &&
+    "line" in value &&
+    isNumber(value.line) &&
+    (!("column" in value) || value.column === undefined || isNumber(value.column)));
+
+const isLaneReport = (value: unknown): value is LaneReport =>
+  isObject(value) &&
+  "key" in value &&
+  isString(value.key) &&
+  "lane" in value &&
+  isString(value.lane) &&
+  "backend" in value &&
+  (value.backend === "css" || value.backend === "smil") &&
+  "spans" in value &&
+  Array.isArray(value.spans) &&
+  value.spans.every(isSpan) &&
+  (!("period" in value) || value.period === undefined || isNumber(value.period)) &&
+  (!("source" in value) || isSource(value.source));
+
+const isPreview = (value: unknown): value is Preview =>
+  isObject(value) &&
+  "svg" in value &&
+  isString(value.svg) &&
+  "warnings" in value &&
+  Array.isArray(value.warnings) &&
+  value.warnings.every(isString) &&
+  "lanes" in value &&
+  Array.isArray(value.lanes) &&
+  value.lanes.every(isLaneReport) &&
+  (!("duration" in value) || value.duration === undefined || isNumber(value.duration)) &&
+  (!("loop" in value) || value.loop === undefined || typeof value.loop === "boolean");
 
 const page = (title: string) => `<!doctype html>
 <meta charset="utf-8">
@@ -122,7 +167,7 @@ const page = (title: string) => `<!doctype html>
           button.title = [label, at.toFixed(3) + "s", source].filter(Boolean).join(" · ");
           button.setAttribute("aria-label", button.title);
           button.style.left = Math.min(99, at / duration * 100) + "%";
-          button.style.width = Math.min(span.over, duration - at) / duration * 100 + "%";
+          button.style.width = Math.min(span.duration, duration - at) / duration * 100 + "%";
           button.onclick = () => jump(at);
           windows.append(button);
         }
@@ -185,11 +230,11 @@ const page = (title: string) => `<!doctype html>
 </script>`;
 
 const run = (
-  cli: readonly string[],
+  cli: ReadonlyArray<string>,
   command: string,
   file: string,
-  args: readonly string[],
-  extra: readonly string[] = [],
+  args: ReadonlyArray<string>,
+  extra: ReadonlyArray<string> = [],
 ) =>
   new Promise<{ output: string; log: string; code: number | null }>((done) => {
     const [executable = process.execPath, ...prefix] = cli;
@@ -198,8 +243,8 @@ const run = (
       stdio: ["ignore", "pipe", "pipe"],
     });
 
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
+    const out: Array<Buffer> = [];
+    const err: Array<Buffer> = [];
     child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
     child.on("error", (error) => done({ output: "", log: error.message, code: null }));
@@ -229,21 +274,32 @@ export const dev = async (options: DevOptions): Promise<string> => {
     try {
       const built = await run(options.command, "svg", source, args);
 
-      if (built.code !== 0) throw new Error(built.log || `exited with ${built.code}`);
-      const next: Preview = JSON.parse(built.output);
+      if (built.code !== 0) {
+        throw new Error(built.log || `exited with ${built.code}`);
+      }
+      const next: unknown = JSON.parse(built.output);
+      if (!isPreview(next)) {
+        throw new Error("The SVG command returned an invalid preview.");
+      }
 
-      if (out) await writeFile(out, next.svg);
+      if (out) {
+        await writeFile(out, next.svg);
+      }
 
       preview = next;
-      console.log(`✓ ${basename(source)} (${(preview.svg.length / 1024).toFixed(1)} KB)`);
+      process.stdout.write(
+        `✓ ${basename(source)} (${(preview.svg.length / 1024).toFixed(1)} KB)\n`,
+      );
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);
-      console.log(`✗ ${problem}`);
+      process.stdout.write(`✗ ${problem}\n`);
     }
 
     state = { version: state.version + 1, ...(problem && { error: problem }) };
 
-    for (const client of clients) client.write(`data: ${state.version}\n\n`);
+    for (const client of clients) {
+      client.write(`data: ${state.version}\n\n`);
+    }
   };
 
   let building: Promise<void> | undefined;
@@ -269,13 +325,16 @@ export const dev = async (options: DevOptions): Promise<string> => {
   let pending: ReturnType<typeof setTimeout> | undefined;
 
   const rebuild = (name: string | Buffer | null) => {
-    if (name && IGNORED.test(String(name))) return;
+    if (name && IGNORED.test(String(name))) {
+      return;
+    }
     clearTimeout(pending);
     pending = setTimeout(() => void build(), 60);
   };
 
-  for (const dir of new Set([dirname(source), ...(options.dirs ?? [])].map((d) => resolve(d))))
+  for (const dir of new Set([dirname(source), ...(options.dirs ?? [])].map((d) => resolve(d)))) {
     watch(dir, { recursive: true }, (_event, name) => rebuild(name));
+  }
 
   for (const extra of options.files ?? []) {
     const path = resolve(extra);
@@ -326,23 +385,30 @@ export const dev = async (options: DevOptions): Promise<string> => {
         }
 
         if (checking?.version !== version) {
-          const task = run(options.command, "check", source, args, ["--browser"]);
-          checking = { version, run: task };
-          void task.finally(() => {
-            if (checking?.run === task) checking = undefined;
+          const task = run(options.command, "check", source, args, ["--browser"]).finally(() => {
+            if (checking?.run === task) {
+              checking = undefined;
+            }
           });
+          checking = { version, run: task };
         }
 
-        void checking.run.then(({ output, log }) => {
-          const message =
-            version !== String(state.version)
-              ? "The scene changed. Check the new build."
-              : !output
-                ? log || "The check returned no report."
-                : undefined;
+        checking.run.then(
+          ({ output, log }) => {
+            const message =
+              version !== String(state.version)
+                ? "The scene changed. Check the new build."
+                : !output
+                  ? log || "The check returned no report."
+                  : undefined;
 
-          reply(message ? JSON.stringify({ error: message }) : output);
-        });
+            reply(message ? JSON.stringify({ error: message }) : output);
+          },
+          (error: unknown) =>
+            reply(
+              JSON.stringify({ error: error instanceof Error ? error.message : String(error) }),
+            ),
+        );
 
         return;
       }
@@ -368,20 +434,23 @@ export const dev = async (options: DevOptions): Promise<string> => {
   const listen = (port: number): Promise<number> =>
     new Promise((done, reject) => {
       const busy = (error: Error & { code?: string }) => {
-        if (error.code === "EADDRINUSE" && port !== 0 && port < first + 20) done(listen(port + 1));
-        else reject(error);
+        if (error.code === "EADDRINUSE" && port !== 0 && port < first + 20) {
+          done(listen(port + 1));
+        } else {
+          reject(error);
+        }
       };
 
       server.once("error", busy);
       server.listen(port, () => {
         server.off("error", busy);
         const address = server.address();
-        done(address instanceof Object ? address.port : port);
+        done(typeof address === "object" && address !== null ? address.port : port);
       });
     });
 
   const url = `http://localhost:${await listen(first)}`;
-  console.log(`previewing ${source} at ${url}`);
+  process.stdout.write(`previewing ${source} at ${url}\n`);
 
   return url;
 };

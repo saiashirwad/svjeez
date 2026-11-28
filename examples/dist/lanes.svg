@@ -2,7 +2,7 @@
   <title id="t">Agent threads on a timeline</title>
   <desc id="d">Five agent threads over time: the lead plans and delegates, search reads and browses, build edits and tests, and each reports back to the lead.</desc>
   <style><![CDATA[
-svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--border-8-background:color-mix(in srgb,var(--border) 8%,var(--background));--blue-25-background:color-mix(in srgb,var(--blue) 25%,var(--background));--magenta-25-background:color-mix(in srgb,var(--magenta) 25%,var(--background));--cyan-25-background:color-mix(in srgb,var(--cyan) 25%,var(--background))}
+svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--border-92-background:color-mix(in srgb,var(--border) 8%,var(--background));--blue-75-background:color-mix(in srgb,var(--blue) 25%,var(--background));--magenta-75-background:color-mix(in srgb,var(--magenta) 25%,var(--background));--cyan-75-background:color-mix(in srgb,var(--cyan) 25%,var(--background))}
 @media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0}}
 
 @font-face{font-family:'JetBrains Mono';src:url(data:font/ttf;base64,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) format('truetype');font-weight:400;font-style:normal}
@@ -83,21 +83,21 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
 ]]></style>
   <rect width="960" height="540" fill="var(--background)"/>
   <g transform="translate(44.6 119.146)" class="a m34" font-size="11.9" fill="none">
-    <rect width="870.8" height="56" fill="var(--border-8-background)"/>
+    <rect width="870.8" height="56" fill="var(--border-92-background)"/>
     <circle cx="5" cy="28" r="4" fill="var(--blue)"/>
     <text x="16" y="33.04" font-size="14" fill="var(--text)">TH-01 lead</text>
     <line x1="140.8" y1="28" x2="854.8" y2="28" stroke="var(--border)" stroke-dasharray="2 4"/>
     <circle cx="5" cy="84" r="4" fill="var(--magenta)"/>
     <text x="16" y="89.04" font-size="14" fill="var(--text)">TH-02 search</text>
     <line x1="140.8" y1="84" x2="854.8" y2="84" stroke="var(--border)" stroke-dasharray="2 4"/>
-    <rect y="112" width="870.8" height="56" fill="var(--border-8-background)"/>
+    <rect y="112" width="870.8" height="56" fill="var(--border-92-background)"/>
     <circle cx="5" cy="140" r="4" fill="var(--cyan)"/>
     <text x="16" y="145.04" font-size="14" fill="var(--text)">TH-03 build</text>
     <line x1="140.8" y1="140" x2="854.8" y2="140" stroke="var(--border)" stroke-dasharray="2 4"/>
     <circle cx="5" cy="196" r="4" fill="var(--blue)"/>
     <text x="16" y="201.04" font-size="14" fill="var(--text)">TH-04 test</text>
     <line x1="140.8" y1="196" x2="854.8" y2="196" stroke="var(--border)" stroke-dasharray="2 4"/>
-    <rect y="224" width="870.8" height="56" fill="var(--border-8-background)"/>
+    <rect y="224" width="870.8" height="56" fill="var(--border-92-background)"/>
     <circle cx="5" cy="252" r="4" fill="var(--magenta)"/>
     <text x="16" y="257.04" font-size="14" fill="var(--text)">TH-05 docs</text>
     <line x1="140.8" y1="252" x2="854.8" y2="252" stroke="var(--border)" stroke-dasharray="2 4"/>
@@ -119,7 +119,7 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
     <text x="721.66" y="298.138" fill="var(--muted)">7s</text>
     <line x1="812.8" y1="0" x2="812.8" y2="284" stroke="var(--border)" opacity="0.4"/>
     <text x="805.66" y="298.138" fill="var(--muted)">8s</text>
-    <g transform="translate(140.8 19)" fill="var(--blue-25-background)">
+    <g transform="translate(140.8 19)" fill="var(--blue-75-background)">
       <rect width="218.4" height="18" rx="4" stroke="var(--blue)" class="dm">
         <animate id="w1" attributeName="width" values="0;218.4" keyTimes="0;1" begin="0.2s;w1.begin+11s" dur="2.6001s" fill="freeze" data-loop="11s"/>
         <set attributeName="width" to="0" begin="0s;w1.begin+10.8s" dur="0.2s" fill="freeze" data-loop="11s"/>
@@ -129,7 +129,7 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
       <rect width="218.4" height="18" rx="4" stroke="var(--blue)" class="ds" display="none"/>
       <text x="8" y="33.138" font-size="11.9" fill="var(--muted)" class="a m1">planning</text>
     </g>
-    <g transform="translate(527.2 19)" fill="var(--blue-25-background)">
+    <g transform="translate(527.2 19)" fill="var(--blue-75-background)">
       <rect width="84" height="18" rx="4" stroke="var(--blue)" class="dm">
         <animate id="w3" attributeName="width" values="0;84" keyTimes="0;1" begin="4.8s;w3.begin+11s" dur="1s" fill="freeze" data-loop="11s"/>
         <set attributeName="width" to="0" begin="0s;w3.begin+6.2s" dur="4.8s" fill="freeze" data-loop="11s"/>
@@ -139,7 +139,7 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
       <rect width="84" height="18" rx="4" stroke="var(--blue)" class="ds" display="none"/>
       <text x="8" y="33.138" font-size="11.9" fill="var(--muted)" class="a m2">review</text>
     </g>
-    <g transform="translate(745.6 19)" fill="var(--blue-25-background)">
+    <g transform="translate(745.6 19)" fill="var(--blue-75-background)">
       <rect width="109.2" height="18" rx="4" stroke="var(--blue)" class="dm">
         <animate id="w5" attributeName="width" values="0;109.2" keyTimes="0;1" begin="7.4s;w5.begin+11s" dur="1.3s" fill="freeze" data-loop="11s"/>
         <set attributeName="width" to="0" begin="0s;w5.begin+3.6s" dur="7.4s" fill="freeze" data-loop="11s"/>
@@ -149,7 +149,7 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
       <rect width="109.2" height="18" rx="4" stroke="var(--blue)" class="ds" display="none"/>
       <text x="8" y="33.138" font-size="11.9" fill="var(--muted)" class="a m3">merge</text>
     </g>
-    <g transform="translate(224.8 75)" fill="var(--magenta-25-background)">
+    <g transform="translate(224.8 75)" fill="var(--magenta-75-background)">
       <rect width="302.4" height="18" rx="4" stroke="var(--magenta)" class="dm">
         <animate id="w7" attributeName="width" values="0;302.4" keyTimes="0;1" begin="1.2s;w7.begin+11s" dur="3.6s" fill="freeze" data-loop="11s"/>
         <set attributeName="width" to="0" begin="0s;w7.begin+9.8s" dur="1.2s" fill="freeze" data-loop="11s"/>
@@ -159,7 +159,7 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
       <rect width="302.4" height="18" rx="4" stroke="var(--magenta)" class="ds" display="none"/>
       <text x="8" y="33.138" font-size="11.9" fill="var(--muted)" class="a m4">researching</text>
     </g>
-    <g transform="translate(359.2 131)" fill="var(--cyan-25-background)">
+    <g transform="translate(359.2 131)" fill="var(--cyan-75-background)">
       <rect width="386.4" height="18" rx="4" stroke="var(--cyan)" class="dm">
         <animate id="w9" attributeName="width" values="0;386.4" keyTimes="0;1" begin="2.8001s;w9.begin+11s" dur="4.6s" fill="freeze" data-loop="11s"/>
         <set attributeName="width" to="0" begin="0s;w9.begin+8.2s" dur="2.8001s" fill="freeze" data-loop="11s"/>
@@ -169,7 +169,7 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
       <rect width="386.4" height="18" rx="4" stroke="var(--cyan)" class="ds" display="none"/>
       <text x="8" y="33.138" font-size="11.9" fill="var(--muted)" class="a m5">editing</text>
     </g>
-    <g transform="translate(527.2 187)" fill="var(--blue-25-background)">
+    <g transform="translate(527.2 187)" fill="var(--blue-75-background)">
       <rect width="218.4" height="18" rx="4" stroke="var(--blue)" class="dm">
         <animate id="w11" attributeName="width" values="0;218.4" keyTimes="0;1" begin="4.8s;w11.begin+11s" dur="2.6001s" fill="freeze" data-loop="11s"/>
         <set attributeName="width" to="0" begin="0s;w11.begin+6.2s" dur="4.8s" fill="freeze" data-loop="11s"/>
@@ -179,7 +179,7 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
       <rect width="218.4" height="18" rx="4" stroke="var(--blue)" class="ds" display="none"/>
       <text x="8" y="33.138" font-size="11.9" fill="var(--muted)" class="a m2">verifying</text>
     </g>
-    <g transform="translate(611.2 243)" fill="var(--magenta-25-background)">
+    <g transform="translate(611.2 243)" fill="var(--magenta-75-background)">
       <rect width="201.6" height="18" rx="4" stroke="var(--magenta)" class="dm">
         <animate id="w13" attributeName="width" values="0;201.6" keyTimes="0;1" begin="5.8s;w13.begin+11s" dur="2.4s" fill="freeze" data-loop="11s"/>
         <set attributeName="width" to="0" begin="0s;w13.begin+5.2s" dur="5.8s" fill="freeze" data-loop="11s"/>

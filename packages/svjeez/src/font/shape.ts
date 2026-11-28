@@ -1,5 +1,6 @@
 import { SceneError } from "../model/scene-error";
-import { advance, i16, required, table, u16, u32, type Sfnt } from "./sfnt";
+import { advance, i16, required, table, u16, u32 } from "./sfnt";
+import type { Sfnt } from "./sfnt";
 
 interface Placed {
   readonly glyph: number;
@@ -17,20 +18,28 @@ const format4 = (f: Sfnt, at: number): CharMap => {
   const ranges = deltas + 2 * segments;
 
   return (code) => {
-    if (code > 0xffff) return 0;
+    if (code > 0xff_ff) {
+      return 0;
+    }
 
     for (let i = 0; i < segments; i++) {
-      if (code > u16(f, ends + 2 * i)) continue;
+      if (code > u16(f, ends + 2 * i)) {
+        continue;
+      }
       const start = u16(f, starts + 2 * i);
 
-      if (code < start) return 0;
+      if (code < start) {
+        return 0;
+      }
       const delta = i16(f, deltas + 2 * i);
       const range = u16(f, ranges + 2 * i);
 
-      if (range === 0) return (code + delta) & 0xffff;
+      if (range === 0) {
+        return (code + delta) & 0xff_ff;
+      }
       const glyph = u16(f, ranges + 2 * i + range + 2 * (code - start));
 
-      return glyph === 0 ? 0 : (glyph + delta) & 0xffff;
+      return glyph === 0 ? 0 : (glyph + delta) & 0xff_ff;
     }
 
     return 0;
@@ -47,9 +56,13 @@ const format12 = (f: Sfnt, at: number): CharMap => {
       const mid = (lo + hi) >> 1;
       const g = at + 16 + 12 * mid;
 
-      if (code < u32(f, g)) hi = mid - 1;
-      else if (code > u32(f, g + 4)) lo = mid + 1;
-      else return u32(f, g + 8) + code - u32(f, g);
+      if (code < u32(f, g)) {
+        hi = mid - 1;
+      } else if (code > u32(f, g + 4)) {
+        lo = mid + 1;
+      } else {
+        return u32(f, g + 8) + code - u32(f, g);
+      }
     }
 
     return 0;
@@ -72,10 +85,14 @@ const charMap = (f: Sfnt): CharMap => {
 
   const full = unicode.find((s) => s.format === 12);
 
-  if (full) return format12(f, full.at);
+  if (full) {
+    return format12(f, full.at);
+  }
   const bmp = unicode.find((s) => s.format === 4);
 
-  if (bmp) return format4(f, bmp.at);
+  if (bmp) {
+    return format4(f, bmp.at);
+  }
   throw new SceneError("This font has no Unicode character map (cmap format 4 or 12).");
 };
 
@@ -83,7 +100,11 @@ const coverage = (f: Sfnt, at: number, glyph: number): number => {
   const count = u16(f, at + 2);
 
   if (u16(f, at) === 1) {
-    for (let i = 0; i < count; i++) if (u16(f, at + 4 + 2 * i) === glyph) return i;
+    for (let i = 0; i < count; i++) {
+      if (u16(f, at + 4 + 2 * i) === glyph) {
+        return i;
+      }
+    }
 
     return -1;
   }
@@ -91,7 +112,9 @@ const coverage = (f: Sfnt, at: number, glyph: number): number => {
   for (let i = 0; i < count; i++) {
     const r = at + 4 + 6 * i;
 
-    if (glyph >= u16(f, r) && glyph <= u16(f, r + 2)) return u16(f, r + 4) + glyph - u16(f, r);
+    if (glyph >= u16(f, r) && glyph <= u16(f, r + 2)) {
+      return u16(f, r + 4) + glyph - u16(f, r);
+    }
   }
 
   return -1;
@@ -108,7 +131,9 @@ const classOf = (f: Sfnt, at: number, glyph: number): number => {
   for (let i = 0, count = u16(f, at + 2); i < count; i++) {
     const r = at + 4 + 6 * i;
 
-    if (glyph >= u16(f, r) && glyph <= u16(f, r + 2)) return u16(f, r + 4);
+    if (glyph >= u16(f, r) && glyph <= u16(f, r + 2)) {
+      return u16(f, r + 4);
+    }
   }
 
   return 0;
@@ -118,7 +143,7 @@ interface Lookup {
   readonly index: number;
   readonly type: number;
   readonly flag: number;
-  readonly subtables: readonly number[];
+  readonly subtables: ReadonlyArray<number>;
 }
 
 const lookupAt = (f: Sfnt, lookupList: number, index: number, extension: number): Lookup => {
@@ -131,11 +156,17 @@ const lookupAt = (f: Sfnt, lookupList: number, index: number, extension: number)
     (_, i) => lookup + u16(f, lookup + 6 + 2 * i),
   );
 
-  if (type !== extension) return { index, type, flag, subtables };
+  if (type !== extension) {
+    return { index, type, flag, subtables };
+  }
+  const first = subtables[0];
+  if (first === undefined) {
+    throw new SceneError("This font has an extension lookup without a subtable.");
+  }
 
   return {
     index,
-    type: u16(f, subtables[0]! + 2),
+    type: u16(f, first + 2),
     flag,
     subtables: subtables.map((s) => s + u32(f, s + 4)),
   };
@@ -154,22 +185,28 @@ const langSysLookups = (
   for (let i = 0, count = u16(f, langSys + 4); i < count; i++) {
     const record = featureList + 2 + 6 * u16(f, langSys + 6 + 2 * i);
 
-    if (!wanted(tagAt(f, record))) continue;
+    if (!wanted(tagAt(f, record))) {
+      continue;
+    }
     const table = featureList + u16(f, record + 4);
 
-    for (let j = 0, n = u16(f, table + 2); j < n; j++) into.add(u16(f, table + 4 + 2 * j));
+    for (let j = 0, n = u16(f, table + 2); j < n; j++) {
+      into.add(u16(f, table + 4 + 2 * j));
+    }
   }
 };
 
 const lookups = (
   f: Sfnt,
   tag: "GSUB" | "GPOS",
-  features: readonly string[],
+  features: ReadonlyArray<string>,
   extension: number,
-): Lookup[] => {
+): Array<Lookup> => {
   const at = table(f, tag);
 
-  if (at === undefined) return [];
+  if (at === undefined) {
+    return [];
+  }
   const scripts = at + u16(f, at + 4);
 
   const scriptRecords = Array.from({ length: u16(f, scripts) }, (_, i) => ({
@@ -182,7 +219,9 @@ const lookups = (
     scriptRecords.find((s) => s.tag === "DFLT") ??
     scriptRecords[0];
 
-  if (!script || u16(f, script.at) === 0) return [];
+  if (!script || u16(f, script.at) === 0) {
+    return [];
+  }
   const indices = new Set<number>();
   langSysLookups(
     f,
@@ -203,10 +242,12 @@ const DEFAULT_FEATURES = new Set(
   ),
 );
 
-const defaultLookups = (f: Sfnt, tag: "GSUB" | "GPOS", extension: number): Lookup[] => {
+const defaultLookups = (f: Sfnt, tag: "GSUB" | "GPOS", extension: number): Array<Lookup> => {
   const at = table(f, tag);
 
-  if (at === undefined) return [];
+  if (at === undefined) {
+    return [];
+  }
   const scripts = at + u16(f, at + 4);
   const featureList = at + u16(f, at + 6);
   const indices = new Set<number>();
@@ -214,7 +255,7 @@ const defaultLookups = (f: Sfnt, tag: "GSUB" | "GPOS", extension: number): Looku
   for (let i = 0, count = u16(f, scripts); i < count; i++) {
     const script = scripts + u16(f, scripts + 2 + 6 * i + 4);
 
-    if (u16(f, script) !== 0)
+    if (u16(f, script) !== 0) {
       langSysLookups(
         f,
         featureList,
@@ -222,35 +263,36 @@ const defaultLookups = (f: Sfnt, tag: "GSUB" | "GPOS", extension: number): Looku
         (feature) => DEFAULT_FEATURES.has(feature),
         indices,
       );
+    }
   }
 
   return [...indices].map((index) => lookupAt(f, at + u16(f, at + 8), index, extension));
 };
 
-const SKIPS = 0xff1e;
+const SKIPS = 0xff_1e;
 
 const mayApply = (
   f: Sfnt,
   tag: "GSUB" | "GPOS",
   lookup: Lookup,
   subtable: number,
-  runs: readonly (readonly number[])[],
+  runs: ReadonlyArray<ReadonlyArray<number>>,
 ): boolean => {
   const covers = (offset: number, glyph: number | undefined) =>
     glyph !== undefined && coverage(f, subtable + offset, glyph) >= 0;
 
   const meets = (offset: number) => runs.some((run) => run.some((glyph) => covers(offset, glyph)));
 
-  const list = (at: number): [number[], number] => {
+  const list = (at: number): [Array<number>, number] => {
     const count = u16(f, at);
 
     return [Array.from({ length: count }, (_, i) => u16(f, at + 2 + 2 * i)), at + 2 + 2 * count];
   };
 
   const format = u16(f, subtable);
-  let backtrack: number[] = [];
-  let input: number[];
-  let lookahead: number[] = [];
+  let backtrack: Array<number> = [];
+  let input: Array<number>;
+  let lookahead: Array<number> = [];
 
   if (lookup.type === (tag === "GSUB" ? 5 : 7) && format === 3) {
     input = Array.from({ length: u16(f, subtable + 2) }, (_, i) => u16(f, subtable + 6 + 2 * i));
@@ -277,9 +319,13 @@ const mayApply = (
           ) > 0,
       ),
     );
-  } else return meets(u16(f, subtable + 2));
+  } else {
+    return meets(u16(f, subtable + 2));
+  }
 
-  if (lookup.flag & SKIPS) return [...backtrack, ...input, ...lookahead].every(meets);
+  if (lookup.flag & SKIPS) {
+    return [...backtrack, ...input, ...lookahead].every(meets);
+  }
 
   return runs.some((run) =>
     run.some(
@@ -294,33 +340,50 @@ const mayApply = (
 const singleSub = (f: Sfnt, subtable: number, glyph: number): number | undefined => {
   const index = coverage(f, subtable + u16(f, subtable + 2), glyph);
 
-  if (index < 0) return undefined;
+  if (index < 0) {
+    return undefined;
+  }
   const format = u16(f, subtable);
 
-  if (format === 1) return (glyph + i16(f, subtable + 4)) & 0xffff;
+  if (format === 1) {
+    return (glyph + i16(f, subtable + 4)) & 0xff_ff;
+  }
 
-  if (format === 2 && index < u16(f, subtable + 4)) return u16(f, subtable + 6 + 2 * index);
+  if (format === 2 && index < u16(f, subtable + 4)) {
+    return u16(f, subtable + 6 + 2 * index);
+  }
 
   return undefined;
 };
 
-const ligate = (f: Sfnt, subtable: number, run: Placed[], i: number): number => {
-  const index = coverage(f, subtable + u16(f, subtable + 2), run[i]!.glyph);
+const ligate = (f: Sfnt, subtable: number, run: Array<Placed>, i: number): number => {
+  const first = run[i];
+  if (!first) {
+    return 0;
+  }
+  const index = coverage(f, subtable + u16(f, subtable + 2), first.glyph);
 
-  if (index < 0 || index >= u16(f, subtable + 4)) return 0;
+  if (index < 0 || index >= u16(f, subtable + 4)) {
+    return 0;
+  }
   const set = subtable + u16(f, subtable + 6 + 2 * index);
 
   for (let l = 0, count = u16(f, set); l < count; l++) {
     const lig = set + u16(f, set + 2 + 2 * l);
     const components = u16(f, lig + 2);
 
-    if (i + components > run.length) continue;
+    if (i + components > run.length) {
+      continue;
+    }
     let matches = true;
 
-    for (let c = 1; c < components && matches; c++)
-      matches = run[i + c]!.glyph === u16(f, lig + 4 + 2 * (c - 1));
+    for (let c = 1; c < components && matches; c++) {
+      matches = run[i + c]?.glyph === u16(f, lig + 4 + 2 * (c - 1));
+    }
 
-    if (!matches) continue;
+    if (!matches) {
+      continue;
+    }
 
     const chars = run
       .slice(i, i + components)
@@ -338,7 +401,9 @@ const ligate = (f: Sfnt, subtable: number, run: Placed[], i: number): number => 
 const bits = (n: number): number => {
   let count = 0;
 
-  for (; n; n &= n - 1) count++;
+  for (; n; n &= n - 1) {
+    count++;
+  }
 
   return count;
 };
@@ -349,7 +414,9 @@ const xAdvance = (f: Sfnt, record: number, format: number): number =>
 const kern = (f: Sfnt, subtable: number, first: number, second: number): number | undefined => {
   const index = coverage(f, subtable + u16(f, subtable + 2), first);
 
-  if (index < 0) return undefined;
+  if (index < 0) {
+    return undefined;
+  }
   const [format1, format2] = [u16(f, subtable + 4), u16(f, subtable + 6)];
   const size1 = 2 * bits(format1);
   const size2 = 2 * bits(format2);
@@ -363,9 +430,13 @@ const kern = (f: Sfnt, subtable: number, first: number, second: number): number 
       const record = set + 2 + mid * (2 + size1 + size2);
       const glyph = u16(f, record);
 
-      if (glyph < second) lo = mid + 1;
-      else if (glyph > second) hi = mid - 1;
-      else return xAdvance(f, record + 2, format1);
+      if (glyph < second) {
+        lo = mid + 1;
+      } else if (glyph > second) {
+        hi = mid - 1;
+      } else {
+        return xAdvance(f, record + 2, format1);
+      }
     }
 
     return undefined;
@@ -379,16 +450,16 @@ const kern = (f: Sfnt, subtable: number, first: number, second: number): number 
 };
 
 export interface Typesetter {
-  readonly layoutGlyphs: (text: string) => readonly Placed[];
+  readonly layoutGlyphs: (text: string) => ReadonlyArray<Placed>;
   readonly glyph: (char: string) => number;
   readonly kern: (left: number, right: number) => number;
-  readonly beyond: (runs: readonly (readonly number[])[]) => boolean;
+  readonly beyond: (runs: ReadonlyArray<ReadonlyArray<number>>) => boolean;
 }
 
 export const typesetter = (
   f: Sfnt,
   withLigatures = true,
-  features: readonly string[] = [],
+  features: ReadonlyArray<string> = [],
 ): Typesetter => {
   const map = charMap(f);
 
@@ -402,7 +473,9 @@ export const typesetter = (
       for (const s of subtables) {
         const next = singleSub(f, s, current);
 
-        if (next === undefined) continue;
+        if (next === undefined) {
+          continue;
+        }
         current = next;
         break;
       }
@@ -425,13 +498,17 @@ export const typesetter = (
       for (const s of subtables) {
         const k = kern(f, s, left, right);
 
-        if (k === undefined) continue;
+        if (k === undefined) {
+          continue;
+        }
         total += k;
         break;
       }
     }
 
-    if (legacyTable !== undefined) total += legacyKern(f, legacyTable, left, right);
+    if (legacyTable !== undefined) {
+      total += legacyKern(f, legacyTable, left, right);
+    }
 
     return total;
   };
@@ -448,7 +525,10 @@ export const typesetter = (
       .map((lookup) => ({ tag, lookup })),
   );
 
-  const glyphOf = (char: string): number => substitute(map(char.codePointAt(0)!));
+  const glyphOf = (char: string): number => {
+    const code = char.codePointAt(0);
+    return code === undefined ? 0 : substitute(map(code));
+  };
 
   return {
     glyph: glyphOf,
@@ -458,43 +538,58 @@ export const typesetter = (
         lookup.subtables.some((s) => mayApply(f, tag, lookup, s, runs)),
       ),
     layoutGlyphs: (text) => {
-      const run: Placed[] = [...text].map((chars) => ({
+      // cmap maps Unicode code points, rather than grapheme clusters.
+      const run: Array<Placed> = Array.from(text, (chars) => ({
         glyph: glyphOf(chars),
         chars,
         advance: 0,
       }));
 
       for (const { subtables } of ligatures) {
-        for (let i = 0; i < run.length; i++)
-          for (const s of subtables) if (ligate(f, s, run, i)) break;
+        for (let i = 0; i < run.length; i++) {
+          for (const s of subtables) {
+            if (ligate(f, s, run, i)) {
+              break;
+            }
+          }
+        }
       }
 
-      return run.map((p, i) => ({
-        ...p,
-        advance: advance(f, p.glyph) + (i + 1 < run.length ? pair(p.glyph, run[i + 1]!.glyph) : 0),
-      }));
+      return run.map((p, i) => {
+        const next = run[i + 1];
+        return {
+          ...p,
+          advance: advance(f, p.glyph) + (next ? pair(p.glyph, next.glyph) : 0),
+        };
+      });
     },
   };
 };
 
 const legacyKern = (f: Sfnt, at: number, left: number, right: number): number => {
-  if (u16(f, at) !== 0) return 0;
-  const key = left * 65536 + right;
+  if (u16(f, at) !== 0) {
+    return 0;
+  }
+  const key = left * 65_536 + right;
   let total = 0;
   let sub = at + 4;
 
   for (let t = 0, count = u16(f, at + 2); t < count; t++, sub += u16(f, sub + 2)) {
-    if (u16(f, sub + 4) >> 8 !== 0 || (u16(f, sub + 4) & 1) === 0) continue;
+    if (u16(f, sub + 4) >> 8 !== 0 || (u16(f, sub + 4) & 1) === 0) {
+      continue;
+    }
     let [lo, hi] = [0, u16(f, sub + 6) - 1];
 
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
       const r = sub + 14 + 6 * mid;
-      const k = u16(f, r) * 65536 + u16(f, r + 2);
+      const k = u16(f, r) * 65_536 + u16(f, r + 2);
 
-      if (k < key) lo = mid + 1;
-      else if (k > key) hi = mid - 1;
-      else {
+      if (k < key) {
+        lo = mid + 1;
+      } else if (k > key) {
+        hi = mid - 1;
+      } else {
         total += i16(f, r + 4);
         break;
       }

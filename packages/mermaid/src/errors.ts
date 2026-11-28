@@ -17,8 +17,8 @@ export function fail(l: Line, problem: string): never {
 
 export const clean = (text: string): string =>
   text
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/\s+/g, " ")
+    .replaceAll(/<br\s*\/?>/gi, " ")
+    .replaceAll(/\s+/g, " ")
     .trim();
 
 export const isDirection = (text: string | undefined): text is MermaidDirection =>

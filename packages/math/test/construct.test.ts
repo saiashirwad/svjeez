@@ -14,7 +14,7 @@ import {
   ticks,
 } from "../src/index.ts";
 
-const close = (a: readonly number[], b: readonly number[]) =>
+const close = (a: ReadonlyArray<number>, b: ReadonlyArray<number>) =>
   a.forEach((n, i) => expect(n).toBeCloseTo(b[i]!));
 
 describe("constructions", () => {

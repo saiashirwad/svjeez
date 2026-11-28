@@ -1,12 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chromium, type Browser, type Page } from "playwright-core";
-import {
-  captureScript,
-  checkVersion,
-  type ElementNode,
-  type Node,
-  type Snapshot,
-} from "../src/index.ts";
+import { chromium } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
+import { captureScript, checkVersion } from "../src/index.ts";
+import type { ElementNode, Node, Snapshot } from "../src/index.ts";
 
 let browser: Browser;
 let page: Page;
@@ -31,14 +27,20 @@ const snap = async (html: string): Promise<Snapshot> => {
 };
 
 const find = (node: Node, test: (el: ElementNode) => boolean): ElementNode | undefined => {
-  if (node.type !== "element") return undefined;
+  if (node.type !== "element") {
+    return undefined;
+  }
 
-  if (test(node)) return node;
+  if (test(node)) {
+    return node;
+  }
 
   for (const child of node.children) {
     const found = find(child, test);
 
-    if (found) return found;
+    if (found) {
+      return found;
+    }
   }
 
   return undefined;
@@ -47,13 +49,15 @@ const find = (node: Node, test: (el: ElementNode) => boolean): ElementNode | und
 const byId = (snapshot: Snapshot, id: string) => {
   const found = find(snapshot.root, (el) => el.id === id);
 
-  if (!found) throw new Error(`no #${id} in the snapshot`);
+  if (!found) {
+    throw new Error(`no #${id} in the snapshot`);
+  }
 
   return found;
 };
 
 const near = (actual: number | undefined, expected: number, tolerance = 0.5) =>
-  expect(Math.abs((actual ?? NaN) - expected)).toBeLessThanOrEqual(tolerance);
+  expect(Math.abs((actual ?? Number.NaN) - expected)).toBeLessThanOrEqual(tolerance);
 
 describe("capture", () => {
   test("a styled box", async () => {
@@ -114,16 +118,6 @@ describe("capture", () => {
   });
 
   test("radial gradient sizes: keywords and lengths, for circles and ellipses", async () => {
-    const radii = async (css: string) => {
-      const snapshot = await snap(
-        `<div id="r" style="width:200px;height:100px;background:radial-gradient(${css}, red, blue)"></div>`,
-      );
-
-      const [layer] = byId(snapshot, "r").backgrounds!;
-
-      return layer?.kind === "radial" ? { at: layer.at, radius: layer.radius } : undefined;
-    };
-
     expect(await radii("red")).toBeDefined();
     expect(await radii("ellipse farthest-corner at 25% 50%")).toEqual({
       at: [50, 50],
@@ -168,7 +162,9 @@ describe("capture", () => {
     });
     expect(linear).toMatchObject({ kind: "linear", repeating: true, angle: 45 });
 
-    if (linear?.kind !== "linear") throw new Error("expected a linear layer");
+    if (linear?.kind !== "linear") {
+      throw new Error("expected a linear layer");
+    }
     expect(linear.stops.map((stop) => stop.offset)).toEqual([0, 0.071, 0.071, 0.141]);
   });
 
@@ -269,6 +265,7 @@ describe("capture", () => {
 
     await page.evaluate(() => {
       document.getElementById("b")!.classList.add("go");
+      // oxlint-disable-next-line @nkzw/no-instanceof -- Select the browser's CSS animation rather than a transition or script animation.
       document.getAnimations().find((x) => x instanceof CSSAnimation)!.currentTime = 1500;
     });
     const after = await grab();
@@ -332,12 +329,20 @@ describe("capture", () => {
   });
 });
 
+const radii = async (css: string) => {
+  const snapshot = await snap(
+    `<div id="r" style="width:200px;height:100px;background:radial-gradient(${css}, red, blue)"></div>`,
+  );
+  const [layer] = byId(snapshot, "r").backgrounds!;
+  return layer?.kind === "radial" ? { at: layer.at, radius: layer.radius } : undefined;
+};
+
+const texts = (el: ElementNode) =>
+  el.children.flatMap((c) => (c.type === "text" ? c.runs.map((r) => r.text) : []));
+
+const runs = (el: ElementNode) => el.children.flatMap((c) => (c.type === "text" ? c.runs : []));
+
 describe("form controls", () => {
-  const texts = (el: ElementNode) =>
-    el.children.flatMap((c) => (c.type === "text" ? c.runs.map((r) => r.text) : []));
-
-  const runs = (el: ElementNode) => el.children.flatMap((c) => (c.type === "text" ? c.runs : []));
-
   test("an input's value is its text, inside the content box", async () => {
     const snapshot = await snap(
       `<input id="i" value="Ada" style="width:100px;height:30px;padding:0 8px;border:1px solid #000;box-sizing:border-box;font:16px/20px monospace">`,
@@ -424,12 +429,12 @@ describe("form controls", () => {
   });
 });
 
+const runsOf = (node: Node) => (node.type === "text" ? node.runs : []);
+
+const pseudos = (el: ElementNode) =>
+  el.children.filter((c): c is ElementNode => c.type === "element" && c.tag.startsWith("::"));
+
 describe("pseudo-elements", () => {
-  const runsOf = (node: Node) => (node.type === "text" ? node.runs : []);
-
-  const pseudos = (el: ElementNode) =>
-    el.children.filter((c): c is ElementNode => c.type === "element" && c.tag.startsWith("::"));
-
   test("an absolutely positioned dot is read from the host's padding box, without touching the DOM", async () => {
     await page.setContent(
       `<style>html,body{margin:0}
@@ -477,7 +482,7 @@ describe("pseudo-elements", () => {
     expect(badge.children[0]).toMatchObject({ type: "text", runs: [{ text: "3 new" }] });
     expect(badge.rect.x).toBe(0);
     expect(text).toMatchObject({ type: "text" });
-    expect(runsOf(text!)[0]!.x).toBeGreaterThanOrEqual(badge.rect.width - 0.5);
+    expect(runsOf(text)[0]!.x).toBeGreaterThanOrEqual(badge.rect.width - 0.5);
     expect(
       await page.evaluate(() => document.querySelectorAll("[data-svjeez-pseudo],span").length),
     ).toBe(0);
@@ -538,7 +543,9 @@ describe("pseudo-elements", () => {
       </style><div id="a">a</div><div id="b">b</div><div id="c">c</div><input id="d" value="v"><img id="e" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
     );
 
-    for (const id of ["a", "b", "c", "d", "e"]) expect(pseudos(byId(snapshot, id))).toEqual([]);
+    for (const id of ["a", "b", "c", "d", "e"]) {
+      expect(pseudos(byId(snapshot, id))).toEqual([]);
+    }
   });
 
   test("an animated ::after rides on the synthetic node", async () => {
@@ -570,15 +577,15 @@ describe("pseudo-elements", () => {
   });
 });
 
+const layersOf = async (css: string, extra = "") => {
+  const snapshot = await snap(
+    `<div id="b" style="width:200px;height:100px;padding:10px;border:5px solid red;box-sizing:content-box;${extra};${css}"></div>`,
+  );
+
+  return byId(snapshot, "b").backgrounds ?? [];
+};
+
 describe("background layers", () => {
-  const layersOf = async (css: string, extra = "") => {
-    const snapshot = await snap(
-      `<div id="b" style="width:200px;height:100px;padding:10px;border:5px solid red;box-sizing:content-box;${extra};${css}"></div>`,
-    );
-
-    return byId(snapshot, "b").backgrounds ?? [];
-  };
-
   test("size, position, repeat, origin and clip, per layer", async () => {
     const layers = await layersOf(
       `background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=),linear-gradient(red,blue);
@@ -717,14 +724,6 @@ describe("filter, text-shadow, clip-path and mask-image", () => {
   });
 
   test("clip-path shapes, resolved to px from the border box's corner", async () => {
-    const clip = async (css: string, style = "") =>
-      byId(
-        await snap(
-          `<div id="n" style="width:200px;height:100px;padding:10px;border:5px solid red;${style}clip-path:${css}"></div>`,
-        ),
-        "n",
-      ).clipPath;
-
     expect(await clip("inset(10px 5% round 8px 4px)")).toMatchObject({
       kind: "inset",
       rect: { x: 11.5, y: 10, width: 207, height: 110 },
@@ -815,7 +814,7 @@ describe("filter, text-shadow, clip-path and mask-image", () => {
 });
 
 describe("open shadow roots", () => {
-  const wordsOf = (node: Node): string[] =>
+  const wordsOf = (node: Node): Array<string> =>
     node.type === "text" ? node.runs.map((run) => run.text) : node.children.flatMap(wordsOf);
 
   test("the composed tree is captured: slotted nodes sit in their slots, fallback content shows when nothing is assigned", async () => {
@@ -848,15 +847,23 @@ describe("open shadow roots", () => {
   });
 });
 
+const clip = async (css: string, style = "") =>
+  byId(
+    await snap(
+      `<div id="n" style="width:200px;height:100px;padding:10px;border:5px solid red;${style}clip-path:${css}"></div>`,
+    ),
+    "n",
+  ).clipPath;
+
+const bidiRuns = async (html: string) => {
+  const el = byId(await snap(html), "n");
+
+  return el.children.flatMap((child) => (child.type === "text" ? child.runs : []));
+};
+
 describe("bidirectional text", () => {
-  const runsOf = async (html: string) => {
-    const el = byId(await snap(html), "n");
-
-    return el.children.flatMap((child) => (child.type === "text" ? child.runs : []));
-  };
-
   test("a line mixing Hebrew and English is cut into runs in visual order, the Hebrew marked right to left", async () => {
-    const runs = await runsOf(`<p id="n" style="margin:0">abc \u05e9\u05dc\u05d5\u05dd def</p>`);
+    const runs = await bidiRuns(`<p id="n" style="margin:0">abc \u05e9\u05dc\u05d5\u05dd def</p>`);
 
     expect(runs.map((run) => run.text)).toEqual(["abc", "\u05e9\u05dc\u05d5\u05dd", "def"]);
     expect(runs.map((run) => run.rtl)).toEqual([undefined, true, undefined]);
@@ -870,7 +877,7 @@ describe("bidirectional text", () => {
   });
 
   test("a right-to-left paragraph reads from its right edge", async () => {
-    const runs = await runsOf(
+    const runs = await bidiRuns(
       `<p id="n" dir="rtl" style="margin:0;width:300px">\u05e9\u05dc\u05d5\u05dd hello</p>`,
     );
 
@@ -883,16 +890,16 @@ describe("bidirectional text", () => {
   });
 
   test("plain left-to-right text stays one run with no rtl mark", async () => {
-    const runs = await runsOf(`<p id="n" style="margin:0">hello, world (really)</p>`);
+    const runs = await bidiRuns(`<p id="n" style="margin:0">hello, world (really)</p>`);
 
     expect(runs).toHaveLength(1);
     expect(runs[0]!.rtl).toBeUndefined();
   });
 });
 
-describe("notes: what capture cannot represent", () => {
-  const noted = async (html: string, id = "n") => byId(await snap(html), id).notes ?? [];
+const noted = async (html: string, id = "n") => byId(await snap(html), id).notes ?? [];
 
+describe("notes: what capture cannot represent", () => {
   test("plain CSS has none", async () => {
     const snapshot = await snap(
       `<div id="n" style="width:20px;height:20px;background:linear-gradient(red,blue) 0 0/auto repeat;transform:rotate(5deg);filter:none">x</div>`,
@@ -1038,7 +1045,9 @@ describe("animated values return to their base", () => {
     await page.evaluate(() => {
       document.getElementById("b")!.classList.add("go");
 
-      for (const animation of document.getAnimations()) animation.currentTime = 2500;
+      for (const animation of document.getAnimations()) {
+        animation.currentTime = 2500;
+      }
     });
 
     const after = await grab();
@@ -1061,10 +1070,10 @@ describe("animated values return to their base", () => {
     await snap(SHEET);
 
     const run = await page.evaluate<{
-      events: string[];
+      events: Array<string>;
       same: boolean;
-      before: Probe[];
-      after: Probe[];
+      before: Array<Probe>;
+      after: Array<Probe>;
     }>(`(async () => {
       const events = [];
       const animations = document.getAnimations();

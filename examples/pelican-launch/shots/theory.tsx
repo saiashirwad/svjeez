@@ -15,15 +15,11 @@ import {
   ref,
   span,
   track,
-  type Ref,
-  type Span,
-  type Anim,
-  type Color,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Ref, Span, Anim, Color, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon, slate } from "../kit";
-import { Pelican, joints, type Look } from "../rig";
+import { Pelican, joints } from "../rig";
+import type { Look } from "../rig";
 
 export const THEORY = 7;
 
@@ -50,8 +46,8 @@ const rule = (size: number, color: Color, width: number) =>
     size: [size, size],
     tile: (
       <Group>
-        <Shape geometry={line([0, 0], [size, 0])} stroke={{ color, width }} />
-        <Shape geometry={line([0, 0], [0, size])} stroke={{ color, width }} />
+        <Shape geometry={line([0, 0], [size, 0])} stroke={{ paint: color, width }} />
+        <Shape geometry={line([0, 0], [0, size])} stroke={{ paint: color, width }} />
       </Group>
     ),
   });
@@ -94,7 +90,7 @@ const Bead = ({
     ref={mark}
     geometry={circle(r)}
     fill={color}
-    stroke={{ color: paper, width: 0.6 }}
+    stroke={{ paint: paper, width: 0.6 }}
     motion={{ offset: at }}
   />
 );
@@ -122,7 +118,7 @@ const steps = [
   String.raw`${g("knee")} = \arccos\frac{${numer}}{2${a()}${b()}}`,
 ];
 
-const Equation = ({ mark, spans }: { readonly mark: Ref; readonly spans: readonly Span[] }) => (
+const Equation = ({ mark, spans }: { readonly mark: Ref; readonly spans: ReadonlyArray<Span> }) => (
   <Group ref={mark}>
     {morph.between(
       steps.map((src) => (
@@ -164,11 +160,11 @@ const Links = ({
         to={beads[part].center}
         bend={bend}
         inset={6}
-        stroke={{ color, width: 1.6, cap: "round" }}
-        draw={track(0).to(1, span(when.start + i * 0.12, 0.6), ease.inOut)}
+        stroke={{ paint: color, width: 1.6, cap: "round" }}
+        draw={track(0).to(1, span(when.start + i * 0.12, 0.6), { curve: ease.inOut })}
         motion={[
           enter(span(when.start, 0.2)),
-          !keep && exit(span(when.start + when.over - 0.3, 0.3)),
+          !keep && exit(span(when.start + when.duration - 0.3, 0.3)),
         ]}
       />
     ))}
@@ -185,17 +181,17 @@ export const Theory = (): SceneElement => {
         key="horizon"
         geometry={world.visible(world.reach)}
         offset={world.center}
-        stroke={{ color: alpha(ink, 0.75), width: 2 }}
+        stroke={{ paint: alpha(ink, 0.75), width: 2 }}
       />
       <Group offset={BIKE} scale={S} origin="own">
         <Pelican look={look} phase={phase} />
-        <Shape geometry={pose.thigh} stroke={{ color: hue.a, width: 2.2 / S, cap: "round" }} />
-        <Shape geometry={pose.shin} stroke={{ color: hue.b, width: 2.2 / S, cap: "round" }} />
+        <Shape geometry={pose.thigh} stroke={{ paint: hue.a, width: 2.2 / S, cap: "round" }} />
+        <Shape geometry={pose.shin} stroke={{ paint: hue.b, width: 2.2 / S, cap: "round" }} />
         <Shape
           geometry={pose.reach}
-          stroke={{ color: hue.c, width: 1.6 / S, dash: [6 / S, 5 / S] }}
+          stroke={{ paint: hue.c, width: 1.6 / S, dash: [6 / S, 5 / S] }}
         />
-        <Shape geometry={pose.kneeArc} stroke={{ color: hue.g, width: 2 / S, cap: "round" }} />
+        <Shape geometry={pose.kneeArc} stroke={{ paint: hue.g, width: 2 / S, cap: "round" }} />
         <Bead mark={thighBead} at={thighMid} color={hue.a} />
         <Bead mark={shinBead} at={shinMid} color={hue.b} />
         <Bead mark={reachBead} at={reachMid} color={hue.c} />

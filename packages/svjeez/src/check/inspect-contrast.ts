@@ -2,8 +2,10 @@ import type { Animated, Box, Paint, Rgba, Scene, SceneNode } from "../model/ir";
 import { isLane } from "../model/lane";
 import type { Seconds } from "../model/time";
 import type { Placed } from "./boxes";
-import { add, fading, isGone, isLeaf, label, spoken, type Survey } from "./inspect-context";
-import { flatAt, type Flat } from "./inspect-visibility";
+import { add, fading, isGone, isLeaf, label, spoken } from "./inspect-context";
+import type { Survey } from "./inspect-context";
+import { flatAt } from "./inspect-visibility";
+import type { Flat } from "./inspect-visibility";
 import {
   between,
   clearThroughout,
@@ -15,13 +17,12 @@ import {
   scaleOf,
   schemesOf,
   sharedArea,
-  type Entry,
-  type Scheme,
 } from "./survey";
+import type { Entry, Scheme } from "./survey";
+
+const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
 const luminance = ([r, g, b]: Rgba): number => {
-  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 };
 
@@ -47,15 +48,23 @@ const behind = (
   scheme: Scheme,
 ): { readonly key: string; readonly flat: Flat } | undefined => {
   for (let i = entry.order - 1; i > 0; i--) {
-    const under = survey.entries[i]!;
+    const under = survey.entries[i];
+    if (!under) {
+      throw new Error("Paint order must index a survey entry.");
+    }
 
-    if (!isLeaf(under) || survey.gone.has(under.node.key) || !schemesOf(under).includes(scheme))
+    if (!isLeaf(under) || survey.gone.has(under.node.key) || !schemesOf(under).includes(scheme)) {
       continue;
+    }
     const at = frame.get(under.node.key);
 
-    if (!at || at.opacity <= 1e-3 || inside(survey.hidden.get(under.node.key) ?? [], t)) continue;
+    if (!at || at.opacity <= 1e-3 || inside(survey.hidden.get(under.node.key) ?? [], t)) {
+      continue;
+    }
 
-    if (sharedArea(at.box, box) <= 0) continue;
+    if (sharedArea(at.box, box) <= 0) {
+      continue;
+    }
     const flat = flatAt(survey, under, at, t, box);
 
     return flat && { key: under.node.key, flat };
@@ -80,13 +89,17 @@ export const lowContrast = (survey: Survey): void => {
   for (const entry of survey.entries) {
     const { node } = entry;
 
-    if (isGone(survey, entry)) continue;
+    if (isGone(survey, entry)) {
+      continue;
+    }
     const paints = paintsOf(scene, node);
 
-    if (paints.length === 0) continue;
+    if (paints.length === 0) {
+      continue;
+    }
     const schemes = schemesOf(entry);
     let worst: Contrast | undefined;
-    const low: Seconds[] = [];
+    const low: Array<Seconds> = [];
     let judged = 0;
     let need = 0;
 
@@ -98,8 +111,9 @@ export const lowContrast = (survey: Survey): void => {
         at.opacity < 0.99 ||
         fading(entry, t) ||
         inside(survey.hidden.get(node.key) ?? [], t)
-      )
+      ) {
         return;
+      }
       const { box } = at;
 
       if (
@@ -108,8 +122,9 @@ export const lowContrast = (survey: Survey): void => {
 
           return window !== undefined && sharedArea(window, box) <= 0;
         })
-      )
+      ) {
         return;
+      }
 
       const backs = schemes.flatMap((scheme) => {
         const back = behind(survey, entry, frame, box, t, scheme);
@@ -117,7 +132,9 @@ export const lowContrast = (survey: Survey): void => {
         return back ? [{ scheme, back }] : [];
       });
 
-      if (backs.length === 0) return;
+      if (backs.length === 0) {
+        return;
+      }
       const size = node.kind === "text" ? node.size * scaleOf(at.matrix) : 0;
       const bold = node.kind === "text" && runsOf(node).every((run) => run.face.weight >= 700);
 
@@ -127,7 +144,9 @@ export const lowContrast = (survey: Survey): void => {
       let found: Contrast | undefined;
 
       for (const { paint, alpha, steady } of paints) {
-        if (movingAt(paint, t) || !steady(t) || alpha(t) < 0.99) continue;
+        if (movingAt(paint, t) || !steady(t) || alpha(t) < 0.99) {
+          continue;
+        }
 
         const by = backs
           .flatMap(({ scheme, back }) => {
@@ -142,10 +161,12 @@ export const lowContrast = (survey: Survey): void => {
 
         const [lo, hi] = by;
 
-        if (!lo || by.length < backs.length) continue;
+        if (!lo || by.length < backs.length) {
+          continue;
+        }
         const value = between(paint, t);
 
-        if (!found || lo.value < found.ratio)
+        if (!found || lo.value < found.ratio) {
           found = {
             ratio: lo.value,
             scheme: lo.scheme,
@@ -154,22 +175,33 @@ export const lowContrast = (survey: Survey): void => {
             under: lo.back.flat.name,
             key: lo.back.key,
           };
+        }
       }
 
-      if (!found) return;
+      if (!found) {
+        return;
+      }
       judged++;
 
-      if (found.ratio >= threshold) return;
+      if (found.ratio >= threshold) {
+        return;
+      }
       low.push(t);
       need = Math.max(need, threshold);
 
-      if (!worst || found.ratio < worst.ratio) worst = found;
+      if (!worst || found.ratio < worst.ratio) {
+        worst = found;
+      }
     });
 
-    if (!worst) continue;
+    if (!worst) {
+      continue;
+    }
     const text = node.kind === "text";
 
-    if (!text && low.length * 2 < judged) continue;
+    if (!text && low.length * 2 < judged) {
+      continue;
+    }
     const floor = text ? 3 : 1.5;
 
     const what = text ? `${spoken(node, 24)}` : `the stroke of ${label(node)}`;
@@ -192,26 +224,31 @@ export const lowContrast = (survey: Survey): void => {
 const paintsOf = (
   scene: Scene,
   node: SceneNode,
-): {
+): Array<{
   readonly paint: Animated<Paint>;
   readonly alpha: (t: Seconds) => number;
   readonly steady: (t: Seconds) => boolean;
-}[] => {
-  if (node.kind === "text")
+}> => {
+  if (node.kind === "text") {
     return runsOf(node)
       .filter((run) => run.text.trim() !== "")
       .map((run) => ({
         paint: run.fill,
         alpha: (t: Seconds) => {
-          if (run.opacity === undefined) return 1;
+          if (run.opacity === undefined) {
+            return 1;
+          }
           const { from, to, amount } = between(run.opacity, t);
 
           return from + (to - from) * amount;
         },
         steady: (t: Seconds) => run.opacity === undefined || !movingAt(run.opacity, t),
       }));
+  }
 
-  if (node.kind !== "shape" || !node.stroke || !clearThroughout(scene, node.fill)) return [];
+  if (node.kind !== "shape" || !node.stroke || !clearThroughout(scene, node.fill)) {
+    return [];
+  }
 
   const width = isLane(node.stroke.width)
     ? Math.max(...node.stroke.width.keys.map((key) => key.value))

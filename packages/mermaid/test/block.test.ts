@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
-import { parseBlock, type BlockDoc } from "../src/block.ts";
+import { parseBlock } from "../src/block.ts";
+import type { BlockDoc } from "../src/block.ts";
 import type { Line } from "../src/errors.ts";
 import { mermaid, parseMermaid } from "../src/index";
 import { fontFixture } from "../../../fixtures/fonts.ts";
@@ -20,9 +21,11 @@ const parse = (text: string): BlockDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parseBlock() did not throw");

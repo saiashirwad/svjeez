@@ -1,7 +1,10 @@
 import { SceneError } from "../model/scene-error";
-import { formatValue, spec, valueOf, type Backend, type Channel } from "./channels";
-import { baseRule, classBody, cssDeclarations, cssGroups, freezeRule, type Emit } from "./css";
-import { fontFaces, isFontValue, type Font, type FontValue } from "../font/font";
+import { formatValue, spec, valueOf } from "./channels";
+import type { Backend, Channel } from "./channels";
+import { baseRule, classBody, cssDeclarations, cssGroups, freezeRule } from "./css";
+import type { Emit } from "./css";
+import { fontFaces, isFontValue } from "../font/font";
+import type { Font, FontValue } from "../font/font";
 import {
   UNKNOWN_FONT,
   faceRules,
@@ -10,15 +13,16 @@ import {
   noteCss,
   noteText,
   slotOf,
-  type FontCtx,
-  type FontUse,
 } from "../font/usage";
-import { channelsAt, moving, type Key } from "./keys";
+import type { FontCtx, FontUse } from "../font/usage";
+import { channelsAt, moving } from "./keys";
+import type { Key } from "./keys";
 import { animate, windowEnd } from "./smil";
 import type { Stretch } from "../model/dark";
 import { num } from "../model/format";
 import type { Seconds } from "../model/time";
-import { element, type AttrValue, type Element, type SvgNode } from "./tree";
+import { element } from "./tree";
+import type { AttrValue, Element, SvgNode } from "./tree";
 
 export interface Canvas {
   readonly width: number;
@@ -33,8 +37,8 @@ export interface Canvas {
 export interface Lane {
   readonly key: string;
   readonly backend: Backend;
-  readonly channels: readonly Channel[];
-  readonly keys: readonly Key[];
+  readonly channels: ReadonlyArray<Channel>;
+  readonly keys: ReadonlyArray<Key>;
   readonly period: number;
   readonly snapped: number;
   readonly emit: Emit;
@@ -45,13 +49,13 @@ export interface Lane {
 interface State {
   readonly canvas: Canvas;
   readonly fonts: Map<string, Font>;
-  readonly faces: { readonly name: string; readonly font: Font }[];
+  readonly faces: Array<{ readonly name: string; readonly font: Font }>;
   readonly fontUse: FontUse;
   readonly counters: Map<string, number>;
   readonly keyframes: Map<string, string>;
   readonly classes: Map<string, string>;
-  readonly rules: string[];
-  readonly stills: string[];
+  readonly rules: Array<string>;
+  readonly stills: Array<string>;
   pivot: boolean;
 }
 
@@ -79,7 +83,9 @@ const fontFamily = (state: State, value: FontValue): string => {
   const faces = named.map((face) => ({ ...face, name: prefix + face.name }));
 
   for (const { name, font } of faces) {
-    if (font.format === "system") continue;
+    if (font.format === "system") {
+      continue;
+    }
     const slot = slotOf(name, font);
     const taken = state.fonts.get(slot);
 
@@ -96,10 +102,11 @@ const fontFamily = (state: State, value: FontValue): string => {
       continue;
     }
 
-    if (taken)
+    if (taken) {
       throw new SceneError(
         `Two different fonts claim ${slot}. Give one of them another family name with font(bytes, { family }).`,
       );
+    }
     state.fonts.set(slot, font);
     state.faces.push({ name, font });
   }
@@ -118,7 +125,9 @@ const resolveAttrs = (state: State, attrs: Element["attrs"]): Record<string, Att
 const keyframesName = (state: State, body: string): string => {
   const known = state.keyframes.get(body);
 
-  if (known) return known;
+  if (known) {
+    return known;
+  }
   const name = nextName(state, "k");
   state.keyframes.set(body, name);
   state.rules.push(`@keyframes ${name}{${body}}`);
@@ -126,7 +135,7 @@ const keyframesName = (state: State, body: string): string => {
   return name;
 };
 
-const className = (state: State, lanes: readonly Lane[]): string => {
+const className = (state: State, lanes: ReadonlyArray<Lane>): string => {
   const groups = cssGroups(lanes);
 
   const body = classBody(
@@ -138,7 +147,9 @@ const className = (state: State, lanes: readonly Lane[]): string => {
 
   const known = state.classes.get(body);
 
-  if (known) return known;
+  if (known) {
+    return known;
+  }
   const name = nextName(state, "m");
   state.classes.set(body, name);
   state.rules.push(`.${name}{${body}}`);
@@ -157,10 +168,11 @@ const pin = (attrs: Record<string, AttrValue>, el: Element, lane: Lane): void =>
     for (const [name, value] of Object.entries(spec(channel).pins ?? {})) {
       const own = attrs[name];
 
-      if (own !== undefined && own !== value)
+      if (own !== undefined && own !== value) {
         throw new Error(
           `${channel} needs ${name}="${value}"; this <${el.tag}> sets ${name}="${String(own)}".`,
         );
+      }
       attrs[name] = value;
     }
   }
@@ -173,13 +185,16 @@ const isHeld = (lane: Lane): boolean =>
   !lane.channels.some((channel) => spec(channel).pivot) &&
   !lane.keys.some((_, index) => moving(lane.keys, index));
 
-const isRest = (lane: Lane): boolean =>
-  lane.key === "translate" &&
-  lane.channels.every(
-    (channel) => formatValue(valueOf(lane.keys[0]!.values, channel) ?? 0) === "0",
+const isRest = (lane: Lane): boolean => {
+  const [first] = lane.keys;
+  return (
+    first !== undefined &&
+    lane.key === "translate" &&
+    lane.channels.every((channel) => formatValue(valueOf(first.values, channel) ?? 0) === "0")
   );
+};
 
-const emitShell = (state: State, target: Element, lanes: readonly Lane[]): SvgNode => {
+const emitShell = (state: State, target: Element, lanes: ReadonlyArray<Lane>): SvgNode => {
   const attrs = { ...target.attrs };
   const still: Record<string, AttrValue> = {};
   const children = [...target.children];
@@ -193,20 +208,27 @@ const emitShell = (state: State, target: Element, lanes: readonly Lane[]): SvgNo
 
   state.pivot ||= pivot;
 
-  const declared = held.flatMap((lane) =>
-    isRest(lane) ? [] : [cssDeclarations(lane.key, lane.emit, lane.keys[0]!.values)],
-  );
+  const declared = held.flatMap((lane) => {
+    const [first] = lane.keys;
+    if (!first) {
+      throw new Error(`Lane ${lane.key} has no keys.`);
+    }
+    return isRest(lane) ? [] : [cssDeclarations(lane.key, lane.emit, first.values)];
+  });
 
-  if (declared.length > 0) attrs.style = [attrs.style, ...declared].filter(Boolean).join(";");
+  if (declared.length > 0) {
+    attrs.style = [attrs.style, ...declared].filter(Boolean).join(";");
+  }
 
   for (const lane of lanes) {
     pin(attrs, target, lane);
 
     if (lane.backend === "smil") {
-      // SAFETY: a smil lane animates an SVG attribute, never a custom property, so its first target is a Channel.
-      const value = formatValue(
-        channelsAt(lane.keys, local(state, lane))[lane.channels[0] as Channel],
-      );
+      const [channel] = lane.channels;
+      if (channel === undefined) {
+        throw new Error(`Lane ${lane.key} has no channel.`);
+      }
+      const value = formatValue(channelsAt(lane.keys, local(state, lane))[channel]);
 
       const nodes = animate(state.canvas, lane.key, lane, () => nextName(state, "w"));
       const end = windowEnd(nodes);
@@ -214,7 +236,9 @@ const emitShell = (state: State, target: Element, lanes: readonly Lane[]): SvgNo
       animated ||= nodes.length > 0;
       attrs[lane.key] = end ?? value;
 
-      if (end !== undefined) still[lane.key] = value;
+      if (end !== undefined) {
+        still[lane.key] = value;
+      }
       children.push(...nodes);
     }
   }
@@ -226,7 +250,9 @@ const emitShell = (state: State, target: Element, lanes: readonly Lane[]): SvgNo
     pivot && `${state.canvas.prefix}fb`,
   ].filter(Boolean);
 
-  if (classes.length > 0) attrs.class = classes.join(" ");
+  if (classes.length > 0) {
+    attrs.class = classes.join(" ");
+  }
 
   const shell: Element = {
     ...element(target.tag, attrs, children),
@@ -240,8 +266,9 @@ const emitShell = (state: State, target: Element, lanes: readonly Lane[]): SvgNo
     state.canvas.stillAt === undefined ||
     target.tag.startsWith("fe") ||
     !lanes.some((lane) => lane.backend === "smil")
-  )
+  ) {
     return emitted;
+  }
 
   return stillTwin(state, emitted);
 };
@@ -250,7 +277,9 @@ const stillTwin = (state: State, moving: Element): SvgNode => {
   const { prefix } = state.canvas;
   const rule = `.${prefix}dm{display:none}.${prefix}ds{display:inline}`;
 
-  if (!state.stills.includes(rule)) state.stills.push(rule);
+  if (!state.stills.includes(rule)) {
+    state.stills.push(rule);
+  }
   const plain = withoutSmil(moving);
   const { id, ...attrs } = plain.attrs;
 
@@ -279,17 +308,28 @@ const stillTwin = (state: State, moving: Element): SvgNode => {
  * animation inside keeps its time (display:none would restart the CSS ones in Safari and Firefox). It goes on the group
  * itself when nothing else sets its transform, else on a group around it.
  */
-const culled = (state: State, out: SvgNode, dark: readonly Stretch[], skews: boolean): SvgNode => {
+const culled = (
+  state: State,
+  out: SvgNode,
+  dark: ReadonlyArray<Stretch>,
+  skews: boolean,
+): SvgNode => {
   const { duration, playbackRate, loop } = state.canvas;
   const [start] = dark;
 
-  if (!start) return out;
-  const points: [Seconds, string][] = [[0, start[0] === 0 ? "0" : "1"]];
+  if (!start) {
+    return out;
+  }
+  const points: Array<[Seconds, string]> = [[0, start[0] === 0 ? "0" : "1"]];
 
   for (const [from, to] of dark) {
-    if (from > 0) points.push([from, "0"]);
+    if (from > 0) {
+      points.push([from, "0"]);
+    }
 
-    if (to < duration) points.push([to, "1"]);
+    if (to < duration) {
+      points.push([to, "1"]);
+    }
   }
 
   const toggle = element("animateTransform", {
@@ -312,7 +352,7 @@ const culled = (state: State, out: SvgNode, dark: readonly Stretch[], skews: boo
   return own ? { ...out, children: [toggle, ...out.children] } : element("g", {}, [toggle, out]);
 };
 
-const veil = (shells: readonly Lane[][], veiled: boolean): Lane[][] =>
+const veil = (shells: ReadonlyArray<Array<Lane>>, veiled: boolean): Array<Array<Lane>> =>
   shells.map((lanes, index) => {
     const outer =
       veiled ||
@@ -345,9 +385,13 @@ const walk = (
       const hides =
         veiled || shells.some((shell) => shell.some((lane) => lane.emit === "visibility"));
 
-      if (node.tag === "style")
-        for (const child of node.children)
-          if (child.kind === "text") noteCss(state.fontUse, child.value);
+      if (node.tag === "style") {
+        for (const child of node.children) {
+          if (child.kind === "text") {
+            noteCss(state.fontUse, child.value);
+          }
+        }
+      }
 
       const inherited = fontOf(state.canvas.prefix, node.attrs, bare.attrs, font);
 
@@ -369,7 +413,9 @@ const walk = (
             )
           : out;
 
-      if (!first) return done(el);
+      if (!first) {
+        return done(el);
+      }
       const pivot = String(bare.attrs.style ?? "").match(/transform-(?:box|origin)\s*:[^;]*/g);
       const wrapper: Record<string, AttrValue> = pivot ? { style: pivot.join(";") } : {};
 
@@ -384,13 +430,13 @@ const walk = (
 };
 
 export interface Compiled {
-  readonly body: readonly SvgNode[];
+  readonly body: ReadonlyArray<SvgNode>;
   readonly css: string;
   readonly root: Readonly<Record<string, AttrValue>>;
 }
 
 export const compile = (
-  content: readonly SvgNode[],
+  content: ReadonlyArray<SvgNode>,
   canvas: Canvas,
   author = "",
   rootAttrs: Element["attrs"] = {},

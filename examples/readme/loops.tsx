@@ -17,8 +17,8 @@ export default scene(
         geometry={arc({ radius: 24, sweep: 120 })}
         at={[60, 60]}
         anchor="center"
-        stroke={{ color: theme.cyan, width: 5, cap: "round" }}
-        rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)}
+        stroke={{ paint: theme.cyan, width: 5, cap: "round" }}
+        rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
       />
       <Shape
         geometry={circle(10)}

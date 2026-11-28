@@ -1,17 +1,21 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { scene, type Curve } from "svjeez";
-import type { Scene, Theme } from "svjeez/tools";
+import { scene } from "svjeez";
+import type { Curve, Theme } from "svjeez";
+
+import type { Scene } from "svjeez/tools";
 import type { Page } from "playwright-core";
 import { inlineAssets } from "./assets.ts";
 import { cached, cachePath } from "./cache.ts";
 import { callerFile } from "./component.ts";
 import { reactIdentify } from "./frameworks/react.identify.ts";
-import { compile, type Diagnostic, type TextPolicy } from "./compile/index.ts";
+import { compile } from "./compile/index.ts";
+import type { Diagnostic, TextPolicy } from "./compile/index.ts";
 import { themeCss } from "./compile/theme.ts";
 import { fromPortable, toPortable } from "./portable.ts";
-import { openPage, record, type OpenPageOptions, type Snap, type State } from "./record.ts";
-import { serializeProps, type Bag } from "./props.ts";
+import { openPage, record } from "./record.ts";
+import type { OpenPageOptions, Snap, State } from "./record.ts";
+import { serializeProps } from "./props.ts";
 import type { Target } from "./target.ts";
 import type {} from "./boot.ts";
 
@@ -55,12 +59,12 @@ export interface FilmOptions {
    */
   readonly text?: TextPolicy;
   /**
-   * The easing of every move unless a snap gives its own (`snap(name, { ease })`): any `Curve` (`ease.out`, `ease.spring()`).
+   * The easing of every move unless a snap gives its own (`snap(name, { curve })`): any `Curve` (`ease.out`, `ease.spring()`).
    * Default `ease.inOut`. A curve is not JSON, so a cached film can't keep a per-snap one (`snap` throws): give it here.
    */
-  readonly ease?: Curve;
+  readonly curve?: Curve;
   /** Called with what the compile could not draw faithfully. Default: one `console.warn` listing them. */
-  readonly onDiagnostics?: (diagnostics: readonly Diagnostic[]) => void;
+  readonly onDiagnostics?: (diagnostics: ReadonlyArray<Diagnostic>) => void;
   /**
    * Decides when the page is ready for a `snap` (and after every `update`). Default: `settleScript`, which waits for
    * the framework adapter's idle signal if it has one, then fonts, transitions and a stable layout.
@@ -104,29 +108,37 @@ const mountedIdentify = (el: Element): string | undefined => window.__svjeez?.id
 
 /** A title from the film file's path: `board.film.tsx` is "board", `index.tsx` is the folder it is in. */
 export const titleFromFile = (file: string | undefined): string => {
-  if (!file) return "Untitled";
+  if (!file) {
+    return "Untitled";
+  }
 
-  const name = basename(file).split(".")[0]!;
+  const [name = ""] = basename(file).split(".");
 
   return name === "index" ? basename(dirname(file)) : name;
 };
 
-const warn = (diagnostics: readonly Diagnostic[]) => {
-  if (diagnostics.length > 0)
+const warn = (diagnostics: ReadonlyArray<Diagnostic>) => {
+  if (diagnostics.length > 0) {
+    // oxlint-disable-next-line eslint/no-console -- This is the documented default diagnostic sink; callers can supply onDiagnostics.
     console.warn(
       `svjeez/dom: ${diagnostics.length} approximation${diagnostics.length === 1 ? "" : "s"}\n${diagnostics.map(({ path, what }) => `  ${path}: ${what}`).join("\n")}`,
     );
+  }
 };
 
 /** What the interaction script is, for the cache: the `run` function's source (whitespace-normalized) and the film file's text. */
-export const scriptInputs = (run: Function, film: string | undefined): string => {
+export const scriptInputs = (run: { toString(): string }, film: string | undefined): string => {
   let file = "";
 
   try {
-    if (film) file = readFileSync(film, "utf8");
-  } catch {}
+    if (film) {
+      file = readFileSync(film, "utf8");
+    }
+  } catch {
+    // A source file is optional: generated/evaluated films still hash the callback source.
+  }
 
-  return `${run.toString().replace(/\s+/g, " ")}\n${file}`;
+  return `${run.toString().replaceAll(/\s+/g, " ")}\n${file}`;
 };
 
 /**
@@ -135,7 +147,7 @@ export const scriptInputs = (run: Function, film: string | undefined): string =>
  *     export default await film(serve(index, { selector: "#app" }), async ({ page, snap }) => {
  *       await snap("start");
  *       await page.getByRole("button").click();
- *       await snap("done", { over: 0.7 });
+ *       await snap("done", { duration: 0.7 });
  *     }, { scheme: "both", title: "Demo" });
  *
  * A target is an app (`serve`) or one mounted component (`component`, whose script can also `update` its props).
@@ -152,7 +164,7 @@ export const film = async <Props = never>(
     viewport,
     cache,
     text,
-    ease,
+    curve,
     loop,
     still,
     onDiagnostics = warn,
@@ -166,21 +178,24 @@ export const film = async <Props = never>(
   const settle = options.settle ?? ((page: Page) => page.evaluate(settleScript(selector)));
 
   try {
-    if (theme && options.scheme && options.scheme !== "both")
+    if (theme && options.scheme && options.scheme !== "both") {
       throw new Error(
         `film: a theme is filmed in both schemes, so its scene follows the viewer's. Leave scheme out, or make it "both", not ${JSON.stringify(options.scheme)}.`,
       );
+    }
 
-    const errors: string[] = [];
+    const errors: Array<string> = [];
 
     const report = () =>
       new Error(`film: the page reported errors:\n${errors.map((e) => `  ${e}`).join("\n")}`);
 
     const check = () => {
-      if (errors.length > 0) throw report();
+      if (errors.length > 0) {
+        throw report();
+      }
     };
 
-    let fail: (error: Error) => void = () => {};
+    let fail: ((error: Error) => void) | undefined;
 
     const failed = new Promise<never>((_, reject) => {
       fail = reject;
@@ -188,7 +203,7 @@ export const film = async <Props = never>(
 
     failed.catch(() => {});
 
-    const capture = async (): Promise<State[]> => {
+    const capture = async (): Promise<Array<State>> => {
       const { page, close } = await openPage({
         url: app.url,
         ...(viewport && { viewport }),
@@ -196,7 +211,7 @@ export const film = async <Props = never>(
         ...(theme && { css: themeCss(theme) }),
         onError: (message) => {
           errors.push(message);
-          fail(report());
+          fail?.(report());
         },
       });
 
@@ -216,15 +231,17 @@ export const film = async <Props = never>(
             run({
               page,
               snap: async (name, timing) => {
-                if (file && timing?.text)
+                if (file && timing?.text) {
                   throw new Error(
                     `film: snap("${name}") has a text policy, which a cached film can't keep. Give it to film's text option instead, and decide by change.state.`,
                   );
+                }
 
-                if (file && timing?.ease)
+                if (file && timing?.curve) {
                   throw new Error(
-                    `film: snap("${name}") has its own ease, which a cached film can't keep (a spring is not JSON). Give it to film's ease option instead.`,
+                    `film: snap("${name}") has its own curve, which a cached film can't keep (a spring is not JSON). Give it to film's curve option instead.`,
                   );
+                }
 
                 await settle(page, selector);
 
@@ -232,12 +249,13 @@ export const film = async <Props = never>(
               },
               update: async (props) => {
                 // SAFETY: `Props` is a plain object type; the runtime check in `serializeProps` is what holds it to JSON.
-                const wire = serializeProps(props as Bag, "update");
+                const wire = serializeProps(props, "update");
 
-                if (!(await page.evaluate("Boolean(window.__svjeez)")))
+                if (!(await page.evaluate("Boolean(window.__svjeez)"))) {
                   throw new Error(
                     "film: update() needs a component target. Make one with component() from @svjeez/dom/vite or @svjeez/dom/bun.",
                   );
+                }
 
                 await page.evaluate(`window.__svjeez.update(${JSON.stringify(wire)})`);
                 await settle(page, selector);
@@ -283,7 +301,7 @@ export const film = async <Props = never>(
     const { element, size, duration, diagnostics } = compile(await inlineAssets(states), {
       ...(theme && { theme }),
       ...(text && { text }),
-      ...(ease && { ease }),
+      ...(curve && { curve }),
     });
 
     onDiagnostics(diagnostics);

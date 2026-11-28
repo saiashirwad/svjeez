@@ -1,11 +1,13 @@
-import { Group, Shape, Text, rect, span, type SceneElement } from "svjeez";
+import { Group, Shape, Text, rect, span } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { BLIP } from "../blip";
-import { Session, type Call } from "./session";
+import { Session } from "./session";
+import type { Call } from "./session";
 import { SHOTS, STAGE, mono, shown, theme } from "./kit";
 
 const PROMPT = "animate our cache hit/miss flow for the readme";
 
-const CALLS: readonly Call[] = [
+const CALLS: ReadonlyArray<Call> = [
   { tool: "Read", input: "skills/svjeez/SKILL.md", result: "read 299 lines" },
   { tool: "Write", input: "docs/cache-flow.tsx", result: "wrote 31 lines" },
   { tool: "Bash", input: "svjeez check docs/cache-flow.tsx", result: "0 issues" },
@@ -50,7 +52,7 @@ const INK = new Map([
 const Sprite = (): SceneElement => (
   <Group>
     {SPRITE.flatMap((row, y) =>
-      [...row].flatMap((pixel, x) =>
+      Array.from(row).flatMap((pixel, x) =>
         pixel === " "
           ? []
           : [
@@ -84,7 +86,7 @@ const Banner = (): SceneElement => (
 );
 
 export const ClaudeSlide = (): SceneElement => (
-  <Group motion={shown(SHOTS.claude.over!, 0.1)}>
+  <Group motion={shown(SHOTS.claude.duration, 0.1)}>
     <Session
       at={[STAGE.x + 30, STAGE.y]}
       size={SIZE}
@@ -102,4 +104,4 @@ export const ClaudeSlide = (): SceneElement => (
   </Group>
 );
 
-export const CLAUDE = { steps, over: SHOTS.claude.over! } as const;
+export const CLAUDE = { steps, duration: SHOTS.claude.duration } as const;

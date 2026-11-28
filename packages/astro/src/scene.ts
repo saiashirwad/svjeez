@@ -6,4 +6,6 @@ export {
   type SceneSource,
   type StillImage,
   type StillOptions,
+  type GetSceneOptions,
+  type SceneModule,
 } from "@svjeez/vite/scene";

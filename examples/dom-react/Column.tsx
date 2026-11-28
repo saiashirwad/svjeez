@@ -5,7 +5,7 @@ import type { Task } from "./Task.ts";
 interface ColumnProps {
   name: string;
   done: boolean;
-  tasks: readonly Task[];
+  tasks: ReadonlyArray<Task>;
   onDone: (id: number) => void;
 }
 

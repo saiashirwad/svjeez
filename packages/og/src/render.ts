@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { isScene, svg as backend, type Scene } from "svjeez/tools";
-import { snapshot, type Format, type SnapshotOptions } from "./encode.ts";
-import { settings, type Rasterizer } from "./settings.ts";
+import { isScene, svg as backend } from "svjeez/tools";
+import type { Scene } from "svjeez/tools";
+import { checkEncoding, snapshot } from "./encode.ts";
+import type { Format, SnapshotOptions } from "./encode.ts";
+import { settings } from "./settings.ts";
+import type { Rasterizer } from "./settings.ts";
 
 export { settings, snapshot, type Format, type SnapshotOptions };
 
@@ -10,10 +13,14 @@ export type { Rasterizer, RenderSettings } from "./settings.ts";
 
 const LANES = 4;
 let running = 0;
-const queue: (() => void)[] = [];
+const queue: Array<() => void> = [];
 
 const limited = async <T>(task: () => Promise<T>): Promise<T> => {
-  if (running >= LANES) await new Promise<void>((resolve) => queue.push(resolve));
+  if (running >= LANES) {
+    await new Promise<void>((resolve) => {
+      queue.push(resolve);
+    });
+  }
   running++;
 
   try {
@@ -34,7 +41,7 @@ export const cached = (file: string, make: () => Promise<Uint8Array>): Promise<U
     const { cache } = settings;
     const path = cache && new URL(file, cache);
 
-    job = (path ? readFile(path) : Promise.reject()).catch(() =>
+    const render = () =>
       limited(async () => {
         const bytes = await make();
 
@@ -44,13 +51,15 @@ export const cached = (file: string, make: () => Promise<Uint8Array>): Promise<U
         }
 
         return bytes;
-      }),
-    );
+      });
+    job = path ? readFile(path).catch(render) : render();
     pending.set(file, job);
     job.catch(() => pending.delete(file));
 
     for (const old of pending.keys()) {
-      if (pending.size <= (settings.limit ?? Infinity)) break;
+      if (pending.size <= (settings.limit ?? Infinity)) {
+        break;
+      }
       pending.delete(old);
     }
   }
@@ -95,7 +104,23 @@ const withDefaults = ({
   format = "jpeg",
   quality = 0.9,
   scale = 1,
-}: RenderOptions) => ({ time, scheme, format, quality, scale });
+}: RenderOptions) => {
+  checkEncoding(format, quality);
+
+  if (!(Number.isFinite(time) && time >= 0)) {
+    throw new Error(`Image time must be finite and 0 or later, got ${time}.`);
+  }
+
+  if (!(Number.isFinite(scale) && scale > 0)) {
+    throw new Error(`Image scale must be positive and finite, got ${scale}.`);
+  }
+
+  if (scheme !== "light" && scheme !== "dark") {
+    throw new Error(`Image scheme must be light or dark, got ${scheme}.`);
+  }
+
+  return { time, scheme, format, quality, scale };
+};
 
 /** What a file for these options is called: the same scene and options always give the same name. */
 export const imageName = (svg: string, options: RenderOptions = {}): string => {
@@ -114,14 +139,16 @@ export const imageType = (options: RenderOptions = {}): string =>
 const sizeOf = (svg: string) => {
   const box = /viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/.exec(svg);
 
-  if (!box) throw new Error("A card needs a scene whose svg has a viewBox, found none.");
+  if (!box) {
+    throw new Error("A card needs a scene whose svg has a viewBox, found none.");
+  }
 
   return { width: Number(box[1]), height: Number(box[2]) };
 };
 
 /** The built-in rasterizer: headless Chromium through `playwright-core`. */
 export const chromium: Rasterizer = (svg, { time, scheme, scale, format, quality }) =>
-  snapshot(svg, { colorScheme: scheme, scale, format, quality, at: () => time }, "renderOg()");
+  snapshot(svg, { scheme, scale, format, quality, at: () => time, caller: "renderOg()" });
 
 /** A scene, or SVG markup, as an image: its first frame unless `time` says otherwise. */
 export const renderOg = async (
@@ -167,6 +194,7 @@ export const renderStill = (
   source: Scene | string,
   { time, scheme = "light", scale = 2, background = "transparent" }: StillOptions = {},
 ): Promise<Uint8Array> => {
+  withDefaults({ time, scheme, scale, format: "png" });
   const svg = isScene(source) ? backend.emit(source) : source;
 
   const name = `${createHash("sha256")
@@ -175,17 +203,14 @@ export const renderStill = (
     .slice(0, 12)}.png`;
 
   return cached(name, () =>
-    snapshot(
-      svg,
-      {
-        colorScheme: scheme,
-        scale,
-        background,
-        format: "png",
-        at: (duration) => time ?? stillTime(svg, duration),
-      },
-      "renderStill()",
-    ),
+    snapshot(svg, {
+      scheme,
+      scale,
+      background,
+      format: "png",
+      at: (duration) => time ?? stillTime(svg, duration),
+      caller: "renderStill()",
+    }),
   );
 };
 

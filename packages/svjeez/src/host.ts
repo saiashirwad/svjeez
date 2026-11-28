@@ -8,15 +8,15 @@ export interface Host {
   /** Printed by `svjeez version`. */
   readonly version?: string;
   /** The argv that runs this CLI again, executable first, for commands that run it in a child process (dev). */
-  readonly self?: readonly string[];
+  readonly self?: ReadonlyArray<string>;
   /** The skill's files, by path inside the skill folder: SKILL.md, references/check.md, fonts and so on. */
   readonly skill?: () => Promise<ReadonlyMap<string, string | Uint8Array>>;
   /** An optional package, such as @svjeez/video, when the host carries it. */
   readonly module?: (name: string) => Promise<object> | undefined;
   /** More problems for `check` to report about a scene file, such as type errors. */
-  readonly check?: (file: string) => Promise<readonly Problem[]>;
+  readonly check?: (file: string) => Promise<ReadonlyArray<Problem>>;
   /** More commands, by name. */
-  readonly commands?: ReadonlyMap<string, (args: string[]) => Promise<void>>;
+  readonly commands?: ReadonlyMap<string, (args: Array<string>) => Promise<void>>;
   /** Usage lines for those commands, appended to the CLI's own. */
   readonly usage?: string;
   /** The command that installs a Chromium to render with, for the error when there is none. */

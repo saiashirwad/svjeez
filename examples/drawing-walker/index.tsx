@@ -13,9 +13,8 @@ import {
   scene,
   span,
   track,
-  type Color,
-  type Vec,
 } from "svjeez";
+import type { Color, Vec } from "svjeez";
 
 const WALK = 1;
 const DURATION = 2;
@@ -36,7 +35,9 @@ const bob = (t: number): number => BOB * Math.cos((4 * Math.PI * t) / WALK);
 const footPath = (t: number, phase: number): Vec => {
   const u = (((t / WALK + phase) % 1) + 1) % 1;
 
-  if (u < 0.5) return [STRIDE - 4 * STRIDE * u, 0];
+  if (u < 0.5) {
+    return [STRIDE - 4 * STRIDE * u, 0];
+  }
   const s = (u - 0.5) * 2;
 
   return [-STRIDE + STRIDE * (1 - Math.cos(Math.PI * s)), -LIFT * Math.sin(Math.PI * s)];
@@ -56,7 +57,7 @@ const Leg = ({ hip, phase, bend, color, joint }: LegProps) => (
     root={(t) => [hip, bob(t)]}
     bones={[70, 70]}
     bend={bend}
-    over={WHOLE}
+    when={WHOLE}
     step={DURATION / 80}
     reach={(t) => {
       const [x, y] = footPath(t, phase);
@@ -87,7 +88,7 @@ const Antenna = ({ root, phase }: { root: Vec; phase: number }) => (
     root={root}
     bones={[22, 20]}
     bend={-1}
-    over={WHOLE}
+    when={WHOLE}
     step={DURATION / 40}
     reach={(t) => {
       const a = (2 * Math.PI * t) / DURATION + phase;
@@ -166,13 +167,15 @@ const scroll = (period: number, head: number) => {
 
   while (at < DURATION - 1e-9) {
     const reach = Math.min(period, from + speed * (DURATION - at));
-    const over = (reach - from) / speed;
+    const duration = (reach - from) / speed;
 
-    out = out.to([-reach, 0], span(at, over), ease.linear);
-    at += over;
+    out = out.to([-reach, 0], span(at, duration), { curve: ease.linear });
+    at += duration;
     from = 0;
 
-    if (at < DURATION - 1e-9) out = out.set([0, 0], span(at));
+    if (at < DURATION - 1e-9) {
+      out = out.set([0, 0], span(at));
+    }
   }
 
   return out;
@@ -210,7 +213,7 @@ export default scene(
             root={TAIL}
             bones={[24, 22]}
             bend={1}
-            over={WHOLE}
+            when={WHOLE}
             step={DURATION / 40}
             reach={(t) => [TAIL[0] - 36, TAIL[1] - 6 + 14 * Math.sin((4 * Math.PI * t) / WALK + 1)]}
             bone={(length) => (

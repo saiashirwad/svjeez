@@ -1,6 +1,7 @@
 import type { Font } from "../font/font";
 import { num } from "../model/format";
-import { EPSILON, type Seconds } from "../model/time";
+import { EPSILON } from "../model/time";
+import type { Seconds } from "../model/time";
 import { checkWindow } from "./span";
 import type { Clock } from "./clock";
 import {
@@ -11,7 +12,8 @@ import {
   outlineBoxOf,
 } from "../model/geometry";
 import { componentOf, identified, keyText, listOf, sourced, writtenAt } from "./identity";
-import { Names, quoted, wordsOf, type Named } from "./names";
+import { Names, quoted, wordsOf } from "./names";
+import type { Named } from "./names";
 import { isArray, isNumber } from "../model/guards";
 import { SceneError, located } from "../model/scene-error";
 import { tagOf } from "../model/naming";
@@ -37,23 +39,26 @@ import type {
   Vec,
 } from "../model/ir";
 import { atRest, isLane, pair } from "../model/lane";
-import { type Taken, morphed, type MorphElement } from "./morph";
-import { shareAcross, type Played } from "./shared";
+import { morphed } from "./morph";
+import type { Taken, MorphElement } from "./morph";
+import { shareAcross } from "./shared";
+import type { Played } from "./shared";
 import type { Seams } from "./series-share";
-import {
-  flat,
-  sceneElement,
-  type Backdrop,
-  type Bounds,
-  type Child,
-  type Common,
-  type PictureProps,
-  type SceneElement,
-  type ShapeProps,
-  type StrokeProps,
-  type TextProps,
+import { flat, sceneElement } from "./nodes";
+import type {
+  Backdrop,
+  Bounds,
+  Child,
+  Common,
+  PictureProps,
+  SceneElement,
+  ShapeProps,
+  StrokeProps,
+  TextProps,
+  NodeElement,
 } from "./nodes";
-import { isAnchor, type Anchor } from "./refs";
+import { isAnchor } from "./refs";
+import type { Anchor } from "./refs";
 import {
   arrangeState,
   around,
@@ -66,37 +71,20 @@ import {
   outsider,
   sameAnchors,
   settle,
-  type BackdropOf,
-  type Notes,
 } from "./settle";
-import {
-  laneOf,
-  mapped,
-  mixNumber,
-  mixVec,
-  noMix,
-  same,
-  type Mix,
-  type Reading,
-  type Timing,
-} from "../model/steps";
-import { isTrack, layersOf, passageOf, readOf, type Anim, type Layer as Written } from "./track";
+import type { BackdropOf, Notes } from "./settle";
+import { laneOf, mapped, mixNumber, mixVec, noMix, same } from "../model/steps";
+import type { Mix, Reading, Timing } from "../model/steps";
+import { isTrack, layersOf, passageOf, readOf } from "./track";
+import type { Anim, Layer as Written } from "./track";
 import { derivedOf, isDerived, restOf, through, together } from "./derived";
 import { withGoals } from "./goals";
 import { expand, rootLength } from "./expand";
-import type { NodeElement } from "./nodes";
-import {
-  outlineOf,
-  polygon,
-  rect,
-  rgbaOf,
-  type Geometry,
-  type Hex,
-  type Paint,
-  type Theme,
-  type Token,
-} from "./values";
-import { FontBook, charName, faceOf, piecesOf, type Asked } from "./runs";
+
+import { outlineOf, polygon, rect, rgbaOf } from "./values";
+import type { Geometry, Hex, Paint, Theme, Token } from "./values";
+import { FontBook, charName, faceOf, piecesOf } from "./runs";
+import type { Asked } from "./runs";
 import { lookOf, paintedBoxOf } from "../model/painted";
 import { pinned } from "./pin";
 import { sub } from "../model/vec";
@@ -110,15 +98,12 @@ import {
   isWrittenGradient,
   isWrittenPattern,
   mixPaint,
-  type Pattern,
   isNoise,
   isNone,
   layersOfPaints,
   standIn,
-  type Noise,
-  type PaintLayer,
-  type Paints,
 } from "./paint";
+import type { Pattern, Noise, PaintLayer, Paints } from "./paint";
 import type { Effect as EffectProps } from "./effects";
 
 interface RunLook {
@@ -165,12 +150,12 @@ interface Ctx {
    */
   readonly owners: Map<string, string>;
   /** Each `<Series share>`, by the keys of its children's top nodes: its seams are tweened once the scene is settled. */
-  readonly series: Series[];
+  readonly series: Array<Series>;
 }
 
 interface Series {
-  readonly lists: readonly (readonly string[])[];
-  readonly played: readonly Played[];
+  readonly lists: ReadonlyArray<ReadonlyArray<string>>;
+  readonly played: ReadonlyArray<Played>;
   readonly seams: Seams;
 }
 
@@ -184,31 +169,41 @@ const animated = <A, T>(
   where: string,
   curves = false,
 ): Animated<T> => {
-  if (isDerived(value)) return derivedOf(value, change, timing, where, curves);
+  if (isDerived(value)) {
+    return derivedOf(value, change, timing, where, curves);
+  }
 
-  if (isArray(value) && value.some((part) => isTrack(part) || isDerived(part)))
+  if (isArray(value) && value.some((part) => isTrack(part) || isDerived(part))) {
     throw new SceneError(
       `${where} is a point with a track inside it, but a track moves the whole point.`,
       "Write the point as one track, as in track([0, 0]).to([0, -55], span(…)); track(…).map((y) => [0, y]) moves one axis.",
     );
+  }
 
-  if (!isTrack(value)) return change(value);
+  if (!isTrack(value)) {
+    return change(value);
+  }
   // SAFETY: a value that is not undefined is an A, and undefined is itself one when A allows it, so change() takes it either way.
   const data = mapped(readOf(value, timing, where).data, "value", (given) => change(given as A));
 
+  // mapped always writes value, but its Partial result loses that fact; T may itself include undefined.
+  // oxlint-disable-next-line typescript/no-non-null-assertion
   return laneOf(data, data.initial.value!, timing, mix, where, curves);
 };
 
 const colorOf = (ctx: Ctx, paint: Paint, where: string, timing: Timing, box?: Box): ModelPaint => {
-  if (isNoise(paint) || isNone(paint))
+  if (isNoise(paint) || isNone(paint)) {
     throw new SceneError(
       `${where} has ${paint.kind === "noise" ? "a noise()" : "a none"} paint where it can't go: in a track, a <Run>, or the stroke of a <Text>.`,
       paint.kind === "noise"
         ? "Give noise() as the fill of a <Shape> or <Text>, a layer of a <Shape>'s fill or stroke, or a <Shape>'s stroke, and keep it still: animate its frequency instead."
         : "Give none as a whole fill or stroke color, never in a track; fade a part out with opacity.",
     );
+  }
 
-  if (isWrittenPattern(paint)) return patternOf(ctx, paint, where, timing);
+  if (isWrittenPattern(paint)) {
+    return patternOf(ctx, paint, where, timing);
+  }
 
   return isWrittenGradient(paint)
     ? gradientOf(paint, box, (color) => solidOf(ctx, color, where), where)
@@ -219,7 +214,9 @@ const colorOf = (ctx: Ctx, paint: Paint, where: string, timing: Timing, box?: Bo
 const patternOf = (ctx: Ctx, given: Pattern, where: string, timing: Timing): ModelPattern => {
   const known = ctx.patterns.get(given);
 
-  if (known) return known;
+  if (known) {
+    return known;
+  }
   const root = `pattern${ctx.patterns.size + 1}`;
 
   const tile = groupOf(
@@ -230,11 +227,12 @@ const patternOf = (ctx: Ctx, given: Pattern, where: string, timing: Timing): Mod
     timing,
   );
 
-  if (tile === undefined)
+  if (tile === undefined) {
     throw new SceneError(
       `The pattern painting ${where} has nothing to draw.`,
       "Give pattern() a tile, as in tile: <Shape geometry={circle(3)} fill={theme.ink} />.",
     );
+  }
 
   const made: ModelPattern = {
     kind: "pattern",
@@ -250,7 +248,9 @@ const patternOf = (ctx: Ctx, given: Pattern, where: string, timing: Timing): Mod
 };
 
 const solidOf = (ctx: Ctx, paint: Hex | Token, where: string): Color => {
-  if (isHex(paint)) return rgbaOf(paint, where);
+  if (isHex(paint)) {
+    return rgbaOf(paint, where);
+  }
   const { mix } = paint;
 
   const value: TokenValue = {
@@ -263,8 +263,9 @@ const solidOf = (ctx: Ctx, paint: Hex | Token, where: string): Color => {
 
   const known = ctx.tokens.get(paint.name);
 
-  if (known && !same(known, value))
+  if (known && !same(known, value)) {
     throw new SceneError(`Two tokens are both named "${paint.name}", with different colors.`);
+  }
   ctx.tokens.set(paint.name, value);
 
   return { kind: "token", name: paint.name };
@@ -347,20 +348,42 @@ const geometryOf = (
       : outline;
   };
 
-  if (isDerived(value)) return derivedOf(value, ruled, timing, `${what} on ${where}`);
+  if (isDerived(value)) {
+    return derivedOf(value, ruled, timing, `${what} on ${where}`);
+  }
 
-  if (!isTrack(value)) return ruled(value);
+  if (!isTrack(value)) {
+    return ruled(value);
+  }
   const { data } = readOf(value, timing, `${what} on ${where}`);
 
   const authored = [data.initial, ...data.steps.map((step) => step.values)].flatMap(
-    (values): Geometry[] => (values.value === undefined ? [] : [values.value]),
+    (values): Array<Geometry> => (values.value === undefined ? [] : [values.value]),
   );
 
   const blended = matched(authored.map(ruled), `${what} on ${where}`);
-  const lowered = new Map(authored.map((given, i) => [given, blended[i]!]));
-  const lane = mapped(data, "value", (given) => lowered.get(given)!);
+  const lowered = new Map(
+    authored.map((given, i) => {
+      const outline = blended[i];
+      if (!outline) {
+        throw new SceneError(`${what} on ${where} lost a matched outline.`);
+      }
+      return [given, outline] as const;
+    }),
+  );
+  const lane = mapped(data, "value", (given) => {
+    const outline = lowered.get(given);
+    if (!outline) {
+      throw new SceneError(`${what} on ${where} has no matched outline.`);
+    }
+    return outline;
+  });
+  const initial = lane.initial.value;
+  if (!initial) {
+    throw new SceneError(`${what} on ${where} has no initial outline.`);
+  }
 
-  return laneOf(lane, lane.initial.value!, timing, mixGeometry, `${what} on ${where}`);
+  return laneOf(lane, initial, timing, mixGeometry, `${what} on ${where}`);
 };
 
 const fillOpacityOf = (
@@ -368,17 +391,27 @@ const fillOpacityOf = (
   timing: Timing,
   where: string,
 ): Animated<number> | undefined => {
-  if (value === undefined) return undefined;
+  if (value === undefined) {
+    return undefined;
+  }
   const lowered = animated(value, keep, timing, mixNumber, `fillOpacity on ${where}`);
 
-  if (!isLane(lowered) && !(lowered >= 0 && lowered <= 1 && Number.isFinite(lowered)))
+  if (!isLane(lowered) && !(lowered >= 0 && lowered <= 1 && Number.isFinite(lowered))) {
     throw new SceneError(`fillOpacity on ${where} needs a number from 0 to 1, got ${lowered}.`);
+  }
 
   return lowered;
 };
 
 /** How far, in px, an anchor's point may move across a geometry's keys before the anchor no longer holds. */
 const DRIFT = 0.5;
+
+const solid = (value: Anim<Paint>): Anim<Paint> => (isNoise(value) ? standIn(value) : value);
+
+const bare = (layer: PaintLayer) =>
+  (layer.blend === undefined || layer.blend === "normal") &&
+  layer.opacity === undefined &&
+  layer.effects === undefined;
 
 const shape = (
   ctx: Ctx,
@@ -388,32 +421,37 @@ const shape = (
 ): ShapeNode | GroupNode | undefined => {
   const where = ctx.notes.names.named(key);
 
-  if (props.geometry === undefined)
+  if (props.geometry === undefined) {
     throw new SceneError(
       `${where} has no geometry.`,
       "Give it one, such as geometry={rect(40, 20)}.",
     );
+  }
   const fills = props.fill === undefined ? [] : layersOfPaints(props.fill);
-  const strokes = props.stroke === undefined ? [] : layersOfPaints(props.stroke.color);
+  const strokes = props.stroke === undefined ? [] : layersOfPaints(props.stroke.paint);
 
-  if (fills.length === 0 && strokes.length === 0 && (props.fill ?? props.stroke) !== undefined)
+  if (fills.length === 0 && strokes.length === 0 && (props.fill ?? props.stroke) !== undefined) {
     return undefined;
+  }
 
-  if (props.fill === undefined && props.stroke === undefined)
+  if (props.fill === undefined && props.stroke === undefined) {
     throw new SceneError(
       `${where} paints nothing: it has no fill and no stroke.`,
       "Give it a fill, as in fill={theme.text}, or a stroke, as in stroke={{ color: theme.text }}.",
     );
+  }
   const geometry = geometryOf(props.geometry, timing, where, "geometry", props.rule);
 
   if (props.anchor !== undefined && isLane(geometry)) {
     const points = geometry.keys.map((key) => pinned(props.anchor, outlineBoxOf(key.value), where));
+    const first = points[0];
 
-    if (points.some(([x, y]) => Math.hypot(x - points[0]![0], y - points[0]![1]) > DRIFT))
+    if (first && points.some(([x, y]) => Math.hypot(x - first[0], y - first[1]) > DRIFT)) {
       throw new SceneError(
         `${where} has anchor=${JSON.stringify(props.anchor)} and a geometry whose box moves that point as it animates, but the anchor is read from the box at rest, so it stops holding once the geometry changes.`,
         "Drop at and anchor and wrap it in <Group offset={…}>, which puts the geometry's own [0, 0] there; or keep the geometry and animate scale.",
       );
+    }
   }
 
   const rest = atRest(geometry);
@@ -427,21 +465,20 @@ const shape = (
       `${what} on ${where}`,
     );
 
-  const solid = (value: Anim<Paint>): Anim<Paint> => (isNoise(value) ? standIn(value) : value);
-
   const strokeIn = (color: Anim<Paint> | undefined) =>
     written && color !== undefined
-      ? strokeOf(ctx, { ...written, color: solid(color) }, timing, where, outline)
+      ? strokeOf(ctx, { ...written, paint: solid(color) }, timing, where, outline)
       : undefined;
 
   const stroke = strokeIn(strokes[0]?.paint);
   const fillOpacity = fillOpacityOf(props.fillOpacity, timing, where);
 
-  if (props.draw !== undefined && props.trim !== undefined)
+  if (props.draw !== undefined && props.trim !== undefined) {
     throw new SceneError(
       `${where} has both draw and trim, but draw is trim [0, draw].`,
       "Pick one: draw for a stroke that draws on, or trim for a window [from, to].",
     );
+  }
   const window = props.draw === undefined ? props.trim : through(props.draw, (d): Vec => [0, d]);
 
   const trim =
@@ -468,19 +505,20 @@ const shape = (
     };
   };
 
-  const bare = (layer: PaintLayer) =>
-    (layer.blend === undefined || layer.blend === "normal") &&
-    layer.opacity === undefined &&
-    layer.effects === undefined;
-
   const [fill] = fills;
+  const [firstStroke] = strokes;
 
   if (
     fills.length <= 1 &&
     strokes.length <= 1 &&
     [...fills, ...strokes].every(bare) &&
-    !(strokes.length === 1 && fill !== undefined && [fill.paint, strokes[0]!.paint].some(isNoise))
-  )
+    !(
+      strokes.length === 1 &&
+      fill !== undefined &&
+      firstStroke !== undefined &&
+      [fill.paint, firstStroke.paint].some(isNoise)
+    )
+  ) {
     return turned(
       {
         ...base(ctx, props, box, key, timing, pinned(props.anchor, box, where)),
@@ -488,6 +526,7 @@ const shape = (
       },
       [fill?.paint, strokes[0]?.paint].find(isNoise),
     );
+  }
 
   const copy =
     (side: "fill" | "stroke") =>
@@ -499,14 +538,16 @@ const shape = (
           ? 1
           : animated(layer.opacity, keep, timing, mixNumber, `opacity of ${what}`);
 
-      if (!isLane(opacity) && !(opacity >= 0 && opacity <= 1))
+      if (!isLane(opacity) && !(opacity >= 0 && opacity <= 1)) {
         throw new SceneError(`The opacity of ${what} needs a number from 0 to 1, got ${opacity}.`);
+      }
 
-      if (layer.effects !== undefined && !isArray(layer.effects))
+      if (layer.effects !== undefined && !isArray(layer.effects)) {
         throw new SceneError(
           `The effects of ${what} need to be a list, got ${JSON.stringify(layer.effects)}.`,
           "Write effects: [emboss({ depth: 1.8 })].",
         );
+      }
       const drawn = side === "fill" ? look(layer.paint, undefined) : look(undefined, layer.paint);
 
       return {
@@ -548,7 +589,9 @@ const turned = <N extends SceneNode>(node: N, paint: Anim<Paint> | undefined): N
   const rotate = isNoise(paint) ? paint.rotate : 0;
   const [noise, ...after] = node.effects;
 
-  if (rotate === 0 || noise?.kind !== "noise") return node;
+  if (rotate === 0 || noise?.kind !== "noise") {
+    return node;
+  }
   const { key, box, at, origin, layers } = node;
   const center: Vec = [box.x + box.width / 2, box.y + box.height / 2];
 
@@ -585,12 +628,13 @@ const noiseOf = (ctx: Ctx, paint: Noise, timing: Timing, where: string): Effect 
   const frequency = animated<number | Vec, Vec>(paint.frequency, pair, timing, mixVec, what);
   const values = isLane(frequency) ? frequency.keys.map((key) => key.value) : [frequency];
 
-  if (!values.flat().every((value) => value >= 0 && Number.isFinite(value)))
+  if (!values.flat().every((value) => value >= 0 && Number.isFinite(value))) {
     throw new SceneError(
       `${what} needs numbers of 0 or more, got ${JSON.stringify(values)}.`,
       "Noise frequency is cycles per unit: try 0.01 for a soft mottle.",
     );
-  const { ramp } = paint;
+  }
+  const { stops } = paint;
 
   return {
     kind: "noise",
@@ -599,8 +643,8 @@ const noiseOf = (ctx: Ctx, paint: Noise, timing: Timing, where: string): Effect 
     seed: paint.seed,
     type: paint.type,
     stitch: paint.stitch,
-    ramp: ramp.map((stop, i) => {
-      const [offset, color] = isArray(stop) ? stop : [i / (ramp.length - 1), stop];
+    stops: stops.map((stop, i) => {
+      const [offset, color] = isArray(stop) ? stop : [i / (stops.length - 1), stop];
 
       return { offset, color: solidOf(ctx, color, `the noise ramp on ${where}`) };
     }),
@@ -608,11 +652,12 @@ const noiseOf = (ctx: Ctx, paint: Noise, timing: Timing, where: string): Effect 
 };
 
 const onePaint = (paints: Paints, where: string): Anim<Paint> => {
-  if (isArray(paints))
+  if (isArray(paints)) {
     throw new SceneError(
       `${where} has a layered stroke, which only a <Shape> takes.`,
       "Give the <Text> one stroke paint, or stack two <Text>s in a <Group>.",
     );
+  }
 
   return paints;
 };
@@ -624,22 +669,24 @@ const strokeOf = (
   where: string,
   box: Box,
 ): Stroke => {
-  if (written.dashOffset !== undefined && !written.dash)
+  if (written.dashOffset !== undefined && !written.dash) {
     throw new SceneError(
       `${where} has a dashOffset but no dash to slide.`,
       "Give the stroke a dash, as in stroke={{ color, dash: [4, 4], dashOffset }}.",
     );
+  }
 
-  if (written.dash && !isArray(written.dash))
+  if (written.dash && !isArray(written.dash)) {
     throw new SceneError(
       `${where} has a stroke dash of ${String(written.dash)}, which is not a list.`,
       "Give the dash as an array of lengths, as in stroke={{ color, dash: [2, 2] }}; dash: [2] is 2 on, 2 off.",
     );
+  }
 
   return {
     color: blendable(
       animated(
-        onePaint(written.color, where),
+        onePaint(written.paint, where),
         (value: Paint) => colorOf(ctx, value, where, timing, box),
         timing,
         mixPaint,
@@ -668,17 +715,22 @@ const paintedText = (
 ): SceneNode | undefined => {
   const where = ctx.notes.names.named(key);
   const { fill, stroke, ...rest } = props;
-  const lined = stroke && !isNone(stroke.color) ? stroke : undefined;
+  const lined = stroke && !isNone(stroke.paint) ? stroke : undefined;
 
-  if (isNone(fill) && lined === undefined) return undefined;
+  if (isNone(fill) && lined === undefined) {
+    return undefined;
+  }
 
-  if (fill === undefined && stroke !== undefined && lined === undefined) return undefined;
+  if (fill === undefined && stroke !== undefined && lined === undefined) {
+    return undefined;
+  }
 
-  if (isArray(fill) || isArray(lined?.color))
+  if (isArray(fill) || isArray(lined?.paint)) {
     throw new SceneError(
       `${where} has a layered ${isArray(fill) ? "fill" : "stroke"}, which only a <Shape> takes.`,
       "Give the <Text> one paint, or stack two <Text>s in a <Group> and blend the top one.",
     );
+  }
 
   const kept = {
     ...rest,
@@ -686,13 +738,16 @@ const paintedText = (
     ...(lined && { stroke: lined }),
   };
 
-  if (!isNoise(fill)) return text(ctx, kept, key, timing);
+  if (!isNoise(fill)) {
+    return text(ctx, kept, key, timing);
+  }
 
-  if (lined)
+  if (lined) {
     throw new SceneError(
       `${where} has a noise() fill and a stroke, and the noise would paint over both.`,
       "Draw the stroke as a second <Text> under it in a <Group>, or drop the stroke.",
     );
+  }
   const node = text(ctx, kept, key, timing);
 
   return turned({ ...node, effects: [noiseOf(ctx, fill, timing, where), ...node.effects] }, fill);
@@ -702,17 +757,19 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
   const where = ctx.notes.names.named(key);
   const initialSize = props.size ?? props.fit?.maxSize;
 
-  if (initialSize === undefined || !(initialSize > 0 && Number.isFinite(initialSize)))
+  if (initialSize === undefined || !(initialSize > 0 && Number.isFinite(initialSize))) {
     throw new SceneError(
       `${where} needs a size above 0, got ${String(initialSize)}.`,
       "To grow text in from nothing, scale it in with motion={enter(…, { from: { scale: 0 } })}.",
     );
+  }
 
-  if (props.draw !== undefined && props.trim !== undefined)
+  if (props.draw !== undefined && props.trim !== undefined) {
     throw new SceneError(
       `${where} has both draw and trim, but draw is trim [0, draw].`,
       "Pick one: draw for a stroke that draws on, or trim for a window [from, to].",
     );
+  }
 
   const trimWindow =
     props.draw === undefined ? props.trim : through(props.draw, (d): Vec => [0, d]);
@@ -739,7 +796,9 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
   const looks = new Map<string, RunLook>();
 
   const styleOf = (asked: Asked): RunLook | undefined => {
-    if (styles.has(asked)) return styles.get(asked);
+    if (styles.has(asked)) {
+      return styles.get(asked);
+    }
 
     const { face, font } = ctx.fonts.add(
       asked.font,
@@ -784,7 +843,9 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
   const unseen = (look: RunLook, words: string): void => {
     const missing = FontBook.missing(look.font, words);
 
-    if (missing.length === 0) return;
+    if (missing.length === 0) {
+      return;
+    }
     const { family, weight, italic } = look.face;
 
     throw new SceneError(
@@ -794,26 +855,31 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
   };
 
   const counted = ((): { node: SceneNode } | { words: string } | undefined => {
-    if (!counting) return undefined;
+    if (!counting) {
+      return undefined;
+    }
 
-    if (props.along !== undefined)
+    if (props.along !== undefined) {
       throw new SceneError(
         `${where} counts, and a count can't be set along an outline.`,
         "Drop along, or write the number as plain text.",
       );
+    }
 
-    if (props.width !== undefined)
+    if (props.width !== undefined) {
       throw new SceneError(
         `${where} counts, and a count doesn't wrap, so it takes no width.`,
         "Drop width: the <Text> is as wide as the widest number it shows.",
       );
+    }
     const look = styleOf(own);
 
-    if (!look)
+    if (!look) {
       throw new SceneError(
         `${where} counts with no fill, so it paints nothing.`,
         "Give the <Text> a fill, as in fill={theme.text}.",
       );
+    }
     const { format } = counting.count;
     const rate = rateOf(counting.count, where);
     const value = animated(counting.count.value, keep, timing, mixNumber, `the count in ${where}`);
@@ -822,7 +888,10 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
 
     unseen(look, before + ticks.map((tick) => tick.text).join("") + after);
 
-    if (ticks.length === 1) return { words: before + ticks[0]!.text + after };
+    const [firstTick] = ticks;
+    if (ticks.length === 1 && firstTick) {
+      return { words: before + firstTick.text + after };
+    }
 
     const { box, baseline, node } = countedNodes(
       {
@@ -854,7 +923,9 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
     };
   })();
 
-  if (counted && "node" in counted) return counted.node;
+  if (counted && "node" in counted) {
+    return counted.node;
+  }
 
   const typing = typingIn(props.children, where);
 
@@ -863,31 +934,36 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
       throw new SceneError(`${where} types, and typed text ${what}.`, fix);
     };
 
-    if (props.along !== undefined)
+    if (props.along !== undefined) {
       refuse("can't be set along an outline", "Drop along, or write the words as plain text.");
+    }
 
-    if (props.width !== undefined)
+    if (props.width !== undefined) {
       refuse(
         "is one line, so it takes no width",
         "Drop width: the <Text> is as wide as the longest text it types.",
       );
+    }
 
-    if ((props.align ?? "start") !== "start")
+    if ((props.align ?? "start") !== "start") {
       refuse(
         "grows from its start, so it takes no align",
         "Drop align, and place the <Text> with anchor or a layout.",
       );
+    }
     const look = styleOf(own);
 
-    if (!look)
+    if (!look) {
       throw new SceneError(
         `${where} types with no fill, so it paints nothing.`,
         "Give the <Text> a fill, as in fill={theme.text}.",
       );
+    }
     const spacing = props.letterSpacing ?? 0;
 
-    if (!Number.isFinite(spacing))
+    if (!Number.isFinite(spacing)) {
       throw new SceneError(`${where} needs a finite letterSpacing, got ${spacing}.`);
+    }
     const { before, typed } = typing;
 
     const value = animated(
@@ -942,8 +1018,9 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
     const ticks = swapTicks(value, ctx.duration);
     const texts = textsOf(ticks);
 
-    if (texts.length === 0)
+    if (texts.length === 0) {
       throw new SceneError(`${where} swaps a string track, but it never shows any text.`);
+    }
 
     const quiet = {
       at: undefined,
@@ -959,8 +1036,9 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
     const alone = texts.map((words) => {
       const node = text(ctx, { ...props, ...quiet, children: words }, key, timing);
 
-      if (node.kind !== "text")
+      if (node.kind !== "text") {
         throw new SceneError(`${where} swaps text, and ${words} didn't lower to text.`);
+      }
       const baseline = node.lines[0]?.at[1] ?? 0;
       const [x, y] = pinned(props.anchor, node.box, where, baseline);
 
@@ -975,7 +1053,11 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
       })),
     );
 
-    const home = pinned(props.anchor, around, where, alone[0]!.baseline);
+    const [first] = alone;
+    if (!first) {
+      throw new SceneError(`${where} has no lowered text to swap.`);
+    }
+    const home = pinned(props.anchor, around, where, first.baseline);
     const place = (own: Vec): Vec => [home[0] - own[0], home[1] - own[1]];
 
     return {
@@ -1000,32 +1082,46 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
   const found = asked.map((piece) => styleOf(piece.asked));
 
   const borrowed = (i: number): RunLook => {
-    const { text: words, asked: wanted } = asked[i]!;
+    const piece = asked[i];
+    if (!piece) {
+      throw new SceneError(`${where} has no text piece at index ${i}.`);
+    }
+    const { text: words, asked: wanted } = piece;
 
-    if (words.trim() !== "")
+    if (words.trim() !== "") {
       throw new SceneError(
         `${where} draws "${words.trim()}" with no fill, so it paints nothing.`,
         "Give the <Text> a fill, as in fill={theme.text}, or the <Run> around these words one.",
       );
+    }
     const face = faceOf(wanted.font, wanted.weight, wanted.italic, where);
 
     const beside = [...found.slice(0, i).reverse(), ...found.slice(i + 1)].find(
       (look) => look !== undefined && look.font === face,
     );
 
-    if (beside) return beside;
+    if (beside) {
+      return beside;
+    }
 
-    return styleOf({ ...wanted, fill: "#00000000" })!;
+    const transparent = styleOf({ ...wanted, fill: "#00000000" });
+    if (!transparent) {
+      throw new SceneError(`${where} could not style its blank text.`);
+    }
+    return transparent;
   };
 
   const pieces = asked.map(({ text: words, asked: wanted, advances }, i) => {
     const look = found[i] ?? borrowed(i);
     const spacing = wanted.letterSpacing;
 
-    if (spacing !== undefined && !Number.isFinite(spacing))
+    if (spacing !== undefined && !Number.isFinite(spacing)) {
       throw new SceneError(`${where} needs a finite letterSpacing, got ${spacing}.`);
+    }
 
-    if (!advances) unseen(look, words);
+    if (!advances) {
+      unseen(look, words);
+    }
 
     return {
       text: words,
@@ -1038,80 +1134,79 @@ const text = (ctx: Ctx, props: TextProps, key: string, timing: Timing): SceneNod
 
   const outline = props.along === undefined ? undefined : outlineOf(props.along);
 
-  if (outline && props.width !== undefined)
+  if (outline && props.width !== undefined) {
     throw new SceneError(
       `${where} sets text along an outline, which doesn't wrap, so it takes no width.`,
       "Drop width, or drop along to wrap the text.",
     );
+  }
 
-  if (outline && trim !== undefined)
+  if (outline && trim !== undefined) {
     throw new SceneError(
       `${where} has both draw/trim and along, which can't be combined.`,
       "Drop along to draw glyph outlines, or drop draw to set text along a path.",
     );
+  }
 
   const reach = outline && outlineLength(outline);
 
-  if (outline && !(reach! > 0))
+  if (reach !== undefined && !(reach > 0)) {
     throw new SceneError(
       `The outline ${where} is set along has no length.`,
       "Give along an outline with some length, such as a line, circle(…) or path().moveTo(…).lineTo(…).",
     );
+  }
 
   const fitWidth = props.fit ? (props.fit.width ?? reach ?? props.width) : undefined;
 
-  if (props.fit && fitWidth === undefined)
+  if (props.fit && fitWidth === undefined) {
     throw new SceneError(
       `${where} has fit without a width to fit into.`,
       "Pass fit={{ width, maxSize, minSize, lines }} or a width prop.",
     );
+  }
 
-  const resolvedSize = props.fit
-    ? fitSizeForRuns(
-        pieces,
-        {
+  const resolvedSize =
+    props.fit && fitWidth !== undefined
+      ? fitSizeForRuns(pieces, where, {
           ...props.fit,
-          width: fitWidth!,
+          width: fitWidth,
           maxSize: props.fit.maxSize ?? size,
-        },
-        where,
-      )
-    : size;
+        })
+      : size;
 
   const wrapWidth = props.width ?? (props.fit && (props.fit.lines ?? 1) > 1 ? fitWidth : undefined);
 
-  const flat = layoutRuns(
-    faceOf(props.font, props.weight, props.italic, where),
-    pieces,
-    {
-      size: resolvedSize,
-      ...(wrapWidth !== undefined && { width: wrapWidth }),
-      ...(props.lineHeight !== undefined && { lineHeight: props.lineHeight }),
-      ...(props.align !== undefined && { align: props.align }),
-      ...(props.balance && { balance: true }),
-    },
-    where,
-  );
+  const flat = layoutRuns(faceOf(props.font, props.weight, props.italic, where), pieces, where, {
+    size: resolvedSize,
+    ...(wrapWidth !== undefined && { width: wrapWidth }),
+    ...(props.lineHeight !== undefined && { lineHeight: props.lineHeight }),
+    ...(props.align !== undefined && { align: props.align }),
+    ...(props.balance && { balance: true }),
+  });
 
   const start = animated(props.start ?? 0, keep, timing, mixNumber, `start on ${where}`);
 
-  if (outline && flat.lines.length > 1)
+  if (outline && flat.lines.length > 1) {
     throw new SceneError(
       `${where} sets text along an outline, which takes one line, but its text has ${flat.lines.length}.`,
       "Drop the line breaks, or use one <Text along={…}> per line.",
     );
+  }
 
-  if (outline && flat.box.width > reach! + 0.05)
+  if (reach !== undefined && flat.box.width > reach + 0.05) {
     throw new SceneError(
-      `The text of ${where} is ${num(flat.box.width - reach!)} longer than the outline it is set along (${num(flat.box.width)} against ${num(reach!)}).`,
+      `The text of ${where} is ${num(flat.box.width - reach)} longer than the outline it is set along (${num(flat.box.width)} against ${num(reach)}).`,
       "Give it a smaller size or a longer outline.",
     );
+  }
 
-  if (trim !== undefined && flat.lines.some((line) => line.runs.some((run) => !run.outline)))
+  if (trim !== undefined && flat.lines.some((line) => line.runs.some((run) => !run.outline))) {
     throw new SceneError(
       `${where} uses draw/trim, which needs TrueType glyph outlines, but its font does not expose outlines.`,
       "Load a .ttf font (not a system font or CFF .otf) when using <Text draw={…}>.",
     );
+  }
 
   const { lines, box, cuts } = outline
     ? setAlong(flat, outline, restOf(props.start ?? 0), props.align ?? "start")
@@ -1176,7 +1271,7 @@ const stroked = (node: SceneNode, stroke: Stroke): SceneNode =>
       ? { ...node, children: node.children.map((child) => stroked(child, stroke)) }
       : node;
 
-const valuesOf = <T>(value: Anim<T>): T[] =>
+const valuesOf = <T>(value: Anim<T>): Array<T> =>
   isDerived(value)
     ? []
     : isTrack(value)
@@ -1193,23 +1288,28 @@ const picture = (ctx: Ctx, props: PictureProps, key: string, timing: Timing): Sc
   const width = props.width ?? (props.height === undefined ? src.width : props.height * ratio);
   const height = props.height ?? (props.width === undefined ? src.height : props.width / ratio);
 
-  if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)))
+  if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height))) {
     throw new SceneError(`${where} needs a positive width and height, got ${width} by ${height}.`);
+  }
 
   const box = { x: 0, y: 0, width, height };
   const focus = props.focus ?? [0.5, 0.5];
   const zoom = props.zoom ?? 1;
   const fit = props.fit ?? "cover";
 
-  for (const [fx, fy] of valuesOf(focus))
-    if (!(fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1))
+  for (const [fx, fy] of valuesOf(focus)) {
+    if (!(fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1)) {
       throw new SceneError(
         `${where} has a focus of [${fx}, ${fy}], which must be fractions from 0 to 1.`,
       );
+    }
+  }
 
-  for (const z of valuesOf(zoom))
-    if (!(z > 0 && Number.isFinite(z)))
+  for (const z of valuesOf(zoom)) {
+    if (!(z > 0 && Number.isFinite(z))) {
       throw new SceneError(`${where} has a zoom of ${z}, which must be above 0.`);
+    }
+  }
 
   const cover = (fit === "contain" ? Math.min : Math.max)(width / src.width, height / src.height);
   const [sx, sy] = fit === "fill" ? [width / src.width, height / src.height] : [cover, cover];
@@ -1280,36 +1380,37 @@ const sceneTiming = ({ duration, reads }: Ctx): Timing => ({
   reads,
 });
 
-const label = (begin: Seconds, over: Seconds | undefined, named?: Clock): string =>
+const label = (begin: Seconds, duration: Seconds | undefined, named?: Clock): string =>
   named
     ? `<Sequence clock="${named.name}">`
-    : `<Sequence when={span(${num(begin)}${over === undefined ? "" : `, ${num(over)}`})}>`;
+    : `<Sequence when={span(${num(begin)}${duration === undefined ? "" : `, ${num(duration)}`})}>`;
 
 const inside = (
   timing: Timing,
   begin: Seconds,
-  over: Seconds | undefined,
+  duration: Seconds | undefined,
   named?: Clock,
 ): Timing => {
-  checkWindow(begin, over ?? 1, "<Sequence>");
+  checkWindow(begin, duration ?? 1, "<Sequence>");
   const parent = timing.clock;
   const start = parent.offset + begin;
-  const end = over === undefined ? parent.end : start + over;
-  const name = label(begin, over, named);
+  const end = duration === undefined ? parent.end : start + duration;
+  const name = label(begin, duration, named);
 
-  if (start > parent.end + EPSILON || end > parent.end + EPSILON)
+  if (start > parent.end + EPSILON || end > parent.end + EPSILON) {
     throw new SceneError(
       `A ${name} runs until ${num(end - parent.offset)}s, past the ${num(parent.end - parent.offset)}s ${parent.clips.at(-1)?.label ?? "scene"}.`,
     );
+  }
 
-  const mark = named && { name: named.name, start, over: named.over };
+  const mark = named && { name: named.name, start, duration: named.duration };
 
   return {
     ...timing,
     clock: {
       offset: start,
       end,
-      clips: [...parent.clips, { label: name, start, end, open: over === undefined }],
+      clips: [...parent.clips, { label: name, start, end, open: duration === undefined }],
       ...((mark ?? parent.named) && { named: mark ?? parent.named }),
     },
   };
@@ -1318,41 +1419,51 @@ const inside = (
 const claimed = (ctx: Ctx, named: Clock): void => {
   const known = ctx.clocks.get(named.name);
 
-  if (known !== undefined && known !== named)
+  if (known !== undefined && known !== named) {
     throw new SceneError(
       `Two clocks are both named "${named.name}".`,
       "Make the clock once with clock() and give that one value to each <Sequence>, or name them apart.",
     );
+  }
 
   ctx.clocks.set(named.name, named);
 };
 
 const lowerAll = (
   ctx: Ctx,
-  elements: readonly SceneElement[],
+  elements: ReadonlyArray<SceneElement>,
   timing: Timing,
   parent: string,
   taken: Taken = new Map(),
-): SceneNode[] =>
-  elements.flatMap((element): SceneNode[] => {
+): Array<SceneNode> =>
+  elements.flatMap((element): Array<SceneNode> => {
     const given = sceneElement(element, parent ? ctx.notes.names.named(parent) : "The scene");
 
-    if (given.type === "fragment" && given.seams)
+    if (given.type === "fragment" && given.seams) {
       return lowerSeries(ctx, given, timing, parent, taken);
+    }
 
-    if (given.type === "fragment") return lowerAll(ctx, given.children, timing, parent, taken);
+    if (given.type === "fragment") {
+      return lowerAll(ctx, given.children, timing, parent, taken);
+    }
 
     if (given.type === "sequence") {
-      const within = inside(timing, given.start, given.over, given.clock);
+      const within = inside(timing, given.start, given.duration, given.clock);
 
-      if (given.clock) claimed(ctx, given.clock);
+      if (given.clock) {
+        claimed(ctx, given.clock);
+      }
       const nodes = lowerAll(ctx, given.children, within, parent, taken);
       const { named } = within.clock;
 
-      return given.clock ? nodes.map((node) => ({ ...node, clock: node.clock ?? named! })) : nodes;
+      return given.clock && named
+        ? nodes.map((node) => ({ ...node, clock: node.clock ?? named }))
+        : nodes;
     }
 
-    if (given.type === "morph") ownKeys(ctx, given.states, parent, taken);
+    if (given.type === "morph") {
+      ownKeys(ctx, given.states, parent, taken);
+    }
 
     if (given.type === "morph" && given.only !== undefined) {
       const states = given.states.map((state) => {
@@ -1364,20 +1475,30 @@ const lowerAll = (
         };
       });
 
-      for (const { names } of states) for (const [each, list] of names) taken.set(each, list);
+      for (const { names } of states) {
+        for (const [each, list] of names) {
+          taken.set(each, list);
+        }
+      }
 
-      return states[given.only]!.nodes;
+      const chosen = states[given.only];
+      if (!chosen) {
+        throw new SceneError(`Morph state ${given.only} does not exist.`);
+      }
+      return chosen.nodes;
     }
 
     if (given.type === "group" && given.settle?.kind === "arrange") {
       const reflowed = lifted(given);
 
-      if (reflowed) return lowerAll(ctx, [reflowed], timing, parent, taken);
+      if (reflowed) {
+        return lowerAll(ctx, [reflowed], timing, parent, taken);
+      }
     }
 
     if (given.type === "morph") {
       const seen = new Map<string, Anchor | undefined>();
-      const states: SceneNode[][] = [];
+      const states: Array<Array<SceneNode>> = [];
 
       const merged = morphed(given, timing, taken, ctx.notes.names, (state, used) => {
         const nodes = arrangeState(lowerAll(ctx, state, timing, parent, used), ctx.notes);
@@ -1395,7 +1516,9 @@ const lowerAll = (
 
     const { name, full, apart, key } = claim(ctx, given, taken, parent);
 
-    if (apart) ctx.notes.names.share(full!, key);
+    if (apart && full !== undefined) {
+      ctx.notes.names.share(full, key);
+    }
     const entry = nameFor(ctx, given, name, parent);
 
     ctx.notes.names.set(key, entry);
@@ -1414,28 +1537,34 @@ const lowerSeries = (
   timing: Timing,
   parent: string,
   taken: Taken,
-): SceneNode[] => {
-  if (timing.clock.named)
+): Array<SceneNode> => {
+  if (timing.clock.named) {
     throw new SceneError(
       `A <Series share> plays inside <Sequence clock="${timing.clock.named.name}">, and its tweens run on the scene's clock.`,
       "Put the series on the scene's clock, or share inside each child with morph().",
     );
+  }
 
   const played = given.children.map((child) => {
-    if (child.type !== "sequence" || child.over === undefined)
+    if (child.type !== "sequence" || child.duration === undefined) {
       throw new SceneError("A <Series share> child didn't expand to a <Sequence> of a set length.");
+    }
 
     const start = timing.clock.offset + child.start;
 
-    return { start, end: start + child.over };
+    return { start, end: start + child.duration };
   });
 
   const lists = given.children.map((child) => lowerAll(ctx, [child], timing, parent, taken));
+  const { seams } = given;
+  if (!seams) {
+    throw new SceneError("A <Series share> needs its expanded seams.");
+  }
 
   ctx.series.push({
     lists: lists.map((list) => list.map((node) => node.key)),
     played,
-    seams: given.seams!,
+    seams,
   });
 
   return lists.flat();
@@ -1460,11 +1589,21 @@ const shared = (ctx: Ctx, root: GroupNode): GroupNode => {
     const index = (node: SceneNode): void => {
       found.set(node.key, node);
 
-      if (node.kind === "group") node.children.forEach(index);
+      if (node.kind === "group") {
+        node.children.forEach(index);
+      }
     };
 
     index(tree);
-    const children = lists.map((keys) => keys.map((key) => found.get(key)!));
+    const children = lists.map((keys) =>
+      keys.map((key) => {
+        const node = found.get(key);
+        if (!node) {
+          throw new SceneError(`Shared node "${key}" is missing from the settled tree.`);
+        }
+        return node;
+      }),
+    );
     const done = shareAcross(children, played, seams, sceneTiming(ctx), ctx.notes.names).flat();
     const swaps = new Map(done.map((node) => [node.key, node]));
 
@@ -1481,27 +1620,37 @@ const claim = (ctx: Ctx, given: NodeElement, taken: Taken, parent: string) => {
   const full = name === undefined || !parent ? name : `${parent}/${name}`;
 
   const earlier =
-    name === undefined ? undefined : taken.has(name) ? taken.get(name) : ctx.owners.get(full!);
+    name === undefined || full === undefined
+      ? undefined
+      : taken.has(name)
+        ? taken.get(name)
+        : ctx.owners.get(full);
+  const source = writtenAt(given);
 
   // Two lists in one parent may both write a key: all but one are told apart by their list's place.
   const apart =
     list !== undefined && earlier !== undefined && earlier !== list ? `${name}~${list}` : undefined;
 
-  if (name !== undefined && taken.has(apart ?? name))
+  if (name !== undefined && taken.has(apart ?? name)) {
     throw new SceneError(
       `Two nodes are both keyed "${name}"${parent && ` inside ${ctx.notes.names.named(parent)}`}.`,
       "Give each a key of its own.",
-      { node: `"${name}"`, ...(writtenAt(given) && { source: writtenAt(given)! }) },
+      { node: `"${name}"`, ...(source && { source }) },
     );
+  }
 
-  if (name?.includes("/"))
+  if (name?.includes("/")) {
     throw new SceneError(`A key can't contain "/", got "${name}".`, "Join words with - or _.", {
-      ...(writtenAt(given) && { source: writtenAt(given)! }),
+      ...(source && { source }),
     });
+  }
   let own = apart ?? name;
 
-  for (let index = taken.size; own === undefined; index++)
-    if (!taken.has(`#${index}`)) own = `#${index}`;
+  for (let index = taken.size; own === undefined; index++) {
+    if (!taken.has(`#${index}`)) {
+      own = `#${index}`;
+    }
+  }
   taken.set(own, list);
 
   return { name, list, full, apart: apart !== undefined, key: parent ? `${parent}/${own}` : own };
@@ -1510,10 +1659,10 @@ const claim = (ctx: Ctx, given: NodeElement, taken: Taken, parent: string) => {
 /** Every list place that writes each key in these elements, by the key's full path, in the order they come. */
 const claims = (
   ctx: Ctx,
-  elements: readonly SceneElement[],
+  elements: ReadonlyArray<SceneElement>,
   parent: string,
   taken: Taken,
-  into: Map<string, string[]>,
+  into: Map<string, Array<string>>,
 ): void => {
   for (const element of elements) {
     const given = sceneElement(element, "The scene");
@@ -1530,7 +1679,9 @@ const claims = (
 
         claims(ctx, state, parent, used, into);
 
-        for (const [each, list] of used) taken.set(each, list);
+        for (const [each, list] of used) {
+          taken.set(each, list);
+        }
       }
 
       continue;
@@ -1550,10 +1701,14 @@ const claims = (
     if (full !== undefined && list !== undefined) {
       const lists = into.get(full) ?? [];
 
-      if (!lists.includes(list)) into.set(full, [...lists, list]);
+      if (!lists.includes(list)) {
+        into.set(full, [...lists, list]);
+      }
     }
 
-    if (given.type === "group") claims(ctx, given.children, key, new Map(), into);
+    if (given.type === "group") {
+      claims(ctx, given.children, key, new Map(), into);
+    }
   }
 };
 
@@ -1563,25 +1718,31 @@ const claims = (
  */
 const ownKeys = (
   ctx: Ctx,
-  states: readonly (readonly SceneElement[])[],
+  states: ReadonlyArray<ReadonlyArray<SceneElement>>,
   parent: string,
   taken: Taken,
 ): void => {
   try {
     // A node told apart renames the keys under it, which can show more keys two lists share there.
     for (let pass = 0; pass < 4; pass++) {
-      const into = new Map<string, string[]>();
+      const into = new Map<string, Array<string>>();
       let more = false;
 
-      for (const state of states) claims(ctx, state, parent, new Map(taken), into);
+      for (const state of states) {
+        claims(ctx, state, parent, new Map(taken), into);
+      }
 
-      for (const [full, lists] of into)
-        if (lists.length > 1 && !ctx.owners.has(full)) {
-          ctx.owners.set(full, lists[0]!);
+      for (const [full, lists] of into) {
+        const [first] = lists;
+        if (lists.length > 1 && first !== undefined && !ctx.owners.has(full)) {
+          ctx.owners.set(full, first);
           more = true;
         }
+      }
 
-      if (!more) return;
+      if (!more) {
+        return;
+      }
     }
   } catch {
     // Lowering the states reports what is wrong with them, where it is written.
@@ -1601,14 +1762,16 @@ const lowered = (
   key: string,
   timing: Timing,
   parent: string,
-): SceneNode[] => {
+): Array<SceneNode> => {
   const el = withGoals(given, key, timing, ctx.notes, parent);
   const backdrop = el.type === "group" ? backdropOf(ctx, el.props, key, timing) : undefined;
   const { offset } = el.props;
 
   placement(ctx, el.props, offset, key, parent);
 
-  if (el.props.id !== undefined) noteId(ctx.notes, el.props.id, key, writtenAt(given));
+  if (el.props.id !== undefined) {
+    noteId(ctx.notes, el.props.id, key, writtenAt(given));
+  }
   const aim = ctx.notes.aims.has(key);
   const still = el.props.at === undefined && offset === undefined && !aim;
   const pins = (el.props.at !== undefined || aim) && offset === undefined;
@@ -1627,7 +1790,7 @@ const lowered = (
     return still && el.props.origin === "at" ? { ...node, origin: [0, 0] } : node;
   };
 
-  const done = (node: SceneNode): SceneNode[] => [
+  const done = (node: SceneNode): Array<SceneNode> => [
     identified(
       given,
       name,
@@ -1647,11 +1810,12 @@ const lowered = (
     case "group": {
       const children = lowerAll(ctx, el.children, timing, key);
 
-      if (backdrop && children.some((child) => child.key === `${key}/background`))
+      if (backdrop && children.some((child) => child.key === `${key}/background`)) {
         throw new SceneError(
           `A child of ${ctx.notes.names.named(key)} is keyed "background", which names the container's own fill and stroke.`,
           "Give the child another key.",
         );
+      }
 
       const node: GroupNode = {
         ...base(ctx, el.props, around(children), key, timing, [0, 0]),
@@ -1678,17 +1842,19 @@ const placement = (
 ): void => {
   const where = ctx.notes.names.named(key);
 
-  if (offset !== undefined && props.at !== undefined)
+  if (offset !== undefined && props.at !== undefined) {
     throw new SceneError(
       `${where} has both at and offset. at puts a point of its box somewhere; offset moves its own [0, 0] there.`,
       "Keep one of them.",
     );
+  }
 
-  if (offset !== undefined && props.anchor !== undefined)
+  if (offset !== undefined && props.anchor !== undefined) {
     throw new SceneError(
       `${where} has anchor=${JSON.stringify(props.anchor)} and offset, but anchor names the point at places, and offset moves its own [0, 0], not a point of its box.`,
       "Place it with at and anchor, or drop anchor.",
     );
+  }
 
   const contained = ctx.notes.nodes.get(parent)?.settle?.kind === "arrange";
 
@@ -1697,23 +1863,25 @@ const placement = (
     props.at === undefined &&
     !contained &&
     !ctx.notes.aims.has(key)
-  )
+  ) {
     throw new SceneError(
       `anchor on ${where} names the point its at places, but it has no at, so it stays where its coordinates put it.`,
       `Add at, such as at={[100, 50]} anchor=${JSON.stringify(props.anchor)}, or at={box.bottom} with a ref box to pin it to another node, or drop anchor.`,
     );
+  }
 };
 
 const nameFor = (ctx: Ctx, given: NodeElement, name: string | undefined, parent: string): Named => {
   const above = parent ? ctx.notes.names.entryOf(parent) : undefined;
   const component = componentOf(given);
 
-  if (!component && above)
+  if (!component && above) {
     return {
       name: name === undefined ? `a part of ${above.name}` : `the ${name} of ${above.name}`,
       short: name === undefined ? above.short : `"${name}"`,
       ...(above.source && { source: above.source }),
     };
+  }
   const tag = component === undefined ? tagOf(given.type) : `<${component}>`;
   const words = given.type === "text" ? wordsOf(given.props.children).trim() : "";
   const written = writtenAt(given);
@@ -1736,8 +1904,9 @@ const lengthOf = (
 ): Animated<number> => {
   const out = animated(value, keep, timing, mixNumber, where);
 
-  if (!isLane(out) && !(out >= 0 && Number.isFinite(out)))
+  if (!isLane(out) && !(out >= 0 && Number.isFinite(out))) {
     throw new SceneError(`${where} needs a finite ${noun} of 0 or more, got ${out}.`);
+  }
 
   return out;
 };
@@ -1750,11 +1919,12 @@ const embossOf = (
   const { azimuth, elevation, depth, radius, specular } = effect;
 
   const check = (value: number, name: string, ok: boolean, range: string) => {
-    if (!(ok && Number.isFinite(value)))
+    if (!(ok && Number.isFinite(value))) {
       throw new SceneError(
         `emboss ${name} on ${where} needs ${range}, got ${value}.`,
         "emboss() takes plain numbers: emboss({ light: { azimuth: 225, elevation: 45 }, depth: 3 }).",
       );
+    }
   };
 
   check(azimuth, "light azimuth", isNumber(azimuth), "a number of degrees");
@@ -1780,14 +1950,16 @@ const embossOf = (
 };
 
 const effectOf = (ctx: Ctx, effect: EffectProps, timing: Timing, where: string): Effect => {
-  if (effect.kind === "blur")
+  if (effect.kind === "blur") {
     return { kind: "blur", radius: lengthOf(effect.radius, timing, `blur on ${where}`) };
+  }
 
   if (effect.kind === "adjust") {
     const hue = animated(effect.hue, keep, timing, mixNumber, `adjust hue on ${where}`);
 
-    if (!isLane(hue) && !Number.isFinite(hue))
+    if (!isLane(hue) && !Number.isFinite(hue)) {
       throw new SceneError(`adjust hue on ${where} needs a finite number of degrees, got ${hue}.`);
+    }
 
     const amount = (value: Anim<number>, name: string) =>
       lengthOf(value, timing, `adjust ${name} on ${where}`, "number");
@@ -1804,13 +1976,15 @@ const effectOf = (ctx: Ctx, effect: EffectProps, timing: Timing, where: string):
   if (effect.kind === "displace") {
     const { seed, octaves } = effect;
 
-    if (!Number.isInteger(seed))
+    if (!Number.isInteger(seed)) {
       throw new SceneError(`displace seed on ${where} needs a whole number, got ${seed}.`);
+    }
 
-    if (!Number.isInteger(octaves) || octaves < 1)
+    if (!Number.isInteger(octaves) || octaves < 1) {
       throw new SceneError(
         `displace octaves on ${where} needs a whole number of 1 or more, got ${octaves}.`,
       );
+    }
 
     return {
       kind: "displace",
@@ -1821,16 +1995,20 @@ const effectOf = (ctx: Ctx, effect: EffectProps, timing: Timing, where: string):
     };
   }
 
-  if (effect.kind === "emboss") return embossOf(ctx, effect, where);
+  if (effect.kind === "emboss") {
+    return embossOf(ctx, effect, where);
+  }
 
-  if (effect.kind !== "shadow")
+  if (effect.kind !== "shadow") {
     throw new SceneError(
       `effects on ${where} takes blur(), shadow(), adjust(), displace() and emboss(), got ${JSON.stringify(effect)}.`,
     );
+  }
   const opacity = animated(effect.opacity, keep, timing, mixNumber, `shadow opacity on ${where}`);
 
-  if (!isLane(opacity) && !(opacity >= 0 && opacity <= 1))
+  if (!isLane(opacity) && !(opacity >= 0 && opacity <= 1)) {
     throw new SceneError(`shadow opacity on ${where} needs a number from 0 to 1, got ${opacity}.`);
+  }
 
   return {
     kind: "shadow",
@@ -1856,18 +2034,21 @@ const groupOf = (
 ): GroupNode | undefined => {
   const elements = flat(content);
 
-  if (elements.length === 0) return undefined;
+  if (elements.length === 0) {
+    return undefined;
+  }
   const children = arrangeState(lowerAll(ctx, elements, timing, root), ctx.notes);
 
   for (const child of children) {
     const placed = outsider(child, ctx.notes);
 
-    if (placed !== undefined)
+    if (placed !== undefined) {
       throw new SceneError(
         `${ctx.notes.names.named(placed)} is in ${owner} and is placed by an anchor, a track going to an anchor, or as an arrow's end. What is drawn there is never part of the layout.`,
         "Place what is in it with at.",
         ctx.notes.names.whereOf(placed),
       );
+    }
   }
 
   return {
@@ -1892,11 +2073,12 @@ const dressed = (
   const own = boundsOf(node.box);
   const { effects = [], blend, scheme } = props;
 
-  if (scheme !== undefined && scheme !== "light" && scheme !== "dark")
+  if (scheme !== undefined && scheme !== "light" && scheme !== "dark") {
     throw new SceneError(
       `${where} has scheme ${JSON.stringify(scheme)}, but a scheme is "light" or "dark".`,
       'Write scheme="light" or scheme="dark", or leave it out to show it in both.',
     );
+  }
   const clip = byBox(props.clip) ? props.clip(own) : props.clip;
   const asked = byBox(props.mask) ? props.mask(own) : props.mask;
 
@@ -1941,25 +2123,35 @@ const boundsOf = (box: Box): Bounds => {
 };
 
 const byBox = <T>(value: T | ((own: Bounds) => T)): value is (own: Bounds) => T =>
-  value instanceof Function;
+  typeof value === "function";
 
 const sized = (ctx: Ctx, props: Omit<Common, "anchor">, node: SceneNode): SceneNode => {
   const what = byBox(props.clip) ? "clip" : byBox(props.mask) ? "mask" : undefined;
 
-  if (node.kind !== "group" || what === undefined) return node;
+  if (node.kind !== "group" || what === undefined) {
+    return node;
+  }
 
   for (const child of node.children) {
     const placed = outsider(child, ctx.notes);
 
-    if (placed !== undefined)
+    if (placed !== undefined) {
       throw new SceneError(
         `The ${what} of ${ctx.notes.names.named(node.key)} is sized by its box, but ${ctx.notes.names.named(placed)} inside it is placed by an anchor, a track going to an anchor, or as an arrow's end, so its box isn't known yet.`,
         `Size the ${what} with numbers, or move that node out.`,
       );
+    }
   }
 
-  return arrangeState([node], ctx.notes)[0]!;
+  const [arranged] = arrangeState([node], ctx.notes);
+  if (!arranged) {
+    throw new SceneError(`Arranging "${node.key}" did not return its node.`);
+  }
+  return arranged;
 };
+
+const painted = (paints: Paints | undefined) =>
+  paints !== undefined && layersOfPaints(paints).length > 0;
 
 const backdropOf = (
   ctx: Ctx,
@@ -1967,14 +2159,13 @@ const backdropOf = (
   key: string,
   timing: Timing,
 ): BackdropOf | undefined => {
-  const painted = (paints: Paints | undefined) =>
-    paints !== undefined && layersOfPaints(paints).length > 0;
-
-  if (!painted(fill) && !painted(stroke?.color)) return undefined;
+  if (!painted(fill) && !painted(stroke?.paint)) {
+    return undefined;
+  }
   const line = stroke === undefined ? 0 : restOf(stroke.width ?? 1);
 
-  return (box) => ({
-    ...shape(
+  return (box) => {
+    const background = shape(
       ctx,
       {
         geometry: rect(
@@ -1988,12 +2179,15 @@ const backdropOf = (
       },
       `${key}/background`,
       timing,
-    )!,
-    authored: { backdrop: true },
-  });
+    );
+    if (!background) {
+      throw new SceneError(`The painted backdrop of "${key}" produced no shape.`);
+    }
+    return { ...background, authored: { backdrop: true } };
+  };
 };
 
-const morphsIn = (el: SceneElement): MorphElement[] =>
+const morphsIn = (el: SceneElement): Array<MorphElement> =>
   el.type === "morph"
     ? el.only === undefined
       ? [el]
@@ -2005,8 +2199,8 @@ const morphsIn = (el: SceneElement): MorphElement[] =>
 const alike = (a: MorphElement, b: MorphElement): boolean =>
   a.states.length === b.states.length &&
   same(
-    a.spans.map(({ start, over }) => [start, over]),
-    b.spans.map(({ start, over }) => [start, over]),
+    a.spans.map(({ start, duration }) => [start, duration]),
+    b.spans.map(({ start, duration }) => [start, duration]),
   ) &&
   same(a.options.curve ?? null, b.options.curve ?? null) &&
   a.options.stagger === b.options.stagger &&
@@ -2018,15 +2212,19 @@ const lifted = (container: SceneElement & { readonly type: "group" }): MorphElem
   const found = container.children.flatMap(morphsIn);
   const [first] = found;
 
-  if (!first) return undefined;
+  if (!first) {
+    return undefined;
+  }
   const label = container.settle?.label ?? "container";
+  const source = writtenAt(container);
 
-  if (found.some((other) => !alike(other, first)))
+  if (found.some((other) => !alike(other, first))) {
     throw new SceneError(
       `A ${label} holds morphs on different spans or with different options, and it reflows with one morph at a time.`,
       `Give them the same states count, spans and options, or put each in a ${label} of its own.`,
-      { node: label, ...(writtenAt(container) && { source: writtenAt(container)! }) },
+      { node: label, ...(source && { source }) },
     );
+  }
 
   const pinned = (s: number) => {
     const swap = (el: SceneElement): SceneElement =>
@@ -2052,15 +2250,20 @@ const checkSlots = (root: GroupNode): void => {
   const seen = new Set<string>();
 
   const visit = (node: SceneNode): void => {
-    if (node.slot !== undefined && seen.has(node.slot))
+    if (node.slot !== undefined && seen.has(node.slot)) {
       throw new SceneError(
         `Two <Slot>s are both named "${node.slot}".`,
         "Give each slot a name of its own.",
       );
+    }
 
-    if (node.slot !== undefined) seen.add(node.slot);
+    if (node.slot !== undefined) {
+      seen.add(node.slot);
+    }
 
-    if (node.kind === "group") node.children.forEach(visit);
+    if (node.kind === "group") {
+      node.children.forEach(visit);
+    }
   };
 
   visit(root);
@@ -2087,21 +2290,24 @@ const lowerScene = (
 ): Scene => {
   const { size } = options;
 
-  if (options.title === undefined)
+  if (options.title === undefined) {
     throw new SceneError(
       "scene() needs a title.",
       'Pass title, as in scene({ size: [800, 600], title: "Orbits" }, ...).',
     );
+  }
 
-  if (!size.every((side) => side > 0 && side < Infinity))
+  if (!size.every((side) => side > 0 && side < Infinity)) {
     throw new SceneError(
       `scene() needs a positive width and height, got ${size[0]} by ${size[1]}.`,
     );
+  }
 
-  if (options.still !== undefined && options.still !== false && !Number.isFinite(options.still))
+  if (options.still !== undefined && options.still !== false && !Number.isFinite(options.still)) {
     throw new SceneError(
       `scene() needs still as a time in seconds, or false, got ${String(options.still)}.`,
     );
+  }
 
   const top = sceneElement(
     expand(build(boundsOf({ x: 0, y: 0, width: size[0], height: size[1] }))),
@@ -2110,21 +2316,25 @@ const lowerScene = (
 
   const duration = options.duration ?? rootLength(top);
 
-  if (duration === undefined)
+  if (duration === undefined) {
     throw new SceneError(
       "scene() needs a duration, or a root that has a length.",
       "Pass duration, or put <Sequence when={span(0, n)}> at the root.",
     );
+  }
 
-  if (!(duration > 0 && duration < Infinity))
+  if (!(duration > 0 && duration < Infinity)) {
     throw new SceneError(`scene() needs a positive duration, got ${duration}.`);
+  }
 
-  for (const [name, time] of Object.entries(options.markers ?? {}))
-    if (!(Number.isFinite(time) && time >= 0 && time <= duration))
+  for (const [name, time] of Object.entries(options.markers ?? {})) {
+    if (!(Number.isFinite(time) && time >= 0 && time <= duration)) {
       throw new SceneError(
         `scene() needs the marker "${name}" at a time from 0 to the duration, ${duration}s, got ${String(time)}.`,
         "Put each marker inside the scene, as in markers: { handoff: 4.5 }.",
       );
+    }
+  }
 
   const ctx: Ctx = {
     tokens: new Map(),
@@ -2139,7 +2349,9 @@ const lowerScene = (
     series: [],
   };
 
-  for (const token of Object.values(options.theme ?? {})) solidOf(ctx, token, "scene()");
+  for (const token of Object.values(options.theme ?? {})) {
+    solidOf(ctx, token, "scene()");
+  }
 
   const children = lowerAll(
     ctx,

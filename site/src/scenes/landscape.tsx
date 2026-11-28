@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import {
   Group,
   Shape,
@@ -11,14 +12,9 @@ import {
   span,
   tokens,
   track,
-  type Geometry,
-  type Paint,
-  type Ref,
-  type SceneElement,
-  type Span,
-  type Vec,
 } from "svjeez";
-import type { Anchor, Child, Layers } from "svjeez/tools";
+import type { Geometry, Paint, Ref, SceneElement, Span, Vec, Anchor, Child, Layers } from "svjeez";
+
 import { BLIP } from "./blip";
 
 /** The picture's own colors by day and by night, which a palette leaves be. */
@@ -70,7 +66,7 @@ export const Sun = ({ at, motion, shine, out }: PieceProps & { shine: Span; out:
     <Group
       origin="at"
       motion={[enter(shine, { from: { scale: 0.6 }, curve: ease.pop }), exit(out)]}
-      rotate={track(0).to(30, span(shine.start, out.end - shine.start), ease.linear)}
+      rotate={track(0).to(30, span(shine.start, out.end - shine.start), { curve: ease.linear })}
     >
       {Array.from({ length: 10 }, (_, i) => (
         <Group rotate={i * 36} origin="at">
@@ -86,7 +82,15 @@ export const Sun = ({ at, motion, shine, out }: PieceProps & { shine: Span; out:
 );
 
 /** Stars that only night shows, twinkling in one after another from `when`. */
-export const Stars = ({ points, when, out }: { points: readonly Vec[]; when: Span; out: Span }) => (
+export const Stars = ({
+  points,
+  when,
+  out,
+}: {
+  points: ReadonlyArray<Vec>;
+  when: Span;
+  out: Span;
+}) => (
   <Group motion={exit(out)}>
     {points.map((at, i) => (
       <Shape
@@ -145,7 +149,7 @@ export const Kite = ({
       geometry={path()
         .moveTo([x, y])
         .curveTo([x + 10, y + 56], [x + 50, y + 76], hand)}
-      stroke={{ color: scenery.string, width: 2, cap: "round" }}
+      stroke={{ paint: scenery.string, width: 2, cap: "round" }}
       draw={track(0).to(1, string)}
       motion={exit(out)}
     />
@@ -169,9 +173,9 @@ export const Cloud = ({ at, motion }: PieceProps) => (
 
 interface BurstProps {
   /** Where and when each burst goes off: the dots fly out over its span. */
-  readonly bursts: readonly { readonly at: Vec | Anchor; readonly when: Span }[];
+  readonly bursts: ReadonlyArray<{ readonly at: Vec | Anchor; readonly when: Span }>;
   /** The directions the dots fly, in degrees. */
-  readonly angles: readonly number[];
+  readonly angles: ReadonlyArray<number>;
   readonly reach: number;
   readonly fill?: Paint;
 }
@@ -180,7 +184,7 @@ interface BurstProps {
 export const Burst = ({ bursts, angles, reach, fill = BLIP.yellow }: BurstProps): SceneElement => {
   const where = bursts.reduce(
     (t, { at, when }) => t.set(at, span(when.start)),
-    track<Vec>([0, 0]).set(bursts[0]!.at, span(0)),
+    track<Vec>([0, 0]).set(required(bursts[0]).at, span(0)),
   );
 
   const fly = (deg: number) => {

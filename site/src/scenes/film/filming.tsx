@@ -1,21 +1,8 @@
+import { required } from "../../required.ts";
 import { Icon } from "@svjeez/icons";
 import { brandReact } from "@svjeez/icons/tabler";
-import {
-  Group,
-  Shape,
-  Stack,
-  Text,
-  circle,
-  ease,
-  enter,
-  path,
-  rect,
-  span,
-  track,
-  type Paint,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, Stack, Text, circle, ease, enter, path, rect, span, track } from "svjeez";
+import type { Paint, SceneElement, Vec } from "svjeez";
 import { Listing } from "./listing";
 import { Note } from "./note";
 import { CODE_COLUMN, RESULT_COLUMN, SHOTS, geist, mono, shown, theme } from "./kit";
@@ -67,14 +54,14 @@ const FRAME = 18;
 const flash = (at: number) =>
   track(0)
     .to(0.5, span(at, 0.05))
-    .to(0, span(at + 0.05, 0.4), ease.out);
+    .to(0, span(at + 0.05, 0.4), { curve: ease.out });
 
-const flashes = (times: readonly number[]) =>
+const flashes = (times: ReadonlyArray<number>) =>
   times
     .slice(1)
     .reduce(
-      (t, at) => t.to(0.5, span(at, 0.05)).to(0, span(at + 0.05, 0.4), ease.out),
-      flash(times[0]!),
+      (t, at) => t.to(0.5, span(at, 0.05)).to(0, span(at + 0.05, 0.4), { curve: ease.out }),
+      flash(required(times[0])),
     );
 
 const tick = path().moveTo([-6, 0]).lineTo([-2, 4]).lineTo([6, -5]);
@@ -85,7 +72,7 @@ const TaskCard = (): SceneElement => (
     <Shape
       geometry={rect(CARD[0], CARD[1], { radius: 12 })}
       fill={theme.background}
-      stroke={{ color: theme.line, width: 1 }}
+      stroke={{ paint: theme.line, width: 1 }}
     />
     <Group offset={[34, 46]}>
       <Shape
@@ -93,12 +80,12 @@ const TaskCard = (): SceneElement => (
         at={[0, 0]}
         anchor="center"
         fill={track<Paint>(theme.background).to(theme.green, span(done, 0.25))}
-        stroke={{ color: track<Paint>(theme.faint).to(theme.green, span(done, 0.25)), width: 1.5 }}
+        stroke={{ paint: track<Paint>(theme.faint).to(theme.green, span(done, 0.25)), width: 1.5 }}
       />
       <Shape
         geometry={tick}
-        stroke={{ color: "#FFFFFF", width: 2.2, cap: "round", join: "round" }}
-        draw={track(0).to(1, span(done + 0.1, 0.3), ease.out)}
+        stroke={{ paint: "#FFFFFF", width: 2.2, cap: "round", join: "round" }}
+        draw={track(0).to(1, span(done + 0.1, 0.3), { curve: ease.out })}
       />
     </Group>
     <Text
@@ -124,7 +111,7 @@ const TaskCard = (): SceneElement => (
         fill={theme.muted}
         opacity={
           from === 0
-            ? track(1).to(0, span(to!, 0.2))
+            ? track(1).to(0, span(required(to), 0.2))
             : to === undefined
               ? track(0).to(1, span(from, 0.25))
               : track(0).to(1, span(from, 0.25)).to(0, span(to, 0.2))
@@ -153,7 +140,7 @@ const Frame = (): SceneElement => {
     <Group offset={[AT[0] - FRAME, AT[1] - FRAME]}>
       <Shape
         geometry={rect(w, h, { radius: 16 })}
-        stroke={{ color: theme.faint, width: 1, dash: [5, 6] }}
+        stroke={{ paint: theme.faint, width: 1, dash: [5, 6] }}
       />
       <Shape
         geometry={rect(w, h, { radius: 16 })}
@@ -169,7 +156,7 @@ export const FRAME_TOP: Vec = [AT[0] + CARD[0] - 40, AT[1] - FRAME];
 export const FILMING = { snaps: [todo, review, last], done } as const;
 
 export const FilmingSlide = (): SceneElement => (
-  <Group motion={shown(SHOTS.filming.over!, 0.1)}>
+  <Group motion={shown(SHOTS.filming.duration, 0.1)}>
     <Listing
       name="card.film.tsx"
       size={20}

@@ -1,4 +1,5 @@
-import { valueAt, type Model } from "svjeez/tools";
+import { valueAt } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import type { ElementNode, Snapshot, TextNode } from "../src/index.ts";
 
 export const box = (props: Partial<ElementNode> = {}): ElementNode => ({
@@ -28,7 +29,7 @@ export const words = (text: string, x = 0, y = 12): TextNode => ({
       x,
       y,
       text,
-      advances: [...text].map(() => 8),
+      advances: Array.from(text, () => 8),
       font: { family: "monospace", weight: 400, italic: false, stretch: 100, size: 14 },
       letterSpacing: 0,
       color: "rgb(0, 0, 0)",
@@ -41,16 +42,20 @@ export const backgroundAt = (model: Model.Scene, path: string, t: number): strin
   const [head, ...rest] = path.split("/");
 
   const lane = model.root.children
-    .flatMap(function walk(node: Model.SceneNode): Model.SceneNode[] {
+    .flatMap(function walk(node: Model.SceneNode): Array<Model.SceneNode> {
       return [node, ...("children" in node ? node.children.flatMap(walk) : [])];
     })
     .find((node) => node.key === `${head}/@track/${rest.join("/@track/")}/@track/background`);
 
-  if (lane?.kind !== "shape") throw new Error(`no background for ${path}`);
+  if (lane?.kind !== "shape") {
+    throw new Error(`no background for ${path}`);
+  }
 
   const fill = valueAt(lane.fill, t, (a) => a);
 
-  if (!Array.isArray(fill)) throw new Error(`the background of ${path} is not a plain color`);
+  if (!Array.isArray(fill)) {
+    throw new Error(`the background of ${path} is not a plain color`);
+  }
 
   return `#${fill
     .slice(0, 3)

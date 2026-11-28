@@ -1,3 +1,4 @@
+// eslint-disable-next-line import/no-namespace -- The host supplies the whole optional module; retain its exact public module type.
 import type * as TypeGpu from "typegpu";
 
 const KEY: unique symbol = Symbol.for("svjeez.typegpu");

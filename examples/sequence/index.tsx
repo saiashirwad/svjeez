@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import { sequence } from "@svjeez/diagrams";
 import { Align, Group, Shape, circle, exit, scene, span, track } from "svjeez";
 import { mono, theme } from "../theme";
@@ -41,7 +42,7 @@ const login = sequence(
 );
 
 const last = login.message(8);
-const home = span(last.span!.start, 0.5);
+const home = span(required(last.span).start, 0.5);
 const LEAVE = span(9.2, 0.6);
 
 export default scene(

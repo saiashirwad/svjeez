@@ -21,11 +21,16 @@ const read = async (bytes: Uint8Array) => {
   const input = new Input({ source: new BufferSource(bytes), formats: ALL_FORMATS });
   const track = await input.getPrimaryVideoTrack();
 
-  if (!track) throw new Error("the video has no video track");
+  if (!track) {
+    throw new Error("the video has no video track");
+  }
   let alpha = 0;
 
-  for await (const packet of new EncodedPacketSink(track).packets())
-    if (packet.sideData.alpha && packet.sideData.alpha.byteLength > 0) alpha++;
+  for await (const packet of new EncodedPacketSink(track).packets()) {
+    if (packet.sideData.alpha && packet.sideData.alpha.byteLength > 0) {
+      alpha++;
+    }
+  }
 
   return {
     mime: await input.getMimeType(),
@@ -41,9 +46,9 @@ const read = async (bytes: Uint8Array) => {
 
 describe("video", () => {
   test("webm is VP9 by default, one frame per 1/fps of the loop", async () => {
-    const clip = await video(slide, { format: "webm", fps: 12, colorScheme: "light" });
+    const clip = await video(slide, { format: "webm", fps: 12, scheme: "light" });
 
-    expect(clip).toMatchObject({ mime: "video/webm", codec: "vp9", frames: 12, playTime: 1 });
+    expect(clip).toMatchObject({ mime: "video/webm", codec: "vp9", frames: 12, duration: 1 });
     expect(await read(clip.bytes)).toMatchObject({
       mime: expect.stringContaining("video/webm"),
       codec: "vp9",
@@ -64,7 +69,7 @@ describe("video", () => {
       scale: 2,
     });
 
-    expect(clip).toMatchObject({ codec: "vp8", frames: 30, playTime: 3 });
+    expect(clip).toMatchObject({ codec: "vp8", frames: 30, duration: 3 });
     expect(await read(clip.bytes)).toMatchObject({
       codec: "vp8",
       width: 128,
@@ -101,7 +106,7 @@ describe("video", () => {
   });
 
   test("an mp4 can't be transparent", async () => {
-    await expect(video(slide, { background: "transparent" })).rejects.toThrow(
+    expect(video(slide, { background: "transparent" })).rejects.toThrow(
       'video() can\'t keep a transparent background in mp4. Use format: "webm"',
     );
   });
@@ -113,7 +118,7 @@ describe("video", () => {
       )),
     );
 
-    const error = await video(still, { format: "webm" }).catch((error: Error) => error);
+    const error = await video(still, { format: "webm" }).catch((error: unknown) => error);
 
     expect(error).toBeInstanceOf(Error);
     expect(String(error)).toContain(
@@ -121,27 +126,27 @@ describe("video", () => {
     );
   });
 
-  test("workers capture in parallel and change nothing in the video", async () => {
-    const one = await video(slide, { format: "webm", fps: 12, workers: 1 });
-    const three = await video(slide, { format: "webm", fps: 12, workers: 3 });
+  test("pages capture in parallel and change nothing in the video", async () => {
+    const one = await video(slide, { format: "webm", fps: 12, pages: 1 });
+    const three = await video(slide, { format: "webm", fps: 12, pages: 3 });
 
-    expect(three).toMatchObject({ frames: one.frames, playTime: one.playTime });
+    expect(three).toMatchObject({ frames: one.frames, duration: one.duration });
     expect(await read(three.bytes)).toMatchObject({ packets: 12, duration: 1 });
   }, 30_000);
 
   test("bad options are rejected by name", async () => {
-    await expect(video(slide, { fps: 0 })).rejects.toThrow(
+    expect(video(slide, { fps: 0 })).rejects.toThrow(
       "video() needs a positive, finite fps, got 0.",
     );
-    await expect(video(slide, { loops: 1.5 })).rejects.toThrow("loops, got 1.5.");
-    await expect(video(slide, { workers: 0 })).rejects.toThrow(
-      "video() needs a positive whole number of workers, got 0.",
+    expect(video(slide, { loops: 1.5 })).rejects.toThrow("loops, got 1.5.");
+    expect(video(slide, { pages: 0 })).rejects.toThrow(
+      "video() needs a positive whole number of pages, got 0.",
     );
-    await expect(video(slide, { scale: 0 })).rejects.toThrow(
+    expect(video(slide, { scale: 0 })).rejects.toThrow(
       "video() needs a positive, finite scale, got 0.",
     );
     // @ts-expect-error mp4 cannot hold VP8
-    await expect(video(slide, { format: "mp4", codec: "vp8" })).rejects.toThrow(
+    expect(video(slide, { format: "mp4", codec: "vp8" })).rejects.toThrow(
       "video() needs a mp4 codec of avc, hevc, vp9, av1, got vp8.",
     );
   });

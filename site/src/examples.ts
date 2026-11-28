@@ -1,4 +1,6 @@
-import { getScene, type SceneImage, type SceneSource } from "@svjeez/astro/scene";
+import { required } from "./required.ts";
+import { getScene } from "@svjeez/astro/scene";
+import type { SceneImage, SceneSource } from "@svjeez/astro/scene";
 import charts from "@examples/charts/index.tsx";
 import clips from "@examples/clips/index.tsx";
 import code from "@examples/code/index.tsx";
@@ -56,7 +58,7 @@ const SCENES = {
 
 export type ExampleName = keyof typeof SCENES;
 
-const ROWS: readonly (readonly (readonly [ExampleName, Span])[])[] = [
+const ROWS: ReadonlyArray<ReadonlyArray<readonly [ExampleName, Span]>> = [
   [
     ["globe", 7],
     ["charts", 5],
@@ -109,7 +111,7 @@ export interface Example {
   readonly moment?: number;
 }
 
-export const examples: readonly Example[] = ROWS.flat().map(([name, span]) => ({
+export const examples: ReadonlyArray<Example> = ROWS.flat().map(([name, span]) => ({
   name,
   span,
   scene: getScene(SCENES[name], { posters: { widths: POSTER_WIDTHS, quality: 0.85 } }),
@@ -120,9 +122,11 @@ export const examples: readonly Example[] = ROWS.flat().map(([name, span]) => ({
 export const example = (name: string) => {
   const i = examples.findIndex((example) => example.name === name);
 
-  if (i < 0) throw new Error(`No example is called ${name}.`);
+  if (i < 0) {
+    throw new Error(`No example is called ${name}.`);
+  }
 
-  const at = (j: number) => examples[(j + examples.length) % examples.length]!;
+  const at = (j: number) => required(examples[(j + examples.length) % examples.length]);
 
   return { ...at(i), prev: at(i - 1), next: at(i + 1) };
 };

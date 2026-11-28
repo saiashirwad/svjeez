@@ -1,7 +1,9 @@
 import { Effect, Layer } from "effect";
+// eslint-disable-next-line import/no-namespace -- The scene module loader exposes the complete svjeez namespace to compiled user modules.
 import * as svjeez from "svjeez";
 import { asError, compileFailure, load } from "./commonjs.ts";
 import type { Body, Define } from "./commonjs.ts";
+
 import type { Namespace } from "./program.ts";
 import { Runner } from "./runner.ts";
 
@@ -10,6 +12,7 @@ const engine: Define = {
   name: "new Function",
   define: (code, path) => {
     // SAFETY: `new Function("require", "exports", code)` is a function of those two parameters.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- FunctionConstructor cannot infer the signature from the supplied parameter names.
     return new Function("require", "exports", `${code}\n//# sourceURL=${path}`) as Body;
   },
 };

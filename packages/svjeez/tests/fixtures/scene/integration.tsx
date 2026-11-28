@@ -1,5 +1,4 @@
 import {
-  type Vec,
   font,
   picture,
   Align,
@@ -22,6 +21,7 @@ import {
   tokens,
   track,
 } from "svjeez";
+import type { Vec } from "svjeez";
 import { fontFixture } from "../../../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -39,7 +39,7 @@ const star = (
   <Shape
     geometry={rect(12, 12, { radius: 3 })}
     fill={theme.accent}
-    rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)}
+    rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
   />
 );
 
@@ -47,17 +47,15 @@ export default scene({ size: [320, 200], duration: 4, title: "Integration", them
   const grid = ref();
   const card = ref();
   const dot = ref();
-  const angle = track(0).to(270, span(0.5, 2.5), ease.inOut);
+  const angle = track(0).to(270, span(0.5, 2.5), { curve: ease.inOut });
   const dim = track(1).to(0.3, span(0, 0.6));
 
-  const cardAt = track<Vec>([60, 110]).to(
-    [200, 110],
-    span(0, 1.2),
-    ease.spring({ stiffness: 120, damping: 14 }),
-  );
+  const cardAt = track<Vec>([60, 110]).to([200, 110], span(0, 1.2), {
+    curve: ease.spring({ stiffness: 120, damping: 14 }),
+  });
 
   const turn = track(0).to(45, cardAt.span.next(0.8));
-  const lateAt = track<Vec>([90, 170]).to([130, 170], span(0, 0.8), ease.inOut);
+  const lateAt = track<Vec>([90, 170]).to([130, 170], span(0, 0.8), { curve: ease.inOut });
 
   return (
     <Group>
@@ -79,7 +77,7 @@ export default scene({ size: [320, 200], duration: 4, title: "Integration", them
       <Arrow
         from={grid.right}
         to={card.left}
-        stroke={{ color: theme.ink, width: 1.5 }}
+        stroke={{ paint: theme.ink, width: 1.5 }}
         bend={0.2}
         inset={4}
       />
@@ -101,7 +99,7 @@ export default scene({ size: [320, 200], duration: 4, title: "Integration", them
         geometry={arc({ radius: 18, sweep: 270 })}
         at={[280, 140]}
         anchor="center"
-        stroke={{ color: theme.accent, width: 4, cap: "round" }}
+        stroke={{ paint: theme.accent, width: 4, cap: "round" }}
         trim={angle.map((a) => [0, a / 270] as const)}
       />
       <Shape
@@ -112,7 +110,7 @@ export default scene({ size: [320, 200], duration: 4, title: "Integration", them
         anchor="center"
         at={angle.map((a) => [250 + a / 6, 186] as const)}
       />
-      <Arrow head="none" from={[250, 160]} to={dot.top} stroke={{ color: theme.cool }} />
+      <Arrow head="none" from={[250, 160]} to={dot.top} stroke={{ paint: theme.cool }} />
       <Group offset={[20, 170]}>{star}</Group>
       <Group offset={[44, 170]} scale={1.5}>
         {star}

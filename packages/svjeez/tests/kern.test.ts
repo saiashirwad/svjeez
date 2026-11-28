@@ -20,5 +20,5 @@ test("a full-size subtable's length fits its u16", () => {
   const table = new DataView(kernTable(pairs)!.buffer);
 
   expect(table.getUint16(2)).toBe(3);
-  expect(table.getUint16(4 + 2)).toBe(14 + 6 * 10000);
+  expect(table.getUint16(4 + 2)).toBe(14 + 6 * 10_000);
 });

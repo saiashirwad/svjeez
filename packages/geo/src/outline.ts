@@ -1,11 +1,12 @@
-import { path, type Geometry } from "svjeez";
+import { path } from "svjeez";
+import type { Geometry } from "svjeez";
 import { simplifyPoints } from "./simplify.ts";
 
 type Tenths = readonly [number, number];
 
 const tenth = (v: number) => Math.round(v * 10);
 
-const straighten = (line: readonly Tenths[], epsilon: number): Tenths[] =>
+const straighten = (line: ReadonlyArray<Tenths>, epsilon: number): Array<Tenths> =>
   simplifyPoints(line, epsilon, ([ax, ay], [bx, by]) => {
     const length = Math.hypot(bx - ax, by - ay);
 
@@ -16,8 +17,8 @@ const straighten = (line: readonly Tenths[], epsilon: number): Tenths[] =>
   });
 
 export const rings = (
-  list: readonly (readonly (readonly [number, number])[])[],
-  closed: readonly boolean[],
+  list: ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  closed: ReadonlyArray<boolean>,
 ): string =>
   list
     .map((ring, i) => {
@@ -29,7 +30,7 @@ export const rings = (
 
 export class Outline {
   #out = "";
-  #line: [number, number][] = [];
+  #line: Array<[number, number]> = [];
   #tail: [number, number] | undefined;
   #closed = false;
   readonly #min: number;
@@ -47,12 +48,18 @@ export class Outline {
 
   lineTo(x: number, y: number): void {
     const point: [number, number] = [tenth(x), tenth(y)];
-    const [lx, ly] = this.#line.at(-1)!;
+    const last = this.#line.at(-1);
+    if (!last) {
+      throw new Error("Outline.lineTo() requires moveTo() first.");
+    }
+    const [lx, ly] = last;
 
     if (Math.hypot(point[0] - lx, point[1] - ly) >= this.#min) {
       this.#line.push(point);
       this.#tail = undefined;
-    } else this.#tail = point;
+    } else {
+      this.#tail = point;
+    }
   }
 
   closePath(): void {
@@ -68,11 +75,14 @@ export class Outline {
   }
 
   #flush(): void {
-    if (!this.#closed && this.#tail) this.#line.push(this.#tail);
+    if (!this.#closed && this.#tail) {
+      this.#line.push(this.#tail);
+    }
     const line = straighten(this.#line, this.#min / 2);
 
-    if (line.length >= (this.#closed ? 3 : 2))
+    if (line.length >= (this.#closed ? 3 : 2)) {
       this.#out += `M${line.map(([x, y]) => `${x / 10} ${y / 10}`).join("L")}${this.#closed ? "Z" : ""}`;
+    }
 
     this.#line = [];
     this.#tail = undefined;

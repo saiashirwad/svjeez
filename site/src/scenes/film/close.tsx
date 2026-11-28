@@ -1,4 +1,5 @@
-import { Group, Stack, Text, ease, enter, span, type SceneElement } from "svjeez";
+import { Group, Stack, Text, ease, enter, span } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { Tag } from "./open";
 import { W, geist, mono, theme } from "./kit";
 

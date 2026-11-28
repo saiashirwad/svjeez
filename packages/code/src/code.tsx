@@ -1,10 +1,14 @@
 /** @jsxImportSource svjeez */
-import { Group, Run, Text, ease, rect, track, type Span } from "svjeez";
-import { SceneError, type Common, type FontValue } from "svjeez/tools";
-import { highlight, type Lang, type Piece } from "./highlight.ts";
-import { faceOf } from "./layout.ts";
+import { Group, Run, Text, ease, rect, track } from "svjeez";
+import type { Span, Common, FontValue } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
+import { highlight } from "./highlight.ts";
+import type { Lang, Piece } from "./highlight.ts";
+import { checkStyle, faceOf } from "./layout.ts";
 import type { Palette } from "./roles.ts";
-import { lines, type CodePart, type Split } from "./split.ts";
+import { lines } from "./split.ts";
+import type { CodePart, Split } from "./split.ts";
 
 /** What `part` may set on one part's text: how it is drawn, not where it sits or what it is called. */
 export type PartStyle = Pick<
@@ -22,7 +26,7 @@ export interface CodeProps extends Common {
   /** How the code is cut into nodes and keyed: `lines` (the default), `codeTokens`, `codeTokens.across(a, b)` or your own split. */
   readonly by?: Split;
   /** Names the lines instead of `line-1`, `line-2`…, one per line, empty ones included. Only with `by={lines}`. */
-  readonly keys?: readonly string[];
+  readonly keys?: ReadonlyArray<string>;
   /**
    * Styles one part of the code, the line or token `by` cut out: its result is spread onto that part's `<Text>`, and may be animated.
    * Dim all but a few tokens with `part={(p) => focus.has(p.key) ? {} : { opacity: 0.3 }}`; it follows a part's key through a morph.
@@ -32,15 +36,16 @@ export interface CodeProps extends Common {
   readonly children: string;
 }
 
-const lengthOf = (pieces: readonly Piece[]): number =>
-  [
-    ...pieces
+const lengthOf = (pieces: ReadonlyArray<Piece>): number =>
+  Array.from(
+    pieces
       .map(([, text]) => text)
       .join("")
       .trimEnd(),
-  ].length;
+  ).length;
 
-const isSource = (value: string | readonly string[]): value is string => typeof value === "string";
+const isSource = (value: string | ReadonlyArray<string>): value is string =>
+  typeof value === "string";
 
 export const Code = ({
   lang,
@@ -56,31 +61,30 @@ export const Code = ({
   children,
   ...common
 }: CodeProps) => {
-  if (!isSource(children))
+  if (!isSource(children)) {
     throw new SceneError(
       "<Code> holds something that is not one string of source code.",
       "Write the code as one string: <Code …>{`const x = 1;`}</Code>.",
     );
+  }
 
-  if (!(size > 0 && Number.isFinite(size)))
-    throw new SceneError(`<Code> needs a positive size, got ${size}.`);
-
-  if (!(lineHeight > 0 && Number.isFinite(lineHeight)))
-    throw new SceneError(`<Code> needs a positive lineHeight, got ${lineHeight}.`);
+  checkStyle({ size, lineHeight }, "<Code>");
 
   const code = highlight(children, lang, { tabSize });
 
-  if (keys && by !== lines)
+  if (keys && by !== lines) {
     throw new SceneError(
       "keys names lines, but this <Code> is split another way.",
       "Leave out keys, or split by={lines}.",
     );
+  }
 
-  if (keys && keys.length !== code.length)
+  if (keys && keys.length !== code.length) {
     throw new SceneError(
       `keys names ${keys.length} lines, but the code has ${code.length}.`,
       "Give one key per line, empty lines included.",
     );
+  }
 
   const face = faceOf(font);
   const parts = by(code).map((part) => ({ ...part, chars: lengthOf(part.pieces) }));
@@ -92,11 +96,13 @@ export const Code = ({
       {parts.map((own) => {
         const { key, line, col, pieces, chars } = own;
 
-        if (chars === 0) return null;
+        if (chars === 0) {
+          return null;
+        }
 
         const when = typing && {
-          start: typing.start + (typing.over * typed) / total,
-          over: (typing.over * chars) / total,
+          start: typing.start + (typing.duration * typed) / total,
+          duration: (typing.duration * chars) / total,
         };
 
         const before = (code[line] ?? [])
@@ -117,7 +123,9 @@ export const Code = ({
             clip={
               when &&
               ((own) =>
-                track(rect(0, own.height)).to(rect(own.width, own.height), when, ease.steps(chars)))
+                track(rect(0, own.height)).to(rect(own.width, own.height), when, {
+                  curve: ease.steps(chars),
+                }))
             }
           >
             {pieces.map(([role, text]) => (

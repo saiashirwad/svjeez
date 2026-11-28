@@ -1,19 +1,17 @@
-import {
-  createHighlighterCoreSync,
-  type LanguageRegistration,
-  type ThemeRegistration,
-} from "shiki/core";
+import { createHighlighterCoreSync } from "shiki/core";
+import type { LanguageRegistration, ThemeRegistration } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { SceneError } from "svjeez/tools";
-import { ROLES, type CodeRole } from "./roles.ts";
+import { ROLES } from "./roles.ts";
+import type { CodeRole } from "./roles.ts";
 import { SCOPES } from "./scopes.ts";
 
 export type Piece = readonly [role: CodeRole, text: string];
 
-export type Highlighted = readonly (readonly Piece[])[];
+export type Highlighted = ReadonlyArray<ReadonlyArray<Piece>>;
 
 /** A Shiki grammar: one that `@svjeez/code` exports, or any language's own module, as `import toml from "shiki/langs/toml.mjs"`. A list loads them all and highlights as the last one, so `[ts, bash, md]` is Markdown whose fenced code is TypeScript or Bash. */
-export type Lang = LanguageRegistration | readonly Lang[];
+export type Lang = LanguageRegistration | ReadonlyArray<Lang>;
 
 export interface HighlightOptions {
   readonly tabSize?: number;
@@ -46,9 +44,9 @@ const highlighterOf = () =>
 
 const loaded = new Set<string>();
 
-const isList = (lang: Lang): lang is readonly Lang[] => Array.isArray(lang);
+const isList = (lang: Lang): lang is ReadonlyArray<Lang> => Array.isArray(lang);
 
-const registrationsOf = (lang: Lang): LanguageRegistration[] =>
+const registrationsOf = (lang: Lang): Array<LanguageRegistration> =>
   isList(lang) ? lang.flatMap(registrationsOf) : [lang];
 
 const expandTabs = (line: string, tabSize: number): string => {
@@ -71,15 +69,16 @@ const expandTabs = (line: string, tabSize: number): string => {
 };
 
 /** The source's lines as `<Code>` lays them out: line endings unified, a final newline dropped, tabs expanded. */
-export const sourceLines = (source: string, tabSize = 2): string[] => {
-  if (!Number.isInteger(tabSize) || tabSize < 1)
+export const sourceLines = (source: string, tabSize = 2): Array<string> => {
+  if (!Number.isInteger(tabSize) || tabSize < 1) {
     throw new SceneError(
       `tabSize is ${tabSize}.`,
       "Give a whole number of at least 1, the spaces a tab becomes.",
     );
+  }
 
   return source
-    .replace(/\r\n?/g, "\n")
+    .replaceAll(/\r\n?/g, "\n")
     .replace(/\n$/, "")
     .split("\n")
     .map((line) => expandTabs(line, tabSize));
@@ -94,18 +93,21 @@ export const highlight = (
   const grammars = registrationsOf(lang);
   const language = grammars.at(-1);
 
-  if (!language)
+  if (!language) {
     throw new SceneError(
       "lang is an empty list of grammars.",
       "Give a grammar, such as ts from @svjeez/code, or a list that ends in one.",
     );
+  }
 
   const highlighter = highlighterOf();
 
   if (grammars.some(({ name }) => !loaded.has(name))) {
     highlighter.loadLanguageSync(...grammars);
 
-    for (const { name } of grammars) loaded.add(name);
+    for (const { name } of grammars) {
+      loaded.add(name);
+    }
   }
 
   const lines = highlighter.codeToTokensBase(text, {
@@ -115,14 +117,17 @@ export const highlight = (
   });
 
   return lines.map((tokens) => {
-    const pieces: [CodeRole, string][] = [];
+    const pieces: Array<[CodeRole, string]> = [];
 
     for (const { content, color } of tokens) {
       const role = roleOf.get(color?.toLowerCase() ?? "") ?? "plain";
       const last = pieces.at(-1);
 
-      if (last?.[0] === role) last[1] += content;
-      else pieces.push([role, content]);
+      if (last?.[0] === role) {
+        last[1] += content;
+      } else {
+        pieces.push([role, content]);
+      }
     }
 
     return pieces;

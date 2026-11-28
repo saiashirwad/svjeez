@@ -65,7 +65,9 @@ const load = (source: Files = files) =>
   );
 
 const editable = (prop: Prop | undefined) => {
-  if (!prop?.editable) throw new Error("expected an editable prop");
+  if (!prop?.editable) {
+    throw new Error("expected an editable prop");
+  }
 
   return prop;
 };
@@ -233,6 +235,8 @@ export const NoteCard = component({
     expect(ids).toContain("one/note");
     expect(ids.length).toBeGreaterThan(3);
 
-    for (const id of ids) expect(locate(parsed, id), id).toBeDefined();
+    for (const id of ids) {
+      expect(locate(parsed, id), id).toBeDefined();
+    }
   });
 });

@@ -1,18 +1,6 @@
 import { Chart, area, bars, curve } from "@svjeez/charts";
-import {
-  Group,
-  Shape,
-  Text,
-  ease,
-  enter,
-  exit,
-  line,
-  rect,
-  scene,
-  span,
-  track,
-  type Paint,
-} from "svjeez";
+import { Group, Shape, Text, ease, enter, exit, line, rect, scene, span, track } from "svjeez";
+import type { Paint } from "svjeez";
 import { geist } from "../fonts/faces";
 import { mono, theme } from "../theme";
 
@@ -118,16 +106,18 @@ export default scene(
                 curve: curve.monotone,
                 dots: 3.5,
                 label: "median",
-                draw: track(0).to(1, span(1.2, 1.8), ease.linear),
+                draw: track(0).to(1, span(1.2, 1.8), { curve: ease.linear }),
               },
             ),
           ]}
         >
+          {/* Scale accessors are closure-backed functions; neither reads `this`. */}
+          {/* oxlint-disable-next-line typescript/unbound-method */}
           {({ x, y }) => (
             <Group key="ships" motion={rise(2.8)}>
               <Shape
                 geometry={line([x(8), y(30)], [x(8), y(0)])}
-                stroke={{ color: theme.border, width: 1.5, dash: [4, 4] }}
+                stroke={{ paint: theme.border, width: 1.5, dash: [4, 4] }}
               />
               <Text
                 font={geist}

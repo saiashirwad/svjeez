@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import { google } from "@svjeez/fonts";
 import {
   Group,
@@ -14,9 +15,8 @@ import {
   scene,
   span,
   track,
-  type PictureData,
-  type Vec,
 } from "svjeez";
+import type { PictureData, Vec } from "svjeez";
 import { geist } from "../fonts/faces";
 
 const serif = await google("Instrument Serif");
@@ -43,7 +43,7 @@ interface Shot {
   readonly zoom: readonly [number, number];
 }
 
-const shots: readonly Shot[] = [
+const shots: ReadonlyArray<Shot> = [
   {
     src: fjord,
     title: "I. The edge",
@@ -102,7 +102,7 @@ const shots: readonly Shot[] = [
 
 const opening = span(0, 3.2);
 const cuts = span(opening.end - 0.6, hold).cascade(shots.length, hold - dissolve);
-const closing = span(cuts.at(-1)!.end - 0.4, 3.6);
+const closing = span(required(cuts.at(-1)).end - 0.4, 3.6);
 const duration = closing.end;
 
 const Title = ({ size, sub }: { size: number; sub: string }) => (
@@ -135,7 +135,7 @@ export default scene(
     size: [640, 360],
     duration,
     title: "Northbound, a film in six stills",
-    still: cuts[2]!.start + 2,
+    still: required(cuts[2]).start + 2,
   },
   (canvas) => (
     <Group>
@@ -146,7 +146,7 @@ export default scene(
         </Group>
       </Sequence>
       {shots.map(({ src, title, focus, zoom }, i) => (
-        <Sequence when={cuts[i]!}>
+        <Sequence when={required(cuts[i])}>
           <Group
             motion={[
               enter(span(0, dissolve), { curve: ease.inOut }),
@@ -160,8 +160,8 @@ export default scene(
               at={[0, bar]}
               width={frame.width}
               height={frame.height}
-              focus={track<Vec>(focus[0]).to(focus[1], span(0, hold), ease.inOut)}
-              zoom={track(zoom[0]).to(zoom[1], span(0, hold), ease.linear)}
+              focus={track<Vec>(focus[0]).to(focus[1], span(0, hold), { curve: ease.inOut })}
+              zoom={track(zoom[0]).to(zoom[1], span(0, hold), { curve: ease.linear })}
             />
             <Shape
               geometry={rect(frame.width, frame.height)}

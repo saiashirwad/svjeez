@@ -5,7 +5,7 @@ import Column from "./Column.tsx";
 import Header from "./Header.tsx";
 import type { Task } from "./Task.ts";
 
-const START: readonly Task[] = [
+const START: ReadonlyArray<Task> = [
   { id: 1, title: "Sketch the board", note: "Two columns, soft shadows", done: false },
   { id: 2, title: "Wire up the cards", note: "Buttons move them across", done: false },
   { id: 3, title: "Ship the first draft", note: "Light and dark, both", done: true },

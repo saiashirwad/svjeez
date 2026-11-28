@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import {
   Group,
   Shape,
@@ -13,13 +14,11 @@ import {
   rect,
   span,
   track,
-  type Color,
-  type Paint,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Color, Paint, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 
 export const KRAFT = 7;
 
@@ -33,7 +32,7 @@ const grainy = (light: Color, dark: Color, seed: number): Paint =>
     octaves: 2,
     seed,
     rotate: 20,
-    ramp: [
+    stops: [
       [0.3, dark],
       [0.55, light],
       [0.75, light],
@@ -106,12 +105,17 @@ const Tuft = ({ deg, size, tone }: { deg: number; size: number; tone: Color }): 
 };
 
 const tufts = (() => {
-  const out: SceneElement[] = [];
-  const tones: Color[] = ["#3F6B2F", "#4F7C38", "#2F5527", "#648F43"];
+  const out: Array<SceneElement> = [];
+  const tones: Array<Color> = ["#3F6B2F", "#4F7C38", "#2F5527", "#648F43"];
 
   for (let deg = -26, i = 0; deg <= 26; deg += 0.55 + rnd() * 0.7, i += 1) {
     out.push(
-      <Tuft key={i} deg={deg} size={9 + rnd() * 16} tone={tones[i % tones.length] ?? tones[0]!} />,
+      <Tuft
+        key={i}
+        deg={deg}
+        size={9 + rnd() * 16}
+        tone={tones[i % tones.length] ?? required(tones[0])}
+      />,
     );
   }
 
@@ -120,13 +124,13 @@ const tufts = (() => {
 
 /** Flecks of darker pigment stippled along the edge of the grass and the soil line. */
 const Stipple = ({ r, tone, width }: { r: number; tone: Color; width: number }): SceneElement => (
-  <Shape geometry={circle(r)} stroke={{ color: tone, width, dash: [1.2, 5.5], cap: "round" }} />
+  <Shape geometry={circle(r)} stroke={{ paint: tone, width, dash: [1.2, 5.5], cap: "round" }} />
 );
 
 /** The hill: flat grass and soil circles that turn slowly about their center, so tufts slide under the riders. */
 const Hill = (): SceneElement => (
   <Group offset={[cx, cy]}>
-    <Group rotate={track(0).to(-4.2, span(0, KRAFT), ease.linear)} origin="own">
+    <Group rotate={track(0).to(-4.2, span(0, KRAFT), { curve: ease.linear })} origin="own">
       <Shape geometry={circle(R)} fill="#7DA14E" />
       <Stipple r={R - 3} tone="#3C6A2C" width={7} />
       <Stipple r={R - 10} tone="#4A7A34" width={5} />
@@ -152,7 +156,7 @@ const HillGrain = (): SceneElement => (
             frequency: [0.06, 0.2],
             octaves: 4,
             seed: 31,
-            ramp: [
+            stops: [
               [0.3, "#7F9A62"],
               [0.6, "#E8EED8"],
               [0.8, "#FFFFFF"],
@@ -169,7 +173,7 @@ const HillGrain = (): SceneElement => (
         frequency: 0.9,
         octaves: 1,
         seed: 7,
-        ramp: [
+        stops: [
           [0.45, "#6A5036"],
           [0.62, "#FFFFFF"],
         ],
@@ -193,7 +197,7 @@ const KraftPaper = (): SceneElement => (
             octaves: 3,
             seed: 3,
             rotate: -8,
-            ramp: [
+            stops: [
               [0.3, "#B49E70"],
               [0.55, alpha("#CDB98F", 0)],
               [0.75, "#E2D2AC"],
@@ -207,7 +211,7 @@ const KraftPaper = (): SceneElement => (
             octaves: 2,
             seed: 9,
             rotate: 62,
-            ramp: [
+            stops: [
               [0.35, "#A98F5E"],
               [0.6, alpha("#CDB98F", 0)],
             ],
@@ -219,7 +223,7 @@ const KraftPaper = (): SceneElement => (
             frequency: 0.004,
             octaves: 3,
             seed: 17,
-            ramp: [
+            stops: [
               [0.3, "#BBA676"],
               [0.7, alpha("#D8C69C", 0)],
             ],
@@ -231,7 +235,7 @@ const KraftPaper = (): SceneElement => (
             frequency: 0.55,
             octaves: 1,
             seed: 23,
-            ramp: [
+            stops: [
               [0.68, alpha("#5B4326", 0)],
               [0.74, "#5B4326"],
             ],
@@ -244,7 +248,7 @@ const KraftPaper = (): SceneElement => (
             octaves: 1,
             seed: 41,
             rotate: 35,
-            ramp: [
+            stops: [
               [0.64, alpha("#F0E4C4", 0)],
               [0.72, "#F0E4C4"],
             ],
@@ -267,7 +271,7 @@ const Tooth = (): SceneElement => (
       frequency: 0.75,
       octaves: 2,
       seed: 52,
-      ramp: [
+      stops: [
         [0.25, "#BDAE92"],
         [0.55, "#F6F0E2"],
         [0.7, "#FFFFFF"],
@@ -309,7 +313,7 @@ export const Kraft = (): SceneElement => (
   <Group>
     <Group
       motion={{
-        offset: track<Vec>([6, 0]).to([-14, 5], span(0, KRAFT), ease.linear),
+        offset: track<Vec>([6, 0]).to([-14, 5], span(0, KRAFT), { curve: ease.linear }),
       }}
     >
       <KraftPaper />
@@ -320,7 +324,7 @@ export const Kraft = (): SceneElement => (
         key="horizon"
         geometry={ground.visible(ground.reach)}
         offset={ground.center}
-        stroke={{ color: "#3C6A2C", width: 4 }}
+        stroke={{ paint: "#3C6A2C", width: 4 }}
       />
       {riders.map((r) => (
         <Rider key={r.x} {...r} />

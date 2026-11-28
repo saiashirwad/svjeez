@@ -1,20 +1,9 @@
 /** @jsxImportSource svjeez */
 import { describe, expect, test } from "bun:test";
-import {
-  Group,
-  Shape,
-  Stack,
-  Text,
-  ease,
-  font,
-  rect,
-  scene,
-  span,
-  timeAt,
-  track,
-  type Vec,
-} from "svjeez";
-import { check, describe as describeScene, type Model } from "svjeez/tools";
+import { Group, Shape, Stack, Text, ease, font, rect, scene, span, timeAt, track } from "svjeez";
+import type { Vec } from "svjeez";
+import { check, describe as describeScene } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const regular = await font.load(fontFixture("ABeeZee-Regular"));
@@ -22,10 +11,10 @@ const regular = await font.load(fontFixture("ABeeZee-Regular"));
 describe("timing helpers: open-span springs, loop phase, ease.at, timeAt, distribute, pace", () => {
   test("open-span spring automatically uses spring.settle", () => {
     const pop = ease.spring({ stiffness: 260, damping: 14 });
-    const scale = track(0).to(1, span(0.5), pop);
+    const scale = track(0).to(1, span(0.5), { curve: pop });
 
     expect(scale.span.start).toBeCloseTo(0.5, 5);
-    expect(scale.span.over).toBeCloseTo(pop.settle, 5);
+    expect(scale.span.duration).toBeCloseTo(pop.settle, 5);
 
     const model = scene({ size: [100, 100], duration: 4, loop: false, title: "Spring" }, () => (
       <Group>
@@ -37,8 +26,8 @@ describe("timing helpers: open-span springs, loop phase, ease.at, timeAt, distri
   });
 
   test("loop(period, { phase }) starts a looping track mid-cycle", () => {
-    const base = track(0).to(100, span(0, 4), ease.linear).loop(4);
-    const shifted = track(0).to(100, span(0, 4), ease.linear).loop(4, { phase: 1 });
+    const base = track(0).to(100, span(0, 4), { curve: ease.linear }).loop(4);
+    const shifted = track(0).to(100, span(0, 4), { curve: ease.linear }).loop(4, { phase: 1 });
 
     const model = scene({ size: [200, 100], duration: 4, title: "Phase" }, () => (
       <Group>
@@ -74,12 +63,12 @@ describe("timing helpers: open-span springs, loop phase, ease.at, timeAt, distri
   });
 
   test("timeAt finds when a track crosses a target value", () => {
-    const linearTrack = track(0).to(100, span(1, 2), ease.linear);
+    const linearTrack = track(0).to(100, span(1, 2), { curve: ease.linear });
     expect(timeAt(linearTrack, 50)).toBeCloseTo(2, 4);
     expect(timeAt(linearTrack, 0)).toBeCloseTo(0, 4);
     expect(timeAt(linearTrack, 150)).toBeUndefined();
 
-    const easedTrack = track(0).to(1, span(0.5, 2), ease.inOut);
+    const easedTrack = track(0).to(1, span(0.5, 2), { curve: ease.inOut });
     const t = timeAt(easedTrack, 0.75)!;
     expect(t).toBeGreaterThan(1.5);
     expect(t).toBeLessThan(2.5);
@@ -98,9 +87,9 @@ describe("timing helpers: open-span springs, loop phase, ease.at, timeAt, distri
 
     const paced = window.pace([1, 2, 1], { gap: 0.5 });
     expect(paced).toHaveLength(3);
-    expect(paced[0]!.over).toBeCloseTo(1, 5);
-    expect(paced[1]!.over).toBeCloseTo(2, 5);
-    expect(paced[2]!.over).toBeCloseTo(1, 5);
+    expect(paced[0]!.duration).toBeCloseTo(1, 5);
+    expect(paced[1]!.duration).toBeCloseTo(2, 5);
+    expect(paced[2]!.duration).toBeCloseTo(1, 5);
     expect(paced[2]!.end).toBeCloseTo(6, 5);
   });
 });
@@ -138,12 +127,16 @@ describe("origin.frame and Stack baseline / negative gap / child-named errors", 
 
     const row = model.root.children[0]!;
 
-    if (row.kind !== "group") throw new Error("expected group");
+    if (row.kind !== "group") {
+      throw new Error("expected group");
+    }
 
     const big = row.children.find((c): c is Model.TextNode => c.key === "row/big")!;
     const small = row.children.find((c): c is Model.TextNode => c.key === "row/small")!;
 
-    if (!Array.isArray(big.at) || !Array.isArray(small.at)) throw new Error("expected static at");
+    if (!Array.isArray(big.at) || !Array.isArray(small.at)) {
+      throw new Error("expected static at");
+    }
     const bigY = big.at[1] + big.lines[0]!.at[1];
     const smallY = small.at[1] + small.lines[0]!.at[1];
 

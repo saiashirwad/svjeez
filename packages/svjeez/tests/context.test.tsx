@@ -11,10 +11,10 @@ import {
   scene,
   span,
   track,
-  type Slots,
-  type SceneElement,
 } from "svjeez";
-import { isLane, propsOf, SceneError, type Model } from "svjeez/tools";
+import type { Slots, SceneElement } from "svjeez";
+import { isLane, propsOf, SceneError } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 
 const Tone = context("none");
 
@@ -22,7 +22,7 @@ const Probe = ({ n }: { readonly n: number }): SceneElement => (
   <Shape id={`${Tone.read()}${n}`} geometry={circle(2)} fill="#000000" />
 );
 
-const idsOf = (node: Model.SceneNode): string[] => [
+const idsOf = (node: Model.SceneNode): Array<string> => [
   ...(node.id === undefined ? [] : [node.id]),
   ...(node.kind === "group"
     ? [...(node.mask ? idsOf(node.mask) : []), ...node.children.flatMap(idsOf)]
@@ -32,13 +32,18 @@ const idsOf = (node: Model.SceneNode): string[] => [
 const made = (build: () => SceneElement, duration?: number): Model.Scene =>
   scene({ size: [100, 100], title: "Context", ...(duration && { duration }) }, build);
 
-const beat = (over: number, key: string): SceneElement => (
-  <Sequence when={span(0, over)}>
-    <Shape key={key} geometry={circle(2)} fill="#000000" opacity={track(0).to(1, span(0, over))} />
+const beat = (duration: number, key: string): SceneElement => (
+  <Sequence when={span(0, duration)}>
+    <Shape
+      key={key}
+      geometry={circle(2)}
+      fill="#000000"
+      opacity={track(0).to(1, span(0, duration))}
+    />
   </Sequence>
 );
 
-const startOf = (model: Model.Scene, key: string, over: number): number => {
+const startOf = (model: Model.Scene, key: string, duration: number): number => {
   const find = (node: Model.SceneNode): Model.SceneNode | undefined =>
     node.key.endsWith(key)
       ? node
@@ -46,9 +51,9 @@ const startOf = (model: Model.Scene, key: string, over: number): number => {
         ? node.children.map(find).find(Boolean)
         : undefined;
 
-  const value = find(model.root)!.layers.at(-1)!.opacity!;
+  const value = find(model.root)!.layers.at(-1)!.opacity;
 
-  return isLane(value) ? value.keys.find((key) => key.value === 1)!.t - over : -1;
+  return isLane(value) ? value.keys.find((key) => key.value === 1)!.t - duration : -1;
 };
 
 describe("context()", () => {
@@ -115,6 +120,15 @@ describe("context()", () => {
   });
 });
 
+const seriesGapPutsSecondsBetweenChildrenNegativeOverlapsThemPositive = (gap: number) =>
+  made(() => (
+    <Series gap={gap}>
+      {beat(2, "a")}
+      {beat(3, "b")}
+      {beat(1, "c")}
+    </Series>
+  ));
+
 describe("<Series>", () => {
   test("starts each child where the one before ends, and nests", () => {
     const model = made(() => (
@@ -134,16 +148,7 @@ describe("<Series>", () => {
   });
 
   test("gap puts seconds between children: negative overlaps them, positive leaves a pause", () => {
-    const series = (gap: number) =>
-      made(() => (
-        <Series gap={gap}>
-          {beat(2, "a")}
-          {beat(3, "b")}
-          {beat(1, "c")}
-        </Series>
-      ));
-
-    const overlapped = series(-0.5);
+    const overlapped = seriesGapPutsSecondsBetweenChildrenNegativeOverlapsThemPositive(-0.5);
 
     expect([
       startOf(overlapped, "a", 2),
@@ -152,7 +157,7 @@ describe("<Series>", () => {
     ]).toEqual([0, 1.5, 4]);
     expect(overlapped.duration).toBe(5);
 
-    const paused = series(1);
+    const paused = seriesGapPutsSecondsBetweenChildrenNegativeOverlapsThemPositive(1);
 
     expect([startOf(paused, "a", 2), startOf(paused, "b", 3), startOf(paused, "c", 1)]).toEqual([
       0, 3, 7,
@@ -189,8 +194,8 @@ describe("scene duration", () => {
     const error = (() => {
       try {
         made(() => <Shape geometry={circle(2)} fill="#000000" />);
-      } catch (thrown) {
-        return thrown;
+      } catch (error_) {
+        return error_;
       }
     })();
 
@@ -198,15 +203,17 @@ describe("scene duration", () => {
   });
 });
 
+const CardReadsThePropsAnUnbuiltElementWasWrittenWith = ({
+  size,
+}: {
+  readonly size: number;
+}): SceneElement => <Shape geometry={circle(size)} fill="#000000" />;
+
 describe("propsOf()", () => {
   test("reads the props an unbuilt element was written with", () => {
-    const Card = ({ size }: { readonly size: number }): SceneElement => (
-      <Shape geometry={circle(size)} fill="#000000" />
-    );
+    const el = <CardReadsThePropsAnUnbuiltElementWasWrittenWith size={7} />;
 
-    const el = <Card size={7} />;
-
-    expect(propsOf(el, Card)).toEqual({ size: 7 });
+    expect(propsOf(el, CardReadsThePropsAnUnbuiltElementWasWrittenWith)).toEqual({ size: 7 });
     expect(propsOf(el, Probe)).toBeUndefined();
   });
 });

@@ -1,9 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import { Group, Shape, circle, font, scene, span } from "svjeez";
-import { SceneError, check, svg, type Child } from "svjeez/tools";
+import type { Child } from "svjeez";
+
+import { SceneError, check, svg } from "svjeez/tools";
 import type { DiagramColors } from "../src/kit.tsx";
 import { kanban } from "../src/kanban.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const markedHelper = (priority: "medium" | "high") =>
+  svg.emit(
+    draw(
+      kanban(
+        { columns: [{ id: "c", label: "C", cards: [{ id: "a", label: "x", priority }] }] },
+        options,
+      ).node,
+    ),
+  );
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
@@ -33,7 +45,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -43,11 +57,11 @@ const thrown = (run: () => void): SceneError => {
 interface Loose {
   readonly id: string;
   readonly label: string;
-  readonly cards?: readonly {
+  readonly cards?: ReadonlyArray<{
     readonly id: string;
     readonly label: string;
     readonly priority?: string;
-  }[];
+  }>;
 }
 
 const spec = {
@@ -71,8 +85,9 @@ describe("kanban", () => {
   test("draws column titles, counts, cards and their details without problems", () => {
     const markup = svg.emit(draw(make().node));
 
-    for (const text of ["Todo", "documentation for the", "DOC-1", "mia", "Ship"])
+    for (const text of ["Todo", "documentation for the", "DOC-1", "mia", "Ship"]) {
       expect(markup).toContain(text);
+    }
     expect(errorsOf(make().node)).toEqual([]);
   });
 
@@ -99,17 +114,7 @@ describe("kanban", () => {
   });
 
   test("a priority adds a mark, a medium card gets none", () => {
-    const marked = (priority: "medium" | "high") =>
-      svg.emit(
-        draw(
-          kanban(
-            { columns: [{ id: "c", label: "C", cards: [{ id: "a", label: "x", priority }] }] },
-            options,
-          ).node,
-        ),
-      );
-
-    expect(marked("high").length).toBeGreaterThan(marked("medium").length);
+    expect(markedHelper("high").length).toBeGreaterThan(markedHelper("medium").length);
   });
 
   test("columns and cards enter in reading order", () => {
@@ -123,8 +128,9 @@ describe("kanban", () => {
   });
 
   test("reports bad input in one sentence with a fix", () => {
-    const bad = (columns: readonly Loose[], extra = {}) =>
+    const bad = (columns: ReadonlyArray<Loose>, extra = {}) =>
       // SAFETY: the test feeds deliberately wrong input.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
       thrown(() => kanban({ columns } as never, { ...options, ...extra }));
 
     expect(bad([{ id: "a", label: "A", cards: [{ id: "a", label: "B" }] }]).problem).toContain(
@@ -137,6 +143,6 @@ describe("kanban", () => {
     expect(bad([]).problem).toContain("at least one");
     expect(bad([{ id: "a", label: "A" }], { columnWidth: 50 }).problem).toContain("columnWidth");
     // SAFETY: the test names a part the types would reject.
-    expect(thrown(() => make().part("nope" as "a")).problem).toContain('has no part "nope"');
+    expect(thrown(() => make().part("nope")).problem).toContain('has no part "nope"');
   });
 });

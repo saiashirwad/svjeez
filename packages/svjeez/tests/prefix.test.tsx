@@ -27,7 +27,7 @@ const model = scene({ size: [100, 100], duration: 4, title: "P", desc: "D", stil
     <Shape
       geometry={circle(4)}
       fill="#000000"
-      effects={[blur(track(0).to(4, span(2, 1), ease.linear))]}
+      effects={[blur(track(0).to(4, span(2, 1), { curve: ease.linear }))]}
     />
     <Shape geometry={circle(4)} fill="#000000" motion={{ scale: track(1).to(2, span(2, 1)) }} />
   </Group>
@@ -96,10 +96,14 @@ describe("prefix", () => {
   });
 
   test("a prefix must be a CSS identifier start", () => {
-    for (const bad of ["1a", "-a", "a b", "a.b", 'a"b'])
+    for (const bad of ["1a", "-a", "a b", "a.b", 'a"b']) {
       expect(() => emit(bad)).toThrow(/needs a prefix/);
+    }
   });
 });
+
+const warningsAPrefixedSceneStillWarnsAboutAFilterOver = (source: string) =>
+  validateSvg(source).warnings.filter((w) => w.includes("animated elements"));
 
 test("a prefixed scene still warns about a filter over many animated elements", () => {
   const glow = scene({ size: [100, 100], duration: 2, title: "Glow" }, () => (
@@ -116,9 +120,8 @@ test("a prefixed scene still warns about a filter over many animated elements", 
     </Group>
   ));
 
-  const warnings = (source: string) =>
-    validateSvg(source).warnings.filter((w) => w.includes("animated elements"));
-
-  expect(warnings(svg.emit(glow))).toHaveLength(1);
-  expect(warnings(svg.emit(glow, { prefix: "p-" }))).toHaveLength(1);
+  expect(warningsAPrefixedSceneStillWarnsAboutAFilterOver(svg.emit(glow))).toHaveLength(1);
+  expect(
+    warningsAPrefixedSceneStillWarnsAboutAFilterOver(svg.emit(glow, { prefix: "p-" })),
+  ).toHaveLength(1);
 });

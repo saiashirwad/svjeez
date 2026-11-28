@@ -1,14 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chromium, type Browser } from "playwright-core";
+import { chromium } from "playwright-core";
+import type { Browser } from "playwright-core";
 import { scene } from "svjeez";
 import { placements } from "svjeez/tools";
-import {
-  captureScript,
-  compile,
-  mergeSchemes,
-  type Animation,
-  type Snapshot,
-} from "../src/index.ts";
+import { captureScript, compile, mergeSchemes } from "../src/index.ts";
+import type { Animation, Snapshot } from "../src/index.ts";
 import { box, snapshot } from "./fixtures.ts";
 
 const anim = (props: Partial<Animation>): Animation => ({
@@ -57,7 +53,7 @@ describe("endless animation that starts in a later state", () => {
       ),
     }));
 
-    expect(() => compile(states, { over: 0.3, hold: 0.7 })).not.toThrow();
+    expect(() => compile(states, { duration: 0.3, hold: 0.7 })).not.toThrow();
   });
 });
 
@@ -143,36 +139,10 @@ describe("on a real page", () => {
   });
 
   test("a background-color animation survives both schemes", async () => {
-    const shoot = async (scheme: "light" | "dark", at: number) => {
-      const page = await browser.newPage({
-        viewport: { width: 100, height: 100 },
-        colorScheme: scheme,
-      });
-
-      await page.setContent(`<!doctype html><style>
-        html, body { margin: 0 }
-        @keyframes pulse { from { background-color: rgb(255, 0, 0) } to { background-color: rgb(0, 0, 255) } }
-        #b { width: 40px; height: 40px; animation: pulse 2s linear infinite }
-      </style><div id="app"><div id="b"></div></div>`);
-
-      await page.evaluate(async (ms) => {
-        for (const a of document.getAnimations()) {
-          a.pause();
-          a.currentTime = ms;
-          a.play();
-        }
-      }, at);
-
-      const snap = await page.evaluate<Snapshot>(
-        `(${captureScript})(document.getElementById("app"))`,
-      );
-
-      await page.close();
-
-      return snap;
-    };
-
-    const merged = mergeSchemes(await shoot("light", 500), await shoot("dark", 900));
+    const merged = mergeSchemes(
+      await shoot(browser, "light", 500),
+      await shoot(browser, "dark", 900),
+    );
     const compiled = compile(merged);
 
     expect(compiled.diagnostics).toEqual([]);
@@ -184,3 +154,25 @@ describe("on a real page", () => {
     expect(compiled.duration).toBeGreaterThan(0);
   });
 });
+
+const shoot = async (browser: Browser, scheme: "light" | "dark", at: number) => {
+  const page = await browser.newPage({
+    viewport: { width: 100, height: 100 },
+    colorScheme: scheme,
+  });
+  await page.setContent(`<!doctype html><style>
+    html, body { margin: 0 }
+    @keyframes pulse { from { background-color: rgb(255, 0, 0) } to { background-color: rgb(0, 0, 255) } }
+    #b { width: 40px; height: 40px; animation: pulse 2s linear infinite }
+  </style><div id="app"><div id="b"></div></div>`);
+  await page.evaluate((ms) => {
+    for (const a of document.getAnimations()) {
+      a.pause();
+      a.currentTime = ms;
+      a.play();
+    }
+  }, at);
+  const snap = await page.evaluate<Snapshot>(`(${captureScript})(document.getElementById("app"))`);
+  await page.close();
+  return snap;
+};

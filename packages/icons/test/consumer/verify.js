@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { Icon } from "@svjeez/icons";
+// eslint-disable-next-line import/no-namespace -- Verify that the published package includes the entire generated catalog.
 import * as lucide from "@svjeez/icons/lucide";
+// eslint-disable-next-line import/no-namespace -- Verify that the published package includes the entire generated catalog.
 import * as tabler from "@svjeez/icons/tabler";
 import { scene } from "svjeez";
 import { svg } from "svjeez/tools";

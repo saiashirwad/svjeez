@@ -14,9 +14,8 @@ import {
   rect,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { ivory, mono, slate } from "./kit";
 
 const KM_PER_SECOND = 0.25;
@@ -53,9 +52,11 @@ const Sparkline = ({ length }: { readonly length: number }): SceneElement => {
       <Shape geometry={rect(...SPARK, { radius: 3 })} fill={alpha(ink, 0.08)} />
       <Shape
         geometry={line(...points)}
-        stroke={{ color: ink, width: 1.4, cap: "round", join: "round" }}
+        stroke={{ paint: ink, width: 1.4, cap: "round", join: "round" }}
         motion={{
-          offset: track<Vec>([0, 0]).to([-length * PX_PER_SECOND, 0], span(0, length), ease.linear),
+          offset: track<Vec>([0, 0]).to([-length * PX_PER_SECOND, 0], span(0, length), {
+            curve: ease.linear,
+          }),
         }}
       />
     </Group>
@@ -81,12 +82,12 @@ export const Odometer = ({ length }: { readonly length: number }): SceneElement 
           padding={[12, 10]}
           align="end"
           fill={plate}
-          stroke={{ color: alpha(ivory, 0.22), width: 1 }}
+          stroke={{ paint: alpha(ivory, 0.22), width: 1 }}
           radius={10}
         >
           <Label>DISTANCE</Label>
           <Text font={mono} size={17} fill={ink}>
-            {count(track(0).to(length * KM_PER_SECOND, span(0, length), ease.linear), {
+            {count(track(0).to(length * KM_PER_SECOND, span(0, length), { curve: ease.linear }), {
               format: numeral({ decimals: 2, suffix: " km" }),
             })}
           </Text>

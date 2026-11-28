@@ -1,28 +1,18 @@
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  morph,
-  rect,
-  scene,
-  span,
-  type Paint,
-  type SceneElement,
-} from "svjeez";
+import { Group, Shape, Text, circle, morph, rect, scene, span } from "svjeez";
+import type { Paint, SceneElement } from "svjeez";
 import { mono, theme } from "../theme";
 
 interface Quarter {
   readonly name: string;
-  readonly bars: readonly {
+  readonly bars: ReadonlyArray<{
     readonly region: string;
     readonly value: number;
     readonly color: Paint;
-  }[];
+  }>;
   readonly change: string;
 }
 
-const quarters: readonly [Quarter, ...Quarter[]] = [
+const quarters: readonly [Quarter, ...Array<Quarter>] = [
   {
     name: "Q1",
     bars: [

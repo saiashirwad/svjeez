@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { Shape, rect, scene, span, track, type Anim, type Vec } from "svjeez";
+import { Shape, rect, scene, span, track } from "svjeez";
+import type { Anim, Vec } from "svjeez";
 import { svg } from "svjeez/tools";
 
 const takesPoint = (point: Anim<Vec>) => point;

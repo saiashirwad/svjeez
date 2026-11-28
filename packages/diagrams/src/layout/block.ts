@@ -1,5 +1,16 @@
 import { SceneError } from "svjeez/tools";
-import { simplify, union, type Box, type Point, type Size } from "./box.ts";
+import { simplify, union } from "./box.ts";
+import type { Box, Point, Size } from "./box.ts";
+
+const atHelper = (values: Array<number>, v: number): number =>
+  values.findIndex((x) => Math.abs(x - v) < 0.02);
+
+const sidesHelper = (r: Box) => [
+  { out: { x: r.x + r.w / 2, y: r.y }, dir: 0 },
+  { out: { x: r.x + r.w, y: r.y + r.h / 2 }, dir: 1 },
+  { out: { x: r.x + r.w / 2, y: r.y + r.h }, dir: 2 },
+  { out: { x: r.x, y: r.y + r.h / 2 }, dir: 3 },
+];
 
 /** A cell of the grid: a block with a size, a `space`, or a group holding cells of its own. */
 export interface BlockCell {
@@ -14,31 +25,31 @@ export interface BlockCell {
   readonly head?: number;
   /** Columns of a group's grid; by default its cells share one row. */
   readonly columns?: number;
-  readonly cells?: readonly BlockCell[];
+  readonly cells?: ReadonlyArray<BlockCell>;
 }
 
 export interface BlockInput {
-  readonly cells: readonly BlockCell[];
+  readonly cells: ReadonlyArray<BlockCell>;
   readonly columns?: number;
-  readonly edges: readonly { readonly from: string; readonly to: string }[];
+  readonly edges: ReadonlyArray<{ readonly from: string; readonly to: string }>;
   readonly gap?: number;
 }
 
 export interface BlockLayout {
   readonly boxes: ReadonlyMap<string, Box>;
-  readonly edges: readonly (readonly Point[])[];
+  readonly edges: ReadonlyArray<ReadonlyArray<Point>>;
   readonly bounds: Box;
 }
 
 interface Slot {
   readonly cell: BlockCell;
-  readonly kids: Slot[];
+  readonly kids: Array<Slot>;
   readonly group: boolean;
   span: number;
   col: number;
   row: number;
   cols: number;
-  heights: number[];
+  heights: Array<number>;
   w: number;
   h: number;
   x: number;
@@ -64,23 +75,31 @@ const slotOf = (cell: BlockCell): Slot => ({
 });
 
 const measure = (slot: Slot, gap: number, inset: number): void => {
-  for (const kid of slot.kids) if (kid.group) measure(kid, gap, gap);
+  for (const kid of slot.kids) {
+    if (kid.group) {
+      measure(kid, gap, gap);
+    }
+  }
   const columns = slot.cell.columns ?? -1;
   const tallest = Math.max(0, ...slot.kids.filter((k) => !k.group).map((k) => k.h));
   let [position, cols, cw] = [0, 0, 0];
-  const heights: number[] = [];
+  const heights: Array<number> = [];
 
   for (const kid of slot.kids) {
     const px = columns > 0 ? position % columns : position;
     kid.row = columns > 0 ? Math.floor(position / columns) : 0;
     kid.col = px;
 
-    if (columns > 0) kid.span = Math.min(kid.span, columns - px);
+    if (columns > 0) {
+      kid.span = Math.min(kid.span, columns - px);
+    }
     position += kid.span;
     cols = Math.max(cols, px + kid.span);
     heights[kid.row] = Math.max(heights[kid.row] ?? 0, kid.group ? kid.h : tallest);
 
-    if (!kid.cell.space) cw = Math.max(cw, (kid.w - gap * (kid.span - 1)) / kid.span);
+    if (!kid.cell.space) {
+      cw = Math.max(cw, (kid.w - gap * (kid.span - 1)) / kid.span);
+    }
   }
 
   slot.cols = cols;
@@ -94,12 +113,14 @@ const measure = (slot: Slot, gap: number, inset: number): void => {
 const arrange = (slot: Slot, gap: number, inset: number): void => {
   const { cols, heights } = slot;
 
-  if (cols === 0) return;
+  if (cols === 0) {
+    return;
+  }
   const cw = (slot.w - 2 * inset - (cols - 1) * gap) / cols;
   const needed = heights.reduce((sum, h) => sum + h, 0);
   const room = slot.h - 2 * inset - (slot.cell.head ?? 0) - (heights.length - 1) * gap;
   const scale = needed > 0 ? room / needed : 0;
-  const tops: number[] = [];
+  const tops: Array<number> = [];
   let y = slot.y + inset + (slot.cell.head ?? 0);
 
   for (const h of heights) {
@@ -109,11 +130,15 @@ const arrange = (slot: Slot, gap: number, inset: number): void => {
 
   for (const kid of slot.kids) {
     kid.x = slot.x + inset + kid.col * (cw + gap);
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
     kid.y = tops[kid.row]!;
     kid.w = cw * kid.span + gap * (kid.span - 1);
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
     kid.h = heights[kid.row]! * scale;
 
-    if (kid.group) arrange(kid, gap, gap);
+    if (kid.group) {
+      arrange(kid, gap, gap);
+    }
   }
 };
 
@@ -125,7 +150,7 @@ const walk = (slot: Slot, visit: (slot: Slot) => void): void => {
 };
 
 class Heap {
-  readonly #items: [number, number][] = [];
+  readonly #items: Array<[number, number]> = [];
   get size(): number {
     return this.#items.length;
   }
@@ -136,15 +161,25 @@ class Heap {
     for (let i = a.length - 1; i > 0;) {
       const p = (i - 1) >> 1;
 
-      if (this.#less(a[p]!, a[i]!)) break;
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
+      if (this.#less(a[p]!, a[i]!)) {
+        break;
+      }
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
       [a[p], a[i]] = [a[i]!, a[p]!];
       i = p;
     }
   }
   pop(): [number, number] {
     const a = this.#items;
-    const top = a[0]!;
-    const last = a.pop()!;
+    const top = a[0];
+    if (top === undefined || top === null) {
+      throw new Error("Expected top to be present.");
+    }
+    const last = a.pop();
+    if (last === undefined || last === null) {
+      throw new Error("Expected last to be present.");
+    }
 
     if (a.length > 0) {
       a[0] = last;
@@ -153,11 +188,20 @@ class Heap {
         const [l, r] = [2 * i + 1, 2 * i + 2];
         let m = i;
 
-        if (l < a.length && this.#less(a[l]!, a[m]!)) m = l;
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
+        if (l < a.length && this.#less(a[l]!, a[m]!)) {
+          m = l;
+        }
 
-        if (r < a.length && this.#less(a[r]!, a[m]!)) m = r;
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
+        if (r < a.length && this.#less(a[r]!, a[m]!)) {
+          m = r;
+        }
 
-        if (m === i) break;
+        if (m === i) {
+          break;
+        }
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
         [a[m], a[i]] = [a[i]!, a[m]!];
         i = m;
       }
@@ -170,16 +214,17 @@ class Heap {
   }
 }
 
-const DIRS: readonly (readonly [number, number])[] = [
+const DIRS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
   [1, 0],
   [0, 1],
   [-1, 0],
 ];
 
-const lines = (values: readonly number[]): number[] => {
+const lines = (values: ReadonlyArray<number>): Array<number> => {
   const sorted = [...values].sort((a, b) => a - b);
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
   return sorted.filter((v, i) => i === 0 || v - sorted[i - 1]! > 0.01);
 };
 
@@ -198,36 +243,41 @@ export function block(input: BlockInput): BlockLayout {
   const root = slotOf({ columns: input.columns, cells: input.cells });
 
   const ids = new Set<string>();
-  const leaves: Slot[] = [];
-  const all: Slot[] = [];
+  const leaves: Array<Slot> = [];
+  const all: Array<Slot> = [];
 
   walk(root, (slot) => {
     const id = slot.cell.id;
 
-    if (slot.cell.space) return;
+    if (slot.cell.space) {
+      return;
+    }
 
-    if (id === undefined || id === "")
+    if (id === undefined || id === "") {
       throw new SceneError("block() cells need an id unless they are spaces.");
+    }
 
-    if (ids.has(id)) throw new SceneError(`block() has two cells named ${JSON.stringify(id)}.`);
+    if (ids.has(id)) {
+      throw new SceneError(`block() has two cells named ${JSON.stringify(id)}.`);
+    }
     ids.add(id);
     all.push(slot);
 
-    if (!slot.group) leaves.push(slot);
+    if (!slot.group) {
+      leaves.push(slot);
+    }
   });
 
   measure(root, gap, 0);
   arrange(root, gap, 0);
 
   const boxOf = (s: Slot): Box => ({ x: s.x, y: s.y, w: s.w, h: s.h });
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
   const boxes = new Map(all.map((s) => [s.cell.id!, boxOf(s)] as const));
   const obstacles = leaves.map(boxOf);
   const pad = gap / 2;
   const xs = lines(all.flatMap((s) => [s.x + s.w / 2, s.x - pad, s.x + s.w + pad]));
   const ys = lines(all.flatMap((s) => [s.y + s.h / 2, s.y - pad, s.y + s.h + pad]));
-
-  const at = (values: number[], v: number): number =>
-    values.findIndex((x) => Math.abs(x - v) < 0.02);
 
   const used = new Set<string>();
   const blocked = new Map<string, boolean>();
@@ -244,50 +294,51 @@ export function block(input: BlockInput): BlockLayout {
     return !known;
   };
 
-  const route = (from: string, to: string): Point[] => {
+  const node = (p: Point, dir: number): number => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
+    const [dx, dy] = DIRS[dir]!;
+
+    return atHelper(ys, p.y + dy * pad) * xs.length + atHelper(xs, p.x + dx * pad);
+  };
+
+  const route = (from: string, to: string): Array<Point> => {
     const [a, b] = [boxes.get(from), boxes.get(to)];
 
-    if (!a || !b)
+    if (!a || !b) {
       throw new SceneError(
         `block() edge ${JSON.stringify(`${from}->${to}`)} names an unknown block.`,
       );
+    }
 
-    if (from === to) throw new SceneError(`block() edge "${from}" leads back to itself.`);
-
-    const sides = (r: Box) => [
-      { out: { x: r.x + r.w / 2, y: r.y }, dir: 0 },
-      { out: { x: r.x + r.w, y: r.y + r.h / 2 }, dir: 1 },
-      { out: { x: r.x + r.w / 2, y: r.y + r.h }, dir: 2 },
-      { out: { x: r.x, y: r.y + r.h / 2 }, dir: 3 },
-    ];
-
-    const node = (p: Point, dir: number): number => {
-      const [dx, dy] = DIRS[dir]!;
-
-      return at(ys, p.y + dy * pad) * xs.length + at(xs, p.x + dx * pad);
-    };
+    if (from === to) {
+      throw new SceneError(`block() edge "${from}" leads back to itself.`);
+    }
 
     const cost = new Map<number, number>();
     const via = new Map<number, number>();
     const heap = new Heap();
     const starts = new Map<number, Point>();
 
-    for (const s of sides(a)) {
+    for (const s of sidesHelper(a)) {
       const state = node(s.out, s.dir) * 4 + s.dir;
 
-      if (cost.has(state)) continue;
+      if (cost.has(state)) {
+        continue;
+      }
       cost.set(state, pad);
       starts.set(state, s.out);
       heap.push(pad, state);
     }
 
-    const ends = new Map(sides(b).map((s) => [node(s.out, s.dir), s] as const));
+    const ends = new Map(sidesHelper(b).map((s) => [node(s.out, s.dir), s] as const));
     let best: { total: number; state: number; end: Point } | undefined;
 
     while (heap.size > 0) {
       const [c, state] = heap.pop();
 
-      if (c > (cost.get(state) ?? Infinity)) continue;
+      if (c > (cost.get(state) ?? Infinity)) {
+        continue;
+      }
       const [n, dir] = [Math.floor(state / 4), state % 4];
       const [ix, iy] = [n % xs.length, Math.floor(n / xs.length)];
       const target = ends.get(n);
@@ -295,22 +346,33 @@ export function block(input: BlockInput): BlockLayout {
       if (target) {
         const total = c + pad + (dir === (target.dir + 2) % 4 ? 0 : BEND);
 
-        if (!best || total < best.total) best = { total, state, end: target.out };
+        if (!best || total < best.total) {
+          best = { total, state, end: target.out };
+        }
       }
 
-      if (best && c >= best.total) break;
+      if (best && c >= best.total) {
+        break;
+      }
 
       for (let d = 0; d < 4; d++) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
         const [nx, ny] = [ix + DIRS[d]![0], iy + DIRS[d]![1]];
 
-        if (nx < 0 || ny < 0 || nx >= xs.length || ny >= ys.length) continue;
+        if (nx < 0 || ny < 0 || nx >= xs.length || ny >= ys.length) {
+          continue;
+        }
 
         const [p, q] = [
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
           { x: xs[ix]!, y: ys[iy]! },
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
           { x: xs[nx]!, y: ys[ny]! },
         ];
 
-        if (!free(p, q)) continue;
+        if (!free(p, q)) {
+          continue;
+        }
         const key = `${Math.min(p.x, q.x)},${Math.min(p.y, q.y)},${d % 2}`;
         const step = Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
         const next = c + step + (d === dir ? 0 : BEND) + (used.has(key) ? gap : 0);
@@ -324,22 +386,28 @@ export function block(input: BlockInput): BlockLayout {
       }
     }
 
-    if (!best)
+    if (!best) {
       throw new SceneError(
         `block() cannot route an edge from ${JSON.stringify(from)} to ${JSON.stringify(to)}.`,
         "Leave a space between the blocks, so the line has a way through.",
       );
+    }
 
-    const path: Point[] = [best.end];
+    const path: Array<Point> = [best.end];
 
     for (let s: number | undefined = best.state; s !== undefined; s = via.get(s)) {
       const n = Math.floor(s / 4);
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
       path.unshift({ x: xs[n % xs.length]!, y: ys[Math.floor(n / xs.length)]! });
 
-      if (!via.has(s)) path.unshift(starts.get(s)!);
+      if (!via.has(s)) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
+        path.unshift(starts.get(s)!);
+      }
     }
 
     for (let i = 1; i < path.length; i++) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated cells and bounded grid/route indices refer to entries populated by this layout.
       const [p, q] = [path[i - 1]!, path[i]!];
       used.add(`${Math.min(p.x, q.x)},${Math.min(p.y, q.y)},${p.x === q.x ? 0 : 1}`);
     }

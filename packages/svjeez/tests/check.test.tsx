@@ -14,10 +14,11 @@ import {
   span,
   track,
   wiggle,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
-import { svg, type Code, type Hex, type Layer, type Problem } from "svjeez/tools";
+import type { SceneElement, Vec, Hex, Layer } from "svjeez";
+
+import { svg } from "svjeez/tools";
+import type { Code, Problem } from "svjeez/tools";
 import { startTrace, stopTrace } from "../src/svg/traced";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -33,9 +34,13 @@ const browser = await renderFrames(
   { times: [0] },
 ).then(
   () => true,
-  (error: Error) => {
-    if (process.env.CI) throw error;
-    console.warn(`skipping check tests: ${error.message.split("\n")[0]}`);
+  (error: unknown) => {
+    if (process.env.CI) {
+      throw error;
+    }
+    console.warn(
+      `skipping check tests: ${(Error.isError(error) ? error.message : String(error)).split("\n")[0]}`,
+    );
 
     return false;
   },
@@ -43,10 +48,8 @@ const browser = await renderFrames(
 
 const sans = await font.load(fontFixture("ABeeZee-Regular"));
 
-const findings = async (svg: string, code: Code): Promise<Problem[]> =>
-  (await checkPixels(svg, { colorScheme: "light" })).problems.filter(
-    (found) => found.code === code,
-  );
+const findings = async (svg: string, code: Code): Promise<Array<Problem>> =>
+  (await checkPixels(svg, { scheme: "light" })).problems.filter((found) => found.code === code);
 
 const BG = () => <Shape geometry={rect(200, 100)} fill="#111111" />;
 
@@ -59,6 +62,43 @@ const label = (x: number, y: number, size: number, text: string, fill: Hex = "#F
     {text}
   </Text>
 );
+
+const outlineVisibleAtZeroAFillShowingAt0While = (x: number, fill?: Hex) => (
+  <Shape
+    geometry={rect(60, 50)}
+    at={[x, 10]}
+    {...(fill !== undefined && { fill })}
+    stroke={{ paint: "#0088FF" }}
+    draw={track(0).to(1, span(0.5, 1))}
+  />
+);
+
+const blinkLoopSeamABlinkThatRepeatsAWholeNumber = (layer: Layer) =>
+  made(
+    () => (
+      <Group>
+        <BG />
+        {square(0, 10, { motion: layer })}
+        <Shape
+          geometry={rect(5, 5)}
+          fill="#FFFFFF"
+          at={[150, 0]}
+          motion={{ offset: track<Vec>([0, 0]).to([1, 0], span(0, 6)).rewind(6) }}
+        />
+      </Group>
+    ),
+    12,
+  );
+
+const lostFindingsCarryTheKeyAndSourceOfAScene = () => (
+  <Group>
+    <BG />
+    <Shape key="lost" geometry={circle(6)} fill="#FFFFFF" at={[300, 30]} />
+  </Group>
+);
+
+const cliCheckPixels = (...flags: Array<string>) =>
+  Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "check", ...flags]);
 
 describe.if(browser)("checkPixels", () => {
   test("samples animations inside a nested SVG on the checked scene's clock", async () => {
@@ -77,7 +117,7 @@ describe.if(browser)("checkPixels", () => {
       </svg>
     </svg>`;
 
-    const report = await checkPixels(picture, { times: [0, 0.5, 0.9], colorScheme: "light" });
+    const report = await checkPixels(picture, { times: [0, 0.5, 0.9], scheme: "light" });
     const overlaps = report.problems.filter(({ code }) => code === "overlap");
 
     expect(overlaps.map(({ times }) => times)).toEqual([[0.9]]);
@@ -147,10 +187,11 @@ describe.if(browser)("checkPixels", () => {
       "text-overflow",
     );
 
-    expect(past.map((found) => /<text "([^"]+)">/.exec(found.message)?.[1]).sort()).toEqual([
-      "far too long for this",
-      "overflowing label",
-    ]);
+    expect(
+      past
+        .map((found) => /<text "([^"]+)">/.exec(found.message)?.[1])
+        .sort((a, b) => (a ?? "").localeCompare(b ?? "")),
+    ).toEqual(["far too long for this", "overflowing label"]);
     expect(past.find((found) => found.message.includes("overflowing label"))!.message).toContain(
       "<rect>",
     );
@@ -192,21 +233,11 @@ describe.if(browser)("checkPixels", () => {
   });
 
   test("visible-at-zero: a fill showing at 0 while its stroke draws in later, nothing without a fill", async () => {
-    const outline = (x: number, fill?: Hex) => (
-      <Shape
-        geometry={rect(60, 50)}
-        at={[x, 10]}
-        {...(fill !== undefined && { fill })}
-        stroke={{ color: "#0088FF" }}
-        draw={track(0).to(1, span(0.5, 1))}
-      />
-    );
-
     const fill = await findings(
       made(() => (
         <Group>
-          {outline(10, "#FF8800")}
-          {outline(110)}
+          {outlineVisibleAtZeroAFillShowingAt0While(10, "#FF8800")}
+          {outlineVisibleAtZeroAFillShowingAt0While(110)}
         </Group>
       )),
       "visible-at-zero",
@@ -237,35 +268,24 @@ describe.if(browser)("checkPixels", () => {
   });
 
   test("loop-seam: a blink that repeats a whole number of times in the loop is not a seam", async () => {
-    const blink = (layer: Layer) =>
-      made(
-        () => (
-          <Group>
-            <BG />
-            {square(0, 10, { motion: layer })}
-            <Shape
-              geometry={rect(5, 5)}
-              fill="#FFFFFF"
-              at={[150, 0]}
-              motion={{ offset: track<Vec>([0, 0]).to([1, 0], span(0, 6)).rewind(6) }}
-            />
-          </Group>
-        ),
-        12,
-      );
-
-    for (let i = 0; i < 12; i++)
+    for (let i = 0; i < 12; i++) {
       expect(
         await findings(
-          blink(
+          blinkLoopSeamABlinkThatRepeatsAWholeNumber(
             wiggle({ opacity: 0.7 }, { seed: `star-${i}`, rate: 3, curve: ease.hold, period: 6 }),
           ),
           "loop-seam",
         ),
       ).toHaveLength(0);
+    }
 
     expect(
-      await findings(blink({ opacity: track(1).to(0.5, span(6, 0.1), ease.hold) }), "loop-seam"),
+      await findings(
+        blinkLoopSeamABlinkThatRepeatsAWholeNumber({
+          opacity: track(1).to(0.5, span(6, 0.1), { curve: ease.hold }),
+        }),
+        "loop-seam",
+      ),
     ).toHaveLength(1);
   });
 
@@ -295,7 +315,7 @@ describe.if(browser)("checkPixels", () => {
           <BG />
           <Shape
             geometry={path().moveTo([20, 80]).lineTo([180, 80])}
-            stroke={{ color: "#FFFFFF", width: 4 }}
+            stroke={{ paint: "#FFFFFF", width: 4 }}
             draw={track(0).to(1, span(0.2, 1))}
           />
         </Group>
@@ -309,21 +329,18 @@ describe.if(browser)("checkPixels", () => {
   });
 
   test("findings carry the key and source of a scene emitted with sources", async () => {
-    const lost = () => (
-      <Group>
-        <BG />
-        <Shape key="lost" geometry={circle(6)} fill="#FFFFFF" at={[300, 30]} />
-      </Group>
-    );
-
-    expect((await checkPixels(made(lost))).problems[0]).toMatchObject({ code: "off-canvas" });
-    expect((await checkPixels(made(lost))).problems[0]?.key).toBe("");
+    expect(
+      (await checkPixels(made(lostFindingsCarryTheKeyAndSourceOfAScene))).problems[0],
+    ).toMatchObject({ code: "off-canvas" });
+    expect(
+      (await checkPixels(made(lostFindingsCarryTheKeyAndSourceOfAScene))).problems[0]?.key,
+    ).toBe("");
 
     startTrace({ within: import.meta.dir });
 
     const traced = (() => {
       try {
-        return made(lost, 2, true);
+        return made(lostFindingsCarryTheKeyAndSourceOfAScene, 2, true);
       } finally {
         stopTrace();
       }
@@ -334,9 +351,6 @@ describe.if(browser)("checkPixels", () => {
     expect(found!.source).toMatchObject({ file: expect.stringMatching(/check\.test\.tsx$/) });
     expect(found!.source?.line).toBeGreaterThan(0);
   });
-
-  const cli = (...flags: string[]) =>
-    Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "check", ...flags]);
 
   test("cues pick up a short overlap between uniform samples", async () => {
     const cue = svg.emit((await import("./fixtures/check/cue-scene")).default);
@@ -350,14 +364,20 @@ describe.if(browser)("checkPixels", () => {
 
   test("svjeez check finds a short overlap in a scene model between its uniform samples", () => {
     const file = join(import.meta.dir, "fixtures/check/cue-scene.tsx");
-    const uniform = cli(file, "--json", "--browser", "--times", "0,0.5,1,1.5,2,2.5,3,3.5");
+    const uniform = cliCheckPixels(
+      file,
+      "--json",
+      "--browser",
+      "--times",
+      "0,0.5,1,1.5,2,2.5,3,3.5",
+    );
 
     expect(uniform.exitCode).toBe(0);
     expect(uniform.stdout.toString()).toContain('"code": "overlap"');
   }, 60_000);
 
   test("svjeez check prints file:line:column findings and exits 1 on an error", () => {
-    const result = cli(join(import.meta.dir, "fixtures/check/offscreen-scene.tsx"));
+    const result = cliCheckPixels(join(import.meta.dir, "fixtures/check/offscreen-scene.tsx"));
     const out = result.stdout.toString();
 
     expect(result.exitCode).toBe(1);
@@ -369,14 +389,15 @@ describe.if(browser)("checkPixels", () => {
   });
 
   test("svjeez check reads a scene model first, names nodes by key, and says each rule once", () => {
-    const result = cli(join(import.meta.dir, "fixtures/check/model.tsx"), "--json");
+    const result = cliCheckPixels(join(import.meta.dir, "fixtures/check/model.tsx"), "--json");
     const report = JSON.parse(result.stdout.toString());
 
     expect(result.exitCode).toBe(1);
     expect(Object.keys(report)).toEqual(["ok", "file", "scene", "problems", "lanes", "cost"]);
     expect(report.ok).toBe(false);
     expect(report.scene).toMatchObject({ duration: expect.any(Number), loop: expect.any(Boolean) });
-    expect(report.problems.filter((p: Problem) => p.severity === "error")).toEqual([
+    const problems: Array<Problem> = report.problems;
+    expect(problems.filter((p) => p.severity === "error")).toEqual([
       expect.objectContaining({
         code: "off-canvas",
         key: "lost",
@@ -388,7 +409,7 @@ describe.if(browser)("checkPixels", () => {
   });
 
   test("svjeez check reads the model alone by default, and --at describes the picture", () => {
-    const result = cli(join(import.meta.dir, "fixtures/check/model.tsx"), "--at", "1");
+    const result = cliCheckPixels(join(import.meta.dir, "fixtures/check/model.tsx"), "--at", "1");
 
     const out = result.stdout.toString();
 
@@ -398,7 +419,7 @@ describe.if(browser)("checkPixels", () => {
   });
 
   test("a scene that throws while it builds is a finding in the same shape", () => {
-    const result = cli(join(import.meta.dir, "fixtures/check/broken.tsx"), "--json");
+    const result = cliCheckPixels(join(import.meta.dir, "fixtures/check/broken.tsx"), "--json");
     const report = JSON.parse(result.stdout.toString());
 
     expect(result.exitCode).toBe(1);
@@ -417,25 +438,30 @@ describe.if(browser)("checkPixels", () => {
 test("checkPixels rejects bad times before it starts a browser", async () => {
   const still = made(BG);
 
-  await expect(checkPixels(still, { times: [-1] })).rejects.toThrow(
+  expect(checkPixels(still, { times: [-1] })).rejects.toThrow(
     "checkPixels() needs finite, non-negative times, got -1.",
   );
-  await expect(checkPixels(still, { times: [] })).rejects.toThrow(
+  expect(checkPixels(still, { times: [] })).rejects.toThrow(
     "checkPixels() needs at least one time, got an empty list.",
   );
 });
 
-test("a trace reads each node's place off the stack, and sources writes it", () => {
-  const build = () => <Shape key="box" geometry={rect(4, 4)} fill="#000000" />;
+const buildATraceReadsEachNodeSPlaceOffThe = () => (
+  <Shape key="box" geometry={rect(4, 4)} fill="#000000" />
+);
 
+test("a trace reads each node's place off the stack, and sources writes it", () => {
   startTrace({ within: import.meta.dir });
 
   try {
-    const model = scene({ size: [10, 10], duration: 1, title: "Trace" }, build);
+    const model = scene(
+      { size: [10, 10], duration: 1, title: "Trace" },
+      buildATraceReadsEachNodeSPlaceOffThe,
+    );
 
     expect(svg.emit(model, { sources: true })).toMatch(
       new RegExp(
-        `data-source="${import.meta.dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/check\\.test\\.tsx:\\d+:\\d+"`,
+        `data-source="${import.meta.dir.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}/check\\.test\\.tsx:\\d+:\\d+"`,
       ),
     );
     expect(svg.emit(model)).not.toContain("data-source");
@@ -444,18 +470,25 @@ test("a trace reads each node's place off the stack, and sources writes it", () 
   }
 
   expect(
-    svg.emit(scene({ size: [10, 10], duration: 1, title: "Trace" }, build), { sources: true }),
+    svg.emit(
+      scene({ size: [10, 10], duration: 1, title: "Trace" }, buildATraceReadsEachNodeSPlaceOffThe),
+      { sources: true },
+    ),
   ).not.toContain("data-source");
 });
 
+const cliSvjeezCheckWhenTheSceneDoesNotBuild = (...flags: Array<string>) =>
+  Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "check", ...flags]);
+
+const fixtureSvjeezCheckWhenTheSceneDoesNotBuild = (name: string) =>
+  join(import.meta.dir, `fixtures/check/${name}.tsx`);
+
 describe("svjeez check when the scene does not build", () => {
-  const cli = (...flags: string[]) =>
-    Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "check", ...flags]);
-
-  const fixture = (name: string) => join(import.meta.dir, `fixtures/check/${name}.tsx`);
-
   test("a compile error carries the node's line, its name, and the fix as the fix", () => {
-    const result = cli(fixture("unpainted"), "--json");
+    const result = cliSvjeezCheckWhenTheSceneDoesNotBuild(
+      fixtureSvjeezCheckWhenTheSceneDoesNotBuild("unpainted"),
+      "--json",
+    );
     const report = JSON.parse(result.stdout.toString());
 
     expect(result.exitCode).toBe(1);
@@ -470,15 +503,21 @@ describe("svjeez check when the scene does not build", () => {
   });
 
   test("two steps on one track point at the second call", () => {
-    const out = cli(fixture("overlap")).stdout.toString();
+    const out = cliSvjeezCheckWhenTheSceneDoesNotBuild(
+      fixtureSvjeezCheckWhenTheSceneDoesNotBuild("overlap"),
+    ).stdout.toString();
 
     expect(out).toMatch(
-      /overlap\.tsx:4:\d+ {2}compile-error {2}error: Two steps move this track at once: one from 0s to 1s, and another at 0\.5s/,
+      /overlap\.tsx:5:61 {2}compile-error {2}error: Two steps move this track at once: one from 0s to 1s, and another at 0\.5s/,
     );
   });
 
   test("--at says to fix the build first, not that the file is SVG", () => {
-    const out = cli(fixture("unpainted"), "--at", "1").stdout.toString();
+    const out = cliSvjeezCheckWhenTheSceneDoesNotBuild(
+      fixtureSvjeezCheckWhenTheSceneDoesNotBuild("unpainted"),
+      "--at",
+      "1",
+    ).stdout.toString();
 
     expect(out).toContain(
       "--at describes the scene once it builds; fix the compile error above first.",

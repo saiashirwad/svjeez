@@ -25,11 +25,11 @@ import {
   subtract,
   tokens,
   track,
-  type Paint,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
-import { boxesOf, hitTest, isLane, svg, type Effect, type Model } from "svjeez/tools";
+import type { Paint, SceneElement, Vec, Effect } from "svjeez";
+
+import { boxesOf, hitTest, isLane, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { diagnose } from "../src/model/backend";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -55,7 +55,26 @@ const only = (model: Model.Scene): Model.SceneNode => model.root.children[0]!;
 
 const count = (text: string, part: string): number => text.split(part).length - 1;
 
-const emitted = (model: Model.Scene): string => svg.emit(model).replace(/>\s+</g, "><");
+const emitted = (model: Model.Scene): string => svg.emit(model).replaceAll(/>\s+</g, "><");
+
+const fillAcrossFormsAreMeasuredOnTheNodeSBox = (node: Model.SceneNode | undefined) =>
+  node?.kind === "shape" ? node.fill : undefined;
+
+const fillAnAcrossEllipseStretchesToTheBoxCoverTo = (node: Model.SceneNode | undefined) =>
+  node?.kind === "shape" ? node.fill : undefined;
+
+const gATrackBlendsAColorIntoAGradientAnd = (x: number) =>
+  linear({ from: [0, 0], to: [x, 0], stops: ["#000000", "#FFFFFF"] });
+
+const gAMovingGradientMovesItsPointsBySMILAnd = (
+  x: number,
+  end: Model.Color | "#FF0000" | "#00FF00",
+) =>
+  linear({
+    from: [0, 0],
+    to: [x, 0],
+    stops: ["#000000", end === "#FF0000" || end === "#00FF00" ? end : "#000000"],
+  });
 
 describe("gradients", () => {
   test("a gradient's stops spread evenly unless they say, and its points stay in the node's frame", () => {
@@ -95,11 +114,14 @@ describe("gradients", () => {
       </Group>
     )).root.children;
 
-    const fill = (node: Model.SceneNode | undefined) =>
-      node?.kind === "shape" ? node.fill : undefined;
-
-    expect(fill(across)).toMatchObject({ from: [20, 0], to: [20, 20] });
-    expect(fill(round)).toMatchObject({ center: [0, 0], radius: 50 });
+    expect(fillAcrossFormsAreMeasuredOnTheNodeSBox(across)).toMatchObject({
+      from: [20, 0],
+      to: [20, 20],
+    });
+    expect(fillAcrossFormsAreMeasuredOnTheNodeSBox(round)).toMatchObject({
+      center: [0, 0],
+      radius: 50,
+    });
   });
 
   test("an elliptical radial scales about its center, and a circle emits as before", () => {
@@ -135,23 +157,27 @@ describe("gradients", () => {
         <Shape geometry={rect(200, 100)} fill={radial.across({ shape: "ellipse", stops })} />
         <Shape
           geometry={rect(200, 100)}
-          fill={radial.across({ shape: "ellipse", fit: "inside", stops })}
+          fill={radial.across({ shape: "ellipse", fit: "contain", stops })}
         />
         <Shape geometry={rect(200, 100)} fill={radial.across({ stops })} />
       </Group>
     )).root.children;
 
-    const fill = (node: Model.SceneNode | undefined) =>
-      node?.kind === "shape" ? node.fill : undefined;
-
-    expect(fill(cover)).toMatchObject({
+    expect(fillAnAcrossEllipseStretchesToTheBoxCoverTo(cover)).toMatchObject({
       center: [100, 50],
       radius: 100 * Math.SQRT2,
       squash: 0.5,
     });
-    expect(fill(inside)).toMatchObject({ center: [100, 50], radius: 100, squash: 0.5 });
-    expect(fill(round)).toMatchObject({ center: [100, 50], radius: Math.hypot(100, 50) });
-    expect(fill(round)).not.toHaveProperty("squash");
+    expect(fillAnAcrossEllipseStretchesToTheBoxCoverTo(inside)).toMatchObject({
+      center: [100, 50],
+      radius: 100,
+      squash: 0.5,
+    });
+    expect(fillAnAcrossEllipseStretchesToTheBoxCoverTo(round)).toMatchObject({
+      center: [100, 50],
+      radius: Math.hypot(100, 50),
+    });
+    expect(fillAnAcrossEllipseStretchesToTheBoxCoverTo(round)).not.toHaveProperty("squash");
   });
 
   test("a gradient that stays round has no transform", () => {
@@ -169,17 +195,18 @@ describe("gradients", () => {
   });
 
   test("a gradient is checked where it is written", () => {
-    const bad: [number, number][] = [
+    const bad: Array<[number, number]> = [
       [0, 4],
       [4, -1],
-      [4, NaN],
+      [4, Number.NaN],
       [Infinity, 4],
     ];
 
-    for (const radius of bad)
+    for (const radius of bad) {
       expect(() => radial({ center: [0, 0], radius, stops: ["#000000", "#FFFFFF"] })).toThrow(
         "positive radius",
       );
+    }
 
     expect(() => linear({ from: [0, 0], to: [1, 0], stops: ["#000000"] })).toThrow(
       "two stops or more",
@@ -200,7 +227,6 @@ describe("gradients", () => {
   });
 
   test("a track blends a color into a gradient and gradients of one kind with any stops, and not two kinds", () => {
-    const g = (x: number) => linear({ from: [0, 0], to: [x, 0], stops: ["#000000", "#FFFFFF"] });
     const three = linear({ from: [0, 0], to: [5, 0], stops: ["#000000", "#808080", "#FFFFFF"] });
 
     const bar = only(
@@ -208,7 +234,9 @@ describe("gradients", () => {
         <Shape
           key="bar"
           geometry={rect(10, 10)}
-          fill={track<Paint>(g(10)).to("#FF0000", span(0, 1)).to(three, span(1, 1))}
+          fill={track<Paint>(gATrackBlendsAColorIntoAGradientAnd(10))
+            .to("#FF0000", span(0, 1))
+            .to(three, span(1, 1))}
         />
       )),
     );
@@ -219,7 +247,7 @@ describe("gradients", () => {
     const red: Model.Rgba = [1, 0, 0, 1];
 
     expect(keys.every(({ value }) => "stops" in value && value.stops.length === 3)).toBe(true);
-    expect(keys[0]!.value).toMatchObject({
+    expect(keys[0].value).toMatchObject({
       to: [10, 0],
       stops: [{ offset: 0 }, { offset: 1 }, { offset: 1 }],
     });
@@ -238,7 +266,7 @@ describe("gradients", () => {
         <Shape
           key="bar"
           geometry={rect(10, 10)}
-          fill={track(g(10)).to(
+          fill={track(gATrackBlendsAColorIntoAGradientAnd(10)).to(
             radial({ center: [0, 0], radius: 4, stops: ["#000000", "#FFFFFF"] }),
             span(0, 1),
           )}
@@ -254,7 +282,7 @@ describe("gradients", () => {
       made(() => (
         <Group>
           <Shape geometry={rect(40, 20)} at={[10, 10]} fill={sky} />
-          <Shape geometry={rect(40, 20)} at={[9.5, 9.5]} stroke={{ color: sky }} />
+          <Shape geometry={rect(40, 20)} at={[9.5, 9.5]} stroke={{ paint: sky }} />
           <Shape geometry={rect(40, 20, { radius: [4, 0, 0, 0] })} at={[10, 10]} fill={sky} />
         </Group>
       )),
@@ -271,18 +299,14 @@ describe("gradients", () => {
   });
 
   test("a moving gradient moves its points by SMIL and its colors by CSS, with a still twin for reduced motion", () => {
-    const g = (x: number, end: Model.Color | "#FF0000" | "#00FF00") =>
-      linear({
-        from: [0, 0],
-        to: [x, 0],
-        stops: ["#000000", end === "#FF0000" || end === "#00FF00" ? end : "#000000"],
-      });
-
     const out = emitted(
       made(() => (
         <Shape
           geometry={rect(40, 20)}
-          fill={track(g(10, "#FF0000")).to(g(40, "#00FF00"), span(1, 1))}
+          fill={track(gAMovingGradientMovesItsPointsBySMILAnd(10, "#FF0000")).to(
+            gAMovingGradientMovesItsPointsBySMILAnd(40, "#00FF00"),
+            span(1, 1),
+          )}
         />
       )),
     );
@@ -299,7 +323,10 @@ describe("gradients", () => {
         () => (
           <Shape
             geometry={rect(40, 20)}
-            fill={track(g(10, "#FF0000")).to(g(40, "#FF0000"), span(1, 1))}
+            fill={track(gAMovingGradientMovesItsPointsBySMILAnd(10, "#FF0000")).to(
+              gAMovingGradientMovesItsPointsBySMILAnd(40, "#FF0000"),
+              span(1, 1),
+            )}
           />
         ),
         4,
@@ -339,13 +366,15 @@ describe("patterns", () => {
     const model = made(() => (
       <Group>
         <Shape geometry={rect(40, 20)} fill={dots} />
-        <Shape geometry={rect(40, 20)} stroke={{ color: dots }} />
+        <Shape geometry={rect(40, 20)} stroke={{ paint: dots }} />
       </Group>
     ));
 
     const [a, b] = model.root.children;
 
-    if (a?.kind !== "shape" || b?.kind !== "shape") throw new Error("expected two shapes");
+    if (a?.kind !== "shape" || b?.kind !== "shape") {
+      throw new Error("expected two shapes");
+    }
     const fill = a.fill;
 
     expect(fill).toMatchObject({
@@ -363,7 +392,7 @@ describe("patterns", () => {
       made(() => (
         <Group>
           <Shape geometry={rect(40, 20)} fill={dots} />
-          <Shape geometry={rect(40, 20)} stroke={{ color: dots }} />
+          <Shape geometry={rect(40, 20)} stroke={{ paint: dots }} />
         </Group>
       )),
     );
@@ -428,6 +457,12 @@ describe("patterns", () => {
   });
 });
 
+const gASpanSAnimatedOpacityWorksBesideAnAnimated = (x: number) =>
+  linear({ from: [0, 0], to: [x, 0], stops: ["#000000", "#FFFFFF"] });
+
+const gATextSFillMorphsGradientToGradientAnd = (angle: number) =>
+  linear.across({ angle, stops: ["#000000", "#FFFFFF"] });
+
 describe("gradients on text", () => {
   test("text takes a gradient with points, in its frame, whose origin is its box's top-left", () => {
     const out = emitted(
@@ -471,7 +506,9 @@ describe("gradients on text", () => {
 
     const node = only(model);
 
-    if (node.kind !== "text") throw new Error("a text");
+    if (node.kind !== "text") {
+      throw new Error("a text");
+    }
     const { x, y, width, height } = node.box;
     const [first, second] = node.lines[0]!.runs;
 
@@ -516,11 +553,16 @@ describe("gradients on text", () => {
   });
 
   test("a span's animated opacity works beside an animated gradient fill", () => {
-    const g = (x: number) => linear({ from: [0, 0], to: [x, 0], stops: ["#000000", "#FFFFFF"] });
-
     const out = emitted(
       made(() => (
-        <Text font={mono} size={10} fill={track(g(10)).to(g(40), span(0, 1))}>
+        <Text
+          font={mono}
+          size={10}
+          fill={track(gASpanSAnimatedOpacityWorksBesideAnAnimated(10)).to(
+            gASpanSAnimatedOpacityWorksBesideAnAnimated(40),
+            span(0, 1),
+          )}
+        >
           a <Run opacity={track(0).to(1, span(0, 1))}>b</Run>
         </Text>
       )),
@@ -565,14 +607,12 @@ describe("gradients on text", () => {
   });
 
   test("a text's fill morphs gradient to gradient, and not color to gradient", () => {
-    const g = (angle: number) => linear.across({ angle, stops: ["#000000", "#FFFFFF"] });
-
     const model = made(() =>
       morph(
-        <Text key="t" font={mono} size={10} fill={g(0)}>
+        <Text key="t" font={mono} size={10} fill={gATextSFillMorphsGradientToGradientAnd(0)}>
           Hi
         </Text>,
-        <Text key="t" font={mono} size={10} fill={g(90)}>
+        <Text key="t" font={mono} size={10} fill={gATextSFillMorphsGradientToGradientAnd(90)}>
           Hi
         </Text>,
         span(1, 1),
@@ -588,7 +628,7 @@ describe("gradients on text", () => {
           <Text key="t" font={mono} size={10} fill="#FF0000">
             Hi
           </Text>,
-          <Text key="t" font={mono} size={10} fill={g(0)}>
+          <Text key="t" font={mono} size={10} fill={gATextSFillMorphsGradientToGradientAnd(0)}>
             Hi
           </Text>,
           span(0, 1),
@@ -748,7 +788,7 @@ describe("clips and masks", () => {
 
 describe("clips and masks sized by the node's box", () => {
   test("a clip given as a function of the box gets the node's box, its center and its rect", () => {
-    const seen: Model.Box[] = [];
+    const seen: Array<Model.Box> = [];
 
     const model = made(() => (
       <Stack
@@ -841,6 +881,12 @@ describe("clips and masks sized by the node's box", () => {
   });
 });
 
+const warnedSVGDrawsBlurAndShadowExactlyAndWarnsOnly = (effect: Effect) =>
+  diagnose(
+    made(() => <Shape fill="#000000" key="a" geometry={rect(4, 4)} effects={[effect]} />),
+    svg,
+  ).map((entry) => [entry.severity, entry.feature]);
+
 describe("effects", () => {
   test("a filter holds the effects in order, over the node's reach and the effects' own", () => {
     const out = emitted(
@@ -917,7 +963,7 @@ describe("effects", () => {
         <Shape
           geometry={rect(40, 20)}
           fill="#FF0000"
-          effects={[blur(track(8).to(0, span(0, 1), ease.linear))]}
+          effects={[blur(track(8).to(0, span(0, 1), { curve: ease.linear }))]}
         />
       )),
     );
@@ -938,7 +984,7 @@ describe("effects", () => {
           <Shape
             key="a"
             geometry={rect(4, 4)}
-            stroke={{ color: "#000000", fixedWidth: true }}
+            stroke={{ paint: "#000000", fixedWidth: true }}
             effects={[blur(1)]}
           />
         )),
@@ -947,46 +993,52 @@ describe("effects", () => {
   });
 
   test("SVG draws blur and shadow exactly, and warns only for a blur under 1.5", () => {
-    const warned = (effect: Effect) =>
-      diagnose(
-        made(() => <Shape fill="#000000" key="a" geometry={rect(4, 4)} effects={[effect]} />),
-        svg,
-      ).map((entry) => [entry.severity, entry.feature]);
-
-    expect(warned(blur(1))).toEqual([["warning", "softBlur"]]);
-    expect(warned(blur(2))).toEqual([]);
-    expect(warned(blur(0))).toEqual([]);
-    expect(warned(blur(track(4).to(0, span(0, 1))))).toEqual([["warning", "softBlur"]]);
-    expect(warned(shadow({ color: "#000000", blur: 3, opacity: 0.5 }))).toEqual([]);
-    expect(warned(shadow({ color: "#000000", blur: 1, opacity: 0.5 }))).toEqual([
+    expect(warnedSVGDrawsBlurAndShadowExactlyAndWarnsOnly(blur(1))).toEqual([
       ["warning", "softBlur"],
     ]);
+    expect(warnedSVGDrawsBlurAndShadowExactlyAndWarnsOnly(blur(2))).toEqual([]);
+    expect(warnedSVGDrawsBlurAndShadowExactlyAndWarnsOnly(blur(0))).toEqual([]);
+    expect(
+      warnedSVGDrawsBlurAndShadowExactlyAndWarnsOnly(blur(track(4).to(0, span(0, 1)))),
+    ).toEqual([["warning", "softBlur"]]);
+    expect(
+      warnedSVGDrawsBlurAndShadowExactlyAndWarnsOnly(
+        shadow({ color: "#000000", blur: 3, opacity: 0.5 }),
+      ),
+    ).toEqual([]);
+    expect(
+      warnedSVGDrawsBlurAndShadowExactlyAndWarnsOnly(
+        shadow({ color: "#000000", blur: 1, opacity: 0.5 }),
+      ),
+    ).toEqual([["warning", "softBlur"]]);
   });
 });
 
-describe("adjust and displace", () => {
-  const drawn = (...effects: Effect[]) =>
-    emitted(
-      made(() => <Shape geometry={rect(40, 20)} at={[10, 10]} fill="#FF0000" effects={effects} />),
-    );
+const drawnAdjustAndDisplace = (...effects: Array<Effect>) =>
+  emitted(
+    made(() => <Shape geometry={rect(40, 20)} at={[10, 10]} fill="#FF0000" effects={effects} />),
+  );
 
+describe("adjust and displace", () => {
   test("adjust writes a primitive per change, in order, and skips what stays", () => {
-    const out = drawn(adjust({ saturate: 1.5, hue: 90, brightness: 1.2, contrast: 0.8 }));
+    const out = drawnAdjustAndDisplace(
+      adjust({ saturate: 1.5, hue: 90, brightness: 1.2, contrast: 0.8 }),
+    );
 
     expect(out).toContain(
       '<feColorMatrix type="saturate" values="1.5"/><feColorMatrix type="hueRotate" values="90"/><feComponentTransfer><feFuncR type="linear" slope="1.2"/><feFuncG type="linear" slope="1.2"/><feFuncB type="linear" slope="1.2"/></feComponentTransfer><feComponentTransfer><feFuncR type="linear" slope="0.8" intercept="0.1"/>',
     );
-    expect(drawn(adjust({ hue: 30 }))).toContain(
+    expect(drawnAdjustAndDisplace(adjust({ hue: 30 }))).toContain(
       '<feColorMatrix type="hueRotate" values="30"/></filter>',
     );
-    expect(drawn(adjust({}))).not.toContain("<filter");
+    expect(drawnAdjustAndDisplace(adjust({}))).not.toContain("<filter");
   });
 
   test("adjust animates its attributes", () => {
-    const out = drawn(
+    const out = drawnAdjustAndDisplace(
       adjust({
-        saturate: track(1).to(0, span(0, 1), ease.linear),
-        contrast: track(1).to(2, span(0, 1), ease.linear),
+        saturate: track(1).to(0, span(0, 1), { curve: ease.linear }),
+        contrast: track(1).to(2, span(0, 1), { curve: ease.linear }),
       }),
     );
 
@@ -997,23 +1049,30 @@ describe("adjust and displace", () => {
   });
 
   test("displace reads the noise by name, after the effects before it", () => {
-    const out = drawn(blur(2), displace({ scale: 6, frequency: 0.05, seed: 3, octaves: 2 }));
+    const out = drawnAdjustAndDisplace(
+      blur(2),
+      displace({ scale: 6, frequency: 0.05, seed: 3, octaves: 2 }),
+    );
 
     expect(out).toContain(
       '<feGaussianBlur result="e0" stdDeviation="2"/><feTurbulence type="fractalNoise" numOctaves="2" seed="3" result="n0" baseFrequency="0.05"/><feDisplacementMap in="e0" in2="n0" xChannelSelector="R" yChannelSelector="G" scale="6"/>',
     );
-    expect(drawn(displace({ scale: 6, frequency: 0.05, seed: 1 }))).toContain(
+    expect(drawnAdjustAndDisplace(displace({ scale: 6, frequency: 0.05, seed: 1 }))).toContain(
       '<feDisplacementMap in="SourceGraphic" in2="n0"',
     );
-    expect(drawn(displace({ scale: 0, frequency: 0.05, seed: 1 }))).not.toContain("<filter");
+    expect(drawnAdjustAndDisplace(displace({ scale: 0, frequency: 0.05, seed: 1 }))).not.toContain(
+      "<filter",
+    );
   });
 
   test("a displacement grows the filter region by its largest scale", () => {
-    expect(drawn(displace({ scale: 10, frequency: 0.05, seed: 1 }))).toContain(
+    expect(drawnAdjustAndDisplace(displace({ scale: 10, frequency: 0.05, seed: 1 }))).toContain(
       'x="-1" y="-1" width="62" height="42"',
     );
     expect(
-      drawn(displace({ scale: track(0).to(20, span(0, 1)), frequency: 0.05, seed: 1 })),
+      drawnAdjustAndDisplace(
+        displace({ scale: track(0).to(20, span(0, 1)), frequency: 0.05, seed: 1 }),
+      ),
     ).toContain('x="-11" y="-11" width="82" height="62"');
   });
 
@@ -1050,17 +1109,23 @@ describe("adjust and displace", () => {
   });
 });
 
+const gGradientsClipsAndEffectsBlendBetweenStates = (x: number) =>
+  linear({ from: [0, 0], to: [x, 0], stops: ["#000000", "#FFFFFF"] });
+
 describe("morph", () => {
   test("gradients, clips and effects blend between states", () => {
-    const g = (x: number) => linear({ from: [0, 0], to: [x, 0], stops: ["#000000", "#FFFFFF"] });
-
     const model = made(() =>
       morph(
-        <Shape key="card" geometry={rect(40, 20)} fill={g(10)} clip={rect(10, 20)} />,
         <Shape
           key="card"
           geometry={rect(40, 20)}
-          fill={g(40)}
+          fill={gGradientsClipsAndEffectsBlendBetweenStates(10)}
+          clip={rect(10, 20)}
+        />,
+        <Shape
+          key="card"
+          geometry={rect(40, 20)}
+          fill={gGradientsClipsAndEffectsBlendBetweenStates(40)}
           clip={rect(40, 20)}
           effects={[shadow({ color: "#000000", blur: 4, opacity: 0.5 })]}
         />,
@@ -1070,7 +1135,9 @@ describe("morph", () => {
 
     const card = only(model);
 
-    if (card.kind !== "shape") throw new Error("a shape");
+    if (card.kind !== "shape") {
+      throw new Error("a shape");
+    }
     expect(card.fill && "kind" in card.fill && card.fill.kind).toBe("lane");
     expect(card.clip && "kind" in card.clip && card.clip.kind).toBe("lane");
     expect(card.effects[0]).toMatchObject({ kind: "shadow", blur: 4, opacity: { kind: "lane" } });
@@ -1203,6 +1270,10 @@ describe("subtract", () => {
   });
 });
 
+const cardAMorphBlendsAShadowSColorBetweenStates = (color: "#000000" | "#ff0000") => (
+  <Shape key="c" geometry={rect(20, 20)} fill="#ffffff" effects={[shadow({ color, blur: 4 })]} />
+);
+
 describe("one stroke, colors that move", () => {
   test("a container's stroke is the same stroke a shape takes, width track and all", () => {
     const model = made(() => (
@@ -1210,7 +1281,7 @@ describe("one stroke, colors that move", () => {
         key="card"
         padding={4}
         fill="#ffffff"
-        stroke={{ color: "#000000", width: track(1).to(4, span(0, 1)) }}
+        stroke={{ paint: "#000000", width: track(1).to(4, span(0, 1)) }}
       >
         <Shape geometry={rect(10, 10)} fill="#ff0000" />
       </Stack>
@@ -1241,16 +1312,13 @@ describe("one stroke, colors that move", () => {
   });
 
   test("a morph blends a shadow's color between states", () => {
-    const card = (color: "#000000" | "#ff0000") => (
-      <Shape
-        key="c"
-        geometry={rect(20, 20)}
-        fill="#ffffff"
-        effects={[shadow({ color, blur: 4 })]}
-      />
+    const model = made(() =>
+      morph(
+        cardAMorphBlendsAShadowSColorBetweenStates("#000000"),
+        cardAMorphBlendsAShadowSColorBetweenStates("#ff0000"),
+        span(0, 1),
+      ),
     );
-
-    const model = made(() => morph(card("#000000"), card("#ff0000"), span(0, 1)));
     const [effect] = only(model).effects;
 
     expect(effect?.kind === "shadow" && isLane(effect.color)).toBe(true);

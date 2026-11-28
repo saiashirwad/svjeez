@@ -21,17 +21,11 @@ import {
   scene,
   span,
   track,
-  type Vec,
-  type SceneElement,
 } from "svjeez";
-import {
-  boxesOf,
-  describe as described,
-  hitTest,
-  isLane,
-  type Model,
-  type StrokeProps,
-} from "svjeez/tools";
+import type { Vec, SceneElement, StrokeProps } from "svjeez";
+
+import { boxesOf, describe as described, hitTest, isLane } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -39,7 +33,7 @@ const mono = await font.load(fontFixture("SpaceMono-Regular"));
 const made = (build: () => SceneElement, duration = 4): Model.Scene =>
   scene({ size: [200, 100], duration, title: "Test" }, build);
 
-const boxes = (build: () => SceneElement, at = 0): Record<string, readonly number[]> =>
+const boxes = (build: () => SceneElement, at = 0): Record<string, ReadonlyArray<number>> =>
   Object.fromEntries(
     Object.entries(boxesOf(made(build), at)).map(([key, { x, y, width, height }]) => [
       key,
@@ -236,7 +230,7 @@ describe("at places the anchor point of the box", () => {
 
 describe("curved motion keeps its curve when the anchor point is not the frame's origin", () => {
   test("a box centered on a point that goes round, and one that follows it, stay on it", () => {
-    const angle = track(0).to(360, span(0, 2), ease.inOut);
+    const angle = track(0).to(360, span(0, 2), { curve: ease.inOut });
     const dot = ref();
 
     const model = made(() => (
@@ -269,41 +263,44 @@ describe("curved motion keeps its curve when the anchor point is not the frame's
   });
 });
 
-describe("a box is what the shape paints", () => {
-  const stroked = (
-    geometry: Parameters<typeof Shape>[0]["geometry"],
-    stroke: Omit<StrokeProps, "color">,
-  ) =>
-    boxes(() => <Shape key="s" geometry={geometry} stroke={{ color: "#000000", ...stroke }} />).s!;
+const strokedABoxIsWhatTheShapePaints = (
+  geometry: Parameters<typeof Shape>[0]["geometry"],
+  stroke: Omit<StrokeProps, "paint">,
+) => boxes(() => <Shape key="s" geometry={geometry} stroke={{ paint: "#000000", ...stroke }} />).s!;
 
+describe("a box is what the shape paints", () => {
   test("a stroke grows the box by half its width: at places the painted corner, and with no at the shape stays put", () => {
-    expect(stroked(rect(20, 10), { width: 4 })).toEqual([-2, -2, 24, 14]);
+    expect(strokedABoxIsWhatTheShapePaints(rect(20, 10), { width: 4 })).toEqual([-2, -2, 24, 14]);
     expect(
       boxes(() => (
         <Shape
           key="s"
           geometry={rect(20, 10)}
           at={[10, 10]}
-          stroke={{ color: "#000000", width: 4 }}
+          stroke={{ paint: "#000000", width: 4 }}
         />
       )).s,
     ).toEqual([10, 10, 24, 14]);
-    expect(stroked(circle(10), { width: 2 })).toEqual([-11, -11, 22, 22]);
+    expect(strokedABoxIsWhatTheShapePaints(circle(10), { width: 2 })).toEqual([-11, -11, 22, 22]);
 
     const model = made(() => (
-      <Shape geometry={rect(20, 10)} stroke={{ color: "#000000", width: 4 }} />
+      <Shape geometry={rect(20, 10)} stroke={{ paint: "#000000", width: 4 }} />
     ));
 
     expect(model.root.children[0]!.at).toEqual([0, 0]);
   });
 
   test("caps: butt stops at the ends, square and round reach half the width past them", () => {
-    expect(stroked(line([0, 0], [100, 0]), { width: 10 })).toEqual([0, -5, 100, 10]);
-    expect(stroked(line([0, 0], [100, 0]), { width: 10, cap: "square" })).toEqual([
-      -5, -5, 110, 10,
+    expect(strokedABoxIsWhatTheShapePaints(line([0, 0], [100, 0]), { width: 10 })).toEqual([
+      0, -5, 100, 10,
     ]);
-    expect(stroked(line([0, 0], [100, 0]), { width: 10, cap: "round" })).toEqual([-5, -5, 110, 10]);
-    expect(stroked(line([0, 0], [100, 100]), { width: 10 })).toEqual([
+    expect(
+      strokedABoxIsWhatTheShapePaints(line([0, 0], [100, 0]), { width: 10, cap: "square" }),
+    ).toEqual([-5, -5, 110, 10]);
+    expect(
+      strokedABoxIsWhatTheShapePaints(line([0, 0], [100, 0]), { width: 10, cap: "round" }),
+    ).toEqual([-5, -5, 110, 10]);
+    expect(strokedABoxIsWhatTheShapePaints(line([0, 0], [100, 100]), { width: 10 })).toEqual([
       -3.54, -3.54, 107.07, 107.07,
     ]);
   });
@@ -311,27 +308,34 @@ describe("a box is what the shape paints", () => {
   test("joins: a miter reaches its tip, unless that is past the limit of 4, a bevel and a round don't", () => {
     const triangle = polygon([0, 0], [100, 0], [50, 100]);
 
-    expect(stroked(triangle, { width: 10 })[3]).toBeCloseTo(116.18, 1);
-    expect(stroked(triangle, { width: 10, join: "round" })).toEqual([-5, -5, 110, 110]);
-    expect(stroked(triangle, { width: 10, join: "flat" })[3]).toBeCloseTo(107.24, 1);
+    expect(strokedABoxIsWhatTheShapePaints(triangle, { width: 10 })[3]).toBeCloseTo(116.18, 1);
+    expect(strokedABoxIsWhatTheShapePaints(triangle, { width: 10, join: "round" })).toEqual([
+      -5, -5, 110, 110,
+    ]);
+    expect(strokedABoxIsWhatTheShapePaints(triangle, { width: 10, join: "flat" })[3]).toBeCloseTo(
+      107.24,
+      1,
+    );
 
     const spike = line([0, 0], [100, 5], [0, 10]);
 
-    expect(stroked(spike, { width: 10 })[2]).toBeLessThan(101);
+    expect(strokedABoxIsWhatTheShapePaints(spike, { width: 10 })[2]).toBeLessThan(101);
   });
 
   test("a dash or a trim puts caps anywhere along the outline", () => {
     const curve = path().moveTo([0, 0]).curveTo([30, 40], [70, 40], [100, 0]);
 
-    expect(stroked(curve, { width: 4, cap: "round", dash: [4, 4] })).toEqual([-2, -2, 104, 34]);
-    expect(stroked(curve, { width: 4 })[1]).toBeGreaterThan(-2);
+    expect(
+      strokedABoxIsWhatTheShapePaints(curve, { width: 4, cap: "round", dash: [4, 4] }),
+    ).toEqual([-2, -2, 104, 34]);
+    expect(strokedABoxIsWhatTheShapePaints(curve, { width: 4 })[1]).toBeGreaterThan(-2);
   });
 
   test("a stack places painted boxes, so a gap of 0 never overlaps", () => {
     const found = boxes(() => (
       <Stack key="col" gap={0} at={[10, 10]}>
-        <Shape key="a" geometry={rect(20, 10)} stroke={{ color: "#000000", width: 2 }} />
-        <Shape key="b" geometry={rect(20, 10)} stroke={{ color: "#000000", width: 2 }} />
+        <Shape key="a" geometry={rect(20, 10)} stroke={{ paint: "#000000", width: 2 }} />
+        <Shape key="b" geometry={rect(20, 10)} stroke={{ paint: "#000000", width: 2 }} />
       </Stack>
     ));
 
@@ -349,7 +353,7 @@ describe("a box is what the shape paints", () => {
           ref={card}
           geometry={rect(40, 20)}
           at={[10, 10]}
-          stroke={{ color: "#000000", width: 6 }}
+          stroke={{ paint: "#000000", width: 6 }}
         />
         <Shape fill="#000000" key="tag" geometry={rect(4, 4)} at={card.right} anchor="left" />
       </Group>
@@ -395,7 +399,7 @@ describe("tracks move the anchor point", () => {
           key="mark"
           at={mark}
           geometry={path().moveTo([40, 40]).lineTo([60, 50])}
-          stroke={{ color: "#000000", width: 0 }}
+          stroke={{ paint: "#000000", width: 0 }}
         />
       );
     });
@@ -452,7 +456,7 @@ describe("morph and describe follow the rule", () => {
             geometry={rect(40, 20)}
             at={[30, 20]}
             fill="#FF0000"
-            stroke={{ color: "#000000", width: 2 }}
+            stroke={{ paint: "#000000", width: 2 }}
           />
           <Shape key="dot" geometry={circle(5)} at={[100, 50]} anchor="center" fill="#0000FF" />
         </Group>
@@ -498,7 +502,9 @@ describe("the nine places", () => {
       </Group>
     ));
 
-    for (const [place] of PLACES) expect(found[place]).toEqual([60, 30, 40, 20]);
+    for (const [place] of PLACES) {
+      expect(found[place]).toEqual([60, 30, 40, 20]);
+    }
   });
 
   test("a wrong place, as an anchor or on <Align>, is told the nine", () => {
@@ -525,17 +531,30 @@ describe("the nine places", () => {
   });
 });
 
-describe("origin is named on the box, as anchor is", () => {
-  const origins = (build: () => SceneElement): Record<string, Model.Vec> =>
-    Object.fromEntries(made(build).root.children.map((node) => [node.key, node.origin]));
+const originsOriginIsNamedOnTheBoxAsAnchorIs = (
+  build: () => SceneElement,
+): Record<string, Model.Vec> =>
+  Object.fromEntries(made(build).root.children.map((node) => [node.key, node.origin]));
 
+const buildOwnFollowsAnAnimatedOffset = () => (
+  <Group
+    key="g"
+    offset={track<Vec>([0, 0]).to([100, 50], span(0, 2), { curve: ease.linear })}
+    scale={2}
+    origin="own"
+  >
+    <Shape key="r" geometry={rect(20, 20)} fill="#000000" />
+  </Group>
+);
+
+describe("origin is named on the box, as anchor is", () => {
   test("a place or a point from the box's top-left, the same for every kind", () => {
-    const found = origins(() => (
+    const found = originsOriginIsNamedOnTheBoxAsAnchorIs(() => (
       <Group>
         <Shape
           key="rect"
           geometry={rect(20, 10)}
-          stroke={{ color: "#000000", width: 2 }}
+          stroke={{ paint: "#000000", width: 2 }}
           origin={[0, 0]}
         />
         <Shape key="circle" geometry={circle(5)} at={[50, 50]} fill="#000000" origin={[0, 0]} />
@@ -543,7 +562,7 @@ describe("origin is named on the box, as anchor is", () => {
         <Shape
           key="line"
           geometry={line([10, 50], [90, 50])}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
           origin="left"
         />
         <Text key="text" font={mono} size={10} fill="#000000" origin="bottom-right">
@@ -573,7 +592,7 @@ describe("origin is named on the box, as anchor is", () => {
   });
 
   test('"at" turns around the point at places: a group\'s [0, 0], or its anchor', () => {
-    const found = origins(() => (
+    const found = originsOriginIsNamedOnTheBoxAsAnchorIs(() => (
       <Group>
         <Group key="frame" offset={[40, 40]} origin="at">
           <Shape geometry={rect(30, 10)} at={[10, 10]} fill="#000000" />
@@ -592,7 +611,7 @@ describe("origin is named on the box, as anchor is", () => {
         <Shape
           key="path"
           geometry={line([10, 50], [90, 50])}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
           origin="at"
         />
         <Stack key="row" at={[20, 20]} origin="at" gap={4}>
@@ -635,18 +654,7 @@ describe("origin is named on the box, as anchor is", () => {
   });
 
   test('"own" follows an animated offset', () => {
-    const build = () => (
-      <Group
-        key="g"
-        offset={track<Vec>([0, 0]).to([100, 50], span(0, 2), ease.linear)}
-        scale={2}
-        origin="own"
-      >
-        <Shape key="r" geometry={rect(20, 20)} fill="#000000" />
-      </Group>
-    );
-
-    const model = made(build);
+    const model = made(buildOwnFollowsAnAnimatedOffset);
 
     for (const [t, x, y] of [
       [0, 0, 0],
@@ -814,7 +822,7 @@ describe("errors say what to write", () => {
           key="p"
           geometry={path().moveTo([0, 0]).lineTo([10, 10])}
           anchor="center"
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       )),
     ).toThrow(
@@ -840,32 +848,36 @@ describe("errors say what to write", () => {
     expect(() =>
       made(() => (
         // @ts-expect-error: a connector is placed by its ends.
-        <Arrow from={[0, 0]} to={[10, 10]} stroke={{ color: "#000000" }} anchor="center" />
+        <Arrow from={[0, 0]} to={[10, 10]} stroke={{ paint: "#000000" }} anchor="center" />
       )),
     ).toThrow("<Arrow> is placed by its from and to, so it takes no anchor.");
   });
 });
 
-describe("rect anchors at the top-left unless asked to center", () => {
-  const bounds = (build: () => SceneElement) => boxes(build)["s"];
+const boundsRectAnchorsAtTheTopLeftUnlessAskedTo = (build: () => SceneElement) => boxes(build)["s"];
 
+describe("rect anchors at the top-left unless asked to center", () => {
   test("top-left is the default, and center puts the origin in the middle", () => {
-    expect(bounds(() => <Shape key="s" geometry={rect(40, 20)} fill="#000000" />)).toEqual([
-      0, 0, 40, 20,
-    ]);
     expect(
-      bounds(() => (
+      boundsRectAnchorsAtTheTopLeftUnlessAskedTo(() => (
+        <Shape key="s" geometry={rect(40, 20)} fill="#000000" />
+      )),
+    ).toEqual([0, 0, 40, 20]);
+    expect(
+      boundsRectAnchorsAtTheTopLeftUnlessAskedTo(() => (
         <Shape key="s" geometry={rect(40, 20, { anchor: "top-left" })} fill="#000000" />
       )),
     ).toEqual([0, 0, 40, 20]);
     expect(
-      bounds(() => (
+      boundsRectAnchorsAtTheTopLeftUnlessAskedTo(() => (
         <Shape key="s" geometry={rect(40, 20, { anchor: "center", radius: 4 })} fill="#000000" />
       )),
     ).toEqual([-20, -10, 40, 20]);
-    expect(bounds(() => <Shape key="s" geometry={circle(5)} fill="#000000" />)).toEqual([
-      -5, -5, 10, 10,
-    ]);
+    expect(
+      boundsRectAnchorsAtTheTopLeftUnlessAskedTo(() => (
+        <Shape key="s" geometry={circle(5)} fill="#000000" />
+      )),
+    ).toEqual([-5, -5, 10, 10]);
   });
 
   test("a wrong anchor is told what to write", () => {

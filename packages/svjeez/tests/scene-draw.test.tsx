@@ -1,25 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Arrow,
-  Group,
-  Shape,
-  circle,
-  ease,
-  line,
-  rect,
-  ref,
-  scene,
-  span,
-  track,
-  type SceneElement,
-} from "svjeez";
-import { svg, type Model } from "svjeez/tools";
+import { Arrow, Group, Shape, circle, ease, line, rect, ref, scene, span, track } from "svjeez";
+import type { SceneElement } from "svjeez";
+import { svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { blendNumber, valueAt } from "../src/model/sample";
 
 const emit = (shape: () => SceneElement): string =>
   svg.emit(scene({ size: [100, 100], duration: 2, title: "Test" }, shape));
 
-const stroke = { color: "#FF0000" as const };
+const stroke = { paint: "#FF0000" as const };
 
 describe("Shape draw", () => {
   test("a whole draw drops its dashes, so a closed shape keeps its join at the first vertex", () => {
@@ -94,7 +83,7 @@ describe("Arrow head", () => {
   const depth = 8 * Math.cos(0.45);
 
   test("draw from 0 starts without a head; it shows once the shaft reaches its base", () => {
-    const head = headOf(() => arrow(100, track(0).to(1, span(0, 1), ease.linear)));
+    const head = headOf(() => arrow(100, track(0).to(1, span(0, 1), { curve: ease.linear })));
     const flip = depth / 100;
 
     expect(shownAt(head, 0)).toBe(0);
@@ -104,7 +93,7 @@ describe("Arrow head", () => {
   });
 
   test("un-drawing loses the head the same way", () => {
-    const head = headOf(() => arrow(100, track(1).to(0, span(1, 1), ease.linear)));
+    const head = headOf(() => arrow(100, track(1).to(0, span(1, 1), { curve: ease.linear })));
     const flip = 2 - depth / 100;
 
     expect(shownAt(head, 0.5)).toBe(1);
@@ -118,7 +107,7 @@ describe("Arrow head", () => {
   });
 
   test("an arrow shorter than its head shows it only at draw 1", () => {
-    const head = headOf(() => arrow(5, track(0).to(1, span(0, 1), ease.linear)));
+    const head = headOf(() => arrow(5, track(0).to(1, span(0, 1), { curve: ease.linear })));
 
     expect(shownAt(head, 0.9)).toBe(0);
     expect(shownAt(head, 2)).toBe(1);
@@ -144,9 +133,9 @@ describe("Arrow head", () => {
               from={[20, 15]}
               to={[100, 15]}
               bend={0.3}
-              stroke={{ color: "#222222" }}
+              stroke={{ paint: "#222222" }}
             />
-            <Arrow key="move" from={a.right} to={b.left} stroke={{ color: "#222222" }} />
+            <Arrow key="move" from={a.right} to={b.left} stroke={{ paint: "#222222" }} />
           </Group>
         );
       }),
@@ -181,40 +170,42 @@ describe("Arrow head", () => {
   });
 });
 
+const growsThrowsSinceTheAnchorWouldDriftAsTheBox = () =>
+  emit(() => (
+    <Shape
+      geometry={track(rect(10, 10)).to(rect(80, 40), span(0, 1))}
+      at={[50, 50]}
+      anchor="center"
+      fill="#FF0000"
+    />
+  ));
+
+const stillAFixedGeometryKeepsItsAnchor = () =>
+  emit(() => <Shape geometry={rect(10, 10)} at={[50, 50]} anchor="center" fill="#FF0000" />);
+
+const swellsAGeometryWhoseBoxKeepsTheAnchorPointLike = () =>
+  emit(() => (
+    <Shape
+      geometry={track(circle(10)).to(circle(30), span(0, 1))}
+      at={[50, 50]}
+      anchor="center"
+      fill="#FF0000"
+    />
+  ));
+
 describe("anchor on a shape whose geometry animates", () => {
   test("throws, since the anchor would drift as the box changes", () => {
-    const grows = () =>
-      emit(() => (
-        <Shape
-          geometry={track(rect(10, 10)).to(rect(80, 40), span(0, 1))}
-          at={[50, 50]}
-          anchor="center"
-          fill="#FF0000"
-        />
-      ));
-
-    expect(grows).toThrow(/anchor="center" and a geometry whose box moves/);
+    expect(growsThrowsSinceTheAnchorWouldDriftAsTheBox).toThrow(
+      /anchor="center" and a geometry whose box moves/,
+    );
   });
 
   test("a fixed geometry keeps its anchor", () => {
-    const still = () =>
-      emit(() => <Shape geometry={rect(10, 10)} at={[50, 50]} anchor="center" fill="#FF0000" />);
-
-    expect(still).not.toThrow();
+    expect(stillAFixedGeometryKeepsItsAnchor).not.toThrow();
   });
 
   test("a geometry whose box keeps the anchor point, like a swelling circle, keeps its anchor", () => {
-    const swells = () =>
-      emit(() => (
-        <Shape
-          geometry={track(circle(10)).to(circle(30), span(0, 1))}
-          at={[50, 50]}
-          anchor="center"
-          fill="#FF0000"
-        />
-      ));
-
-    expect(swells).not.toThrow();
+    expect(swellsAGeometryWhoseBoxKeepsTheAnchorPointLike).not.toThrow();
   });
 });
 
@@ -223,8 +214,8 @@ describe("Arrow between two moving ends", () => {
     const spring = ease.spring({ stiffness: 170, damping: 17 });
 
     const bounce = track(0)
-      .to(1, span(2.4, spring.settle), spring)
-      .to(0, span(4.2, spring.settle), spring);
+      .to(1, span(2.4, spring.settle), { curve: spring })
+      .to(0, span(4.2, spring.settle), { curve: spring });
 
     const [a, b] = [ref(), ref()];
 

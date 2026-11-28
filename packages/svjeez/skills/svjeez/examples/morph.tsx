@@ -74,7 +74,7 @@ export default scene(
               ref={left}
               geometry={rect(24, 24, { radius: 6 })}
               fill={theme.surface}
-              stroke={{ color: theme.border, width: 2 }}
+              stroke={{ paint: theme.border, width: 2 }}
             />
             <Shape ref={right} geometry={circle(12)} fill={theme.blue} />
           </Stack>
@@ -83,7 +83,7 @@ export default scene(
           from={left.right}
           to={right.left}
           inset={4}
-          stroke={{ color: theme.border, width: 2 }}
+          stroke={{ paint: theme.border, width: 2 }}
           draw={track(0).to(1, span(1.4, 0.8))}
         />
       </Group>

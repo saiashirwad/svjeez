@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import {
   Group,
   Run,
@@ -14,9 +15,8 @@ import {
   track,
   typed,
   words,
-  type SceneElement,
-  type Span,
 } from "svjeez";
+import type { SceneElement, Span } from "svjeez";
 import { mono, theme } from "./kit";
 
 export interface Call {
@@ -31,12 +31,12 @@ interface SessionProps {
   readonly size: readonly [number, number];
   readonly title: string;
   readonly prompt: string;
-  readonly calls: readonly Call[];
+  readonly calls: ReadonlyArray<Call>;
   /** What the agent says when it is done. */
   readonly reply: string;
   readonly typing: Span;
   /** When each call, then the reply, shows up. */
-  readonly steps: readonly Span[];
+  readonly steps: ReadonlyArray<Span>;
   /** Where the sent message sits, below anything drawn above it; the calls follow. */
   readonly top?: number;
   /** The hint the empty prompt shows, after Try. */
@@ -56,11 +56,11 @@ const hook = path().moveTo([0, -12]).lineTo([0, -5]).lineTo([8, -5]);
 
 /** The spinner's ✻: six spokes, turning. */
 export const Spinner = (): SceneElement => (
-  <Group motion={{ rotate: track(0).to(180, span(0, 1.2), ease.linear).loop(1.2) }}>
+  <Group motion={{ rotate: track(0).to(180, span(0, 1.2), { curve: ease.linear }).loop(1.2) }}>
     {[0, 60, 120].map((turn) => (
       <Shape
         geometry={line([-6, 0], [6, 0])}
-        stroke={{ color: theme.clay, width: 2.2, cap: "round" }}
+        stroke={{ paint: theme.clay, width: 2.2, cap: "round" }}
         rotate={turn}
       />
     ))}
@@ -80,19 +80,19 @@ export const Session = ({
   placeholder,
   children,
 }: SessionProps): SceneElement => {
-  const sent = typing.start + typing.over + 0.25;
+  const sent = typing.start + typing.duration + 0.25;
   const input = h - 86;
   const row = (i: number) => top + 46 + i * 40;
-  const done = steps.at(-1)!.start;
+  const done = required(steps.at(-1)).start;
 
   return (
     <Group offset={[at[0], at[1]]}>
       <Shape
         geometry={rect(w, h, { radius: 10 })}
         fill={theme.surface}
-        stroke={{ color: theme.line, width: 1 }}
+        stroke={{ paint: theme.line, width: 1 }}
       />
-      <Shape geometry={line([0, BAR], [w, BAR])} stroke={{ color: theme.line, width: 1 }} />
+      <Shape geometry={line([0, BAR], [w, BAR])} stroke={{ paint: theme.line, width: 1 }} />
       <Text font={mono} size={14} at={[18, BAR / 2]} anchor="left" fill={theme.muted}>
         {title}
       </Text>
@@ -111,16 +111,16 @@ export const Session = ({
       </Text>
 
       {calls.map(({ tool, input, result }, i) => (
-        <Group offset={[18, row(i)]} motion={appear(steps[i]!)}>
+        <Group offset={[18, row(i)]} motion={appear(required(steps[i]))}>
           <Shape geometry={circle(4)} at={[4, -5]} anchor="center" fill={theme.green} />
           <Text font={mono} size={SIZE} at={[18, 0]} anchor="baseline-left" fill={theme.text}>
             <Run>{tool}</Run>
             <Run fill={theme.muted}>{`(${input})`}</Run>
           </Text>
-          <Group offset={[22, 20]} motion={appear(span(steps[i]!.start + 0.3, 0.2))}>
+          <Group offset={[22, 20]} motion={appear(span(required(steps[i]).start + 0.3, 0.2))}>
             <Shape
               geometry={hook}
-              stroke={{ color: theme.faint, width: 1.4, cap: "round", join: "round" }}
+              stroke={{ paint: theme.faint, width: 1.4, cap: "round", join: "round" }}
             />
             <Text
               font={mono}
@@ -134,7 +134,7 @@ export const Session = ({
           </Group>
         </Group>
       ))}
-      <Group offset={[18, row(calls.length)]} motion={appear(steps.at(-1)!)}>
+      <Group offset={[18, row(calls.length)]} motion={appear(required(steps.at(-1)))}>
         <Shape geometry={circle(4)} at={[4, -5]} anchor="center" fill={theme.text} />
         <Text font={mono} size={SIZE} at={[18, 0]} anchor="baseline-left" fill={theme.text}>
           {reply}
@@ -153,11 +153,11 @@ export const Session = ({
 
       <Shape
         geometry={line([8, input], [w - 8, input])}
-        stroke={{ color: theme.faint, width: 1 }}
+        stroke={{ paint: theme.faint, width: 1 }}
       />
       <Shape
         geometry={line([8, input + 40], [w - 8, input + 40])}
-        stroke={{ color: theme.faint, width: 1 }}
+        stroke={{ paint: theme.faint, width: 1 }}
       />
       <Text font={mono} size={SIZE} at={[18, input + 26]} anchor="baseline-left" fill={theme.text}>
         {">"}

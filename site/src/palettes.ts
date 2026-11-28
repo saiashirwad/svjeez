@@ -1,5 +1,6 @@
+import { required } from "./required.ts";
 import { tokens } from "svjeez";
-import type { Hex, Theme } from "svjeez/tools";
+import type { Hex, Theme } from "svjeez";
 import type { CodeRole } from "@svjeez/code/palettes";
 import { theme } from "@examples/colors.ts";
 
@@ -20,14 +21,15 @@ const NAMES = [
   "cyan",
   "blue",
   "magenta",
-] as const satisfies readonly Name[];
+] as const satisfies ReadonlyArray<Name>;
 
-type Hexes<T extends readonly unknown[]> = { readonly [I in keyof T]: Hex };
+type Hexes<T extends ReadonlyArray<unknown>> = { readonly [I in keyof T]: Hex };
 
 type Row = Hexes<typeof NAMES>;
 
 const named = (row: Row) =>
   // SAFETY: a Row has one color for each of NAMES, so every Name gets one.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries loses the known exhaustive tuple keys.
   Object.fromEntries(NAMES.map((name, i) => [name, row[i]])) as Record<Name, Hex>;
 
 const ramp = (light: Row, dark: Row): Theme<Name> =>
@@ -150,7 +152,7 @@ export const PALETTES = [
       ],
     ),
   },
-] as const satisfies readonly Palette[];
+] as const satisfies ReadonlyArray<Palette>;
 
 export type PaletteId = (typeof PALETTES)[number]["id"];
 
@@ -175,7 +177,8 @@ export const CODE = {
 } as const satisfies Record<CodeRole, Name>;
 
 // SAFETY: CODE has exactly the CodeRole keys, as its `satisfies` checks.
-const ROLES = Object.keys(CODE) as CodeRole[];
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys widens the keys of this exact local object.
+const ROLES = Object.keys(CODE) as Array<CodeRole>;
 
 /** Whether a scene paints with the theme's tokens, and so follows the palette. */
 export const themed = (svg: string) => NAMES.some((name) => svg.includes(`--${name}:`));
@@ -185,9 +188,11 @@ export const themed = (svg: string) => NAMES.some((name) => svg.includes(`--${na
  * @svjeez/code, as `--<name>-<role>`) the palette's color for each role. Undefined for the default palette.
  */
 export const themeOf = (id: PaletteId, svg: string): Theme | undefined => {
-  if (id === DEFAULT_PALETTE) return undefined;
-  const { theme: values } = PALETTES.find((p) => p.id === id)!;
-  const code = new Set([...svg.matchAll(/--([\w-]+)-keyword:/g)].map(([, name]) => name!));
+  if (id === DEFAULT_PALETTE) {
+    return undefined;
+  }
+  const { theme: values } = required(PALETTES.find((p) => p.id === id));
+  const code = new Set([...svg.matchAll(/--([\w-]+)-keyword:/g)].map(([, name]) => required(name)));
 
   const roles = [...code].flatMap((name) =>
     ROLES.map((role) => {

@@ -1,17 +1,7 @@
+import { required } from "../required.ts";
 import { Lettering } from "@svjeez/fonts/handwriting";
-import {
-  Group,
-  Shape,
-  circle,
-  ease,
-  path,
-  rect,
-  scene,
-  span,
-  track,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, circle, ease, path, rect, scene, span, track } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { theme } from "../../../examples/theme";
 import { BLIP, Blip, GROUND, Pivot, jumps } from "./blip";
 import { S, hand } from "./cue";
@@ -33,17 +23,17 @@ const bar = (x: number, y: number, height: number) => (
 );
 
 /** What each card shows, drawn about the middle of its bottom edge. */
-const PICTURES: readonly SceneElement[] = [
+const PICTURES: ReadonlyArray<SceneElement> = [
   <Group>
     <Shape geometry={circle(8)} offset={[0, -26]} fill={BLIP.yellow} />
     <Shape
       geometry={path.parse("M-12 -8H12")}
-      stroke={{ color: theme.border, width: 2, cap: "round" }}
+      stroke={{ paint: theme.border, width: 2, cap: "round" }}
     />
   </Group>,
   <Shape
     geometry={path.parse("M-13 -20Q-6 -32 0 -20T13 -20")}
-    stroke={{ color: theme.blue, width: 3, cap: "round" }}
+    stroke={{ paint: theme.blue, width: 3, cap: "round" }}
   />,
   <Group>{[bar(-11, -22, 14), bar(-3, -30, 22), bar(5, -17, 9)]}</Group>,
 ];
@@ -76,10 +66,12 @@ export default scene(
           key={`card${i}`}
           around={DECK}
           motion={{
-            rotate: track(0).to(FANS[i]!, dealt[i]!, ease.pop).to(0, gather, ease.inOut),
+            rotate: track(0)
+              .to(required(FANS[i]), required(dealt[i]), { curve: ease.pop })
+              .to(0, gather, { curve: ease.inOut }),
             offset: track<Vec>([0, 0])
-              .to([(i - 1) * 26, 0], dealt[i]!, ease.pop)
-              .to([0, 0], gather, ease.inOut),
+              .to([(i - 1) * 26, 0], required(dealt[i]), { curve: ease.pop })
+              .to([0, 0], gather, { curve: ease.inOut }),
           }}
         >
           <Group offset={DECK}>
@@ -88,7 +80,7 @@ export default scene(
               at={[-20, -56]}
               anchor="top-left"
               fill={theme.surface}
-              stroke={{ color: theme.raised, width: 1.5 }}
+              stroke={{ paint: theme.raised, width: 1.5 }}
             />
             {picture}
           </Group>

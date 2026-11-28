@@ -6,11 +6,12 @@ import Base from "../../layouts/Base.astro";
 import { inline } from "../../inline";
 import { themed } from "../../palettes";
 import { github } from "../../scenes/nav-icons";
+import { required } from "../../required";
 
 export const getStaticPaths = (() => examples.map(({ name }) => ({ params: { name } }))) satisfies GetStaticPaths;
 
-const { name, scene, prev, next } = example(Astro.params.name!);
-const poster = scene.posters!.light.at(-1)!.src;
+const { name, scene, prev, next } = example(required(Astro.params.name));
+const poster = required(required(scene.posters).light.at(-1)).src;
 ---
 
 <Base title={`${scene.title} · svjeez`} description={scene.desc || `${scene.title}, made with svjeez`} class="viewer" current="examples">
@@ -35,16 +36,18 @@ const poster = scene.posters!.light.at(-1)!.src;
 
 <script>
   import { follow } from "../../scripts/follow";
+  import { required } from "../../required";
 
-  follow(document.querySelector(".plate img")!);
+  follow(required(document.querySelector<HTMLImageElement>(".plate img")));
 
   const [prev, next] = document.querySelectorAll<HTMLAnchorElement>(".step a");
 
   addEventListener("keydown", (event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement) return;
+    // oxlint-disable-next-line @nkzw/no-instanceof -- Preserve keyboard editing in native input elements.
+    if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement) {return;}
 
-    if (event.key === "ArrowLeft") prev!.click();
+    if (event.key === "ArrowLeft") {prev?.click();}
 
-    if (event.key === "ArrowRight") next!.click();
+    if (event.key === "ArrowRight") {next?.click();}
   });
 </script>

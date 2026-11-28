@@ -9,22 +9,27 @@ export const launch = async (caller: string, executablePath?: string, full = fal
     );
   });
 
-  if (full && !executablePath)
-    for (const channel of ["chrome", "chromium"])
+  if (full && !executablePath) {
+    for (const channel of ["chrome", "chromium"]) {
       try {
         return await chromium.launch({ channel });
       } catch {
         // Not installed: try the next one.
       }
+    }
+  }
 
   try {
     return await chromium.launch({ executablePath });
   } catch (error) {
-    if (executablePath) throw error;
+    if (executablePath) {
+      throw error;
+    }
 
     return chromium.launch({ channel: "chrome" }).catch(() => {
       throw new Error(
         `No Chromium to render with. Run \`${hostOf().installBrowser ?? "npx playwright-core install chromium-headless-shell"}\`, or pass executablePath.\n${error instanceof Error ? error.message : error}`,
+        { cause: error },
       );
     });
   }
@@ -32,13 +37,14 @@ export const launch = async (caller: string, executablePath?: string, full = fal
 
 export const size = (caller: string, svg: string) => {
   const root = /<svg\b[^>]*>/.exec(svg)?.[0] ?? "";
-  const width = parseFloat(/\swidth="([\d.]+)"/.exec(root)?.[1] ?? "");
-  const height = parseFloat(/\sheight="([\d.]+)"/.exec(root)?.[1] ?? "");
+  const width = Number.parseFloat(/\swidth="([\d.]+)"/.exec(root)?.[1] ?? "");
+  const height = Number.parseFloat(/\sheight="([\d.]+)"/.exec(root)?.[1] ?? "");
 
-  if (!(width > 0 && height > 0))
+  if (!(width > 0 && height > 0)) {
     throw new Error(
       `${caller} needs an <svg> root with numeric width and height, got ${width} by ${height}.`,
     );
+  }
 
   return { width, height };
 };

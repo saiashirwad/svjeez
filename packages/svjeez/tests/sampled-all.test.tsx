@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { line, path, sampled, span, type Geometry, type Vec } from "svjeez";
+import { line, path, sampled, span } from "svjeez";
+import type { Geometry, Vec } from "svjeez";
 
 type Pair = { a: number; b: number };
 
 // SAFETY: deliberately drops `b` to test the runtime check for a sample missing a key.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
 const incomplete = (t: number): Pair => ({ a: t }) as Pair;
 
 const win = span(0, 2);
@@ -19,7 +21,7 @@ const pose = (t: number): Pose => ({
 
 describe("sampled.all", () => {
   test("calls the function once per time, not once per key", () => {
-    const times: number[] = [];
+    const times: Array<number> = [];
 
     sampled.all(
       (t) => {

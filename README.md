@@ -52,7 +52,7 @@ export default scene(
       <Shape geometry={canvas.rect} fill="#18181b" />
       <Shape
         geometry={path().moveTo([20, 100]).curveTo([60, 20], [140, 20], [180, 100])}
-        stroke={{ color: "#FF5FA8", width: 4 }}
+        stroke={{ paint: "#FF5FA8", width: 4 }}
         draw={track(0).to(1, span(0.2, 1.2))}
       />
       <Shape
@@ -86,6 +86,63 @@ cd your-scene-project && bun link svjeez
 ```
 
 Run scenes that import `svjeez` directly with `bun --conditions @svjeez/source scene.ts`. Or build once with `bun run build:package` in `packages/svjeez` and skip the flags.
+
+For repository development, install with `bun install` and use Node 24+ (or Node 22.18+) for the lint tooling. `bun run check` runs lint, formatting, and workspace typechecks; `bun run test` runs the workspace tests. Lint uses [`@cloudflare/oxlint-config`](https://github.com/cloudflare/oxlint-config) with the `tsrs` type-aware backend. Project-specific settings live in `oxlint.config.ts`; `bun run lint:fix` applies automatic fixes.
+
+Git hooks run through [hk](https://hk.jdx.dev): `mise install && hk install` once. Each commit formats and lints the staged files and typechecks the repo; each push checks that `examples/dist` matches the examples. CI runs `check` and `test` on PRs; the browser, Node and package checks run before a release.
+
+Promises must be awaited, returned, or have rejection handling—`void` alone does not handle a failure. Additional checks cover unreachable loop iterations and React hook dependencies in the React examples.
+
+## API conventions
+
+Authoring functions and their types come from `svjeez`. Rendering and inspection live in `svjeez/tools`, browser capture in `svjeez/frames`, and playback controls in `svjeez/page`.
+
+- **Timing:** seconds throughout; intervals have `start`, `duration`, and `end`. Pass the value first, timing next, and options last: `track(0).to(1, span(0, 1), { curve: ease.out })`.
+- **Builders:** `scene(options, build)` and `ogScene(options, build)` deliberately take configuration first and the build callback last.
+- **Spring timing:** `.to`, `enter`, `exit`, and `morph` accept `span(start)` with a spring and use its settle duration. Other curves need `span(start, duration)`. An open `Sequence` runs until its enclosing clock ends.
+- **Interpolation:** `mix(from, to, progress)` starts at `from` at 0 and reaches `to` at 1. `alpha(color, opacity)` multiplies its existing opacity.
+- **Paint:** strokes use `{ paint, width }`; gradients and noise use `stops`. Shape strokes can layer paints; text strokes take one paint.
+- **Derived values:** map number or point tracks to supported animated values, then compose derived outputs with `.map()`.
+
+Custom [`api/*` Oxlint rules](tools/oxlint/api-conventions/README.md) check each source file's exported declarations for canonical option/prop names, options-last argument ordering, named option types, and locally declared option types that need exporting. They run with `bun run lint`. Internal model fields and inherited third-party fields are outside the naming rules; `scene` and `ogScene` are explicit options-first exceptions.
+
+### Migrating from the previous API
+
+| Before | Now |
+| --- | --- |
+| `span.duration` was named `span.over` | `.duration` on spans, clocks, and timing records |
+| `.to(value, when, curve)` / `.rewind(duration, curve)` | `.to(value, when, { curve })` / `.rewind(duration, { curve })` |
+| `mix(a, b, shareOfA)` | `mix(a, b, 1 - shareOfA)` to preserve the old color |
+| `stroke: { color }` | `stroke: { paint: color }` |
+| `noise({ ramp, ... })` | `noise({ stops, ... })` |
+| `font.path(text, { spacing, ... })` | `font.path(text, { letterSpacing, ... })` |
+| Radial `fit: "inside"` | `fit: "contain"` |
+| Capture `colorScheme` | `scheme` |
+| Player `fade: 200` (milliseconds) | `fade: 0.2` (seconds) |
+| Authoring types from `svjeez/tools` | Import them from `svjeez` |
+| Capture `Scene` / `SceneOptions` | `CaptureSession` / `CaptureOptions` from `svjeez/frames` |
+| `openScene(svg, options, caller)` | `openScene(svg, { ...options, caller })`; `OpenSceneOptions` names its options |
+| `snapshot(svg, options, caller)` | `snapshot(svg, { ...options, caller })` from `@svjeez/og/render` |
+| `Limb` / globe windows named `over` | `when` for an interval; `duration` for an elapsed length |
+
+`wiggle` now animates `skew`. Invalid mapping sources, layered text strokes, and backdrop props on `Group` are rejected by types; runtime checks also catch untyped callers. Point constructors reject non-finite coordinates immediately.
+
+### Companion packages
+
+The same conventions apply across the companion packages:
+
+| Before | Now |
+| --- | --- |
+| `codeLayout(style, source)` | `codeLayout(source, style)` |
+| DOM `film`, `compile`, or `snap` option `ease` | `curve` |
+| Globe `ride` option `ease` | `curve` (including springs) |
+| Video result `playTime` | `duration` in seconds |
+| Video `workers` / `--workers` | `pages` / `--pages`, matching capture options |
+| `DiagramOptions.draw` on every diagram kind | `EdgeDiagramOptions.draw` on diagrams with drawable edges; charts use `reveal` |
+
+Globe lookup times (`facing`, `locate`) use the enclosing clock, and riders respect both the turn's start and their own progress window. Layout, sampling, capture timing, font requests, and image rendering reject invalid numeric inputs before doing the work.
+
+Caller-facing types are exported beside the functions that use them, including `SampleOptions` (`@svjeez/math`), `Draws` / `RowId` / `EdgeDiagramOptions` (`@svjeez/diagrams`), `Outline` / `PlaceOptions` (`@svjeez/geo`), `Edited` (`@svjeez/live`), and `GetSceneOptions` (`@svjeez/vite/scene` and `@svjeez/astro/scene`).
 
 ## JSX or plain `h()` calls
 
@@ -198,8 +255,8 @@ A `<Slot>` is the same box for the page's own HTML: `mount(svg).slot("field").ho
 ```text
 film(serve(index, { selector: "#app" }), script, { scheme: "both" })
   snap("start")
-  click "move"          → snap("moved", { over: 0.7 })
-  type + click "Add"    → snap("added", { over: 0.7 })
+  click "move"          → snap("moved", { duration: 0.7 })
+  type + click "Add"    → snap("added", { duration: 0.7 })
   ↓
 light and dark snapshots → transitions → one zero-JS .svg
 ```
@@ -250,8 +307,8 @@ svjeez perf scene.tsx            fps, dropped frames and the slowest stretch, in
 ```tsx
 fill={[
   "#F7F3EA",                                                         // paper
-  { paint: noise({ frequency: 0.6, seed: 4, ramp }), blend: "multiply" }, // grain
-  { paint: noise({ frequency: 0.08, seed: 8, ramp }), effects: [emboss()] }, // raised tooth
+  { paint: noise({ frequency: 0.6, seed: 4, stops }), blend: "multiply" }, // grain
+  { paint: noise({ frequency: 0.08, seed: 8, stops }), effects: [emboss()] }, // raised tooth
 ]}
 ```
 

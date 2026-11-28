@@ -1,7 +1,8 @@
 import { transform } from "sucrase";
 import { CompileError } from "./errors.ts";
 import { programOf } from "./program.ts";
-import type { Exported, Namespace, Program } from "./program.ts";
+import type { Namespace, Program } from "./program.ts";
+
 import { GUARD, LIBRARY } from "./runner.ts";
 import type { Modules } from "./runner.ts";
 
@@ -23,10 +24,12 @@ export interface Define {
 const headerLines = (define: Define["define"]): number => {
   try {
     define("throw new Error()", "/probe")(() => ({}), {});
-  } catch (thrown) {
-    const at = thrown instanceof Error ? /\/probe:(\d+):\d+/.exec(thrown.stack ?? "") : undefined;
+  } catch (error) {
+    const at = error instanceof Error ? /\/probe:(\d+):\d+/.exec(error.stack ?? "") : undefined;
 
-    if (at) return Number(at[1]) - 1;
+    if (at) {
+      return Number(at[1]) - 1;
+    }
   }
 
   return 0;
@@ -52,13 +55,14 @@ export const failure = (
   for (const [, found, line, col] of `${stack}\n${error.message}`.matchAll(FRAME)) {
     const file = found?.startsWith("/") ? found : `/${found}`;
 
-    if (file !== GUARD && Object.hasOwn(files, file))
+    if (file !== GUARD && Object.hasOwn(files, file)) {
       return new CompileError({
         file: file.slice(1),
         line: Math.max(Number(line) - offset, 1),
         col: Number(col),
         message,
       });
+    }
   }
 
   return new CompileError({ file: at.slice(1), line: 1, col: 1, message });
@@ -66,7 +70,7 @@ export const failure = (
 
 const namespaceOf = (library: Namespace): Namespace => ({ ...library, __esModule: true });
 
-const isReset = (value: Exported): value is () => void => typeof value === "function";
+const isReset = (value: unknown): value is () => void => typeof value === "function";
 
 export interface Instance {
   /** The exports of `modules.entry`. */
@@ -93,20 +97,26 @@ export const instantiate = (
   const requireFrom = (path: string): Namespace => {
     const done = loaded.get(path);
 
-    if (done) return done;
+    if (done) {
+      return done;
+    }
     const specifier = path.startsWith(LIBRARY) ? path.slice(LIBRARY.length) : undefined;
     const library = specifier === undefined ? undefined : libraries[specifier];
 
     if (specifier !== undefined && library) {
-      if (!specifier.startsWith("svjeez")) addons[specifier] = library;
+      if (!specifier.startsWith("svjeez")) {
+        addons[specifier] = library;
+      }
 
       return namespaceOf(library);
     }
 
     const source = modules.files[path];
 
-    if (source === undefined) throw new Error(`Cannot find module "${path}".`);
-    const exports: { [name: string]: Exported } = {};
+    if (source === undefined) {
+      throw new Error(`Cannot find module "${path}".`);
+    }
+    const exports: Namespace = {};
 
     loaded.set(path, exports);
 
@@ -114,17 +124,19 @@ export const instantiate = (
       const code = transform(source, { transforms: ["imports"] }).code;
 
       define(code, path)(requireFrom, exports);
-    } catch (thrown) {
+    } catch (error) {
       loaded.delete(path);
-      throw thrown instanceof CompileError
-        ? thrown
-        : failure(path, asError(thrown), modules.files, offset);
+      throw error instanceof CompileError
+        ? error
+        : failure(path, asError(error), modules.files, offset);
     }
 
     return exports;
   };
 
-  for (const path of Object.keys(modules.files)) requireFrom(path);
+  for (const path of Object.keys(modules.files)) {
+    requireFrom(path);
+  }
   const guard = loaded.get(GUARD);
 
   return {
@@ -133,7 +145,9 @@ export const instantiate = (
     reset: () => {
       const reset = guard?.["reset"];
 
-      if (isReset(reset)) reset();
+      if (isReset(reset)) {
+        reset();
+      }
     },
   };
 };
@@ -150,11 +164,8 @@ export const load = (
   return programOf(entry, namespaces, { ids, reset });
 };
 
-/** Whatever a scene throws: it may throw a string, a number or nothing. */
-export type Thrown = {} | null | undefined;
-
 /** What was thrown, as an `Error`. */
-export const asError = (thrown: Thrown): Error =>
+export const asError = (thrown: unknown): Error =>
   thrown instanceof Error ? thrown : new Error(String(thrown));
 
 /** Anything a runner throws while it loads, as the compile error it is: at the entry unless it says where. */

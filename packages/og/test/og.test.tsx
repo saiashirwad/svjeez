@@ -52,6 +52,32 @@ test("an image's name ignores options left at their defaults", async () => {
   expect([imageType(), imageType({ format: "webp" })]).toEqual(["image/jpeg", "image/webp"]);
 });
 
+test("invalid render options fail consistently before invoking any rasterizer", async () => {
+  const { renderOg, imageName, snapshot } = await import("../src/render.ts");
+  let calls = 0;
+
+  const render = async () => {
+    calls++;
+
+    return new Uint8Array();
+  };
+
+  for (const options of [
+    { scale: Infinity },
+    { scale: 0 },
+    { time: Number.NaN },
+    { time: -1 },
+    { quality: 2 },
+  ]) {
+    expect(() => imageName("<svg/>", options)).toThrow();
+    expect(renderOg("<svg/>", { ...options, render })).rejects.toThrow();
+  }
+
+  // @ts-expect-error unsupported image formats must also fail for untyped callers
+  expect(snapshot("<svg/>", { format: "gif", at: () => 0 })).rejects.toThrow("format");
+  expect(calls).toBe(0);
+});
+
 test("renderOg draws a card as a PNG and reports scaled dimensions", async () => {
   const { renderOg } = await import("../src/render.ts");
   const { bytes, type, width, height } = await renderOg(card(), { format: "png", scale: 2 });

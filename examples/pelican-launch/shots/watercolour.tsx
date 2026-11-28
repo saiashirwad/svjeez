@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import {
   Group,
   Shape,
@@ -16,12 +17,8 @@ import {
   rect,
   span,
   track,
-  type Color,
-  type Paint,
-  type PaintLayer,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Color, Paint, PaintLayer, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon } from "../kit";
 import { Pelican } from "../rig";
 import { watercolor } from "../looks";
@@ -42,7 +39,7 @@ const R = ground.radius;
 const RIDER_X = 0.45 * W;
 
 const tooth: PaintLayer = {
-  paint: noise({ frequency: 0.8, octaves: 4, seed: 8, ramp: ["#FFFDF780", "#FFFDF7"] }),
+  paint: noise({ frequency: 0.8, octaves: 4, seed: 8, stops: ["#FFFDF780", "#FFFDF7"] }),
   effects: [
     emboss({
       light: { azimuth: 225, elevation: 52 },
@@ -72,7 +69,7 @@ const bloom = (
     octaves: 3,
     seed,
     rotate,
-    ramp: [
+    stops: [
       [from, alpha(color, 0)],
       [from + 0.035, alpha(color, 1)],
     ],
@@ -99,7 +96,7 @@ const Sky = (): SceneElement => (
             frequency: 0.012,
             octaves: 4,
             seed: 5,
-            ramp: [
+            stops: [
               [0.2, alpha("#6C7F94", 0)],
               [0.9, alpha("#6C7F94", 0.35)],
             ],
@@ -110,7 +107,7 @@ const Sky = (): SceneElement => (
   </Group>
 );
 
-function linear90(colors: readonly Color[]): Paint {
+function linear90(colors: ReadonlyArray<Color>): Paint {
   return radial({
     center: [W / 2, 220],
     radius: [W * 0.8, 520],
@@ -120,8 +117,8 @@ function linear90(colors: readonly Color[]): Paint {
 
 /** Brush marks on the hill: short flat strokes in greens and ochre that turn with it. */
 const dabs = (() => {
-  const out: SceneElement[] = [];
-  const tones: Color[] = ["#5F8338", "#7FA044", "#C9A24A", "#456B2E", "#B98A3C", "#8FAE55"];
+  const out: Array<SceneElement> = [];
+  const tones: Array<Color> = ["#5F8338", "#7FA044", "#C9A24A", "#456B2E", "#B98A3C", "#8FAE55"];
 
   for (let i = 0; i < 90; i += 1) {
     const deg = -36 + rnd() * 72;
@@ -137,7 +134,7 @@ const dabs = (() => {
         offset={p}
         rotate={deg + (rnd() - 0.5) * 24}
         origin="own"
-        fill={alpha(tones[i % tones.length]!, 0.2 + rnd() * 0.3)}
+        fill={alpha(required(tones[i % tones.length]), 0.2 + rnd() * 0.3)}
       />,
     );
   }
@@ -176,10 +173,10 @@ const Hill = (): SceneElement => (
           bloom(47, 0.006, 0.62, "#DDE5A8", 0.4),
         ]}
       />
-      <Shape geometry={circle(R - 3)} stroke={{ color: alpha("#3C5F27", 0.55), width: 3 }} />
+      <Shape geometry={circle(R - 3)} stroke={{ paint: alpha("#3C5F27", 0.55), width: 3 }} />
     </Group>
     <Group clip={circle(R - 8)}>
-      <Group rotate={track(0).to(-5, span(0, WATERCOLOUR), ease.linear)} origin="own">
+      <Group rotate={track(0).to(-5, span(0, WATERCOLOUR), { curve: ease.linear })} origin="own">
         {dabs}
       </Group>
     </Group>
@@ -188,7 +185,7 @@ const Hill = (): SceneElement => (
 
 /** One tile of slanted streaks that wrap in x, so the rain can slide down one tile height per loop without a seam. */
 const rainTile = (w: number, h: number, count: number, tone: Color, width: number): Paint => {
-  const streaks: SceneElement[] = [];
+  const streaks: Array<SceneElement> = [];
   const slant = 0.2;
 
   for (let i = 0; i < count; i += 1) {
@@ -202,7 +199,7 @@ const rainTile = (w: number, h: number, count: number, tone: Color, width: numbe
         <Shape
           key={`${i}-${dx}`}
           geometry={line([x + dx, y], [Math.round(x + dx - len * slant), Math.round(y + len)])}
-          stroke={{ color: alpha(tone, op), width, cap: "round" }}
+          stroke={{ paint: alpha(tone, op), width, cap: "round" }}
         />,
       );
     }
@@ -234,7 +231,7 @@ const Rain = ({
     fill={rainTile(w, h, count, tone, width)}
     opacity={opacity}
     motion={{
-      offset: track<Vec>([0, 0]).to([0, h], span(0, period), ease.linear).loop(period),
+      offset: track<Vec>([0, 0]).to([0, h], span(0, period), { curve: ease.linear }).loop(period),
     }}
   />
 );
@@ -255,11 +252,11 @@ const Ripples = (): SceneElement => (
       const y = Math.round(ground.at(x).point[1] + depth);
 
       const grow = track(0.15)
-        .to(1, span(0, PERIOD), ease.out)
+        .to(1, span(0, PERIOD), { curve: ease.out })
         .loop(PERIOD, { phase: phase * PERIOD });
 
       const fade = track(0.95)
-        .to(0, span(0, PERIOD), ease.out)
+        .to(0, span(0, PERIOD), { curve: ease.out })
         .loop(PERIOD, { phase: phase * PERIOD });
 
       return (
@@ -270,7 +267,7 @@ const Ripples = (): SceneElement => (
           scale={grow}
           origin="own"
           opacity={fade}
-          stroke={{ color: "#EEF3F0", width: 2 }}
+          stroke={{ paint: "#EEF3F0", width: 2 }}
         />
       );
     })}
@@ -304,7 +301,7 @@ const Margin = (): SceneElement => {
     <Shape
       geometry={rect(PW + 2 * m, PH + 2 * m)}
       offset={[PAD.l - m, PAD.t - m]}
-      stroke={{ color: paper, width: 2 * m, join: "sharp" }}
+      stroke={{ paint: paper, width: 2 * m, join: "sharp" }}
       effects={wobble(5, 17)}
     />
   );
@@ -320,7 +317,7 @@ const Granulation = (): SceneElement => (
       frequency: 0.8,
       octaves: 4,
       seed: 8,
-      ramp: [
+      stops: [
         [0, "#B9AD97"],
         [0.5, "#F4EFE4"],
         [1, "#FFFFFF"],
@@ -340,7 +337,7 @@ export const Watercolour = (): SceneElement => (
       key="horizon"
       geometry={ground.visible(ground.reach)}
       offset={ground.center}
-      stroke={{ color: alpha("#3C5F27", 0.55), width: 3 }}
+      stroke={{ paint: alpha("#3C5F27", 0.55), width: 3 }}
     />
     <Granulation />
     <Ripples />

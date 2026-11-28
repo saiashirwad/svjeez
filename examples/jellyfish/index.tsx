@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import {
   Group,
   Shape,
@@ -14,11 +15,8 @@ import {
   scene,
   span,
   track,
-  type Geometry,
-  type SceneElement,
-  type Track,
-  type Vec,
 } from "svjeez";
+import type { Geometry, SceneElement, Track, Vec } from "svjeez";
 
 type Hex = `#${string}`;
 
@@ -30,23 +28,23 @@ const TAU = Math.PI * 2;
 
 const rnd = (seed: number) => () => {
   seed |= 0;
-  seed = (seed + 0x6d2b79f5) | 0;
+  seed = (seed + 0x6d_2b_79_f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
 
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
 };
 
 const q = (v: number): number => Math.round(v * 10) / 10;
 
-const smoothOpen = (pts: readonly Vec[]): Geometry => {
-  let p = path().moveTo([q(pts[0]![0]), q(pts[0]![1])]);
+const smoothOpen = (pts: ReadonlyArray<Vec>): Geometry => {
+  let p = path().moveTo([q(required(pts[0])[0]), q(required(pts[0])[1])]);
 
   for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)]!;
-    const p1 = pts[i]!;
-    const p2 = pts[i + 1]!;
-    const p3 = pts[Math.min(pts.length - 1, i + 2)]!;
+    const p0 = required(pts[Math.max(0, i - 1)]);
+    const p1 = required(pts[i]);
+    const p2 = required(pts[i + 1]);
+    const p3 = required(pts[Math.min(pts.length - 1, i + 2)]);
     const c1: Vec = [q(p1[0] + (p2[0] - p0[0]) / 6), q(p1[1] + (p2[1] - p0[1]) / 6)];
     const c2: Vec = [q(p2[0] - (p3[0] - p1[0]) / 6), q(p2[1] - (p3[1] - p1[1]) / 6)];
 
@@ -180,7 +178,7 @@ const tentacleGeometry = (
   const segments = 6;
   const omega = u * TAU;
 
-  const pts: Vec[] = Array.from({ length: segments + 1 }, (_, i) => {
+  const pts: Array<Vec> = Array.from({ length: segments + 1 }, (_, i) => {
     const s = i / segments;
     const env = Math.pow(s, 1.28);
     const wave1 = Math.sin(spec.freq * s - omega + spec.phase);
@@ -266,7 +264,7 @@ const MINT_PALETTE: JellyPalette = {
   tentacleB: "#60A5FA",
 };
 
-const JELLIES: readonly JellyConfig[] = [
+const JELLIES: ReadonlyArray<JellyConfig> = [
   {
     id: "far-mint",
     at: [792, 162],
@@ -368,7 +366,9 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
     (t) => {
       const u = uAt(t);
 
-      if (u < 0.12) return (u / 0.12) * 0.32;
+      if (u < 0.12) {
+        return (u / 0.12) * 0.32;
+      }
 
       return Math.max(0, 0.32 * Math.pow(1 - (u - 0.12) / 0.88, 1.8));
     },
@@ -402,7 +402,9 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
     (t) => {
       const u = uAt(t);
 
-      if (u > 0.72) return 0;
+      if (u > 0.72) {
+        return 0;
+      }
 
       return Math.sin((u / 0.72) * Math.PI) * 0.9;
     },
@@ -412,7 +414,7 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
 
   const armFracs = detailed ? [-0.62, -0.22, 0.22, 0.62] : [-0.38, 0.38];
 
-  const oralArms: readonly { spec: TentacleSpec; geom: Track<Geometry> }[] = armFracs.map(
+  const oralArms: ReadonlyArray<{ spec: TentacleSpec; geom: Track<Geometry> }> = armFracs.map(
     (frac, idx) => {
       const spec: TentacleSpec = {
         attachFrac: frac,
@@ -440,7 +442,7 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
 
   const tentacleCount = detailed ? 10 : 5;
 
-  const tentacles: readonly { spec: TentacleSpec; geom: Track<Geometry> }[] = Array.from(
+  const tentacles: ReadonlyArray<{ spec: TentacleSpec; geom: Track<Geometry> }> = Array.from(
     { length: tentacleCount },
     (_, idx) => {
       const frac = -0.88 + (1.76 * idx) / (tentacleCount - 1);
@@ -481,9 +483,9 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
             center: [0, 0],
             radius: 165,
             stops: [
-              [0, mix(palette.innerGlow, "#00000000", 0.34)],
-              [0.36, mix(palette.outerEdge, "#00000000", 0.14)],
-              [0.72, mix(palette.outerEdge, "#00000000", 0.03)],
+              [0, mix(palette.innerGlow, "#00000000", 0.66)],
+              [0.36, mix(palette.outerEdge, "#00000000", 0.86)],
+              [0.72, mix(palette.outerEdge, "#00000000", 0.97)],
               [1, "#00000000"],
             ],
           })}
@@ -497,12 +499,12 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
           >
             <Shape
               geometry={ellipse(62, 13)}
-              stroke={{ color: palette.pulseColor, width: 2.2 }}
+              stroke={{ paint: palette.pulseColor, width: 2.2 }}
               opacity={0.75}
             />
             <Shape
               geometry={ellipse(54, 10)}
-              stroke={{ color: "#FFFFFF", width: 0.9 }}
+              stroke={{ paint: "#FFFFFF", width: 0.9 }}
               opacity={0.45}
             />
           </Group>
@@ -515,12 +517,12 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
                 <Shape
                   geometry={geom}
                   opacity={0.22}
-                  stroke={{ color: spec.haloColor, width: q(spec.width * 3.4), cap: "round" }}
+                  stroke={{ paint: spec.haloColor, width: q(spec.width * 3.4), cap: "round" }}
                 />
               )}
               <Shape
                 geometry={geom}
-                stroke={{ color: spec.color, width: spec.width, cap: "round" }}
+                stroke={{ paint: spec.color, width: spec.width, cap: "round" }}
               />
             </Group>
           ))}
@@ -532,17 +534,17 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
               <Shape
                 geometry={geom}
                 opacity={0.22}
-                stroke={{ color: spec.haloColor, width: q(spec.width * 2.8), cap: "round" }}
+                stroke={{ paint: spec.haloColor, width: q(spec.width * 2.8), cap: "round" }}
               />
               <Shape
                 geometry={geom}
                 opacity={0.62}
-                stroke={{ color: spec.color, width: spec.width, cap: "round" }}
+                stroke={{ paint: spec.color, width: spec.width, cap: "round" }}
               />
               <Shape
                 geometry={geom}
                 opacity={0.85}
-                stroke={{ color: "#FFF4FA", width: q(spec.width * 0.28), cap: "round" }}
+                stroke={{ paint: "#FFF4FA", width: q(spec.width * 0.28), cap: "round" }}
               />
             </Group>
           ))}
@@ -554,12 +556,12 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
             from: [0, -RY * 1.15],
             to: [0, RY * 0.35],
             stops: [
-              [0, mix(palette.outerTop, "#00000000", 0.56)],
-              [0.48, mix(palette.outerMid, "#00000000", 0.38)],
-              [1, mix(palette.outerEdge, "#00000000", 0.28)],
+              [0, mix(palette.outerTop, "#00000000", 0.44)],
+              [0.48, mix(palette.outerMid, "#00000000", 0.62)],
+              [1, mix(palette.outerEdge, "#00000000", 0.72)],
             ],
           })}
-          stroke={{ color: mix(palette.rimLine, "#00000000", 0.72), width: 1.8, join: "round" }}
+          stroke={{ paint: mix(palette.rimLine, "#00000000", 0.28), width: 1.8, join: "round" }}
         />
 
         <Shape
@@ -568,8 +570,8 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
             center: [0, -RY * 0.25],
             radius: RX * 0.85,
             stops: [
-              [0, mix(palette.innerGlow, "#00000000", 0.52)],
-              [0.55, mix(palette.outerMid, "#00000000", 0.22)],
+              [0, mix(palette.innerGlow, "#00000000", 0.48)],
+              [0.55, mix(palette.outerMid, "#00000000", 0.78)],
               [1, "#00000000"],
             ],
           })}
@@ -584,9 +586,9 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
               center: [0, 0],
               radius: 48,
               stops: [
-                [0, mix(palette.heartCore, "#00000000", 0.88)],
-                [0.32, mix(palette.heartWarm, "#00000000", 0.52)],
-                [0.68, mix(palette.heartWarm, "#00000000", 0.12)],
+                [0, mix(palette.heartCore, "#00000000", 0.12)],
+                [0.32, mix(palette.heartWarm, "#00000000", 0.48)],
+                [0.68, mix(palette.heartWarm, "#00000000", 0.88)],
                 [1, "#00000000"],
               ],
             })}
@@ -600,12 +602,12 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
             <Shape
               key={`gonad-${i}`}
               geometry={ellipse(11, 5.2)}
-              at={[gx!, gy!]}
+              at={[required(gx), required(gy)]}
               anchor="center"
-              rotate={rot!}
+              rotate={rot}
               origin="at"
-              fill={mix(palette.heartWarm, "#00000000", 0.42)}
-              stroke={{ color: mix(palette.heartCore, "#00000000", 0.45), width: 0.9 }}
+              fill={mix(palette.heartWarm, "#00000000", 0.58)}
+              stroke={{ paint: mix(palette.heartCore, "#00000000", 0.55), width: 0.9 }}
             />
           ))}
         </Group>
@@ -616,19 +618,19 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
               <Shape
                 geometry={geom}
                 opacity={0.28}
-                stroke={{ color: palette.rimLine, width: 1.1, cap: "round" }}
+                stroke={{ paint: palette.rimLine, width: 1.1, cap: "round" }}
               />
               <Shape
                 geometry={geom}
                 trim={nerveTrim}
                 opacity={nerveOpacity}
-                stroke={{ color: palette.pulseColor, width: 3.4, cap: "round" }}
+                stroke={{ paint: palette.pulseColor, width: 3.4, cap: "round" }}
               />
               <Shape
                 geometry={geom}
                 trim={nerveTrim}
                 opacity={nerveOpacity}
-                stroke={{ color: "#FFFFFF", width: 1.3, cap: "round" }}
+                stroke={{ paint: "#FFFFFF", width: 1.3, cap: "round" }}
               />
             </Group>
           ))}
@@ -637,18 +639,18 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
         <Shape
           geometry={domeHighlight}
           opacity={0.62}
-          stroke={{ color: "#FFFFFF", width: 2.2, cap: "round" }}
+          stroke={{ paint: "#FFFFFF", width: 2.2, cap: "round" }}
         />
       </Group>
     </Group>
   );
 };
 
-const GOD_RAYS: readonly {
-  readonly pts: readonly Vec[];
+const GOD_RAYS: ReadonlyArray<{
+  readonly pts: ReadonlyArray<Vec>;
   readonly delay: number;
   readonly peak: number;
-}[] = [
+}> = [
   {
     pts: [
       [110, -10],
@@ -681,7 +683,7 @@ const GOD_RAYS: readonly {
   },
 ];
 
-const plankRnd = rnd(88421);
+const plankRnd = rnd(88_421);
 
 interface Plankton {
   readonly x: number;
@@ -694,43 +696,60 @@ interface Plankton {
   readonly phase: number;
 }
 
-const PLANKTON_COLORS: readonly Hex[] = ["#7CF7FF", "#C084FC", "#FFE7A8", "#93C5FD", "#5EEAD4"];
+const PLANKTON_COLORS: ReadonlyArray<Hex> = ["#7CF7FF", "#C084FC", "#FFE7A8", "#93C5FD", "#5EEAD4"];
 
-const plankton: readonly Plankton[] = Array.from({ length: 52 }, (_, i) => ({
+const plankton: ReadonlyArray<Plankton> = Array.from({ length: 52 }, (_, i) => ({
   x: q(plankRnd() * WIDTH),
   y: q(plankRnd() * HEIGHT),
   r: q(0.8 + plankRnd() * 1.9),
-  color: PLANKTON_COLORS[Math.floor(plankRnd() * PLANKTON_COLORS.length)]!,
+  color: required(PLANKTON_COLORS[Math.floor(plankRnd() * PLANKTON_COLORS.length)]),
   driftX: q((plankRnd() - 0.5) * 28),
   driftY: q(-(10 + plankRnd() * 24)),
   glow: i < 16,
   phase: i % 4,
 }));
 
-const planktonDrifts: readonly Track<Vec>[] = [
+const planktonDrifts: ReadonlyArray<Track<Vec>> = [
   track<Vec>([0, 0])
-    .to([14, -18], span(0, 4), ease.inOut)
-    .to([0, 0], span(4, 4), ease.inOut)
+    .to([14, -18], span(0, 4), { curve: ease.inOut })
+    .to([0, 0], span(4, 4), { curve: ease.inOut })
     .loop(8),
   track<Vec>([0, 0])
-    .to([-16, -14], span(0, 4), ease.inOut)
-    .to([0, 0], span(4, 4), ease.inOut)
+    .to([-16, -14], span(0, 4), { curve: ease.inOut })
+    .to([0, 0], span(4, 4), { curve: ease.inOut })
     .loop(8),
   track<Vec>([0, 0])
-    .to([10, 16], span(0, 4), ease.inOut)
-    .to([0, 0], span(4, 4), ease.inOut)
+    .to([10, 16], span(0, 4), { curve: ease.inOut })
+    .to([0, 0], span(4, 4), { curve: ease.inOut })
     .loop(8),
   track<Vec>([0, 0])
-    .to([-12, 14], span(0, 4), ease.inOut)
-    .to([0, 0], span(4, 4), ease.inOut)
+    .to([-12, 14], span(0, 4), { curve: ease.inOut })
+    .to([0, 0], span(4, 4), { curve: ease.inOut })
     .loop(8),
 ];
 
-const planktonPulses: readonly Track<number>[] = [
-  track(0.22).to(0.92, span(0.4, 1.6), ease.inOut).to(0.22, span(2.0, 2.0), ease.inOut).loop(4),
-  track(0.85).to(0.18, span(0.2, 1.8), ease.inOut).to(0.85, span(2.0, 2.0), ease.inOut).loop(4),
-  track(0.16).to(0.88, span(1.0, 1.5), ease.inOut).to(0.16, span(2.5, 1.5), ease.inOut).loop(4),
-  track(0.72).to(0.2, span(0.8, 1.6), ease.inOut).to(0.72, span(2.4, 1.6), ease.inOut).loop(4),
+const planktonPulses: ReadonlyArray<Track<number>> = [
+  track(0.22)
+    .to(0.92, span(0.4, 1.6), { curve: ease.inOut })
+    .to(0.22, span(2.0, 2.0), { curve: ease.inOut })
+    .loop(4),
+  track(0.85)
+    .to(0.18, span(0.2, 1.8), { curve: ease.inOut })
+    .to(0.85, span(2.0, 2.0), { curve: ease.inOut })
+    .loop(4),
+  track(0.16)
+    .to(0.88, span(1.0, 1.5), { curve: ease.inOut })
+    .to(0.16, span(2.5, 1.5), { curve: ease.inOut })
+    .loop(4),
+  track(0.72)
+    .to(0.2, span(0.8, 1.6), { curve: ease.inOut })
+    .to(0.72, span(2.4, 1.6), { curve: ease.inOut })
+    .loop(4),
+];
+
+const inset = (a: Vec, b: Vec, f: number): Vec => [
+  q(a[0] + (b[0] - a[0]) * f),
+  q(a[1] + (b[1] - a[1]) * f),
 ];
 
 export default scene(
@@ -773,16 +792,11 @@ export default scene(
       <Group blend="screen">
         {GOD_RAYS.map((ray, i) => {
           const breathe = track(ray.peak * 0.4)
-            .to(ray.peak * 0.72, span(ray.delay, 2.0), ease.inOut)
-            .to(ray.peak * 0.4, span(ray.delay + 2.0, 2.0), ease.inOut)
+            .to(ray.peak * 0.72, span(ray.delay, 2.0), { curve: ease.inOut })
+            .to(ray.peak * 0.4, span(ray.delay + 2.0, 2.0), { curve: ease.inOut })
             .loop(8);
 
           const [tl, tr, br, bl] = ray.pts;
-
-          const inset = (a: Vec, b: Vec, f: number): Vec => [
-            q(a[0] + (b[0] - a[0]) * f),
-            q(a[1] + (b[1] - a[1]) * f),
-          ];
 
           return (
             <Group key={`ray-${i}`} opacity={breathe}>
@@ -790,8 +804,8 @@ export default scene(
                 geometry={polygon(...ray.pts)}
                 opacity={0.45}
                 fill={linear({
-                  from: [tl![0], 0],
-                  to: [bl![0], 450],
+                  from: [required(tl)[0], 0],
+                  to: [required(bl)[0], 450],
                   stops: [
                     [0, "#7CE8FF90"],
                     [0.45, "#38BDF82C"],
@@ -801,15 +815,15 @@ export default scene(
               />
               <Shape
                 geometry={polygon(
-                  inset(tl!, tr!, 0.22),
-                  inset(tr!, tl!, 0.22),
-                  inset(br!, bl!, 0.22),
-                  inset(bl!, br!, 0.22),
+                  inset(required(tl), required(tr), 0.22),
+                  inset(required(tr), required(tl), 0.22),
+                  inset(required(br), required(bl), 0.22),
+                  inset(required(bl), required(br), 0.22),
                 )}
                 opacity={0.65}
                 fill={linear({
-                  from: [tl![0], 0],
-                  to: [bl![0], 420],
+                  from: [required(tl)[0], 0],
+                  to: [required(bl)[0], 420],
                   stops: [
                     [0, "#A5F3FC98"],
                     [0.48, "#38BDF830"],
@@ -837,8 +851,8 @@ export default scene(
                   center: [0, 0],
                   radius: p.r * 5.2,
                   stops: [
-                    [0, mix(p.color, "#00000000", 0.55)],
-                    [0.45, mix(p.color, "#00000000", 0.16)],
+                    [0, mix(p.color, "#00000000", 0.45)],
+                    [0.45, mix(p.color, "#00000000", 0.84)],
                     [1, "#00000000"],
                   ],
                 })}

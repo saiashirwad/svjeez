@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { scene } from "svjeez";
 import { boxesOf, svg } from "svjeez/tools";
-import { compile, openPage, record, type Snapshot } from "../src/index.ts";
+import { compile, openPage, record } from "../src/index.ts";
+import type { Snapshot } from "../src/index.ts";
 
 const html = `<!doctype html>
 <style>
@@ -42,10 +43,15 @@ const corners = (snapshot: Snapshot) => {
   const out = new Map<string, [number, number]>();
 
   const visit = (node: Snapshot["root"]) => {
-    if (node.key)
+    if (node.key) {
       out.set(node.key, [node.rect.x - snapshot.root.rect.x, node.rect.y - snapshot.root.rect.y]);
+    }
 
-    for (const child of node.children) if (child.type === "element") visit(child);
+    for (const child of node.children) {
+      if (child.type === "element") {
+        visit(child);
+      }
+    }
   };
 
   visit(snapshot.root);

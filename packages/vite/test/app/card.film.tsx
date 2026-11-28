@@ -7,7 +7,7 @@ export default await film(
   async ({ snap, update }) => {
     await snap("todo");
     await update({ done: true });
-    await snap("done", { over: 0.4 });
+    await snap("done", { duration: 0.4 });
   },
   { viewport: { width: 240, height: 80 }, onDiagnostics: () => {} },
 );

@@ -15,10 +15,10 @@ const App = () => (
       style={{ maxWidth: "100%", height: "auto" }}
     />
     <picture>
-      <source srcSet={basic.posters.dark[0]!.src} media="(prefers-color-scheme: dark)" />
+      <source srcSet={basic.posters.dark[0]?.src} media="(prefers-color-scheme: dark)" />
       <img
         id="poster"
-        src={basic.posters.light[0]!.src}
+        src={basic.posters.light[0]?.src}
         width={basic.width}
         height={basic.height}
         alt=""
@@ -29,4 +29,8 @@ const App = () => (
   </main>
 );
 
-createRoot(document.getElementById("root")!).render(<App />);
+const root = document.getElementById("root");
+if (!root) {
+  throw new Error("Missing #root element");
+}
+createRoot(root).render(<App />);

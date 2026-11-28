@@ -6,7 +6,10 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { validateSvg } from "svjeez/frames";
 import { isScene, svg as backend } from "svjeez/tools";
 import { ScriptError } from "../../scripts/errors.ts";
-import * as Services from "../../scripts/services.ts";
+import { layer as servicesLayer } from "../../scripts/services.ts";
+
+// oxlint-disable-next-line quality/no-unknown-returns -- Private boundary guard; the factory result is validated immediately before use.
+const isFactory = (value: unknown): value is () => unknown => typeof value === "function";
 
 Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -32,10 +35,11 @@ Effect.gen(function* () {
   for (const [name, file] of entries) {
     const clash = files.get(name);
 
-    if (clash !== undefined)
+    if (clash !== undefined) {
       return yield* new ScriptError({
         message: `${clash} and ${file} both build dist/${name}.svg. Rename one.`,
       });
+    }
 
     files.set(name, file);
   }
@@ -63,13 +67,23 @@ Effect.gen(function* () {
 
             const svg = yield* Effect.tryPromise({
               try: async (): Promise<string> => {
-                const exported = file.endsWith(".vite.tsx")
-                  ? (await runFilm(file)).svg
-                  : (await import(file)).default;
+                const module: unknown = file.endsWith(".vite.tsx")
+                  ? { default: (await runFilm(file)).svg }
+                  : await import(file);
+                if (!Predicate.hasProperty(module, "default")) {
+                  throw new Error(`Expected a default export from ${file}`);
+                }
+                const exported = module.default;
 
-                const made = Predicate.isFunction(exported) ? exported() : exported;
+                const made: unknown = isFactory(exported) ? exported() : exported;
 
-                return isScene(made) ? backend.emit(made) : made;
+                if (isScene(made)) {
+                  return backend.emit(made);
+                }
+                if (typeof made !== "string") {
+                  throw new Error(`Expected SVG from ${file}`);
+                }
+                return made;
               },
               catch: Function.identity,
             });
@@ -85,7 +99,9 @@ Effect.gen(function* () {
                   .pipe(Effect.map(String.trim))
               : "";
 
-            if (problem !== "") return yield* Effect.fail(new Error(`xmllint: ${problem}`));
+            if (problem !== "") {
+              return yield* Effect.fail(new Error(`xmllint: ${problem}`));
+            }
 
             yield* fs.makeDirectory(path.join(root, "dist", path.dirname(name)), {
               recursive: true,
@@ -112,10 +128,13 @@ Effect.gen(function* () {
         { concurrency: "unbounded" },
       );
 
-      if (!xmllint) yield* Console.warn("xmllint not installed, skipped");
+      if (!xmllint) {
+        yield* Console.warn("xmllint not installed, skipped");
+      }
 
-      if (failed.length > 0)
+      if (failed.length > 0) {
         return yield* new ScriptError({ message: `${failed.join(", ")} failed to build.` });
+      }
     }),
   ).pipe(Command.run({ version: "internal" }));
-}).pipe(Effect.provide(Services.layer), BunRuntime.runMain);
+}).pipe(Effect.provide(servicesLayer), BunRuntime.runMain);

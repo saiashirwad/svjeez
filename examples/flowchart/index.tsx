@@ -73,8 +73,8 @@ export default scene(
           {chart.with(
             <Shape
               geometry={route.geometry}
-              stroke={{ color: theme.orange, width: 2.5, cap: "round" }}
-              draw={track(0).to(1, trip, ease.linear)}
+              stroke={{ paint: theme.orange, width: 2.5, cap: "round" }}
+              draw={track(0).to(1, trip, { curve: ease.linear })}
             />,
           )}
           <Shape

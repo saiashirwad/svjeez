@@ -1,17 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Group,
-  Shape,
-  circle,
-  morph,
-  rect,
-  scene,
-  span,
-  track,
-  type Anim,
-  type SceneElement,
-} from "svjeez";
-import { isLane, svg, type Model } from "svjeez/tools";
+import { Group, Shape, circle, morph, rect, scene, span, track } from "svjeez";
+import type { Anim, SceneElement } from "svjeez";
+import { isLane, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 
 const made = (build: () => SceneElement, duration = 4): Model.Scene =>
   scene({ size: [200, 100], duration, title: "Test" }, build);
@@ -19,6 +10,10 @@ const made = (build: () => SceneElement, duration = 4): Model.Scene =>
 const emit = (build: () => SceneElement): string => svg.emit(made(build));
 
 const only = (model: Model.Scene): Model.SceneNode => model.root.children[0]!;
+
+const stateMorphKeepsABlendTheStatesAgreeOnAnd = (blend: "multiply" | "normal") => (
+  <Shape key="a" fill="#FF0000" geometry={rect(10, 10)} blend={blend} />
+);
 
 describe("blend", () => {
   test("lowers onto the node; normal is the absence of a blend", () => {
@@ -89,41 +84,53 @@ describe("blend", () => {
   });
 
   test("morph keeps a blend the states agree on and throws when they differ", () => {
-    const state = (blend: "multiply" | "normal") => (
-      <Shape key="a" fill="#FF0000" geometry={rect(10, 10)} blend={blend} />
+    const model = made(() =>
+      morph(
+        stateMorphKeepsABlendTheStatesAgreeOnAnd("multiply"),
+        stateMorphKeepsABlendTheStatesAgreeOnAnd("multiply"),
+        span(1, 1),
+      ),
     );
-
-    const model = made(() => morph(state("multiply"), state("multiply"), span(1, 1)));
 
     expect(only(model).blend).toBe("multiply");
 
-    expect(() => made(() => morph(state("multiply"), state("normal"), span(1, 1)))).toThrow(
-      "its blend differs between states",
-    );
+    expect(() =>
+      made(() =>
+        morph(
+          stateMorphKeepsABlendTheStatesAgreeOnAnd("multiply"),
+          stateMorphKeepsABlendTheStatesAgreeOnAnd("normal"),
+          span(1, 1),
+        ),
+      ),
+    ).toThrow("its blend differs between states");
   });
 });
 
-describe("stroke dashOffset", () => {
-  const dashed = (dashOffset: Anim<number>) => (
-    <Shape
-      key="ring"
-      geometry={circle(10)}
-      stroke={{ color: "#FF0000", dash: [4, 4], dashOffset }}
-    />
-  );
+const dashedStrokeDashOffset = (dashOffset: Anim<number>) => (
+  <Shape key="ring" geometry={circle(10)} stroke={{ paint: "#FF0000", dash: [4, 4], dashOffset }} />
+);
 
+const buildATrackBecomesALaneAndACSSAnimation = () =>
+  dashedStrokeDashOffset(track(0).to(8, span(0, 2)));
+
+const stateMorphBlendsTheOffsetLikeTheWidthTreatingA = (stroke: { dashOffset?: number }) => (
+  <Shape key="a" geometry={circle(10)} stroke={{ paint: "#FF0000", dash: [4, 4], ...stroke }} />
+);
+
+describe("stroke dashOffset", () => {
   test("a still offset is an attribute", () => {
-    expect(emit(() => dashed(6))).toContain('stroke-dashoffset="6"');
+    expect(emit(() => dashedStrokeDashOffset(6))).toContain('stroke-dashoffset="6"');
   });
 
   test("a track becomes a lane and a CSS animation of stroke-dashoffset", () => {
-    const build = () => dashed(track(0).to(8, span(0, 2)));
-    const node = only(made(build));
+    const node = only(made(buildATrackBecomesALaneAndACSSAnimation));
 
-    if (node.kind !== "shape") throw new Error("expected a shape");
+    if (node.kind !== "shape") {
+      throw new Error("expected a shape");
+    }
     expect(isLane(node.stroke!.dashOffset!)).toBe(true);
 
-    const style = emit(build).split("</style>")[0]!;
+    const style = emit(buildATrackBecomesALaneAndACSSAnimation).split("</style>")[0]!;
 
     expect(style).toContain("stroke-dashoffset:0");
     expect(style).toContain("stroke-dashoffset:8");
@@ -131,7 +138,7 @@ describe("stroke dashOffset", () => {
 
   test("needs a dash", () => {
     expect(() =>
-      made(() => <Shape geometry={circle(10)} stroke={{ color: "#FF0000", dashOffset: 3 }} />),
+      made(() => <Shape geometry={circle(10)} stroke={{ paint: "#FF0000", dashOffset: 3 }} />),
     ).toThrow("has a dashOffset but no dash to slide");
   });
 
@@ -140,7 +147,7 @@ describe("stroke dashOffset", () => {
       made(() => (
         <Shape
           geometry={circle(10)}
-          stroke={{ color: "#FF0000", dash: [4, 4], dashOffset: 3 }}
+          stroke={{ paint: "#FF0000", dash: [4, 4], dashOffset: 3 }}
           trim={[0, 0.5]}
         />
       )),
@@ -148,17 +155,23 @@ describe("stroke dashOffset", () => {
   });
 
   test("morph blends the offset like the width, treating a missing one as 0", () => {
-    const state = (stroke: { dashOffset?: number }) => (
-      <Shape key="a" geometry={circle(10)} stroke={{ color: "#FF0000", dash: [4, 4], ...stroke }} />
+    const model = made(() =>
+      morph(
+        stateMorphBlendsTheOffsetLikeTheWidthTreatingA({}),
+        stateMorphBlendsTheOffsetLikeTheWidthTreatingA({ dashOffset: 8 }),
+        span(1, 1),
+      ),
     );
-
-    const model = made(() => morph(state({}), state({ dashOffset: 8 }), span(1, 1)));
     const node = only(model);
 
-    if (node.kind !== "shape") throw new Error("expected a shape");
+    if (node.kind !== "shape") {
+      throw new Error("expected a shape");
+    }
     const { dashOffset } = node.stroke!;
 
-    if (dashOffset === undefined || !isLane(dashOffset)) throw new Error("expected a lane");
+    if (dashOffset === undefined || !isLane(dashOffset)) {
+      throw new Error("expected a lane");
+    }
     expect([dashOffset.keys[0].value, dashOffset.keys.at(-1)!.value]).toEqual([0, 8]);
   });
 
@@ -166,8 +179,8 @@ describe("stroke dashOffset", () => {
     expect(() =>
       made(() =>
         morph(
-          <Shape key="a" geometry={circle(10)} stroke={{ color: "#FF0000", dash: [4, 4] }} />,
-          <Shape key="a" geometry={circle(10)} stroke={{ color: "#FF0000", dash: [2, 2] }} />,
+          <Shape key="a" geometry={circle(10)} stroke={{ paint: "#FF0000", dash: [4, 4] }} />,
+          <Shape key="a" geometry={circle(10)} stroke={{ paint: "#FF0000", dash: [2, 2] }} />,
           span(1, 1),
         ),
       ),

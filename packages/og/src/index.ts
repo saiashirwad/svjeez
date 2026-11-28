@@ -1,4 +1,5 @@
-import { scene, type SceneElement } from "svjeez";
+import { scene } from "svjeez";
+import type { SceneElement } from "svjeez";
 import type { Scene } from "svjeez/tools";
 
 /** The size a link preview (`og:image`) is drawn at, which Facebook, X, Slack and Discord share. */

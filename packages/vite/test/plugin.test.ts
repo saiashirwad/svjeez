@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { build, createServer, type HotPayload } from "vite";
+import { build, createServer } from "vite";
+import type { HotPayload } from "vite";
 import { Group, scene } from "svjeez";
 import { jsx } from "svjeez/jsx-runtime";
 import { getScene } from "../src/scene.ts";
@@ -10,6 +11,24 @@ import { appConfig } from "./app/config.ts";
 const scratch = mkdtempSync(join(import.meta.dirname, ".scratch-"));
 
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+const label = (text: string) =>
+  `export default function Label({ text }: { text: string }) {
+  return <p id="label" style={{ margin: 0, font: "16px sans-serif" }}>{text} ${text}</p>;
+}`;
+
+const sizedScene = (size: number) =>
+  `import { Shape, rect, scene } from "svjeez";
+import { label } from "./label";
+export default () => scene({ size: [${size}, 100], duration: 1, title: label }, () => <Shape geometry={rect(10, 10)} fill="#3EE6D6" />);`;
+
+const inlineScene = (title: string, extra = "") =>
+  `import { Shape, enter, rect, scene, span } from "svjeez";
+${extra}export default scene({ size: [100, 50], duration: 1, title: "${title}" }, () => (
+  <Shape geometry={rect(10, 10)} fill="#3EE6D6" motion={enter(span(0, 1))} />
+));`;
+
+const prefixOf = (svg: string) => /class="(\w+)root"/.exec(svg)?.[1];
 
 test("a build emits the scene and its posters, and the bundle holds only their URLs", async () => {
   const outDir = join(scratch, "dist");
@@ -46,11 +65,6 @@ test("the dev server films a React component, and films it again when the compon
   mkdirSync(dir);
   writeFileSync(join(dir, "main.ts"), `export { default } from "./label.film.tsx?svjeez";`);
 
-  const label = (text: string) =>
-    `export default function Label({ text }: { text: string }) {
-  return <p id="label" style={{ margin: 0, font: "16px sans-serif" }}>{text} ${text}</p>;
-}`;
-
   writeFileSync(join(dir, "Label.tsx"), label("first"));
   writeFileSync(
     join(dir, "label.film.tsx"),
@@ -68,7 +82,7 @@ export default await film(component(Label, { text: "x" }), async ({ snap }) => {
     server: { port: 0, fs: { allow: [join(import.meta.dirname, "../..")] } },
   });
 
-  const sent: HotPayload[] = [];
+  const sent: Array<HotPayload> = [];
   const send = server.environments.client.hot.send.bind(server.environments.client.hot);
   server.environments.client.hot.send = (payload: HotPayload) => (
     sent.push(payload),
@@ -98,8 +112,9 @@ export default await film(component(Label, { text: "x" }), async ({ snap }) => {
       i < 100 &&
       !sent.some((payload) => payload.type === "full-reload" || payload.type === "update");
       i++
-    )
+    ) {
       await Bun.sleep(50);
+    }
 
     const second = await load();
     expect(second.svg).toContain("second");
@@ -115,19 +130,14 @@ test("the dev server serves a scene and reloads it when the scene or a file it i
   writeFileSync(join(app, "main.ts"), `export { default } from "../scene.tsx?svjeez";`);
   writeFileSync(join(scratch, "label.ts"), `export const label = "first";`);
 
-  const scene = (size: number) =>
-    `import { Shape, rect, scene } from "svjeez";
-import { label } from "./label";
-export default () => scene({ size: [${size}, 100], duration: 1, title: label }, () => <Shape geometry={rect(10, 10)} fill="#3EE6D6" />);`;
-
-  writeFileSync(join(scratch, "scene.tsx"), scene(200));
+  writeFileSync(join(scratch, "scene.tsx"), sizedScene(200));
 
   const server = await createServer({
     ...appConfig(app),
     server: { port: 0, fs: { allow: [join(import.meta.dirname, "../..")] } },
   });
 
-  const sent: HotPayload[] = [];
+  const sent: Array<HotPayload> = [];
   const send = server.environments.client.hot.send.bind(server.environments.client.hot);
   server.environments.client.hot.send = (payload: HotPayload) => (
     sent.push(payload),
@@ -153,8 +163,9 @@ export default () => scene({ size: [${size}, 100], duration: 1, title: label }, 
       i < 100 &&
       !sent.some((payload) => payload.type === "full-reload" || payload.type === "update");
       i++
-    )
+    ) {
       await Bun.sleep(50);
+    }
     expect(sent.map((payload) => payload.type)).toContainAnyValues(["full-reload", "update"]);
   };
 
@@ -167,7 +178,7 @@ export default () => scene({ size: [${size}, 100], duration: 1, title: label }, 
     await change("label.ts", `export const label = "second";`);
     expect((await load()).svg).toContain(">second</title>");
 
-    await change("scene.tsx", scene(300));
+    await change("scene.tsx", sizedScene(300));
     expect((await load()).module).toContain(`"width": 300`);
   } finally {
     await server.close();
@@ -239,10 +250,10 @@ export default scene({ size: [60, 40], duration: 1, title: "Flags" }, () => (
     expect(backward.svg).toMatch(/class="s[0-9a-f]{8}root"/);
     expect((await load("&inline")).default.posters).toBeUndefined();
     expect((await load("&posters")).default.posters).toBeDefined();
-    await expect(load("&postrs")).rejects.toThrow(
+    expect(load("&postrs")).rejects.toThrow(
       'has the unknown flag "postrs". The flags of ?svjeez are &posters and &inline, in any order.',
     );
-    await expect(load("&inline&nope")).rejects.toThrow('the unknown flag "nope"');
+    expect(load("&inline&nope")).rejects.toThrow('the unknown flag "nope"');
   } finally {
     await server.close();
   }
@@ -308,15 +319,9 @@ test("an inline import carries the markup in a browser bundle, each scene with a
   const dir = join(scratch, "inline");
   mkdirSync(dir);
 
-  const scene = (title: string, extra = "") =>
-    `import { Shape, enter, rect, scene, span } from "svjeez";
-${extra}export default scene({ size: [100, 50], duration: 1, title: "${title}" }, () => (
-  <Shape geometry={rect(10, 10)} fill="#3EE6D6" motion={enter(span(0, 1))} />
-));`;
-
-  writeFileSync(join(dir, "a.tsx"), scene("A"));
-  writeFileSync(join(dir, "b.tsx"), scene("B"));
-  writeFileSync(join(dir, "own.tsx"), scene("Own", `export const prefix = "mine";\n`));
+  writeFileSync(join(dir, "a.tsx"), inlineScene("A"));
+  writeFileSync(join(dir, "b.tsx"), inlineScene("B"));
+  writeFileSync(join(dir, "own.tsx"), inlineScene("Own", `export const prefix = "mine";\n`));
   writeFileSync(
     join(dir, "main.ts"),
     `import a from "./a.tsx?svjeez&inline";
@@ -338,7 +343,6 @@ export default { a, b, own, plain };`,
   });
 
   const { default: made } = await import(join(outDir, "main.js"));
-  const prefixOf = (svg: string) => /class="(\w+)root"/.exec(svg)![1];
 
   expect(made.a.svg).toStartWith("<svg");
   expect(made.a).toMatchObject({ width: 100, height: 50, title: "A" });
@@ -368,7 +372,7 @@ test("inline imports reject pre-rendered markup whose IDs cannot be prefixed", a
   );
   writeFileSync(join(dir, "main.ts"), 'export { default } from "./raw.ts?svjeez&inline";');
 
-  await expect(
+  expect(
     build({
       ...appConfig(dir),
       build: {

@@ -8,27 +8,21 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { examine } from "./check/report";
 import { projectTypeProblems } from "./check/type-errors";
-import { costOf, type Cost } from "./svg/cost";
+import { costOf } from "./svg/cost";
+import type { Cost } from "./svg/cost";
 import { BUDGET } from "./check/inspect-cost";
-import { checkPixels, formatPerf, measurePerf, renderFrames, type FrameTimes } from "./frames";
-import { isRecord, parse, type Json, type Param, type Schema, type Values } from "./params";
-import {
-  describe,
-  isScene,
-  svg,
-  type Diagnostic,
-  type LaneReport,
-  type Model,
-  type Problem,
-  type Scene,
-  type Severity,
-} from "./tools";
+import { checkPixels, formatPerf, measurePerf, renderFrames } from "./frames";
+import type { FrameTimes } from "./frames";
+import { isRecord, parse } from "./params";
+import type { Json, Param, Schema, Values } from "./params";
+import { describe, isScene, svg } from "./tools";
+import type { Diagnostic, LaneReport, Model, Problem, Scene, Severity } from "./tools";
 import { momentsOf, namesOf, sourcesOf } from "./check/survey";
 import { startTrace, stopTrace, traceOf } from "./svg/traced";
 import { validateSvg } from "./svg/validate";
 import { isSceneError } from "./model/scene-error";
 import { hostOf } from "./host";
-import { isString } from "./model/guards";
+import { isObject, isString } from "./model/guards";
 import { loadTypeGpu } from "./load-typegpu";
 
 const host = hostOf();
@@ -39,7 +33,7 @@ const USAGE = `usage:
   svjeez frames <file> [--times 0,0.5,1 | --count 6] [--out frames/] [--sheet] [--columns 4 (implies --sheet)] [--scale 2] [--color-scheme system|light|dark] [--background css] [params]
   svjeez check <file> [--json | --format json|text] [--fail-on error|warning] [--browser] [--at 0,1.5] [--times 0,0.5,1] [--color-scheme system|light|dark] [params]
   svjeez perf <file> [--ms 3000] [--windows 4] [--fail-under <fps>] [--json] [--color-scheme system|light|dark] [params]
-  svjeez video <file> [--out scene.mp4] [--format mp4|webm] [--fps 30] [--loops 1] [--quality low|medium|high] [--workers 4] [--scale 2] [--preview] [--color-scheme system|light|dark] [--background css] [params]
+  svjeez video <file> [--out scene.mp4] [--format mp4|webm] [--fps 30] [--loops 1] [--quality low|medium|high] [--pages 4] [--scale 2] [--preview] [--color-scheme system|light|dark] [--background css] [params]
   svjeez skill [--install [--dir .claude/skills]]
   svjeez version
 
@@ -53,7 +47,7 @@ dev serves a preview with a scrubber and a timeline, and rebuilds it when a file
 svg --json prints { svg, warnings, lanes }: the SVG, its warnings and every animated lane, in scene seconds.
 video encodes --loops loops of the scene, through @svjeez/video. Its format follows --out's extension, else mp4.
 --background transparent keeps alpha, in webm only.
-video --workers N captures frames in N browser tabs at once (default 4): more is faster and uses more memory.
+video --pages N captures frames in N browser tabs at once (default 4): more is faster and uses more memory.
 video --preview is a fast, small render for review loops: fps 12, scale 1, quality low. --fps, --scale and --quality still win over it.
 On Node, .tsx files load through tsx when it is installed.
 check reads the scene model and emits its SVG once, with no browser, and prints one problem per line,
@@ -73,8 +67,15 @@ const SCHEMES = ["system", "light", "dark"] as const;
 const isScheme = (value: string): value is (typeof SCHEMES)[number] =>
   SCHEMES.some((scheme) => scheme === value);
 
+const print = (message: string): void => {
+  process.stdout.write(`${message}\n`);
+};
+const warn = (message: string): void => {
+  process.stderr.write(`${message}\n`);
+};
+
 const fail = (message: string): never => {
-  console.error(message);
+  warn(message);
   process.exit(1);
 };
 
@@ -84,22 +85,31 @@ type Source = Model.Source;
 
 type Build = (values?: Values<Schema>) => Built | Promise<Built>;
 
-interface SceneModule {
-  readonly default?: Built | Build;
-  readonly params?: Schema;
+interface TsxApi {
+  register(): void;
 }
 
-const isBuild = (value: SceneModule["default"]): value is Build => typeof value === "function";
+const isTsxApi = (value: unknown): value is TsxApi =>
+  isObject(value) && "register" in value && typeof value.register === "function";
 
-const isParam = (p: Param | undefined): p is Param =>
-  typeof p === "object" && p !== null && "kind" in p;
+const importModule = async (url: string): Promise<object> => {
+  const module: unknown = await import(url);
+  if (!isObject(module)) {
+    throw new Error(`${url} did not export a module.`);
+  }
+  return module;
+};
 
-const isSchema = (value: SceneModule["params"]): value is Schema =>
+const isBuild = (value: unknown): value is Build => typeof value === "function";
+
+const isParam = (p: unknown): p is Param => typeof p === "object" && p !== null && "kind" in p;
+
+const isSchema = (value: unknown): value is Schema =>
   typeof value === "object" && value !== null && Object.values(value).every(isParam);
 
 interface ParamFlags {
   readonly params?: string;
-  readonly param?: readonly string[];
+  readonly param?: ReadonlyArray<string>;
 }
 
 const PARAM_OPTIONS = {
@@ -107,7 +117,7 @@ const PARAM_OPTIONS = {
   param: { type: "string", multiple: true },
 } as const;
 
-const paramArgs = ({ params, param = [] }: ParamFlags): string[] => [
+const paramArgs = ({ params, param = [] }: ParamFlags): Array<string> => [
   ...(params === undefined ? [] : ["--params", params]),
   ...param.flatMap((pair) => ["--param", pair]),
 ];
@@ -128,6 +138,8 @@ const valuesFor = async (
 
   const json = ((): Json => {
     try {
+      // JSON.parse produces JSON values; its standard-library return type is any.
+      // oxlint-disable-next-line typescript/no-unsafe-return
       return JSON.parse(text);
     } catch (error) {
       return fail(
@@ -139,14 +151,17 @@ const valuesFor = async (
   const pairs = (flags.param ?? []).map((pair): [string, Json] => {
     const equals = pair.indexOf("=");
 
-    if (equals < 1) fail(`--param needs key=value, got "${pair}".`);
+    if (equals < 1) {
+      fail(`--param needs key=value, got "${pair}".`);
+    }
     const key = pair.slice(0, equals);
     const raw = pair.slice(equals + 1);
     const declared = Object.hasOwn(schema, key) ? schema[key] : undefined;
 
-    if (declared?.kind === "list")
+    if (declared?.kind === "list") {
       fail(`--param ${key} is a list. Put lists in a JSON file and pass it with --params.`);
-    const asNumber = raw.trim() === "" ? NaN : Number(raw);
+    }
+    const asNumber = raw.trim() === "" ? Number.NaN : Number(raw);
 
     return [key, declared?.kind === "number" && Number.isFinite(asNumber) ? asNumber : raw];
   });
@@ -181,8 +196,9 @@ const loadValue = async (
   const given = flags.params !== undefined || (flags.param?.length ?? 0) > 0;
 
   if (path.endsWith(".svg")) {
-    if (given)
+    if (given) {
       fail(`${file} is an SVG, so it has no params to fill. Pass the scene module instead.`);
+    }
 
     return readFile(path, "utf8");
   }
@@ -191,40 +207,60 @@ const loadValue = async (
 
   await loadTypeGpu(dirname(path));
 
-  const module: SceneModule = await import(url).catch(async (error: Error & { code?: string }) => {
-    if (error.code !== "ERR_UNKNOWN_FILE_EXTENSION") throw error;
+  const module = await importModule(url).catch(async (error: unknown) => {
+    if (!isObject(error) || !("code" in error) || error.code !== "ERR_UNKNOWN_FILE_EXTENSION") {
+      throw error;
+    }
 
     const api = "tsx/esm/api";
 
-    const { register }: { register: () => void } = await import(api)
-      .catch(async (error: Error & { code?: string }) => {
-        if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+    const loaded = await importModule(api)
+      .catch(async (error: unknown) => {
+        if (!isObject(error) || !("code" in error) || error.code !== "ERR_MODULE_NOT_FOUND") {
+          throw error;
+        }
 
         const manifest = createRequire(join(process.cwd(), "package.json")).resolve(
           "tsx/package.json",
         );
 
-        const { exports }: { exports: { "./esm/api"?: { import: string | { default: string } } } } =
-          JSON.parse(await readFile(manifest, "utf8"));
+        const metadata: unknown = JSON.parse(await readFile(manifest, "utf8"));
+        if (
+          !isObject(metadata) ||
+          !("exports" in metadata) ||
+          !isObject(metadata.exports) ||
+          !("./esm/api" in metadata.exports)
+        ) {
+          throw error;
+        }
+        const entry = metadata.exports["./esm/api"];
+        if (!isObject(entry) || !("import" in entry)) {
+          throw error;
+        }
+        const target = entry.import;
+        const path = isString(target)
+          ? target
+          : isObject(target) && "default" in target && isString(target.default)
+            ? target.default
+            : undefined;
+        if (!path) {
+          throw error;
+        }
 
-        const entry = exports["./esm/api"]?.import;
-
-        if (!entry) throw error;
-
-        return import(
-          new URL(isString(entry) ? entry : entry.default, pathToFileURL(manifest)).href
-        );
+        return importModule(new URL(path, pathToFileURL(manifest)).href);
       })
       .catch(() => {
         if (process.env.SVJEEZ_REEXEC !== "1") {
-          const self = fileURLToPath(import.meta.url);
+          const self = import.meta.filename;
 
           const rerun = spawnSync("bun", [self, ...process.argv.slice(2)], {
             stdio: "inherit",
             env: { ...process.env, SVJEEZ_REEXEC: "1" },
           });
 
-          if (!rerun.error) process.exit(rerun.status ?? 1);
+          if (!rerun.error) {
+            process.exit(rerun.status ?? 1);
+          }
         }
 
         return fail(
@@ -232,25 +268,33 @@ const loadValue = async (
         );
       });
 
-    register();
+    if (!isTsxApi(loaded)) {
+      return fail("tsx/esm/api has no register().");
+    }
+    loaded.register();
 
-    return import(new URL("?svjeez-tsx", url).href);
+    return importModule(new URL("?svjeez-tsx", url).href);
   });
 
-  const schema = isSchema(module.params) ? module.params : undefined;
+  const schema =
+    isObject(module) && "params" in module && isSchema(module.params) ? module.params : undefined;
 
-  if (given && !schema)
+  if (given && !schema) {
     fail(
       `${file} has no \`export const params\` schema, so --params and --param have nothing to fill. Declare one with param from svjeez, or drop the flags.`,
     );
+  }
 
   const values = schema ? await valuesFor(file, schema, flags) : undefined;
 
-  const value = isBuild(module.default)
-    ? await (values === undefined ? module.default() : module.default(values))
-    : module.default;
+  const exported = isObject(module) && "default" in module ? module.default : undefined;
+  const value = isBuild(exported)
+    ? await (values === undefined ? exported() : exported(values))
+    : exported;
 
-  if (isScene(value) || isString(value)) return value;
+  if (isScene(value) || isString(value)) {
+    return value;
+  }
 
   return problem(
     `${file} must export default a scene, as in \`export default scene({ ... }, () => ...)\`, an SVG string, or a function that returns either.`,
@@ -260,12 +304,12 @@ const loadValue = async (
 const loadBuilt = async (
   file: string,
   flags: ParamFlags = {},
-  onWarning = (warning: Diagnostic): void => console.warn(`warning: ${warning.message}`),
+  onWarning = (warning: Diagnostic): void => warn(`warning: ${warning.message}`),
   onLane?: (lane: LaneReport) => void,
 ): Promise<{ readonly svg: string; readonly scene?: Scene }> => {
   const value = await loadValue(file, flags);
 
-  if (isScene(value))
+  if (isScene(value)) {
     return {
       svg: svg.emit(value, {
         onWarning,
@@ -274,6 +318,7 @@ const loadBuilt = async (
       }),
       scene: value,
     };
+  }
 
   return { svg: value };
 };
@@ -282,7 +327,9 @@ const loadSvg = async (file: string, flags: ParamFlags = {}): Promise<string> =>
   (await loadBuilt(file, flags)).svg;
 
 const number = (flag: string, value: string | undefined): number | undefined => {
-  if (value === undefined) return undefined;
+  if (value === undefined) {
+    return undefined;
+  }
   const parsed = Number(value);
 
   return Number.isFinite(parsed) ? parsed : fail(`--${flag} needs a number, got "${value}".`);
@@ -294,7 +341,9 @@ type Markers = Readonly<Record<string, number>>;
 const timeOf = (flag: string, text: string, markers: Markers): number | undefined => {
   const name = text.trim();
 
-  if (Object.hasOwn(markers, name)) return markers[name];
+  if (Object.hasOwn(markers, name)) {
+    return markers[name];
+  }
 
   if (name !== "" && Number.isNaN(Number(name))) {
     const known = Object.keys(markers);
@@ -316,18 +365,23 @@ const when = (
   count: string | undefined,
   markers: Markers = {},
 ): FrameTimes => {
-  if (times !== undefined && count !== undefined) fail("Pass --times or --count, not both.");
+  if (times !== undefined && count !== undefined) {
+    fail("Pass --times or --count, not both.");
+  }
 
-  if (times !== undefined)
+  if (times !== undefined) {
     return {
       times: times
         .split(",")
         .map((time) =>
           time.trim() === ""
             ? fail(`--times has an empty entry: "${times}".`)
-            : (timeOf("times", time, markers) ?? number("times", time.trim())!),
+            : (timeOf("times", time, markers) ??
+              number("times", time.trim()) ??
+              fail("--times needs a time.")),
         ),
     };
+  }
   const frames = number("count", count) ?? 6;
 
   return Number.isInteger(frames) && frames > 0
@@ -335,23 +389,25 @@ const when = (
     : fail(`--count needs a positive whole number, got ${frames}.`);
 };
 
-const reportWarnings = (warnings: readonly string[]): void => {
-  for (const warning of warnings) console.warn(`warning: ${warning}`);
+const reportWarnings = (warnings: ReadonlyArray<string>): void => {
+  for (const warning of warnings) {
+    warn(`warning: ${warning}`);
+  }
 };
 
 const report = (svg: string): void => reportWarnings(validateSvg(svg).warnings);
 
 interface SvgBuild {
   readonly svg: string;
-  readonly warnings: readonly string[];
-  readonly lanes: readonly LaneReport[];
+  readonly warnings: ReadonlyArray<string>;
+  readonly lanes: ReadonlyArray<LaneReport>;
   readonly duration?: number;
   readonly loop?: boolean;
 }
 
 const loadBuild = async (file: string, flags: ParamFlags, sources = false): Promise<SvgBuild> => {
-  const diagnosed: string[] = [];
-  const lanes: LaneReport[] = [];
+  const diagnosed: Array<string> = [];
+  const lanes: Array<LaneReport> = [];
 
   startTrace({ within: sources && !file.endsWith(".svg") ? sceneDir(file) : undefined });
 
@@ -374,7 +430,7 @@ const loadBuild = async (file: string, flags: ParamFlags, sources = false): Prom
   }
 };
 
-const svgCommand = async (args: string[]): Promise<void> => {
+const svgCommand = async (args: Array<string>): Promise<void> => {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -387,15 +443,20 @@ const svgCommand = async (args: string[]): Promise<void> => {
 
   const built = await loadBuild(positionals[0] ?? fail(USAGE), values, values.json);
 
-  if (!values.json) reportWarnings(built.warnings);
+  if (!values.json) {
+    reportWarnings(built.warnings);
+  }
 
   if (values.out) {
     await mkdir(dirname(resolve(values.out)), { recursive: true });
     await writeFile(values.out, built.svg);
   }
 
-  if (values.json) console.log(JSON.stringify(built));
-  else if (!values.out) process.stdout.write(built.svg);
+  if (values.json) {
+    print(JSON.stringify(built));
+  } else if (!values.out) {
+    process.stdout.write(built.svg);
+  }
 };
 
 const parseScheme = (value: string | undefined) =>
@@ -412,17 +473,17 @@ type VideoFn = (
     fps?: number;
     loops?: number;
     quality?: string;
-    workers?: number;
+    pages?: number;
     scale?: number;
-    colorScheme?: string;
+    scheme?: string;
     background?: string;
   },
 ) => Promise<{
   bytes: Uint8Array;
   codec: string;
   frames: number;
-  playTime: number;
-  colorScheme: string;
+  duration: number;
+  scheme: string;
 }>;
 
 interface VideoModule {
@@ -434,7 +495,9 @@ const VIDEO = "@svjeez/video";
 const loadOptional = async (name: string, command: string): Promise<object> => {
   const carried = host.module?.(name);
 
-  if (carried) return carried;
+  if (carried) {
+    return carried;
+  }
 
   const from = (base: string) => {
     try {
@@ -446,13 +509,13 @@ const loadOptional = async (name: string, command: string): Promise<object> => {
 
   const url =
     from(join(process.cwd(), "package.json")) ??
-    from(fileURLToPath(import.meta.url)) ??
+    from(import.meta.filename) ??
     fail(`svjeez ${command} needs ${name}. Install it with \`npm i -D ${name}\`.`);
 
-  return import(url);
+  return importModule(url);
 };
 
-const videoCommand = async (args: string[]): Promise<void> => {
+const videoCommand = async (args: Array<string>): Promise<void> => {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -462,7 +525,7 @@ const videoCommand = async (args: string[]): Promise<void> => {
       fps: { type: "string" },
       loops: { type: "string" },
       quality: { type: "string" },
-      workers: { type: "string" },
+      pages: { type: "string" },
       scale: { type: "string" },
       preview: { type: "boolean" },
       "color-scheme": { type: "string" },
@@ -476,10 +539,11 @@ const videoCommand = async (args: string[]): Promise<void> => {
   const named = extension === "mp4" || extension === "webm" ? extension : undefined;
   const format = values.format ?? named ?? "mp4";
 
-  if (named && named !== format)
+  if (named && named !== format) {
     fail(`--format ${format} doesn't match --out ${values.out}. Pass one, or make them agree.`);
+  }
   const out = values.out ?? `${basename(file, extname(file))}.${format}`;
-  const colorScheme = parseScheme(values["color-scheme"]);
+  const scheme = parseScheme(values["color-scheme"]);
   const loaded: VideoModule = await loadOptional(VIDEO, "video");
   const encode = loaded.video ?? fail(`${VIDEO} has no video().`);
   const svg = await loadSvg(file, values);
@@ -490,20 +554,20 @@ const videoCommand = async (args: string[]): Promise<void> => {
     fps: number("fps", values.fps) ?? (values.preview ? 12 : undefined),
     loops: number("loops", values.loops),
     quality: values.quality ?? (values.preview ? "low" : undefined),
-    workers: number("workers", values.workers),
+    pages: number("pages", values.pages),
     scale: number("scale", values.scale) ?? (values.preview ? 1 : undefined),
-    colorScheme,
+    scheme,
     background: values.background,
   });
 
   await mkdir(dirname(resolve(out)), { recursive: true });
   await writeFile(out, video.bytes);
-  console.log(
-    `${out}: ${video.codec}, ${video.frames} frames, ${Number(video.playTime.toFixed(3))}s, ${video.colorScheme}`,
+  print(
+    `${out}: ${video.codec}, ${video.frames} frames, ${Number(video.duration.toFixed(3))}s, ${video.scheme}`,
   );
 };
 
-const framesCommand = async (args: string[]): Promise<void> => {
+const framesCommand = async (args: Array<string>): Promise<void> => {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -525,11 +589,17 @@ const framesCommand = async (args: string[]): Promise<void> => {
   const svg = built.svg;
   report(svg);
 
-  const { duration, loops, colorScheme, frames, sheet } = await renderFrames(svg, {
+  const {
+    duration,
+    loops,
+    scheme: resolvedScheme,
+    frames,
+    sheet,
+  } = await renderFrames(svg, {
     ...when(values.times, values.count, built.scene?.markers),
     duration: built.scene?.duration,
     scale: number("scale", values.scale),
-    colorScheme: scheme,
+    scheme,
     background: values.background,
     sheet:
       values.sheet || values.columns !== undefined
@@ -539,9 +609,11 @@ const framesCommand = async (args: string[]): Promise<void> => {
 
   await mkdir(values.out, { recursive: true });
 
-  for (const name of await readdir(values.out))
-    if (/^frame-\d+-\d+_\d+s\.png$/.test(name) || name === "sheet.png")
+  for (const name of await readdir(values.out)) {
+    if (/^frame-\d+-\d+_\d+s\.png$/.test(name) || name === "sheet.png") {
       await rm(join(values.out, name));
+    }
+  }
 
   const written = await Promise.all(
     frames.map(async ({ time, png }, index) => {
@@ -563,12 +635,12 @@ const framesCommand = async (args: string[]): Promise<void> => {
 
   const length = `${Number(duration.toFixed(3))}s`;
 
-  console.log(
-    `${loops ? `loop ${length}` : `plays once, ${length}, last frame held`}, ${colorScheme}\n${written.join("\n")}`,
+  print(
+    `${loops ? `loop ${length}` : `plays once, ${length}, last frame held`}, ${resolvedScheme}\n${written.join("\n")}`,
   );
 };
 
-const perfCommand = async (args: string[]): Promise<void> => {
+const perfCommand = async (args: Array<string>): Promise<void> => {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -588,37 +660,45 @@ const perfCommand = async (args: string[]): Promise<void> => {
   const windows = number("windows", values.windows) ?? 4;
   const under = number("fail-under", values["fail-under"]);
 
-  if (!(ms > 0)) fail(`--ms needs a positive number of milliseconds, got ${ms}.`);
+  if (!(ms > 0)) {
+    fail(`--ms needs a positive number of milliseconds, got ${ms}.`);
+  }
 
-  if (!(Number.isInteger(windows) && windows > 0))
+  if (!(Number.isInteger(windows) && windows > 0)) {
     fail(`--windows needs a positive whole number, got ${windows}.`);
+  }
 
-  if (under !== undefined && !(under > 0)) fail(`--fail-under needs a positive fps, got ${under}.`);
+  if (under !== undefined && !(under > 0)) {
+    fail(`--fail-under needs a positive fps, got ${under}.`);
+  }
 
   const built = await loadBuilt(file, values);
 
-  if (!values.json) report(built.svg);
+  if (!values.json) {
+    report(built.svg);
+  }
 
   const result = await measurePerf(built.svg, {
     ms,
     windows,
-    colorScheme: scheme,
+    scheme,
     duration: built.scene?.duration,
     loops: built.scene?.loop,
   });
 
-  console.log(values.json ? JSON.stringify({ file, ...result }) : formatPerf(result));
+  print(values.json ? JSON.stringify({ file, ...result }) : formatPerf(result));
 
   if (under !== undefined && result.fps < under) {
-    if (!values.json)
-      console.error(`${file}: ${result.fps.toFixed(1)} fps is under --fail-under ${under}.`);
+    if (!values.json) {
+      warn(`${file}: ${result.fps.toFixed(1)} fps is under --fail-under ${under}.`);
+    }
     process.exit(1);
   }
 };
 
 const SKILL = fileURLToPath(new URL("../skills/svjeez", import.meta.url));
 
-const skillCommand = async (args: string[]): Promise<void> => {
+const skillCommand = async (args: Array<string>): Promise<void> => {
   const { values } = parseArgs({
     args,
     options: {
@@ -639,21 +719,23 @@ const skillCommand = async (args: string[]): Promise<void> => {
 
   const target = resolve(values.dir, "svjeez");
 
-  if (carried)
+  if (carried) {
     for (const [path, text] of carried) {
       await mkdir(dirname(join(target, path)), { recursive: true });
       await writeFile(join(target, path), text);
     }
-  else await cp(SKILL, target, { recursive: true, force: true });
-  console.log(`installed the svjeez skill in ${relative(process.cwd(), target) || "."}`);
+  } else {
+    await cp(SKILL, target, { recursive: true, force: true });
+  }
+  print(`installed the svjeez skill in ${relative(process.cwd(), target) || "."}`);
 };
 
 const CUES = 48;
 
-const parseTimes = (flag: string, text: string, markers: Markers = {}): number[] =>
+const parseTimes = (flag: string, text: string, markers: Markers = {}): Array<number> =>
   text.split(",").map((time) => {
     const named = timeOf(flag, time, markers);
-    const parsed = named ?? (time.trim() === "" ? NaN : Number(time.trim()));
+    const parsed = named ?? (time.trim() === "" ? Number.NaN : Number(time.trim()));
 
     return Number.isFinite(parsed) && parsed >= 0
       ? parsed
@@ -667,14 +749,18 @@ const thrownAt = (error: Error, file: string): Source | undefined => {
   for (const line of stack.split("\n")) {
     const match = /\(?((?:file:\/\/)?[^\s()]+?):(\d+):(\d+)\)?\s*$/.exec(line);
 
-    if (!match) continue;
+    const location = match?.[1];
+    if (location === undefined) {
+      continue;
+    }
 
-    const path = match[1]!.startsWith("file://")
-      ? fileURLToPath(match[1]!.replace(/\?.*$/, ""))
-      : match[1]!;
+    const path = location.startsWith("file://")
+      ? fileURLToPath(location.replace(/\?.*$/, ""))
+      : location;
 
-    if (path.startsWith(folder) && !path.includes("node_modules"))
-      return { file: path, line: Number(match[2]), column: Number(match[3]) };
+    if (path.startsWith(folder) && !path.includes("node_modules")) {
+      return { file: path, line: Number(match?.[2]), column: Number(match?.[3]) };
+    }
   }
 
   return undefined;
@@ -696,21 +782,23 @@ const compileError = (error: Error, file: string): Problem => {
   };
 };
 
-const RANKS: readonly Severity[] = ["error", "warning", "info"];
+const RANKS: ReadonlyArray<Severity> = ["error", "warning", "info"];
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const shown = (t: number) => Number(t.toFixed(3));
 
 interface Report {
   readonly ok: boolean;
   readonly file: string;
   readonly scene?: { readonly size: Model.Vec; readonly duration: number; readonly loop: boolean };
-  readonly problems: readonly Problem[];
-  readonly lanes: readonly LaneReport[];
+  readonly problems: ReadonlyArray<Problem>;
+  readonly lanes: ReadonlyArray<LaneReport>;
   readonly cost?: Cost;
-  readonly measured?: { readonly duration: number; readonly times: readonly number[] };
+  readonly measured?: { readonly duration: number; readonly times: ReadonlyArray<number> };
   readonly frames?: ReturnType<typeof describe>["frames"];
   readonly timeline?: ReturnType<typeof describe>["timeline"];
 }
 
-const checkCommand = async (args: string[]): Promise<void> => {
+const checkCommand = async (args: Array<string>): Promise<void> => {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -728,23 +816,26 @@ const checkCommand = async (args: string[]): Promise<void> => {
 
   const format = values.format ?? (values.json ? "json" : "text");
 
-  if (format !== "json" && format !== "text") fail(`--format is text or json, got "${format}".`);
+  if (format !== "json" && format !== "text") {
+    fail(`--format is text or json, got "${format}".`);
+  }
 
   const failOn = values["fail-on"] ?? "error";
 
-  if (failOn !== "error" && failOn !== "warning")
+  if (failOn !== "error" && failOn !== "warning") {
     fail(`--fail-on is error or warning, got "${failOn}".`);
+  }
 
   const asJson = format === "json";
 
   const file = positionals[0] ?? fail(USAGE);
   const scheme = parseScheme(values["color-scheme"]);
-  let times: number[] | undefined;
-  let at: number[] | undefined;
-  const found: Problem[] = [];
+  let times: Array<number> | undefined;
+  let at: Array<number> | undefined;
+  const found: Array<Problem> = [];
   let model: Scene | undefined;
   let svgText: string | undefined;
-  let lanes: readonly LaneReport[] = [];
+  let lanes: ReadonlyArray<LaneReport> = [];
   let cost: Cost | undefined;
   let measured: Report["measured"];
 
@@ -771,7 +862,7 @@ const checkCommand = async (args: string[]): Promise<void> => {
       svgText = value;
       cost = costOf(value);
 
-      for (const warning of validateSvg(value).warnings)
+      for (const warning of validateSvg(value).warnings) {
         found.push({
           code: "compile-warning",
           severity: "warning",
@@ -779,6 +870,7 @@ const checkCommand = async (args: string[]): Promise<void> => {
           message: warning,
           fix: "Change what the warning names.",
         });
+      }
     }
   } catch (error) {
     found.push(compileError(error instanceof Error ? error : new Error(String(error)), file));
@@ -789,9 +881,11 @@ const checkCommand = async (args: string[]): Promise<void> => {
   if (!file.endsWith(".svg")) {
     const typed = await (host.check ?? projectTypeProblems)(resolve(file));
 
-    if (typed) found.unshift(...typed);
-    else if (!values.json)
-      console.error("type check skipped: no TypeScript 5 or 6 installed beside the scene");
+    if (typed) {
+      found.unshift(...typed);
+    } else if (!values.json) {
+      warn("type check skipped: no TypeScript 7 installed beside the scene");
+    }
   }
 
   if (values.browser && svgText !== undefined) {
@@ -799,14 +893,14 @@ const checkCommand = async (args: string[]): Promise<void> => {
 
     const cues = model
       ? momentsOf(model)
-          .filter((t) => t < model!.duration)
+          .filter((t) => t < model.duration)
           .filter((_, i, all) => all.length <= CUES || i % Math.ceil(all.length / CUES) === 0)
       : undefined;
 
     const pixels = await checkPixels(svgText, {
       duration: model?.duration,
       ...(times ? { times } : cues && { cues }),
-      colorScheme: scheme,
+      scheme,
     });
 
     measured = { duration: pixels.duration, times: pixels.times };
@@ -816,7 +910,9 @@ const checkCommand = async (args: string[]): Promise<void> => {
       const source = sources.get(browser.key) ?? browser.source;
       const mapped = { ...browser, ...(source && { source }) };
 
-      if (mapped.key === "" || !said.has(`${mapped.code} ${mapped.key}`)) found.push(mapped);
+      if (mapped.key === "" || !said.has(`${mapped.code} ${mapped.key}`)) {
+        found.push(mapped);
+      }
     }
   }
 
@@ -859,58 +955,64 @@ const checkCommand = async (args: string[]): Promise<void> => {
     ...(described && { frames: described.frames, timeline: described.timeline }),
   };
 
-  if (asJson) console.log(JSON.stringify(report, null, 2));
-  else {
+  if (asJson) {
+    print(JSON.stringify(report, null, 2));
+  } else {
     const place = (source: Source | undefined): string =>
       source
         ? `${source.file}:${source.line}${source.column === undefined ? "" : `:${source.column}`}`
         : file;
 
-    for (const f of placed)
-      console.log(`${place(f.source)}  ${f.code}  ${f.severity}: ${f.message}\n    fix: ${f.fix}`);
+    for (const f of placed) {
+      print(`${place(f.source)}  ${f.code}  ${f.severity}: ${f.message}\n    fix: ${f.fix}`);
+    }
 
-    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-    const shown = (t: number) => Number(t.toFixed(3));
-
+    const first = measured?.times[0];
+    const last = measured?.times.at(-1);
     const how = measured
-      ? `; loop ${shown(measured.duration)}s, measured at ${measured.times.length > 12 ? `${measured.times.length} times from ${shown(measured.times[0]!)}s to ${shown(measured.times.at(-1)!)}s` : measured.times.map(shown).join(", ")}`
+      ? `; loop ${shown(measured.duration)}s, measured at ${measured.times.length > 12 && first !== undefined && last !== undefined ? `${measured.times.length} times from ${shown(first)}s to ${shown(last)}s` : measured.times.map(shown).join(", ")}`
       : "; model only";
 
-    console.log(
+    print(
       `${plural(by("error").length, "error")}, ${plural(by("warning").length, "warning")}, ${by("info").length} info${how}`,
     );
 
-    if (cost)
-      console.log(
+    if (cost) {
+      print(
         `cost: ${plural(cost.animations, "animation")}, ${cost.repaint} repaint${cost.filters === undefined ? "" : `, filters ${cost.filters}M of ${BUDGET / 1e6}M a frame`}`,
       );
+    }
 
     if (model) {
       const names = namesOf(model);
       const smil = placedLanes.filter((lane) => lane.backend === "smil");
 
-      console.log(`lanes: ${placedLanes.length - smil.length} css, ${smil.length} smil`);
+      print(`lanes: ${placedLanes.length - smil.length} css, ${smil.length} smil`);
 
-      for (const lane of smil)
-        console.log(
+      for (const lane of smil) {
+        print(
           `  smil  ${lane.lane} on ${names.get(lane.key) ?? `"${lane.key}"`}${lane.source ? `  ${lane.source.file}:${lane.source.line}` : ""}`,
         );
+      }
     }
 
-    if (described) console.log(`\n${described.text}`);
-    else if (values.at !== undefined)
-      console.log(
+    if (described) {
+      print(`\n${described.text}`);
+    } else if (values.at !== undefined) {
+      print(
         found.some((f) => f.code === "compile-error")
           ? "\n--at describes the scene once it builds; fix the compile error above first."
           : "\n--at describes a scene model; this file is SVG, so there is nothing to describe.",
       );
+    }
   }
 
-  if (!report.ok) process.exitCode = 1;
+  if (!report.ok) {
+    process.exitCode = 1;
+  }
 };
 
-const devCommand = async (args: string[]): Promise<void> => {
+const devCommand = async (args: Array<string>): Promise<void> => {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -920,9 +1022,10 @@ const devCommand = async (args: string[]): Promise<void> => {
   const file = positionals[0] ?? fail(USAGE);
   const port = number("port", values.port ?? process.env.PORT);
 
-  if (port !== undefined && !(Number.isInteger(port) && port >= 0 && port < 65536))
+  if (port !== undefined && !(Number.isInteger(port) && port >= 0 && port < 65_536)) {
     fail(`--port needs a whole number from 0 to 65535, got ${port}.`);
-  const self = fileURLToPath(import.meta.url);
+  }
+  const self = import.meta.filename;
   const { dev } = await import("./dev");
 
   await dev({
@@ -930,22 +1033,29 @@ const devCommand = async (args: string[]): Promise<void> => {
     command: host.self ?? [process.execPath, ...process.execArgv, self],
     args: paramArgs(values),
     files: values.params === undefined ? [] : [values.params],
-    dirs: self.endsWith(".ts") ? [dirname(self)] : [],
+    dirs: self.endsWith(".ts") ? [import.meta.dirname] : [],
     port,
     out: values.out,
   });
 };
 
 const versionCommand = async (): Promise<void> => {
-  if (host.version) return console.log(host.version);
+  if (host.version) {
+    return print(host.version);
+  }
 
   for (const at of ["./package.json", "../package.json"]) {
     const text = await readFile(new URL(at, import.meta.url), "utf8").catch(() => undefined);
 
-    if (text !== undefined) return console.log(JSON.parse(text).version);
+    if (text !== undefined) {
+      const metadata: unknown = JSON.parse(text);
+      if (isObject(metadata) && "version" in metadata && isString(metadata.version)) {
+        return print(metadata.version);
+      }
+    }
   }
 
-  console.log("unknown");
+  print("unknown");
 };
 
 const COMMANDS = new Map([
@@ -964,7 +1074,7 @@ const [command = "", ...args] = process.argv.slice(2);
 const HELP = new Set(["help", "--help", "-h"]);
 
 if (HELP.has(command) || args.some((arg) => arg === "--help" || arg === "-h")) {
-  console.log(USAGE);
+  print(USAGE);
   process.exit(0);
 }
 
@@ -974,10 +1084,11 @@ const run = COMMANDS.get(command) ?? (() => fail(USAGE));
 const isArgError = (error: Error): boolean =>
   "code" in error && String(error.code).startsWith("ERR_PARSE_ARGS");
 
-await run(args).catch((error: Error) =>
-  fail(
+await run(args).catch((error_: unknown) => {
+  const error = error_ instanceof Error ? error_ : new Error(String(error_));
+  return fail(
     isArgError(error)
       ? `svjeez ${command}: ${error.message}\n\n${USAGE}`
       : (error.stack ?? error.message),
-  ),
-);
+  );
+});

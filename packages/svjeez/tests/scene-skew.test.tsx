@@ -41,7 +41,7 @@ describe("skew", () => {
           geometry={rect(20, 10)}
           fill="#000000"
           origin="top-left"
-          skew={track(0).to(45, span(0, 1), ease.linear)}
+          skew={track(0).to(45, span(0, 1), { curve: ease.linear })}
         />
         <Shape
           key="m"

@@ -23,12 +23,11 @@ const difference = async (
   const { page, close } = await openPage({ url: "about:blank" });
 
   try {
-    const urls = [a, b].map(
-      (png) => `data:image/png;base64,${Buffer.from(png).toString("base64")}`,
-    );
+    const urls = [pngUrl(a), pngUrl(b)] as const;
 
     return await page.evaluate(
       async ([first, second, part, cut]) => {
+        // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate serializes this callback; browser helpers cannot be hoisted out of it.
         const load = (src: string) =>
           new Promise<HTMLImageElement>((done, fail) => {
             const image = new Image();
@@ -38,7 +37,7 @@ const difference = async (
             image.src = src;
           });
 
-        const [x, y] = await Promise.all([load(first!), load(second!)]);
+        const [x, y] = await Promise.all([load(first), load(second)]);
         const [width, height] = part ? [part.width, part.height] : [x.width, x.height];
         const canvas = new OffscreenCanvas(width, height);
         const context = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -49,26 +48,29 @@ const difference = async (
         const after = context.getImageData(0, 0, width, height).data;
         let total = 0;
 
-        for (let i = 0; i < before.length; i += 4)
+        for (let i = 0; i < before.length; i += 4) {
           total +=
             Math.abs(before[i]! - after[i]!) +
             Math.abs(before[i + 1]! - after[i + 1]!) +
             Math.abs(before[i + 2]! - after[i + 2]!);
+        }
 
         return total / (before.length / 4) / 3;
       },
-      // SAFETY: `urls` is mapped from the two-element list above.
-      [...(urls as [string, string]), region, of] as const,
+      [...urls, region, of] as const,
     );
   } finally {
     await close();
   }
 };
 
+const pngUrl = (png: Uint8Array): string =>
+  `data:image/png;base64,${Buffer.from(png).toString("base64")}`;
+
 describe("film", () => {
   test("the SVG opens cleanly and matches the page at the end of each state", async () => {
-    const shots: Uint8Array[] = [];
-    const timings = [{}, { over: 0.5, hold: 0.6 }, { over: 0.5 }];
+    const shots: Array<Uint8Array> = [];
+    const timings = [{}, { duration: 0.5, hold: 0.6 }, { duration: 0.5 }];
 
     const board = await film(
       serve(index, { selector: "#app" }),
@@ -89,7 +91,7 @@ describe("film", () => {
 
     const markup = svg.emit(board);
 
-    const errors: string[] = [];
+    const errors: Array<string> = [];
 
     const checker = await openPage({
       url: "about:blank",
@@ -100,12 +102,12 @@ describe("film", () => {
     await checker.close();
     expect(errors).toEqual([]);
 
-    const view = await openScene(markup, { colorScheme: "light" });
+    const view = await openScene(markup, { scheme: "light" });
     let at = 0;
 
     try {
       for (const [index, timing] of timings.entries()) {
-        at += (index === 0 ? 0 : (timing.over ?? 0.6)) + (timing.hold ?? 0.8);
+        at += (index === 0 ? 0 : (timing.duration ?? 0.6)) + (timing.hold ?? 0.8);
 
         const gap = await difference(shots[index]!, await view.capture(at - 0.05));
 
@@ -138,7 +140,7 @@ describe("film", () => {
     const markup = svg.emit(scene);
 
     for (const scheme of ["light", "dark"] as const) {
-      const view = await openScene(markup, { colorScheme: scheme });
+      const view = await openScene(markup, { scheme });
 
       try {
         expect(await difference(shots[scheme], await view.capture(0.1))).toBeLessThan(4);
@@ -170,7 +172,7 @@ describe("film", () => {
     const markup = svg.emit(scene);
 
     for (const scheme of ["light", "dark"] as const) {
-      const view = await openScene(markup, { colorScheme: scheme });
+      const view = await openScene(markup, { scheme });
 
       try {
         expect(await difference(shots[scheme], await view.capture(0.1))).toBeLessThan(4);
@@ -204,7 +206,7 @@ describe("film", () => {
     let parts: Record<string, { x: number; y: number; width: number; height: number }> = {};
     const shotsOf: Record<string, Record<"light" | "dark", Uint8Array>> = {};
 
-    const diagnostics: string[] = [];
+    const diagnostics: Array<string> = [];
 
     const scene = await film(
       serve(background, { selector: "#app" }),
@@ -226,9 +228,10 @@ describe("film", () => {
           await page.emulateMedia({ colorScheme: scheme });
           shots[scheme] = await page.locator("#app").screenshot();
 
-          for (const id of IDS)
+          for (const id of IDS) {
             (shotsOf[id] ??= { light: new Uint8Array(), dark: new Uint8Array() })[scheme] =
               await page.locator(`#${id}`).screenshot();
+          }
         }
       },
       {
@@ -243,15 +246,16 @@ describe("film", () => {
     const markup = svg.emit(scene);
 
     for (const scheme of ["light", "dark"] as const) {
-      const view = await openScene(markup, { colorScheme: scheme });
+      const view = await openScene(markup, { scheme });
 
       try {
         const drawn = await view.capture(0.1);
 
         const gaps = [{ id: "page", gap: await difference(shots[scheme], drawn) }];
 
-        for (const id of IDS)
+        for (const id of IDS) {
           gaps.push({ id, gap: await difference(shotsOf[id]![scheme], drawn, parts[id]) });
+        }
 
         expect(gaps.filter(({ gap }) => gap >= 4)).toEqual([]);
       } finally {
@@ -279,7 +283,7 @@ describe("film", () => {
     };
 
     let parts: Record<string, { x: number; y: number; width: number; height: number }> = {};
-    const diagnostics: string[] = [];
+    const diagnostics: Array<string> = [];
 
     const scene = await film(
       serve(effects, { selector: "#app" }),
@@ -323,7 +327,7 @@ describe("film", () => {
     const markup = svg.emit(scene);
 
     for (const scheme of ["light", "dark"] as const) {
-      const view = await openScene(markup, { colorScheme: scheme });
+      const view = await openScene(markup, { scheme });
 
       try {
         const drawn = await view.capture(0.1);
@@ -339,32 +343,34 @@ describe("film", () => {
       }
     }
   }, 90_000);
+});
 
-  /** Films `app` once and compares the page with the scene's rendering. */
-  const matches = async (app: Bun.HTMLBundle, viewport: { width: number; height: number }) => {
-    let shot: Uint8Array = new Uint8Array();
-    const diagnostics: string[] = [];
+/** Films `app` once and compares the page with the scene's rendering. */
+const matches = async (app: Bun.HTMLBundle, viewport: { width: number; height: number }) => {
+  let shot: Uint8Array = new Uint8Array();
+  const diagnostics: Array<string> = [];
 
-    const scene = await film(
-      serve(app, { selector: "#app" }),
-      async ({ page, snap }) => {
-        await snap("page");
-        shot = await page.locator("#app").screenshot();
-      },
-      { viewport, onDiagnostics: (all) => diagnostics.push(...all.map((one) => one.what)) },
-    );
+  const scene = await film(
+    serve(app, { selector: "#app" }),
+    async ({ page, snap }) => {
+      await snap("page");
+      shot = await page.locator("#app").screenshot();
+    },
+    { viewport, onDiagnostics: (all) => diagnostics.push(...all.map((one) => one.what)) },
+  );
 
-    const view = await openScene(svg.emit(scene));
+  const view = await openScene(svg.emit(scene));
 
-    try {
-      const shown = await view.capture(0.1);
+  try {
+    const shown = await view.capture(0.1);
 
-      return { diff: await difference(shot, shown), diagnostics };
-    } finally {
-      await view.close();
-    }
-  };
+    return { diff: await difference(shot, shown), diagnostics };
+  } finally {
+    await view.close();
+  }
+};
 
+describe("film", () => {
   test("open shadow roots, slots and their fallbacks match the page", async () => {
     const { diff, diagnostics } = await matches(shadow, { width: 400, height: 400 });
 
@@ -380,7 +386,7 @@ describe("film", () => {
   }, 60_000);
 
   test("fails loudly when the page throws", async () => {
-    await expect(
+    expect(
       film(serve(index, { selector: "#app" }), async ({ page }) => {
         await page.evaluate(() =>
           setTimeout(() => {

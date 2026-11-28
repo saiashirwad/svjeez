@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
-import { drawPacket, parsePacket, type PacketDoc } from "../src/packet.ts";
+import { drawPacket, parsePacket } from "../src/packet.ts";
+import type { PacketDoc } from "../src/packet.ts";
 import { parseMermaid } from "../src/parse.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
@@ -20,9 +21,11 @@ const parse = (text: string): PacketDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parsePacket() did not throw");

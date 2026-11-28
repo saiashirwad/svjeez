@@ -1,5 +1,6 @@
 import { SceneError } from "svjeez/tools";
-import { indexing, union, type Box, type Point, type Size } from "./box.ts";
+import { indexing, union } from "./box.ts";
+import type { Box, Point, Size } from "./box.ts";
 
 export type SequenceRow =
   | {
@@ -28,11 +29,11 @@ export type SequenceRow =
   | { readonly kind: "close" };
 
 interface SequenceInput {
-  readonly actors: readonly ({ readonly id: string } & Size)[];
-  readonly rows: readonly SequenceRow[];
+  readonly actors: ReadonlyArray<{ readonly id: string } & Size>;
+  readonly rows: ReadonlyArray<SequenceRow>;
   readonly title?: Size;
   /** Consecutive actors drawn inside one labelled box. */
-  readonly boxes?: readonly { readonly actors: readonly string[]; readonly label?: Size }[];
+  readonly boxes?: ReadonlyArray<{ readonly actors: ReadonlyArray<string>; readonly label?: Size }>;
   readonly actorGap?: number;
   readonly rowGap?: number;
 }
@@ -41,11 +42,11 @@ export interface SequenceFrame {
   readonly box: Box;
   readonly tab: Box | undefined;
   readonly label: Box | undefined;
-  readonly dividers: readonly {
+  readonly dividers: ReadonlyArray<{
     readonly y: number;
     readonly label: Box | undefined;
     readonly at: number;
-  }[];
+  }>;
   /** How many messages and notes come before the frame opens. */
   readonly at: number;
 }
@@ -63,10 +64,10 @@ export interface SequenceLayout {
   readonly heads: ReadonlyMap<string, Box>;
   readonly lifelines: ReadonlyMap<string, readonly [Point, Point]>;
   /** One per message and note, in order. */
-  readonly rows: readonly { readonly points: readonly Point[]; readonly box: Box }[];
-  readonly frames: readonly SequenceFrame[];
-  readonly bars: readonly SequenceBar[];
-  readonly boxes: readonly { readonly box: Box; readonly label: Box | undefined }[];
+  readonly rows: ReadonlyArray<{ readonly points: ReadonlyArray<Point>; readonly box: Box }>;
+  readonly frames: ReadonlyArray<SequenceFrame>;
+  readonly bars: ReadonlyArray<SequenceBar>;
+  readonly boxes: ReadonlyArray<{ readonly box: Box; readonly label: Box | undefined }>;
   readonly title: Box | undefined;
   readonly bounds: Box;
 }
@@ -88,62 +89,75 @@ export function sequence(input: SequenceInput): SequenceLayout {
     (id) => `sequence() has no actor ${JSON.stringify(id)}.`,
   );
 
-  if (!unique || actors.length === 0)
+  if (!unique || actors.length === 0) {
     throw new SceneError("sequence() needs actors with unique ids.");
+  }
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
   const gaps = actors.slice(1).map((a, i) => actors[i]!.w / 2 + a.w / 2 + actorGap);
 
   const need = (from: number, to: number, length: number) => {
     const have = gaps.slice(from, to).reduce((a, b) => a + b, 0);
 
-    if (have < length) for (let k = from; k < to; k++) gaps[k]! += (length - have) / (to - from);
+    if (have < length) {
+      for (let k = from; k < to; k++) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
+        gaps[k]! += (length - have) / (to - from);
+      }
+    }
   };
 
-  const demands: { from: number; to: number; length: number }[] = [];
-  const nest: { lo: number; hi: number; header: number }[] = [];
+  const demands: Array<{ from: number; to: number; length: number }> = [];
+  const nest: Array<{ lo: number; hi: number; header: number }> = [];
 
-  const touch = (...indexes: number[]) => {
+  const touch = (...indexes: Array<number>) => {
     const top = nest.at(-1);
 
-    if (top)
+    if (top) {
       for (const i of indexes) {
         top.lo = Math.min(top.lo, i);
         top.hi = Math.max(top.hi, i);
       }
+    }
   };
 
   for (const row of input.rows) {
-    if (row.kind === "open")
+    if (row.kind === "open") {
       nest.push({ lo: Infinity, hi: -Infinity, header: tabbed(row.tab, row.label) });
-    else if (row.kind === "close") {
+    } else if (row.kind === "close") {
       const frame = nest.pop();
 
-      if (!frame) throw new SceneError("sequence() closes a block that was never opened.");
+      if (!frame) {
+        throw new SceneError("sequence() closes a block that was never opened.");
+      }
 
       if (frame.lo <= frame.hi) {
-        if (frame.lo < frame.hi)
+        if (frame.lo < frame.hi) {
           demands.push({ from: frame.lo, to: frame.hi, length: frame.header - 2 * FRAME });
-        else demands.push({ from: frame.lo, to: frame.lo + 1, length: frame.header });
+        } else {
+          demands.push({ from: frame.lo, to: frame.lo + 1, length: frame.header });
+        }
         touch(frame.lo, frame.hi);
       }
     } else if (row.kind === "note") {
       const [i, j] = [at(row.actor), row.to === undefined ? undefined : at(row.to)];
       touch(i, j ?? i);
 
-      if (j !== undefined)
+      if (j !== undefined) {
         demands.push({
           from: Math.min(i, j),
           to: Math.max(i, j),
           length: row.size.w - 2 * PAD,
         });
-      else if (row.side === "left")
+      } else if (row.side === "left") {
         demands.push({ from: i - 1, to: i, length: row.size.w + 2 * NOTE_GAP });
-      else if (row.side === "right")
+      } else if (row.side === "right") {
         demands.push({ from: i, to: i + 1, length: row.size.w + 2 * NOTE_GAP });
-      else
+      } else {
         demands.push(
           { from: i - 1, to: i, length: row.size.w / 2 + PAD },
           { from: i, to: i + 1, length: row.size.w / 2 + PAD },
         );
+      }
     } else if (row.kind === "message") {
       const [a, b] = [at(row.from), at(row.to)];
       touch(a, b);
@@ -158,12 +172,18 @@ export function sequence(input: SequenceInput): SequenceLayout {
     }
   }
 
-  if (nest.length > 0) throw new SceneError("sequence() has a block that is never closed.");
+  if (nest.length > 0) {
+    throw new SceneError("sequence() has a block that is never closed.");
+  }
 
-  for (const { from, to, length } of demands.sort((p, q) => p.to - p.from - (q.to - q.from)))
-    if (from >= 0 && to <= gaps.length) need(from, to, length);
+  for (const { from, to, length } of demands.sort((p, q) => p.to - p.from - (q.to - q.from))) {
+    if (from >= 0 && to <= gaps.length) {
+      need(from, to, length);
+    }
+  }
 
   const centers = actors.map(
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
     (_, i) => actors[0]!.w / 2 + gaps.slice(0, i).reduce((s, g) => s + g, 0),
   );
 
@@ -176,45 +196,55 @@ export function sequence(input: SequenceInput): SequenceLayout {
   const heads = new Map(
     actors.map((a, i) => [
       a.id,
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
       { x: centers[i]! - a.w / 2, y: base + (tall - a.h) / 2, w: a.w, h: a.h },
     ]),
   );
 
   let cursor = base + tall + 24;
 
-  const bars: {
+  const bars: Array<{
     actor: string;
     level: number;
     y: number;
     end: number | undefined;
     at: number;
     until: number;
-  }[] = [];
+  }> = [];
 
   const stacks = new Map<string, typeof bars>(actors.map((a) => [a.id, []]));
 
   const start = (actor: string, y: number, count: number) => {
-    const stack = stacks.get(actor)!;
+    const stack = stacks.get(actor);
+    if (stack === undefined || stack === null) {
+      throw new Error("Expected stack to be present.");
+    }
     const bar = { actor, level: stack.length, y, end: undefined, at: count, until: Infinity };
     stack.push(bar);
     bars.push(bar);
   };
 
   const stop = (actor: string, y: number, count: number) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
     const bar = stacks.get(actor)!.pop();
 
-    if (!bar)
+    if (!bar) {
       throw new SceneError(
         `sequence() deactivates ${JSON.stringify(actor)}, which has no activation.`,
         "Activate it first, with an activate item or an activate message.",
       );
+    }
     bar.end = y;
     bar.until = count;
   };
 
   const edge = (actor: string, direction: number): number => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
     const level = stacks.get(actor)!.length;
-    const x = centers[at(actor)]!;
+    const x = centers[at(actor)];
+    if (x === undefined || x === null) {
+      throw new Error("Expected x to be present.");
+    }
 
     return level === 0 ? x : x + (level - 1) * BAR.step + (direction * BAR.w) / 2;
   };
@@ -227,12 +257,12 @@ export function sequence(input: SequenceInput): SequenceLayout {
     label: Size | undefined;
     index: number;
     at: number;
-    dividers: { y: number; label: Size | undefined; at: number }[];
+    dividers: Array<{ y: number; label: Size | undefined; at: number }>;
   }
 
-  const open: Open[] = [];
-  const frames: SequenceFrame[] = [];
-  const rows: { points: Point[]; box: Box }[] = [];
+  const open: Array<Open> = [];
+  const frames: Array<SequenceFrame> = [];
+  const rows: Array<{ points: Array<Point>; box: Box }> = [];
 
   const reach = (lo: number, hi: number) => {
     const frame = open.at(-1);
@@ -243,11 +273,13 @@ export function sequence(input: SequenceInput): SequenceLayout {
     }
   };
 
-  const place = (row: { points: Point[]; box: Box }) => {
+  const place = (row: { points: Array<Point>; box: Box }) => {
     rows.push(row);
     reach(row.box.x, row.box.x + row.box.w);
 
-    for (const p of row.points) reach(p.x, p.x);
+    for (const p of row.points) {
+      reach(p.x, p.x);
+    }
   };
 
   for (const row of input.rows) {
@@ -275,17 +307,23 @@ export function sequence(input: SequenceInput): SequenceLayout {
 
     if (row.kind === "divider") {
       const y = cursor - 4;
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
       open.at(-1)!.dividers.push({ y, label: row.label, at: rows.length });
       cursor = row.label ? y + 3 + row.label.h + 6 : y + 10;
       continue;
     }
 
     if (row.kind === "close") {
-      const f = open.pop()!;
+      const f = open.pop();
+      if (f === undefined || f === null) {
+        throw new Error("Expected f to be present.");
+      }
       const bottom = cursor - 4;
       cursor = bottom + rowGap;
       const width = tabbed(f.tab, f.label);
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
       const left = (f.lo <= f.hi ? f.lo : centers[0]!) - FRAME;
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
       const right = Math.max((f.lo <= f.hi ? f.hi : centers[0]!) + FRAME, left + width);
       const box = { x: left, y: f.top, w: right - left, h: bottom - f.top };
 
@@ -320,6 +358,7 @@ export function sequence(input: SequenceInput): SequenceLayout {
     }
 
     if (row.kind === "note") {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
       const [a, b] = [centers[at(row.actor)]!, centers[at(row.to ?? row.actor)]!];
       const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
       let box: Box;
@@ -327,16 +366,20 @@ export function sequence(input: SequenceInput): SequenceLayout {
       if (row.to !== undefined) {
         const w = Math.max(row.size.w, hi - lo + 2 * PAD);
         box = { x: (lo + hi) / 2 - w / 2, y: cursor, w, h: row.size.h };
-      } else if (row.side === "left")
+      } else if (row.side === "left") {
         box = { x: a - NOTE_GAP - row.size.w, y: cursor, ...row.size };
-      else if (row.side === "right") box = { x: a + NOTE_GAP, y: cursor, ...row.size };
-      else box = { x: a - row.size.w / 2, y: cursor, ...row.size };
+      } else if (row.side === "right") {
+        box = { x: a + NOTE_GAP, y: cursor, ...row.size };
+      } else {
+        box = { x: a - row.size.w / 2, y: cursor, ...row.size };
+      }
 
       cursor += row.size.h + rowGap;
       place({ points: [{ x: box.x + box.w / 2, y: box.y + box.h / 2 }], box });
       continue;
     }
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
     const [a, b] = [centers[at(row.from)]!, centers[at(row.to)]!];
 
     if (a === b) {
@@ -345,9 +388,13 @@ export function sequence(input: SequenceInput): SequenceLayout {
       const left = edge(row.from, 1);
       cursor = low + rowGap;
 
-      if (row.deactivate) stop(row.from, low, rows.length + 1);
+      if (row.deactivate) {
+        stop(row.from, low, rows.length + 1);
+      }
 
-      if (row.activate) start(row.to, low, rows.length + 1);
+      if (row.activate) {
+        start(row.to, low, rows.length + 1);
+      }
       const right = edge(row.from, 1);
       const out = Math.max(left, right) + LOOP.w;
 
@@ -368,9 +415,13 @@ export function sequence(input: SequenceInput): SequenceLayout {
     const direction = b > a ? 1 : -1;
     const from = edge(row.from, direction);
 
-    if (row.deactivate) stop(row.from, y, rows.length + 1);
+    if (row.deactivate) {
+      stop(row.from, y, rows.length + 1);
+    }
 
-    if (row.activate) start(row.to, y, rows.length + 1);
+    if (row.activate) {
+      start(row.to, y, rows.length + 1);
+    }
     const to = edge(row.to, -direction);
 
     place({
@@ -388,7 +439,9 @@ export function sequence(input: SequenceInput): SequenceLayout {
     actors.map((a, i) => [
       a.id,
       [
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
         { x: centers[i]!, y: heads.get(a.id)!.y + a.h },
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
         { x: centers[i]!, y: bottom },
       ] as const,
     ]),
@@ -398,6 +451,7 @@ export function sequence(input: SequenceInput): SequenceLayout {
     const members = g.actors.map((id) => {
       at(id);
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
       return heads.get(id)!;
     });
 
@@ -423,6 +477,7 @@ export function sequence(input: SequenceInput): SequenceLayout {
       until: Math.min(b.until, rows.length),
       level: b.level,
       box: {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated actors and populated row/stack entries establish these layout indices.
         x: centers[at(b.actor)]! + b.level * BAR.step - BAR.w / 2,
         y: b.y,
         w: BAR.w,

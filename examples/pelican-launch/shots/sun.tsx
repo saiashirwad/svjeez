@@ -19,13 +19,11 @@ import {
   spline,
   track,
   wiggle,
-  type Color,
-  type Geometry,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Color, Geometry, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 
 export const SUN = 7;
 
@@ -107,7 +105,7 @@ const Sky = (): SceneElement => (
             frequency: [0.035, 0.0016],
             octaves: 3,
             seed: 21,
-            ramp: [
+            stops: [
               [0.35, alpha("#7A2A10", 0)],
               [0.75, alpha("#7A2A10", 0.5)],
             ],
@@ -161,7 +159,7 @@ const Surface = (): SceneElement => (
           frequency: 0.0085,
           octaves: 3,
           seed: 7,
-          ramp: [
+          stops: [
             [0.3, "#8A2206"],
             [0.5, "#C4480C"],
             [0.7, "#EC7C1A"],
@@ -173,7 +171,7 @@ const Surface = (): SceneElement => (
           frequency: 0.075,
           octaves: 2,
           seed: 3,
-          ramp: [
+          stops: [
             [0.3, "#4A1003"],
             [0.5, "#B8440E"],
             [0.72, "#FF9C48"],
@@ -187,7 +185,7 @@ const Surface = (): SceneElement => (
           frequency: 0.34,
           octaves: 1,
           seed: 4,
-          ramp: [
+          stops: [
             [0.3, "#000000"],
             [0.7, "#FFFFFF"],
           ],
@@ -202,7 +200,7 @@ const Surface = (): SceneElement => (
           seed: 15,
           type: "turbulence",
           rotate: 18,
-          ramp: [
+          stops: [
             [0, alpha("#2A0502", 0.9)],
             [0.035, alpha("#2A0502", 0.45)],
             [0.08, alpha("#2A0502", 0)],
@@ -216,7 +214,7 @@ const Surface = (): SceneElement => (
           frequency: 0.006,
           octaves: 3,
           seed: 31,
-          ramp: [
+          stops: [
             [0.62, alpha("#FFB45C", 0)],
             [0.8, alpha("#FFB45C", 0.6)],
           ],
@@ -247,14 +245,14 @@ const Limb = (): SceneElement => (
     />
     <Shape
       geometry={arc({ radius: R - 2, start: -90 - 22, sweep: 44 })}
-      stroke={{ color: alpha("#FFB04A", 0.55), width: 10 }}
+      stroke={{ paint: alpha("#FFB04A", 0.55), width: 10 }}
       effects={[blur(7)]}
     />
     {/* The shared horizon: the limb's bright edge, which morphs into the next shot's curve. */}
     <Shape
       key="horizon"
       geometry={sun.visible(sun.reach)}
-      stroke={{ color: "#FFE9B0", width: 1.6 }}
+      stroke={{ paint: "#FFE9B0", width: 1.6 }}
     />
   </Group>
 );
@@ -349,7 +347,7 @@ const Prominence = (loop: Loop): SceneElement => {
           <Shape
             key={`halo-${i}`}
             geometry={g}
-            stroke={{ color: alpha("#FF6A1E", 0.26), width: 30, cap: "round" }}
+            stroke={{ paint: alpha("#FF6A1E", 0.26), width: 30, cap: "round" }}
           />
         ))}
       </Group>
@@ -368,7 +366,7 @@ const Prominence = (loop: Loop): SceneElement => {
                 key={`strand-${i}`}
                 geometry={g}
                 stroke={{
-                  color: alpha(i % 3 === 0 ? "#FFC27A" : "#FF7A2E", 0.22 + (i % 4) * 0.08),
+                  paint: alpha(i % 3 === 0 ? "#FFC27A" : "#FF7A2E", 0.22 + (i % 4) * 0.08),
                   width: 2.5 + (i % 5) * 1.6,
                   cap: "round",
                 }}
@@ -404,7 +402,7 @@ const Lens = (): SceneElement => (
         frequency: 0.9,
         octaves: 1,
         seed: 2,
-        ramp: [
+        stops: [
           [0.3, alpha("#000000", 0.5)],
           [0.5, alpha("#808080", 0)],
           [0.7, alpha("#FFFFFF", 0.5)],
@@ -427,7 +425,7 @@ const Lens = (): SceneElement => (
 );
 
 const SWEEP = 40;
-const travel = track(0.455).to(0.462, span(0, SUN), ease.linear);
+const travel = track(0.455).to(0.462, span(0, SUN), { curve: ease.linear });
 
 export const Sun = (): SceneElement => (
   <Group>

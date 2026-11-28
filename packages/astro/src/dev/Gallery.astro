@@ -5,7 +5,7 @@ const origin = Astro.url.origin;
 const LIMIT = 80;
 
 const decode = (text: string) =>
-  text.replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[name]!);
+  text.replaceAll(/&(amp|lt|gt|quot|#39);/g, (match: string, name: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[name] ?? match);
 
 const meta = (html: string, key: string) => {
   const tag = html.match(new RegExp(`<meta\\s[^>]*(?:property|name)="${key}"[^>]*>`))?.[0];
@@ -27,26 +27,28 @@ interface Entry {
 
 const seen = new Set<string>();
 const queue = [...new Set(["/", ...routes])];
-const entries: Entry[] = [];
+const entries: Array<Entry> = [];
 
 while (queue.length && seen.size < LIMIT) {
-  const path = queue.shift()!;
+  const path = queue.shift();
 
-  if (seen.has(path)) continue;
+  if (path === undefined) {break;}
+  if (seen.has(path)) {continue;}
   seen.add(path);
 
   const response = await fetch(origin + path).catch(() => undefined);
   const type = response?.headers.get("content-type") ?? "";
 
-  if (!response || !type.includes("text/html")) continue;
+  if (!response || !type.includes("text/html")) {continue;}
   const html = await response.text();
 
   for (const [, href] of html.matchAll(/<a\s[^>]*href="(\/[^"#?]*)"/g)) {
-    const last = href!.split("/").pop()!;
+    if (href === undefined) {continue;}
+    const last = href.slice(href.lastIndexOf("/") + 1);
 
-    if (href!.startsWith("/_") || (last.includes(".") && !last.endsWith(".html"))) continue;
+    if (href.startsWith("/_") || (last.includes(".") && !last.endsWith(".html"))) {continue;}
 
-    if (!seen.has(href!)) queue.push(href!);
+    if (!seen.has(href)) {queue.push(href);}
   }
 
   const image = meta(html, "og:image");
@@ -164,18 +166,18 @@ const missing = entries.filter((entry) => !entry.image).length;
         const entry = performance.getEntriesByName(img.currentSrc || img.src).pop();
         const bytes = entry?.encodedBodySize;
 
-        if (!bytes) return;
+        if (!bytes) {return;}
         const badge = img.closest("article")?.querySelector(".size");
 
-        if (!badge) return;
+        if (!badge) {return;}
         badge.textContent = `${Math.round(bytes / 1024)} KB`;
 
-        if (bytes > 300 * 1024) badge.classList.add("warn");
+        if (bytes > 300 * 1024) {badge.classList.add("warn");}
       };
 
       for (const img of document.querySelectorAll("article img")) {
-        if (img.complete) showSize(img);
-        else img.addEventListener("load", () => showSize(img), { once: true });
+        if (img.complete) {showSize(img);}
+        else {img.addEventListener("load", () => showSize(img), { once: true });}
       }
     </script>
   </body>

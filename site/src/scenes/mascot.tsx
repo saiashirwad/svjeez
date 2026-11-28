@@ -1,20 +1,21 @@
-import { ease, scene, span, track, type Paint, type Vec } from "svjeez";
+import { ease, scene, span, track } from "svjeez";
+import type { Paint, Vec } from "svjeez";
 import { BLIP, Blip, Pivot } from "./blip";
 
 const [crouch, rise, fall] = span(5.8, 0.14).chain(0.2, 0.2);
 
 const hop = track<Vec>([0, 0])
-  .to([0, 2], crouch, ease.out)
-  .to([0, -5], rise, ease.out)
-  .to([0, 0], fall, ease.in);
+  .to([0, 2], crouch, { curve: ease.out })
+  .to([0, -5], rise, { curve: ease.out })
+  .to([0, 0], fall, { curve: ease.in });
 
 const [sag, lift, drop, settle] = span(5.94, 0.16).chain(0.22, 0.12, 0.45);
 
 const bulb = track(0)
   .to(3, sag)
-  .to(-2, lift, ease.inOut)
-  .to(3, drop, ease.in)
-  .to(0, settle, ease.pop);
+  .to(-2, lift, { curve: ease.inOut })
+  .to(3, drop, { curve: ease.in })
+  .to(0, settle, { curve: ease.pop });
 
 const light = span(10.8, 0.15);
 

@@ -10,7 +10,7 @@ const base = {
   effects: [],
 } as const;
 
-const group = (key: string, children: SceneNode[] = [], mask?: SceneNode): GroupNode => ({
+const group = (key: string, children: Array<SceneNode> = [], mask?: SceneNode): GroupNode => ({
   ...base,
   kind: "group",
   key,
@@ -36,7 +36,7 @@ test("walks children before masks", () => {
     ),
   };
 
-  const visited: string[] = [];
+  const visited: Array<string> = [];
 
   walkScene(scene, (node) => {
     visited.push(node.key);

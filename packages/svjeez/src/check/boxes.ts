@@ -40,7 +40,9 @@ export const apply = (m: Matrix, [x, y]: Vec): Vec => [
 export const inverse = (m: Matrix): Matrix | undefined => {
   const det = m[0] * m[3] - m[1] * m[2];
 
-  if (Math.abs(det) < 1e-12) return undefined;
+  if (Math.abs(det) < 1e-12) {
+    return undefined;
+  }
 
   return [
     m[3] / det,
@@ -92,7 +94,9 @@ const frameAt = (node: SceneNode, t: Seconds): Box =>
   );
 
 const clipped = (node: SceneNode, content: Box, t: Seconds): Box => {
-  if (node.clip === undefined) return content;
+  if (node.clip === undefined) {
+    return content;
+  }
   const clip = geometryAt(node.clip, t, `clip on "${node.key}"`);
   const [x, y] = [Math.max(content.x, clip.x), Math.max(content.y, clip.y)];
   const right = Math.min(content.x + content.width, clip.x + clip.width);
@@ -101,8 +105,8 @@ const clipped = (node: SceneNode, content: Box, t: Seconds): Box => {
   return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
 };
 
-export const placements = (scene: Scene, at: Seconds = 0): Placed[] => {
-  const out: Placed[] = [];
+export const placements = (scene: Scene, at: Seconds = 0): Array<Placed> => {
+  const out: Array<Placed> = [];
 
   const visit = (node: SceneNode, parent: Matrix, shown: number, depth: number): Placed => {
     const own = node.layers.reduce(
@@ -127,10 +131,14 @@ export const placements = (scene: Scene, at: Seconds = 0): Placed[] => {
 
     out.push(initial);
 
-    if (node.kind !== "group" || node.children.length === 0) return initial;
+    if (node.kind !== "group" || node.children.length === 0) {
+      return initial;
+    }
     const children = node.children.map((child) => visit(child, own, opacity, depth + 1));
 
-    if (depth === 0 || node.authored?.count || node.authored?.frame) return initial;
+    if (depth === 0 || node.authored?.count || node.authored?.frame) {
+      return initial;
+    }
 
     const back = inverse(own);
     const childBounds = boundsOfPoints(children.flatMap((child) => boxCorners(child.box)));
@@ -173,14 +181,16 @@ const inside = ({ x, y, width, height }: Box, [px, py]: Vec): boolean =>
   px >= x && px <= x + width && py >= y && py <= y + height;
 
 export const hitTest = (
-  scene: Scene | readonly Placed[],
+  scene: Scene | ReadonlyArray<Placed>,
   point: Vec,
   at: Seconds = 0,
 ): Placed | undefined => {
   const list = isArray(scene) ? scene : placements(scene, at);
 
   return list.findLast((placed) => {
-    if (placed.depth === 0 || placed.opacity <= 1e-6) return false;
+    if (placed.depth === 0 || placed.opacity <= 1e-6) {
+      return false;
+    }
     const back = inverse(placed.matrix);
 
     return back !== undefined && inside(placed.frame, apply(back, point));

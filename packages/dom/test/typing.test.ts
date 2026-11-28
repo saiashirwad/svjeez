@@ -1,16 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { scene, words } from "svjeez";
-import { valueAt, type Model } from "svjeez/tools";
-import {
-  compile,
-  fade,
-  typing,
-  type ElementNode,
-  type State,
-  type TextChange,
-  type TextNode,
-} from "../src/index.ts";
+import { valueAt } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
+import { compile, fade, typing } from "../src/index.ts";
+import type { ElementNode, State, TextChange, TextNode } from "../src/index.ts";
 import { box, snapshot } from "./fixtures.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
@@ -27,7 +21,7 @@ const line = (text: string, props: Partial<TextNode> = {}): TextNode => ({
       x: 10,
       y: 20,
       text,
-      advances: [...text].map(() => 8),
+      advances: Array.from(text, () => 8),
       font: FONT,
       letterSpacing: 0,
       color: props.placeholder ? "rgb(150, 150, 150)" : "rgb(0, 0, 0)",
@@ -54,8 +48,8 @@ const state = (name: string, el: ElementNode, timing: Partial<State> = {}): Stat
   ...timing,
 });
 
-const lowered = (states: readonly State[], options: Parameters<typeof compile>[1] = {}) => {
-  const compiled = compile(states, { over: 1, hold: 1, ...options });
+const lowered = (states: ReadonlyArray<State>, options: Parameters<typeof compile>[1] = {}) => {
+  const compiled = compile(states, { duration: 1, hold: 1, ...options });
 
   return scene(
     { size: compiled.size, duration: compiled.duration, title: "typing" },
@@ -63,8 +57,8 @@ const lowered = (states: readonly State[], options: Parameters<typeof compile>[1
   );
 };
 
-const nodes = (model: Model.Scene): Model.SceneNode[] =>
-  [model.root].flatMap(function walk(node: Model.SceneNode): Model.SceneNode[] {
+const nodes = (model: Model.Scene): Array<Model.SceneNode> =>
+  [model.root].flatMap(function walk(node: Model.SceneNode): Array<Model.SceneNode> {
     return [node, ...(node.kind === "group" ? node.children.flatMap(walk) : [])];
   });
 
@@ -144,15 +138,7 @@ describe("typing between states", () => {
   });
 
   test("a policy of your own picks what types and how, from what it knows of the change", () => {
-    const seen: TextChange[] = [];
-
-    const label = (text: string) =>
-      box({
-        tag: "h1",
-        part: "heading",
-        rect: { x: 0, y: 0, width: 200, height: 30 },
-        children: [line(text)],
-      });
+    const seen: Array<TextChange> = [];
 
     const model = lowered([state("a", label("one")), state("b", label("one two three"))], {
       text: (change) => {
@@ -192,3 +178,11 @@ describe("typing between states", () => {
     expect(typedTexts(lowered(system))).toBeUndefined();
   });
 });
+
+const label = (text: string) =>
+  box({
+    tag: "h1",
+    part: "heading",
+    rect: { x: 0, y: 0, width: 200, height: 30 },
+    children: [line(text)],
+  });

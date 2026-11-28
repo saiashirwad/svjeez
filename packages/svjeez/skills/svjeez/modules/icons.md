@@ -55,7 +55,7 @@ export default scene(
             size={48}
             color={theme.blue}
             stroke={{ width: 1.75 }}
-            draw={(piece) => track(0).to(1, span(0.2, 0.6).shift(i * 0.3 + piece * 0.2), ease.inOut)}
+            draw={(piece) => track(0).to(1, span(0.2, 0.6).shift(i * 0.3 + piece * 0.2), { curve: ease.inOut })}
           />
         ))}
         <Icon icon={heartFilled} size={48} color={theme.red} motion={enter(span(1.6, 0.5), { from: { scale: 0.3 }, curve: ease.pop })} />

@@ -4,12 +4,24 @@ import { boxesOf, svg } from "svjeez/tools";
 import { film } from "../src/index.ts";
 import { component as viteComponent, runFilm as filmFile } from "../src/vite.ts";
 import { component } from "../src/bun.ts";
-import { serializeProps, type Prop } from "../src/props.ts";
+import { serializeProps } from "../src/props.ts";
+import type { Prop } from "../src/props.ts";
 import Card, { Named } from "./component/Card.tsx";
 
 const dir = join(import.meta.dir, "component");
 
 const runFilm = async (file: string) => (await filmFile(file)).scene;
+
+/** Where the row keyed `key` is at scene time `t`; the first move runs from 0.8 to 1.8. */
+const rowAt = (scene: Awaited<ReturnType<typeof runFilm>>, key: string, t: number) => {
+  const boxes = boxesOf(scene, t);
+  const path = Object.keys(boxes).find((one) => one.split("/").at(-1)?.endsWith(`|${key}`));
+  if (path === undefined) {
+    throw new Error(`no row ${key}`);
+  }
+  return boxes[path]!;
+};
+const Local = () => null;
 
 describe("component through Vite", () => {
   test("films a React component, loads css, and update() merges props", async () => {
@@ -31,16 +43,6 @@ describe("component through Vite", () => {
 
     expect(svg.emit(scene)).toContain(">Card</title>");
   }, 90_000);
-
-  /** Where the row keyed `key` is at scene time `t`; the first move runs from 0.8 to 1.8. */
-  const rowAt = (scene: Awaited<ReturnType<typeof runFilm>>, key: string, t: number) => {
-    const boxes = boxesOf(scene, t);
-    const path = Object.keys(boxes).find((one) => one.split("/").at(-1)?.endsWith(`|${key}`));
-
-    if (path === undefined) throw new Error(`no row ${key}`);
-
-    return boxes[path]!;
-  };
 
   test("a React list reordered by key alone (no data-key) slides, not fades", async () => {
     const scene = await runFilm(join(dir, "reorder.film.ts"));
@@ -77,7 +79,9 @@ describe("component through Vite", () => {
         one.split("/").at(-1)?.endsWith(`|ul${list}|${key}`),
       );
 
-      if (path === undefined) throw new Error(`no row ${key} in list ${list}`);
+      if (path === undefined) {
+        throw new Error(`no row ${key} in list ${list}`);
+      }
 
       return boxes[path]!;
     };
@@ -112,7 +116,9 @@ describe("component through Vite", () => {
       ["omitted-react.film.ts", "omitted-svelte.film.ts"].map((name) => runFilm(join(dir, name))),
     );
 
-    for (const scene of scenes) expect(scene.duration).toBeGreaterThan(0);
+    for (const scene of scenes) {
+      expect(scene.duration).toBeGreaterThan(0);
+    }
   }, 120_000);
 
   test("films run in parallel, each finding its own server", async () => {
@@ -126,29 +132,25 @@ describe("component through Vite", () => {
   }, 120_000);
 
   test("a component defined in the film file is refused", async () => {
-    await expect(runFilm(join(dir, "local.film.ts"))).rejects.toThrow(
-      "defined in the film file itself",
-    );
+    expect(runFilm(join(dir, "local.film.ts"))).rejects.toThrow("defined in the film file itself");
   }, 60_000);
 
   test("a component nothing exports is not found", async () => {
-    await expect(runFilm(join(dir, "orphan.film.ts"))).rejects.toThrow(
+    expect(runFilm(join(dir, "orphan.film.ts"))).rejects.toThrow(
       "could not find the module that exports Orphan",
     );
   }, 60_000);
 
   test("a Date prop is refused with the prop's path", async () => {
-    await expect(runFilm(join(dir, "json.film.ts"))).rejects.toThrow("props.label is a Date");
+    expect(runFilm(join(dir, "json.film.ts"))).rejects.toThrow("props.label is a Date");
   }, 60_000);
 
   test("update() refuses a Map", async () => {
-    await expect(runFilm(join(dir, "plain.film.ts"))).rejects.toThrow(
-      "update: props.label is a Map",
-    );
+    expect(runFilm(join(dir, "plain.film.ts"))).rejects.toThrow("update: props.label is a Map");
   }, 60_000);
 
   test("component() outside runFilm says how to run the film file", async () => {
-    await expect(viteComponent(Card, { task: { id: 1, title: "t", done: false } })).rejects.toThrow(
+    expect(viteComponent(Card, { task: { id: 1, title: "t", done: false } })).rejects.toThrow(
       "runFilm(file)",
     );
   });
@@ -182,17 +184,13 @@ describe("component through Bun", () => {
   }, 60_000);
 
   test("a component defined here is refused", async () => {
-    const Local = () => null;
-
-    await expect(component(Local, {})).rejects.toThrow("could not find the module");
+    expect(component(Local, {})).rejects.toThrow("could not find the module");
   });
 });
 
 class Point {
   x = 1;
 }
-
-const loose = (value: any): Prop => value;
 
 describe("serializeProps", () => {
   test("splits functions from data and drops undefined", () => {
@@ -205,16 +203,14 @@ describe("serializeProps", () => {
   });
 
   test("names what JSON cannot carry, and where", () => {
-    expect(() => serializeProps({ when: loose(new Date()) }, "t")).toThrow(
-      "t: props.when is a Date",
-    );
-    expect(() => serializeProps({ a: { m: loose(new Map()) } }, "t")).toThrow("props.a.m is a Map");
-    expect(() => serializeProps({ a: [1, loose(new Set())] }, "t")).toThrow("props.a[1] is a Set");
+    expect(() => serializeProps({ when: new Date() }, "t")).toThrow("t: props.when is a Date");
+    expect(() => serializeProps({ a: { m: new Map() } }, "t")).toThrow("props.a.m is a Map");
+    expect(() => serializeProps({ a: [1, new Set()] }, "t")).toThrow("props.a[1] is a Set");
     expect(() => serializeProps({ n: Number.NaN }, "t")).toThrow("props.n is NaN");
     expect(() => serializeProps({ a: { f: () => {} } }, "t")).toThrow("props.a.f is a function");
     expect(() => serializeProps({ s: Symbol("x") }, "t")).toThrow("props.s is a Symbol");
 
-    expect(() => serializeProps({ p: loose(new Point()) }, "t")).toThrow("props.p is a Point");
+    expect(() => serializeProps({ p: new Point() }, "t")).toThrow("props.p is a Point");
 
     const loop: Record<string, Prop> = {};
 

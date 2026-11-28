@@ -17,9 +17,11 @@ import type {
   State,
   StorageError,
 } from "@svjeez/live";
+
 import { Effect, Layer, ManagedRuntime, Match, Result, SubscriptionRef } from "effect";
 import { font } from "svjeez";
 import type { StandardSchemaV1 } from "svjeez";
+
 import { isString } from "./guards.ts";
 import { ENTRY, FONT_MODULE, INITIAL_FILES } from "./sample.ts";
 
@@ -94,7 +96,7 @@ export const recolor = defineEdit({
   expand: ({ from, to }, state) =>
     Effect.succeed(
       Object.values(state.describe.nodes).flatMap((node) =>
-        Object.entries(node.props).flatMap(([prop, p]): Edit[] =>
+        Object.entries(node.props).flatMap(([prop, p]): Array<Edit> =>
           p.editable && isString(p.value) && p.value.toLowerCase() === from.toLowerCase()
             ? [{ op: "set", target: node.id, prop, value: to }]
             : [],
@@ -104,12 +106,16 @@ export const recolor = defineEdit({
 });
 
 /** The distinct hex colors written as literals anywhere in the scene. */
-export const colorsIn = (state: State): readonly string[] => {
+export const colorsIn = (state: State): ReadonlyArray<string> => {
   const found = new Set<string>();
 
-  for (const node of Object.values(state.describe.nodes))
-    for (const p of Object.values(node.props))
-      if (p.editable && isString(p.value) && HEX.test(p.value)) found.add(p.value.toLowerCase());
+  for (const node of Object.values(state.describe.nodes)) {
+    for (const p of Object.values(node.props)) {
+      if (p.editable && isString(p.value) && HEX.test(p.value)) {
+        found.add(p.value.toLowerCase());
+      }
+    }
+  }
 
   return [...found];
 };
@@ -118,7 +124,9 @@ export const colorsIn = (state: State): readonly string[] => {
 export const freshId = (state: State, base: string): string => {
   let n = 2;
 
-  while (state.describe.nodes[`${base}${n}`]) n++;
+  while (state.describe.nodes[`${base}${n}`]) {
+    n++;
+  }
 
   return `${base}${n}`;
 };
@@ -132,7 +140,7 @@ export interface Rendered {
 export interface Engine {
   /** The session's state: it changes whenever a batch is kept. */
   readonly state: SubscriptionRef.SubscriptionRef<State>;
-  readonly apply: (edits: readonly Edit[]) => Promise<Outcome<State>>;
+  readonly apply: (edits: ReadonlyArray<Edit>) => Promise<Outcome<State>>;
   readonly recolor: (from: string, to: string) => Promise<Outcome<State>>;
   readonly render: (params: JsonObject) => Promise<Outcome<Rendered>>;
   readonly dispose: () => Promise<void>;
@@ -185,10 +193,13 @@ export const boot = async (
       : { ok: false, message: messageOf(result.failure) };
   };
 
+  // Effect's service accessor is unrelated to React hooks.
+  // oxlint-disable-next-line react-hooks/rules-of-hooks
   const state = await runtime.runPromise(Session.use((session) => Effect.succeed(session.state)));
 
   return {
     state,
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- Effect service accessor, not a React hook.
     apply: (edits) => attempt(Session.use((session) => session.apply(edits))),
     recolor: (from, to) =>
       attempt(

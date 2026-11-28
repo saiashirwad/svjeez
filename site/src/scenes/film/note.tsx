@@ -1,5 +1,6 @@
 import { Lettering, casual, handwrite } from "@svjeez/fonts/handwriting";
-import { Group, Shape, ease, path, span, track, type SceneElement, type Vec } from "svjeez";
+import { Group, Shape, ease, path, span, track } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { theme } from "./kit";
 
 /** The marker the landing page writes in. */
@@ -57,13 +58,13 @@ export const Note = ({ text, at, from, size = 38, tilt = -4, to }: NoteProps): S
         <Group>
           <Shape
             geometry={shaft}
-            stroke={{ color: theme.text, width: 3, cap: "round" }}
-            draw={track(0).to(1, drawn, ease.out)}
+            stroke={{ paint: theme.text, width: 3, cap: "round" }}
+            draw={track(0).to(1, drawn, { curve: ease.out })}
           />
           <Shape
             geometry={path().moveTo(arm(0.6)).lineTo(tip).lineTo(arm(-0.6))}
-            stroke={{ color: theme.text, width: 3, cap: "round", join: "round" }}
-            draw={track(0).to(1, drawn.next(0.15), ease.out)}
+            stroke={{ paint: theme.text, width: 3, cap: "round", join: "round" }}
+            draw={track(0).to(1, drawn.next(0.15), { curve: ease.out })}
           />
         </Group>
       )}

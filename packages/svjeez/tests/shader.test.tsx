@@ -2,18 +2,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright-core";
-import {
-  Sequence,
-  Shader,
-  Shape,
-  clock,
-  enter,
-  rect,
-  scene,
-  span,
-  type SceneElement,
-} from "svjeez";
+import { chromium } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
+import { Sequence, Shader, Shape, clock, enter, rect, scene, span } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { loadTypeGpu, svg } from "svjeez/tools";
 
 await loadTypeGpu(import.meta.dir);
@@ -89,15 +81,22 @@ const webgpu = await probe.evaluate(async () => {
   try {
     const adapter = await navigator.gpu?.requestAdapter();
 
-    if (!adapter) return false;
+    if (!adapter) {
+      return false;
+    }
     const device = await adapter.requestDevice();
     let lost = false;
 
-    void device.lost.then(() => (lost = true));
+    device.lost.then(
+      () => (lost = true),
+      () => (lost = true),
+    );
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("webgpu");
 
-    if (!context) return false;
+    if (!context) {
+      return false;
+    }
     const format = navigator.gpu.getPreferredCanvasFormat();
 
     context.configure({ device, format, alphaMode: "premultiplied" });
@@ -117,7 +116,9 @@ const webgpu = await probe.evaluate(async () => {
       .end();
 
     device.queue.submit([encoder.finish()]);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 500);
+    });
     device.destroy();
 
     return !lost;
@@ -133,7 +134,7 @@ const gpu = webgpu ? test : test.skip;
 interface Opened {
   readonly page: Page;
   /** What the page logged as a warning or an error. */
-  readonly noise: string[];
+  readonly noise: Array<string>;
 }
 
 const open = async (
@@ -149,22 +150,26 @@ const open = async (
     viewport: { width: 300, height: 200 },
   });
 
-  const noise: string[] = [];
+  const noise: Array<string> = [];
 
   page.on("console", (message) => {
-    if (message.type() === "error" || message.type() === "warning") noise.push(message.text());
+    if (message.type() === "error" || message.type() === "warning") {
+      noise.push(message.text());
+    }
   });
   page.on("pageerror", (error) => noise.push(error.message));
   await served(page, `<div style="height:${below}px"></div>${markup}`);
   await page.addScriptTag({ content: library });
 
   await page.evaluate(() => {
-    const devices: { destroyed: boolean }[] = [];
+    const devices: Array<{ destroyed: boolean }> = [];
     const seen = { devices, submits: 0 };
 
     Object.assign(globalThis, { seen });
 
-    if (!navigator.gpu) return;
+    if (!navigator.gpu) {
+      return;
+    }
     const request = GPUAdapter.prototype.requestDevice;
 
     GPUAdapter.prototype.requestDevice = async function (...args) {
@@ -257,9 +262,9 @@ describe("the shader runner", () => {
     await settle(page);
 
     const look = await run<{
-      canvas: number[];
-      frame: number[];
-      pixels: number[];
+      canvas: Array<number>;
+      frame: Array<number>;
+      pixels: Array<number>;
       fallback: string;
       aria: string | null;
     }>(
@@ -392,9 +397,9 @@ describe("the shader runner", () => {
 
     expect(await run<number>(page, "return seen.submits;")).toBe(stopped);
     expect(await run<number>(page, "return document.querySelectorAll('canvas').length;")).toBe(0);
-    expect(await run<boolean[]>(page, "return seen.devices.map((one) => one.destroyed);")).toEqual([
-      true,
-    ]);
+    expect(
+      await run<Array<boolean>>(page, "return seen.devices.map((one) => one.destroyed);"),
+    ).toEqual([true]);
     expect(
       await run<string>(
         page,
@@ -470,7 +475,10 @@ describe("the shader runner", () => {
 
     expect(await run<number>(page, "return document.querySelectorAll('canvas').length;")).toBe(1);
 
-    const devices = await run<boolean[]>(page, "return seen.devices.map((one) => one.destroyed);");
+    const devices = await run<Array<boolean>>(
+      page,
+      "return seen.devices.map((one) => one.destroyed);",
+    );
 
     expect(devices.filter((destroyed) => !destroyed)).toHaveLength(1);
     expect(noise).toEqual([]);
@@ -503,7 +511,7 @@ describe("the shader runner", () => {
 
       await run(page, "scene.unmount();");
       expect(
-        await run<boolean[]>(page, "return seen.devices.map((one) => one.destroyed);"),
+        await run<Array<boolean>>(page, "return seen.devices.map((one) => one.destroyed);"),
       ).toEqual([true]);
       expect(noise).toEqual([]);
       await page.close();
@@ -568,9 +576,9 @@ describe("the shader runner", () => {
         "return getComputedStyle(document.querySelector('[data-slot] > rect')).opacity;",
       ),
     ).toBe("1");
-    expect(await run<boolean[]>(page, "return seen.devices.map((one) => one.destroyed);")).toEqual([
-      true,
-    ]);
+    expect(
+      await run<Array<boolean>>(page, "return seen.devices.map((one) => one.destroyed);"),
+    ).toEqual([true]);
     expect(noise).toEqual([]);
     await page.close();
   });

@@ -1,5 +1,6 @@
 import { SceneError } from "./scene-error";
-import { DEFAULT_EASE, type Ease } from "./time";
+import { DEFAULT_EASE } from "./time";
+import type { Ease } from "./time";
 import { boundsOfPoints, boxCorners, growBox, mixGeometry } from "./geometry";
 import { lerpPoint } from "./curve";
 import { MITER_LIMIT } from "./painted";
@@ -11,13 +12,17 @@ const easeRange = (curve: Ease): readonly [number, number] =>
     ? [Math.min(0, curve.points[1], curve.points[3]), Math.max(1, curve.points[1], curve.points[3])]
     : [0, 1];
 
-const reached = <T>(value: Animated<T>, mix: (a: T, b: T, u: number) => T): T[] => {
-  if (!isLane(value)) return [value];
+const reached = <T>(value: Animated<T>, mix: (a: T, b: T, u: number) => T): Array<T> => {
+  if (!isLane(value)) {
+    return [value];
+  }
 
   return value.keys.flatMap((key, i) => {
     const before = value.keys[i - 1];
 
-    if (!before) return [key.value];
+    if (!before) {
+      return [key.value];
+    }
     const [low, high] = easeRange(key.ease ?? DEFAULT_EASE);
 
     return [
@@ -28,26 +33,29 @@ const reached = <T>(value: Animated<T>, mix: (a: T, b: T, u: number) => T): T[] 
   });
 };
 
-const numbers = (value: Animated<number>): number[] => reached(value, (a, b, u) => a + (b - a) * u);
+const numbers = (value: Animated<number>): Array<number> =>
+  reached(value, (a, b, u) => a + (b - a) * u);
 
-const points = (value: Animated<Vec>): Vec[] => [
+const points = (value: Animated<Vec>): Array<Vec> => [
   ...reached(value, lerpPoint),
   ...(isLane(value) ? value.keys.flatMap((key) => key.via ?? []) : []),
 ];
 
-const range = (values: readonly number[]): readonly [number, number] => [
+const range = (values: ReadonlyArray<number>): readonly [number, number] => [
   Math.min(...values),
   Math.max(...values),
 ];
 
-const union = (boxes: readonly (Box | undefined)[]): Box | undefined => {
+const union = (boxes: ReadonlyArray<Box | undefined>): Box | undefined => {
   const all = boxes.filter((box): box is Box => box !== undefined);
 
   return all.length === 0 ? undefined : boundsOfPoints(all.flatMap(boxCorners));
 };
 
 const intersect = (a: Box | undefined, b: Box | undefined): Box | undefined => {
-  if (!a || !b) return undefined;
+  if (!a || !b) {
+    return undefined;
+  }
   const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)];
   const right = Math.min(a.x + a.width, b.x + b.width);
   const bottom = Math.min(a.y + a.height, b.y + b.height);
@@ -55,14 +63,14 @@ const intersect = (a: Box | undefined, b: Box | undefined): Box | undefined => {
   return right < x || bottom < y ? undefined : { x, y, width: right - x, height: bottom - y };
 };
 
-const swept = (box: Box, by: readonly Vec[]): Box => {
+const swept = (box: Box, by: ReadonlyArray<Vec>): Box => {
   const [x0, x1] = range(by.map(([x]) => x));
   const [y0, y1] = range(by.map(([, y]) => y));
 
   return { x: box.x + x0, y: box.y + y0, width: box.width + x1 - x0, height: box.height + y1 - y0 };
 };
 
-const hull = (geometry: Geometry): Vec[] => {
+const hull = (geometry: Geometry): Array<Vec> => {
   switch (geometry.kind) {
     case "rect":
       return [[0, 0], geometry.size];
@@ -98,12 +106,15 @@ const outlines = (value: Animated<Geometry>, where: string): Box | undefined => 
 const strokeReach = (node: Extract<SceneNode, { kind: "shape" }>, inside: string): number => {
   const { stroke } = node;
 
-  if (!stroke) return 0;
+  if (!stroke) {
+    return 0;
+  }
 
-  if (stroke.fixedWidth)
+  if (stroke.fixedWidth) {
     throw new SceneError(
       `"${node.key}" has a fixedWidth stroke inside ${inside}, whose width in its own units depends on every scale around it, so the region can't be bounded. Drop fixedWidth there, or move the effect or mask to a node without it.`,
     );
+  }
   const width = Math.max(0, ...numbers(stroke.width).map(Math.abs));
 
   return (
@@ -118,7 +129,7 @@ const throughLayer = (box: Box, layer: Layer, origin: Vec): Box => {
 
   const [k0, k1] = range(numbers(layer.skew).map((angle) => Math.tan((angle * Math.PI) / 180)));
 
-  const scaled = boxCorners(box).flatMap(([x, y]): Vec[] =>
+  const scaled = boxCorners(box).flatMap(([x, y]): Array<Vec> =>
     [k0, k1].flatMap((k) =>
       [sx0, sx1].flatMap((sx) =>
         [sy0, sy1].map((sy): Vec => {
@@ -158,16 +169,23 @@ export const placed = (box: Box | undefined, node: SceneNode): Box | undefined =
     points(node.at),
   );
 
-const throughEffects = (box: Box | undefined, effects: readonly Effect[]): Box | undefined =>
+const throughEffects = (box: Box | undefined, effects: ReadonlyArray<Effect>): Box | undefined =>
   effects.reduce<Box | undefined>((inner, effect) => {
-    if (!inner) return inner;
-
-    if (effect.kind === "blur") return growBox(inner, 3 * Math.max(0, ...numbers(effect.radius)));
-
-    if (effect.kind === "adjust" || effect.kind === "noise" || effect.kind === "emboss")
+    if (!inner) {
       return inner;
+    }
 
-    if (effect.kind === "displace") return growBox(inner, Math.max(0, ...numbers(effect.scale)));
+    if (effect.kind === "blur") {
+      return growBox(inner, 3 * Math.max(0, ...numbers(effect.radius)));
+    }
+
+    if (effect.kind === "adjust" || effect.kind === "noise" || effect.kind === "emboss") {
+      return inner;
+    }
+
+    if (effect.kind === "displace") {
+      return growBox(inner, Math.max(0, ...numbers(effect.scale)));
+    }
     const soft = 3 * Math.max(0, ...numbers(effect.blur));
 
     return union([inner, growBox(swept(inner, points(effect.offset)), soft)]);

@@ -1,8 +1,9 @@
+import { required } from "../../required.ts";
 import type { OgCard } from "@svjeez/astro/og";
 import { ogScene } from "@svjeez/og";
-import { Picture, Group, Shape, picture, rect, shadow } from "svjeez";
+import { Picture, Group, Shape, picture, rect, shadow, Align } from "svjeez";
 import { theme } from "@examples/theme";
-import { Align } from "svjeez";
+
 import { Backdrop, Copy, Mascot } from "../../og/kit";
 import { renderStill } from "@svjeez/og/render";
 import { example } from "../../examples";
@@ -17,15 +18,15 @@ const HERO = [PANEL.x + PANEL.w / 2, 335] as const;
 const accents = [theme.blue, theme.magenta, theme.green, theme.orange, theme.cyan, theme.red];
 
 const hash = (name: string) =>
-  [...name].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
+  Array.from(name).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
 
 /** A random number generator seeded by `seed` (mulberry32): the same seed always gives the same numbers. */
 const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) >>> 0;
+  seed = (seed + 0x6d_2b_79_f5) >>> 0;
   let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
 
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
 };
 
 /**
@@ -41,10 +42,10 @@ const perch = (name: string, left: number, width: number) => {
   const spots = [
     [left + 120, middle - label],
     [middle + label, left + width - 40],
-  ].filter(([a, b]) => b! > a!);
+  ].filter(([a, b]) => required(b) > required(a));
 
-  const [a, b] = spots[Math.floor(random() * spots.length)]!;
-  const x = between(a!, b!);
+  const [a, b] = required(spots[Math.floor(random() * spots.length)]);
+  const x = between(required(a), required(b));
   const toward = x < middle ? 1 : -1;
   const flip = random() < 0.5;
 
@@ -67,9 +68,9 @@ const perch = (name: string, left: number, width: number) => {
 };
 
 export default (async ({ params }) => {
-  const { name, scene, moment } = example(params.name!);
+  const { name, scene, moment } = example(required(params.name));
   const { title, width, height } = scene;
-  const accent = accents[hash(name) % accents.length]!;
+  const accent = required(accents[hash(name) % accents.length]);
   const WIDTH = Math.min(MAX_W, Math.round(((MAX_H - BAR) * width) / height));
   const h = Math.round((WIDTH * height) / width) + BAR;
   const blip = perch(name, HERO[0] - WIDTH / 2, WIDTH);

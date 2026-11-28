@@ -2,17 +2,20 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import {
-  createRunnableDevEnvironment,
-  defaultServerConditions,
-  resolveConfig,
-  type EnvironmentModuleNode,
-  type PluginOption,
-  type ResolvedConfig,
-  type RunnableDevEnvironment,
+import { createRunnableDevEnvironment, defaultServerConditions, resolveConfig } from "vite";
+import type {
+  EnvironmentModuleNode,
+  PluginOption,
+  ResolvedConfig,
+  RunnableDevEnvironment,
 } from "vite";
 import type { PosterOptions } from "./posters.ts";
-import type { SceneImage, SceneSource } from "./scene.ts";
+import type { runFilm } from "./film.ts";
+import type { loadTypeGpu } from "./typegpu.ts";
+import type { getInlineScene, getScene, SceneImage, SceneSource } from "./scene.ts";
+
+type FilmModule = { runFilm: typeof runFilm };
+type SceneModule = { getInlineScene: typeof getInlineScene; getScene: typeof getScene };
 
 export interface Runner {
   load(
@@ -20,7 +23,7 @@ export interface Runner {
     posters: boolean | PosterOptions,
     /** The prefix for an inline scene that exports none of its own. */
     inlinePrefix?: string,
-  ): Promise<{ image: SceneImage; dependencies: string[] }>;
+  ): Promise<{ image: SceneImage; dependencies: Array<string> }>;
   invalidate(file: string): void;
   close(): Promise<void>;
 }
@@ -32,14 +35,13 @@ const TYPEGPU = fileURLToPath(new URL("./typegpu", import.meta.url));
 /** What unplugin-typegpu's Vite entry exports: a function that makes the plugin. */
 type MakePlugin = () => PluginOption;
 
-const isMaker = (value: MakePlugin | { readonly default: MakePlugin }): value is MakePlugin =>
-  typeof value === "function";
+const isMaker = (value: unknown): value is MakePlugin => typeof value === "function";
 
 /**
  * unplugin-typegpu's Vite plugin, as the app at `root` has it installed beside typegpu, which compiles the `"use gpu"`
  * functions of a scene's <Shader>; none in an app without them.
  */
-const typegpu = async (root: string): Promise<PluginOption[]> => {
+const typegpu = async (root: string): Promise<Array<PluginOption>> => {
   const require = createRequire(join(root, "package.json"));
 
   const found = (name: string) => {
@@ -52,21 +54,31 @@ const typegpu = async (root: string): Promise<PluginOption[]> => {
 
   const entry = found("typegpu") && found("unplugin-typegpu/vite");
 
-  if (!entry) return [];
+  if (!entry) {
+    return [];
+  }
 
-  const { default: loaded }: { default: MakePlugin | { default: MakePlugin } } = await import(
-    /* @vite-ignore */ pathToFileURL(entry).href
-  );
+  const loaded: unknown = await import(/* @vite-ignore */ pathToFileURL(entry).href);
 
-  return [isMaker(loaded) ? loaded() : loaded.default()];
+  if (typeof loaded !== "object" || loaded === null || !("default" in loaded)) {
+    throw new TypeError(`${entry} does not export a plugin factory`);
+  }
+  const maker = loaded.default;
+  if (isMaker(maker)) {
+    return [maker()];
+  }
+  if (typeof maker === "object" && maker !== null && "default" in maker && isMaker(maker.default)) {
+    return [maker.default()];
+  }
+  throw new TypeError(`${entry} does not export a plugin factory`);
 };
 
 /** A file that imports `@svjeez/dom/vite` is a film: `runFilm` loads it through its own project's Vite config. */
 const FILM = /\bfrom\s*["']@svjeez\/dom\/vite["']/;
 
 interface Filmed {
-  readonly scene: Promise<{ svg: string; files: readonly string[] }>;
-  files?: readonly string[];
+  readonly scene: Promise<{ svg: string; files: ReadonlyArray<string> }>;
+  files?: ReadonlyArray<string>;
 }
 
 /** Films by file, shared by every environment's runner: a film is slow, so the client and the server get one. */
@@ -79,20 +91,22 @@ const films = new Map<string, Filmed>();
 const film = (
   file: string,
   app: ResolvedConfig,
-  load: () => Promise<typeof import("./film.ts")>,
+  load: () => Promise<FilmModule>,
 ): Filmed["scene"] => {
   const known = films.get(file);
 
-  if (known) return known.scene;
+  if (known) {
+    return known.scene;
+  }
 
   const { conditions = [], externalConditions = [] } = app.environments.ssr?.resolve ?? {};
   const custom = conditions.filter((condition) => !defaultServerConditions.includes(condition));
 
   const entry: Filmed = {
     scene: load()
-      .catch((error: Error) => {
+      .catch((error: unknown) => {
         throw new Error(
-          `${file} imports @svjeez/dom/vite, so it is a film, but @svjeez/dom did not load (is it installed?): ${error.message}`,
+          `${file} imports @svjeez/dom/vite, so it is a film, but @svjeez/dom did not load (is it installed?): ${error instanceof Error ? error.message : String(error)}`,
           { cause: error },
         );
       })
@@ -118,9 +132,14 @@ const film = (
   return entry.scene;
 };
 
-const files = (node: EnvironmentModuleNode, found = new Set([node.file!])): Set<string> => {
+const files = (
+  node: EnvironmentModuleNode,
+  found = new Set(node.file ? [node.file] : []),
+): Set<string> => {
   for (const imported of node.importedModules) {
-    if (!imported.file || found.has(imported.file)) continue;
+    if (!imported.file || found.has(imported.file)) {
+      continue;
+    }
     found.add(imported.file);
     files(imported, found);
   }
@@ -167,7 +186,7 @@ export const createRunner = (app: ResolvedConfig): Runner => {
     });
     await environment.init();
     await environment.runner
-      .import<typeof import("./typegpu.ts")>(TYPEGPU)
+      .import<{ loadTypeGpu: typeof loadTypeGpu }>(TYPEGPU)
       .then(({ loadTypeGpu }) => loadTypeGpu(app.root, { transform: false }));
 
     return environment;
@@ -178,21 +197,22 @@ export const createRunner = (app: ResolvedConfig): Runner => {
       const { runner, moduleGraph } = await ready;
 
       if (FILM.test(await readFile(file, "utf8"))) {
-        if (inlinePrefix !== undefined)
+        if (inlinePrefix !== undefined) {
           throw new Error(
             `${file} is a film, whose markup is made by a browser and can't take a prefix, so it can't be imported with ?svjeez&inline. Import it with ?svjeez.`,
           );
+        }
 
         const [{ getScene }, made] = await Promise.all([
-          runner.import<typeof import("./scene.ts")>(SCENE),
-          film(file, app, () => runner.import<typeof import("./film.ts")>(RUN_FILM)),
+          runner.import<SceneModule>(SCENE),
+          film(file, app, () => runner.import<FilmModule>(RUN_FILM)),
         ]);
 
         return { image: getScene(made.svg, { posters }), dependencies: [...made.files] };
       }
 
       const [{ getInlineScene, getScene }, scene] = await Promise.all([
-        runner.import<typeof import("./scene.ts")>(SCENE),
+        runner.import<SceneModule>(SCENE),
         runner.import<{ default: SceneSource; prefix?: string }>(file),
       ]);
 
@@ -210,24 +230,34 @@ export const createRunner = (app: ResolvedConfig): Runner => {
       };
     },
     invalidate(file) {
-      for (const [key, { files }] of films)
-        if (key === file || files?.includes(file)) films.delete(key);
+      for (const [key, { files }] of films) {
+        if (key === file || files?.includes(file)) {
+          films.delete(key);
+        }
+      }
 
-      if (!environment) return;
+      if (!environment) {
+        return;
+      }
       const { moduleGraph, runner } = environment;
 
-      for (const node of moduleGraph.getModulesByFile(file) ?? [])
+      for (const node of moduleGraph.getModulesByFile(file) ?? []) {
         moduleGraph.invalidateModule(node);
+      }
       const stale = [...(runner.evaluatedModules.getModulesByFile(file) ?? [])];
 
       for (let node = stale.pop(); node; node = stale.pop()) {
-        if (!node.evaluated) continue;
+        if (!node.evaluated) {
+          continue;
+        }
         runner.evaluatedModules.invalidateModule(node);
 
         for (const id of node.importers) {
           const importer = runner.evaluatedModules.getModuleById(id);
 
-          if (importer) stale.push(importer);
+          if (importer) {
+            stale.push(importer);
+          }
         }
       }
     },

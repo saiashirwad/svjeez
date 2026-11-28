@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 /** @jsxImportSource react */
 import {
   Check,
@@ -10,9 +11,10 @@ import {
   Search,
   SquarePen,
   UserPlus,
-  type LucideIcon,
 } from "lucide-react";
-import { useEffect, useReducer, type ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import { useEffect, useReducer } from "react";
+import type { ReactNode } from "react";
 
 type Status = "todo" | "progress" | "done";
 
@@ -38,22 +40,22 @@ interface Issue {
   readonly rank: number;
 }
 
-const PEOPLE: readonly Person[] = [
+const PEOPLE: ReadonlyArray<Person> = [
   { id: "mara", name: "Mara", initials: "MA", hue: "orange" },
   { id: "jonas", name: "Jonas", initials: "JO", hue: "blue" },
   { id: "priya", name: "Priya", initials: "PR", hue: "magenta" },
   { id: "kit", name: "Kit", initials: "KT", hue: "green" },
 ];
 
-const COLUMNS: readonly { readonly status: Status; readonly name: string }[] = [
+const COLUMNS: ReadonlyArray<{ readonly status: Status; readonly name: string }> = [
   { status: "todo", name: "Todo" },
   { status: "progress", name: "In progress" },
   { status: "done", name: "Done" },
 ];
 
-const LABELS: readonly Label[] = ["Bug", "Feature", "Polish"];
+const LABELS: ReadonlyArray<Label> = ["Bug", "Feature", "Polish"];
 
-const ISSUES: readonly Issue[] = [
+const ISSUES: ReadonlyArray<Issue> = [
   {
     id: "ENG-129",
     title: "Dark mode for embeds",
@@ -120,7 +122,7 @@ interface Command {
   readonly key?: string;
 }
 
-const COMMANDS: readonly Command[] = [
+const COMMANDS: ReadonlyArray<Command> = [
   { id: "new-issue", group: "Create", name: "New issue", icon: SquarePen, key: "C" },
   { id: "new-project", group: "Create", name: "New project", icon: FolderPlus },
   { id: "new-view", group: "Create", name: "New view", icon: LayoutGrid },
@@ -136,7 +138,7 @@ interface Draft {
 }
 
 interface State {
-  readonly issues: readonly Issue[];
+  readonly issues: ReadonlyArray<Issue>;
   readonly palette?: string;
   readonly draft?: Draft;
   readonly drag?: { readonly id: string; readonly over: Status };
@@ -160,13 +162,13 @@ type Msg =
 const matches = (query: string) =>
   COMMANDS.filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()));
 
-const moveTo = (issues: readonly Issue[], id: string, status: Status): Issue[] => {
+const moveTo = (issues: ReadonlyArray<Issue>, id: string, status: Status): Array<Issue> => {
   const top = Math.min(0, ...issues.flatMap((i) => (i.status === status ? [i.rank] : [])));
 
   return issues.map((i) => (i.id === id ? { ...i, status, rank: top - 1 } : i));
 };
 
-const nextId = (issues: readonly Issue[]) =>
+const nextId = (issues: ReadonlyArray<Issue>) =>
   `ENG-${Math.max(...issues.map((i) => Number(i.id.slice(4)))) + 2}`;
 
 const update = (state: State, msg: Msg): State => {
@@ -184,7 +186,9 @@ const update = (state: State, msg: Msg): State => {
     case "create": {
       const draft = state.draft;
 
-      if (!draft?.title.trim()) return state;
+      if (!draft?.title.trim()) {
+        return state;
+      }
 
       const issue: Issue = {
         id: nextId(state.issues),
@@ -240,9 +244,9 @@ const update = (state: State, msg: Msg): State => {
   }
 };
 
-const cn = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
+const cn = (...parts: Array<string | false | undefined>) => parts.filter(Boolean).join(" ");
 
-const person = (id: string) => PEOPLE.find((p) => p.id === id)!;
+const person = (id: string) => required(PEOPLE.find((p) => p.id === id));
 
 const Avatar = ({ who, size = 20 }: { who: string; size?: number }) => {
   const p = person(who);
@@ -290,9 +294,13 @@ function Palette({ query, send }: { query: string; send: (msg: Msg) => void }) {
             value={query}
             onChange={(e) => send({ type: "query", text: e.target.value })}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && found[0]) send({ type: "run", command: found[0].id });
+              if (e.key === "Enter" && found[0]) {
+                send({ type: "run", command: found[0].id });
+              }
 
-              if (e.key === "Escape") send({ type: "cancel" });
+              if (e.key === "Escape") {
+                send({ type: "cancel" });
+              }
             }}
           />
           <kbd>esc</kbd>
@@ -412,8 +420,10 @@ function Card({
       data-part={`card-${issue.id}`}
       className={cn("card", lifted && "lifted", menu && "open")}
       onPointerDown={(e) => {
-        if (!(e.target instanceof Element && e.target.closest("button")))
+        // oxlint-disable-next-line @nkzw/no-instanceof -- Narrow a native event target to its DOM interface.
+        if (!(e.target instanceof Element && e.target.closest("button"))) {
           send({ type: "grab", id: issue.id });
+        }
       }}
     >
       <div className="card-title">
@@ -507,18 +517,24 @@ export function Board(): ReactNode {
   const dragging = state.drag !== undefined;
 
   useEffect(() => {
-    if (!dragging) return;
+    if (!dragging) {
+      return;
+    }
 
     const onMove = (e: PointerEvent) => {
       const lane = document
         .elementsFromPoint(e.clientX, e.clientY)
+        // oxlint-disable-next-line @nkzw/no-instanceof -- Only HTML elements expose the lane dataset.
         .find((el) => el instanceof HTMLElement && el.dataset.lane);
 
       const status = COLUMNS.find(
+        // oxlint-disable-next-line @nkzw/no-instanceof -- Narrow the hit-tested element before reading its dataset.
         (c) => lane instanceof HTMLElement && c.status === lane.dataset.lane,
       )?.status;
 
-      if (status) send({ type: "over", status });
+      if (status) {
+        send({ type: "over", status });
+      }
     };
 
     const onUp = () => send({ type: "drop" });
@@ -535,7 +551,7 @@ export function Board(): ReactNode {
   const statusOf = (issue: Issue): Status =>
     state.drag?.id === issue.id ? state.drag.over : issue.status;
 
-  const cardsIn = (status: Status): Issue[] => {
+  const cardsIn = (status: Status): Array<Issue> => {
     const rank = (i: Issue) =>
       state.drag?.id === i.id && i.status !== status ? -Infinity : i.rank;
 
@@ -649,7 +665,7 @@ export function Board(): ReactNode {
           {state.palette !== undefined ? (
             <Palette query={state.palette} send={send} />
           ) : (
-            <NewIssue draft={state.draft!} id={nextId(state.issues)} send={send} />
+            <NewIssue draft={required(state.draft)} id={nextId(state.issues)} send={send} />
           )}
         </div>
       )}

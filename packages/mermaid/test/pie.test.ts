@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
-import { drawPie, parsePie, type PieDoc } from "../src/pie.ts";
+import { drawPie, parsePie } from "../src/pie.ts";
+import type { PieDoc } from "../src/pie.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -19,9 +20,11 @@ const parse = (text: string): PieDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parsePie() did not throw");
@@ -56,7 +59,7 @@ describe("parse pie", () => {
 
   test("errors name the line and say how to fix it", () => {
     expect(message('pie\n"Dogs" : -3')).toBe(
-      'p.mmd:2: "\\"Dogs\\" : -3": the value -3 is negative. Slices share the circle by value, so write 0 or more.',
+      String.raw`p.mmd:2: "\"Dogs\" : -3": the value -3 is negative. Slices share the circle by value, so write 0 or more.`,
     );
     expect(message('pie\n"Dogs" : many')).toContain("is not a number");
     expect(message('pie\n"Dogs" : 1\n"Dogs" : 2')).toContain("already there");

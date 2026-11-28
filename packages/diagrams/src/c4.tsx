@@ -1,19 +1,11 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  path,
-  rect,
-  span,
-  through,
-  type SceneElement,
-  type Span,
-} from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+import { Group, Shape, Text, circle, path, rect, span, through } from "svjeez";
+import type { SceneElement, Span, Child, Color } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
-import { DIRECTIONS, isVertical, union, type Box, type Point } from "./layout/box.ts";
+import { DIRECTIONS, isVertical, union } from "./layout/box.ts";
+import type { Box, Point } from "./layout/box.ts";
 import {
   Edge,
   Route,
@@ -31,11 +23,8 @@ import {
   partsOf,
   pop,
   schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Look,
-  type Reveal,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions, Look, Reveal } from "./kit.tsx";
 import type { Direction, NodeRole } from "./types.ts";
 import { wrap } from "./wrap.ts";
 
@@ -73,7 +62,7 @@ export interface C4Relation<N extends string = string> {
   readonly both?: boolean;
 }
 
-export interface C4Options<N extends string = string> extends DiagramOptions {
+export interface C4Options<N extends string = string> extends EdgeDiagramOptions {
   readonly direction?: Direction;
   /** Drawn centred above the diagram. */
   readonly title?: string;
@@ -93,8 +82,8 @@ export interface C4<N extends string, E extends string = `${N}->${N}`> extends D
 
 const WHAT = "c4()";
 
-const KINDS: readonly C4Kind[] = ["person", "system", "container", "component"];
-const SHAPES = ["box", "db", "queue"];
+const KINDS: ReadonlyArray<C4Kind> = ["person", "system", "container", "component"];
+const SHAPES = new Set(["box", "db", "queue"]);
 
 const ROLES: Readonly<Record<C4Kind, NodeRole>> = {
   person: "input",
@@ -127,7 +116,7 @@ interface Built {
   readonly element: C4Element;
   readonly kind: C4Kind;
   readonly kindLine: string;
-  readonly descr: readonly string[];
+  readonly descr: ReadonlyArray<string>;
   readonly line: number;
   readonly lid: number;
   readonly w: number;
@@ -173,7 +162,8 @@ const build = (l: Look, id: string, e: C4Element): Built => {
 };
 
 /** The first stretch of a route, run backwards, so a second arrow head sits at its start. */
-const stub = (points: readonly Point[]): Point[] => {
+const stub = (points: ReadonlyArray<Point>): Array<Point> => {
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const [a, b] = [points[0]!, points[1]!];
   const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const reach = Math.min(length, 30) / length;
@@ -194,7 +184,7 @@ const tag = (r: C4Relation): Tag => ({
 export function c4<
   const C extends Record<string, C4Element>,
   const B extends Record<string, C4Boundary>,
-  const R extends readonly C4Relation<NoInfer<keyof C & string>>[],
+  const R extends ReadonlyArray<C4Relation<NoInfer<keyof C & string>>>,
 >(
   spec: {
     readonly elements: C;
@@ -205,26 +195,29 @@ export function c4<
 ): C4<(keyof C | keyof B) & string, RelationId<R[number]>> {
   type Id = (keyof C | keyof B) & string;
 
-  const l = look(options, WHAT);
+  const l = look(WHAT, true, options);
   const { direction = "TB" } = options;
 
-  if (!DIRECTIONS.includes(direction))
+  if (!DIRECTIONS.includes(direction)) {
     throw new SceneError(
       `${WHAT} takes direction "TB", "LR", "BT" or "RL", got "${String(direction)}".`,
     );
+  }
 
   const built = Object.entries<C4Element>(spec.elements).map(([id, e]) => {
-    if (!KINDS.includes(e.kind ?? "system"))
+    if (!KINDS.includes(e.kind ?? "system")) {
       throw new SceneError(
         `${WHAT} element "${id}" has the kind "${String(e.kind)}".`,
         `A kind is one of ${KINDS.map((k) => `"${k}"`).join(", ")}.`,
       );
+    }
 
-    if (!SHAPES.includes(e.shape ?? "box"))
+    if (!SHAPES.has(e.shape ?? "box")) {
       throw new SceneError(
         `${WHAT} element "${id}" has the shape "${String(e.shape)}".`,
         'A shape is one of "box", "db", "queue".',
       );
+    }
 
     return build(l, id, e);
   });
@@ -234,46 +227,58 @@ export function c4<
   const wallIds = walls.map(([id]) => id);
   checkIds([...ids, ...wallIds], WHAT, "element or boundary");
 
-  if (new Set([...ids, ...wallIds]).size !== ids.length + wallIds.length)
+  if (new Set([...ids, ...wallIds]).size !== ids.length + wallIds.length) {
     throw new SceneError(
       `${WHAT} has an element and a boundary with the same name.`,
       "Give each element and boundary its own name.",
     );
+  }
 
   const parentOf = new Map<string, string>();
 
   for (const [id, w] of walls) {
-    if (w.boundary === undefined) continue;
+    if (w.boundary === undefined) {
+      continue;
+    }
     known(w.boundary, wallIds, WHAT, "boundary", `boundary "${id}"`);
     parentOf.set(id, w.boundary);
   }
 
-  for (const [id] of walls)
-    for (let at: string | undefined = id, n = 0; at !== undefined; at = parentOf.get(at))
-      if (++n > wallIds.length + 1)
+  for (const [id] of walls) {
+    for (let at: string | undefined = id, n = 0; at !== undefined; at = parentOf.get(at)) {
+      if (++n > wallIds.length + 1) {
         throw new SceneError(`${WHAT} boundary "${id}" sits inside itself.`);
+      }
+    }
+  }
 
-  const direct = new Map<string, string[]>(wallIds.map((id) => [id, []]));
+  const direct = new Map<string, Array<string>>(wallIds.map((id) => [id, []]));
 
-  for (const e of built)
-    if (e.element.boundary !== undefined)
+  for (const e of built) {
+    if (e.element.boundary !== undefined) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       direct
         .get(known(e.element.boundary, wallIds, WHAT, "boundary", `element "${e.id}"`))!
         .push(e.id);
+    }
+  }
 
   const children = (id: string) => walls.filter(([, w]) => w.boundary === id).map(([c]) => c);
 
-  const below = (id: string): string[] => [
+  const below = (id: string): Array<string> => [
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     ...direct.get(id)!,
     ...children(id).flatMap((c) => below(c)),
   ];
 
-  for (const id of wallIds)
-    if (below(id).length === 0)
+  for (const id of wallIds) {
+    if (below(id).length === 0) {
       throw new SceneError(
         `${WHAT} boundary "${id}" holds no elements.`,
         "Put an element in it, or leave the boundary out.",
       );
+    }
+  }
 
   const relations = (spec.relations ?? []).map((r, i): C4Relation => {
     const where = `relation ${i + 1}`;
@@ -285,6 +290,7 @@ export function c4<
     };
   });
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const flat = walls.filter(([id]) => direct.get(id)!.length > 0);
 
   const wallLabel = (w: C4Boundary) => {
@@ -307,7 +313,10 @@ export function c4<
     nodeGap: 48,
     nodes: built.map((e) => ({ id: e.id, w: e.w, h: e.h })),
     edges: relations.map((r, i) => {
-      const t = tags[i]!;
+      const t = tags[i];
+      if (t === undefined || t === null) {
+        throw new Error("Expected t to be present.");
+      }
       const lines = (t.text ? 1 : 0) + (t.techn ? 1 : 0);
 
       return {
@@ -325,6 +334,7 @@ export function c4<
               },
       };
     }),
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     groups: flat.map(([id, w]) => ({ id, members: direct.get(id)!, label: wallLabel(w) })),
   });
 
@@ -333,13 +343,19 @@ export function c4<
   const frame = (id: string): Box => {
     const cached = frames.get(id);
 
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     const own = out.groups.get(id);
     const inner = children(id).map(frame);
 
     const box = (() => {
-      if (inner.length === 0) return own!;
+      if (inner.length === 0) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+        return own!;
+      }
       const u = union([...(own ? [own] : []), ...inner]);
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       const top = NEST + wallLabel(walls.find(([w]) => w === id)![1]).h + 4;
 
       return { x: u.x - NEST, y: u.y - top, w: u.w + 2 * NEST, h: u.h + top + NEST };
@@ -350,7 +366,9 @@ export function c4<
     return box;
   };
 
-  for (const id of wallIds) frame(id);
+  for (const id of wallIds) {
+    frame(id);
+  }
 
   const title = options.title ? TITLE : 0;
   const all = union([out.bounds, ...frames.values()]);
@@ -359,7 +377,9 @@ export function c4<
   const boxes = new Map([...out.nodes].map(([id, b]) => [id, move(b)]));
 
   const lines = out.edges.map((e, i) => ({
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     relation: relations[i]!,
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     tag: tags[i]!,
     points: e.points.map((p): Point => ({ x: p.x + dx, y: p.y + dy })),
     box: e.label && move(e.label),
@@ -370,6 +390,7 @@ export function c4<
   const cross = (b: Box) => (isVertical(direction) ? b.x : b.y);
 
   const order = [...ids].sort(
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     (a, b) => out.rank.get(a)! - out.rank.get(b)! || cross(boxes.get(a)!) - cross(boxes.get(b)!),
   );
 
@@ -378,18 +399,23 @@ export function c4<
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const over = Math.min(0.4, (b ?? a)!.over);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.4, end.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   const wallAt = (id: string): Span | undefined => {
     const spans = below(id).map((n) => shown.get(n));
 
-    if (spans.some((s) => !s)) return undefined;
+    if (!spans.every((s) => s !== undefined)) {
+      return undefined;
+    }
 
-    return span(Math.min(...spans.map((s) => s!.start)), 0.4);
+    return span(Math.min(...spans.map((s) => s.start)), 0.4);
   };
 
   const keys = keyed(lines.map((e) => edgeKey(e.relation.from, e.relation.to)));
@@ -402,12 +428,14 @@ export function c4<
     ...lines.map((e, i) => {
       const t = timed[i];
 
-      return [keys[i]!, t && (e.box ? span(t.start, t.over + LABEL) : t)] as const;
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+      return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
 
   const handle = partsOf<Id | RelationId<R[number]>>(WHAT, parts);
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const depth = (id: string): number => (parentOf.has(id) ? 1 + depth(parentOf.get(id)!) : 0);
   const outer = [...walls].sort(([a], [b]) => depth(a) - depth(b));
 
@@ -415,12 +443,15 @@ export function c4<
   const tint = (e: Built): Color => (e.element.external ? grey : l.tint(ROLES[e.kind]));
 
   const fill = (e: Built): Color =>
-    e.element.external ? mix(grey, l.colors.background, 0.18) : l.wash(ROLES[e.kind], 0.2);
+    e.element.external ? mix(grey, l.colors.background, 0.82) : l.wash(ROLES[e.kind], 0.2);
 
   const card = (c: Built): SceneElement => {
-    const b = boxes.get(c.id)!;
+    const b = boxes.get(c.id);
+    if (b === undefined || b === null) {
+      throw new Error("Expected b to be present.");
+    }
     const at = shown.get(c.id);
-    const stroke = { color: tint(c), width: 1.5 };
+    const stroke = { paint: tint(c), width: 1.5 };
 
     const geometry =
       c.element.shape === "db"
@@ -501,13 +532,16 @@ export function c4<
   };
 
   const note = (e: (typeof lines)[number], key: string, t: Span | undefined): SceneElement => {
-    const b = e.box!;
+    const b = e.box;
+    if (b === undefined || b === null) {
+      throw new Error("Expected b to be present.");
+    }
 
     return (
       <Group
         key={`${key}:label`}
         offset={[round(b.x), round(b.y)]}
-        motion={t && pop(span(t.start + t.over, LABEL))}
+        motion={t && pop(span(t.start + t.duration, LABEL))}
       >
         <Shape key="ground" geometry={rect(b.w, b.h, { radius: 3 })} fill={l.colors.background} />
         {e.tag.text !== "" && (
@@ -538,6 +572,7 @@ export function c4<
     );
   };
 
+  /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {options.title !== undefined && options.title !== "" && (
@@ -563,7 +598,7 @@ export function c4<
             <Shape
               key="frame"
               geometry={rect(b.w, b.h, { radius: 10 })}
-              stroke={{ color: l.colors.line, width: 1, dash: [6, 4] }}
+              stroke={{ paint: l.colors.line, width: 1, dash: [6, 4] }}
             />
             <Text
               key="label"
@@ -595,7 +630,7 @@ export function c4<
         const progress = drawnBy(options.draw, keys[i]!, timed[i], WHAT);
 
         return (
-          <Group key={keys[i]!}>
+          <Group key={keys[i]}>
             <Edge key="line" look={l} points={e.points} draw={progress} />
             {e.relation.both && (
               <Edge
@@ -613,6 +648,7 @@ export function c4<
       {lines.map((e, i) => e.box && note(e, keys[i]!, timed[i]))}
     </Group>
   );
+  /* oxlint-enable typescript/no-non-null-assertion */
 
   return {
     node: draw(),
@@ -625,7 +661,9 @@ export function c4<
       known(to, ids, WHAT, "element", "edge()");
       const found = lines.find((e) => e.relation.from === from && e.relation.to === to);
 
-      if (!found) throw new SceneError(`${WHAT} has no relation from "${from}" to "${to}".`);
+      if (!found) {
+        throw new SceneError(`${WHAT} has no relation from "${from}" to "${to}".`);
+      }
 
       return new Route([found.points]);
     },

@@ -1,30 +1,10 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  enter,
-  line,
-  path,
-  rect,
-  through,
-  track,
-  type Span,
-  type Vec,
-} from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
-import {
-  extent,
-  look,
-  mix,
-  partsOf,
-  pop,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Reveal,
-} from "./kit.tsx";
+import { Group, Shape, Text, circle, enter, line, path, rect, through, track } from "svjeez";
+import type { Span, Vec, Child } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
+import { extent, look, mix, partsOf, pop, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Reveal } from "./kit.tsx";
 import { series as tint } from "./series.ts";
 
 /** How a series is drawn. Make a series with `xyBar` or `xyLine`. */
@@ -39,7 +19,7 @@ export interface XySeries {
   readonly mark: XyMark;
   /** Shown in a legend when any series has one. */
   readonly label?: string;
-  readonly values: readonly number[];
+  readonly values: ReadonlyArray<number>;
 }
 
 export interface XySeriesOptions {
@@ -48,14 +28,20 @@ export interface XySeriesOptions {
 }
 
 /** A series drawn as bars, one per value. */
-export const xyBar = (values: readonly number[], { label }: XySeriesOptions = {}): XySeries => ({
+export const xyBar = (
+  values: ReadonlyArray<number>,
+  { label }: XySeriesOptions = {},
+): XySeries => ({
   mark: BAR,
   ...(label !== undefined && { label }),
   values,
 });
 
 /** A series drawn as a line through its values. */
-export const xyLine = (values: readonly number[], { label }: XySeriesOptions = {}): XySeries => ({
+export const xyLine = (
+  values: ReadonlyArray<number>,
+  { label }: XySeriesOptions = {},
+): XySeries => ({
   mark: LINE,
   ...(label !== undefined && { label }),
   values,
@@ -63,7 +49,7 @@ export const xyLine = (values: readonly number[], { label }: XySeriesOptions = {
 
 export interface XyCategories {
   readonly title?: string;
-  readonly categories: readonly string[];
+  readonly categories: ReadonlyArray<string>;
 }
 
 export interface XyRange {
@@ -86,7 +72,7 @@ export interface XyChartSpec {
   /** Without an x axis the points are numbered 1, 2, 3 and so on. */
   readonly x?: XyCategories | XyRange;
   readonly y?: XyValues;
-  readonly series: readonly XySeries[];
+  readonly series: ReadonlyArray<XySeries>;
 }
 
 export interface XyChartOptions extends DiagramOptions {
@@ -115,37 +101,45 @@ const step = (span: number, count: number): number => {
 
 const num = (v: number): string => String(Number(v.toPrecision(12)));
 
-const ticksOf = (lo: number, hi: number, by: number): number[] => {
-  const out: number[] = [];
+const ticksOf = (lo: number, hi: number, by: number): Array<number> => {
+  const out: Array<number> = [];
 
-  for (let i = Math.ceil(lo / by - 1e-9); i * by <= hi + by * 1e-9 && out.length < 100; i++)
+  for (let i = Math.ceil(lo / by - 1e-9); i * by <= hi + by * 1e-9 && out.length < 100; i++) {
     out.push(Number((i * by).toPrecision(12)));
+  }
 
   return out;
 };
 
 export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const all = spec.series;
 
-  if (all.length === 0) throw new SceneError(`${WHAT} needs at least one series, got none.`);
+  if (all.length === 0) {
+    throw new SceneError(`${WHAT} needs at least one series, got none.`);
+  }
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const count = all[0]!.values.length;
 
-  if (count === 0) throw new SceneError(`${WHAT} series 1 needs at least one value, got none.`);
+  if (count === 0) {
+    throw new SceneError(`${WHAT} series 1 needs at least one value, got none.`);
+  }
 
   all.forEach((s, i) => {
-    if (s.values.length !== count)
+    if (s.values.length !== count) {
       throw new SceneError(
         `${WHAT} series ${i + 1} has ${s.values.length} values, but series 1 has ${count}.`,
         "Give every series one value per category.",
       );
+    }
 
-    if (!s.values.every(Number.isFinite))
+    if (!s.values.every(Number.isFinite)) {
       throw new SceneError(`${WHAT} series ${i + 1} needs plain numbers, got NaN or Infinity.`);
+    }
   });
   const x = spec.x;
 
-  const categories: string[] =
+  const categories: Array<string> =
     x === undefined
       ? Array.from({ length: count }, (_, i) => String(i + 1))
       : "categories" in x
@@ -154,18 +148,21 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
             num(count === 1 ? x.min : x.min + (i * (x.max - x.min)) / (count - 1)),
           );
 
-  if (categories.length !== count)
+  if (categories.length !== count) {
     throw new SceneError(
       `${WHAT} has ${categories.length} categories but its series have ${count} values.`,
       "Give every series one value per category.",
     );
+  }
 
-  if (x && "min" in x && !(x.min < x.max))
+  if (x && "min" in x && !(x.min < x.max)) {
     throw new SceneError(`${WHAT} x range needs min below max, got ${x.min} to ${x.max}.`);
+  }
   const y = spec.y ?? {};
 
-  if (y.min !== undefined && y.max !== undefined && !(y.min < y.max))
+  if (y.min !== undefined && y.max !== undefined && !(y.min < y.max)) {
     throw new SceneError(`${WHAT} y range needs min below max, got ${y.min} to ${y.max}.`);
+  }
   const ids = all.map((_, i) => `series-${i + 1}`);
   const beats = schedule(options.reveal, ids, WHAT);
   const horizontal = spec.horizontal === true;
@@ -178,14 +175,21 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
     Math.max(...data, ...(hasBars ? [0] : [])),
   ];
 
-  if (lo === hi) [lo, hi] = lo === 0 ? [0, 1] : [lo - Math.abs(lo) / 2, hi + Math.abs(hi) / 2];
+  if (lo === hi) {
+    [lo, hi] = lo === 0 ? [0, 1] : [lo - Math.abs(lo) / 2, hi + Math.abs(hi) / 2];
+  }
   const exact = y.min !== undefined && y.max !== undefined;
 
-  if (exact) [lo, hi] = [y.min!, y.max!];
-  else {
-    if (y.min !== undefined) lo = y.min;
+  if (exact) {
+    [lo, hi] = [y.min, y.max];
+  } else {
+    if (y.min !== undefined) {
+      lo = y.min;
+    }
 
-    if (y.max !== undefined) hi = y.max;
+    if (y.max !== undefined) {
+      hi = y.max;
+    }
   }
 
   const valueLong = horizontal ? 440 : LONG;
@@ -196,9 +200,13 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
   );
 
   if (!exact) {
-    if (y.min === undefined) lo = Math.floor(lo / by + 1e-9) * by;
+    if (y.min === undefined) {
+      lo = Math.floor(lo / by + 1e-9) * by;
+    }
 
-    if (y.max === undefined) hi = Math.ceil(hi / by - 1e-9) * by;
+    if (y.max === undefined) {
+      hi = Math.ceil(hi / by - 1e-9) * by;
+    }
   }
 
   const ticks = ticksOf(lo, hi, by);
@@ -245,8 +253,8 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
       ? [left + along(v) * plotW, top + catAt(i)]
       : [left + catAt(i), bottom - along(v) * plotH];
 
-  const grid = mix(l.colors.line, l.colors.background, 0.25);
-  const axis = mix(l.colors.line, l.colors.background, 0.7);
+  const grid = mix(l.colors.line, l.colors.background, 0.75);
+  const axis = mix(l.colors.line, l.colors.background, 0.3);
   const every = Math.max(1, Math.ceil((horizontal ? lineH : Math.ceil(widest) + 12) / slot));
   const bars = all.map((s, i) => [s, i] as const).filter(([s]) => s.mark === BAR);
   const lane = Math.min((slot * 0.72) / Math.max(bars.length, 1), 40);
@@ -324,7 +332,7 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
             <Shape
               key="grid"
               geometry={horizontal ? line([px, top], [px, bottom]) : line([left, py], [right, py])}
-              stroke={{ color: grid, width: 1, dash: [1, 4] }}
+              stroke={{ paint: grid, width: 1, dash: [1, 4] }}
             />
             {horizontal
               ? label("value", num(t), [px, py + TICK + 4], "top")
@@ -342,12 +350,12 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
       <Shape
         key="axis-x"
         geometry={line([left, bottom], [right, bottom])}
-        stroke={{ color: axis, width: 1.2 }}
+        stroke={{ paint: axis, width: 1.2 }}
       />
       <Shape
         key="axis-y"
         geometry={line([left, top], [left, bottom])}
-        stroke={{ color: axis, width: 1.2 }}
+        stroke={{ paint: axis, width: 1.2 }}
       />
       {leftTitle !== undefined &&
         label("left-title", leftTitle, [PAD + lineH / 2, top + plotH / 2], "center", true)}
@@ -357,6 +365,7 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
   );
 
   const seriesNode = (s: XySeries, k: number) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const when: Span | undefined = beats.get(ids[k]!);
     const color = tint(l, k);
     const pts = s.values.map((v, i) => at(i, v));
@@ -367,7 +376,9 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
         <Group key={ids[k]} motion={when && pop(when)}>
           {s.values.map((v, i) => {
             const shift = (nth - (bars.length - 1) / 2) * lane;
+            /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
             const [cx, cy] = pts[i]!;
+            /* oxlint-enable typescript/no-non-null-assertion */
             const [bx, by0] = at(i, Math.min(Math.max(0, lo), hi));
             const long = Math.abs(horizontal ? cx - bx : cy - by0);
 
@@ -392,6 +403,7 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
       );
     }
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const shape = pts.slice(1).reduce((p, pt) => p.lineTo(pt), path().moveTo(pts[0]!));
     const draw = when && track(0).to(1, when);
 
@@ -401,7 +413,7 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
           <Shape
             key="line"
             geometry={shape}
-            stroke={{ color, width: 2.5, cap: "round", join: "round" }}
+            stroke={{ paint: color, width: 2.5, cap: "round", join: "round" }}
             trim={draw && through(draw, (d): Vec => [0, d])}
           />
         )}
@@ -412,7 +424,7 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
             anchor="center"
             at={p}
             fill={color}
-            stroke={{ color: l.colors.background, width: 1.5 }}
+            stroke={{ paint: l.colors.background, width: 1.5 }}
             motion={when && enter(when, { from: { opacity: 0 } })}
           />
         ))}

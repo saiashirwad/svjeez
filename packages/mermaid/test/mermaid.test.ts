@@ -1,15 +1,33 @@
 import { describe, expect, test } from "bun:test";
 import { SceneError, svg } from "svjeez/tools";
 import { font, scene, span } from "svjeez";
-import { mermaid, parseMermaid, type FlowchartDoc, type StateDoc } from "../src/index";
+import { mermaid, parseMermaid } from "../src/index";
+import type { FlowchartDoc, StateDoc } from "../src/index";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
+const drawnHelper = (arrow: string) => {
+  const chart = mermaid(`sequenceDiagram\nA${arrow}B: hi`, { font: mono });
+
+  return svg.emit(scene({ size: [400, 300], duration: 1, title: "t" }, () => chart.node));
+};
+
+const crossesHelper = (markup: string) =>
+  markup.match(/<path d="M[\d. -]+L[\d. -]+M[\d. -]+L[\d. -]+" fill="none"/g) ?? [];
+
 const mono = await font.load(fontFixture("JetBrainsMono"));
+
+test("Mermaid reports unsupported edge drawing for chart kinds", () => {
+  expect(() => mermaid('pie\n"A" : 1', { font: mono, draw: { A: 0.5 } })).toThrow(
+    "does not support edge draw",
+  );
+});
 
 const flow = (text: string): FlowchartDoc => {
   const doc = parseMermaid(text);
 
-  if (doc.kind !== "flowchart") throw new Error(`expected a flowchart, got ${doc.kind}`);
+  if (doc.kind !== "flowchart") {
+    throw new Error(`expected a flowchart, got ${doc.kind}`);
+  }
 
   return doc;
 };
@@ -17,7 +35,9 @@ const flow = (text: string): FlowchartDoc => {
 const state = (text: string): StateDoc => {
   const doc = parseMermaid(text);
 
-  if (doc.kind !== "state") throw new Error(`expected a state diagram, got ${doc.kind}`);
+  if (doc.kind !== "state") {
+    throw new Error(`expected a state diagram, got ${doc.kind}`);
+  }
 
   return doc;
 };
@@ -25,10 +45,12 @@ const state = (text: string): StateDoc => {
 const message = (text: string): string => {
   try {
     parseMermaid(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
 
-    throw e;
+    throw error;
   }
 
   throw new Error("parseMermaid() did not throw");
@@ -161,6 +183,11 @@ describe("parse flowchart shapes", () => {
     expect(doc.nodes[0]?.label).toBe("bold and soft");
     expect(doc.edges[0]?.label).toBe("yes");
   });
+
+  test("shape metadata keeps UTF-16 offsets after emoji in quoted labels", () => {
+    const doc = flow('flowchart TD\nA@{ label: "Launch 🚀, now", shape: hex }');
+    expect(doc.nodes[0]).toMatchObject({ label: "Launch 🚀, now", form: "hexagon" });
+  });
 });
 
 describe("parse flowchart edges", () => {
@@ -278,8 +305,9 @@ describe("directions", () => {
       "stateDiagram-v2\ndirection BT\n[*] --> A",
       "classDiagram\ndirection RL\nA <|-- B",
       "erDiagram\ndirection BT\nA ||--o{ B : has",
-    ])
+    ]) {
       expect(mermaid(text, { font: mono }).size[0]).toBeGreaterThan(0);
+    }
   });
 });
 
@@ -337,7 +365,9 @@ describe("parse sequence", () => {
     A->>A: self`);
 
   test("collects participants in order with aliases and roles", () => {
-    if (doc.kind !== "sequence") throw new Error("not a sequence");
+    if (doc.kind !== "sequence") {
+      throw new Error("not a sequence");
+    }
 
     expect(doc.participants).toEqual([
       { id: "U", label: "User", role: "actor" },
@@ -346,7 +376,9 @@ describe("parse sequence", () => {
   });
 
   test("reads arrows into reply and head", () => {
-    if (doc.kind !== "sequence") throw new Error("not a sequence");
+    if (doc.kind !== "sequence") {
+      throw new Error("not a sequence");
+    }
 
     expect(
       doc.items.map((i) =>
@@ -393,10 +425,14 @@ describe("parse sequence", () => {
         A->>B: x
       end`);
 
-    if (d.kind !== "sequence") throw new Error("not a sequence");
+    if (d.kind !== "sequence") {
+      throw new Error("not a sequence");
+    }
     const [loop, rect] = d.items;
 
-    if (loop?.kind !== "block" || rect?.kind !== "block") throw new Error("not blocks");
+    if (loop?.kind !== "block" || rect?.kind !== "block") {
+      throw new Error("not blocks");
+    }
     const alt = loop.items[1];
 
     expect([loop.block, loop.label, loop.items.length]).toEqual(["loop", "every minute", 2]);
@@ -429,7 +465,9 @@ describe("parse sequence", () => {
       deactivate C
       autonumber off`);
 
-    if (d.kind !== "sequence") throw new Error("not a sequence");
+    if (d.kind !== "sequence") {
+      throw new Error("not a sequence");
+    }
 
     expect(d.title).toBe("Login flow");
     expect(d.boxes).toEqual([
@@ -483,7 +521,10 @@ describe("parse state", () => {
       }
       On --> Off : cool`);
 
-    const on = doc.states.find((s) => s.id === "On")!;
+    const on = doc.states.find((s) => s.id === "On");
+    if (on === undefined || on === null) {
+      throw new Error("Expected on to be present.");
+    }
 
     expect(on.inner?.initial).toBe("Warm");
     expect(on.inner?.states.map((s) => s.id)).toEqual(["Warm", "Hot"]);
@@ -542,7 +583,10 @@ describe("parse state", () => {
         [*] --> E
       }`);
 
-    const w = doc.states[0]!.inner!;
+    const w = doc.states[0]!.inner;
+    if (w === undefined || w === null) {
+      throw new Error("Expected w to be present.");
+    }
 
     expect(w.direction).toBe("LR");
     expect(w.states.map((s) => s.id)).toEqual(["A", "B"]);
@@ -577,10 +621,12 @@ describe("parse state", () => {
 test("file and line place an error in the surrounding source", () => {
   try {
     parseMermaid("flowchart TD\nA --> B\ntitle x", { file: "flow.ts", line: 10 });
-  } catch (e) {
-    if (!(e instanceof SceneError)) throw e;
-    expect(e.message).toStartWith("flow.ts:12:");
-    expect(e.source).toEqual({ file: "flow.ts", line: 12 });
+  } catch (error) {
+    if (!(error instanceof SceneError)) {
+      throw error;
+    }
+    expect(error.message).toStartWith("flow.ts:12:");
+    expect(error.source).toEqual({ file: "flow.ts", line: 12 });
 
     return;
   }
@@ -602,7 +648,9 @@ describe("mermaid", () => {
       { font: mono },
     );
 
-    if (chart.kind !== "flowchart") throw new Error("not a flowchart");
+    if (chart.kind !== "flowchart") {
+      throw new Error("not a flowchart");
+    }
     expect(chart.doc.nodes.map((n) => n.id)).toEqual(["A", "B", "C"]);
     expect(chart.part("g")).toBeDefined();
     expect(chart.size[1]).toBeGreaterThan(0);
@@ -655,17 +703,8 @@ describe("mermaid", () => {
   });
 
   test("a sequence -x arrow draws a cross at its tip", () => {
-    const drawn = (arrow: string) => {
-      const chart = mermaid(`sequenceDiagram\nA${arrow}B: hi`, { font: mono });
-
-      return svg.emit(scene({ size: [400, 300], duration: 1, title: "t" }, () => chart.node));
-    };
-
-    const crosses = (markup: string) =>
-      markup.match(/<path d="M[\d. -]+L[\d. -]+M[\d. -]+L[\d. -]+" fill="none"/g) ?? [];
-
-    expect(crosses(drawn("->>"))).toHaveLength(0);
-    expect(crosses(drawn("-x"))).toHaveLength(1);
+    expect(crossesHelper(drawnHelper("->>"))).toHaveLength(0);
+    expect(crossesHelper(drawnHelper("-x"))).toHaveLength(1);
   });
 
   test("a sequence diagram with blocks, activations and autonumber draws", () => {
@@ -725,15 +764,16 @@ describe("every supported diagram type", () => {
       "requirementDiagram\nrequirement r {\nid: 1\n}\nelement e {\ntype: x\n}\ne - satisfies -> r",
   } as const;
 
-  for (const [kind, text] of Object.entries(sources))
+  for (const [kind, text] of Object.entries(sources)) {
     test(kind, () => {
       const d = mermaid(text, { font: mono });
       // SAFETY: the keys of `sources` are the diagram kinds.
-      expect(d.kind).toBe(kind as typeof d.kind);
+      expect<string>(d.kind).toBe(kind);
       expect(d.size[0]).toBeGreaterThan(0);
       const out = svg.emit(scene({ size: [800, 600], duration: 1, title: kind }, () => d.node));
       expect(out).toContain("<svg");
     });
+  }
 
   test("a direction on a pie is rejected", () => {
     expect(() => mermaid(sources.pie, { font: mono, direction: "LR" })).toThrow(

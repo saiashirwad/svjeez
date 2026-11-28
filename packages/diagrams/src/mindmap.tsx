@@ -1,19 +1,8 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  path,
-  polygon,
-  rect,
-  span,
-  through,
-  type Geometry,
-  type SceneElement,
-  type Span,
-  type Vec,
-} from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+import { Group, Shape, Text, path, polygon, rect, span, through } from "svjeez";
+import type { Geometry, SceneElement, Span, Vec, Child, Color } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkDraws,
   checkIds,
@@ -27,11 +16,8 @@ import {
   partsOf,
   pop,
   schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Look,
-  type Reveal,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions, Look, Reveal } from "./kit.tsx";
 import { series } from "./series.ts";
 
 export type MindShape = "default" | "rect" | "round" | "circle" | "cloud" | "bang" | "hex";
@@ -45,7 +31,7 @@ export interface MindNode<P extends string = string> {
 
 export type MindSpec<P extends string = string> = string | MindNode<P>;
 
-export interface MindmapOptions<N extends string = string> extends DiagramOptions {
+export interface MindmapOptions<N extends string = string> extends EdgeDiagramOptions {
   readonly reveal?: Reveal<N>;
 }
 
@@ -58,7 +44,15 @@ type MindEdges<N> = {
 export type Mindmap<N extends string, E extends string = `${N}->${N}`> = Diagram<N | E>;
 
 const WHAT = "mindmap()";
-const SHAPES: readonly MindShape[] = ["default", "rect", "round", "circle", "cloud", "bang", "hex"];
+const SHAPES: ReadonlyArray<MindShape> = [
+  "default",
+  "rect",
+  "round",
+  "circle",
+  "cloud",
+  "bang",
+  "hex",
+];
 const WRAP = 220;
 const FIRST_GAP = 56;
 const GAP = 36;
@@ -69,8 +63,8 @@ interface Placed {
   readonly id: string;
   readonly label: string;
   readonly shape: MindShape;
-  readonly lines: readonly string[];
-  readonly children: Placed[];
+  readonly lines: ReadonlyArray<string>;
+  readonly children: Array<Placed>;
   readonly depth: number;
   readonly branch: number;
   w: number;
@@ -81,8 +75,8 @@ interface Placed {
   side: 1 | -1;
 }
 
-const wrap = (l: Look, label: string): string[] => {
-  const lines: string[] = [];
+const wrap = (l: Look, label: string): Array<string> => {
+  const lines: Array<string> = [];
   let at = "";
 
   for (const word of label.split(" ")) {
@@ -91,7 +85,9 @@ const wrap = (l: Look, label: string): string[] => {
     if (at !== "" && l.measure(next, l.size, l.weight) > WRAP) {
       lines.push(at);
       at = word;
-    } else at = next;
+    } else {
+      at = next;
+    }
   }
 
   return [...lines, at];
@@ -152,7 +148,7 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
 ): Mindmap<keyof N & string, MindEdges<N>> {
   type Id = keyof N & string;
 
-  const l = look(options, WHAT);
+  const l = look(WHAT, true, options);
 
   const given = Object.entries<MindSpec<string>>(spec.nodes).map(([id, s]) => ({
     id,
@@ -165,36 +161,52 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
   checkIds(ids, WHAT, "node");
 
   for (const n of given) {
-    if (n.parent !== undefined) known(n.parent, ids, WHAT, "node", `node "${n.id}"'s parent`);
+    if (n.parent !== undefined) {
+      known(n.parent, ids, WHAT, "node", `node "${n.id}"'s parent`);
+    }
 
-    if (!SHAPES.includes(n.shape))
+    if (!SHAPES.includes(n.shape)) {
       throw new SceneError(
         `${WHAT} node "${n.id}" has the shape "${String(n.shape)}".`,
         `Use one of ${SHAPES.map((s) => `"${s}"`).join(", ")}.`,
       );
+    }
   }
 
   const roots = given.filter((n) => n.parent === undefined);
 
-  if (roots.length !== 1)
+  if (roots.length !== 1) {
     throw new SceneError(
       `${WHAT} needs exactly one node with no parent, got ${roots.length === 0 ? "none" : roots.map((n) => `"${n.id}"`).join(", ")}.`,
       "Give every other node a parent.",
     );
+  }
 
-  const kids = new Map<string, string[]>(ids.map((id) => [id, []]));
+  const kids = new Map<string, Array<string>>(ids.map((id) => [id, []]));
 
-  for (const n of given) if (n.parent !== undefined) kids.get(n.parent)!.push(n.id);
+  for (const n of given) {
+    if (n.parent !== undefined) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+      kids.get(n.parent)!.push(n.id);
+    }
+  }
   const byId = new Map(given.map((n) => [n.id, n]));
   const seen = new Set<string>();
 
   const build = (id: string, depth: number, branch: number): Placed => {
-    if (seen.has(id))
+    if (seen.has(id)) {
       throw new SceneError(`${WHAT} has a loop of parents through "${id}".`, "Break the loop.");
+    }
     seen.add(id);
-    const n = byId.get(id)!;
+    const n = byId.get(id);
+    if (n === undefined || n === null) {
+      throw new Error("Expected n to be present.");
+    }
     const lines = wrap(l, n.label);
-    const children = kids.get(id)!;
+    const children = kids.get(id);
+    if (children === undefined || children === null) {
+      throw new Error("Expected children to be present.");
+    }
 
     const node: Placed = {
       id,
@@ -217,13 +229,15 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
     return node;
   };
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const root = build(roots[0]!.id, 0, -1);
 
-  if (seen.size !== ids.length)
+  if (seen.size !== ids.length) {
     throw new SceneError(
       `${WHAT} has nodes that hang from a loop instead of the centre.`,
       "Make every node's parents lead back to the one node with no parent.",
     );
+  }
 
   const lineH = Math.round(l.size * 1.3);
 
@@ -235,24 +249,26 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
     const [w, h] =
       n.depth === 0 && n.shape === "default"
         ? [tw + 36, th + 18]
-        : {
-            default: pill ? [tw + 24, th + 10] : [tw + 12, th + 6],
-            rect: [tw + 24, th + 14],
-            round: [tw + 24, th + 14],
-            hex: [tw + 40, th + 16],
-            circle: [tw * 1.41 + 16, th * 1.41 + 12],
-            cloud: [tw * 1.3 + 30, th * 1.6 + 18],
-            bang: [tw * 1.4 + 36, th * 1.8 + 24],
-          }[n.shape]!;
+        : (
+            {
+              default: pill ? [tw + 24, th + 10] : [tw + 12, th + 6],
+              rect: [tw + 24, th + 14],
+              round: [tw + 24, th + 14],
+              hex: [tw + 40, th + 16],
+              circle: [tw * 1.41 + 16, th * 1.41 + 12],
+              cloud: [tw * 1.3 + 30, th * 1.6 + 18],
+              bang: [tw * 1.4 + 36, th * 1.8 + 24],
+            } as const
+          )[n.shape];
 
-    n.w = Math.round(w!);
-    n.h = Math.round(h!);
+    n.w = Math.round(w);
+    n.h = Math.round(h);
     n.children.forEach(measure);
   };
 
   measure(root);
 
-  const stack = (nodes: readonly Placed[], gap: number): number =>
+  const stack = (nodes: ReadonlyArray<Placed>, gap: number): number =>
     nodes.reduce((sum, n, i) => sum + n.tall + (i > 0 ? gap : 0), 0);
 
   const size = (n: Placed) => {
@@ -313,7 +329,7 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
     }
   }
 
-  const all: Placed[] = [];
+  const all: Array<Placed> = [];
 
   const flat = (n: Placed) => {
     all.push(n);
@@ -338,7 +354,10 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
 
   const order = [root];
 
-  for (let i = 0; i < order.length; i++) order.push(...order[i]!.children);
+  for (let i = 0; i < order.length; i++) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+    order.push(...order[i]!.children);
+  }
 
   const shown = schedule(
     options.reveal,
@@ -351,10 +370,13 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const over = Math.min(0.35, (b ?? a)!.over);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.35, end.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   checkDraws(
@@ -391,7 +413,7 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
           <Shape
             key={id}
             geometry={curve(k.from, k.to)}
-            stroke={{ color: tint(k.to), width: k.from.depth === 0 ? 2.5 : 1.75, cap: "round" }}
+            stroke={{ paint: tint(k.to), width: k.from.depth === 0 ? 2.5 : 1.75, cap: "round" }}
             trim={progress === undefined ? undefined : through(progress, (d): Vec => [0, d])}
           />
         );
@@ -413,8 +435,8 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
               <Shape
                 key="shape"
                 geometry={geo}
-                fill={mix(color, l.colors.background, root ? 0.12 : 0.22)}
-                stroke={{ color, width: 1.5, join: "round" }}
+                fill={mix(color, l.colors.background, 1 - (root ? 0.12 : 0.22))}
+                stroke={{ paint: color, width: 1.5, join: "round" }}
               />
             )}
             {n.lines.map((t, i) => (

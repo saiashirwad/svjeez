@@ -21,12 +21,14 @@ export interface Authored {
     readonly direction?: "row" | "column";
     readonly gap?: Vec;
   };
-  readonly wrap?: { readonly width: number; readonly cuts: readonly number[] };
+  readonly wrap?: { readonly width: number; readonly cuts: ReadonlyArray<number> };
   readonly backdrop?: true;
   /** A group placed by at or an anchor: the point it was given is matched to its box as it is at 0s. */
   readonly pinned?: true;
-  readonly ends?: readonly string[];
-  readonly count?: { readonly ticks: readonly { readonly t: Seconds; readonly text: string }[] };
+  readonly ends?: ReadonlyArray<string>;
+  readonly count?: {
+    readonly ticks: ReadonlyArray<{ readonly t: Seconds; readonly text: string }>;
+  };
   /** A <Picture> whose zoom or focus moves: its box is the frame the picture is clipped to, not its children's. */
   readonly frame?: true;
 }
@@ -63,7 +65,7 @@ export type Color = Rgba | Token;
 
 export interface Lane<T> {
   readonly kind: "lane";
-  readonly keys: readonly [Key<T>, Key<T>, ...Key<T>[]];
+  readonly keys: readonly [Key<T>, Key<T>, ...Array<Key<T>>];
   readonly period?: Seconds;
 }
 
@@ -80,7 +82,7 @@ export type Cubic = readonly [control1: Vec, control2: Vec, to: Vec];
 
 export interface Contour {
   readonly start: Vec;
-  readonly curves: readonly Cubic[];
+  readonly curves: ReadonlyArray<Cubic>;
   readonly closed: boolean;
 }
 
@@ -98,10 +100,10 @@ export type Geometry =
       readonly sweep: number;
     }
   | { readonly kind: "line"; readonly from: Vec; readonly to: Vec }
-  | { readonly kind: "points"; readonly points: readonly Vec[]; readonly closed: boolean }
+  | { readonly kind: "points"; readonly points: ReadonlyArray<Vec>; readonly closed: boolean }
   | {
       readonly kind: "path";
-      readonly contours: readonly Contour[];
+      readonly contours: ReadonlyArray<Contour>;
       readonly rule: "nonzero" | "evenodd";
     };
 
@@ -115,7 +117,7 @@ export type Gradient =
       readonly kind: "linear";
       readonly from: Vec;
       readonly to: Vec;
-      readonly stops: readonly Stop[];
+      readonly stops: ReadonlyArray<Stop>;
     }
   | {
       readonly kind: "radial";
@@ -124,7 +126,7 @@ export type Gradient =
       readonly radius: number;
       /** Vertical radius over horizontal radius for an ellipse; absent for a circle. */
       readonly squash?: number;
-      readonly stops: readonly Stop[];
+      readonly stops: ReadonlyArray<Stop>;
     };
 
 export interface Pattern {
@@ -160,7 +162,7 @@ export interface Stroke {
   readonly width: Animated<number>;
   readonly cap: "flat" | "round" | "square";
   readonly join: "sharp" | "round" | "flat";
-  readonly dash?: readonly number[];
+  readonly dash?: ReadonlyArray<number>;
   readonly dashOffset?: Animated<number>;
   /** The stroke keeps its width when the node is scaled. */
   readonly fixedWidth: boolean;
@@ -207,7 +209,7 @@ export type Effect =
       readonly seed: number;
       readonly type: "fractal" | "turbulence";
       readonly stitch: boolean;
-      readonly ramp: readonly Stop[];
+      readonly stops: ReadonlyArray<Stop>;
     }
   /** Lights the node's own alpha as a bump map, so it reads as raised. */
   | {
@@ -252,14 +254,14 @@ export type ShaderField = ShaderValue & { readonly name: string; readonly at: nu
 export interface ShaderMark {
   readonly wgsl: string;
   readonly size: number;
-  readonly fields: readonly ShaderField[];
+  readonly fields: ReadonlyArray<ShaderField>;
 }
 
 /** The clock a node's animations run on when page code drives them: its name, where it plays in the static file, and its length. */
 export interface ClockMark {
   readonly name: string;
   readonly start: Seconds;
-  readonly over: Seconds;
+  readonly duration: Seconds;
 }
 
 interface Base {
@@ -271,10 +273,10 @@ interface Base {
   readonly box: Box;
   readonly at: Animated<Vec>;
   readonly origin: Vec;
-  readonly layers: readonly Layer[];
+  readonly layers: ReadonlyArray<Layer>;
   readonly clip?: Animated<Geometry>;
   readonly mask?: SceneNode;
-  readonly effects: readonly Effect[];
+  readonly effects: ReadonlyArray<Effect>;
   readonly blend?: Blend;
   /** The one color scheme it shows in; it shows in both without one. */
   readonly scheme?: Scheme;
@@ -289,7 +291,7 @@ interface Base {
 
 export interface GroupNode extends Base {
   readonly kind: "group";
-  readonly children: readonly SceneNode[];
+  readonly children: ReadonlyArray<SceneNode>;
 }
 
 export interface ShapeNode extends Base {
@@ -310,18 +312,18 @@ export interface Face {
 export interface TextRun {
   readonly text: string;
   readonly at: Vec;
-  readonly advances: readonly number[];
+  readonly advances: ReadonlyArray<number>;
   /** Extra space after every glyph, already part of `advances`. */
   readonly letterSpacing?: number;
   readonly face: Face;
   readonly fill: Animated<Paint>;
   readonly opacity?: Animated<number>;
-  readonly outline?: readonly Contour[];
+  readonly outline?: ReadonlyArray<Contour>;
 }
 
 export interface TextLine {
   readonly at: Vec;
-  readonly runs: readonly TextRun[];
+  readonly runs: ReadonlyArray<TextRun>;
 }
 
 export interface TextNode extends Base {
@@ -330,7 +332,7 @@ export interface TextNode extends Base {
   readonly fillOpacity?: Animated<number>;
   readonly stroke?: Stroke;
   readonly trim?: Animated<Vec>;
-  readonly lines: readonly TextLine[];
+  readonly lines: ReadonlyArray<TextLine>;
   /** Text set along an outline, from `start` (a fraction of its length), aligned to that point. */
   readonly along?: {
     readonly path: Geometry;

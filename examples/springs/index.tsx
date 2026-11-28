@@ -1,20 +1,5 @@
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  ease,
-  enter,
-  exit,
-  rect,
-  scene,
-  span,
-  track,
-  type Curve,
-  type SceneElement,
-  type Span,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, Text, circle, ease, enter, exit, rect, scene, span, track } from "svjeez";
+import type { Curve, SceneElement, Span, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const wobble = ease.spring({ stiffness: 150, damping: 11 });
@@ -22,7 +7,7 @@ const pop = ease.spring({ stiffness: 260, damping: 14 });
 
 const HOME: Vec = [24, 60];
 
-const STOPS: readonly (readonly [point: Vec, move: Span])[] = [
+const STOPS: ReadonlyArray<readonly [point: Vec, move: Span]> = [
   [[130, 22], span(0.4, 0.6)],
   [[220, 92], span(1, 0.6)],
   [[296, 40], span(1.6, wobble.settle)],
@@ -33,9 +18,11 @@ const BACK = span(4.2, wobble.settle);
 const route = (curve: Curve) => {
   let at = track(HOME);
 
-  for (const [stop, move] of STOPS) at = at.to(stop, move, curve);
+  for (const [stop, move] of STOPS) {
+    at = at.to(stop, move, { curve });
+  }
 
-  return at.to(HOME, BACK, curve);
+  return at.to(HOME, BACK, { curve });
 };
 
 const Lane = ({
@@ -51,13 +38,13 @@ const Lane = ({
     <Shape
       geometry={rect(320, 116, { radius: 10 })}
       fill={theme.surface}
-      stroke={{ color: theme.border, width: 1 }}
+      stroke={{ paint: theme.border, width: 1 }}
     />
     <Text font={mono} size={12} at={[12, 20]} anchor="baseline-left" fill={theme.muted}>
       {label}
     </Text>
     {[HOME, ...STOPS.map(([point]) => point)].map((stop) => (
-      <Shape geometry={circle(9)} offset={stop} stroke={{ color: theme.border, width: 1.5 }} />
+      <Shape geometry={circle(9)} offset={stop} stroke={{ paint: theme.border, width: 1.5 }} />
     ))}
     <Shape geometry={circle(7)} offset={route(curve)} fill={theme.blue} />
   </Group>
@@ -68,14 +55,14 @@ const Card = (): SceneElement => (
     offset={[380, 92]}
     motion={[
       enter(span(0.5, 0.2)),
-      { scale: track(0.2).to(1, span(0.5, pop.settle), pop) },
+      { scale: track(0.2).to(1, span(0.5, pop.settle), { curve: pop }) },
       exit(span(5.3, 0.4), { to: { scale: 0.9 }, curve: ease.in }),
     ]}
   >
     <Shape
       geometry={rect(120, 96, { radius: 10 })}
       fill={theme.raised}
-      stroke={{ color: theme.border, width: 1.5 }}
+      stroke={{ paint: theme.border, width: 1.5 }}
     />
     <Shape geometry={circle(12)} offset={[26, 28]} fill={theme.magenta} />
     <Shape geometry={rect(56, 6, { radius: 3 })} at={[46, 20]} fill={theme.text} />

@@ -3,13 +3,19 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { exportName } from "../scripts/svg.ts";
 import type { IconData } from "../src/icon.tsx";
+// eslint-disable-next-line import/no-namespace -- Validate every generated icon, including newly added exports.
 import * as lucide from "../src/lucide.ts";
+// eslint-disable-next-line import/no-namespace -- Validate every generated icon, including newly added exports.
 import * as tabler from "../src/tabler.ts";
 
 const sets = { tabler, lucide } as const;
+const readGenerated = () =>
+  ["tabler", "lucide"].map((n) =>
+    readFileSync(join(import.meta.dirname, `../src/${n}.ts`), "utf8"),
+  );
 
 describe.each(Object.entries(sets))("%s", (_, set) => {
-  const icons: [string, IconData][] = Object.entries(set);
+  const icons: Array<[string, IconData]> = Object.entries(set);
 
   test("every icon is a square grid of nonempty paths", () => {
     expect(icons.length).toBeGreaterThan(1000);
@@ -82,15 +88,10 @@ describe("exportName", () => {
 });
 
 test("regenerating writes the committed files", async () => {
-  const read = () =>
-    ["tabler", "lucide"].map((n) =>
-      readFileSync(join(import.meta.dirname, `../src/${n}.ts`), "utf8"),
-    );
-
-  const before = read();
+  const before = readGenerated();
 
   const run = Bun.spawnSync(["bun", join(import.meta.dirname, "../scripts/generate.ts")]);
 
   expect(run.exitCode).toBe(0);
-  expect(read()).toEqual(before);
+  expect(readGenerated()).toEqual(before);
 });

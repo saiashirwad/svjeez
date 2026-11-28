@@ -1,4 +1,5 @@
-import { flushSync, mount, tick, unmount, type Component } from "svelte";
+import { flushSync, mount, tick, unmount } from "svelte";
+import type { Component } from "svelte";
 import type { BrowserAdapter } from "../framework.ts";
 import { withCallbacks } from "../callbacks.ts";
 import type { Bag } from "../props.ts";
@@ -13,13 +14,19 @@ const adapter: BrowserAdapter<Component<Bag>> = {
     flushSync();
   },
   update(next) {
-    for (const key of Object.keys(props)) if (!(key in next)) delete props[key];
+    for (const key of Object.keys(props)) {
+      if (!(key in next)) {
+        delete props[key];
+      }
+    }
 
     Object.assign(props, next);
     flushSync();
   },
   unmount() {
-    if (instance) void unmount(instance);
+    if (instance) {
+      unmount(instance).catch(reportError);
+    }
   },
   settled: () => tick(),
 };

@@ -12,11 +12,11 @@ import {
   pageHtml,
   pickFramework,
   SELECTOR,
-  type ComponentOptions,
-  type Located,
 } from "./component.ts";
+import type { ComponentOptions, Located } from "./component.ts";
 import { hashPage } from "./hash.ts";
-import { serializeProps, type Bag, type Fn, type Prop, type PropsFor } from "./props.ts";
+import { serializeProps } from "./props.ts";
+import type { Fn, Prop, PropsFor } from "./props.ts";
 import type { Target } from "./target.ts";
 
 export type { ComponentOptions } from "./component.ts";
@@ -82,10 +82,11 @@ const sveltePlugin = async (): Promise<BunPlugin> => {
 const locate = (component: Prop): Located => {
   const registry = globalThis.svjeezDomRegistry;
 
-  if (!registry)
+  if (!registry) {
     throw new Error(
       'component() from @svjeez/dom/bun needs the preload that records where components come from. Add `preload = ["@svjeez/dom/bun/preload"]` to bunfig.toml and run the film file with bun.',
     );
+  }
 
   const found = registry.flatMap(({ file, exports }) => {
     const name = exportNameOf(exports, component);
@@ -97,16 +98,18 @@ const locate = (component: Prop): Located => {
     (a, b) => Number(a.name !== "default") - Number(b.name !== "default"),
   );
 
-  if (!defining)
+  if (!defining) {
     throw notFound(
       component,
       "Import it from its own module (not one defined in the film file, and not from node_modules), and make sure bunfig.toml preloads @svjeez/dom/bun/preload.",
     );
+  }
 
-  if (defining.file === callerFile())
+  if (defining.file === callerFile()) {
     throw new Error(
       `component: ${nameOf(component)} is defined in the film file itself (${defining.file}). Move it to its own module and import it, so the browser can load it.`,
     );
+  }
 
   return defining;
 };
@@ -132,7 +135,7 @@ export const component = async <C extends Fn>(
   options: ComponentOptions = {},
 ): Promise<Target<Partial<PropsFor<C>>>> => {
   // SAFETY: `PropsFor` is a plain object type; the runtime check in `serializeProps` is what holds it to JSON.
-  const wire = serializeProps(props as Bag, "component");
+  const wire = serializeProps(props, "component");
   const located = locate(Component);
   const film = callerFile();
   const framework = pickFramework(located, Component, options.framework);
@@ -154,10 +157,11 @@ export const component = async <C extends Fn>(
       throw: false,
     });
 
-    if (!built.success)
+    if (!built.success) {
       throw new Error(
         `component: Bun could not bundle ${located.file}:\n${built.logs.map((log) => `  ${log.message}`).join("\n")}`,
       );
+    }
 
     const app = serveDirectory(out, { selector: options.selector ?? SELECTOR });
 

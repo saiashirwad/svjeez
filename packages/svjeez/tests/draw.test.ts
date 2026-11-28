@@ -14,9 +14,10 @@ import {
   scatter,
   scene,
   span,
-  type Vec,
 } from "svjeez";
-import { boxesOf, type Model } from "svjeez/tools";
+import type { Vec } from "svjeez";
+import { boxesOf } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { isLane } from "../src/model/lane";
 import { SceneError } from "../src/model/scene-error";
 
@@ -100,31 +101,33 @@ describe("brush", () => {
   });
 });
 
-describe("brush samples", () => {
-  const bend = (dy: number): Vec[] => [
-    [0, 0],
-    [50, dy],
-    [100, 0],
-  ];
+const bendBrushSamples = (dy: number): Array<Vec> => [
+  [0, 0],
+  [50, dy],
+  [100, 0],
+];
 
+describe("brush samples", () => {
   test("sets the outline size, the same for any positions", () => {
-    const few = pointCount(brush(bend(40), 6, { samples: 4 }));
-    const many = pointCount(brush(bend(40), 6, { samples: 20 }));
+    const few = pointCount(brush(bendBrushSamples(40), 6, { samples: 4 }));
+    const many = pointCount(brush(bendBrushSamples(40), 6, { samples: 20 }));
 
     expect(few).toBeLessThan(many);
-    expect(pointCount(brush(bend(-30), 6, { samples: 4 }))).toBe(few);
-    expect(pointCount(brush(bend(0), 6, { samples: 20 }))).toBe(many);
-    expect(pointCount(brush(bend(40), 6))).toBe(pointCount(brush(bend(10), 6)));
+    expect(pointCount(brush(bendBrushSamples(-30), 6, { samples: 4 }))).toBe(few);
+    expect(pointCount(brush(bendBrushSamples(0), 6, { samples: 20 }))).toBe(many);
+    expect(pointCount(brush(bendBrushSamples(40), 6))).toBe(
+      pointCount(brush(bendBrushSamples(10), 6)),
+    );
   });
 
   test("must be a whole number of 1 or more", () => {
-    expect(() => brush(bend(10), 6, { samples: 0 })).toThrow("samples");
-    expect(() => brush(bend(10), 6, { samples: 2.5 })).toThrow("samples");
+    expect(() => brush(bendBrushSamples(10), 6, { samples: 0 })).toThrow("samples");
+    expect(() => brush(bendBrushSamples(10), 6, { samples: 2.5 })).toThrow("samples");
   });
 });
 
 describe("brush.at", () => {
-  const ends: Vec[] = [
+  const ends: Array<Vec> = [
     [10, 20],
     [110, 20],
   ];
@@ -144,7 +147,7 @@ describe("brush.at", () => {
   });
 
   test("follows a bent brush and refuses a share outside 0..1", () => {
-    const points: Vec[] = [
+    const points: Array<Vec> = [
       [0, 0],
       [50, 40],
       [100, 0],
@@ -207,7 +210,9 @@ describe("limb", () => {
 
     expect(joints).toHaveLength(4);
 
-    for (let i = 0; i < 3; i++) expect(apart(joints[i]!, joints[i + 1]!)).toBeCloseTo(20, 1);
+    for (let i = 0; i < 3; i++) {
+      expect(apart(joints[i]!, joints[i + 1]!)).toBeCloseTo(20, 1);
+    }
 
     expect(apart(joints[3]!, [30, 25])).toBeLessThan(0.05);
   });
@@ -271,13 +276,13 @@ describe("<Limb>", () => {
       root: ROOT,
       bones: BONES,
       reach: around,
-      over: span(0, 4),
+      when: span(0, 4),
       bend: -1,
       bone: (length, index) =>
         Shape({
           key: `bone-${index}`,
           geometry: line([0, 0], [length, 0]),
-          stroke: { color: "#000000" },
+          stroke: { paint: "#000000" },
         }),
       joint: (index) =>
         index === BONES.length
@@ -286,7 +291,7 @@ describe("<Limb>", () => {
     }),
   );
 
-  const rotations = (node: Model.SceneNode): number[][] =>
+  const rotations = (node: Model.SceneNode): Array<Array<number>> =>
     node.kind === "group"
       ? [
           ...node.layers.flatMap((layer) =>
@@ -309,34 +314,50 @@ describe("<Limb>", () => {
 
     expect(tracks.length).toBe(BONES.length);
 
-    for (const values of tracks)
-      for (let i = 1; i < values.length; i++)
+    for (const values of tracks) {
+      for (let i = 1; i < values.length; i++) {
         expect(Math.abs(values[i]! - values[i - 1]!)).toBeLessThan(180);
+      }
+    }
   });
 });
 
+const reachLimbPoseAimAndAMovingRoot = (t: number): Vec => [
+  90 + 20 * Math.cos(t * 2),
+  40 + 30 * Math.sin(t * 3),
+];
+
+const ballLimbPoseAimAndAMovingRoot = (t: number): Vec => [
+  200 + 80 * Math.cos(t),
+  150 + 60 * Math.sin(t * 1.7),
+];
+
+const hipLimbPoseAimAndAMovingRoot = (t: number): Vec => [100, 20 + 8 * Math.sin(t * 4)];
+
+const tipBoxLimbPoseAimAndAMovingRoot = (made: ReturnType<typeof scene>, t: number) =>
+  Object.entries(boxesOf(made, t)).find(([key]) => key.endsWith("/tip"))![1];
+
+const spotLimbPoseAimAndAMovingRoot = (key: string) => (length: number, index: number) =>
+  Shape({
+    key: `${key}-${index}`,
+    geometry: line([0, 0], [length, 0]),
+    stroke: { paint: "#000000" },
+  });
+
 describe("limb.pose, aim and a moving root", () => {
   const bones = [60, 50, 30];
-  const reach = (t: number): Vec => [90 + 20 * Math.cos(t * 2), 40 + 30 * Math.sin(t * 3)];
-  const ball = (t: number): Vec => [200 + 80 * Math.cos(t), 150 + 60 * Math.sin(t * 1.7)];
-  const hip = (t: number): Vec => [100, 20 + 8 * Math.sin(t * 4)];
-
-  const tipBox = (made: ReturnType<typeof scene>, t: number) =>
-    Object.entries(boxesOf(made, t)).find(([key]) => key.endsWith("/tip"))![1];
-
-  const spot = (key: string) => (length: number, index: number) =>
-    Shape({
-      key: `${key}-${index}`,
-      geometry: line([0, 0], [length, 0]),
-      stroke: { color: "#000000" },
-    });
 
   test("pose matches limb() joints and each bone's angle", () => {
-    const pose = limb.pose({ root: [10, 20], bones, reach, bend: -1 });
+    const pose = limb.pose({
+      root: [10, 20],
+      bones,
+      reach: reachLimbPoseAimAndAMovingRoot,
+      bend: -1,
+    });
 
     for (const t of [0, 0.7, 1.9, 3.3]) {
       const { joints, angles } = pose(t);
-      const expected = limb([10, 20], bones, reach(t), { bend: -1 });
+      const expected = limb([10, 20], bones, reachLimbPoseAimAndAMovingRoot(t), { bend: -1 });
 
       expect(joints).toEqual(expected);
       expect(angles.length).toBe(bones.length);
@@ -354,25 +375,25 @@ describe("limb.pose, aim and a moving root", () => {
       Limb({
         root: [20, 20],
         bones,
-        reach,
-        aim: ball,
-        over: span(0, 6),
+        reach: reachLimbPoseAimAndAMovingRoot,
+        aim: ballLimbPoseAimAndAMovingRoot,
+        when: span(0, 6),
         tolerance: 0.05,
         step: 0.05,
-        bone: spot("bone"),
+        bone: spotLimbPoseAimAndAMovingRoot("bone"),
         joint: (index) =>
           index === bones.length
-            ? Shape({ key: "tip", geometry: line([0, 0], [40, 0]), stroke: { color: "#FF0000" } })
+            ? Shape({ key: "tip", geometry: line([0, 0], [40, 0]), stroke: { paint: "#FF0000" } })
             : undefined,
       }),
     );
 
-    const pose = limb.pose({ root: [20, 20], bones, reach });
+    const pose = limb.pose({ root: [20, 20], bones, reach: reachLimbPoseAimAndAMovingRoot });
 
     for (const t of [0, 1.1, 2.4, 3.7, 5.2]) {
-      const box = tipBox(made, t);
+      const box = tipBoxLimbPoseAimAndAMovingRoot(made, t);
       const tip = pose(t).joints.at(-1)!;
-      const [x, y] = ball(t);
+      const [x, y] = ballLimbPoseAimAndAMovingRoot(t);
       const want = Math.atan2(y - tip[1], x - tip[0]);
       const got = Math.atan2(box.y + box.height / 2 - tip[1], box.x + box.width / 2 - tip[0]);
 
@@ -383,20 +404,20 @@ describe("limb.pose, aim and a moving root", () => {
   test("a function root keeps the tip on reach in the parent frame", () => {
     const made = scene({ size: [400, 300], duration: 6, title: "Moving root" }, () =>
       Limb({
-        root: hip,
+        root: hipLimbPoseAimAndAMovingRoot,
         bones: [60, 50],
         reach: (t) => [130 + 10 * Math.cos(t), 100],
-        over: span(0, 6),
+        when: span(0, 6),
         tolerance: 0.05,
         step: 0.05,
-        bone: spot("bone"),
+        bone: spotLimbPoseAimAndAMovingRoot("bone"),
         joint: (index) =>
           index === 2 ? Shape({ key: "tip", geometry: circle(1), fill: "#FF0000" }) : undefined,
       }),
     );
 
     for (const t of [0, 1, 2.5, 4, 5.5]) {
-      const box = tipBox(made, t);
+      const box = tipBoxLimbPoseAimAndAMovingRoot(made, t);
 
       expect(
         apart([box.x + box.width / 2, box.y + box.height / 2], [130 + 10 * Math.cos(t), 100]),
@@ -404,6 +425,8 @@ describe("limb.pose, aim and a moving root", () => {
     }
   });
 });
+
+const waveSampledWorksWithoutOptions = (t: number) => Math.sin(t * 3) * 10;
 
 describe("array forms and sampled defaults", () => {
   test("polygon and line take one array of points as well", () => {
@@ -417,27 +440,39 @@ describe("array forms and sampled defaults", () => {
   });
 
   test("sampled works without options", () => {
-    const wave = (t: number) => Math.sin(t * 3) * 10;
-
-    expect(sampled(wave, span(0, 2))).toEqual(sampled(wave, span(0, 2), { tolerance: 0.25 }));
-    expect(sampled(wave, span(0, 2))).not.toEqual(sampled(wave, span(0, 2), { tolerance: 5 }));
+    expect(sampled(waveSampledWorksWithoutOptions, span(0, 2))).toEqual(
+      sampled(waveSampledWorksWithoutOptions, span(0, 2), { tolerance: 0.25 }),
+    );
+    expect(sampled(waveSampledWorksWithoutOptions, span(0, 2))).not.toEqual(
+      sampled(waveSampledWorksWithoutOptions, span(0, 2), { tolerance: 5 }),
+    );
   });
 });
 
+const signedAreaReviewFindings = (outline: ReturnType<typeof scatter>): Array<number> =>
+  outline.kind === "path"
+    ? outline.contours.map((contour) => {
+        const ring = [contour.start, ...contour.curves.map((curve) => curve[2])];
+
+        return ring.reduce((sum, [x, y], i) => {
+          const [nx, ny] = ring[(i + 1) % ring.length]!;
+
+          return sum + (x * ny - nx * y) / 2;
+        }, 0);
+      })
+    : [];
+
+const attemptAimWithoutTipContentThrowsAFixItError = () =>
+  Limb({
+    root: [0, 0],
+    bones: [10, 10],
+    reach: () => [10, 5],
+    aim: () => [50, 50],
+    when: span(0, 1),
+    bone: (length) => Shape({ geometry: line([0, 0], [length, 0]), stroke: { paint: "#000000" } }),
+  });
+
 describe("review findings", () => {
-  const signedArea = (outline: ReturnType<typeof scatter>): number[] =>
-    outline.kind === "path"
-      ? outline.contours.map((contour) => {
-          const ring = [contour.start, ...contour.curves.map((curve) => curve[2])];
-
-          return ring.reduce((sum, [x, y], i) => {
-            const [nx, ny] = ring[(i + 1) % ring.length]!;
-
-            return sum + (x * ny - nx * y) / 2;
-          }, 0);
-        })
-      : [];
-
   test("<Limb> over a window that does not start at 0 reads reach at scene time and never jumps a turn", () => {
     const root: Vec = [100, 100];
 
@@ -451,21 +486,21 @@ describe("review findings", () => {
         root,
         bones: [60, 50],
         reach: around,
-        over: span(3, 1),
+        when: span(3, 1),
         tolerance: 0.05,
         step: 0.02,
         bone: (length, index) =>
           Shape({
             key: `bone-${index}`,
             geometry: line([0, 0], [length, 0]),
-            stroke: { color: "#000000" },
+            stroke: { paint: "#000000" },
           }),
         joint: (index) =>
           index === 2 ? Shape({ key: "tip", geometry: circle(1), fill: "#FF0000" }) : undefined,
       }),
     );
 
-    const rotates = (node: Model.SceneNode): number[][] =>
+    const rotates = (node: Model.SceneNode): Array<Array<number>> =>
       node.kind === "group"
         ? [
             ...node.layers.flatMap((layer) =>
@@ -475,9 +510,11 @@ describe("review findings", () => {
           ]
         : [];
 
-    for (const values of rotates(made.root))
-      for (let i = 1; i < values.length; i++)
+    for (const values of rotates(made.root)) {
+      for (let i = 1; i < values.length; i++) {
         expect(Math.abs(values[i]! - values[i - 1]!)).toBeLessThan(180);
+      }
+    }
 
     for (const t of [3, 3.25, 3.5, 3.9, 4]) {
       const box = Object.entries(boxesOf(made, t)).find(([key]) => key.endsWith("/tip"))![1];
@@ -494,7 +531,7 @@ describe("review findings", () => {
       [0, 6],
     ]);
 
-    const areas = signedArea(
+    const areas = signedAreaReviewFindings(
       scatter(leaf, { along: line([0, 0], [60, 0]), count: 6, alternate: true, angle: 30 }),
     );
 
@@ -529,7 +566,9 @@ describe("review findings", () => {
         expect(apart(joints[i]!, joints[i + 1]!)).toBeCloseTo(length, 1),
       );
 
-      if (bones.length === 2) expect(apart(joints.at(-1)!, [5, 5])).toBeLessThan(bones[0]!);
+      if (bones.length === 2) {
+        expect(apart(joints.at(-1)!, [5, 5])).toBeLessThan(bones[0]!);
+      }
       expect(joints.every((j) => j.every(Number.isFinite))).toBe(true);
     }
   });
@@ -551,23 +590,12 @@ describe("review findings", () => {
   });
 
   test("aim without tip content throws a fix-it error", () => {
-    const attempt = () =>
-      Limb({
-        root: [0, 0],
-        bones: [10, 10],
-        reach: () => [10, 5],
-        aim: () => [50, 50],
-        over: span(0, 1),
-        bone: (length) =>
-          Shape({ geometry: line([0, 0], [length, 0]), stroke: { color: "#000000" } }),
-      });
-
-    expect(attempt).toThrow(SceneError);
-    expect(attempt).toThrow("aim");
+    expect(attemptAimWithoutTipContentThrowsAFixItError).toThrow(SceneError);
+    expect(attemptAimWithoutTipContentThrowsAFixItError).toThrow("aim");
   });
 
   test("brush.at takes samples and reads the centerline the outline uses", () => {
-    const points: Vec[] = [
+    const points: Array<Vec> = [
       [0, 0],
       [50, 40],
       [100, 0],
@@ -579,7 +607,7 @@ describe("review findings", () => {
   });
 
   test("line and polygon copy the array they are given", () => {
-    const list: Vec[] = [
+    const list: Array<Vec> = [
       [0, 0],
       [10, 0],
       [5, 8],

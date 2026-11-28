@@ -1,21 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Arrow,
-  Group,
-  Shape,
-  Text,
-  component,
-  font,
-  rect,
-  ref,
-  scene,
-  type SceneElement,
-  type StandardJSONSchemaV1,
-  type StandardSchemaV1,
-} from "svjeez";
+import { Arrow, Group, Shape, Text, component, font, rect, ref, scene } from "svjeez";
+import type { SceneElement, StandardJSONSchemaV1, StandardSchemaV1 } from "svjeez";
 import { jsxDEV } from "svjeez/jsx-dev-runtime";
 import { componentMeta, isComponent, isStandardJsonSchema, SceneError, svg } from "svjeez/tools";
 import type { Model } from "svjeez/tools";
+
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -27,7 +16,9 @@ const thrown = (build: () => void): SceneError => {
   try {
     build();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -37,19 +28,21 @@ const thrown = (build: () => void): SceneError => {
 const at = (line: number) => ({ fileName: "scene.tsx", lineNumber: line, columnNumber: 3 });
 
 const find = (node: Model.SceneNode, id: string): Model.SceneNode | undefined => {
-  if (node.id === id) return node;
+  if (node.id === id) {
+    return node;
+  }
 
   return node.kind === "group"
     ? node.children.map((child) => find(child, id)).find((found) => found !== undefined)
     : undefined;
 };
 
-const ids = (node: Model.SceneNode): string[] => [
+const ids = (node: Model.SceneNode): Array<string> => [
   ...(node.id === undefined ? [] : [node.id]),
   ...(node.kind === "group" ? node.children.flatMap(ids) : []),
 ];
 
-const links = (node: Model.SceneNode): Model.SceneNode[] => [
+const links = (node: Model.SceneNode): Array<Model.SceneNode> => [
   ...(node.key.endsWith("link") ? [node] : []),
   ...(node.kind === "group" ? node.children.flatMap(links) : []),
 ];
@@ -79,10 +72,13 @@ const cardSchema: StandardSchemaV1<CardInput, Card> & StandardJSONSchemaV1<CardI
 
       const { title, width = 80 } = given;
 
-      if (!isText(title)) return { issues: [{ message: "title is required", path: ["title"] }] };
+      if (!isText(title)) {
+        return { issues: [{ message: "title is required", path: ["title"] }] };
+      }
 
-      if (width !== 80 && !Number.isFinite(width))
+      if (width !== 80 && !Number.isFinite(width)) {
         return { issues: [{ message: "width must be a number", path: [{ key: "width" }] }] };
+      }
 
       return { value: { title, width: Number(width) } };
     },
@@ -105,6 +101,10 @@ const NoteCard = component({
     </Group>
   ),
 });
+
+const PlainPlainFunctionComponentsKeepWorkingNamedByTheFunction = function Plain(): SceneElement {
+  throw new Error("boom");
+};
 
 describe("component()", () => {
   test("registers its name and props schema, and is a plain JSX component", () => {
@@ -161,7 +161,7 @@ describe("component()", () => {
   });
 
   test("render is never given id or key", () => {
-    let given: string[] = [];
+    let given: Array<string> = [];
 
     const Probe = component({
       name: "Probe",
@@ -195,7 +195,7 @@ describe("component()", () => {
   });
 
   test("an asynchronous schema is refused", () => {
-    const later: StandardSchemaV1<{}, {}> = {
+    const later: StandardSchemaV1<Record<string, never>, Record<string, never>> = {
       "~standard": { version: 1, vendor: "test", validate: async () => ({ value: {} }) },
     };
 
@@ -221,11 +221,12 @@ describe("component()", () => {
 
     expect(isStandardJsonSchema(plain)).toBe(false);
 
-    if (meta?.props && isStandardJsonSchema(meta.props))
+    if (meta?.props && isStandardJsonSchema(meta.props)) {
       expect(meta.props["~standard"].jsonSchema.input({ target: "draft-2020-12" })).toEqual({
         type: "object",
         required: ["title"],
       });
+    }
   });
 
   test("its registered name is used in errors even when the function's own name is lost", () => {
@@ -246,14 +247,22 @@ describe("component()", () => {
   });
 
   test("plain function components keep working, named by the function", () => {
-    const Plain = (): SceneElement => {
-      throw new Error("boom");
-    };
-
-    const error = thrown(() => made(() => jsxDEV(Plain, {}, undefined, false, at(5))));
+    const error = thrown(() =>
+      made(() =>
+        jsxDEV(
+          PlainPlainFunctionComponentsKeepWorkingNamedByTheFunction,
+          {},
+          undefined,
+          false,
+          at(5),
+        ),
+      ),
+    );
 
     expect(error.node).toBe("<Plain>");
-    expect(componentMeta(Plain)).toBeUndefined();
+    expect(
+      componentMeta(PlainPlainFunctionComponentsKeepWorkingNamedByTheFunction),
+    ).toBeUndefined();
   });
 });
 
@@ -278,18 +287,48 @@ describe("key", () => {
   });
 });
 
+const PlainAPlainFunctionComponentTakesAnIdFoundBy = (): SceneElement => (
+  <Group>
+    <Shape geometry={rect(4, 4)} fill="#000000" />
+  </Group>
+);
+
+const WrapAPlainFunctionThatForwardsItsIdUnderA = ({
+  id,
+}: {
+  readonly id?: string;
+}): SceneElement => <Shape id={id} geometry={rect(4, 4)} fill="#000000" />;
+
+const keysOfKeyedRegisteredComponentsThatReturnNodesWithTheirOwn = (
+  order: ReadonlyArray<string>,
+): Array<string> => {
+  const Item = component({
+    name: "Item",
+    render: () => <Shape id="dot" geometry={rect(4, 4)} fill="#000000" />,
+  });
+  const model = made(() => (
+    <Group>
+      {order.map((name) => (
+        <Item key={name} id={name} />
+      ))}
+    </Group>
+  ));
+
+  return model.root.kind === "group" ? model.root.children.map((child) => child.key) : [];
+};
+
+const WrapAFunctionComponentThatHandsItsIdToA = ({
+  id,
+}: {
+  readonly id?: string;
+}): SceneElement => <Shape id={id} geometry={rect(2, 2)} fill="#000000" />;
+
 describe("id", () => {
   test("a plain function component takes an id, found by ref and written to the svg", () => {
-    const Plain = (): SceneElement => (
-      <Group>
-        <Shape geometry={rect(4, 4)} fill="#000000" />
-      </Group>
-    );
-
     const model = made(() => (
       <Group>
-        <Plain id="p" />
-        <Arrow key="link" from={ref("p").right} to={[100, 20]} stroke={{ color: "#000000" }} />
+        <PlainAPlainFunctionComponentTakesAnIdFoundBy id="p" />
+        <Arrow key="link" from={ref("p").right} to={[100, 20]} stroke={{ paint: "#000000" }} />
       </Group>
     ));
 
@@ -353,15 +392,11 @@ describe("id", () => {
   });
 
   test("a plain function that forwards its id under a registered component is not scoped twice", () => {
-    const Wrap = ({ id }: { readonly id?: string }): SceneElement => (
-      <Shape id={id} geometry={rect(4, 4)} fill="#000000" />
-    );
-
     const Outer = component({
       name: "Outer",
       render: () => (
         <Group>
-          <Wrap id="w" />
+          <WrapAPlainFunctionThatForwardsItsIdUnderA id="w" />
         </Group>
       ),
     });
@@ -372,25 +407,16 @@ describe("id", () => {
   });
 
   test("keyed registered components that return nodes with their own ids keep their keys when reordered", () => {
-    const Item = component({
-      name: "Item",
-      render: () => <Shape id="dot" geometry={rect(4, 4)} fill="#000000" />,
-    });
-
-    const keysOf = (order: readonly string[]): string[] => {
-      const model = made(() => (
-        <Group>
-          {order.map((name) => (
-            <Item key={name} id={name} />
-          ))}
-        </Group>
-      ));
-
-      return model.root.kind === "group" ? model.root.children.map((child) => child.key) : [];
-    };
-
-    expect(keysOf(["a", "b"]).map((key) => key.split("/").pop())).toEqual(["a", "b"]);
-    expect(keysOf(["b", "a"]).map((key) => key.split("/").pop())).toEqual(["b", "a"]);
+    expect(
+      keysOfKeyedRegisteredComponentsThatReturnNodesWithTheirOwn(["a", "b"]).map((key) =>
+        key.split("/").pop(),
+      ),
+    ).toEqual(["a", "b"]);
+    expect(
+      keysOfKeyedRegisteredComponentsThatReturnNodesWithTheirOwn(["b", "a"]).map((key) =>
+        key.split("/").pop(),
+      ),
+    ).toEqual(["b", "a"]);
   });
 
   test("a component with no id leaves the ids inside it unscoped", () => {
@@ -431,14 +457,10 @@ describe("id", () => {
   });
 
   test("a function component that hands its id to a node is not scoped twice", () => {
-    const Wrap = ({ id }: { readonly id?: string }): SceneElement => (
-      <Shape id={id} geometry={rect(2, 2)} fill="#000000" />
-    );
-
     const model = made(() => (
       <Group>
         <NoteCard id="c" title="t" />
-        <Wrap id="w" />
+        <WrapAFunctionComponentThatHandsItsIdToA id="w" />
       </Group>
     ));
 
@@ -517,7 +539,7 @@ describe('ref("id")', () => {
           key="link"
           from={ref("name").right}
           to={ref("note").left}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       </Group>
     ));
@@ -529,7 +551,7 @@ describe('ref("id")', () => {
         <Group>
           <Shape ref={name} geometry={rect(20, 20)} at={[10, 10]} fill="#000000" />
           <Shape ref={note} geometry={rect(20, 20)} at={[150, 10]} fill="#000000" />
-          <Arrow key="link" from={name.right} to={note.left} stroke={{ color: "#000000" }} />
+          <Arrow key="link" from={name.right} to={note.left} stroke={{ paint: "#000000" }} />
         </Group>
       );
     });
@@ -547,7 +569,7 @@ describe('ref("id")', () => {
           key="link"
           from={ref("card1/box").right}
           to={ref("other").left}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       </Group>
     ));
@@ -560,7 +582,7 @@ describe('ref("id")', () => {
           key="link"
           from={ref("card1/note").right}
           to={ref("other").left}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       </Group>
     ));
@@ -580,7 +602,7 @@ describe('ref("id")', () => {
             key="link"
             from={ref("a").right}
             to={ref("b").left}
-            stroke={{ color: "#000000" }}
+            stroke={{ paint: "#000000" }}
           />
         </Group>
       ),
@@ -613,7 +635,7 @@ describe('ref("id")', () => {
       return (
         <Group>
           <Shape ref={card} geometry={rect(20, 20)} at={[10, 10]} fill="#000000" />
-          <Arrow key="link" from={card.right} to={[100, 20]} stroke={{ color: "#000000" }} />
+          <Arrow key="link" from={card.right} to={[100, 20]} stroke={{ paint: "#000000" }} />
         </Group>
       );
     });
@@ -630,7 +652,7 @@ describe('ref("id")', () => {
             key="link"
             from={ref("missing").right}
             to={[100, 20]}
-            stroke={{ color: "#000000" }}
+            stroke={{ paint: "#000000" }}
           />
         </Group>
       )),
@@ -644,7 +666,7 @@ describe('ref("id")', () => {
     const error = thrown(() =>
       made(() => (
         <Group>
-          <Arrow key="link" from={ref("nope").right} to={[100, 20]} stroke={{ color: "#000000" }} />
+          <Arrow key="link" from={ref("nope").right} to={[100, 20]} stroke={{ paint: "#000000" }} />
         </Group>
       )),
     );
@@ -680,8 +702,9 @@ describe("svg.emit ids", () => {
   test("writes data-svz-id on every node with an id when asked", () => {
     const out = svg.emit(model, { ids: true });
 
-    for (const id of ["card1", "card1/box", "card1/note", "solo"])
+    for (const id of ["card1", "card1/box", "card1/note", "solo"]) {
       expect(out).toContain(`data-svz-id="${id}"`);
+    }
     expect(out.match(/data-svz-id=/g)?.length).toBe(4);
   });
 

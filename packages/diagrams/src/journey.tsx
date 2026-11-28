@@ -1,35 +1,28 @@
 /** @jsxImportSource svjeez */
 import { series } from "./series.ts";
-import { Group, Shape, Text, circle, enter, line, path, rect, type Span } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
-import {
-  Edge,
-  extent,
-  look,
-  mix,
-  partsOf,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Reveal,
-} from "./kit.tsx";
+import { Group, Shape, Text, circle, enter, line, path, rect } from "svjeez";
+import type { Span, Child, Color } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
+import { Edge, extent, look, mix, partsOf, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Reveal } from "./kit.tsx";
 
 export interface JourneyTask {
   readonly label: string;
   /** From 1 (worst) to 5 (best). */
   readonly score: number;
-  readonly actors?: readonly string[];
+  readonly actors?: ReadonlyArray<string>;
 }
 
 export interface JourneySection {
   /** An empty label draws the section's tasks with no header. */
   readonly label: string;
-  readonly tasks: readonly JourneyTask[];
+  readonly tasks: ReadonlyArray<JourneyTask>;
 }
 
 export interface JourneySpec {
   readonly title?: string;
-  readonly sections: readonly JourneySection[];
+  readonly sections: ReadonlyArray<JourneySection>;
 }
 
 export interface JourneyOptions extends DiagramOptions {
@@ -48,17 +41,20 @@ const MIN_TEXT = 124;
 const MAX_TEXT = 200;
 
 export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
-  const l = look(options, WHAT);
+  const l = look(WHAT, false, options);
   const sections = spec.sections.filter((s) => s.tasks.length > 0);
   const tasks = sections.flatMap((s) => s.tasks);
 
-  if (tasks.length === 0) throw new SceneError(`${WHAT} needs at least one task, got none.`);
+  if (tasks.length === 0) {
+    throw new SceneError(`${WHAT} needs at least one task, got none.`);
+  }
 
   tasks.forEach((t, i) => {
-    if (!(t.score >= 1 && t.score <= 5))
+    if (!(t.score >= 1 && t.score <= 5)) {
       throw new SceneError(
         `${WHAT} task ${i + 1} ("${t.label}") needs a score from 1 to 5, got ${t.score}.`,
       );
+    }
   });
   const ids = tasks.map((_, i) => `task-${i + 1}`);
   const beats = schedule(options.reveal, ids, WHAT);
@@ -72,15 +68,16 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
   const cardW = textW + 20;
   const pitch = cardW + GAP;
 
-  const wrap = (text: string): string[] => {
-    const rows: string[] = [];
+  const wrap = (text: string): Array<string> => {
+    const rows: Array<string> = [];
     let current = "";
 
     for (const word of text.split(/\s+/)) {
       const next = current === "" ? word : `${current} ${word}`;
 
-      if (current === "" || l.measure(next, l.size, l.weight) <= textW) current = next;
-      else {
+      if (current === "" || l.measure(next, l.size, l.weight) <= textW) {
+        current = next;
+      } else {
         rows.push(current);
         current = word;
       }
@@ -107,13 +104,15 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
   const cardsTop = chartBottom + 6;
 
   const legendRow = Math.round(l.size * 1.6);
-  const legend: { readonly name: string; readonly x: number; readonly y: number }[] = [];
+  const legend: Array<{ readonly name: string; readonly x: number; readonly y: number }> = [];
   let [lx, ly] = [PAD, cardsTop + cardH + 16];
 
   for (const name of actors) {
     const w = 18 + l.measure(name, l.small) + 16;
 
-    if (lx > PAD && lx + w > total) [lx, ly] = [PAD, ly + legendRow];
+    if (lx > PAD && lx + w > total) {
+      [lx, ly] = [PAD, ly + legendRow];
+    }
     legend.push({ name, x: lx, y: ly });
     lx += w;
   }
@@ -121,17 +120,21 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
   const height = Math.ceil(actors.length === 0 ? cardsTop + cardH + PAD : ly + legendRow);
 
   const fit = (text: string, room: number): string => {
-    if (l.measure(text, l.small, l.weight) <= room) return text;
+    if (l.measure(text, l.small, l.weight) <= room) {
+      return text;
+    }
     let cut = text;
 
-    while (cut.length > 1 && l.measure(`${cut}…`, l.small, l.weight) > room) cut = cut.slice(0, -1);
+    while (cut.length > 1 && l.measure(`${cut}…`, l.small, l.weight) > room) {
+      cut = cut.slice(0, -1);
+    }
 
     return `${cut}…`;
   };
 
-  const band = mix(l.colors.line, l.colors.background, 0.12);
-  const edge = mix(l.colors.line, l.colors.background, 0.45);
-  const cardFill = mix(l.colors.line, l.colors.background, 0.07);
+  const band = mix(l.colors.line, l.colors.background, 0.88);
+  const edge = mix(l.colors.line, l.colors.background, 0.55);
+  const cardFill = mix(l.colors.line, l.colors.background, 0.93);
 
   const face = (cx: number, cy: number, score: number) => {
     const mouth =
@@ -149,7 +152,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
           anchor="center"
           at={[0, 0]}
           fill={l.colors.background}
-          stroke={{ color: l.colors.line, width: 1.5 }}
+          stroke={{ paint: l.colors.line, width: 1.5 }}
         />
         <Shape
           key="eye-l"
@@ -168,7 +171,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
         <Shape
           key="mouth"
           geometry={mouth}
-          stroke={{ color: l.colors.line, width: 1.2, cap: "round" }}
+          stroke={{ paint: l.colors.line, width: 1.2, cap: "round" }}
         />
       </Group>
     );
@@ -189,7 +192,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
             <Group key={`level-${level}`}>
               <Shape
                 geometry={line([left - 6, y], [total - PAD, y])}
-                stroke={{ color: l.colors.line, width: 1, dash: [1, 4] }}
+                stroke={{ paint: l.colors.line, width: 1, dash: [1, 4] }}
                 opacity={0.5}
               />
               <Text font={l.font} size={l.small} fill={l.colors.muted} anchor="left" at={[PAD, y]}>
@@ -233,7 +236,10 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
         );
       })}
       {actors.map((name, i) => {
-        const p = legend[i]!;
+        const p = legend[i];
+        if (p === undefined || p === null) {
+          throw new Error("Expected p to be present.");
+        }
 
         return (
           <Group key={`actor-${i}`}>
@@ -261,8 +267,12 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
   );
 
   const taskNode = (t: JourneyTask, i: number) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const when: Span | undefined = beats.get(ids[i]!);
-    const c = centers[i]!;
+    const c = centers[i];
+    if (c === undefined || c === null) {
+      throw new Error("Expected c to be present.");
+    }
     const prev = centers[i - 1];
     const x0 = left + i * pitch;
     const mine = t.actors ?? [];
@@ -273,6 +283,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
       to: c,
     };
 
+    /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
     return (
       <Group key={ids[i]} motion={when && enter(when)}>
         {hop &&
@@ -309,7 +320,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
             key="box"
             geometry={rect(cardW, cardH, { radius: 6 })}
             fill={cardFill}
-            stroke={{ color: edge, width: 1 }}
+            stroke={{ paint: edge, width: 1 }}
           />
           {rows[i]!.map((text, n) => (
             <Text
@@ -331,13 +342,14 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
               anchor="center"
               at={[cardW / 2 + (n - (mine.length - 1) / 2) * spacing, cardH - 13]}
               fill={actorTint(name)}
-              stroke={{ color: cardFill, width: 1 }}
+              stroke={{ paint: cardFill, width: 1 }}
             />
           ))}
         </Group>
         {face(c.x, c.y, t.score)}
       </Group>
     );
+    /* oxlint-enable typescript/no-non-null-assertion */
   };
 
   const handle = partsOf<string>(WHAT, new Map(ids.map((id) => [id, beats.get(id)])));

@@ -1,5 +1,7 @@
-import { globe, project, type GeoData, type GeoMap, type Globe, type Turning } from "@svjeez/geo";
-import { span, type Geometry, type Vec } from "svjeez";
+import { globe, project } from "@svjeez/geo";
+import type { GeoData, GeoMap, Globe, Turning } from "@svjeez/geo";
+import { span } from "svjeez";
+import type { Geometry, Vec } from "svjeez";
 
 const land: GeoData = { type: "FeatureCollection", features: [] };
 
@@ -12,7 +14,7 @@ export const outline: Geometry = map.land;
 export const earth: Globe = globe(land, {
   radius: 40,
   facing: [0, 10],
-  turn: { by: -360, over: span(0, 4) },
+  turn: { by: -360, when: span(0, 4) },
 });
 
 export const turning: Turning = earth.land;

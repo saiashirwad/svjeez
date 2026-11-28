@@ -7,22 +7,14 @@ import {
   geoNaturalEarth1,
   geoPath,
   geoStream,
-  type GeoPermissibleObjects,
-  type GeoProjection,
-  type GeoStream,
 } from "d3-geo";
+import type { GeoPermissibleObjects, GeoProjection, GeoStream } from "d3-geo";
 import type { Feature, GeoJsonProperties, Polygon } from "geojson";
-import { line, type Geometry, type Vec } from "svjeez";
+import { line } from "svjeez";
+import type { Geometry, Vec } from "svjeez";
 import { SceneError } from "svjeez/tools";
-import {
-  finder,
-  lonLat,
-  positive,
-  read,
-  type GeoData,
-  type LonLat,
-  type ReadOptions,
-} from "./data.ts";
+import { finder, lonLat, positive, read } from "./data.ts";
+import type { GeoData, LonLat, ReadOptions } from "./data.ts";
 import { Outline } from "./outline.ts";
 
 export interface Box {
@@ -61,17 +53,19 @@ export interface GeoMap {
   readonly land: Geometry;
   readonly borders: Geometry;
   readonly sphere: Geometry;
-  readonly regions: readonly Region[];
+  readonly regions: ReadonlyArray<Region>;
   region(key: string | number): Region;
   shape(object: GeoPermissibleObjects): Geometry;
   point(at: LonLat): Vec;
   route(from: LonLat, to: LonLat): Geometry;
   graticule(step?: number): Geometry;
-  dots(step?: number): readonly Dot[];
+  dots(step?: number): ReadonlyArray<Dot>;
 }
 
 const largest = (f: Feature, area: (o: GeoPermissibleObjects) => number): Feature => {
-  if (f.geometry?.type !== "MultiPolygon") return f;
+  if (f.geometry?.type !== "MultiPolygon") {
+    return f;
+  }
 
   const pieces = f.geometry.coordinates.map((coordinates): Feature<Polygon> => ({
     type: "Feature",
@@ -85,7 +79,7 @@ const largest = (f: Feature, area: (o: GeoPermissibleObjects) => number): Featur
 const within = ([[x0, y0], [x1, y1]]: [[number, number], [number, number]], [lon, lat]: LonLat) =>
   lat >= y0 && lat <= y1 && (x0 <= x1 ? lon >= x0 && lon <= x1 : lon >= x0 || lon <= x1);
 
-export const arcPoints = (from: LonLat, to: LonLat): [number, number][] => {
+export const arcPoints = (from: LonLat, to: LonLat): Array<[number, number]> => {
   const count = Math.max(2, Math.ceil((geoDistance([...from], [...to]) * 180) / Math.PI));
   const along = geoInterpolate([...from], [...to]);
 
@@ -96,27 +90,29 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
   const { size, projection = geoNaturalEarth1(), fit = "regions", tolerance = 0.5 } = options;
   const [width, height] = size ?? [];
 
-  if (!(Number.isFinite(width) && Number.isFinite(height) && width! > 0 && height! > 0))
+  if (!(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)) {
     throw new SceneError(
       `project() needs a size of [width, height] greater than 0, got ${JSON.stringify(size)}.`,
       "The map is drawn from [0, 0] to its size; place it with a <Group at={…}>.",
     );
+  }
 
   positive(
     tolerance,
     "project()'s tolerance",
     "It is the px a point must move to be kept, such as 0.5.",
   );
-  const { places, all, land, borders } = read(data, options, "project()");
+  const { places, all, land, borders } = read(data, "project()", options);
 
-  if (fit !== false)
+  if (fit !== false) {
     projection.fitExtent(
       [
         [0, 0],
-        [width!, height!],
+        [width, height],
       ],
       fit === "regions" ? all : { type: "Sphere" },
     );
+  }
 
   const measure = geoPath(projection);
 
@@ -127,16 +123,20 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
     return writer.geometry();
   };
 
-  const strands = (object: GeoPermissibleObjects): Vec[][] => {
-    const out: Vec[][] = [];
+  const strands = (object: GeoPermissibleObjects): Array<Array<Vec>> => {
+    const out: Array<Array<Vec>> = [];
     let open = false;
 
     const sink: GeoStream = {
       point: (x, y) => {
         const p: Vec = [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
 
-        if (open) out.at(-1)!.push(p);
-        else out.push([p]);
+        if (open) {
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- lineStart pushes a strand before the stream can emit points while open.
+          out.at(-1)!.push(p);
+        } else {
+          out.push([p]);
+        }
       },
       lineStart: () => {
         open = true;
@@ -157,18 +157,20 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
 
   const hidden = new Set<string>();
 
-  const regions = places.flatMap((place): Region[] => {
+  const regions = places.flatMap((place): Array<Region> => {
     const geometry = outline(place.feature);
 
     if (!geometry) {
       hidden.add(place.id);
 
-      if (place.name !== undefined) hidden.add(place.name);
+      if (place.name !== undefined) {
+        hidden.add(place.name);
+      }
 
       return [];
     }
 
-    const main = largest(place.feature, measure.area);
+    const main = largest(place.feature, (feature) => measure.area(feature));
     const [x, y] = measure.centroid(main);
     const [[x0, y0], [x1, y1]] = measure.bounds(main);
 
@@ -187,11 +189,12 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
   const shape = (object: GeoPermissibleObjects, what: string): Geometry => {
     const geometry = outline(object);
 
-    if (!geometry)
+    if (!geometry) {
       throw new SceneError(
         `${what} draws nothing: the projection clips all of it away or it is smaller than the tolerance.`,
         "Fit or rotate the projection so it faces the map, or lower tolerance.",
       );
+    }
 
     return geometry;
   };
@@ -200,28 +203,30 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
     strands({ type: "Point", coordinates: [...at] }).flat()[0];
 
   return {
-    size: [width!, height!],
+    size: [width, height],
     projection,
     get land() {
       return shape(land, "The map's land");
     },
     get borders() {
-      if (!borders)
+      if (!borders) {
         throw new SceneError(
           "project() reads borders only from TopoJSON, which knows which edges two regions share, and this data is GeoJSON.",
           "Load TopoJSON, such as world-atlas's countries-110m.json, or stroke each region's geometry.",
         );
+      }
 
       return shape(borders, "The map's borders");
     },
     sphere: shape({ type: "Sphere" }, "The map's sphere"),
     regions,
     region(key) {
-      if (hidden.has(String(key)))
+      if (hidden.has(String(key))) {
         throw new SceneError(
           `project() has ${JSON.stringify(key)}, but the projection clips all of it away.`,
           "Fit or rotate the projection so it faces the map.",
         );
+      }
 
       return find(key);
     },
@@ -229,11 +234,12 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
     point(at) {
       const found = locate(lonLat(at, "point()"));
 
-      if (!found)
+      if (!found) {
         throw new SceneError(
           `point([${at.join(", ")}]) is not on the map: the projection clips it away.`,
           "Rotate the projection so the place faces the viewer.",
         );
+      }
 
       return found;
     },
@@ -245,19 +251,22 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
         coordinates: arcPoints(lonLat(from, "route()"), lonLat(to, "route()")),
       });
 
-      if (cut.length === 0)
+      const first = cut[0];
+      if (!first) {
         throw new SceneError(
           `${what} is not on the map: the projection clips all of it away.`,
           "Rotate the projection so the route faces the viewer.",
         );
+      }
 
-      if (cut.length > 1)
+      if (cut.length > 1) {
         throw new SceneError(
           `${what} crosses the edge of the map, so it would be drawn in ${cut.length} pieces.`,
           "Rotate the projection so both ends sit on one side, as in geoNaturalEarth1().rotate([-150, 0]).",
         );
+      }
 
-      return line(...cut[0]!);
+      return line(...first);
     },
     graticule(step = 10) {
       positive(step, "graticule()", "Give the degrees between lines, such as 15.");
@@ -281,7 +290,7 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
         (lat) => {
           const count = Math.max(1, Math.round((360 * Math.cos((lat * Math.PI) / 180)) / step));
 
-          return Array.from({ length: count }, (_, i): Dot[] => {
+          return Array.from({ length: count }, (_, i): Array<Dot> => {
             const at: LonLat = [-180 + ((i + 0.5) * 360) / count, lat];
 
             const found = boxes.find(

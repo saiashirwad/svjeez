@@ -1,9 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { Group, Shape, circle, font, scene, span } from "svjeez";
-import { SceneError, check, svg, type Child } from "svjeez/tools";
+import type { Child } from "svjeez";
+
+import { SceneError, check, svg } from "svjeez/tools";
 import type { DiagramColors } from "../src/kit.tsx";
-import { gitGraph, type GitCommit } from "../src/git.tsx";
+import { gitGraph } from "../src/git.tsx";
+import type { GitCommit } from "../src/git.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const oneHelper = (c: GitCommit<"main">) => () =>
+  gitGraph({ branches: { main: "main" }, commits: [c] }, options);
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
@@ -28,7 +34,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -37,7 +45,7 @@ const thrown = (run: () => void): SceneError => {
 
 const branches = { main: "main", dev: "develop" };
 
-const commits: readonly GitCommit<"main" | "dev">[] = [
+const commits: ReadonlyArray<GitCommit<"main" | "dev">> = [
   { id: "A", branch: "main", label: "A" },
   { id: "B", branch: "dev", parents: ["A"], label: "B", kind: "reverse" },
   { id: "C", branch: "main", parents: ["A"], label: "C", tags: ["v1", "rc"] },
@@ -62,6 +70,7 @@ describe("gitGraph", () => {
     expect(svg.emit(draw(down!.node))).not.toBe(svg.emit(draw(up!.node)));
     expect(
       // SAFETY: the test passes a direction the types reject.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
       thrown(() => gitGraph({ branches, commits }, { ...options, direction: "RL" as never }))
         .problem,
     ).toContain('"LR", "TB" or "BT"');
@@ -82,8 +91,9 @@ describe("gitGraph", () => {
   test("has a part for every branch, commit and line between them", () => {
     const graph = gitGraph({ branches, commits }, options);
 
-    for (const id of ["main", "dev", "A", "P", "A->B", "B->M", "H->P"])
+    for (const id of ["main", "dev", "A", "P", "A->B", "B->M", "H->P"]) {
       expect(graph.when(id)).toBeUndefined();
+    }
     expect(() => graph.part("A->P")).toThrow('gitGraph() has no part "A->P"');
   });
 
@@ -108,18 +118,19 @@ describe("gitGraph", () => {
   });
 
   test("rejects unknown branches and parents, repeated names and unknown kinds", () => {
-    const one = (c: GitCommit<"main">) => () =>
-      gitGraph({ branches: { main: "main" }, commits: [c] }, options);
-
     // SAFETY: a value the types forbid, on purpose, to read the runtime error
-    expect(thrown(one({ id: "A", branch: "x" as never })).problem).toContain('"x"');
-    expect(thrown(one({ id: "A", branch: "main", parents: ["Z"] })).problem).toContain(
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
+    expect(thrown(oneHelper({ id: "A", branch: "x" as never })).problem).toContain('"x"');
+    expect(thrown(oneHelper({ id: "A", branch: "main", parents: ["Z"] })).problem).toContain(
       'parent "Z"',
     );
-    expect(thrown(one({ id: "main", branch: "main" })).problem).toContain("a branch and a commit");
-    expect(thrown(one({ id: "a/b", branch: "main" })).problem).toContain('"a/b"');
+    expect(thrown(oneHelper({ id: "main", branch: "main" })).problem).toContain(
+      "a branch and a commit",
+    );
+    expect(thrown(oneHelper({ id: "a/b", branch: "main" })).problem).toContain('"a/b"');
     // SAFETY: a value the types forbid, on purpose, to read the runtime error
-    expect(thrown(one({ id: "A", branch: "main", kind: "odd" as never })).problem).toContain(
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
+    expect(thrown(oneHelper({ id: "A", branch: "main", kind: "odd" as never })).problem).toContain(
       '"odd"',
     );
     expect(

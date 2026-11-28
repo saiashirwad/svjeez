@@ -2,10 +2,12 @@ import { Effect } from "effect";
 import { transform } from "sucrase";
 import { analyze, applied, placeOf } from "./analyze.ts";
 import type { Change } from "./analyze.ts";
+
 import { CompileError } from "./errors.ts";
 import { canonical, isRelative, resolveRelative } from "./paths.ts";
 import { GUARD, Runner, isGenerated, libraryPath } from "./runner.ts";
 import type { Modules } from "./runner.ts";
+
 import { guardImport, guardSource } from "./guard.ts";
 import type { Program } from "./program.ts";
 import type { Files } from "./types.ts";
@@ -80,14 +82,14 @@ const transpiled = (file: string, source: string, erase = false): string => {
       jsxImportSource: libraryPath("svjeez"),
       filePath: file,
     }).code;
-  } catch (thrown) {
-    throw syntaxError(file, thrown instanceof Error ? thrown : new Error(String(thrown)));
+  } catch (error) {
+    throw syntaxError(file, error instanceof Error ? error : new Error(String(error)));
   }
 };
 
 interface Built {
   readonly code: string;
-  readonly libraries: readonly string[];
+  readonly libraries: ReadonlyArray<string>;
 }
 
 /** One scene file as an ES module that names its imports by canonical path. Throws `CompileError`. */
@@ -98,12 +100,13 @@ const build = (context: Compiling, file: string, source: string): Built => {
 
   const escape = found.escapes[0];
 
-  if (escape)
+  if (escape) {
     throw new CompileError({
       ...at(escape.at),
       message: escape.message,
     });
-  const libraries: string[] = [];
+  }
+  const libraries: Array<string> = [];
 
   const rewrites = found.imports.map((use): Change => {
     if (isRelative(use.name)) {
@@ -113,26 +116,29 @@ const build = (context: Compiling, file: string, source: string): Built => {
         use.name,
       );
 
-      if (target === undefined)
+      if (target === undefined) {
         throw new CompileError({
           ...at(use.from),
           message: `Cannot find "${use.name}" among the files.`,
         });
+      }
 
-      if (!CODE.test(target))
+      if (!CODE.test(target)) {
         throw new CompileError({
           ...at(use.from),
           message: `"${use.name}" is not code. A scene can import .ts, .tsx, .js, .jsx and .mjs files.`,
         });
+      }
 
       return { from: use.from, to: use.to, text: JSON.stringify(target) };
     }
 
-    if (!context.allowed(use.name))
+    if (!context.allowed(use.name)) {
       throw new CompileError({
         ...at(use.from),
         message: `"${use.name}" is not available to scenes.${context.allowed === defaultAllowlist ? " A scene can import svjeez, the @svjeez add-ons and its own files." : ""}`,
       });
+    }
     libraries.push(use.name);
 
     return { from: use.from, to: use.to, text: JSON.stringify(libraryPath(use.name)) };
@@ -159,21 +165,23 @@ const modulesOf = (files: Files, options: CompileOptions): Modules => {
     const path = canonical(name);
     const other = written.get(path);
 
-    if (other !== undefined)
+    if (other !== undefined) {
       throw new CompileError({
         file: name,
         line: 1,
         col: 1,
         message: `"${name}" and "${other}" are the same file, ${path}.`,
       });
+    }
 
-    if (isGenerated(path))
+    if (isGenerated(path)) {
       throw new CompileError({
         file: name,
         line: 1,
         col: 1,
         message: `"${name}" is a path the compiler generates modules at. Rename the file.`,
       });
+    }
     written.set(path, name);
     Object.defineProperty(names, path, {
       value: source,
@@ -191,13 +199,14 @@ const modulesOf = (files: Files, options: CompileOptions): Modules => {
     allowed: options.modules ?? defaultAllowlist,
   };
 
-  if (!Object.hasOwn(names, entry))
+  if (!Object.hasOwn(names, entry)) {
     throw new CompileError({
       file: options.entry,
       line: 1,
       col: 1,
       message: `The entry "${options.entry}" is not among the files: ${Object.keys(files).join(", ") || "there are none"}.`,
     });
+  }
 
   const built = Object.entries(names)
     .filter(([path]) => CODE.test(path))
