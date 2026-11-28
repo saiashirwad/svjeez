@@ -55,7 +55,7 @@ export const Timeline = ({
     <Group at={[MARGIN, y]}>
       <Shape
         geometry={line([0, 0], [width, 0])}
-        stroke={{ color: theme.raised, width: 4, cap: "round" }}
+        stroke={{ paint: theme.raised, width: 4, cap: "round" }}
       />
       {Array.from({ length: marks }, (_, i) => (
         <Shape
@@ -65,7 +65,7 @@ export const Timeline = ({
           anchor="center"
           rotate={45}
           fill={i === missing ? theme.background : i === active ? accent : theme.border}
-          stroke={i === missing ? { color: theme.red, width: 2 } : undefined}
+          stroke={i === missing ? { paint: theme.red, width: 2 } : undefined}
         />
       ))}
     </Group>
@@ -131,7 +131,7 @@ export const Window = ({
     <Shape
       geometry={rect(w, h, { radius: 12 })}
       fill={theme.surface}
-      stroke={{ color: theme.raised, width: 1.5 }}
+      stroke={{ paint: theme.raised, width: 1.5 }}
       effects={[shadow({ color: "#000000", offset: [0, 10], blur: 24, opacity: 0.1 })]}
     />
     {[theme.red, theme.yellow, theme.green].map((color, i) => (
@@ -162,7 +162,7 @@ export const Chip = ({ label, color, size: [w, h], at = [0, 0] }: ChipProps): Sc
     <Shape
       geometry={rect(w, h, { radius: h / 2 })}
       fill={theme.surface}
-      stroke={{ color: theme.raised, width: 1.5 }}
+      stroke={{ paint: theme.raised, width: 1.5 }}
     />
     <Shape geometry={circle(5)} offset={[h / 2, h / 2]} fill={color} />
     <Text font={mono} size={18} at={[h / 2 + 14, h / 2]} anchor="left" fill={theme.text}>
@@ -194,7 +194,11 @@ export const Glow = ({
 );
 
 const bob = span(0, 2);
-const bobbing = track(0).to(-8, bob, ease.inOut).to(0, bob.next(2), ease.inOut).loop(4);
+
+const bobbing = track(0)
+  .to(-8, bob, { curve: ease.inOut })
+  .to(0, bob.next(2), { curve: ease.inOut })
+  .loop(4);
 
 /** How Blip holds itself on a card. Every part is optional; Blip's resting pose is the favicon. */
 export interface Pose {

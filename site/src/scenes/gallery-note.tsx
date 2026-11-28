@@ -40,8 +40,8 @@ const arrow = (
 const Stroke = ({ d, when }: { d: string; when: Span }): SceneElement => (
   <Shape
     geometry={path.parse(d)}
-    stroke={{ color: page.ink, width: 3.4, cap: "round", join: "round" }}
-    draw={track(0).to(1, when, ease.linear)}
+    stroke={{ paint: page.ink, width: 3.4, cap: "round", join: "round" }}
+    draw={track(0).to(1, when, { curve: ease.linear })}
   />
 );
 

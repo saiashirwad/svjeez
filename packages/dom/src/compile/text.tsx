@@ -1,6 +1,18 @@
 /** @jsxImportSource svjeez */
-import { Run, Shape, Text, blur, font, rect, shadow, type Anim, type SceneElement } from "svjeez";
-import type { Effect, Font } from "svjeez/tools";
+import {
+  Run,
+  Shape,
+  Text,
+  blur,
+  font,
+  rect,
+  shadow,
+  type Anim,
+  type SceneElement,
+  type Effect,
+  type Font,
+} from "svjeez";
+
 import type { Run as Captured, TextNode } from "../schema.ts";
 import { painted, type Context, type Solid } from "./context.ts";
 import { add, sub, type Vec } from "./geometry.ts";

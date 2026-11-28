@@ -33,7 +33,7 @@ A film file default-exports `await film(target, script, options)` (returns a nor
 
 1. **Pipeline:** `capture(el)` (in-page) → `Snapshot` JSON → `record(page, selector, run)` collects `State[]` on each `snap(name, timing)` → `inlineAssets(states)` embeds `@font-face` and images as data URLs → `compile(states)` pairs elements and emits a `morph.between` scene tree. `film()` wraps all of this plus `openPage` and `scene()`.
 2. **Script & settling:** The script receives `{ page, snap, update }` (standard Playwright `page`). Before every `snap()` and after every `update(partialProps)`, `film()` automatically settles (framework tick, `document.fonts.ready`, CSS transitions, and 3 stable layout frames). Any uncaught page exception or `console.error` fails the film.
-3. **Timing & loops:** `snap(name, { over?, hold?, ease?, text? })`: `over` (default `0.6s`, ignored on the first snap) is the transition into this state; `hold` (default `0.8s`) is the rest before the next move. Films loop by default, which warns `loop-seam` unless the last state matches the first. For a one-shot recording pass `loop: false` (and optionally `still`) in `film()` options; changing them reuses cached states.
+3. **Timing & loops:** `snap(name, { duration?, hold?, ease?, text? })`: `duration` (default `0.6s`, ignored on the first snap) is the transition into this state; `hold` (default `0.8s`) is the rest before the next move. Films loop by default, which warns `loop-seam` unless the last state matches the first. For a one-shot recording pass `loop: false` (and optionally `still`) in `film()` options; changing them reuses cached states.
 4. **What becomes scene nodes (and how elements pair):**
    - Each captured DOM node becomes positioned shapes, gradients/backgrounds, borders, shadows, clip-paths, masks, inline SVG subtrees, form controls, and per-line text runs with per-codepoint glyph advances.
    - `compile()` pairs nodes across states in precedence order: `pairBy(node)` → `data-key` → framework identity (React `key`) → `data-part` → `id` → unkeyed sibling order + tag/text similarity. Paired nodes slide, resize, and recolor; unpaired nodes fade in/out. Add `data-key="..."` (or stable React keys) to items that move across lists/columns (avoid clipping/transforming ancestors between old and new parents).
@@ -71,9 +71,9 @@ export default await film(
     await page.mouse.move(300, 150);
     await snap("zero");
     await page.click("#inc");
-    await snap("one", { over: 0.4 });
+    await snap("one", { duration: 0.4 });
     await page.click("#inc");
-    await snap("two", { over: 0.4 });
+    await snap("two", { duration: 0.4 });
   },
   { scheme: "both", title: "Counter", cursor: true, loop: false, viewport: { width: 400, height: 300 } },
 );
@@ -91,9 +91,9 @@ export default await film(
   async ({ snap, update }) => {
     await snap("one");
     await update({ count: 5 });
-    await snap("five", { over: 0.5 });
+    await snap("five", { duration: 0.5 });
     await update({ count: 1 });
-    await snap("back", { over: 0.5, hold: 0.01 });
+    await snap("back", { duration: 0.5, hold: 0.01 });
   },
   { title: "Badge", viewport: { width: 240, height: 80 } },
 );

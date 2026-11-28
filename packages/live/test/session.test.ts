@@ -13,9 +13,14 @@ import {
   StorageError,
   UnknownId,
   defineEdit,
+  type ApplyOptions,
+  type Edit,
+  type Hooks,
+  type Limits,
+  type RawInput,
+  type State,
 } from "../src/index.ts";
 import { issueText } from "../src/props-check.ts";
-import type { ApplyOptions, Edit, Hooks, Limits, RawInput, State } from "../src/index.ts";
 
 const SOURCE = `import { Group, Shape, rect, scene } from "svjeez";
 

@@ -1,17 +1,32 @@
 import { SceneError } from "../model/scene-error";
 import type { Seconds } from "../model/time";
+import { isSpring, type Curve } from "./spring";
 
 export interface Interval {
   readonly start: Seconds;
-  readonly over: Seconds;
+  readonly duration: Seconds;
 }
 
 interface OpenInterval {
   readonly start: Seconds;
-  readonly over?: undefined;
+  readonly duration?: undefined;
 }
 
 export type When = Interval | OpenInterval;
+
+/** Resolve transition timing; only a spring can supply an omitted duration. */
+export const transitionInterval = (when: When, curve: Curve, what: string): Interval => {
+  if (!isWhen(when)) throw new SceneError(`${what} takes a span. Write span(start, duration).`);
+  const duration = when.duration ?? (isSpring(curve) ? curve.settle : undefined);
+
+  if (duration === undefined)
+    throw new SceneError(
+      `${what} with an open span needs a spring. Pass span(start, duration) for another curve.`,
+    );
+  checkWindow(when.start, duration, what);
+
+  return { start: when.start, duration };
+};
 
 export const isWhen = (when: When | Seconds | null | undefined): when is When =>
   typeof when === "object" && when !== null && Number.isFinite(when.start);
@@ -29,7 +44,7 @@ export interface PaceOptions {
 export interface Span extends Interval {
   readonly end: Seconds;
   shift(dt: Seconds): Span;
-  next(over: Seconds, gap?: Seconds): Span;
+  next(duration: Seconds, gap?: Seconds): Span;
   chain<const O extends readonly Seconds[]>(
     ...overs: O
   ): [Span, ...{ -readonly [K in keyof O]: Span }];
@@ -53,23 +68,23 @@ const finite = (value: number, what: string): void => {
 class Range implements Span {
   constructor(
     readonly start: Seconds,
-    readonly over: Seconds,
+    readonly duration: Seconds,
   ) {}
 
   get end(): Seconds {
-    return this.start + this.over;
+    return this.start + this.duration;
   }
 
   shift(dt: Seconds): Range {
     finite(dt, "shift()");
 
-    return build(this.start + dt, this.over, "shift()");
+    return build(this.start + dt, this.duration, "shift()");
   }
 
-  next(over: Seconds, gap: Seconds = 0): Range {
+  next(duration: Seconds, gap: Seconds = 0): Range {
     finite(gap, "next()");
 
-    return build(this.end + gap, over, "next()");
+    return build(this.end + gap, duration, "next()");
   }
 
   chain<const O extends readonly Seconds[]>(
@@ -77,7 +92,7 @@ class Range implements Span {
   ): [Span, ...{ -readonly [K in keyof O]: Span }] {
     const out: Span[] = [this];
 
-    for (const over of overs) out.push(out[out.length - 1]!.next(over));
+    for (const duration of overs) out.push(out[out.length - 1]!.next(duration));
 
     // SAFETY: out holds this span and one per entry of overs, in order, which is the tuple the signature names.
     return out as [Span, ...{ -readonly [K in keyof O]: Span }];
@@ -91,7 +106,7 @@ class Range implements Span {
 
     // SAFETY: the array holds count spans, which is the tuple Spans<N> names for a literal count.
     return Array.from({ length: count }, (_, i) =>
-      build(this.start + i * step, this.over, "cascade()"),
+      build(this.start + i * step, this.duration, "cascade()"),
     ) as Spans<N>;
   }
 
@@ -104,16 +119,16 @@ class Range implements Span {
         `distribute() needs a finite item duration of 0 or more, got ${itemOver}.`,
       );
 
-    if (itemOver > this.over + 1e-9)
+    if (itemOver > this.duration + 1e-9)
       throw new SceneError(
-        `distribute() item duration (${itemOver}s) is longer than this span (${this.over}s).`,
+        `distribute() item duration (${itemOver}s) is longer than this span (${this.duration}s).`,
       );
 
     if (count === 0) return [];
 
     if (count === 1) return [build(this.start, itemOver, "distribute()")];
 
-    const step = (this.over - itemOver) / (count - 1);
+    const step = (this.duration - itemOver) / (count - 1);
 
     return Array.from({ length: count }, (_, i) =>
       build(this.start + i * step, itemOver, "distribute()"),
@@ -132,12 +147,12 @@ class Range implements Span {
 
     const totalGap = gap * (weights.length - 1);
 
-    if (totalGap > this.over + 1e-9)
+    if (totalGap > this.duration + 1e-9)
       throw new SceneError(
-        `pace() gaps (${totalGap}s) exceed this span's duration (${this.over}s).`,
+        `pace() gaps (${totalGap}s) exceed this span's duration (${this.duration}s).`,
       );
 
-    const available = Math.max(0, this.over - totalGap);
+    const available = Math.max(0, this.duration - totalGap);
     const total = weights.reduce((sum, w) => sum + w, 0);
     let at = this.start;
 
@@ -153,7 +168,7 @@ class Range implements Span {
 }
 
 class Tail implements OpenSpan {
-  readonly over = undefined;
+  readonly duration = undefined;
   readonly end = Infinity;
 
   constructor(readonly start: Seconds) {}
@@ -165,34 +180,41 @@ class Tail implements OpenSpan {
   }
 }
 
-function build(start: Seconds, over: Seconds, what: string): Range;
-function build(start: Seconds, over: undefined, what: string): Tail;
-function build(start: Seconds, over: Seconds | undefined, what: string): Range | Tail {
-  if (over === undefined) {
+function build(start: Seconds, duration: Seconds, what: string): Range;
+function build(start: Seconds, duration: undefined, what: string): Tail;
+function build(start: Seconds, duration: Seconds | undefined, what: string): Range | Tail {
+  if (duration === undefined) {
     checkWindow(start, 1, what);
 
     return new Tail(start);
   }
 
-  checkWindow(start, over, what, true);
+  checkWindow(start, duration, what, true);
 
-  return new Range(start, over);
+  return new Range(start, duration);
 }
 
-export const checkWindow = (start: Seconds, over: Seconds, what: string, empty = false): void => {
+export const checkWindow = (
+  start: Seconds,
+  duration: Seconds,
+  what: string,
+  empty = false,
+): void => {
   if (!Number.isFinite(start) || start < 0)
     throw new SceneError(`${what} needs a start of 0 or later, got ${start}.`);
 
-  if (!Number.isFinite(over) || (empty ? over < 0 : over <= 0))
+  if (!Number.isFinite(duration) || (empty ? duration < 0 : duration <= 0))
     throw new SceneError(
       empty
-        ? `${what} needs a length of 0 or more, got ${over}.`
-        : `${what} needs a positive over, got ${over}.`,
+        ? `${what} needs a length of 0 or more, got ${duration}.`
+        : `${what} needs a positive duration, got ${duration}.`,
     );
 };
 
-export function span(start: Seconds, over: Seconds): Span;
+export function span(start: Seconds, duration: Seconds): Span;
 export function span(start: Seconds): OpenSpan;
-export function span(start: Seconds, over?: Seconds): Span | OpenSpan {
-  return over === undefined ? build(start, undefined, "span()") : build(start, over, "span()");
+export function span(start: Seconds, duration?: Seconds): Span | OpenSpan {
+  return duration === undefined
+    ? build(start, undefined, "span()")
+    : build(start, duration, "span()");
 }

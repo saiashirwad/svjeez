@@ -322,11 +322,11 @@ const browser = await renderFrames(
 describe.if(browser)("scheme in a browser", () => {
   const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
 
-  const frame = async (build: () => SceneElement, colorScheme: "light" | "dark") =>
+  const frame = async (build: () => SceneElement, scheme: "light" | "dark") =>
     (
       await renderFrames(svg.emit(scene({ size: [20, 20], duration: 1, title: "Scheme" }, build)), {
         times: [0],
-        colorScheme,
+        scheme,
       })
     ).frames[0]!.png;
 

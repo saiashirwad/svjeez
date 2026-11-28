@@ -2,7 +2,6 @@ import { SceneError } from "../model/scene-error";
 import { contoursOf } from "../model/geometry";
 import type { Contour, Geometry as Outline, Vec } from "../model/ir";
 import { outlineOf, type Geometry } from "./values";
-import { add } from "../model/vec";
 
 const PIECES = 24;
 
@@ -116,32 +115,6 @@ const closed = (outline: Outline, what: string): Contour[] => {
     );
 
   return contours;
-};
-
-export const moved = (geometry: Geometry, by: Vec): Outline => {
-  const outline = outlineOf(geometry);
-
-  if (!by.every((n) => Number.isFinite(n)))
-    throw new SceneError(`moved() needs a finite point to move by, got ${JSON.stringify(by)}.`);
-
-  switch (outline.kind) {
-    case "line":
-      return { ...outline, from: add(outline.from, by), to: add(outline.to, by) };
-    case "points":
-      return { ...outline, points: outline.points.map((point) => add(point, by)) };
-    default:
-      return {
-        kind: "path",
-        contours: contoursOf(outline).map((contour) => ({
-          start: add(contour.start, by),
-          curves: contour.curves.map(
-            ([c1, c2, to]) => [add(c1, by), add(c2, by), add(to, by)] as const,
-          ),
-          closed: contour.closed,
-        })),
-        rule: outline.kind === "path" ? outline.rule : "nonzero",
-      };
-  }
 };
 
 export const subtract = (base: Geometry, ...cuts: readonly Geometry[]): Outline => {

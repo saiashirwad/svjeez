@@ -1,5 +1,4 @@
-import { mix } from "svjeez";
-import type { Hex, Theme, Token } from "svjeez/tools";
+import { mix, type Hex, type Theme, type Token } from "svjeez";
 
 type Rgba = readonly [number, number, number, number];
 
@@ -56,7 +55,7 @@ const opaque = (target: readonly number[], theme: Theme, within: number): Token 
       );
 
       if (off <= within && (!best || off < best.off))
-        best = { token: mix(a, b, percent / 100), off };
+        best = { token: mix(a, b, 1 - percent / 100), off };
     }
 
   return best?.token;
@@ -76,7 +75,7 @@ export const fromTheme = (light: Hex, dark: Hex, theme: Theme): Token | undefine
 
   if (!color || alpha >= 1) return color;
 
-  return mix(color, CLEAR, alpha);
+  return mix(color, CLEAR, 1 - alpha);
 };
 
 /** The CSS that gives the page a theme's tokens as custom properties, light and under `prefers-color-scheme: dark`. */

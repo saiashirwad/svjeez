@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import type { StandardSchemaV1 } from "svjeez";
-import { InvalidValue } from "./errors.ts";
+import { InvalidValue, type Denied } from "./errors.ts";
 import { issueText } from "./props-check.ts";
-import type { Denied } from "./errors.ts";
+
 import type { State } from "./session.ts";
 import type { Edit } from "./types.ts";
 

@@ -24,8 +24,8 @@ export default scene(
       <Shape geometry={canvas.rect} fill={theme.background} />
       <Shape
         geometry={curve}
-        stroke={{ color: theme.line, width: 2.5, cap: "round" }}
-        draw={track(0).to(1, draw, ease.inOut)}
+        stroke={{ paint: theme.line, width: 2.5, cap: "round" }}
+        draw={track(0).to(1, draw, { curve: ease.inOut })}
       />
       <Shape
         geometry={circle(7)}

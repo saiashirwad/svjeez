@@ -1,8 +1,8 @@
 import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
 import type * as Mediabunny from "mediabunny";
-import type { Seconds } from "svjeez/tools";
-import { openScene, type ColorScheme, type SceneOptions } from "svjeez/frames";
+import type { Seconds } from "svjeez";
+import { openScene, type Scheme, type CaptureOptions } from "svjeez/frames";
 
 const FORMATS = {
   mp4: { mime: "video/mp4", codecs: ["avc", "hevc", "vp9", "av1"], alpha: false },
@@ -17,7 +17,7 @@ const QUALITIES = { low: "QUALITY_LOW", medium: "QUALITY_MEDIUM", high: "QUALITY
 
 export type VideoQuality = keyof typeof QUALITIES;
 
-export type VideoOptions = SceneOptions & {
+export type VideoOptions = CaptureOptions & {
   readonly fps?: number;
   readonly loops?: number;
   readonly quality?: VideoQuality;
@@ -35,7 +35,7 @@ export interface Video {
   readonly codec: VideoCodec;
   readonly playTime: Seconds;
   readonly frames: number;
-  readonly colorScheme: ColorScheme;
+  readonly scheme: Scheme;
 }
 
 const isFormat = (format: string): format is VideoFormat => Object.hasOwn(FORMATS, format);
@@ -222,7 +222,7 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
       codec,
       playTime: frames / fps,
       frames,
-      colorScheme: scene.colorScheme,
+      scheme: scene.scheme,
     };
   } finally {
     await scene.close();

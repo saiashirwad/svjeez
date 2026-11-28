@@ -27,7 +27,7 @@ const walk = <T extends Vec>(of: (block: readonly [number, number]) => T) =>
     .slice(1)
     .reduce(
       (path, block, i) =>
-        path.to(of(block), span(START + (HOLD + MOVE) * i + HOLD, MOVE), ease.inOut),
+        path.to(of(block), span(START + (HOLD + MOVE) * i + HOLD, MOVE), { curve: ease.inOut }),
       track<Vec>(of(blocks[0]!)),
     );
 

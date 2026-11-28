@@ -27,7 +27,7 @@ export default await film(
     if ((await page.locator("#card").textContent()) !== "Write testsmerged")
       throw new Error("update lost the note");
 
-    await snap("done", { over: 0.2 });
+    await snap("done", { duration: 0.2 });
   },
   { onDiagnostics: () => {}, viewport: { width: 300, height: 100 } },
 );

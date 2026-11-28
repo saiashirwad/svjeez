@@ -146,7 +146,7 @@ describe("inherit", () => {
         geometry: box(10, 10),
         at: [x, 20],
         fill: "#0000FF",
-        stroke: { color: "#0000FF", width: 1 },
+        stroke: { paint: "#0000FF", width: 1 },
       });
 
     const labels = h(

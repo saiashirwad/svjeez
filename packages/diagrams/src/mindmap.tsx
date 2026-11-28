@@ -12,8 +12,11 @@ import {
   type SceneElement,
   type Span,
   type Vec,
+  type Child,
+  type Color,
 } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkDraws,
   checkIds,
@@ -352,9 +355,9 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.35, (b ?? a)!.over);
+    const duration = Math.min(0.35, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   checkDraws(
@@ -391,7 +394,7 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
           <Shape
             key={id}
             geometry={curve(k.from, k.to)}
-            stroke={{ color: tint(k.to), width: k.from.depth === 0 ? 2.5 : 1.75, cap: "round" }}
+            stroke={{ paint: tint(k.to), width: k.from.depth === 0 ? 2.5 : 1.75, cap: "round" }}
             trim={progress === undefined ? undefined : through(progress, (d): Vec => [0, d])}
           />
         );
@@ -413,8 +416,8 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
               <Shape
                 key="shape"
                 geometry={geo}
-                fill={mix(color, l.colors.background, root ? 0.12 : 0.22)}
-                stroke={{ color, width: 1.5, join: "round" }}
+                fill={mix(color, l.colors.background, 1 - (root ? 0.12 : 0.22))}
+                stroke={{ paint: color, width: 1.5, join: "round" }}
               />
             )}
             {n.lines.map((t, i) => (

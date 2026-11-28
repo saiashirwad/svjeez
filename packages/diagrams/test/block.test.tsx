@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, circle, font, scene, span } from "svjeez";
-import { SceneError, check, svg, type Child } from "svjeez/tools";
+import { Group, Shape, circle, font, scene, span, type Child } from "svjeez";
+
+import { SceneError, check, svg } from "svjeez/tools";
 import { blockDiagram, type BlockSpec } from "../src/block.tsx";
 import type { DiagramColors } from "../src/kit.tsx";
 import type { Box } from "../src/layout/box.ts";

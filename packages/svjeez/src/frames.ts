@@ -1,4 +1,5 @@
 import type { Seconds } from "./model/time";
+import type { Scheme } from "./model/ir";
 import { loopLength, seek } from "./page";
 import { rateOf } from "./svg/rate";
 import { systemColorScheme } from "./scheme";
@@ -18,15 +19,15 @@ export {
 
 export { checkPixels, type CheckOptions, type PixelReport } from "./check/check";
 
-export type ColorScheme = "light" | "dark";
+export type { Scheme };
 
 export type FrameTimes =
   | { readonly times: readonly Seconds[]; readonly count?: never }
   | { readonly count: number; readonly times?: never };
 
-export interface SceneOptions {
+export interface CaptureOptions {
   readonly scale?: number;
-  readonly colorScheme?: ColorScheme | "system";
+  readonly scheme?: Scheme | "system";
   readonly background?: string;
   readonly executablePath?: string;
   /** The scene's length in seconds, when the caller knows it. Without it the length is read from the animations' periods, which can be shorter than the scene (a `duration: 8` scene whose tracks all `.loop(4)` measures 4s). */
@@ -35,15 +36,15 @@ export interface SceneOptions {
   readonly pages?: number;
 }
 
-/** How `Scene.capture` encodes: full-compression PNG, a quicker PNG, or JPEG (no alpha). */
+/** How `CaptureSession.capture` encodes: full-compression PNG, a quicker PNG, or JPEG (no alpha). */
 export type CaptureEncoding = "png" | "fast-png" | "jpeg";
 
 export type FrameOptions = FrameTimes &
-  SceneOptions & {
+  CaptureOptions & {
     readonly sheet?: boolean | { readonly columns?: number };
   };
 
-export interface Scene {
+export interface CaptureSession {
   readonly width: number;
   readonly height: number;
   readonly scale: number;
@@ -51,7 +52,7 @@ export interface Scene {
   /** Whether the scene repeats. When it plays once, `duration` is its length and the last frame is held. */
   readonly loops: boolean;
   readonly playbackRate: number;
-  readonly colorScheme: ColorScheme;
+  readonly scheme: Scheme;
   /** Captures the scene at `time`. With `pages` above 1, calls run in parallel, one per idle tab. */
   capture(time: Seconds, encoding?: CaptureEncoding): Promise<Uint8Array>;
   /** Runs in the first tab only. */
@@ -67,7 +68,7 @@ export interface Frame {
 }
 
 export interface Frames {
-  readonly colorScheme: ColorScheme;
+  readonly scheme: Scheme;
   readonly duration: Seconds;
   readonly loops: boolean;
   readonly frames: readonly Frame[];
@@ -97,31 +98,29 @@ const isSheetOptions = (sheet: FrameOptions["sheet"]): sheet is { readonly colum
 
 type Browser = Awaited<ReturnType<typeof launch>>;
 
-type Stage = Pick<Scene, "width" | "height" | "scale" | "colorScheme" | "playbackRate"> & {
+type Stage = Pick<CaptureSession, "width" | "height" | "scale" | "scheme" | "playbackRate"> & {
   readonly background: string;
   readonly duration: Seconds | undefined;
 };
 
-const resolve = (caller: string, svg: string, options: SceneOptions): Stage => {
+const resolve = (caller: string, svg: string, options: CaptureOptions): Stage => {
   const { width, height } = size(caller, svg);
   const scale = options.scale ?? 1;
 
   if (!(scale > 0 && Number.isFinite(scale)))
     throw new Error(`${caller} needs a positive, finite scale, got ${scale}.`);
 
-  const colorScheme =
-    !options.colorScheme || options.colorScheme === "system"
-      ? systemColorScheme()
-      : options.colorScheme;
+  const scheme =
+    !options.scheme || options.scheme === "system" ? systemColorScheme() : options.scheme;
 
-  if (colorScheme !== "light" && colorScheme !== "dark")
-    throw new Error(`${caller} needs a colorScheme of system, light or dark, got ${colorScheme}.`);
+  if (scheme !== "light" && scheme !== "dark")
+    throw new Error(`${caller} needs a scheme of system, light or dark, got ${scheme}.`);
 
   return {
     width,
     height,
     scale,
-    colorScheme,
+    scheme,
     playbackRate: rateOf(svg),
     background: options.background ?? "Canvas",
     duration: options.duration,
@@ -133,16 +132,16 @@ const ORIGIN = "https://svjeez.local/";
 const stage = async (
   browser: Browser,
   svg: string,
-  { width, height, scale, colorScheme, playbackRate, background, duration: given }: Stage,
-): Promise<Omit<Scene, "close">> => {
+  { width, height, scale, scheme, playbackRate, background, duration: given }: Stage,
+): Promise<Omit<CaptureSession, "close">> => {
   const page = await browser.newPage({
     viewport: { width: Math.ceil(width), height: Math.ceil(height) },
     deviceScaleFactor: scale,
-    colorScheme,
+    colorScheme: scheme,
     reducedMotion: "no-preference",
   });
 
-  const html = `<!doctype html><style>:root{color-scheme:${colorScheme}}body{margin:0}#stage{display:inline-block;line-height:0;background:${background}}</style><div id="stage">${svg}</div>`;
+  const html = `<!doctype html><style>:root{color-scheme:${scheme}}body{margin:0}#stage{display:inline-block;line-height:0;background:${background}}</style><div id="stage">${svg}</div>`;
 
   await page.route(ORIGIN, (route) =>
     route.fulfill({ contentType: "text/html; charset=utf-8", body: html }),
@@ -180,7 +179,7 @@ const stage = async (
     width,
     height,
     scale,
-    colorScheme,
+    scheme,
     duration,
     loops,
     playbackRate,
@@ -198,7 +197,7 @@ const stage = async (
 
       return new Uint8Array(Buffer.from(data, "base64"));
     },
-    // SAFETY: Playwright types the argument as Unboxed<A>, which is A itself for the plain data a Scene passes.
+    // SAFETY: Playwright types the argument as Unboxed<A>, which is A itself for the plain data a CaptureSession passes.
     evaluate: <A, R>(fn: (arg: A) => R | Promise<R>, arg: A) =>
       page.evaluate<R, A>(fn as Parameters<typeof page.evaluate<R, A>>[0], arg),
     addScript: async (path) => {
@@ -208,16 +207,16 @@ const stage = async (
 };
 
 const pooled = (
-  first: Omit<Scene, "close">,
-  ...rest: Omit<Scene, "close">[]
-): Omit<Scene, "close"> => {
+  first: Omit<CaptureSession, "close">,
+  ...rest: Omit<CaptureSession, "close">[]
+): Omit<CaptureSession, "close"> => {
   const idle = [first, ...rest];
-  const waiting: ((page: Omit<Scene, "close">) => void)[] = [];
+  const waiting: ((page: Omit<CaptureSession, "close">) => void)[] = [];
 
   const take = () =>
-    idle.pop() ?? new Promise<Omit<Scene, "close">>((resolve) => waiting.push(resolve));
+    idle.pop() ?? new Promise<Omit<CaptureSession, "close">>((resolve) => waiting.push(resolve));
 
-  const give = (page: Omit<Scene, "close">) => {
+  const give = (page: Omit<CaptureSession, "close">) => {
     const next = waiting.shift();
 
     if (next) next(page);
@@ -240,9 +239,9 @@ const pooled = (
 
 export const openScene = async (
   svg: string,
-  options: SceneOptions = {},
+  options: CaptureOptions = {},
   caller = "openScene()",
-): Promise<Scene> => {
+): Promise<CaptureSession> => {
   const settings = resolve(caller, svg, options);
   const pages = options.pages ?? 1;
 
@@ -285,7 +284,7 @@ export const renderFrames = async (svg: string, options: FrameOptions): Promise<
   const browser = await launch("renderFrames()", options.executablePath);
 
   try {
-    const { duration, loops, colorScheme, capture } = await stage(browser, svg, settings);
+    const { duration, loops, scheme, capture } = await stage(browser, svg, settings);
 
     const spread =
       loops || options.times !== undefined ? undefined : Math.max(1, options.count - 1);
@@ -300,7 +299,7 @@ export const renderFrames = async (svg: string, options: FrameOptions): Promise<
 
     for (const time of times) frames.push({ time, png: await capture(time) });
 
-    if (!options.sheet) return { duration, loops, colorScheme, frames };
+    if (!options.sheet) return { duration, loops, scheme, frames };
     const across = Math.min(columns ?? 4, frames.length);
     const { width, height, scale } = settings;
 
@@ -312,13 +311,13 @@ export const renderFrames = async (svg: string, options: FrameOptions): Promise<
     const sheetPage = await browser.newPage({
       viewport: { width: 1, height: 1 },
       deviceScaleFactor: Math.min(scale, MAX_CAPTURE / sheetSize),
-      colorScheme,
+      colorScheme: scheme,
     });
 
     await sheetPage.setContent(sheetHtml(frames, width, across));
     const sheet = new Uint8Array(await sheetPage.locator("body").screenshot());
 
-    return { duration, loops, colorScheme, frames, sheet };
+    return { duration, loops, scheme, frames, sheet };
   } finally {
     await browser.close();
   }

@@ -211,15 +211,15 @@ const replaced = (list: readonly SceneNode[], target: SceneNode, by: SceneNode):
 interface Seam {
   readonly from: number;
   readonly start: Seconds;
-  readonly over: Seconds;
+  readonly duration: Seconds;
 }
 
 /** How far a tween over `seam` has gone at each time, eased as the morph eases it. */
 const progressOf = (seam: Seam, curve: Curve, timing: Timing): ((t: Seconds) => number) => {
   const passage = new Passage<{ readonly value: number }>({ initial: { value: 0 }, steps: [] }).to(
     { value: 1 },
-    span(seam.start, seam.over),
-    curve,
+    span(seam.start, seam.duration),
+    { curve: curve },
   );
 
   const progress = laneOf(passage.data, 0, timing, mixNumber, "<Series share>");
@@ -244,7 +244,7 @@ interface Neighbour {
  */
 const drifted = (node: SceneNode, neighbours: readonly Neighbour[]): SceneNode => {
   const moving = neighbours.filter(({ seam, frame, reference }) =>
-    Array.from({ length: 9 }, (_, k) => seam.start + (seam.over * k) / 8).some(
+    Array.from({ length: 9 }, (_, k) => seam.start + (seam.duration * k) / 8).some(
       (t) => !sameFrame(frame(t), reference),
     ),
   );
@@ -254,9 +254,12 @@ const drifted = (node: SceneNode, neighbours: readonly Neighbour[]): SceneNode =
   const moments = [
     ...new Set(
       moving.flatMap(({ seam }) => {
-        const count = Math.max(2, Math.ceil(seam.over / STEP));
+        const count = Math.max(2, Math.ceil(seam.duration / STEP));
 
-        return Array.from({ length: count + 1 }, (_, k) => seam.start + (seam.over * k) / count);
+        return Array.from(
+          { length: count + 1 },
+          (_, k) => seam.start + (seam.duration * k) / count,
+        );
       }),
     ),
   ].sort((a, b) => a - b);
@@ -327,26 +330,26 @@ export const shareAcross = (
       if (!copy || !next) return;
       const [leaving, into] = [played[i]!, played[i + 1]!];
       const middle = (leaving.end + into.start) / 2;
-      const over = seams.over ?? Math.max(0, leaving.end - into.start);
+      const duration = seams.duration ?? Math.max(0, leaving.end - into.start);
 
-      if (over <= EPSILON) return;
-      const start = middle - over / 2;
+      if (duration <= EPSILON) return;
+      const start = middle - duration / 2;
 
-      if (start < leaving.start - EPSILON || start + over > into.end + EPSILON)
+      if (start < leaving.start - EPSILON || start + duration > into.end + EPSILON)
         throw new SceneError(
-          `<Series share="${key}"> tweens over ${num(over)}s at the seam after child ${i + 1}, from ${num(start)}s to ${num(start + over)}s, past the two children it joins.`,
+          `<Series share="${key}"> tweens over ${num(duration)}s at the seam after child ${i + 1}, from ${num(start)}s to ${num(start + duration)}s, past the two children it joins.`,
           "Give share a shorter over.",
         );
 
       const earlier = tweens.at(-1);
 
-      if (earlier && start < earlier.start + earlier.over - EPSILON)
+      if (earlier && start < earlier.start + earlier.duration - EPSILON)
         throw new SceneError(
-          `<Series share="${key}">'s tween into child ${i + 2} starts at ${num(start)}s, before the one into child ${i + 1} ends at ${num(earlier.start + earlier.over)}s.`,
+          `<Series share="${key}">'s tween into child ${i + 2} starts at ${num(start)}s, before the one into child ${i + 1} ends at ${num(earlier.start + earlier.duration)}s.`,
           "Give share a shorter over, or the child between them a longer length.",
         );
 
-      tweens.push({ from: i, start: Math.max(0, start), over });
+      tweens.push({ from: i, start: Math.max(0, start), duration });
     });
 
     copies.forEach((copy, i) => {
@@ -378,7 +381,7 @@ export const shareAcross = (
           {
             seam,
             frame,
-            reference: frame(seam.start + seam.over / 2),
+            reference: frame(seam.start + seam.duration / 2),
             weight: (t) => (earlier ? 1 - progress(t) : progress(t)),
           },
         ];
@@ -396,7 +399,9 @@ export const shareAcross = (
         ...(after ? [placed(copies[i + 1]!.node, neighbours.at(-1)!.reference)] : []),
       ];
 
-      const spans = [before, after].flatMap((seam) => (seam ? [span(seam.start, seam.over)] : []));
+      const spans = [before, after].flatMap((seam) =>
+        seam ? [span(seam.start, seam.duration)] : [],
+      );
 
       const merged = (() => {
         try {

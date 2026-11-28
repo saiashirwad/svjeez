@@ -13,8 +13,10 @@ import {
   type Span,
   type Track,
   type Vec,
+  type Child,
+  type Layer,
+  type Layers,
 } from "svjeez";
-import type { Child, Layer, Layers } from "svjeez/tools";
 
 /** Blip's own colors, the same in light and dark. */
 export const BLIP = {
@@ -122,7 +124,7 @@ export const Blip = ({
             ))}
           </Group>
         )}
-        <Shape geometry={stem} stroke={{ color: BLIP.stem, width: 7, cap: "round" }} />
+        <Shape geometry={stem} stroke={{ paint: BLIP.stem, width: 7, cap: "round" }} />
         <Shape
           geometry={circle(9)}
           offset={BULB}
@@ -158,7 +160,7 @@ export const Blip = ({
             </Group>
           ))}
         </Group>
-        <Shape geometry={smile} stroke={{ color: BLIP.ink, width: 4.5, cap: "round" }} />
+        <Shape geometry={smile} stroke={{ paint: BLIP.ink, width: 4.5, cap: "round" }} />
       </Pivot>
     </Group>
   );
@@ -212,27 +214,30 @@ export const jumps = (hops: readonly Hop[]): Jumps => {
     const crouch = span(start, 0.22);
     const push = crouch.next(0.08);
 
-    body = body.to(up(-height), rise, ease.out).to(rest, rise.next(air), ease.in);
+    body = body
+      .to(up(-height), rise, { curve: ease.out })
+      .to(rest, rise.next(air), { curve: ease.in });
 
     const [, climb, top] = push.chain(air / 2, air / 2);
     const [brace, squash, rebound, settle] = span(land - 0.08, 0.08).chain(0.06, 0.12, 0.14);
 
     stretch = stretch
-      .to([1.14, 0.8], crouch, ease.out)
-      .to([0.86, 1.22], push, ease.out)
+      .to([1.14, 0.8], crouch, { curve: ease.out })
+      .to([0.86, 1.22], push, { curve: ease.out })
       .to([0.96, 1.06], climb)
       .to([1, 1], top)
       .to([0.92, 1.1], brace)
-      .to([1.26, 0.74], squash, ease.out)
-      .to([0.95, 1.07], rebound, ease.out)
-      .to([1, 1], settle, ease.pop);
+      .to([1.26, 0.74], squash, { curve: ease.out })
+      .to([0.95, 1.07], rebound, { curve: ease.out })
+      .to([1, 1], settle, { curve: ease.pop });
 
     const lag = span(start + 0.22, 0.08);
     const wobble = span(land - 0.06, 0.06).chain(0.05, 0.08, 0.08, 0.08, 0.08);
 
     bulb = wobble.reduce(
-      (t, beat, i) => t.to([-2, 6, -4, 2.5, -1, 0][i]!, beat, i < 2 ? ease.out : ease.inOut),
-      bulb.to(5, lag).to(-5, lag.next(air), ease.inOut),
+      (t, beat, i) =>
+        t.to([-2, 6, -4, 2.5, -1, 0][i]!, beat, { curve: i < 2 ? ease.out : ease.inOut }),
+      bulb.to(5, lag).to(-5, lag.next(air), { curve: ease.inOut }),
     );
   }
 
@@ -248,7 +253,7 @@ export interface Walk {
 
 /** A waddle over `when`, in `steps` steps. Move Blip along with it: a linear offset over the same span. */
 export const waddle = (when: Span, steps: number): Walk => {
-  const step = when.over / steps;
+  const step = when.duration / steps;
   const half = step / 2;
   const each = Array.from({ length: steps }, (_, i) => i);
   const strides = each.map((i) => span(when.start + i * step, step));
@@ -258,11 +263,13 @@ export const waddle = (when: Span, steps: number): Walk => {
     of.reduce((t, i) => {
       const rising = span(strides[i]!.start, half);
 
-      return t.to(up(height), rising, curve).to(rest, rising.next(half), ease.in);
+      return t
+        .to(up(height), rising, { curve: curve })
+        .to(rest, rising.next(half), { curve: ease.in });
     }, track(rest));
 
   const rock = strides
-    .reduce((t, stride, i) => t.to(i % 2 ? 5 : -5, stride, ease.inOut), track(0))
+    .reduce((t, stride, i) => t.to(i % 2 ? 5 : -5, stride, { curve: ease.inOut }), track(0))
     .to(0, strides.at(-1)!.next(0.15));
 
   const foot = (side: number) => ({

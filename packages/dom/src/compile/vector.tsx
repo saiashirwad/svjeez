@@ -9,8 +9,10 @@ import {
   polygon,
   type Geometry,
   type SceneElement,
+  type ShapeProps,
+  type StrokeProps,
 } from "svjeez";
-import type { ShapeProps, StrokeProps } from "svjeez/tools";
+
 import { isThemed, type Rect, type SvgNode, type Themed } from "../schema.ts";
 import { fade, keyer, painted, type Context } from "./context.ts";
 import { rounded, type Vec } from "./geometry.ts";
@@ -79,7 +81,7 @@ const looks = (node: SvgNode, { ctx, path: where }: Lowering) => {
   const stroke: StrokeProps | undefined =
     color && width > 0
       ? {
-          color,
+          paint: color,
           width,
           cap: capOf(text(style["stroke-linecap"])),
           join: joinOf(text(style["stroke-linejoin"])),

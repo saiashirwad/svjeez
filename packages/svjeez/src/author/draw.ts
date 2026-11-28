@@ -1,13 +1,12 @@
 import type { Cubic, Geometry as Outline, Vec } from "../model/ir";
 import { SceneError } from "../model/scene-error";
 import { isArray } from "../model/guards";
-import { merge, pointAt, reversed, rotated, scaled, spline } from "./geometry";
-import { moved } from "./holes";
+import { merge, moved, pointAt, reversed, rotated, scaled, spline } from "./geometry";
 import { Group, type Child, type SceneElement } from "./nodes";
 import { sampled } from "./recipes";
 import type { Interval } from "./span";
 import { random } from "./random";
-import type { Geometry } from "./values";
+import { finitePoint, type Geometry } from "./values";
 
 /**
  * Drawing primitives that take what a describer knows (a few points, some widths, a target) instead of Bézier
@@ -21,9 +20,7 @@ const round = (n: number): number => Math.round(n * 100) / 100;
 const point = ([x, y]: Vec): Vec => [round(x), round(y)];
 
 const finitePoints = (points: readonly Vec[], what: string): void => {
-  for (const p of points)
-    if (!p.every(Number.isFinite))
-      throw new SceneError(`${what} needs finite points, got ${JSON.stringify(p)}.`);
+  for (const point of points) finitePoint(point, what);
 };
 
 /** The width `share` (0..1) of the way along a list spread evenly from start to end. */
@@ -344,10 +341,10 @@ export interface LimbPoseProps extends LimbOptions {
 
 export interface LimbProps extends LimbPoseProps {
   /**
-   * The window `reach`, `root` and `aim` are sampled over. They receive scene time (`over.start` to
-   * `over.start + over.over`), the same `t` that `limb.pose` takes, so a window that starts late needs no offset.
+   * The window `reach`, `root` and `aim` are sampled over. They receive scene time (`when.start` to
+   * `when.start + when.duration`), the same `t` that `limb.pose` takes, so a window that starts late needs no offset.
    */
-  readonly over: Interval;
+  readonly when: Interval;
   /**
    * A world point the tip joint's content faces: its +x axis points at `aim(t)`, in the same frame as `root`.
    * Without it the tip content turns with the last bone.
@@ -421,7 +418,7 @@ export const limb = Object.assign(solveLimb, { pose });
  * With a function `root` the whole chain moves, and `reach` stays in the parent's frame.
  */
 export const Limb = (props: LimbProps): SceneElement => {
-  const { root, bones, over, aim, tolerance = 0.2, step, bone, joint } = props;
+  const { root, bones, when, aim, tolerance = 0.2, step, bone, joint } = props;
   const solve = pose(props);
   const sampling = { tolerance, ...(step !== undefined && { step }) };
 
@@ -444,16 +441,16 @@ export const Limb = (props: LimbProps): SceneElement => {
   const table: number[][] = [];
 
   for (let r = 0; r <= rows; r++) {
-    const row = rowAt(over.start + (over.over * r) / rows);
+    const row = rowAt(when.start + (when.duration * r) / rows);
     const before = table.at(-1);
     table.push(before ? row.map((a, i) => nearest(a, before[i]!)) : row);
   }
 
   // `sampled` counts t from the start of its window; `reach`, `root` and `aim` read scene time, as `limb.pose` does.
   const angle = (index: number) => (local: number) => {
-    const at = Math.min(rows, Math.max(0, Math.round((local / over.over) * rows)));
+    const at = Math.min(rows, Math.max(0, Math.round((local / when.duration) * rows)));
 
-    return nearest(rowAt(over.start + local)[index]!, table[at]![index]!);
+    return nearest(rowAt(when.start + local)[index]!, table[at]![index]!);
   };
 
   const tip = (): Child => {
@@ -467,7 +464,7 @@ export const Limb = (props: LimbProps): SceneElement => {
       );
 
     return Group({
-      rotate: sampled(angle(bones.length), over, sampling),
+      rotate: sampled(angle(bones.length), when, sampling),
       origin: { frame: [0, 0] },
       children: content,
     });
@@ -475,7 +472,7 @@ export const Limb = (props: LimbProps): SceneElement => {
 
   const chain = (index: number): SceneElement =>
     Group({
-      rotate: sampled(angle(index), over, sampling),
+      rotate: sampled(angle(index), when, sampling),
       origin: { frame: [0, 0] },
       children: [
         bone(bones[index]!, index),
@@ -488,7 +485,7 @@ export const Limb = (props: LimbProps): SceneElement => {
     });
 
   return Group({
-    offset: fixed(root) ? root : sampled((local) => root(over.start + local), over, sampling),
+    offset: fixed(root) ? root : sampled((local) => root(when.start + local), when, sampling),
     children: chain(0),
   });
 };

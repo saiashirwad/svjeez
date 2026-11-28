@@ -414,7 +414,7 @@ type VideoFn = (
     quality?: string;
     workers?: number;
     scale?: number;
-    colorScheme?: string;
+    scheme?: string;
     background?: string;
   },
 ) => Promise<{
@@ -422,7 +422,7 @@ type VideoFn = (
   codec: string;
   frames: number;
   playTime: number;
-  colorScheme: string;
+  scheme: string;
 }>;
 
 interface VideoModule {
@@ -479,7 +479,7 @@ const videoCommand = async (args: string[]): Promise<void> => {
   if (named && named !== format)
     fail(`--format ${format} doesn't match --out ${values.out}. Pass one, or make them agree.`);
   const out = values.out ?? `${basename(file, extname(file))}.${format}`;
-  const colorScheme = parseScheme(values["color-scheme"]);
+  const scheme = parseScheme(values["color-scheme"]);
   const loaded: VideoModule = await loadOptional(VIDEO, "video");
   const encode = loaded.video ?? fail(`${VIDEO} has no video().`);
   const svg = await loadSvg(file, values);
@@ -492,14 +492,14 @@ const videoCommand = async (args: string[]): Promise<void> => {
     quality: values.quality ?? (values.preview ? "low" : undefined),
     workers: number("workers", values.workers),
     scale: number("scale", values.scale) ?? (values.preview ? 1 : undefined),
-    colorScheme,
+    scheme,
     background: values.background,
   });
 
   await mkdir(dirname(resolve(out)), { recursive: true });
   await writeFile(out, video.bytes);
   console.log(
-    `${out}: ${video.codec}, ${video.frames} frames, ${Number(video.playTime.toFixed(3))}s, ${video.colorScheme}`,
+    `${out}: ${video.codec}, ${video.frames} frames, ${Number(video.playTime.toFixed(3))}s, ${video.scheme}`,
   );
 };
 
@@ -525,11 +525,17 @@ const framesCommand = async (args: string[]): Promise<void> => {
   const svg = built.svg;
   report(svg);
 
-  const { duration, loops, colorScheme, frames, sheet } = await renderFrames(svg, {
+  const {
+    duration,
+    loops,
+    scheme: resolvedScheme,
+    frames,
+    sheet,
+  } = await renderFrames(svg, {
     ...when(values.times, values.count, built.scene?.markers),
     duration: built.scene?.duration,
     scale: number("scale", values.scale),
-    colorScheme: scheme,
+    scheme: scheme,
     background: values.background,
     sheet:
       values.sheet || values.columns !== undefined
@@ -564,7 +570,7 @@ const framesCommand = async (args: string[]): Promise<void> => {
   const length = `${Number(duration.toFixed(3))}s`;
 
   console.log(
-    `${loops ? `loop ${length}` : `plays once, ${length}, last frame held`}, ${colorScheme}\n${written.join("\n")}`,
+    `${loops ? `loop ${length}` : `plays once, ${length}, last frame held`}, ${resolvedScheme}\n${written.join("\n")}`,
   );
 };
 
@@ -602,7 +608,7 @@ const perfCommand = async (args: string[]): Promise<void> => {
   const result = await measurePerf(built.svg, {
     ms,
     windows,
-    colorScheme: scheme,
+    scheme: scheme,
     duration: built.scene?.duration,
     loops: built.scene?.loop,
   });
@@ -806,7 +812,7 @@ const checkCommand = async (args: string[]): Promise<void> => {
     const pixels = await checkPixels(svgText, {
       duration: model?.duration,
       ...(times ? { times } : cues && { cues }),
-      colorScheme: scheme,
+      scheme: scheme,
     });
 
     measured = { duration: pixels.duration, times: pixels.times };

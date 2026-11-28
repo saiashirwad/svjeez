@@ -30,7 +30,7 @@ const own = (node: Model.SceneNode): Model.Layer => node.layers.at(-1)!;
 const keysOf = <T,>(value: Model.Animated<T>): readonly Model.Key<T>[] =>
   isLane(value) ? value.keys : [];
 
-const progress = track(0).to(1, span(0.5, 2), ease.inOut).to(0.25, span(3, 0.5));
+const progress = track(0).to(1, span(0.5, 2), { curve: ease.inOut }).to(0.25, span(3, 0.5));
 
 describe("affine mappings", () => {
   test("keep their source's keys and eases one to one", () => {
@@ -56,7 +56,7 @@ describe("affine mappings", () => {
   });
 
   test("a loop stays a loop with its period, and chained maps compose", () => {
-    const theta = track(0).to(360, span(0, 2), ease.linear).loop(2);
+    const theta = track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2);
 
     const node = only(
       made(() => (
@@ -142,7 +142,7 @@ describe("affine mappings", () => {
 });
 
 describe("windows", () => {
-  const draw = track(0).to(1, span(0.5, 2), ease.inOut);
+  const draw = track(0).to(1, span(0.5, 2), { curve: ease.inOut });
 
   const windowed = (from: number, to: number) =>
     own(
@@ -189,7 +189,7 @@ describe("sampled mappings", () => {
     50 + 40 * Math.sin((t * Math.PI) / 180),
   ];
 
-  const angle = track(0).to(360, span(0, 4), ease.inOut);
+  const angle = track(0).to(360, span(0, 4), { curve: ease.inOut });
 
   test("are fitted to few keys that stay within the tolerance", () => {
     const node = only(
@@ -218,7 +218,7 @@ describe("sampled mappings", () => {
           fill="#000000"
           geometry={circle(2)}
           anchor="center"
-          at={track(0).to(360, span(0, 2), ease.linear).loop(2).map(around)}
+          at={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2).map(around)}
         />
       )),
     );
@@ -253,8 +253,8 @@ describe("sampled mappings", () => {
   });
 
   test("sources on different keys are sampled together", () => {
-    const a = track(0).to(10, span(0, 2), ease.linear);
-    const b = track(0).to(10, span(1, 2), ease.linear);
+    const a = track(0).to(10, span(0, 2), { curve: ease.linear });
+    const b = track(0).to(10, span(1, 2), { curve: ease.linear });
 
     const node = only(
       made(() => (
@@ -283,7 +283,7 @@ describe("derived tracks", () => {
             fill="#000000"
             geometry={circle(2)}
             opacity={track(0)
-              .to(1, span(0, 1), ease.linear)
+              .to(1, span(0, 1), { curve: ease.linear })
               .map((p) => 1 - p)}
           />
         </Sequence>
@@ -319,12 +319,13 @@ describe("derived tracks", () => {
       made(() => (
         <Shape
           geometry={circle(2)}
+          // @ts-expect-error mapping sources must be numeric or points
           fill={track<"#000000" | "#ffffff">("#000000")
             .to("#ffffff", span(0, 1))
             .map((c) => c)}
         />
       )),
-    ).toThrow("derived from a track of something other than numbers or points");
+    ).toThrow("map() needs a number or point track");
 
     expect(() =>
       made(() => (
@@ -413,7 +414,9 @@ describe("a derived value that switches", () => {
 });
 
 test("a step function of a track that goes up and comes back compiles", () => {
-  const up = track(0).to(4, span(0, 2), ease.linear).to(0, span(2, 2), ease.linear);
+  const up = track(0)
+    .to(4, span(0, 2), { curve: ease.linear })
+    .to(0, span(2, 2), { curve: ease.linear });
 
   const model = made(() => (
     <Shape fill="#000000" geometry={rect(10, 10)} rotate={up.map((v) => Math.floor(v) * 90)} />
@@ -426,7 +429,7 @@ test("a step function of a track that goes up and comes back compiles", () => {
 });
 
 test("many colors rounded to hex and many long sawtooth moves compile in seconds", () => {
-  const clock = track(0).to(1, span(0, 20), ease.linear);
+  const clock = track(0).to(1, span(0, 20), { curve: ease.linear });
 
   const hex = (u: number) =>
     Math.round(255 * u)

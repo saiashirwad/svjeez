@@ -1,5 +1,13 @@
-import { Group, Shape, circle, ellipse, path, type SceneElement, type Vec } from "svjeez";
-import type { Layers } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  circle,
+  ellipse,
+  path,
+  type SceneElement,
+  type Vec,
+  type Layers,
+} from "svjeez";
 
 const GLASS = "#FFC21A";
 const SHADE = "#F2A900";
@@ -36,7 +44,7 @@ export const Bulb = ({
 }: BulbProps): SceneElement => (
   <Group at={at} anchor="center" origin="center" scale={size / 132} motion={motion}>
     <Group>
-      <Shape geometry={cap} stroke={{ color: RIM, width: 7, cap: "round" }} />
+      <Shape geometry={cap} stroke={{ paint: RIM, width: 7, cap: "round" }} />
       <Shape geometry={circle(9)} offset={[104, 38]} fill={GLASS} />
       <Shape geometry={body} fill={GLASS} />
       <Shape geometry={belly} fill={SHADE} />
@@ -48,7 +56,7 @@ export const Bulb = ({
       <Shape geometry={circle(2.4)} offset={[126, 106]} fill="#FFFFFF" />
       <Shape
         geometry={mood === "happy" ? smile : wobble}
-        stroke={{ color: INK, width: 4.5, cap: "round" }}
+        stroke={{ paint: INK, width: 4.5, cap: "round" }}
       />
     </Group>
   </Group>

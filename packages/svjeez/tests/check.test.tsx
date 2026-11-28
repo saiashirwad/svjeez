@@ -16,8 +16,11 @@ import {
   wiggle,
   type SceneElement,
   type Vec,
+  type Hex,
+  type Layer,
 } from "svjeez";
-import { svg, type Code, type Hex, type Layer, type Problem } from "svjeez/tools";
+
+import { svg, type Code, type Problem } from "svjeez/tools";
 import { startTrace, stopTrace } from "../src/svg/traced";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -44,9 +47,7 @@ const browser = await renderFrames(
 const sans = await font.load(fontFixture("ABeeZee-Regular"));
 
 const findings = async (svg: string, code: Code): Promise<Problem[]> =>
-  (await checkPixels(svg, { colorScheme: "light" })).problems.filter(
-    (found) => found.code === code,
-  );
+  (await checkPixels(svg, { scheme: "light" })).problems.filter((found) => found.code === code);
 
 const BG = () => <Shape geometry={rect(200, 100)} fill="#111111" />;
 
@@ -77,7 +78,7 @@ describe.if(browser)("checkPixels", () => {
       </svg>
     </svg>`;
 
-    const report = await checkPixels(picture, { times: [0, 0.5, 0.9], colorScheme: "light" });
+    const report = await checkPixels(picture, { times: [0, 0.5, 0.9], scheme: "light" });
     const overlaps = report.problems.filter(({ code }) => code === "overlap");
 
     expect(overlaps.map(({ times }) => times)).toEqual([[0.9]]);
@@ -197,7 +198,7 @@ describe.if(browser)("checkPixels", () => {
         geometry={rect(60, 50)}
         at={[x, 10]}
         {...(fill !== undefined && { fill })}
-        stroke={{ color: "#0088FF" }}
+        stroke={{ paint: "#0088FF" }}
         draw={track(0).to(1, span(0.5, 1))}
       />
     );
@@ -265,7 +266,10 @@ describe.if(browser)("checkPixels", () => {
       ).toHaveLength(0);
 
     expect(
-      await findings(blink({ opacity: track(1).to(0.5, span(6, 0.1), ease.hold) }), "loop-seam"),
+      await findings(
+        blink({ opacity: track(1).to(0.5, span(6, 0.1), { curve: ease.hold }) }),
+        "loop-seam",
+      ),
     ).toHaveLength(1);
   });
 
@@ -295,7 +299,7 @@ describe.if(browser)("checkPixels", () => {
           <BG />
           <Shape
             geometry={path().moveTo([20, 80]).lineTo([180, 80])}
-            stroke={{ color: "#FFFFFF", width: 4 }}
+            stroke={{ paint: "#FFFFFF", width: 4 }}
             draw={track(0).to(1, span(0.2, 1))}
           />
         </Group>

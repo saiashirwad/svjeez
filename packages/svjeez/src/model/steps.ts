@@ -1,7 +1,8 @@
 import { SceneError } from "./scene-error";
 import { easeAt, splitEase, staysInside } from "./ease-at";
 import { DEFAULT_EASE, EPSILON, NUDGE, ease, type Ease, type Seconds } from "./time";
-import { isWhen, type When } from "../author/span";
+import { isWhen, transitionInterval, type When } from "../author/span";
+import type { TransitionOptions } from "../author/track";
 import { num } from "./format";
 import { isCurved, splitCurve, type Controls } from "./curve";
 import type { Animated, ClockMark, Key, Lane, Vec } from "./ir";
@@ -17,7 +18,7 @@ import {
 
 export interface Step<V> {
   readonly start: Seconds;
-  readonly over: Seconds;
+  readonly duration: Seconds;
   readonly ease: Curve;
   readonly values: Partial<V>;
   readonly restore?: readonly (keyof V)[];
@@ -36,7 +37,7 @@ export interface PassageData<V> {
   readonly period?: Seconds;
   /** Where in its cycle a loop starts: the lane at t shows the unshifted loop at t + phase. */
   readonly phase?: Seconds;
-  readonly rewind?: { readonly over: Seconds; readonly ease: Curve };
+  readonly rewind?: { readonly duration: Seconds; readonly ease: Curve };
   readonly repeated?: boolean;
 }
 
@@ -50,7 +51,9 @@ const time = (value: Seconds, what: string): Seconds => {
 };
 
 const end = <V>(step: Step<V>): Seconds =>
-  step.until === undefined ? step.start + step.over : Math.min(step.start + step.over, step.until);
+  step.until === undefined
+    ? step.start + step.duration
+    : Math.min(step.start + step.duration, step.until);
 
 const isUntil = (
   value: number | { readonly until: Seconds },
@@ -64,7 +67,7 @@ const cuts = <V>(spring: Step<V>, later: Step<V>): boolean =>
   isSpring(spring.ease) && spring.start < later.start - EPSILON;
 
 const when = <V>(step: Step<V>): string =>
-  step.over === 0 ? `at ${num(step.start)}s` : `from ${num(step.start)}s to ${num(end(step))}s`;
+  step.duration === 0 ? `at ${num(step.start)}s` : `from ${num(step.start)}s to ${num(end(step))}s`;
 
 const collision = <V>(shared: keyof V, a: Step<V>, b: Step<V>): SceneError => {
   const [first, second] = a.start <= b.start ? [a, b] : [b, a];
@@ -72,7 +75,7 @@ const collision = <V>(shared: keyof V, a: Step<V>, b: Step<V>): SceneError => {
 
   return new SceneError(
     `Two steps move ${what} at once: one ${when(first)}, and another ${when(second)}, before the first ends.`,
-    `Start the later step at ${num(end(first))}s or later: the first step's span.next(over) starts where it ends.`,
+    `Start the later step at ${num(end(first))}s or later: the first step's span.next(duration) starts where it ends.`,
   );
 };
 
@@ -83,28 +86,10 @@ export class Passage<V extends object> {
     return new Passage({ ...this.data, ...patch });
   }
 
-  to(values: Partial<V>, when: When, curve: Curve = DEFAULT_EASE): Passage<V> {
-    if (!isWhen(when))
-      throw new SceneError(
-        `to() takes a span, got ${String(when)}. Write .to(value, span(start, over)); a step right after another is span.next(over).`,
-      );
-    const start = time(when.start, "to()");
+  to(values: Partial<V>, when: When, { curve = DEFAULT_EASE }: TransitionOptions = {}): Passage<V> {
+    const interval = transitionInterval(when, curve, "to()");
 
-    if (when.over === undefined) {
-      if (!isSpring(curve))
-        throw new SceneError(
-          "to() with an open span (span(start)) needs a spring, which supplies its own settle duration. Pass span(start, over) for an ease.",
-        );
-
-      return this.#push({ start, over: curve.settle, ease: curve, values });
-    }
-
-    if (!(time(when.over, "to()") > 0))
-      throw new SceneError(
-        `to() needs a positive duration, got ${when.over}. Use set() for a cut.`,
-      );
-
-    return this.#push({ start, over: when.over, ease: curve, values });
+    return this.#push({ ...interval, ease: curve, values });
   }
 
   set(values: Partial<V>, when: When): Passage<V> {
@@ -113,7 +98,7 @@ export class Passage<V extends object> {
         `set() takes when the cut happens as a span, got ${when === undefined ? "none" : JSON.stringify(when)}. Write .set(value, span(at)), or .set(value, step) to cut where a span starts.`,
       );
 
-    return this.#push({ start: time(when.start, "set()"), over: 0, ease: ease.hold, values });
+    return this.#push({ start: time(when.start, "set()"), duration: 0, ease: ease.hold, values });
   }
 
   loop(period: Seconds, options?: LoopOptions): Passage<V> {
@@ -182,14 +167,20 @@ export class Passage<V extends object> {
     for (let pass = 1; pass < passes; pass++) {
       const shift = pass * length;
 
-      copies.push({ start: from + shift, over: 0, ease: ease.hold, values: {}, restore: touched });
+      copies.push({
+        start: from + shift,
+        duration: 0,
+        ease: ease.hold,
+        values: {},
+        restore: touched,
+      });
 
       for (const step of steps) {
         const start = step.start + shift;
 
         if (start >= limit - EPSILON) continue;
         const own = step.until === undefined ? Infinity : step.until + shift;
-        const stop = start + step.over > limit + EPSILON ? Math.min(own, limit) : own;
+        const stop = start + step.duration > limit + EPSILON ? Math.min(own, limit) : own;
 
         copies.push(stop === Infinity ? { ...step, start } : { ...step, start, until: stop });
       }
@@ -198,13 +189,13 @@ export class Passage<V extends object> {
     return this.#with({ steps: copies, repeated: true });
   }
 
-  rewind(over: Seconds, curve: Curve = DEFAULT_EASE): Passage<V> {
-    if (!(time(over, "rewind()") > 0))
-      throw new SceneError(`rewind() needs a positive duration, got ${over}.`);
+  rewind(duration: Seconds, { curve = DEFAULT_EASE }: TransitionOptions = {}): Passage<V> {
+    if (!(time(duration, "rewind()") > 0))
+      throw new SceneError(`rewind() needs a positive duration, got ${duration}.`);
 
     this.#open("rewind()");
 
-    return this.#with({ rewind: { over, ease: curve } });
+    return this.#with({ rewind: { duration, ease: curve } });
   }
 
   #open(what: string): void {
@@ -259,7 +250,7 @@ export const mapped = <V extends object, K extends keyof V, U>(
           ? { ...step, values: {}, restore: ["value"] as const }
           : {
               start: step.start,
-              over: step.over,
+              duration: step.duration,
               ease: step.ease,
               values: pick(step.values),
               ...(step.until !== undefined && { until: step.until }),
@@ -331,7 +322,7 @@ interface Held<T> {
 
 interface Segment<T> {
   readonly start: Seconds;
-  readonly over: Seconds;
+  readonly duration: Seconds;
   readonly ease: Ease;
   readonly value: T;
   readonly via?: Controls;
@@ -374,16 +365,16 @@ const segmentsOf = <T>(
 
     out.push(segment);
     current = segment.value;
-    last = Math.max(last, segment.start + segment.over);
+    last = Math.max(last, segment.start + segment.duration);
 
     moving =
-      segment.over > 0
+      segment.duration > 0
         ? {
-            at: segment.start + segment.over,
+            at: segment.start + segment.duration,
             velocity: () => {
               const parts = componentsOf(mix, where);
               const [a, b] = [parts.split(from), parts.split(segment.value)];
-              const slope = endSlope(segment.ease) / segment.over;
+              const slope = endSlope(segment.ease) / segment.duration;
 
               return a.map((value, c) => (b[c]! - value) * slope);
             },
@@ -394,7 +385,7 @@ const segmentsOf = <T>(
   /** A CurveFn move, from `current`, as linear pieces through the curve's samples. `until` cuts it short. */
   const sweep = (fn: (p: number) => number, step: Step<{ readonly value: T }>, value: T): void => {
     const from = current;
-    const share = Math.min(1, (end(step) - step.start) / step.over);
+    const share = Math.min(1, (end(step) - step.start) / step.duration);
     const samples = sampleCurve(fn).filter(([p]) => p <= share + EPSILON);
 
     if (share < 1 - EPSILON) samples.push([share, fn(share)]);
@@ -403,8 +394,8 @@ const segmentsOf = <T>(
       const [before] = samples[i]!;
 
       apply({
-        start: step.start + step.over * before,
-        over: step.over * (p - before),
+        start: step.start + step.duration * before,
+        duration: step.duration * (p - before),
         ease: ease.linear,
         value: p >= 1 - EPSILON ? value : mix(from, value, f, where),
       });
@@ -430,7 +421,7 @@ const segmentsOf = <T>(
 
       out.push({
         start: start + before.t,
-        over: key.t - before.t,
+        duration: key.t - before.t,
         ease: key.ease ?? DEFAULT_EASE,
         value: parts.join(key.values),
         ...(key.via && { via: key.via }),
@@ -450,46 +441,46 @@ const segmentsOf = <T>(
 
     if (step.restore) {
       if (!same(current, initial))
-        apply({ start: step.start, over: 0, ease: ease.hold, value: initial });
+        apply({ start: step.start, duration: 0, ease: ease.hold, value: initial });
       moving = undefined;
     } else if (value === undefined) return;
     else if (isSpring(curve)) {
       const cut = steps[index + 1]?.start ?? Infinity;
-      const close = step.start + step.over;
+      const close = step.start + step.duration;
       const stop = Math.min(close, cut, step.until ?? Infinity);
 
       spring(curve, step.start, stop, value, stop === close && cut > close + EPSILON);
     } else if (isCurveFn(curve)) sweep(curve, step, value);
-    else if (step.until !== undefined && step.until < step.start + step.over - EPSILON) {
-      const progress = (step.until - step.start) / step.over;
+    else if (step.until !== undefined && step.until < step.start + step.duration - EPSILON) {
+      const progress = (step.until - step.start) / step.duration;
       const [head] = splitEase(curve, progress, "repeat({ until })");
 
       apply({
         start: step.start,
-        over: step.until - step.start,
+        duration: step.until - step.start,
         ease: head,
         value: mix(current, value, easeAt(curve, progress), "repeat({ until })"),
       });
-    } else apply({ start: step.start, over: step.over, ease: curve, value });
+    } else apply({ start: step.start, duration: step.duration, ease: curve, value });
   });
 
   if (data.rewind && !same(current, initial)) {
-    const start = clockEnd - data.rewind.over;
+    const start = clockEnd - data.rewind.duration;
     const curve = data.rewind.ease;
 
     if (start < last - EPSILON)
       throw new SceneError(
-        `rewind(${data.rewind.over}) on ${where} needs the last ${data.rewind.over}s of its ${clockEnd}s clock, but the motion runs until ${last}s.`,
+        `rewind(${data.rewind.duration}) on ${where} needs the last ${data.rewind.duration}s of its ${clockEnd}s clock, but the motion runs until ${last}s.`,
       );
 
     if (isSpring(curve)) spring(curve, start, clockEnd, initial, true);
     else if (isCurveFn(curve))
       sweep(
         curve,
-        { start, over: data.rewind.over, ease: curve, values: { value: initial } },
+        { start, duration: data.rewind.duration, ease: curve, values: { value: initial } },
         initial,
       );
-    else apply({ start, over: data.rewind.over, ease: curve, value: initial });
+    else apply({ start, duration: data.rewind.duration, ease: curve, value: initial });
   }
 
   return { segments: out, last };
@@ -504,13 +495,13 @@ const heldOf = <T>(initial: T, segments: readonly Segment<T>[], period: Seconds)
     const last = keys.at(-1)!;
     const contiguous = segment.start < last.t + nudge;
 
-    if (segment.over >= nudge) {
+    if (segment.duration >= nudge) {
       const via = segment.via && { via: segment.via };
 
       if (contiguous)
         keys[keys.length - 1] = { t: last.t, value: last.value, ease: segment.ease, ...via };
       else keys.push({ t: segment.start, value: current, ease: segment.ease, ...via });
-      keys.push({ t: segment.start + segment.over, value: segment.value, ease: DEFAULT_EASE });
+      keys.push({ t: segment.start + segment.duration, value: segment.value, ease: DEFAULT_EASE });
     } else if (keys.length === 1 && segment.start === 0) {
       keys[0] = { ...last, value: segment.value };
     } else if (contiguous && last.t + nudge > period + EPSILON) {

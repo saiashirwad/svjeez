@@ -18,7 +18,7 @@ npm install @svjeez/fonts svjeez
 - **Exact face matching:** `google()` returns one `Font` (one weight × one slant). Use `google.family()` to load every weight and italic you use—weights are never synthesized. `<Text weight={700}>` requires an exact match in the family; `family.face(weight, italic)` picks the nearest loaded face.
 - **Measurable TTF/OTF:** svjeez measures glyphs at build time. TTF/OTF files embed and measure; WOFF/WOFF2 and `font.system()` cannot be measured and require `<Run advances={[...oneNumberPerChar]}>`.
 - **No glyph fallback:** Any character missing from the loaded face is a build error. Check availability with `font.has(char)`.
-- **Handwriting is centerline strokes:** `casual()` loads EMS Casual Hand (`StrokeFont`). `<Lettering>` draws strokes at fixed width `3.4` centered across `width` at baseline `y`. Use `handwrite(font, text, opts)` to get `{ strokes: [{ d, at, over }], end }` for custom stroke styling and scheduling after `pen.end`.
+- **Handwriting is centerline strokes:** `casual()` loads EMS Casual Hand (`StrokeFont`). `<Lettering>` draws strokes at fixed width `3.4` centered across `width` at baseline `y`. Use `handwrite(font, text, opts)` to get `{ strokes: [{ d, at, duration }], end }` for custom stroke styling and scheduling after `pen.end`.
 
 ## API map
 
@@ -60,8 +60,8 @@ export default scene(
         <Shape
           key={`s${i}`}
           geometry={path.parse(s.d)}
-          stroke={{ color: theme.magenta, width: 3, cap: "round", join: "round" }}
-          draw={track(0).to(1, span(s.at, s.over), ease.linear)}
+          stroke={{ paint: theme.magenta, width: 3, cap: "round", join: "round" }}
+          draw={track(0).to(1, span(s.at, s.duration), { curve: ease.linear })}
         />
       ))}
     </Group>

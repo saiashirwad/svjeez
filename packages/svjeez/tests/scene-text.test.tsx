@@ -14,8 +14,10 @@ import {
   span,
   track,
   type SceneElement,
+  type TextStrokeProps,
 } from "svjeez";
-import { boxesOf, isLane, svg, type Model, type StrokeProps } from "svjeez/tools";
+
+import { boxesOf, isLane, svg, type Model } from "svjeez/tools";
 import { diagnose } from "../src/model/backend";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -562,14 +564,14 @@ describe("morph", () => {
 });
 
 describe("text strokes", () => {
-  const stroked = (stroke: Partial<StrokeProps>, props: { scale?: number } = {}) => (
+  const stroked = (stroke: Partial<TextStrokeProps>, props: { scale?: number } = {}) => (
     <Text
       key="t"
       font={space}
       size={20}
       fill="#000000"
       at={[50, 50]}
-      stroke={{ color: "#ff0000", ...stroke }}
+      stroke={{ paint: "#ff0000", ...stroke }}
       {...props}
     >
       Hi
@@ -581,7 +583,7 @@ describe("text strokes", () => {
       const color = track<`#${string}`>("#ffffff").to("#ff0000", span(1, 1));
       const width = track(2).to(3, span(1, 1));
 
-      return stroked({ color, width });
+      return stroked({ paint: color, width });
     });
 
     const node = textOf(model);
@@ -600,7 +602,7 @@ describe("text strokes", () => {
     const text = emit(made(() => stroked({ under: true })));
 
     const shape = emit(
-      made(() => <Shape geometry={rect(10, 10)} stroke={{ color: "#ff0000", under: true }} />),
+      made(() => <Shape geometry={rect(10, 10)} stroke={{ paint: "#ff0000", under: true }} />),
     );
 
     expect(text).toContain('paint-order="stroke"');
@@ -681,7 +683,7 @@ describe("text along an outline", () => {
   });
 
   test("a start track animates startOffset", () => {
-    const out = emit(along({ start: track(0).to(1, span(0, 1), ease.linear) }));
+    const out = emit(along({ start: track(0).to(1, span(0, 1), { curve: ease.linear }) }));
 
     expect(out).toContain('attributeName="startOffset"');
     expect(out).toContain('values="0;180"');

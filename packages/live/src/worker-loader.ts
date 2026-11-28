@@ -1,12 +1,13 @@
 import { Effect, Layer } from "effect";
-import type { StandardSchemaV1 } from "svjeez";
-import type { Diagnostic, Schema } from "svjeez/tools";
+import { type StandardSchemaV1, type Schema } from "svjeez";
+
+import type { Diagnostic } from "svjeez/tools";
 import { asError, failure } from "./commonjs.ts";
 import { CompileError, RenderError } from "./errors.ts";
 import { schemaOf, NO_PARAMS } from "./param-schema.ts";
 import type { Program, Rendered } from "./program.ts";
-import { GUARD, HOST, Runner, isGenerated, libraryPath } from "./runner.ts";
-import type { Modules } from "./runner.ts";
+import { GUARD, HOST, Runner, isGenerated, libraryPath, type Modules } from "./runner.ts";
+
 import type { JsonObject, JsonSchema } from "./types.ts";
 
 /** What a Worker Loader needs to start an isolate: a subset of Cloudflare's `WorkerCode`, so a binding takes it as is. */
@@ -67,7 +68,8 @@ const hostSource = (modules: Modules, ids: boolean): string => {
   const others = Object.keys(modules.files).filter((p) => p !== modules.entry && p !== GUARD);
   const addons = modules.libraries.filter((name) => !name.startsWith("svjeez"));
 
-  return `import { isScene, isComponent, componentMeta, isStandardJsonSchema, parse, svg, SceneError } from "${libraryPath("svjeez/tools")}";
+  return `import { parse } from "${libraryPath("svjeez")}";
+import { isScene, isComponent, componentMeta, isStandardJsonSchema, svg, SceneError } from "${libraryPath("svjeez/tools")}";
 import { reset } from "${GUARD}";
 import * as entry from ${JSON.stringify(modules.entry)};
 ${others.map((path, i) => `import * as other${i} from ${JSON.stringify(path)};`).join("\n")}

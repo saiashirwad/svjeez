@@ -74,14 +74,16 @@ const pieces: readonly ((at: number, size: Vec) => SceneElement)[] = [
   (at, size) => (
     <Shape
       geometry={waveIn(size)}
-      stroke={{ color: ACCENTS[2], width: 4, cap: "round" }}
-      draw={track(0).to(1, span(at, 1), ease.inOut)}
+      stroke={{ paint: ACCENTS[2], width: 4, cap: "round" }}
+      draw={track(0).to(1, span(at, 1), { curve: ease.inOut })}
     />
   ),
   (at, [w, h]) => (
     <Shape
       geometry={rect(44, 44, { radius: 8 })}
-      at={track<Vec>([40, h / 2 - 22]).to([w - 84, h / 2 - 22], span(at, spring.settle), spring)}
+      at={track<Vec>([40, h / 2 - 22]).to([w - 84, h / 2 - 22], span(at, spring.settle), {
+        curve: spring,
+      })}
       fill={ACCENTS[3]}
       opacity={track(0).to(1, span(at - 0.1, 0.1))}
     />
@@ -97,7 +99,7 @@ export const BasicsSlide = (): SceneElement => (
     name="scene.tsx"
     file={file}
     lands={lands}
-    over={SHOTS.basics.over!}
+    duration={SHOTS.basics.duration!}
     result={(times) => (
       <Group>
         {TILES.map(({ at, size }, i) => (
@@ -111,7 +113,7 @@ export const BasicsSlide = (): SceneElement => (
             <Shape
               geometry={rect(size[0], size[1], { radius: 12 })}
               fill={theme.surface}
-              stroke={{ color: theme.line, width: 1 }}
+              stroke={{ paint: theme.line, width: 1 }}
             />
             {pieces[i]!(times[i]!, size)}
           </Group>

@@ -10,14 +10,13 @@ import {
   type Paint,
   type SceneElement,
   type Vec,
-} from "svjeez";
-import {
-  SceneError,
   type Common,
   type FontValue,
   type PathBuilder,
   type StrokeProps,
-} from "svjeez/tools";
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 
 export type Range = readonly [min: number, max: number];
 

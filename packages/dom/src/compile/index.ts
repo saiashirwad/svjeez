@@ -1,5 +1,15 @@
-import { ease, morph, span, type Curve, type SceneElement, type Span, type Vec } from "svjeez";
-import { expand, type Theme } from "svjeez/tools";
+import {
+  ease,
+  morph,
+  span,
+  type Curve,
+  type SceneElement,
+  type Span,
+  type Vec,
+  type Theme,
+} from "svjeez";
+
+import { expand } from "svjeez/tools";
 import type { Run, Snapshot } from "../schema.ts";
 import type { State } from "../record.ts";
 import { element } from "./box.tsx";
@@ -29,7 +39,7 @@ export {
 
 export interface CompileOptions {
   /** Seconds a move between states takes unless the state says. Default 0.6. */
-  readonly over?: number;
+  readonly duration?: number;
   /**
    * Seconds a state rests before the next move unless it says. Default 0.8, or, for one Snapshot with running animations,
    * as long as they need to be seen: the longest one still to run, or a cycle of an endless one.
@@ -87,7 +97,7 @@ export const compile = (
 const compileStates = (
   input: Snapshot | readonly State[],
   {
-    over = 0.6,
+    duration: transitionDuration = 0.6,
     hold,
     ease: easing = ease.inOut,
     pairBy,
@@ -126,7 +136,7 @@ const compileStates = (
 
   states.forEach((state, i) => {
     const start = duration;
-    const length = i > 0 ? (state.over ?? over) : 0;
+    const length = i > 0 ? (state.duration ?? transitionDuration) : 0;
 
     if (i > 0) {
       spans.push(span(duration, length));
@@ -135,7 +145,7 @@ const compileStates = (
     }
 
     duration += state.hold ?? resting;
-    slots.push({ start, over: length, end: duration });
+    slots.push({ start, duration: length, end: duration });
     eases.push(i > 0 ? curves.at(-1) : undefined);
   });
 
@@ -157,7 +167,7 @@ const compileStates = (
 
   const beats = states.map(({ pointer, snapshot: { root } }, i): Beat => {
     const local = ([x, y]: readonly [number, number]): Vec => [x - root.rect.x, y - root.rect.y];
-    const { start, over, end } = slots[i]!;
+    const { start, duration, end } = slots[i]!;
     const before = slots[i - 1];
 
     return {
@@ -169,9 +179,9 @@ const compileStates = (
         },
       }),
       start,
-      over,
+      duration,
       end,
-      rest: before ? before.end - before.start - before.over : 0,
+      rest: before ? before.end - before.start - before.duration : 0,
       curve: eases[i],
     };
   });

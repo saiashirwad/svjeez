@@ -10,8 +10,13 @@ import {
   type Paint,
   type SceneElement,
   type Vec,
+  type Common,
+  type Hex,
+  type Place,
+  type TextAnchorPlace,
 } from "svjeez";
-import { SceneError, type Common, type Hex, type Place, type TextAnchorPlace } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import { typeset, type Mark, type Typeset } from "./mathjax.ts";
 import { mapRing, pointsOf, type Ring } from "./path.ts";
 
@@ -296,7 +301,7 @@ export function Tex({
             key={`${outlines.length}`}
             geometry={geometry}
             at={at}
-            stroke={{ color: paint, width: round(size * 0.025), join: "round" }}
+            stroke={{ paint: paint, width: round(size * 0.025), join: "round" }}
             draw={within(draw, begin, begin + share * 0.7)}
             opacity={through(within(draw, begin + share * 0.7, begin + share), (p) => 1 - p)}
           />,

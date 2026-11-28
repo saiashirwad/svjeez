@@ -12,8 +12,10 @@ import {
   type SceneElement,
   type Span,
   type Vec,
+  type Child,
 } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkDraws,
   checkIds,
@@ -234,9 +236,9 @@ export function gitGraph<const B extends Record<string, string>>(
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.35, (b ?? a)!.over);
+    const duration = Math.min(0.35, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   checkDraws(
@@ -280,8 +282,8 @@ export function gitGraph<const B extends Record<string, string>>(
   };
 
   const symbol = (c: GitCommit, color: ReturnType<typeof tint>) => {
-    const ground = { color: l.colors.background, width: 2 };
-    const cross = { color: l.colors.background, width: 1.5, cap: "round" as const };
+    const ground = { paint: l.colors.background, width: 2 };
+    const cross = { paint: l.colors.background, width: 1.5, cap: "round" as const };
 
     switch (c.kind ?? "normal") {
       case "highlight":
@@ -303,7 +305,7 @@ export function gitGraph<const B extends Record<string, string>>(
               anchor="center"
               at={[0, 0]}
               fill={l.colors.background}
-              stroke={{ color, width: 2 }}
+              stroke={{ paint: color, width: 2 }}
             />
             <Shape geometry={circle(2.5)} anchor="center" at={[0, 0]} fill={color} />
           </Group>
@@ -368,8 +370,8 @@ export function gitGraph<const B extends Record<string, string>>(
       <Group key={key} offset={offset}>
         <Shape
           geometry={rect(w, tagH, { radius: tagH / 2 })}
-          fill={mix(color, l.colors.background, 0.16)}
-          stroke={{ color, width: 1 }}
+          fill={mix(color, l.colors.background, 0.84)}
+          stroke={{ paint: color, width: 1 }}
         />
         <Text
           font={l.font}
@@ -479,7 +481,7 @@ export function gitGraph<const B extends Record<string, string>>(
               <Shape
                 key="track"
                 geometry={rail}
-                stroke={{ color: mix(color, l.colors.background, 0.45), width: 1, dash: [3, 4] }}
+                stroke={{ paint: mix(color, l.colors.background, 0.55), width: 1, dash: [3, 4] }}
               />
               <Group key="pill" offset={corner}>
                 <Shape geometry={rect(p.w, p.h, { radius: 5 })} fill={color} />
@@ -508,7 +510,7 @@ export function gitGraph<const B extends Record<string, string>>(
               key={id}
               geometry={route(k)}
               stroke={{
-                color: tint(fork || k.j === 0 ? k.c.branch : home),
+                paint: tint(fork || k.j === 0 ? k.c.branch : home),
                 width: 2.5,
                 cap: "round",
                 join: "round",

@@ -75,7 +75,7 @@ export const Caption = ({
   italic = false,
 }: {
   readonly children: string;
-  readonly when: readonly [start: number, over: number];
+  readonly when: readonly [start: number, duration: number];
   readonly fill: Paint;
   readonly y?: number;
   readonly size?: number;

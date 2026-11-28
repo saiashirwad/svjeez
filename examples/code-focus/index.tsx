@@ -102,7 +102,7 @@ export default scene(
           at={[40, 226]}
           fill={theme.blue}
           origin="at"
-          scale={track<[number, number]>([0, 1]).to([1, 1], span(0, total), ease.linear)}
+          scale={track<[number, number]>([0, 1]).to([1, 1], span(0, total), { curve: ease.linear })}
         />
       </Sequence>
     </Group>

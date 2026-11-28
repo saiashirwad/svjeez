@@ -67,7 +67,7 @@ export interface LaneReport {
   readonly source?: Source;
   readonly lane: string;
   readonly backend: "css" | "smil";
-  readonly spans: readonly { readonly start: number; readonly over: number }[];
+  readonly spans: readonly { readonly start: number; readonly duration: number }[];
   readonly period?: number;
 }
 

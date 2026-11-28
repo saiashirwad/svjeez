@@ -1,6 +1,18 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, line, rect, span, type SceneElement, type Span } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  Text,
+  line,
+  rect,
+  span,
+  type SceneElement,
+  type Span,
+  type Child,
+  type Color,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
 import { DIRECTIONS, isVertical, type Box } from "./layout/box.ts";
 import {
@@ -236,9 +248,9 @@ export function erDiagram<
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.4, (b ?? a)!.over);
+    const duration = Math.min(0.4, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   const keys = keyed(lines.map((e) => edgeKey(e.relation.from, e.relation.to)));
@@ -250,7 +262,7 @@ export function erDiagram<
     ...lines.map((e, i) => {
       const t = timed[i];
 
-      return [keys[i]!, t && (e.box ? span(t.start, t.over + LABEL) : t)] as const;
+      return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
 
@@ -296,13 +308,13 @@ export function erDiagram<
               <Shape
                 key="rule"
                 geometry={line([0, s.head], [b.w, s.head])}
-                stroke={{ color: tint, width: 1 }}
+                stroke={{ paint: tint, width: 1 }}
               />
             )}
             <Shape
               key="frame"
               geometry={rect(b.w, b.h, { radius: 6 })}
-              stroke={{ color: tint, width: 1.5 }}
+              stroke={{ paint: tint, width: 1.5 }}
             />
             <Text
               key="name"
@@ -357,7 +369,7 @@ export function erDiagram<
               look={l}
               box={e.box}
               text={e.relation.label}
-              motion={t && pop(span(t.start + t.over, LABEL))}
+              motion={t && pop(span(t.start + t.duration, LABEL))}
             />
           )
         );

@@ -19,7 +19,7 @@ const render = (
   snapshot(
     svg,
     {
-      colorScheme: scheme,
+      scheme: scheme,
       scale,
       background,
       format: "webp",

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { Group, Run, Text, font, scene, type SceneElement } from "svjeez";
-import { svg, type FontValue } from "svjeez/tools";
+import { Group, Run, Text, font, scene, type SceneElement, type FontValue } from "svjeez";
+
+import { svg } from "svjeez/tools";
 import { validateSvg } from "svjeez/frames";
 import { contours, pathData } from "../src/font/glyf";
 import { required, sfnt, u16 } from "../src/font/sfnt";

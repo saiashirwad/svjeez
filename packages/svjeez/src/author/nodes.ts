@@ -66,7 +66,7 @@ export interface Common {
 
 export interface StrokeProps {
   /** One paint, or layers painted bottom to top (on a `<Shape>`); `none` leaves the stroke out. */
-  readonly color: Paints;
+  readonly paint: Paints;
   readonly width?: Anim<number>;
   /** How an open end is finished: cut flat at the end point, rounded, or squared off half a width past it. */
   readonly cap?: "flat" | "round" | "square";
@@ -79,6 +79,11 @@ export interface StrokeProps {
   readonly fixedWidth?: boolean;
   /** Draw the stroke under the fill. */
   readonly under?: boolean;
+}
+
+/** Text takes one stroke paint; shapes and backdrops can stack paints. */
+export interface TextStrokeProps extends Omit<StrokeProps, "paint"> {
+  readonly paint: Anim<Paint>;
 }
 
 export interface Bounds extends Box {
@@ -149,7 +154,7 @@ export interface TextProps extends Omit<Common, "anchor"> {
   /** Opacity of the fill alone (0 to 1), useful alongside `draw` + `stroke`. */
   readonly fillOpacity?: Anim<number>;
   readonly letterSpacing?: number;
-  readonly stroke?: StrokeProps;
+  readonly stroke?: TextStrokeProps;
   /** Draws glyph outlines stroke-by-stroke from 0 to 1 while preserving `<Text>` layout and checks. */
   readonly draw?: Anim<number>;
   /** The window of glyph outlines that shows, `[from, to]` from 0 to 1. */
@@ -186,7 +191,9 @@ export interface PictureProps extends Common {
   readonly zoom?: Anim<number>;
 }
 
-export interface GroupProps extends Common, Backdrop {}
+export interface GroupProps extends Common {
+  readonly children?: Child;
+}
 
 /** Plays its children on the scene's clock from `when`, or on a `clock` that page code can drive. Give one of them. */
 export type SequenceProps = { readonly children?: Child } & (
@@ -197,7 +204,7 @@ export type SequenceProps = { readonly children?: Child } & (
 export type SceneElement =
   | {
       readonly type: "group";
-      readonly props: GroupProps;
+      readonly props: GroupProps & Backdrop;
       readonly children: readonly SceneElement[];
       readonly settle?: Settle;
       readonly layout?: Authored["layout"];
@@ -216,7 +223,7 @@ export type SceneElement =
   | {
       readonly type: "sequence";
       readonly start: Seconds;
-      readonly over?: Seconds;
+      readonly duration?: Seconds;
       readonly clock?: Clock;
       readonly children: readonly SceneElement[];
     }
@@ -308,14 +315,14 @@ export const flat = (child: Child, list?: string): SceneElement[] => {
   return list === undefined ? [child] : [inList(child, list)];
 };
 
-export const Group = ({
-  children,
-  ...props
-}: Common & { readonly children?: Child }): SceneElement => ({
-  type: "group",
-  props,
-  children: flat(children),
-});
+export const Group = ({ children, ...props }: GroupProps): SceneElement => {
+  if ("fill" in props || "stroke" in props || "radius" in props)
+    throw new SceneError(
+      "<Group> does not paint a backdrop. Put a <Shape> behind its children, or use a layout such as <Stack>.",
+    );
+
+  return { type: "group", props, children: flat(children) };
+};
 
 export const Shape = (props: ShapeProps): SceneElement => ({ type: "shape", props });
 
@@ -329,19 +336,19 @@ export const Sequence = ({ when, clock, children }: SequenceProps): SceneElement
   if (when !== undefined && clock !== undefined)
     throw new SceneError(
       "<Sequence> takes when or clock, not both.",
-      "Use when={span(start, over)} to play on the scene's clock, or clock={c} for a clock from clock().",
+      "Use when={span(start, duration)} to play on the scene's clock, or clock={c} for a clock from clock().",
     );
 
   if (clock !== undefined) {
     if (!isClock(clock))
       throw new SceneError(
-        `<Sequence> takes clock={c} with a c from clock(name, span(start, over)), got ${String(clock)}.`,
+        `<Sequence> takes clock={c} with a c from clock(name, span(start, duration)), got ${String(clock)}.`,
       );
 
     return {
       type: "sequence",
       start: clock.start,
-      over: clock.over,
+      duration: clock.duration,
       clock,
       children: flat(children),
     };
@@ -349,13 +356,13 @@ export const Sequence = ({ when, clock, children }: SequenceProps): SceneElement
 
   if (!isWhen(when))
     throw new SceneError(
-      `<Sequence> takes when={span(start, over)}, or when={span(start)} to run to the end, got ${String(when)}.`,
+      `<Sequence> takes when={span(start, duration)}, or when={span(start)} to run to the end, got ${String(when)}.`,
     );
 
   return {
     type: "sequence",
     start: when.start,
-    ...(when.over !== undefined && { over: when.over }),
+    ...(when.duration !== undefined && { duration: when.duration }),
     children: flat(children),
   };
 };

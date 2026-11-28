@@ -47,7 +47,7 @@ describe("layered paints share their geometry", () => {
       <Shape
         key="rim"
         geometry={big}
-        stroke={{ color: ["#000000", { paint: "#FFFFFF", opacity: 0.4 }], width: 3 }}
+        stroke={{ paint: ["#000000", { paint: "#FFFFFF", opacity: 0.4 }], width: 3 }}
       />
     ));
 

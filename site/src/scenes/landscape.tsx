@@ -17,8 +17,11 @@ import {
   type SceneElement,
   type Span,
   type Vec,
+  type Anchor,
+  type Child,
+  type Layers,
 } from "svjeez";
-import type { Anchor, Child, Layers } from "svjeez/tools";
+
 import { BLIP } from "./blip";
 
 /** The picture's own colors by day and by night, which a palette leaves be. */
@@ -70,7 +73,7 @@ export const Sun = ({ at, motion, shine, out }: PieceProps & { shine: Span; out:
     <Group
       origin="at"
       motion={[enter(shine, { from: { scale: 0.6 }, curve: ease.pop }), exit(out)]}
-      rotate={track(0).to(30, span(shine.start, out.end - shine.start), ease.linear)}
+      rotate={track(0).to(30, span(shine.start, out.end - shine.start), { curve: ease.linear })}
     >
       {Array.from({ length: 10 }, (_, i) => (
         <Group rotate={i * 36} origin="at">
@@ -145,7 +148,7 @@ export const Kite = ({
       geometry={path()
         .moveTo([x, y])
         .curveTo([x + 10, y + 56], [x + 50, y + 76], hand)}
-      stroke={{ color: scenery.string, width: 2, cap: "round" }}
+      stroke={{ paint: scenery.string, width: 2, cap: "round" }}
       draw={track(0).to(1, string)}
       motion={exit(out)}
     />

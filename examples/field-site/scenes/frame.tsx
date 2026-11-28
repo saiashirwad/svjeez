@@ -23,10 +23,10 @@ export const Rulers = () => {
   const numbers = (length: number) =>
     Array.from({ length: Math.floor(length / UNIT) - 1 }, (_, index) => (index + 1) * UNIT);
 
-  const hair = { color: "#3A4556", width: 1 } as const;
+  const hair = { paint: "#3A4556", width: 1 } as const;
 
   /** Drawn in from 0 to 1 over `over` seconds from `start`. */
-  const drawn = (start: number, over: number) => track(0).to(1, span(start, over));
+  const drawn = (start: number, duration: number) => track(0).to(1, span(start, duration));
 
   /** A number fades in as the tick beside it is drawn: `at` along a ruler of `length` drawn from 0.1s for 0.8s. */
   const shown = (at: number, length: number) =>
@@ -37,7 +37,7 @@ export const Rulers = () => {
       <Group>
         <Shape
           geometry={moved(rect(WIDTH - 40, HEIGHT - 40), [20, 20])}
-          stroke={{ color: "#1E2633", width: 1 }}
+          stroke={{ paint: "#1E2633", width: 1 }}
           draw={drawn(0, 1)}
         />
         <Shape geometry={ticks(WIDTH, 20, 4, true)} stroke={hair} draw={drawn(0.1, 0.8)} />
@@ -76,7 +76,7 @@ export const Rulers = () => {
             .lineTo([60, 958])
             .lineTo([60 + UNIT, 958])
             .lineTo([60 + UNIT, 950])}
-          stroke={{ color: TEXT, width: 1.5 }}
+          stroke={{ paint: TEXT, width: 1.5 }}
           draw={drawn(0.6, 0.4)}
         />
         <Text
@@ -110,7 +110,7 @@ export const Fallback = () => (
             points.slice(1).reduce((more, point) => more.lineTo(point), drawn.moveTo(points[0]!)),
           path(),
         )}
-        stroke={{ color: value > 0 ? WARM : COOL, width: 1.2 }}
+        stroke={{ paint: value > 0 ? WARM : COOL, width: 1.2 }}
         opacity={0.25 + 0.1 * Math.abs(value)}
       />
     ))}

@@ -110,8 +110,10 @@ export const Listing = ({
       ? [aside.box[0], aside.box[1] + (aside.box[3] - h * fit) / 2]
       : undefined;
 
-  const moved = aside && tucked ? track<Vec>(at).to(tucked, aside.when, spring) : at;
-  const scaled = aside && fit !== undefined ? track(scale).to(fit, aside.when, ease.inOut) : scale;
+  const moved = aside && tucked ? track<Vec>(at).to(tucked, aside.when, { curve: spring }) : at;
+
+  const scaled =
+    aside && fit !== undefined ? track(scale).to(fit, aside.when, { curve: ease.inOut }) : scale;
 
   const flashes = steps.slice(-edits || steps.length).map((when, i) => {
     const index = steps.length - edits + i;
@@ -168,7 +170,8 @@ export const Listing = ({
           at={trace
             .slice(1)
             .reduce(
-              (t, { line: index, at: when }) => t.to(behind(index), span(when, 0.25), ease.inOut),
+              (t, { line: index, at: when }) =>
+                t.to(behind(index), span(when, 0.25), { curve: ease.inOut }),
               track<Vec>(behind(trace[0]!.line)),
             )}
           fill={theme.blue}
@@ -178,7 +181,7 @@ export const Listing = ({
       {states.length === 1
         ? code(states[0]!)
         : morph.between(states.map(code), steps, {
-            curve: steps.every(({ over }) => over >= spring.settle) ? spring : ease.out,
+            curve: steps.every(({ duration }) => duration >= spring.settle) ? spring : ease.out,
           })}
     </Pivot>
   );

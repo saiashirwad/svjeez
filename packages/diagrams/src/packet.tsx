@@ -1,6 +1,7 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, rect, type SceneElement, type Span } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+import { Group, Shape, Text, rect, type SceneElement, type Span, type Child } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkIds,
   extent,
@@ -157,8 +158,8 @@ export function packet<const S extends Record<string, PacketField>>(
                   key="box"
                   geometry={rect(w, rowH, { radius: 3 })}
                   at={[x, y + numH]}
-                  fill={mix(c, l.colors.background, 0.2)}
-                  stroke={{ color: c, width: 1.25 }}
+                  fill={mix(c, l.colors.background, 0.8)}
+                  stroke={{ paint: c, width: 1.25 }}
                 />
                 <Text
                   key="label"

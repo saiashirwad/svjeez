@@ -19,9 +19,9 @@ const walks = [waddle(legs[0], 5), waddle(legs[1], 7), waddle(legs[2], 4)];
 
 /** Out to the right, back past home to the left, and home again, in Blip's own units. */
 const travel = track<Vec>([0, 0])
-  .to([100 / S, 0], legs[0], ease.linear)
-  .to([-100 / S, 0], legs[1], ease.linear)
-  .to([0, 0], legs[2], ease.linear);
+  .to([100 / S, 0], legs[0], { curve: ease.linear })
+  .to([-100 / S, 0], legs[1], { curve: ease.linear })
+  .to([0, 0], legs[2], { curve: ease.linear });
 
 const hops = jumps([
   { land: 2.6, height: 70 },
@@ -29,14 +29,14 @@ const hops = jumps([
 ]);
 
 const turn = span(2.15, 0.42);
-const spin = track(0).to(360, turn, ease.inOut).set(0, span(turn.end));
+const spin = track(0).to(360, turn, { curve: ease.inOut }).set(0, span(turn.end));
 
 const [fall, bounce] = span(4.55, 0.2).chain(0.1);
 
 const trip = track(0)
-  .to(-72, fall, ease.in)
-  .to(-64, bounce, ease.out)
-  .to(0, bounce.next(0.45, 0.35), ease.pop);
+  .to(-72, fall, { curve: ease.in })
+  .to(-64, bounce, { curve: ease.out })
+  .to(0, bounce.next(0.45, 0.35), { curve: ease.pop });
 
 const look = track<Vec>([0, 0])
   .to([6, 0], span(0.2, 0.2))

@@ -1,22 +1,30 @@
 import { SceneError } from "../model/scene-error";
 import { DEFAULT_EASE, NUDGE, ease, type Seconds } from "../model/time";
 import { random } from "./random";
-import { checkWindow, span, type Interval } from "./span";
+import { checkWindow, span, transitionInterval, type Interval, type When } from "./span";
 import { alongOutline, contoursOf, lengthOf } from "../model/geometry";
 import { through } from "./derived";
 import type { Vec } from "../model/ir";
 import { pair } from "../model/lane";
 import type { Curve } from "./spring";
-import { track, type Anim, type Goal, type Layer, type LayerValues, type Track } from "./track";
+import {
+  track,
+  type Anim,
+  type Goal,
+  type Layer,
+  type LayerValues,
+  type Track,
+  type TransitionOptions,
+} from "./track";
 import { outlineOf, type Geometry } from "./values";
 import { isNumber, isArray } from "../model/guards";
 
 const REST = { offset: [0, 0], rotate: 0, scale: 1, skew: 0, opacity: 1 } as const;
 
-const closed = ({ start, over }: Interval, what: string): Interval => {
-  checkWindow(start, over, what);
+const closed = ({ start, duration }: Interval, what: string): Interval => {
+  checkWindow(start, duration, what);
 
-  return { start, over };
+  return { start, duration };
 };
 
 // SAFETY: values is a LayerValues, so its own keys are layer value names.
@@ -28,43 +36,46 @@ const rest = (values: LayerValues): LayerValues =>
 
 /** A layer with one track per key that both ends give, from one end to the other. */
 const between = (from: LayerValues, to: LayerValues, when: Interval, curve: Curve): Layer => ({
-  ...(from.offset && to.offset && { offset: track<Vec>(from.offset).to(to.offset, when, curve) }),
+  ...(from.offset &&
+    to.offset && { offset: track<Vec>(from.offset).to(to.offset, when, { curve: curve }) }),
   ...(from.rotate !== undefined &&
-    to.rotate !== undefined && { rotate: track(from.rotate).to(to.rotate, when, curve) }),
+    to.rotate !== undefined && {
+      rotate: track(from.rotate).to(to.rotate, when, { curve: curve }),
+    }),
   ...(from.scale !== undefined &&
     to.scale !== undefined && {
-      scale: track<Vec>(pair(from.scale)).to(pair(to.scale), when, curve),
+      scale: track<Vec>(pair(from.scale)).to(pair(to.scale), when, { curve: curve }),
     }),
   ...(from.skew !== undefined &&
-    to.skew !== undefined && { skew: track(from.skew).to(to.skew, when, curve) }),
+    to.skew !== undefined && { skew: track(from.skew).to(to.skew, when, { curve: curve }) }),
   ...(from.opacity !== undefined &&
-    to.opacity !== undefined && { opacity: track(from.opacity).to(to.opacity, when, curve) }),
+    to.opacity !== undefined && {
+      opacity: track(from.opacity).to(to.opacity, when, { curve: curve }),
+    }),
 });
 
-export interface EnterOptions {
+export interface EnterOptions extends TransitionOptions {
   /** Where it starts, merged over `{ opacity: 0 }`: it is hidden before its span unless you pass an `opacity` yourself. */
   readonly from?: LayerValues;
-  readonly curve?: Curve;
 }
 
-export const enter = (when: Interval, { from, curve = DEFAULT_EASE }: EnterOptions = {}): Layer => {
-  const { start, over } = closed(when, "enter()");
+export const enter = (when: When, { from, curve = DEFAULT_EASE }: EnterOptions = {}): Layer => {
+  const { start, duration } = transitionInterval(when, curve, "enter()");
   const first: LayerValues = { opacity: 0, ...from };
 
-  return between(first, rest(first), span(start, over), curve);
+  return between(first, rest(first), span(start, duration), curve);
 };
 
-export interface ExitOptions {
+export interface ExitOptions extends TransitionOptions {
   /** Where it ends, merged over `{ opacity: 0 }`: it is gone after its span unless you pass an `opacity` yourself. */
   readonly to?: LayerValues;
-  readonly curve?: Curve;
 }
 
-export const exit = (when: Interval, { to, curve = DEFAULT_EASE }: ExitOptions = {}): Layer => {
-  const { start, over } = closed(when, "exit()");
+export const exit = (when: When, { to, curve = DEFAULT_EASE }: ExitOptions = {}): Layer => {
+  const { start, duration } = transitionInterval(when, curve, "exit()");
   const last: LayerValues = { opacity: 0, ...to };
 
-  return between(rest(last), last, span(start, over), curve);
+  return between(rest(last), last, span(start, duration), curve);
 };
 
 export interface WiggleOptions {
@@ -95,7 +106,9 @@ export const wiggle = (amplitude: LayerValues, options: WiggleOptions): Layer =>
     let out = from;
 
     for (let i = 1; i <= count; i++)
-      out = out.to(at(i % count), span(((i - 1) * period) / count, period / count), curve);
+      out = out.to(at(i % count), span(((i - 1) * period) / count, period / count), {
+        curve: curve,
+      });
 
     return out.loop(period);
   };
@@ -104,6 +117,7 @@ export const wiggle = (amplitude: LayerValues, options: WiggleOptions): Layer =>
   const rotate = amplitude.rotate === undefined ? undefined : noise(amplitude.rotate);
   const scale = amplitude.scale === undefined ? undefined : pair(amplitude.scale).map(noise);
   const offset = amplitude.offset === undefined ? undefined : amplitude.offset.map(noise);
+  const skew = amplitude.skew === undefined ? undefined : noise(amplitude.skew);
 
   const bounded = (i: number): number => Math.min(1, Math.max(0, 1 + opacity![i]!));
   const grown = (i: number): Vec => [1 + scale![0]![i]!, 1 + scale![1]![i]!];
@@ -116,6 +130,7 @@ export const wiggle = (amplitude: LayerValues, options: WiggleOptions): Layer =>
     ...(rotate && { rotate: looped(track(rotate[0]!), (i) => rotate[i]!) }),
     ...(scale && { scale: looped(track(grown(0)), grown) }),
     ...(offset && { offset: looped(track(shifted(0)), shifted) }),
+    ...(skew && { skew: looped(track(skew[0]!), (i) => skew[i]!) }),
   };
 };
 
@@ -155,7 +170,7 @@ export interface SampledOptions {
 
 interface Kept<T> {
   readonly start: Seconds;
-  readonly over: Seconds;
+  readonly duration: Seconds;
   readonly value: T;
 }
 
@@ -238,7 +253,7 @@ const simplified = <T>(
   what: string,
 ): Simplified<T> => {
   const { step = 0.05, tolerance = 0.25 } = options;
-  const { start: from, over: duration } = closed(window, what);
+  const { start: from, duration } = closed(window, what);
 
   if (!Number.isFinite(step) || step <= 0)
     throw new SceneError(`${what} needs a positive step, got ${step}.`);
@@ -275,13 +290,13 @@ const simplified = <T>(
   const kept: Kept<T>[] = [];
 
   runs.forEach((run, r) => {
-    if (r > 0) kept.push({ start: from + run[0]!.t, over: 0, value: run[0]!.value });
+    if (r > 0) kept.push({ start: from + run[0]!.t, duration: 0, value: run[0]!.value });
     const keep = run.length > 1 ? ramerDouglasPeucker(run, tolerance) : [];
 
     for (let j = 1; j < keep.length; j++) {
       const [a, b] = [run[keep[j - 1]!]!, run[keep[j]!]!];
 
-      kept.push({ start: from + a.t, over: b.t - a.t, value: b.value });
+      kept.push({ start: from + a.t, duration: b.t - a.t, value: b.value });
     }
   });
 
@@ -356,8 +371,11 @@ const sampledTrack = <T extends number | Vec | Geometry>(
   const { first, kept } = simplified(window, read, points, options, "sampled()");
   let out = track<number | Vec | Geometry>(first);
 
-  for (const { start, over, value } of kept)
-    out = over > 0 ? out.to(value, span(start, over), ease.linear) : out.set(value, span(start));
+  for (const { start, duration, value } of kept)
+    out =
+      duration > 0
+        ? out.to(value, span(start, duration), { curve: ease.linear })
+        : out.set(value, span(start));
 
   // SAFETY: every sample is a T, so every value of the track is a Sampled<T>.
   return out as Track<Sampled<T>>;

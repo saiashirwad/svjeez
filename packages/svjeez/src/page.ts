@@ -15,6 +15,7 @@ export {
   type Player,
   type PlayerOptions,
   type Scheme,
+  type ShowOptions,
   type Trigger,
 } from "./player";
 

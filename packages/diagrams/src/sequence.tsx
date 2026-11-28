@@ -12,8 +12,11 @@ import {
   track,
   type SceneElement,
   type Span,
+  type Child,
+  type Hex,
 } from "svjeez";
-import { SceneError, type Child, type Hex } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import { sequence as layout, type SequenceRow } from "./layout/sequence.ts";
 import type { Box, Size } from "./layout/box.ts";
 import {
@@ -222,8 +225,8 @@ export function sequence<const A extends Record<string, Labelled>>(
   const shown = schedule(options.reveal, rowIds, WHAT);
   const beats: readonly (Span | undefined)[] = rowIds.map((id) => shown.get(id));
 
-  const drawOf = (beat: Span) => span(beat.start, Math.min(0.5, beat.over * 0.7));
-  const fadeOf = (beat: Span) => span(beat.start, Math.min(0.25, beat.over));
+  const drawOf = (beat: Span) => span(beat.start, Math.min(0.5, beat.duration * 0.7));
+  const fadeOf = (beat: Span) => span(beat.start, Math.min(0.25, beat.duration));
   checkDraws(
     options.draw,
     leaves.flatMap((row, i) => (row.kind === "note" ? [] : [`message-${i + 1}`])),
@@ -252,14 +255,14 @@ export function sequence<const A extends Record<string, Labelled>>(
 
     return track(rect(b.w, 0)).to(
       rect(b.w, b.h),
-      span(first.start, Math.max(end.start + end.over - first.start, 0.05)),
-      ease.linear,
+      span(first.start, Math.max(end.start + end.duration - first.start, 0.05)),
+      { curve: ease.linear },
     );
   };
 
   const pad = (b: Box): Box => ({ x: b.x - 3, y: b.y - 1, w: b.w + 6, h: b.h + 2 });
 
-  const noteTint = mix(l.colors.accent, l.colors.background, 0.12);
+  const noteTint = mix(l.colors.accent, l.colors.background, 0.88);
   const edgeLine = l.colors.muted;
   const widest = Math.max(1, ...leaves.map((x) => x.number ?? 0));
   const badge = Math.max(8, Math.ceil(l.measure(String(widest), l.small) / 2) + 4);
@@ -278,10 +281,10 @@ export function sequence<const A extends Record<string, Labelled>>(
               at={[b.x, b.y]}
               fill={
                 given.color
-                  ? mix(given.color, l.colors.background, (given.opacity ?? 1) * 0.12)
-                  : mix(l.colors.line, l.colors.background, 0.12)
+                  ? mix(given.color, l.colors.background, 1 - (given.opacity ?? 1) * 0.12)
+                  : mix(l.colors.line, l.colors.background, 0.88)
               }
-              stroke={{ color: l.colors.line, width: 1 }}
+              stroke={{ paint: l.colors.line, width: 1 }}
             />
             {g.label && given.label !== undefined && (
               <Text
@@ -308,7 +311,7 @@ export function sequence<const A extends Record<string, Labelled>>(
             key={`rect-${i}`}
             geometry={rect(b.w, b.h)}
             at={[b.x, b.y]}
-            fill={mix(f.color!, l.colors.background, f.opacity)}
+            fill={mix(f.color!, l.colors.background, 1 - f.opacity)}
             opacity={beat && fade(beat)}
           />
         );
@@ -317,7 +320,7 @@ export function sequence<const A extends Record<string, Labelled>>(
         <Shape
           key={`${id}:life`}
           geometry={line([a.x + dx, a.y + dy], [b.x + dx, b.y + dy])}
-          stroke={{ color: l.colors.line, width: 1, dash: [3, 4] }}
+          stroke={{ paint: l.colors.line, width: 1, dash: [3, 4] }}
         />
       ))}
       {actors.map((a) => (
@@ -345,8 +348,8 @@ export function sequence<const A extends Record<string, Labelled>>(
             key={`bar-${i}`}
             geometry={grow(bar.at, bar.until, b)}
             at={[b.x, b.y]}
-            fill={mix(l.colors.accent, l.colors.background, 0.25)}
-            stroke={{ color: l.colors.accent, width: 1 }}
+            fill={mix(l.colors.accent, l.colors.background, 0.75)}
+            stroke={{ paint: l.colors.accent, width: 1 }}
             opacity={beat && fade(beat)}
           />
         );
@@ -363,7 +366,7 @@ export function sequence<const A extends Record<string, Labelled>>(
               key="frame"
               geometry={rect(b.w, b.h, { radius: 3 })}
               at={[b.x, b.y]}
-              stroke={{ color: edgeLine, width: 1 }}
+              stroke={{ paint: edgeLine, width: 1 }}
             />
             {g.tab && (
               <Center
@@ -373,7 +376,7 @@ export function sequence<const A extends Record<string, Labelled>>(
                 height={g.tab.h}
                 radius={3}
                 fill={noteTint}
-                stroke={{ color: edgeLine, width: 1 }}
+                stroke={{ paint: edgeLine, width: 1 }}
               >
                 <Text font={l.font} size={l.small} weight={l.weight} fill={l.colors.text}>
                   {f.keyword}
@@ -392,7 +395,7 @@ export function sequence<const A extends Record<string, Labelled>>(
                   <Shape
                     key="rule"
                     geometry={line([b.x, d.y + dy], [b.x + b.w, d.y + dy])}
-                    stroke={{ color: edgeLine, width: 1, dash: [5, 4] }}
+                    stroke={{ paint: edgeLine, width: 1, dash: [5, 4] }}
                   />
                   {d.label && text !== undefined && (
                     <Chip key="label" look={l} box={pad(move(d.label))} text={`[${text}]`} />
@@ -417,7 +420,7 @@ export function sequence<const A extends Record<string, Labelled>>(
               height={box.h}
               radius={4}
               fill={noteTint}
-              stroke={{ color: l.colors.accent, width: 1 }}
+              stroke={{ paint: l.colors.accent, width: 1 }}
               motion={beat && pop(fadeOf(beat))}
             >
               <Text font={l.font} size={l.small} fill={l.colors.text}>

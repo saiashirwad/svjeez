@@ -3,7 +3,7 @@ import { DEFAULT_EASE, EPSILON, ease, type Seconds } from "../model/time";
 import { num } from "../model/format";
 import { span, type Span, type When } from "./span";
 import type { Vec } from "../model/ir";
-import { isSpring, type Curve } from "./spring";
+import type { Curve } from "./spring";
 import { isAnchor, type Anchor } from "./refs";
 import type { Geometry } from "./values";
 import { Passage, type LoopOptions, type Timing } from "../model/steps";
@@ -21,6 +21,10 @@ import { isString } from "../model/guards";
 /** What a step of a track can go to: a point track can also go to an anchor, resolved after layout. */
 export type Goal<T> = T extends Vec ? T | Anchor : T;
 
+export interface TransitionOptions {
+  readonly curve?: Curve;
+}
+
 /**
  * A timeline nodes read. A track is a value: `to`, `set`, `loop`, `repeat` and `rewind` each return a new track with
  * that step added, and leave the one they are called on as it was.
@@ -28,7 +32,7 @@ export type Goal<T> = T extends Vec ? T | Anchor : T;
 export interface Track<T> {
   /** The span of the last step. */
   readonly span: Span;
-  to(value: Goal<T>, when: When, curve?: Curve): Track<T>;
+  to(value: Goal<T>, when: When, options?: TransitionOptions): Track<T>;
   set(value: Goal<T>, when: When): Track<T>;
   /**
    * Repeats the clock's first `period` seconds forever: the cycle is [0, period), counted from 0s and not from the
@@ -42,9 +46,16 @@ export interface Track<T> {
    */
   loop(period: Seconds, options?: LoopOptions): Track<T>;
   repeat(times: number | { readonly until: Seconds }): Track<T>;
-  rewind(over: Seconds, curve?: Curve): Track<T>;
-  map<const U>(fn: (value: T) => U, options?: MapOptions): Derived<U>;
-  with<const S extends readonly Source[]>(...others: S): Together<[T, ...ValuesOf<S>]>;
+  rewind(duration: Seconds, options?: TransitionOptions): Track<T>;
+  map<const U>(
+    this: T extends number | Vec ? Track<T> : never,
+    fn: (value: T) => U,
+    options?: MapOptions,
+  ): Derived<U>;
+  with<const S extends readonly Source[]>(
+    this: T extends number | Vec ? Track<T> : never,
+    ...others: S
+  ): Together<[T, ...ValuesOf<S>]>;
 }
 
 export type Anim<T> = T | Track<T> | Derived<T>;
@@ -74,11 +85,11 @@ class ValueTrack<T> implements Track<T> {
     return this.#last;
   }
 
-  to(value: Goal<T>, when: When, curve: Curve = curveFor(value)): Track<T> {
-    const next = this.passage.to({ value: stored(value) }, when, curve);
-    const over = when.over ?? (isSpring(curve) ? curve.settle : 0);
+  to(value: Goal<T>, when: When, { curve = curveFor(value) }: TransitionOptions = {}): Track<T> {
+    const next = this.passage.to({ value: stored(value) }, when, { curve });
+    const duration = next.data.steps.at(-1)!.duration;
 
-    return new ValueTrack(next, span(when.start, over));
+    return new ValueTrack(next, span(when.start, duration));
   }
 
   set(value: Goal<T>, when: When): Track<T> {
@@ -93,8 +104,11 @@ class ValueTrack<T> implements Track<T> {
     return new ValueTrack(this.passage.repeat(times), this.#last);
   }
 
-  rewind(over: Seconds, curve: Curve = curveFor(this.passage.data.initial.value)): Track<T> {
-    return new ValueTrack(this.passage.rewind(over, curve), this.#last);
+  rewind(
+    duration: Seconds,
+    { curve = curveFor(this.passage.data.initial.value) }: TransitionOptions = {},
+  ): Track<T> {
+    return new ValueTrack(this.passage.rewind(duration, { curve }), this.#last);
   }
 
   map<const U>(fn: (value: T) => U, options: MapOptions = {}): Derived<U> {
@@ -102,7 +116,7 @@ class ValueTrack<T> implements Track<T> {
   }
 
   with<const S extends readonly Source[]>(...others: S): Together<[T, ...ValuesOf<S>]> {
-    // SAFETY: a track of anything but numbers or points is refused when it is lowered, where its values are read.
+    // SAFETY: together() validates numeric/point sources; Together retains each source's type and position.
     return together([this as Track<number>, ...others]) as Together<[T, ...ValuesOf<S>]>;
   }
 }
@@ -153,7 +167,7 @@ export function keyframes<T>(frames: readonly Keyframe<T>[]): Track<T> {
         `keyframes() takes times in increasing order, but ${num(time)}s comes after ${num(previous)}s.`,
         "Sort the frames by time and give each its own time; use .set() for a cut.",
       );
-    result = result.to(value, span(previous, time - previous), curve);
+    result = result.to(value, span(previous, time - previous), { curve });
     previous = time;
   }
 

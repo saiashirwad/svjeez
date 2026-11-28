@@ -119,7 +119,7 @@ const masked = <P extends Pick<Common, "mask">>(props: P): P => {
 
 /** How long what is at the root of an element plays: the end of its last `<Sequence>`, seen through fragments and groups. */
 export const rootLength = (element: SceneElement): Seconds | undefined => {
-  if (element.type === "sequence") return element.start + (element.over ?? 0);
+  if (element.type === "sequence") return element.start + (element.duration ?? 0);
 
   if (element.type !== "fragment" && element.type !== "group") return undefined;
   const ends = element.children.flatMap((child) => rootLength(child) ?? []);
@@ -166,9 +166,9 @@ export const expand = (element: SceneElement): SceneElement => {
 
       const children = element.children.map((child, index): SceneElement => {
         const body = expand(child);
-        const over = rootLength(body);
+        const duration = rootLength(body);
 
-        if (over === undefined)
+        if (duration === undefined)
           throw new SceneError(
             "A <Series> child has no length: it holds no <Sequence> at its root, so there is no telling when the next starts.",
             "Wrap it in <Sequence when={span(0, n)}>.",
@@ -182,9 +182,9 @@ export const expand = (element: SceneElement): SceneElement => {
             "Make the gap smaller than the child before it is long.",
             { node: "<Series>", ...(writtenAt(child) && { source: writtenAt(child)! }) },
           );
-        end = start + over;
+        end = start + duration;
 
-        return { type: "sequence", start, over, children: [body] };
+        return { type: "sequence", start, duration, children: [body] };
       });
 
       return sourced(element, {

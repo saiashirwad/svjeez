@@ -1,6 +1,19 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, ease, enter, line, polygon, rect, track, type Span } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  Text,
+  ease,
+  enter,
+  line,
+  polygon,
+  rect,
+  track,
+  type Span,
+  type Child,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkIds,
   extent,
@@ -286,9 +299,9 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
   const bottom = top + tasks.length * row;
   const height = Math.ceil(bottom + 10 + l.small * 1.3 + PAD);
 
-  const band = mix(l.colors.line, l.colors.background, 0.1);
-  const off = mix(l.colors.line, l.colors.background, 0.18);
-  const doneFill = mix(l.colors.line, l.colors.background, 0.35);
+  const band = mix(l.colors.line, l.colors.background, 0.9);
+  const off = mix(l.colors.line, l.colors.background, 0.82);
+  const doneFill = mix(l.colors.line, l.colors.background, 0.65);
   const rowOf = new Map(ids.map((id, i) => [id, i]));
 
   const parts = new Map<string, Span | undefined>(ids.map((id) => [id, beats.get(id)]));
@@ -305,7 +318,7 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
       };
 
     if (t.active)
-      return { fill: mix(base, l.colors.background, 0.25), stroke: base, ink: l.colors.text };
+      return { fill: mix(base, l.colors.background, 0.75), stroke: base, ink: l.colors.text };
 
     return { fill: base, stroke: base, ink: l.colors.background };
   };
@@ -356,7 +369,7 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
         <Group key={`tick-${i}`}>
           <Shape
             geometry={line([x(t), top], [x(t), bottom + 4])}
-            stroke={{ color: l.colors.line, width: 1, dash: [1, 3] }}
+            stroke={{ paint: l.colors.line, width: 1, dash: [1, 3] }}
             opacity={0.7}
           />
           <Text
@@ -373,7 +386,7 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
       <Shape
         key="axis"
         geometry={line([left, bottom], [left + plot, bottom])}
-        stroke={{ color: l.colors.line, width: 1 }}
+        stroke={{ paint: l.colors.line, width: 1 }}
       />
       {spec.title !== undefined && (
         <Text
@@ -409,7 +422,7 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
             anchor="center"
             at={[cx, y + bar / 2]}
             fill={c.fill}
-            stroke={{ color: c.stroke, width: 1.5 }}
+            stroke={{ paint: c.stroke, width: 1.5 }}
             motion={when && enter(when, { from: { opacity: 0, scale: 0.3 }, curve: ease.pop })}
           />
           <Text
@@ -437,10 +450,10 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
       <Group key={t.id}>
         <Shape
           key="bar"
-          geometry={when ? track(shape(0)).to(shape(w), when, ease.linear) : shape(w)}
+          geometry={when ? track(shape(0)).to(shape(w), when, { curve: ease.linear }) : shape(w)}
           at={[x0, y]}
           fill={c.fill}
-          stroke={{ color: c.stroke, width: 1 }}
+          stroke={{ paint: c.stroke, width: 1 }}
         />
         <Text
           key="label"

@@ -116,7 +116,9 @@ export default scene(
     <Group>
       <Shape geometry={canvas.rect} fill="#F4EFE6" />
       <Group
-        rotate={track(0).to(3, span(0, 2), ease.inOut).to(0, span(2, 2), ease.inOut)}
+        rotate={track(0)
+          .to(3, span(0, 2), { curve: ease.inOut })
+          .to(0, span(2, 2), { curve: ease.inOut })}
         origin={{ frame: STEM[0]! }}
       >
         <Shape geometry={STEM_OUTLINE} fill="#4F772D" />
@@ -134,11 +136,11 @@ export default scene(
       <Shape geometry={rect(150, 18, { radius: 6 })} at={[245, 290]} fill="#A9512F" />
       <Shape
         geometry={sampled((t) => line(SHOULDER, elbowAt(t)), span(0, PERIOD), sample)}
-        stroke={{ color: "#3D5A80", width: 18, cap: "round" }}
+        stroke={{ paint: "#3D5A80", width: 18, cap: "round" }}
       />
       <Shape
         geometry={sampled((t) => line(elbowAt(t), reachAt(t)), span(0, PERIOD), sample)}
-        stroke={{ color: "#3D5A80", width: 11, cap: "round" }}
+        stroke={{ paint: "#3D5A80", width: 11, cap: "round" }}
       />
       <Shape geometry={circle(7)} offset={SHOULDER} fill="#293241" />
       <Shape geometry={circle(7)} offset={elbow} fill="#293241" />
@@ -147,7 +149,9 @@ export default scene(
         <Shape
           key={`drop-${drop}`}
           geometry={circle(3)}
-          offset={track<Vec>([290, 140]).to([296, 286], span(1.6 + drop * 0.25, 0.7), ease.in)}
+          offset={track<Vec>([290, 140]).to([296, 286], span(1.6 + drop * 0.25, 0.7), {
+            curve: ease.in,
+          })}
           fill="#6FA8DC"
           motion={[enter(span(1.6 + drop * 0.25, 0.1)), exit(span(2.2 + drop * 0.25, 0.1))]}
         />

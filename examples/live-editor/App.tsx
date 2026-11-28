@@ -1,8 +1,8 @@
-import { useContext, useEffect, useId, useRef } from "react";
-import type { MouseEvent } from "react";
+import { useContext, useEffect, useId, useRef, type MouseEvent } from "react";
+
 import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react";
-import { locate } from "@svjeez/live";
-import type { Json, JsonObject, Range, State } from "@svjeez/live";
+import { locate, type Json, type JsonObject, type Range, type State } from "@svjeez/live";
+
 import {
   apply,
   bannerAtom,

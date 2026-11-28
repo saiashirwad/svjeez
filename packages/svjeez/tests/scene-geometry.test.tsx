@@ -183,7 +183,7 @@ describe("animated geometry", () => {
         <Shape
           fill="#000000"
           geometry={track(arc({ radius: 10, sweep: 0 }))
-            .to(arc({ radius: 10, sweep: 200 }), span(0, 2), ease.linear)
+            .to(arc({ radius: 10, sweep: 200 }), span(0, 2), { curve: ease.linear })
             .repeat({ until: 3 })}
         />
       )),
@@ -204,8 +204,8 @@ describe("animated geometry", () => {
           <Shape
             fill="#000000"
             geometry={track(rect(10, 10))
-              .to(rect(30, 10), span(0, 1), ease.linear)
-              .to(rect(10, 10), span(1, 1), ease.linear)
+              .to(rect(30, 10), span(0, 1), { curve: ease.linear })
+              .to(rect(10, 10), span(1, 1), { curve: ease.linear })
               .loop(2)}
           />
         </Sequence>
@@ -243,7 +243,7 @@ describe("animated geometry", () => {
 
   test("a stroked radius animates r, since a scale would scale the stroke too", () => {
     const out = body(() => (
-      <Shape geometry={track(circle(4)).to(circle(20), span(0, 1))} stroke={{ color: "#FF0000" }} />
+      <Shape geometry={track(circle(4)).to(circle(20), span(0, 1))} stroke={{ paint: "#FF0000" }} />
     ));
 
     expect(out).toContain('attributeName="r" values="4;20"');
@@ -254,7 +254,7 @@ describe("animated geometry", () => {
     const out = body(() => (
       <Shape
         geometry={track(rect(10, 10, { radius: 2 })).to(rect(40, 10, { radius: 4 }), span(0, 1))}
-        stroke={{ color: "#FF0000" }}
+        stroke={{ paint: "#FF0000" }}
       />
     ));
 
@@ -269,7 +269,7 @@ describe("animated geometry", () => {
     const one = body(() => (
       <Shape
         geometry={track(line([0, 0], [10, 0])).to(line([0, 0], [30, 0]), span(0, 1))}
-        stroke={{ color: "#FF0000" }}
+        stroke={{ paint: "#FF0000" }}
       />
     ));
 
@@ -277,7 +277,7 @@ describe("animated geometry", () => {
       body(() => (
         <Shape
           geometry={track(line([0, 0], [10, 0])).to(line([5, 5], [30, 20]), span(0, 1))}
-          stroke={{ color: "#FF0000" }}
+          stroke={{ paint: "#FF0000" }}
         />
       )),
     );
@@ -294,7 +294,7 @@ describe("animated geometry", () => {
             polygon([20, 10], [30, 10], [25, 18]),
             span(0, 1),
           )}
-          stroke={{ color: "#FF0000" }}
+          stroke={{ paint: "#FF0000" }}
         />
       )),
     );
@@ -311,7 +311,7 @@ describe("animated geometry", () => {
           arc({ radius: 40, start: 90, sweep: 180 }),
           span(0, 1),
         )}
-        stroke={{ color: "#FF0000", width: 2 }}
+        stroke={{ paint: "#FF0000", width: 2 }}
       />
     ));
 
@@ -321,7 +321,7 @@ describe("animated geometry", () => {
           arc({ radius: 40, start: 90, sweep: 180 }),
           span(0, 1),
         )}
-        stroke={{ color: "#FF0000", width: 2 }}
+        stroke={{ paint: "#FF0000", width: 2 }}
       />
     ));
 
@@ -339,7 +339,7 @@ describe("animated geometry", () => {
           arc({ radius: 40, sweep: 300 }),
           span(0, 1),
         )}
-        stroke={{ color: "#FF0000", width: 2, cap: "round" }}
+        stroke={{ paint: "#FF0000", width: 2, cap: "round" }}
       />
     ));
 
@@ -355,7 +355,7 @@ describe("animated geometry", () => {
             arc({ radius: 40, sweep: 90 }),
             span(0, 1),
           )}
-          stroke={{ color: "#FF0000" }}
+          stroke={{ paint: "#FF0000" }}
         />
       )),
     );
@@ -371,7 +371,7 @@ describe("animated geometry", () => {
             arc({ radius: 40, sweep: 350 }),
             span(0, 2),
           )}
-          stroke={{ color: "#FF0000", width: 2, dash: [4, 4] }}
+          stroke={{ paint: "#FF0000", width: 2, dash: [4, 4] }}
         />
       )),
     );
@@ -389,7 +389,7 @@ describe("animated geometry", () => {
   test("an ease in steps is written as cuts, since SMIL can't blend path data in steps", () => {
     const out = body(() => (
       <Shape
-        geometry={track(rect(10, 10)).to(circle(10), span(0, 1), ease.steps(3))}
+        geometry={track(rect(10, 10)).to(circle(10), span(0, 1), { curve: ease.steps(3) })}
         fill="#FF0000"
       />
     ));
@@ -404,7 +404,7 @@ describe("strokes, scales and trims", () => {
     const style = css(() => (
       <Shape
         geometry={circle(10)}
-        stroke={{ color: "#FF0000", width: track(2).to(8, span(0, 1)) }}
+        stroke={{ paint: "#FF0000", width: track(2).to(8, span(0, 1)) }}
       />
     ));
 
@@ -429,7 +429,7 @@ describe("strokes, scales and trims", () => {
     const style = css(() => (
       <Shape
         geometry={circle(10)}
-        stroke={{ color: "#FF0000", width: 3, cap: "round" }}
+        stroke={{ paint: "#FF0000", width: 3, cap: "round" }}
         trim={track<Vec>([0, 0]).to([0.2, 0.7], span(0, 1)).to([1, 1], span(2, 1))}
       />
     ));
@@ -444,7 +444,7 @@ describe("strokes, scales and trims", () => {
       body(() => (
         <Shape
           geometry={circle(10)}
-          stroke={{ color: "#FF0000", cap: "round" }}
+          stroke={{ paint: "#FF0000", cap: "round" }}
           trim={[0.5, 0.5]}
         />
       )),
@@ -456,7 +456,7 @@ describe("strokes, scales and trims", () => {
       <Shape
         geometry={rect(10, 10)}
         fill="#00FF00"
-        stroke={{ color: "#FF0000" }}
+        stroke={{ paint: "#FF0000" }}
         trim={track<Vec>([0, 0]).to([0, 1], span(0, 1))}
       />
     ));
@@ -471,7 +471,7 @@ describe("strokes, scales and trims", () => {
         geometry={rect(10, 10)}
         at={[5, 5]}
         fill="#00FF00"
-        stroke={{ color: "#FF0000", cap: "round" }}
+        stroke={{ paint: "#FF0000", cap: "round" }}
         trim={track<Vec>([0, 0]).to([0, 1], span(0, 1))}
       />
     ));
@@ -486,7 +486,7 @@ describe("strokes, scales and trims", () => {
       <Group opacity={track(0).set(1, span(1)).set(0, span(3))}>
         <Shape
           geometry={circle(10)}
-          stroke={{ color: "#FF0000", cap: "round" }}
+          stroke={{ paint: "#FF0000", cap: "round" }}
           trim={track<Vec>([0, 0]).to([0, 1], span(0, 1))}
         />
       </Group>
@@ -502,7 +502,7 @@ describe("a dash under a trim", () => {
     const out = body(() => (
       <Shape
         geometry={line([0, 0], [100, 0])}
-        stroke={{ color: "#000000", width: 2, dash: [10, 5] }}
+        stroke={{ paint: "#000000", width: 2, dash: [10, 5] }}
         trim={[0.12, 0.5]}
       />
     ));
@@ -516,7 +516,7 @@ describe("a dash under a trim", () => {
       body(() => (
         <Shape
           geometry={line([0, 0], [100, 0])}
-          stroke={{ color: "#000000", cap: "round", dash: [0, 10] }}
+          stroke={{ paint: "#000000", cap: "round", dash: [0, 10] }}
           trim={[0.15, 0.4]}
         />
       )),
@@ -526,7 +526,7 @@ describe("a dash under a trim", () => {
         <Shape
           geometry={line([0, 0], [100, 0])}
           fill="#00FF00"
-          stroke={{ color: "#000000", dash: [10, 20] }}
+          stroke={{ paint: "#000000", dash: [10, 20] }}
           trim={[0.11, 0.29]}
         />
       )),
@@ -540,7 +540,7 @@ describe("a dash under a trim", () => {
         geometry={circle(10)}
         at={[50, 50]}
         fill="#00FF00"
-        stroke={{ color: "#000000", width: 2, dash: [4, 2], cap: "round" }}
+        stroke={{ paint: "#000000", width: 2, dash: [4, 2], cap: "round" }}
         trim={track<Vec>([0, 0]).to([0, 1], span(0, 2))}
       />
     ));
@@ -563,7 +563,7 @@ describe("a dash under a trim", () => {
     const model = made(() => (
       <Shape
         geometry={circle(10)}
-        stroke={{ color: "#000000", dash: [4, 2] }}
+        stroke={{ paint: "#000000", dash: [4, 2] }}
         trim={track<Vec>([0, 0]).to([0, 1], span(0, 2))}
       />
     ));
@@ -735,7 +735,7 @@ describe("sampled", () => {
           geometry={sampled((t) => arc({ radius: 10, sweep: 30 + 300 * t * t }), span(0, 1), {
             tolerance: 0.2,
           })}
-          stroke={{ color: "#FF0000" }}
+          stroke={{ paint: "#FF0000" }}
         />
       )),
     );

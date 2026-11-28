@@ -1,6 +1,7 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, rect, type SceneElement } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+import { Group, Shape, Text, rect, type SceneElement, type Child, type Color } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkIds,
   extent,
@@ -156,9 +157,9 @@ export function kanban<const C extends readonly KanbanColumn[]>(
       case "very high":
         return l.colors.highlight;
       case "high":
-        return mix(l.colors.highlight, l.colors.background, 0.55);
+        return mix(l.colors.highlight, l.colors.background, 0.45);
       case "low":
-        return mix(l.colors.muted, l.colors.background, 0.55);
+        return mix(l.colors.muted, l.colors.background, 0.45);
       case "very low":
         return l.colors.muted;
       default:
@@ -166,7 +167,7 @@ export function kanban<const C extends readonly KanbanColumn[]>(
     }
   };
 
-  const ground = mix(l.colors.muted, l.colors.background, 0.14);
+  const ground = mix(l.colors.muted, l.colors.background, 0.86);
 
   const drawCard = (k: Card, w: number): SceneElement => {
     const at = shown.get(k.card.id);
@@ -179,7 +180,7 @@ export function kanban<const C extends readonly KanbanColumn[]>(
           key="card"
           geometry={rect(w, k.h, { radius: 6 })}
           fill={l.colors.background}
-          stroke={{ color: l.colors.line, width: 1 }}
+          stroke={{ paint: l.colors.line, width: 1 }}
         />
         {color !== undefined && (
           <Shape

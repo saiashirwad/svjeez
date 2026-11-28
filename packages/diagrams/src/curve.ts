@@ -1,5 +1,5 @@
-import { path, type Vec } from "svjeez";
-import type { PathBuilder } from "svjeez/tools";
+import { path, type Vec, type PathBuilder } from "svjeez";
+
 import type { Point } from "./layout/box.ts";
 
 const LEAD = 6;

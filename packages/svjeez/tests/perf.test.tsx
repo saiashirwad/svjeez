@@ -8,7 +8,11 @@ import { measurePerf } from "svjeez/frames";
 
 const pulse = svg.emit(
   scene({ size: [40, 40], duration: 2, title: "Perf" }, () => (
-    <Shape geometry={circle(10)} fill="#3EE6D6" scale={track(1).to(1.5, span(0, 1), ease.inOut)} />
+    <Shape
+      geometry={circle(10)}
+      fill="#3EE6D6"
+      scale={track(1).to(1.5, span(0, 1), { curve: ease.inOut })}
+    />
   )),
 );
 

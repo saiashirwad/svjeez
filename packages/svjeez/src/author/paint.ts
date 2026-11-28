@@ -25,7 +25,7 @@ import { hexBytes, hexOf, type Hex } from "../model/color";
 
 export type Stops = readonly Color[] | readonly (readonly [offset: number, color: Color])[];
 
-export type RadialFit = "cover" | "inside";
+export type RadialFit = "cover" | "contain";
 
 export type RadialShape = "circle" | "ellipse";
 
@@ -83,7 +83,7 @@ export interface RadialOptions {
 export interface RadialAcrossOptions {
   /** A named place or fractional `[fx, fy]` point across the node's box (default `"center"`). */
   readonly center?: Place | Vec;
-  /** `"cover"` (default) reaches the farthest corner; `"inside"` reaches the nearest edge (inscribed circle). */
+  /** `"cover"` (default) reaches the farthest corner; `"contain"` reaches the nearest edge (inscribed circle). */
   readonly fit?: RadialFit;
   /** `"circle"` (default), or `"ellipse"` to stretch to the box's aspect, with `fit` read per axis. */
   readonly shape?: RadialShape;
@@ -195,7 +195,7 @@ export interface Noise {
   readonly octaves: number;
   readonly seed: number;
   readonly type: "fractal" | "turbulence";
-  readonly ramp: Stops;
+  readonly stops: Stops;
   readonly stitch: boolean;
   readonly rotate: number;
 }
@@ -218,7 +218,7 @@ export interface NoiseOptions {
    * lay over another fill. Stops blend in sRGB, so colors ported from a raw `feTurbulence` (linearRGB by default)
    * need converting.
    */
-  readonly ramp: Stops;
+  readonly stops: Stops;
   /** Smooths the noise to tile seamlessly at the edges of the node's box. */
   readonly stitch?: boolean;
   /**
@@ -256,7 +256,7 @@ export const noise = ({
   octaves = 3,
   seed,
   type = "fractal",
-  ramp,
+  stops,
   stitch = false,
   rotate = 0,
 }: NoiseOptions): Noise => {
@@ -282,10 +282,10 @@ export const noise = ({
       `noise() has type "${String(type)}", but a type is "fractal" or "turbulence".`,
     );
 
-  if (!isArray(ramp))
+  if (!isArray(stops))
     throw new SceneError(
-      `noise() needs a ramp of colors, got ${JSON.stringify(ramp)}.`,
-      'Give it two colors or more, as in ramp: ["#0d2f63", "#1d58a8"].',
+      `noise() needs stops of colors, got ${JSON.stringify(stops)}.`,
+      'Give it two colors or more, as in stops: ["#0d2f63", "#1d58a8"].',
     );
 
   if (!isNumber(rotate) || !Number.isFinite(rotate))
@@ -299,7 +299,7 @@ export const noise = ({
     octaves,
     seed,
     type,
-    ramp: checked(ramp, "noise()"),
+    stops: checked(stops, "noise()"),
     stitch,
     rotate,
   };
@@ -314,7 +314,7 @@ export const isNone = (paint: unknown): paint is None =>
 export const isPaintLayer = (paint: unknown): paint is PaintLayer =>
   typeof paint === "object" && paint !== null && !isArray(paint) && "paint" in paint;
 
-/** The layers a fill or stroke color paints, bottom to top, with `none` layers left out. */
+/** The layers a fill or stroke paint draws, bottom to top, with `none` layers left out. */
 export const layersOfPaints = (given: Paints): PaintLayer[] =>
   (isArray(given) ? given : [given])
     .map((each): PaintLayer => (isPaintLayer(each) ? each : { paint: each }))
@@ -330,9 +330,9 @@ const opaque = (hex: Hex): Hex => {
  * The solid color a noise fill paints under its filter: opaque, so the filter reads the node's whole shape, and the
  * ramp color nearest its middle, so checks that read the fill see about what shows.
  */
-export const standIn = ({ ramp }: Noise): Color => {
-  const placed = ramp.map((stop, i) =>
-    isArray(stop) ? stop : ([i / (ramp.length - 1), stop] as const),
+export const standIn = ({ stops }: Noise): Color => {
+  const placed = stops.map((stop, i) =>
+    isArray(stop) ? stop : ([i / (stops.length - 1), stop] as const),
   );
 
   const [, middle] = placed.reduce((best, each) =>
@@ -431,8 +431,8 @@ export const gradientOf = (
       Math.max(center[1] - area.y, area.y + area.height - center[1]),
     ] as const;
 
-    const reach = given.fit === "inside" ? near : far;
-    const scale = given.fit === "inside" ? 1 : Math.SQRT2;
+    const reach = given.fit === "contain" ? near : far;
+    const scale = given.fit === "contain" ? 1 : Math.SQRT2;
 
     const rx = reach[0] > 0 ? reach[0] * scale : reach[1] * scale;
     const ry = reach[1] > 0 ? reach[1] * scale : rx;
@@ -454,7 +454,7 @@ export const gradientOf = (
   );
 
   const radius =
-    given.fit === "inside"
+    given.fit === "contain"
       ? inside > 0
         ? inside
         : Math.min(area.width, area.height) / 2

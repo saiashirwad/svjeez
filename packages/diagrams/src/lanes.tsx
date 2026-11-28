@@ -13,8 +13,11 @@ import {
   track,
   type SceneElement,
   type Span,
+  type Child,
+  type When,
 } from "svjeez";
-import { SceneError, type Child, type When } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import { lanes as layout } from "./layout/lanes.ts";
 import {
   Route,
@@ -38,7 +41,7 @@ import type { LaneBar, LaneEvent, LaneLink, Labelled } from "./types.ts";
 
 export interface LanesOptions extends DiagramOptions {
   readonly scale: number;
-  /** `span(start, over)` fits the lanes' timeline into `over`; an open `span(start)` plays it at its own rate. */
+  /** `span(start, duration)` fits the lanes' timeline into `over`; an open `span(start)` plays it at its own rate. */
   readonly reveal?: When;
 }
 
@@ -72,9 +75,9 @@ export function lanes<const L extends Record<string, Labelled>>(
   bars.forEach((s, i) => {
     known(s.lane, ids, WHAT, "lane", `span ${i + 1}`);
 
-    if (!(s.at >= 0 && s.over > 0 && Number.isFinite(s.at + s.over)))
+    if (!(s.at >= 0 && s.duration > 0 && Number.isFinite(s.at + s.duration)))
       throw new SceneError(
-        `${WHAT} span ${i + 1} needs an at of 0 or later and an over above 0, got at ${s.at} and over ${s.over}.`,
+        `${WHAT} span ${i + 1} needs an at of 0 or later and an over above 0, got at ${s.at} and over ${s.duration}.`,
       );
   });
   events.forEach((e, i) => {
@@ -102,7 +105,7 @@ export function lanes<const L extends Record<string, Labelled>>(
       id: r.id,
       label: { w: l.measure(r.label, l.size, l.weight) + 16, h: l.size },
     })),
-    spans: bars.map((s) => ({ lane: s.lane, from: s.at, to: s.at + s.over })),
+    spans: bars.map((s) => ({ lane: s.lane, from: s.at, to: s.at + s.duration })),
     events: events.map((e) => ({
       ...e,
       label: e.label === undefined ? undefined : labelSize(l, e.label),
@@ -119,15 +122,15 @@ export function lanes<const L extends Record<string, Labelled>>(
     !(
       reveal.start >= 0 &&
       Number.isFinite(reveal.start) &&
-      (reveal.over === undefined || reveal.over > 0)
+      (reveal.duration === undefined || reveal.duration > 0)
     )
   )
     throw new SceneError(
-      `${WHAT} reveal needs a start of 0 or later and an over above 0, got span(${reveal.start}, ${reveal.over}).`,
+      `${WHAT} reveal needs a start of 0 or later and an over above 0, got span(${reveal.start}, ${reveal.duration}).`,
     );
-  const rate = reveal?.over === undefined ? 1 : reveal.over / out.end;
+  const rate = reveal?.duration === undefined ? 1 : reveal.duration / out.end;
   const when = (t: number): number => (reveal?.start ?? 0) + t * rate;
-  const at = (t: number, over: number): Span => span(when(t), over * rate);
+  const at = (t: number, duration: number): Span => span(when(t), duration * rate);
   const role = (lane: string) => rows.find((r) => r.id === lane)!.role;
   checkDraws(
     options.draw,
@@ -136,12 +139,12 @@ export function lanes<const L extends Record<string, Labelled>>(
   );
 
   const area = { x: out.track.x + dx, y: out.track.y + dy, w: out.track.w, h: out.track.h };
-  const stripe = mix(l.colors.line, l.colors.background, 0.08);
+  const stripe = mix(l.colors.line, l.colors.background, 0.92);
 
   const busy = (lane: string): Span | undefined =>
     reveal &&
     extent([
-      ...bars.filter((s) => s.lane === lane).map((s) => at(s.at, s.over)),
+      ...bars.filter((s) => s.lane === lane).map((s) => at(s.at, s.duration)),
       ...events.filter((e) => e.lane === lane).map((e) => at(e.at, 0.3)),
       ...links.filter((k) => k.from === lane || k.to === lane).map((k) => at(k.at, 0.3)),
     ]);
@@ -187,7 +190,7 @@ export function lanes<const L extends Record<string, Labelled>>(
             <Shape
               key="track"
               geometry={line([area.x, mid], [area.x + area.w, mid])}
-              stroke={{ color: l.colors.line, width: 1, dash: [2, 4] }}
+              stroke={{ paint: l.colors.line, width: 1, dash: [2, 4] }}
             />
           </Group>
         );
@@ -196,7 +199,7 @@ export function lanes<const L extends Record<string, Labelled>>(
         <Group key={`tick-${i}`}>
           <Shape
             geometry={line([x + dx, area.y], [x + dx, area.y + area.h + 4])}
-            stroke={{ color: l.colors.line, width: 1 }}
+            stroke={{ paint: l.colors.line, width: 1 }}
             opacity={0.4}
           />
           <Text
@@ -220,13 +223,13 @@ export function lanes<const L extends Record<string, Labelled>>(
                 reveal
                   ? track(rect(0, b.h, { radius: 4 })).to(
                       rect(b.w, b.h, { radius: 4 }),
-                      at(s.at, s.over),
-                      ease.linear,
+                      at(s.at, s.duration),
+                      { curve: ease.linear },
                     )
                   : rect(b.w, b.h, { radius: 4 })
               }
-              fill={mix(tint, l.colors.background, 0.25)}
-              stroke={{ color: tint, width: 1 }}
+              fill={mix(tint, l.colors.background, 0.75)}
+              stroke={{ paint: tint, width: 1 }}
             />
             {s.label !== undefined && (
               <Text
@@ -270,7 +273,7 @@ export function lanes<const L extends Record<string, Labelled>>(
                 at={new Route([points]).travel(fire)}
                 opacity={track(0)
                   .set(1, fire)
-                  .set(0, span(fire.start + fire.over))}
+                  .set(0, span(fire.start + fire.duration))}
               />
             )}
           </Group>
@@ -290,7 +293,7 @@ export function lanes<const L extends Record<string, Labelled>>(
               anchor="center"
               at={[p.x + dx, p.y + dy]}
               fill={tint}
-              stroke={{ color: l.colors.background, width: 1 }}
+              stroke={{ paint: l.colors.background, width: 1 }}
               motion={
                 reveal &&
                 enter(at(e.at, 0.3), { from: { opacity: 0, scale: 0.3 }, curve: ease.pop })
@@ -314,8 +317,10 @@ export function lanes<const L extends Record<string, Labelled>>(
         <Shape
           key="playhead"
           geometry={line([0, 0], [0, area.h])}
-          stroke={{ color: l.colors.highlight, width: 1.5 }}
-          at={track([area.x, area.y]).to([area.x + area.w, area.y], at(0, out.end), ease.linear)}
+          stroke={{ paint: l.colors.highlight, width: 1.5 }}
+          at={track([area.x, area.y]).to([area.x + area.w, area.y], at(0, out.end), {
+            curve: ease.linear,
+          })}
         />
       )}
     </Group>

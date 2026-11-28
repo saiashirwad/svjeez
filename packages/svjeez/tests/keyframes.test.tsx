@@ -27,7 +27,9 @@ test("values at the frame times, held before the first and after the last", () =
 });
 
 test("it is the chain of to() calls it stands for, and the same every time", () => {
-  const written = track(0).to(10, span(0, 1), ease.out).to(0, span(1, 2), ease.in);
+  const written = track(0)
+    .to(10, span(0, 1), { curve: ease.out })
+    .to(0, span(1, 2), { curve: ease.in });
 
   const made = () =>
     keyframes([

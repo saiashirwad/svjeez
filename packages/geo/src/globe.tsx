@@ -15,8 +15,11 @@ import {
   type SceneElement,
   type Span,
   type Vec,
+  type Ease,
+  type ShapeProps,
 } from "svjeez";
-import { SceneError, easeAt, type Ease, type ShapeProps } from "svjeez/tools";
+
+import { SceneError, easeAt } from "svjeez/tools";
 import {
   finder,
   lonLat,
@@ -49,7 +52,7 @@ import { sun } from "./sun.ts";
 
 export interface Turn {
   readonly by: number;
-  readonly over: Span;
+  readonly when: Span;
 }
 
 /** Where the globe sits on its canvas: its centre, in canvas px, and the canvas's size. */
@@ -85,7 +88,7 @@ export interface RideOptions {
   /** Also turn to the route's heading on the screen (degrees; 0 faces +x). */
   readonly turn?: boolean;
   /** The seconds to follow the globe over; the turn's own span by default. */
-  readonly over?: Span;
+  readonly when?: Span;
   /** Reshapes the share of the route flown, 0 to 1: `ease.inOut`, or a function such as `(u) => u * u`. Steady by default. */
   readonly ease?: Ease | ((share: number) => number);
   /** The share of the radius, past the horizon, over which the rider fades out. Default 0.08. */
@@ -252,25 +255,27 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
     if (!Number.isFinite(turn.by))
       throw new SceneError(
         `globe()'s turn needs a finite number of degrees, got ${turn.by}.`,
-        "Write turn: { by: -360, over: span(0, 24) } for one day, west to east.",
+        "Write turn: { by: -360, when: span(0, 24) } for one day, west to east.",
       );
 
-    if (!(turn.over && turn.over.over > 0 && Number.isFinite(turn.over.start)))
+    if (!(turn.when && turn.when.duration > 0 && Number.isFinite(turn.when.start)))
       throw new SceneError(
         "globe()'s turn needs a span that lasts longer than 0.",
-        "Write turn: { by: -360, over: span(0, 24) }.",
+        "Write turn: { by: -360, when: span(0, 24) }.",
       );
   }
 
-  const over = turn?.over.over ?? 0;
+  const duration = turn?.when.duration ?? 0;
 
   const facing = (t: number): LonLat => [
-    lon0 + (turn ? turn.by * Math.min(1, Math.max(0, t / over)) : 0),
+    lon0 + (turn ? turn.by * Math.min(1, Math.max(0, t / duration)) : 0),
     lat0,
   ];
 
   const times = turn
-    ? Array.from({ length: Math.ceil(over / SAMPLE) + 1 }, (_, i) => Math.min(over, i * SAMPLE))
+    ? Array.from({ length: Math.ceil(duration / SAMPLE) + 1 }, (_, i) =>
+        Math.min(duration, i * SAMPLE),
+      )
     : [0];
 
   const views = new Map<number, View>();
@@ -387,16 +392,14 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
 
     divide(0, frames.length - 1);
     kept.sort((a, b) => a - b);
-    const start = turn.over.start;
+    const start = turn.when.start;
     let out = track<Geometry>(path.parse(frames[0]!));
 
     for (let j = 1; j < kept.length; j++) {
       const [a, b] = [kept[j - 1]!, kept[j]!];
-      out = out.to(
-        path.parse(frames[b]!),
-        span(start + times[a]!, times[b]! - times[a]!),
-        ease.linear,
-      );
+      out = out.to(path.parse(frames[b]!), span(start + times[a]!, times[b]! - times[a]!), {
+        curve: ease.linear,
+      });
     }
 
     return out;
@@ -785,7 +788,7 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
       from,
       to,
       progress,
-      { turn: heading = false, over: window, fade = 0.08, ease: curve = (u: number) => u } = {},
+      { turn: heading = false, when: window, fade = 0.08, ease: curve = (u: number) => u } = {},
     ) {
       const [a, b] = [vec(lonLat(from, "ride()")), vec(lonLat(to, "ride()"))];
 
@@ -796,18 +799,18 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
         );
 
       positive(fade, "ride()'s fade", "Give the share of the radius to fade over, such as 0.08.");
-      const span = window ?? turn?.over;
+      const span = window ?? turn?.when;
 
       if (!span)
         throw new SceneError(
-          "ride() on a globe that does not turn needs the seconds to follow, as over.",
-          "Write ride(from, to, progress, { over: span(0, 8) }).",
+          "ride() on a globe that does not turn needs the seconds to follow, as when.",
+          "Write ride(from, to, progress, { when: span(0, 8) }).",
         );
 
       const shape = curve instanceof Function ? curve : (u: number) => easeAt(curve, u);
 
       const share = (t: number) =>
-        Math.min(1, Math.max(0, shape((t - progress.start) / progress.over)));
+        Math.min(1, Math.max(0, shape((t - progress.start) / progress.duration)));
 
       const at = (s: number, t: number) => {
         const [p, v] = [slerp(a, b, s), view(t)];
@@ -907,8 +910,8 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
       };
 
       return {
-        offset: sampled(held, turn.over, { tolerance }),
-        opacity: sampled(shown, turn.over, { tolerance: 0.02 }),
+        offset: sampled(held, turn.when, { tolerance }),
+        opacity: sampled(shown, turn.when, { tolerance: 0.02 }),
       };
     },
     facing,

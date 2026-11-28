@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { param, ease } from "svjeez";
-import { defaults, parse, type Json, type Values } from "svjeez/tools";
+import { param, ease, defaults, parse, type Json, type Values } from "svjeez";
 
 const params = {
   version: param.text("1.0.0", { maxLength: 12 }),

@@ -96,7 +96,7 @@ const videoOptions = (...flags: string[]) => {
   );
   writeFileSync(
     join(module, "index.js"),
-    "exports.video = async (svg, o) => ({ bytes: new TextEncoder().encode(JSON.stringify(o)), codec: 'x', frames: 1, playTime: 1, colorScheme: 'light' });",
+    "exports.video = async (svg, o) => ({ bytes: new TextEncoder().encode(JSON.stringify(o)), codec: 'x', frames: 1, playTime: 1, scheme: 'light' });",
   );
   writeFileSync(join(dir, "package.json"), "{}");
 

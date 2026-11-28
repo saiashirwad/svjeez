@@ -55,7 +55,7 @@ export const BlueprintPaper = (): SceneElement => (
             frequency: [0.004, 0.006],
             octaves: 4,
             seed: 7,
-            ramp: [
+            stops: [
               [0, "#598EC4D0"],
               [0.68, alpha("#598EC4", 0)],
             ],
@@ -66,7 +66,7 @@ export const BlueprintPaper = (): SceneElement => (
             frequency: [0.9, 0.06],
             octaves: 2,
             seed: 2,
-            ramp: [
+            stops: [
               [0, "#E1EDFF"],
               [0.57, alpha("#E1EDFF", 0)],
             ],
@@ -83,7 +83,7 @@ export const BlueprintPaper = (): SceneElement => (
         frequency: 0.012,
         octaves: 5,
         seed: 11,
-        ramp: [
+        stops: [
           [0.52, alpha("#EFF6FF", 0)],
           [0.74, "#EFF6FF"],
         ],
@@ -122,7 +122,7 @@ export const featherGrain = (rotate = 0): Paint =>
     octaves: 3,
     seed: 5,
     rotate,
-    ramp: [
+    stops: [
       [0.2, "#ADAAA0"],
       [0.5, "#F0EDE5"],
       [0.62, "#FFFFFF"],
@@ -164,7 +164,7 @@ export const StudioSweep = ({
         frequency: 0.75,
         octaves: 2,
         seed: 4,
-        ramp: [
+        stops: [
           [0, "#958E818C"],
           [0.61, alpha("#958E81", 0)],
         ],
@@ -205,7 +205,7 @@ export const LaidPaper = (): SceneElement => (
             frequency: 0.5,
             octaves: 2,
             seed: 3,
-            ramp: [
+            stops: [
               [0, "#BCAA8980"],
               [0.625, alpha("#BCAA89", 0)],
             ],
@@ -219,7 +219,7 @@ export const LaidPaper = (): SceneElement => (
             frequency: 0.07,
             octaves: 4,
             seed: 21,
-            ramp: [
+            stops: [
               [0.658, alpha("#C4A26F", 0)],
               [0.742, "#C4A26F"],
             ],
@@ -248,7 +248,7 @@ const tooth: PaintLayer = {
     frequency: 0.08,
     octaves: 4,
     seed: 8,
-    ramp: ["#FFFDF780", "#FFFDF7"],
+    stops: ["#FFFDF780", "#FFFDF7"],
   }),
   effects: [
     emboss({
@@ -286,7 +286,7 @@ export const RisoPaper = (): SceneElement => (
           frequency: 0.8,
           octaves: 1,
           seed: 13,
-          ramp: [
+          stops: [
             [0.657, alpha("#5989C4", 0)],
             [0.729, "#5989C4"],
           ],

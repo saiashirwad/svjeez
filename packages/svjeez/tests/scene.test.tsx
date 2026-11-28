@@ -18,20 +18,14 @@ import {
   type SceneElement,
   type Track,
   type Vec,
-} from "svjeez";
-import {
-  isLane,
-  isScene,
-  placements,
-  svg,
   type Layer,
   type Layers,
-  type Model,
-} from "svjeez/tools";
-import { SceneError } from "svjeez/tools";
+} from "svjeez";
+
+import { isLane, isScene, placements, svg, type Model, SceneError } from "svjeez/tools";
+
 import { restyle } from "svjeez/page";
-import { diagnose } from "../src/model/backend";
-import { FEATURES } from "../src/model/backend";
+import { diagnose, FEATURES } from "../src/model/backend";
 
 const theme = tokens({ light: { ink: "#111111" }, dark: { ink: "#EEEEEE" } });
 
@@ -116,7 +110,7 @@ describe("lowering", () => {
           <Shape
             fill="#000000"
             geometry={circle(4)}
-            opacity={track(0).to(1, span(0.5, 1), ease.linear)}
+            opacity={track(0).to(1, span(0.5, 1), { curve: ease.linear })}
           />
         </Sequence>
       )),
@@ -151,7 +145,7 @@ describe("lowering", () => {
           <Shape
             fill="#000000"
             geometry={circle(4)}
-            rotate={track(0).to(360, span(0, 1.5), ease.linear).loop(1.5)}
+            rotate={track(0).to(360, span(0, 1.5), { curve: ease.linear }).loop(1.5)}
           />
         ),
         4,
@@ -191,7 +185,7 @@ describe("the SVG backend", () => {
     svg.emit(made(build)).split("</style>").at(-1)!;
 
   test("nothing is inherited: a shape with no fill says so", () => {
-    expect(body(() => <Shape geometry={circle(4)} stroke={{ color: "#FF0000" }} />)).toContain(
+    expect(body(() => <Shape geometry={circle(4)} stroke={{ paint: "#FF0000" }} />)).toContain(
       '<circle r="4" fill="none" stroke="#FF0000"/>',
     );
   });
@@ -205,12 +199,12 @@ describe("the SVG backend", () => {
   });
 
   test("a mix of tokens is blended live from them, so restyling the theme restyles it", () => {
-    const wash = mix(theme.ink, "#FFFFFF", 0.25);
+    const wash = mix(theme.ink, "#FFFFFF", 0.75);
     const out = svg.emit(made(() => <Shape geometry={circle(4)} fill={wash} />));
 
-    expect(wash).toMatchObject({ name: "ink-25-cFFFFFF", light: "#c4c4c4", dark: "#fbfbfb" });
+    expect(wash).toMatchObject({ name: "ink-75-cFFFFFF", light: "#c4c4c4", dark: "#fbfbfb" });
     expect(out).toContain(
-      "svg{--ink:#EEEEEE;--ink-25-cFFFFFF:color-mix(in srgb,var(--ink) 25%,#FFFFFF)}",
+      "svg{--ink:#EEEEEE;--ink-75-cFFFFFF:color-mix(in srgb,var(--ink) 25%,#FFFFFF)}",
     );
     expect(out).toContain("@media (prefers-color-scheme:light){svg{--ink:#111111}}");
 
@@ -223,11 +217,11 @@ describe("the SVG backend", () => {
 
   test("mix() of two hex colors is a hex color", () => {
     expect(mix("#000000", "#FFFFFF", 0.5)).toBe("#808080");
-    expect(() => mix("#000000", "#FFFFFF", 2)).toThrow(SceneError);
+    expect(() => mix("#000000", "#FFFFFF", 1 - 2)).toThrow(SceneError);
   });
 
   test("mix() blends alpha as color-mix() does: with transparent, the same color fainter", () => {
-    expect(mix("#0A6CFF", "#00000000", 0.25)).toBe("#0a6cff40");
+    expect(mix("#0A6CFF", "#00000000", 0.75)).toBe("#0a6cff40");
     expect(mix(theme.ink, "#00000000", 0.5).name).toBe("ink-50-c00000000");
   });
 
@@ -238,7 +232,7 @@ describe("the SVG backend", () => {
           fill="#000000"
           geometry={rect(20, 10)}
           at={[5, 5]}
-          rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)}
+          rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
         />
       )),
     ).toMatch(/<rect x="5" y="5" width="20" height="10" fill="#000000" class="a m1 fb"\/>/);
@@ -247,7 +241,10 @@ describe("the SVG backend", () => {
   test("anything else turns around its origin, written out", () => {
     expect(
       body(() => (
-        <Group offset={[50, 50]} rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)}>
+        <Group
+          offset={[50, 50]}
+          rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
+        >
           <Shape fill="#000000" geometry={rect(20, 10)} />
           <Shape fill="#000000" geometry={rect(4, 4)} at={[16, 6]} />
         </Group>
@@ -259,8 +256,11 @@ describe("the SVG backend", () => {
 
   test("a group that only places one node is written as that node, placed by both", () => {
     const out = body(() => (
-      <Group offset={[50, 50]} rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)}>
-        <Shape geometry={path().moveTo([0, 0]).lineTo([20, 10])} stroke={{ color: "#FF0000" }} />
+      <Group
+        offset={[50, 50]}
+        rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
+      >
+        <Shape geometry={path().moveTo([0, 0]).lineTo([20, 10])} stroke={{ paint: "#FF0000" }} />
       </Group>
     ));
 
@@ -275,7 +275,7 @@ describe("the SVG backend", () => {
       <Shape
         fill="#000000"
         geometry={circle(4)}
-        rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)}
+        rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
         motion={{ offset: track<Vec>([0, 0]).to([10, 0], span(0, 1)) }}
       />
     ));
@@ -335,7 +335,7 @@ describe("the SVG backend", () => {
   });
 
   test("a point that goes round is a few curved keys, drawn on a motion path", () => {
-    const angle = track(0).to(360, span(0, 2), ease.inOut);
+    const angle = track(0).to(360, span(0, 2), { curve: ease.inOut });
 
     const model = made(() => (
       <Shape
@@ -492,7 +492,10 @@ describe("motion layers", () => {
         fill="#000000"
         geometry={rect(10, 10)}
         scale={2}
-        motion={[{ offset: track<Vec>([0, 0]).to([10, 0], span(0, 1), ease.linear) }, false]}
+        motion={[
+          { offset: track<Vec>([0, 0]).to([10, 0], span(0, 1), { curve: ease.linear }) },
+          false,
+        ]}
       />
     ));
 
@@ -506,7 +509,7 @@ describe("motion layers", () => {
         fill="#000000"
         geometry={rect(10, 10)}
         scale={2}
-        motion={[{ scale: track(1).to(3, span(0, 1), ease.linear) }, { rotate: 0 }]}
+        motion={[{ scale: track(1).to(3, span(0, 1), { curve: ease.linear }) }, { rotate: 0 }]}
       />
     ));
 

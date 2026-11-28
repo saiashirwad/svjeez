@@ -37,15 +37,15 @@ const storm = clock("storm", span(1.4, 1.2));
 
 const field = ref();
 
-const ground = mix(theme.blue, theme.background, 0.1);
+const ground = mix(theme.blue, theme.background, 0.9);
 
 const glow = (colors: readonly Color[], share: number) =>
-  colors.map((one) => mix(one, ground, share));
+  colors.map((one) => mix(one, ground, 1 - share));
 
-const turning = (): Anim<number> => track(0).to(1, span(0, storm.over), ease.linear);
-const HALF = storm.over / 2;
-const fading = (): Anim<number> => track(1).to(0, span(0, HALF), ease.linear);
-const rising = (): Anim<number> => track(0).to(1, span(HALF, HALF), ease.linear);
+const turning = (): Anim<number> => track(0).to(1, span(0, storm.duration), { curve: ease.linear });
+const HALF = storm.duration / 2;
+const fading = (): Anim<number> => track(1).to(0, span(0, HALF), { curve: ease.linear });
+const rising = (): Anim<number> => track(0).to(1, span(HALF, HALF), { curve: ease.linear });
 
 const Sky = ({
   colors,
@@ -128,7 +128,7 @@ const Pill = ({
     width={88}
     height={26}
     radius={13}
-    fill={mix(color, theme.surface, 0.14)}
+    fill={mix(color, theme.surface, 0.86)}
     opacity={opacity}
   >
     <Stack direction="row" gap={7} align="center">
@@ -138,7 +138,7 @@ const Pill = ({
         weight={600}
         size={11}
         letterSpacing={1}
-        fill={mix(color, theme.text, 0.62)}
+        fill={mix(color, theme.text, 0.38)}
       >
         {text}
       </Text>
@@ -160,7 +160,7 @@ const Scale = (): SceneElement => (
         <Group>
           <Shape
             geometry={line([x, 0], [x, major ? 8 : 4])}
-            stroke={{ color: theme.muted, width: 1 }}
+            stroke={{ paint: theme.muted, width: 1 }}
           />
           {major && (
             <Text
@@ -198,7 +198,7 @@ const Readout = ({
         <Text font={mono} size={15} fill={theme.text} opacity={fading()}>
           {calm}
         </Text>
-        <Text font={mono} size={15} fill={mix(theme.orange, theme.text, 0.35)} opacity={rising()}>
+        <Text font={mono} size={15} fill={mix(theme.orange, theme.text, 0.65)} opacity={rising()}>
           {stormy}
         </Text>
       </Group>
@@ -224,7 +224,7 @@ export default scene(
         padding={20}
         radius={20}
         fill={theme.surface}
-        stroke={{ color: theme.raised, width: 1 }}
+        stroke={{ paint: theme.raised, width: 1 }}
       >
         <Stack direction="row" justify={spread} align="center" width={WIDTH}>
           <Stack gap={5}>
@@ -304,7 +304,7 @@ export default scene(
         at={field.topRight.map(([x, y]): Vec => [x - 16, y + 16])}
         anchor="top-right"
         radius={6}
-        fill={mix(theme.background, ground, 0.2)}
+        fill={mix(theme.background, ground, 0.8)}
         padding={[8, 4]}
       >
         <Text font={mono} size={10} letterSpacing={0.5} fill={theme.text}>
@@ -315,7 +315,7 @@ export default scene(
         from={field.topRight.map(([x, y]): Vec => [x - 70, y + 34])}
         to={field.center.map(([x, y]): Vec => [x + 70, y + 10])}
         bend={-0.25}
-        stroke={{ color: theme.text, width: 1.5 }}
+        stroke={{ paint: theme.text, width: 1.5 }}
       />
     </Group>
   ),

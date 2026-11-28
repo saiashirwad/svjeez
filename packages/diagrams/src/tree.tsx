@@ -1,6 +1,7 @@
 /** @jsxImportSource svjeez */
-import { Group, span, type SceneElement, type Span } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+import { Group, span, type SceneElement, type Span, type Child } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { tree as layout } from "./layout/tree.ts";
 import type { Point } from "./layout/box.ts";
 import {
@@ -101,9 +102,9 @@ export function tree<const N extends Record<string, TreeSpec<string>>>(
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.35, (b ?? a)!.over);
+    const duration = Math.min(0.35, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   checkDraws(

@@ -23,15 +23,10 @@ import {
   track,
   type Vec,
   type SceneElement,
-} from "svjeez";
-import {
-  boxesOf,
-  describe as described,
-  hitTest,
-  isLane,
-  type Model,
   type StrokeProps,
-} from "svjeez/tools";
+} from "svjeez";
+
+import { boxesOf, describe as described, hitTest, isLane, type Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -236,7 +231,7 @@ describe("at places the anchor point of the box", () => {
 
 describe("curved motion keeps its curve when the anchor point is not the frame's origin", () => {
   test("a box centered on a point that goes round, and one that follows it, stay on it", () => {
-    const angle = track(0).to(360, span(0, 2), ease.inOut);
+    const angle = track(0).to(360, span(0, 2), { curve: ease.inOut });
     const dot = ref();
 
     const model = made(() => (
@@ -272,9 +267,9 @@ describe("curved motion keeps its curve when the anchor point is not the frame's
 describe("a box is what the shape paints", () => {
   const stroked = (
     geometry: Parameters<typeof Shape>[0]["geometry"],
-    stroke: Omit<StrokeProps, "color">,
+    stroke: Omit<StrokeProps, "paint">,
   ) =>
-    boxes(() => <Shape key="s" geometry={geometry} stroke={{ color: "#000000", ...stroke }} />).s!;
+    boxes(() => <Shape key="s" geometry={geometry} stroke={{ paint: "#000000", ...stroke }} />).s!;
 
   test("a stroke grows the box by half its width: at places the painted corner, and with no at the shape stays put", () => {
     expect(stroked(rect(20, 10), { width: 4 })).toEqual([-2, -2, 24, 14]);
@@ -284,14 +279,14 @@ describe("a box is what the shape paints", () => {
           key="s"
           geometry={rect(20, 10)}
           at={[10, 10]}
-          stroke={{ color: "#000000", width: 4 }}
+          stroke={{ paint: "#000000", width: 4 }}
         />
       )).s,
     ).toEqual([10, 10, 24, 14]);
     expect(stroked(circle(10), { width: 2 })).toEqual([-11, -11, 22, 22]);
 
     const model = made(() => (
-      <Shape geometry={rect(20, 10)} stroke={{ color: "#000000", width: 4 }} />
+      <Shape geometry={rect(20, 10)} stroke={{ paint: "#000000", width: 4 }} />
     ));
 
     expect(model.root.children[0]!.at).toEqual([0, 0]);
@@ -330,8 +325,8 @@ describe("a box is what the shape paints", () => {
   test("a stack places painted boxes, so a gap of 0 never overlaps", () => {
     const found = boxes(() => (
       <Stack key="col" gap={0} at={[10, 10]}>
-        <Shape key="a" geometry={rect(20, 10)} stroke={{ color: "#000000", width: 2 }} />
-        <Shape key="b" geometry={rect(20, 10)} stroke={{ color: "#000000", width: 2 }} />
+        <Shape key="a" geometry={rect(20, 10)} stroke={{ paint: "#000000", width: 2 }} />
+        <Shape key="b" geometry={rect(20, 10)} stroke={{ paint: "#000000", width: 2 }} />
       </Stack>
     ));
 
@@ -349,7 +344,7 @@ describe("a box is what the shape paints", () => {
           ref={card}
           geometry={rect(40, 20)}
           at={[10, 10]}
-          stroke={{ color: "#000000", width: 6 }}
+          stroke={{ paint: "#000000", width: 6 }}
         />
         <Shape fill="#000000" key="tag" geometry={rect(4, 4)} at={card.right} anchor="left" />
       </Group>
@@ -395,7 +390,7 @@ describe("tracks move the anchor point", () => {
           key="mark"
           at={mark}
           geometry={path().moveTo([40, 40]).lineTo([60, 50])}
-          stroke={{ color: "#000000", width: 0 }}
+          stroke={{ paint: "#000000", width: 0 }}
         />
       );
     });
@@ -452,7 +447,7 @@ describe("morph and describe follow the rule", () => {
             geometry={rect(40, 20)}
             at={[30, 20]}
             fill="#FF0000"
-            stroke={{ color: "#000000", width: 2 }}
+            stroke={{ paint: "#000000", width: 2 }}
           />
           <Shape key="dot" geometry={circle(5)} at={[100, 50]} anchor="center" fill="#0000FF" />
         </Group>
@@ -535,7 +530,7 @@ describe("origin is named on the box, as anchor is", () => {
         <Shape
           key="rect"
           geometry={rect(20, 10)}
-          stroke={{ color: "#000000", width: 2 }}
+          stroke={{ paint: "#000000", width: 2 }}
           origin={[0, 0]}
         />
         <Shape key="circle" geometry={circle(5)} at={[50, 50]} fill="#000000" origin={[0, 0]} />
@@ -543,7 +538,7 @@ describe("origin is named on the box, as anchor is", () => {
         <Shape
           key="line"
           geometry={line([10, 50], [90, 50])}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
           origin="left"
         />
         <Text key="text" font={mono} size={10} fill="#000000" origin="bottom-right">
@@ -592,7 +587,7 @@ describe("origin is named on the box, as anchor is", () => {
         <Shape
           key="path"
           geometry={line([10, 50], [90, 50])}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
           origin="at"
         />
         <Stack key="row" at={[20, 20]} origin="at" gap={4}>
@@ -638,7 +633,7 @@ describe("origin is named on the box, as anchor is", () => {
     const build = () => (
       <Group
         key="g"
-        offset={track<Vec>([0, 0]).to([100, 50], span(0, 2), ease.linear)}
+        offset={track<Vec>([0, 0]).to([100, 50], span(0, 2), { curve: ease.linear })}
         scale={2}
         origin="own"
       >
@@ -814,7 +809,7 @@ describe("errors say what to write", () => {
           key="p"
           geometry={path().moveTo([0, 0]).lineTo([10, 10])}
           anchor="center"
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       )),
     ).toThrow(
@@ -840,7 +835,7 @@ describe("errors say what to write", () => {
     expect(() =>
       made(() => (
         // @ts-expect-error: a connector is placed by its ends.
-        <Arrow from={[0, 0]} to={[10, 10]} stroke={{ color: "#000000" }} anchor="center" />
+        <Arrow from={[0, 0]} to={[10, 10]} stroke={{ paint: "#000000" }} anchor="center" />
       )),
     ).toThrow("<Arrow> is placed by its from and to, so it takes no anchor.");
   });

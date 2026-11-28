@@ -28,7 +28,7 @@ npx playwright-core install chromium-headless-shell
 | Surface | Signature / usage |
 |---|---|
 | CLI | `svjeez video <file> [--out scene.mp4] [--format mp4\|webm] [--fps 30] [--loops 1] [--quality low\|medium\|high] [--workers 4] [--scale 2] [--preview] [--color-scheme system\|light\|dark] [--background css] [params]` |
-| `@svjeez/video` | `video(svg: string, options?: VideoOptions): Promise<Video>` returning `{ bytes, mime, format, codec, playTime, frames, colorScheme }`. |
+| `@svjeez/video` | `video(svg: string, options?: VideoOptions): Promise<Video>` returning `{ bytes, mime, format, codec, playTime, frames, scheme }`. |
 
 ## Verified snippet
 
@@ -49,7 +49,7 @@ import { writeFile } from "node:fs/promises";
 import { svg } from "svjeez/tools";
 import myScene from "./scene.tsx";
 
-const out = await video(svg.emit(myScene), { format: "webm", codec: "vp9", fps: 24, loops: 1, colorScheme: "light" });
+const out = await video(svg.emit(myScene), { format: "webm", codec: "vp9", fps: 24, loops: 1, scheme: "light" });
 await writeFile("scene.webm", out.bytes);
 ```
 

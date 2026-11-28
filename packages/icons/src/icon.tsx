@@ -1,7 +1,19 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, path, through } from "svjeez";
-import type { Anim, Geometry, Paint, SceneElement, Vec } from "svjeez";
-import { SceneError, type Common, type Model, type StrokeProps } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  path,
+  through,
+  type Anim,
+  type Geometry,
+  type Paint,
+  type SceneElement,
+  type Vec,
+  type Common,
+  type StrokeProps,
+} from "svjeez";
+
+import { SceneError, type Model } from "svjeez/tools";
 
 export interface IconData {
   readonly grid: number;
@@ -147,7 +159,7 @@ export function Icon(props: IconProps): SceneElement {
   const by = size / icon.grid;
 
   const stroke: StrokeProps = {
-    color: props.color,
+    paint: props.color,
     cap: "round",
     join: "round",
     ...custom,

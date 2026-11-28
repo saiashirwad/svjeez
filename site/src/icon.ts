@@ -4,7 +4,7 @@ import mark from "../public/favicon.svg?raw";
 export async function iconPng(size: number): Promise<Uint8Array> {
   const { frames } = await renderFrames(mark, {
     times: [0],
-    colorScheme: "light",
+    scheme: "light",
     scale: size / 208,
   });
 

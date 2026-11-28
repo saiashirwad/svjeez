@@ -20,7 +20,7 @@ export default scene({ size: [300, 200], duration: 2, title: "Consumer" }, () =>
   jsx(Group, {
     children: [
       jsx(Tex, props),
-      jsx(Axes, { plane: graph, stroke: { color: "#000000" } }),
+      jsx(Axes, { plane: graph, stroke: { paint: "#000000" } }),
       jsx(Shape, {
         geometry: amount.map((t) =>
           graph
@@ -30,13 +30,13 @@ export default scene({ size: [300, 200], duration: 2, title: "Consumer" }, () =>
             ])
             .grid(),
         ),
-        stroke: { color: "#000000" },
+        stroke: { paint: "#000000" },
       }),
       jsx(Shape, {
         geometry: brace(Tex.measure("x^2", { size: 32 }).width),
-        stroke: { color: "#000000" },
+        stroke: { paint: "#000000" },
       }),
-      jsx(Shape, { geometry: compass([0, 0], apex ?? [1, 0]), stroke: { color: "#000000" } }),
+      jsx(Shape, { geometry: compass([0, 0], apex ?? [1, 0]), stroke: { paint: "#000000" } }),
     ],
   }),
 );

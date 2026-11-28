@@ -11,7 +11,7 @@ export interface SeriesShare {
    * Seconds the tween takes, centered on the seam. Left out, it is the overlap of the two children (with a negative
    * `gap`), and with no overlap the node snaps from one child's version to the next.
    */
-  readonly over?: Seconds;
+  readonly duration?: Seconds;
   readonly curve?: Curve;
 }
 
@@ -19,7 +19,7 @@ export type Share = string | readonly string[] | SeriesShare;
 
 export interface Seams {
   readonly keys: readonly string[];
-  readonly over?: Seconds;
+  readonly duration?: Seconds;
   readonly curve?: Curve;
 }
 
@@ -33,12 +33,14 @@ export const seamsOf = (share: Share): Seams => {
       'Name the keyed node every child draws, as in <Series share="horizon">.',
     );
 
-  if (given.over !== undefined && !(given.over >= 0 && Number.isFinite(given.over)))
-    throw new SceneError(`<Series share> needs an over of 0 or more seconds, got ${given.over}.`);
+  if (given.duration !== undefined && !(given.duration >= 0 && Number.isFinite(given.duration)))
+    throw new SceneError(
+      `<Series share> needs an over of 0 or more seconds, got ${given.duration}.`,
+    );
 
   return {
     keys,
-    ...(given.over !== undefined && { over: given.over }),
+    ...(given.duration !== undefined && { duration: given.duration }),
     ...(given.curve !== undefined && { curve: given.curve }),
   };
 };

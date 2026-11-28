@@ -52,6 +52,7 @@ import {
   type ShapeProps,
   type StrokeProps,
   type TextProps,
+  type NodeElement,
 } from "./nodes";
 import { isAnchor, type Anchor } from "./refs";
 import {
@@ -84,7 +85,7 @@ import { isTrack, layersOf, passageOf, readOf, type Anim, type Layer as Written 
 import { derivedOf, isDerived, restOf, through, together } from "./derived";
 import { withGoals } from "./goals";
 import { expand, rootLength } from "./expand";
-import type { NodeElement } from "./nodes";
+
 import {
   outlineOf,
   polygon,
@@ -394,7 +395,7 @@ const shape = (
       "Give it one, such as geometry={rect(40, 20)}.",
     );
   const fills = props.fill === undefined ? [] : layersOfPaints(props.fill);
-  const strokes = props.stroke === undefined ? [] : layersOfPaints(props.stroke.color);
+  const strokes = props.stroke === undefined ? [] : layersOfPaints(props.stroke.paint);
 
   if (fills.length === 0 && strokes.length === 0 && (props.fill ?? props.stroke) !== undefined)
     return undefined;
@@ -431,7 +432,7 @@ const shape = (
 
   const strokeIn = (color: Anim<Paint> | undefined) =>
     written && color !== undefined
-      ? strokeOf(ctx, { ...written, color: solid(color) }, timing, where, outline)
+      ? strokeOf(ctx, { ...written, paint: solid(color) }, timing, where, outline)
       : undefined;
 
   const stroke = strokeIn(strokes[0]?.paint);
@@ -590,7 +591,7 @@ const noiseOf = (ctx: Ctx, paint: Noise, timing: Timing, where: string): Effect 
       `${what} needs numbers of 0 or more, got ${JSON.stringify(values)}.`,
       "Noise frequency is cycles per unit: try 0.01 for a soft mottle.",
     );
-  const { ramp } = paint;
+  const { stops } = paint;
 
   return {
     kind: "noise",
@@ -599,8 +600,8 @@ const noiseOf = (ctx: Ctx, paint: Noise, timing: Timing, where: string): Effect 
     seed: paint.seed,
     type: paint.type,
     stitch: paint.stitch,
-    ramp: ramp.map((stop, i) => {
-      const [offset, color] = isArray(stop) ? stop : [i / (ramp.length - 1), stop];
+    stops: stops.map((stop, i) => {
+      const [offset, color] = isArray(stop) ? stop : [i / (stops.length - 1), stop];
 
       return { offset, color: solidOf(ctx, color, `the noise ramp on ${where}`) };
     }),
@@ -639,7 +640,7 @@ const strokeOf = (
   return {
     color: blendable(
       animated(
-        onePaint(written.color, where),
+        onePaint(written.paint, where),
         (value: Paint) => colorOf(ctx, value, where, timing, box),
         timing,
         mixPaint,
@@ -668,13 +669,13 @@ const paintedText = (
 ): SceneNode | undefined => {
   const where = ctx.notes.names.named(key);
   const { fill, stroke, ...rest } = props;
-  const lined = stroke && !isNone(stroke.color) ? stroke : undefined;
+  const lined = stroke && !isNone(stroke.paint) ? stroke : undefined;
 
   if (isNone(fill) && lined === undefined) return undefined;
 
   if (fill === undefined && stroke !== undefined && lined === undefined) return undefined;
 
-  if (isArray(fill) || isArray(lined?.color))
+  if (isArray(fill) || isArray(lined?.paint))
     throw new SceneError(
       `${where} has a layered ${isArray(fill) ? "fill" : "stroke"}, which only a <Shape> takes.`,
       "Give the <Text> one paint, or stack two <Text>s in a <Group> and blend the top one.",
@@ -1280,36 +1281,36 @@ const sceneTiming = ({ duration, reads }: Ctx): Timing => ({
   reads,
 });
 
-const label = (begin: Seconds, over: Seconds | undefined, named?: Clock): string =>
+const label = (begin: Seconds, duration: Seconds | undefined, named?: Clock): string =>
   named
     ? `<Sequence clock="${named.name}">`
-    : `<Sequence when={span(${num(begin)}${over === undefined ? "" : `, ${num(over)}`})}>`;
+    : `<Sequence when={span(${num(begin)}${duration === undefined ? "" : `, ${num(duration)}`})}>`;
 
 const inside = (
   timing: Timing,
   begin: Seconds,
-  over: Seconds | undefined,
+  duration: Seconds | undefined,
   named?: Clock,
 ): Timing => {
-  checkWindow(begin, over ?? 1, "<Sequence>");
+  checkWindow(begin, duration ?? 1, "<Sequence>");
   const parent = timing.clock;
   const start = parent.offset + begin;
-  const end = over === undefined ? parent.end : start + over;
-  const name = label(begin, over, named);
+  const end = duration === undefined ? parent.end : start + duration;
+  const name = label(begin, duration, named);
 
   if (start > parent.end + EPSILON || end > parent.end + EPSILON)
     throw new SceneError(
       `A ${name} runs until ${num(end - parent.offset)}s, past the ${num(parent.end - parent.offset)}s ${parent.clips.at(-1)?.label ?? "scene"}.`,
     );
 
-  const mark = named && { name: named.name, start, over: named.over };
+  const mark = named && { name: named.name, start, duration: named.duration };
 
   return {
     ...timing,
     clock: {
       offset: start,
       end,
-      clips: [...parent.clips, { label: name, start, end, open: over === undefined }],
+      clips: [...parent.clips, { label: name, start, end, open: duration === undefined }],
       ...((mark ?? parent.named) && { named: mark ?? parent.named }),
     },
   };
@@ -1343,7 +1344,7 @@ const lowerAll = (
     if (given.type === "fragment") return lowerAll(ctx, given.children, timing, parent, taken);
 
     if (given.type === "sequence") {
-      const within = inside(timing, given.start, given.over, given.clock);
+      const within = inside(timing, given.start, given.duration, given.clock);
 
       if (given.clock) claimed(ctx, given.clock);
       const nodes = lowerAll(ctx, given.children, within, parent, taken);
@@ -1422,12 +1423,12 @@ const lowerSeries = (
     );
 
   const played = given.children.map((child) => {
-    if (child.type !== "sequence" || child.over === undefined)
+    if (child.type !== "sequence" || child.duration === undefined)
       throw new SceneError("A <Series share> child didn't expand to a <Sequence> of a set length.");
 
     const start = timing.clock.offset + child.start;
 
-    return { start, end: start + child.over };
+    return { start, end: start + child.duration };
   });
 
   const lists = given.children.map((child) => lowerAll(ctx, [child], timing, parent, taken));
@@ -1970,7 +1971,7 @@ const backdropOf = (
   const painted = (paints: Paints | undefined) =>
     paints !== undefined && layersOfPaints(paints).length > 0;
 
-  if (!painted(fill) && !painted(stroke?.color)) return undefined;
+  if (!painted(fill) && !painted(stroke?.paint)) return undefined;
   const line = stroke === undefined ? 0 : restOf(stroke.width ?? 1);
 
   return (box) => ({
@@ -2005,8 +2006,8 @@ const morphsIn = (el: SceneElement): MorphElement[] =>
 const alike = (a: MorphElement, b: MorphElement): boolean =>
   a.states.length === b.states.length &&
   same(
-    a.spans.map(({ start, over }) => [start, over]),
-    b.spans.map(({ start, over }) => [start, over]),
+    a.spans.map(({ start, duration }) => [start, duration]),
+    b.spans.map(({ start, duration }) => [start, duration]),
   ) &&
   same(a.options.curve ?? null, b.options.curve ?? null) &&
   a.options.stagger === b.options.stagger &&

@@ -5,21 +5,20 @@ import {
   browserRunner,
   defaultAllowlist,
   defineEdit,
+  type CompileError,
+  type Edit,
+  type EditError,
+  type JsonObject,
+  type ParseError,
+  type RawInput,
+  type RenderError,
+  type State,
+  type StorageError,
 } from "@svjeez/live";
-import type {
-  CompileError,
-  Edit,
-  EditError,
-  JsonObject,
-  ParseError,
-  RawInput,
-  RenderError,
-  State,
-  StorageError,
-} from "@svjeez/live";
+
 import { Effect, Layer, ManagedRuntime, Match, Result, SubscriptionRef } from "effect";
-import { font } from "svjeez";
-import type { StandardSchemaV1 } from "svjeez";
+import { font, type StandardSchemaV1 } from "svjeez";
+
 import { isString } from "./guards.ts";
 import { ENTRY, FONT_MODULE, INITIAL_FILES } from "./sample.ts";
 

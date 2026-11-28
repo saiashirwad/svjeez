@@ -1,6 +1,6 @@
 import { quadrantChart, type DiagramOptions, type QuadrantChart } from "@svjeez/diagrams";
-import type { Span } from "svjeez";
-import type { Color } from "svjeez/tools";
+import { type Span, type Color } from "svjeez";
+
 import { clean, fail, sourceOf, unquote, type Line } from "./errors.ts";
 import type { Place } from "./types.ts";
 

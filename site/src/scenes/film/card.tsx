@@ -25,17 +25,17 @@ const LOGOS = {
   react: {
     icon: brandReact,
     color: "#149ECA",
-    turn: (from: number) => track(0).to(120, span(from, 2.6), ease.linear),
+    turn: (from: number) => track(0).to(120, span(from, 2.6), { curve: ease.linear }),
   },
   svelte: {
     icon: brandSvelte,
     color: "#FF3E00",
     turn: (from: number) =>
       track(0)
-        .to(-9, span(from, 0.45), ease.inOut)
-        .to(7, span(from + 0.45, 0.6), ease.inOut)
-        .to(-4, span(from + 1.05, 0.6), ease.inOut)
-        .to(0, span(from + 1.65, 0.5), ease.inOut),
+        .to(-9, span(from, 0.45), { curve: ease.inOut })
+        .to(7, span(from + 0.45, 0.6), { curve: ease.inOut })
+        .to(-4, span(from + 1.05, 0.6), { curve: ease.inOut })
+        .to(0, span(from + 1.65, 0.5), { curve: ease.inOut }),
   },
 } as const satisfies Record<
   string,
@@ -84,7 +84,7 @@ const soonEnd = handwrite(hand, SOON.text, {
 export const SOON_END: Vec = [W / 2 + 200, TOP + LINES.length * PITCH - GAP + SOON_BELOW + 6];
 
 export const FilmCard = (): SceneElement => (
-  <Group motion={shown(SHOTS.card.over!, 0)}>
+  <Group motion={shown(SHOTS.card.duration!, 0)}>
     <Stack gap={GAP} align="center" at={[W / 2, TOP]} anchor="top">
       {LINES.map((pieces, i) => (
         <Stack

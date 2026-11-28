@@ -26,7 +26,7 @@ const fallback = <Shape geometry={rect(60, 40)} fill="#00ff00" />;
 const pair = (
   <>
     <Shape geometry={rect(60, 40)} fill="#00ff00" />
-    <Shape geometry={rect(20, 20)} fill="#0000ff" stroke={{ color: "#000000", width: 2 }} />
+    <Shape geometry={rect(20, 20)} fill="#0000ff" stroke={{ paint: "#000000", width: 2 }} />
   </>
 );
 
@@ -72,7 +72,7 @@ describe("Slot", () => {
         <Slot ref={box} key="fx" name="fx" width={80} height={40} at={[100, 60]}>
           {fallback}
         </Slot>
-        <Arrow key="arrow" from={[10, 80]} to={box.left} stroke={{ color: "#000000" }} />
+        <Arrow key="arrow" from={[10, 80]} to={box.left} stroke={{ paint: "#000000" }} />
       </Group>
     ));
 

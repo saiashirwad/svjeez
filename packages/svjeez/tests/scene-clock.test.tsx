@@ -42,7 +42,7 @@ const card = (key: string) => (
 
 describe("clock()", () => {
   test("is a value with a name, a start and a length", () => {
-    expect(open).toMatchObject({ name: "open", start: 0.5, over: 0.4 });
+    expect(open).toMatchObject({ name: "open", start: 0.5, duration: 0.4 });
   });
 
   test("needs a name that is an identifier and a span with a length", () => {
@@ -51,7 +51,7 @@ describe("clock()", () => {
     expect(() => clock("a b", span(0, 1))).toThrow("starts with a letter");
     // @ts-expect-error a clock needs a span with a length
     expect(() => clock("open", span(1))).toThrow('clock("open") needs the span it plays at');
-    expect(() => clock("open", span(1, 0))).toThrow("needs a positive over");
+    expect(() => clock("open", span(1, 0))).toThrow("needs a positive duration");
   });
 });
 
@@ -59,7 +59,7 @@ describe("<Sequence clock>", () => {
   test("takes when or clock, and exactly one of them", () => {
     // @ts-expect-error neither when nor clock is a type error as well as a runtime one
     expect(() => made(() => <Sequence>{card("a")}</Sequence>)).toThrow(
-      "takes when={span(start, over)}",
+      "takes when={span(start, duration)}",
     );
     expect(() =>
       made(() => (
@@ -69,8 +69,8 @@ describe("<Sequence clock>", () => {
         </Sequence>
       )),
     ).toThrow("takes when or clock, not both");
-    expect(() => made(() => <Sequence clock={{ name: "x", start: 0, over: 1 }} />)).toThrow(
-      "with a c from clock(name, span(start, over))",
+    expect(() => made(() => <Sequence clock={{ name: "x", start: 0, duration: 1 }} />)).toThrow(
+      "with a c from clock(name, span(start, duration))",
     );
   });
 
@@ -209,7 +209,7 @@ describe("<Sequence clock>", () => {
       </Sequence>
     ));
 
-    const mark = { name: "open", start: 1.5, over: 0.4 };
+    const mark = { name: "open", start: 1.5, duration: 0.4 };
 
     expect(model.root.children.map((node) => [node.key, node.clock])).toEqual([
       ["row", mark],
@@ -257,8 +257,8 @@ describe("clocks inside clocks", () => {
     ));
 
     const marks = {
-      body: { name: "body", start: 0.5, over: 1 },
-      eye: { name: "eye", start: 0.7, over: 0.4 },
+      body: { name: "body", start: 0.5, duration: 1 },
+      eye: { name: "eye", start: 0.7, duration: 0.4 },
     };
 
     expect(model.root.children.map((node) => [node.key, node.clock])).toEqual([

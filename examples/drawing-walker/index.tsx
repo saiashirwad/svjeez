@@ -56,7 +56,7 @@ const Leg = ({ hip, phase, bend, color, joint }: LegProps) => (
     root={(t) => [hip, bob(t)]}
     bones={[70, 70]}
     bend={bend}
-    over={WHOLE}
+    when={WHOLE}
     step={DURATION / 80}
     reach={(t) => {
       const [x, y] = footPath(t, phase);
@@ -87,7 +87,7 @@ const Antenna = ({ root, phase }: { root: Vec; phase: number }) => (
     root={root}
     bones={[22, 20]}
     bend={-1}
-    over={WHOLE}
+    when={WHOLE}
     step={DURATION / 40}
     reach={(t) => {
       const a = (2 * Math.PI * t) / DURATION + phase;
@@ -166,10 +166,10 @@ const scroll = (period: number, head: number) => {
 
   while (at < DURATION - 1e-9) {
     const reach = Math.min(period, from + speed * (DURATION - at));
-    const over = (reach - from) / speed;
+    const duration = (reach - from) / speed;
 
-    out = out.to([-reach, 0], span(at, over), ease.linear);
-    at += over;
+    out = out.to([-reach, 0], span(at, duration), { curve: ease.linear });
+    at += duration;
     from = 0;
 
     if (at < DURATION - 1e-9) out = out.set([0, 0], span(at));
@@ -210,7 +210,7 @@ export default scene(
             root={TAIL}
             bones={[24, 22]}
             bend={1}
-            over={WHOLE}
+            when={WHOLE}
             step={DURATION / 40}
             reach={(t) => [TAIL[0] - 36, TAIL[1] - 6 + 14 * Math.sin((4 * Math.PI * t) / WALK + 1)]}
             bone={(length) => (

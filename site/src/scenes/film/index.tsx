@@ -20,12 +20,12 @@ const folded = span(SHOTS.close.start, 0.75);
 const CORNER = 6;
 
 const stageSize = track(rect(TAG.w, TAG.h, { radius: CORNER }))
-  .to(rect(STAGE.w, STAGE.h, { radius: CORNER }), opened, ease.pop)
-  .to(rect(PILL.w, PILL.h, { radius: CORNER }), folded, ease.pop);
+  .to(rect(STAGE.w, STAGE.h, { radius: CORNER }), opened, { curve: ease.pop })
+  .to(rect(PILL.w, PILL.h, { radius: CORNER }), folded, { curve: ease.pop });
 
 const stageAt = track<Vec>(corner(TAG.w, TAG.h, [W / 2, H / 2]))
-  .to([STAGE.x, STAGE.y], opened, ease.pop)
-  .to(corner(PILL.w, PILL.h, [PILL.x, PILL.y]), folded, ease.pop);
+  .to([STAGE.x, STAGE.y], opened, { curve: ease.pop })
+  .to(corner(PILL.w, PILL.h, [PILL.x, PILL.y]), folded, { curve: ease.pop });
 
 export default scene(
   {
@@ -44,7 +44,7 @@ export default scene(
         geometry={stageSize}
         at={stageAt}
         fill={theme.background}
-        stroke={{ color: theme.line, width: 1 }}
+        stroke={{ paint: theme.line, width: 1 }}
         opacity={track(0)
           .to(1, span(1.3, 0.25))
           .to(0, span(4.7, 0.4))

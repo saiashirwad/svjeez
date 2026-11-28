@@ -1,11 +1,11 @@
 import { Effect } from "effect";
 import { transform } from "sucrase";
-import { analyze, applied, placeOf } from "./analyze.ts";
-import type { Change } from "./analyze.ts";
+import { analyze, applied, placeOf, type Change } from "./analyze.ts";
+
 import { CompileError } from "./errors.ts";
 import { canonical, isRelative, resolveRelative } from "./paths.ts";
-import { GUARD, Runner, isGenerated, libraryPath } from "./runner.ts";
-import type { Modules } from "./runner.ts";
+import { GUARD, Runner, isGenerated, libraryPath, type Modules } from "./runner.ts";
+
 import { guardImport, guardSource } from "./guard.ts";
 import type { Program } from "./program.ts";
 import type { Files } from "./types.ts";

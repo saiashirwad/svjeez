@@ -1,7 +1,15 @@
 import { describe as suite, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { BunRunner, compile, defaultAllowlist, describe, locate, parse } from "../src/index.ts";
-import type { Files, Prop } from "../src/index.ts";
+import {
+  BunRunner,
+  compile,
+  defaultAllowlist,
+  describe,
+  locate,
+  parse,
+  type Files,
+  type Prop,
+} from "../src/index.ts";
 
 const CARD = `import { Group, Shape, component, rect } from "svjeez";
 

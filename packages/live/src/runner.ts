@@ -1,5 +1,5 @@
-import { Context } from "effect";
-import type { Effect } from "effect";
+import { Context, type Effect } from "effect";
+
 import type { CompileError } from "./errors.ts";
 import type { Program } from "./program.ts";
 

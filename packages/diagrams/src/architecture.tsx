@@ -1,6 +1,18 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, circle, path, rect, span, type SceneElement, type Span } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  Text,
+  circle,
+  path,
+  rect,
+  span,
+  type SceneElement,
+  type Span,
+  type Child,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { architecture as place, type Side } from "./layout/architecture.ts";
 import { simplify, type Box, type Point } from "./layout/box.ts";
 import {
@@ -106,7 +118,7 @@ const Glyph = (props: {
   <Group key={props.key} offset={[round(props.at.x), round(props.at.y)]} scale={props.size / 24}>
     <Shape
       geometry={path.parse(GLYPHS[props.icon])}
-      stroke={{ color: props.look.colors.accent, width: 1.6, cap: "round", join: "round" }}
+      stroke={{ paint: props.look.colors.accent, width: 1.6, cap: "round", join: "round" }}
     />
   </Group>
 );
@@ -327,9 +339,9 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.4, (b ?? a)!.over);
+    const duration = Math.min(0.4, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   const keys = keyed(lines.map((e) => edgeKey(e.from, e.to)));
@@ -342,7 +354,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
     ...lines.map((e, i) => {
       const t = timed[i];
 
-      return [keys[i]!, t && (e.box ? span(t.start, t.over + LABEL) : t)] as const;
+      return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
 
@@ -359,7 +371,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
     Math.ceil(Math.max(...reach.map(([, y]) => y)) + MARGIN),
   ] as const;
 
-  const wash = mix(l.colors.accent, l.colors.background, 0.14);
+  const wash = mix(l.colors.accent, l.colors.background, 0.86);
 
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
@@ -375,7 +387,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
               <Shape
                 key="frame"
                 geometry={rect(round(b.w), round(b.h), { radius: 12 })}
-                stroke={{ color: l.colors.line, width: 1, dash: [4, 3] }}
+                stroke={{ paint: l.colors.line, width: 1, dash: [4, 3] }}
               />
               {g.icon !== undefined && (
                 <Glyph key="icon" look={l} icon={g.icon} at={{ x: 10, y: 9 }} size={16} />
@@ -421,7 +433,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
               geometry={rect(tile, tile, { radius: 10 })}
               at={[round(t), 0]}
               fill={wash}
-              stroke={{ color: l.colors.accent, width: 1.5 }}
+              stroke={{ paint: l.colors.accent, width: 1.5 }}
             />
             {s.icon !== undefined && (
               <Glyph
@@ -471,7 +483,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
               look={l}
               box={e.box}
               text={e.label}
-              motion={t && pop(span(t.start + t.over, LABEL))}
+              motion={t && pop(span(t.start + t.duration, LABEL))}
             />
           )
         );

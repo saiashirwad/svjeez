@@ -2,8 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { font } from "svjeez";
-import type { Font, FontFamily, FontOptions } from "svjeez/tools";
+import { font, type Font, type FontFamily, type FontOptions } from "svjeez";
 
 export type GoogleOptions = Omit<FontOptions, "family" | "weight" | "italic"> & {
   readonly weight?: number;

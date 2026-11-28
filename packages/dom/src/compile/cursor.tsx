@@ -11,8 +11,8 @@ import {
   type SceneElement,
   type Track,
   type Vec,
+  type Token,
 } from "svjeez";
-import type { Token } from "svjeez/tools";
 
 /** One state's mouse in scene units, and when the scene moves into that state. */
 export interface Beat {
@@ -21,7 +21,7 @@ export interface Beat {
   /** When the move into this state starts. */
   readonly start: number;
   /** How long it takes. */
-  readonly over: number;
+  readonly duration: number;
   /** How long the previous state rests: a press is reached in its last part. */
   readonly rest: number;
   /** When this state ends. */
@@ -76,8 +76,8 @@ const cursor = (beats: readonly Beat[]): SceneElement | undefined => {
   let shown = !!start;
   const rings: SceneElement[] = [];
 
-  beats.slice(1).forEach(({ pointer, start, over, rest, end, curve = ease.inOut }, i) => {
-    const move = Math.max(over, FADE);
+  beats.slice(1).forEach(({ pointer, start, duration, rest, end, curve = ease.inOut }, i) => {
+    const move = Math.max(duration, FADE);
 
     if (!pointer) {
       if (shown) opacity = opacity.to(0, span(start, move));
@@ -101,14 +101,16 @@ const cursor = (beats: readonly Beat[]): SceneElement | undefined => {
       const lead = Math.min(LEAD, rest);
 
       if (lead > 0.05 && !same(last, press)) {
-        at = at.to(press, span(start - lead, lead), ease.inOut);
+        at = at.to(press, span(start - lead, lead), { curve: ease.inOut });
         last = press;
       }
 
-      scale = scale.to(PRESSED, span(start, DIP), ease.out);
+      scale = scale.to(PRESSED, span(start, DIP), { curve: ease.out });
 
       if (!pointer.down)
-        scale = scale.to(1, span(start + DIP, Math.min(RELEASE, end - start - DIP)), ease.out);
+        scale = scale.to(1, span(start + DIP, Math.min(RELEASE, end - start - DIP)), {
+          curve: ease.out,
+        });
 
       rings.push(
         <Shape
@@ -117,17 +119,21 @@ const cursor = (beats: readonly Beat[]): SceneElement | undefined => {
           at={press}
           anchor="center"
           origin="center"
-          stroke={{ color: RING, width: 1.5 }}
-          scale={track(0.35).to(1.25, span(start, 0.45), ease.out)}
+          stroke={{ paint: RING, width: 1.5 }}
+          scale={track(0.35).to(1.25, span(start, 0.45), { curve: ease.out })}
           opacity={track(0)
             .to(0.6, span(start, 0.05))
-            .to(0, span(start + 0.05, 0.4), ease.out)}
+            .to(0, span(start + 0.05, 0.4), { curve: ease.out })}
         />,
       );
-    } else if (down && !pointer.down) scale = scale.to(1, span(start, RELEASE), ease.out);
+    } else if (down && !pointer.down)
+      scale = scale.to(1, span(start, RELEASE), { curve: ease.out });
 
     if (!same(last, pointer.at))
-      at = over > 0 ? at.to(pointer.at, span(start, over), curve) : at.set(pointer.at, span(start));
+      at =
+        duration > 0
+          ? at.to(pointer.at, span(start, duration), { curve: curve })
+          : at.set(pointer.at, span(start));
 
     last = pointer.at;
     down = pointer.down;
@@ -144,7 +150,7 @@ const cursor = (beats: readonly Beat[]): SceneElement | undefined => {
         scale={scale}
         opacity={opacity}
         fill={INK}
-        stroke={{ color: EDGE, width: 1.2, join: "round" }}
+        stroke={{ paint: EDGE, width: 1.2, join: "round" }}
       />
     </Group>
   );

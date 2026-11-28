@@ -122,7 +122,7 @@ const page = (title: string) => `<!doctype html>
           button.title = [label, at.toFixed(3) + "s", source].filter(Boolean).join(" · ");
           button.setAttribute("aria-label", button.title);
           button.style.left = Math.min(99, at / duration * 100) + "%";
-          button.style.width = Math.min(span.over, duration - at) / duration * 100 + "%";
+          button.style.width = Math.min(span.duration, duration - at) / duration * 100 + "%";
           button.onclick = () => jump(at);
           windows.append(button);
         }

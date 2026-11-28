@@ -17,7 +17,7 @@ export default await film(
     if ((await page.locator("#card").getAttribute("data-done")) !== "true")
       throw new Error("update did not re-render");
 
-    await snap("done", { over: 0.2 });
+    await snap("done", { duration: 0.2 });
   },
   { onDiagnostics: () => {}, viewport: { width: 300, height: 100 } },
 );

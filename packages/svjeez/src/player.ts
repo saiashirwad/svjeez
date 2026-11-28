@@ -1,7 +1,8 @@
 import type { Theme } from "./author/values";
+import type { Scheme } from "./model/ir";
 import { restyle } from "./restyle";
 
-export type Scheme = "light" | "dark";
+export type { Scheme };
 
 /** How a scene must look right now: its scheme, and another theme for its tokens than the one it was built with. */
 export interface Look {
@@ -20,7 +21,7 @@ export interface PlayerOptions {
   readonly poster?: (scheme: Scheme, img: HTMLImageElement) => string | undefined;
   /** How the scene must look now. Defaults to the OS's scheme and the scene as built. */
   readonly look?: (img: HTMLImageElement) => Look;
-  /** How long a change of picture fades, in milliseconds. */
+  /** How long a change of picture fades, in seconds (default 0.2). */
   readonly fade?: number;
   /** The img already plays `live` as its `src` in the HTML, so its clock starts now and it is only swapped when it must differ. */
   readonly adopt?: boolean;
@@ -28,7 +29,7 @@ export interface PlayerOptions {
   readonly near?: number;
 }
 
-interface ShowOptions {
+export interface ShowOptions {
   readonly fade?: boolean;
 }
 
@@ -217,7 +218,7 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
       return (list.find((each) => each.width >= wide) ?? list.at(-1))?.src;
     });
 
-  const duration = options.fade ?? 200;
+  const duration = (options.fade ?? 0.2) * 1000;
 
   let wanted: "live" | "still" | undefined;
   let state: Player["state"];

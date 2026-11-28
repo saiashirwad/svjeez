@@ -68,7 +68,7 @@ const difference = async (
 describe("film", () => {
   test("the SVG opens cleanly and matches the page at the end of each state", async () => {
     const shots: Uint8Array[] = [];
-    const timings = [{}, { over: 0.5, hold: 0.6 }, { over: 0.5 }];
+    const timings = [{}, { duration: 0.5, hold: 0.6 }, { duration: 0.5 }];
 
     const board = await film(
       serve(index, { selector: "#app" }),
@@ -100,12 +100,12 @@ describe("film", () => {
     await checker.close();
     expect(errors).toEqual([]);
 
-    const view = await openScene(markup, { colorScheme: "light" });
+    const view = await openScene(markup, { scheme: "light" });
     let at = 0;
 
     try {
       for (const [index, timing] of timings.entries()) {
-        at += (index === 0 ? 0 : (timing.over ?? 0.6)) + (timing.hold ?? 0.8);
+        at += (index === 0 ? 0 : (timing.duration ?? 0.6)) + (timing.hold ?? 0.8);
 
         const gap = await difference(shots[index]!, await view.capture(at - 0.05));
 
@@ -138,7 +138,7 @@ describe("film", () => {
     const markup = svg.emit(scene);
 
     for (const scheme of ["light", "dark"] as const) {
-      const view = await openScene(markup, { colorScheme: scheme });
+      const view = await openScene(markup, { scheme: scheme });
 
       try {
         expect(await difference(shots[scheme], await view.capture(0.1))).toBeLessThan(4);
@@ -170,7 +170,7 @@ describe("film", () => {
     const markup = svg.emit(scene);
 
     for (const scheme of ["light", "dark"] as const) {
-      const view = await openScene(markup, { colorScheme: scheme });
+      const view = await openScene(markup, { scheme: scheme });
 
       try {
         expect(await difference(shots[scheme], await view.capture(0.1))).toBeLessThan(4);
@@ -243,7 +243,7 @@ describe("film", () => {
     const markup = svg.emit(scene);
 
     for (const scheme of ["light", "dark"] as const) {
-      const view = await openScene(markup, { colorScheme: scheme });
+      const view = await openScene(markup, { scheme: scheme });
 
       try {
         const drawn = await view.capture(0.1);
@@ -323,7 +323,7 @@ describe("film", () => {
     const markup = svg.emit(scene);
 
     for (const scheme of ["light", "dark"] as const) {
-      const view = await openScene(markup, { colorScheme: scheme });
+      const view = await openScene(markup, { scheme: scheme });
 
       try {
         const drawn = await view.capture(0.1);

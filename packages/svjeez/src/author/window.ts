@@ -57,7 +57,7 @@ export const timeAt = (source: Track<number>, target: number): Seconds | undefin
 
     if (next === undefined) continue;
 
-    if (step.over === 0) {
+    if (step.duration === 0) {
       if (Math.abs(next - target) <= 1e-9) return step.start;
       current = next;
       continue;
@@ -75,7 +75,7 @@ export const timeAt = (source: Track<number>, target: number): Seconds | undefin
       let prevV = current;
 
       for (let i = 1; i <= SAMPLES; i++) {
-        const dt = (step.over * i) / SAMPLES;
+        const dt = (step.duration * i) / SAMPLES;
         const val = next + step.ease.state(current - next, 0, dt)[0];
 
         if ((prevV - target) * (val - target) <= 0) {
@@ -100,11 +100,12 @@ export const timeAt = (source: Track<number>, target: number): Seconds | undefin
       const y = unit((target - current) / (next - current));
       const curve = step.ease ?? DEFAULT_EASE;
 
-      if (isCurveFn(curve)) return step.start + curveTimeAt(curve, y) * step.over;
+      if (isCurveFn(curve)) return step.start + curveTimeAt(curve, y) * step.duration;
 
-      if (!isHold(curve)) return step.start + curveTimeAt((x) => easeAt(curve, x), y) * step.over;
+      if (!isHold(curve))
+        return step.start + curveTimeAt((x) => easeAt(curve, x), y) * step.duration;
 
-      if (Math.abs(next - target) <= 1e-9) return step.start + step.over;
+      if (Math.abs(next - target) <= 1e-9) return step.start + step.duration;
     }
 
     current = next;

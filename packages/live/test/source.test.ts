@@ -13,8 +13,11 @@ import {
   ParseError,
   StaleSource,
   UnknownId,
+  type Edit,
+  type Files,
+  type Parsed,
+  type Program,
 } from "../src/index.ts";
-import type { Edit, Files, Parsed, Program } from "../src/index.ts";
 
 const scene = `import { Layer, Rect, Text, scene, ref, ease } from "svjeez";
 

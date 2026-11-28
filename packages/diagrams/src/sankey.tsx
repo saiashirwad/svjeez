@@ -1,6 +1,17 @@
 /** @jsxImportSource svjeez */
-import { Center, Group, Shape, Text, linear, path, rect, type SceneElement } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+import {
+  Center,
+  Group,
+  Shape,
+  Text,
+  linear,
+  path,
+  rect,
+  type SceneElement,
+  type Child,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkIds,
   edgeKey,

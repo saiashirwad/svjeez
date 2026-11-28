@@ -10,11 +10,16 @@ import { isTrack } from "./track";
 
 export type { Hex };
 
+export const finitePoint = (point: Vec, what: string): void => {
+  if (!isArray(point) || point.length !== 2 || !point.every(Number.isFinite))
+    throw new SceneError(`${what} needs a finite point, got ${JSON.stringify(point)}.`);
+};
+
 const positive = (value: number, what: string): number => {
   if (isTrack(value))
     throw new SceneError(
       `${what} takes plain numbers, but got an animated value.`,
-      `To animate the size, track the shape: geometry={track(${what.replace("()", "(w0, h0)")}).to(${what.replace("()", "(w1, h1)")}, span(0, 1), ease.inOut)}.`,
+      `To animate the size, track the shape: geometry={track(${what.replace("()", "(w0, h0)")}).to(${what.replace("()", "(w1, h1)")}, span(0, 1), { curve: ease.inOut })}.`,
     );
 
   if (!(value >= 0 && Number.isFinite(value)))
@@ -49,20 +54,26 @@ export class PathBuilder {
   }
 
   moveTo(to: Vec): PathBuilder {
+    finitePoint(to, "moveTo()");
+
     return new PathBuilder(this.contours, { start: to, curves: [], closed: false });
   }
 
   lineTo(to: Vec): PathBuilder {
+    finitePoint(to, "lineTo()");
     const open = this.#pen("lineTo()");
 
     return this.#add(lineCubic(open.curves.at(-1)?.[2] ?? open.start, to), "lineTo()");
   }
 
   curveTo(control1: Vec, control2: Vec, to: Vec): PathBuilder {
+    for (const point of [control1, control2, to]) finitePoint(point, "curveTo()");
+
     return this.#add([control1, control2, to], "curveTo()");
   }
 
   quadTo(control: Vec, to: Vec): PathBuilder {
+    for (const point of [control, to]) finitePoint(point, "quadTo()");
     const open = this.#pen("quadTo()");
     const from = open.curves.at(-1)?.[2] ?? open.start;
 
@@ -210,6 +221,8 @@ const pointList = (args: readonly Vec[] | readonly [readonly Vec[]]): readonly V
 /** A straight line from one point to the next: two points, or an open line through more. Also takes one array. */
 export const line = (...args: readonly Vec[] | readonly [readonly Vec[]]): Geometry => {
   const points = pointList(args);
+
+  for (const point of points) finitePoint(point, "line()");
   const [from, to, ...more] = points;
 
   if (!from || !to) throw new SceneError(`line() needs two points or more, got ${points.length}.`);
@@ -218,11 +231,13 @@ export const line = (...args: readonly Vec[] | readonly [readonly Vec[]]): Geome
 };
 
 /** A closed outline with a corner at each point: `polygon(a, b, c)` or `polygon([a, b, c])`. */
-export const polygon = (...args: readonly Vec[] | readonly [readonly Vec[]]): Geometry => ({
-  kind: "points",
-  points: pointList(args),
-  closed: true,
-});
+export const polygon = (...args: readonly Vec[] | readonly [readonly Vec[]]): Geometry => {
+  const points = pointList(args);
+
+  for (const point of points) finitePoint(point, "polygon()");
+
+  return { kind: "points", points, closed: true };
+};
 
 /** An outline you draw step by step, or `path.parse(text)` for one copied from an icon set or a drawing tool. */
 export const path = Object.assign((): PathBuilder => new PathBuilder(), {
@@ -281,7 +296,7 @@ export const tokens = <const K extends string>(values: {
 
 const blend = (a: Hex, b: Hex, share: number): Hex => {
   const [x, y] = [hexBytes(a), hexBytes(b)];
-  const alpha = x[3] * share + y[3] * (1 - share);
+  const alpha = x[3] * (1 - share) + y[3] * share;
   const byte = (n: number) => Math.round(n).toString(16).padStart(2, "0");
 
   // Fully transparent keeps the color of the one side that has any, so a gradient to `alpha(c, 0)` fades c out
@@ -293,7 +308,7 @@ const blend = (a: Hex, b: Hex, share: number): Hex => {
   }
 
   const rgb = [0, 1, 2].map((i) =>
-    byte((x[i]! * x[3] * share + y[i]! * y[3] * (1 - share)) / alpha),
+    byte((x[i]! * x[3] * (1 - share) + y[i]! * y[3] * share) / alpha),
   );
 
   return `#${rgb.join("")}${alpha >= 255 ? "" : byte(alpha)}`;
@@ -302,7 +317,7 @@ const blend = (a: Hex, b: Hex, share: number): Hex => {
 const isToken = (color: Color): color is Token => typeof color !== "string";
 
 /**
- * `share` of `a` blended into `b`, 0 to 1, as CSS `color-mix()` blends (alpha too: a mix with `#00000000` is a fainter
+ * From `a` at 0 to `b` at 1, with premultiplied alpha (a mix with `#00000000` is a fainter
  * color). Two hex colors give a hex color; with a token in either, a token named
  * `<a>-<percent>-<b>` that the SVG blends live from the two, so restyling a scene's tokens restyles its mixes too.
  */
@@ -338,7 +353,7 @@ export function alpha(color: Color, opacity: number): Color {
   if (!(opacity >= 0 && opacity <= 1 && Number.isFinite(opacity)))
     throw new SceneError(`alpha() needs an opacity from 0 to 1, got ${opacity}.`);
 
-  return mix(color, "#00000000", opacity);
+  return mix(color, "#00000000", 1 - opacity);
 }
 
 export const rgbaOf = (hex: Hex, caller: string): Rgba => {

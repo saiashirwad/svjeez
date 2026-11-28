@@ -1,6 +1,6 @@
 /** @jsxImportSource svjeez */
-import { Group, type SceneElement } from "svjeez";
-import type { Common } from "svjeez/tools";
+import { Group, type SceneElement, type Common } from "svjeez";
+
 import type { ElementNode, Rect } from "../schema.ts";
 import type { Context } from "./context.ts";
 import { BIG, add, innerRadii, inset, outline, sub, type Radii, type Vec } from "./geometry.ts";

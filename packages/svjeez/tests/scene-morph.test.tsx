@@ -496,8 +496,8 @@ describe("morph", () => {
     expect(() =>
       made(() =>
         morph(
-          <Shape key="a" geometry={rect(1, 1)} stroke={{ color: "#ffffff", cap: "round" }} />,
-          <Shape key="a" geometry={rect(1, 1)} stroke={{ color: "#ffffff" }} />,
+          <Shape key="a" geometry={rect(1, 1)} stroke={{ paint: "#ffffff", cap: "round" }} />,
+          <Shape key="a" geometry={rect(1, 1)} stroke={{ paint: "#ffffff" }} />,
           span(0, 1),
         ),
       ),
@@ -537,7 +537,7 @@ describe("morph ids", () => {
           <Shape key="a" id="shape" geometry={rect(40, 20)} at={[50, 30]} fill="#0000ff" />,
           span(1, 2),
         )}
-        <Arrow key="link" from={ref("shape").right} to={[100, 20]} stroke={{ color: "#000000" }} />
+        <Arrow key="link" from={ref("shape").right} to={[100, 20]} stroke={{ paint: "#000000" }} />
       </Group>
     ));
 
@@ -598,7 +598,7 @@ describe("different paths", () => {
           key="a"
           geometry={track(rect(10, 10))
             .to(two, span(0, 1))
-            .to(circle(5), span(1, 1), ease.steps(3))
+            .to(circle(5), span(1, 1), { curve: ease.steps(3) })
             .to(one, span(2, 1))}
           fill="#ff0000"
         />

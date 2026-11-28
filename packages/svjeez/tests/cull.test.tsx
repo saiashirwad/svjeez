@@ -16,8 +16,11 @@ import {
   track,
   type SceneElement,
   type Vec,
+  type Hex,
+  type SceneOptions,
 } from "svjeez";
-import { check, svg, type Hex, type SceneOptions } from "svjeez/tools";
+
+import { check, svg } from "svjeez/tools";
 
 const emit = (build: () => SceneElement, options: Partial<SceneOptions> = {}): string =>
   svg.emit(
@@ -43,8 +46,8 @@ const shot = (start: number, length: number, fill: Hex, { first = false, last = 
           geometry={rect(30, 30)}
           fill={fill}
           at={track<Vec>([10, 10])
-            .to([20, 10], span(0, 0.5), ease.linear)
-            .to([10, 10], span(0.5, 0.5), ease.linear)
+            .to([20, 10], span(0, 0.5), { curve: ease.linear })
+            .to([10, 10], span(0.5, 0.5), { curve: ease.linear })
             .loop(1)}
         />
       </Group>

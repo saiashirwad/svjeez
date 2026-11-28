@@ -28,8 +28,8 @@ const DOWN = 3.4;
 const DURATION = 6;
 
 const signal = track(0)
-  .to(1, span(UP, spring.settle), spring)
-  .to(0, span(DOWN, spring.settle), spring);
+  .to(1, span(UP, spring.settle), { curve: spring })
+  .to(0, span(DOWN, spring.settle), { curve: spring });
 
 const valueAt = (t: number): number => {
   const settle = spring.settle;
@@ -72,7 +72,7 @@ const curve = Array.from({ length: 121 }, (_, i) => plotPoint((i / 120) * DURATI
   path(),
 );
 
-const clockX = track(0).to(AXIS_W, span(0, DURATION), ease.linear);
+const clockX = track(0).to(AXIS_W, span(0, DURATION), { curve: ease.linear });
 
 // Consumer rows.
 const ROW_X = 300;
@@ -105,7 +105,7 @@ const Row = ({ index, dot, name, api, children }: RowProps): SceneElement => {
         geometry={rect(ROW_W, ROW_H, { radius: 10 })}
         at={[ROW_X, y]}
         fill={theme.surface}
-        stroke={{ color: theme.raised, width: 1 }}
+        stroke={{ paint: theme.raised, width: 1 }}
       />
       <Shape geometry={circle(3.5)} offset={[ROW_X + 18, y + 20]} fill={dot} />
       <Text
@@ -130,7 +130,7 @@ const Row = ({ index, dot, name, api, children }: RowProps): SceneElement => {
         geometry={rect(PREVIEW_W, PREVIEW_H, { radius: 6 })}
         at={[px, py]}
         fill={theme.background}
-        stroke={{ color: theme.raised, width: 1 }}
+        stroke={{ paint: theme.raised, width: 1 }}
       />
       {children}
     </Group>
@@ -156,7 +156,7 @@ const offsetPreview = (
     <Shape
       geometry={rect(40, 14, { radius: 3 })}
       at={[o1x + 36, o1y + 20]}
-      stroke={{ color: theme.border, width: 1, dash: [2, 3] }}
+      stroke={{ paint: theme.border, width: 1, dash: [2, 3] }}
     />
     <Shape
       geometry={rect(40, 14, { radius: 3 })}
@@ -220,7 +220,7 @@ const arrowPreview = (
       geometry={rect(18, 12, { radius: 3 })}
       at={[a1x + 18, a1y + 14]}
       fill={theme.raised}
-      stroke={{ color: theme.border, width: 1 }}
+      stroke={{ paint: theme.border, width: 1 }}
     />
     <Shape
       ref={moving}
@@ -232,7 +232,7 @@ const arrowPreview = (
       from={fixed.right}
       to={moving.left}
       inset={4}
-      stroke={{ color: theme.blue, width: 1.5 }}
+      stroke={{ paint: theme.blue, width: 1.5 }}
     />
   </Group>
 );
@@ -242,13 +242,13 @@ const RING: Vec = [d1x + PREVIEW_W / 2, d1y + PREVIEW_H / 2];
 
 const drawPreview = (
   <Group>
-    <Shape geometry={circle(13)} offset={RING} stroke={{ color: theme.raised, width: 3.5 }} />
+    <Shape geometry={circle(13)} offset={RING} stroke={{ paint: theme.raised, width: 3.5 }} />
     <Shape
       geometry={circle(13)}
       offset={RING}
       origin="center"
       rotate={-90}
-      stroke={{ color: theme.green, width: 3.5, cap: "round" }}
+      stroke={{ paint: theme.green, width: 3.5, cap: "round" }}
       draw={signal.map((v) => clamp(v, 0.02, 1))}
     />
   </Group>
@@ -286,11 +286,11 @@ export default scene(
       <Shape geometry={canvas.rect} fill={theme.background} />
 
       {ROWS.map((i) => (
-        <Shape geometry={connector(i)} stroke={{ color: theme.border, width: 1, dash: [2, 3] }} />
+        <Shape geometry={connector(i)} stroke={{ paint: theme.border, width: 1, dash: [2, 3] }} />
       ))}
       <Group opacity={signal.map((v) => clamp(0.15 + 0.85 * v))}>
         {ROWS.map((i) => (
-          <Shape geometry={connector(i)} stroke={{ color: theme.blue, width: 1.25 }} />
+          <Shape geometry={connector(i)} stroke={{ paint: theme.blue, width: 1.25 }} />
         ))}
       </Group>
       {ROWS.map((i) => (
@@ -301,7 +301,7 @@ export default scene(
         geometry={rect(PANEL_W, PANEL_H, { radius: 12 })}
         at={PANEL}
         fill={theme.surface}
-        stroke={{ color: theme.raised, width: 1 }}
+        stroke={{ paint: theme.raised, width: 1 }}
       />
       <Shape geometry={circle(4)} offset={[PANEL[0] + 18, PANEL[1] + 20]} fill={theme.blue} />
       <Text
@@ -326,11 +326,11 @@ export default scene(
       <Shape geometry={rect(PLOT_W, PLOT_H, { radius: 8 })} at={PLOT} fill={theme.background} />
       <Shape
         geometry={line([AXIS_X, ZERO_Y - UNIT], [AXIS_X + AXIS_W, ZERO_Y - UNIT])}
-        stroke={{ color: theme.border, width: 1, dash: [3, 4] }}
+        stroke={{ paint: theme.border, width: 1, dash: [3, 4] }}
       />
       <Shape
         geometry={line([AXIS_X, ZERO_Y], [AXIS_X + AXIS_W, ZERO_Y])}
-        stroke={{ color: theme.border, width: 1 }}
+        stroke={{ paint: theme.border, width: 1 }}
       />
       <Text
         font={mono}
@@ -346,7 +346,7 @@ export default scene(
       </Text>
       <Shape
         geometry={curve}
-        stroke={{ color: theme.blue, width: 1.75, join: "round", cap: "round" }}
+        stroke={{ paint: theme.blue, width: 1.75, join: "round", cap: "round" }}
       />
       <Group
         opacity={track(0)
@@ -356,14 +356,14 @@ export default scene(
         <Shape
           geometry={line([0, PLOT[1] + 8], [0, ZERO_Y + 8])}
           offset={clockX.map((x): Vec => [AXIS_X + x, 0])}
-          stroke={{ color: theme.border, width: 1 }}
+          stroke={{ paint: theme.border, width: 1 }}
           opacity={0.6}
         />
         <Shape
           geometry={circle(4.5)}
           offset={clockX.with(signal).map((x, v): Vec => [AXIS_X + x, ZERO_Y - v * UNIT])}
           fill={theme.blue}
-          stroke={{ color: theme.background, width: 2 }}
+          stroke={{ paint: theme.background, width: 2 }}
         />
       </Group>
 

@@ -63,9 +63,9 @@ const own = ([x, y]: Vec): Vec => [(x - START[0]) / S, (y - START[1]) / S];
 
 const travel = route.reduce(
   (t, move) => {
-    if (isWalk(move)) return t.to(own(move.to), move.walk, ease.linear);
+    if (isWalk(move)) return t.to(own(move.to), move.walk, { curve: ease.linear });
 
-    return move.to ? t.to(own(move.to), flight(move.hop), ease.linear) : t;
+    return move.to ? t.to(own(move.to), flight(move.hop), { curve: ease.linear }) : t;
   },
   track<Vec>([0, 0]),
 );
@@ -84,7 +84,7 @@ const look = route
 
       return t
         .to([side, 0], span(move.walk.start - 0.15, 0.15))
-        .to([0, 4], span(move.walk.start + move.walk.over, 0.2));
+        .to([0, 4], span(move.walk.start + move.walk.duration, 0.2));
     },
     track<Vec>([0, 0]).to([0, 4], span(3, 0.3)),
   )

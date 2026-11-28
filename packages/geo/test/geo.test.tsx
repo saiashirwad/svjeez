@@ -98,7 +98,7 @@ describe("project", () => {
     const out = emit(() => (
       <Group>
         <Shape geometry={map.land} fill="#336699" />
-        <Shape geometry={map.borders} stroke={{ color: "#FFFFFF", width: 0.5 }} />
+        <Shape geometry={map.borders} stroke={{ paint: "#FFFFFF", width: 0.5 }} />
       </Group>
     ));
 
@@ -146,7 +146,7 @@ describe("globe", () => {
   const turning = globe(world, {
     radius: 100,
     facing: [0, 20],
-    turn: { by: -360, over: span(0, 8) },
+    turn: { by: -360, when: span(0, 8) },
     simplify: 1,
   });
 
@@ -174,7 +174,7 @@ describe("globe", () => {
           <GlobeShape of={turning.land} fill="#88AACC" />
           <GlobeShape
             of={turning.route([-0.13, 51.51], [139.69, 35.69])}
-            stroke={{ color: "#FF8800", width: 2 }}
+            stroke={{ paint: "#FF8800", width: 2 }}
           />
           <Group {...turning.place([2.35, 48.86])}>
             <Shape geometry={turning.sphere} fill="#FF0000" scale={0.02} />
@@ -206,7 +206,7 @@ describe("globe", () => {
 
     expect(
       thrown(() =>
-        globe(world, { radius: 10, facing: [0, 0], turn: { by: 360, over: span(1, 0) } }),
+        globe(world, { radius: 10, facing: [0, 0], turn: { by: 360, when: span(1, 0) } }),
       ).fix,
     ).toContain("span(0, 24)");
 
@@ -232,7 +232,7 @@ describe("globe", () => {
       radius: 640,
       facing: [-24, -4] satisfies [number, number],
       lean: -72,
-      turn: { by: -36, over: span(0, 8) },
+      turn: { by: -36, when: span(0, 8) },
     };
 
     const all = globe(world, options).land;
@@ -254,7 +254,7 @@ describe("globe", () => {
       radius: 640,
       facing: [-24, -4] satisfies [number, number],
       lean: -72,
-      turn: { by: -24, over: span(0, 8) },
+      turn: { by: -24, when: span(0, 8) },
     };
 
     const weight = (t: { pieces: readonly unknown[] }) => JSON.stringify(t.pieces).length;
@@ -280,7 +280,7 @@ describe("globe", () => {
     const out = emit(
       () => (
         <Group offset={[200, 150]}>
-          <GlobeShape of={flight} stroke={{ color: "#F00", width: 2 }} draw={0.5} />
+          <GlobeShape of={flight} stroke={{ paint: "#F00", width: 2 }} draw={0.5} />
         </Group>
       ),
       8,
@@ -295,7 +295,7 @@ describe("globe", () => {
             <Group>
               <GlobeShape
                 of={flight}
-                stroke={{ color: "#F00", width: 2 }}
+                stroke={{ paint: "#F00", width: 2 }}
                 draw={0.5}
                 trim={[0, 1]}
               />
@@ -328,7 +328,7 @@ describe("globe", () => {
     expect(out).toContain("@keyframes");
 
     const hidden = turning.ride([0, 20], [60, 20], span(0, 4), {
-      over: span(0, 8),
+      when: span(0, 8),
       ease: (u) => u * u,
     });
 
@@ -336,7 +336,7 @@ describe("globe", () => {
     expect(
       thrown(() => globe(world, { radius: 10, facing: [0, 0] }).ride([0, 0], [9, 9], span(0, 1)))
         .fix,
-    ).toContain("over");
+    ).toContain("when");
     expect(thrown(() => turning.ride([1, 1], [1, 1], share)).problem).toContain(
       "starts where it ends",
     );

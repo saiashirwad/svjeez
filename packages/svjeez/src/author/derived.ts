@@ -40,8 +40,11 @@ export class Derived<T> {
     );
   }
 
-  with<const S extends readonly Source[]>(...others: S): Together<[T, ...ValuesOf<S>]> {
-    // SAFETY: a derived track of anything but numbers or points is refused when it is lowered, where it is read, and
+  with<const S extends readonly Source[]>(
+    this: T extends Read ? Derived<T> : never,
+    ...others: S
+  ): Together<[T, ...ValuesOf<S>]> {
+    // SAFETY: the receiver constraint limits T to numbers or points; Together retains each source's type and position.
     return together([this as Derived<number>, ...others]) as Together<[T, ...ValuesOf<S>]>;
   }
 }
@@ -50,8 +53,11 @@ export const isDerived = <T>(value: Anim<T> | Anchor | undefined): value is Deri
   value instanceof Derived;
 
 /** A value, track or derived track read through fn: a plain value is mapped now, a timeline stays one. */
-export const through = <T, U>(value: Anim<T>, fn: (value: T) => U): Anim<U> =>
-  isTrack(value) || isDerived(value) ? value.map(fn) : fn(value);
+export const through = <T, U>(
+  value: T | Derived<T> | ([T] extends [Read] ? Track<T> : never),
+  fn: (value: T) => U,
+): Anim<U> =>
+  isTrack<T>(value) ? mappedTrack(value, fn, {}) : isDerived<T>(value) ? value.map(fn) : fn(value);
 
 const startOf = (source: Base): Read =>
   source instanceof Window
@@ -81,9 +87,13 @@ export interface Together<V extends readonly unknown[]> {
   map<const U>(fn: (...values: V) => U, options?: MapOptions): Derived<U>;
 }
 
-export const together = <const S extends readonly Source[]>(sources: S): Together<ValuesOf<S>> => ({
-  map: (fn, options = {}) => derive(sources, fn, options),
-});
+export const together = <const S extends readonly Source[]>(sources: S): Together<ValuesOf<S>> => {
+  for (const source of sources)
+    if (isTrack<unknown>(source) && !readable(passageOf<unknown>(source).data.initial.value))
+      throw new SceneError("with() needs number or point tracks.");
+
+  return { map: (fn, options = {}) => derive(sources, fn, options) };
+};
 
 const derive = <const S extends readonly Source[], U>(
   sources: S,
@@ -119,14 +129,20 @@ export const mappedTrack = <T, U>(
   source: Track<T>,
   fn: (value: T) => U,
   options: MapOptions,
-): Derived<U> =>
-  new Derived(
-    // SAFETY: a track of anything but numbers or points is refused when it is lowered, where its values are read.
+): Derived<U> => {
+  if (!readable(passageOf(source).data.initial.value))
+    throw new SceneError(
+      "map() needs a number or point track. Map numeric progress to the value you need.",
+    );
+
+  return new Derived(
+    // SAFETY: the initial value is checked above; lowering checks every sampled value before reading it.
     [source as Track<number>],
     // SAFETY: the one value read is the source's, a T.
     ([value]) => fn(value as T),
     options.tolerance,
   );
+};
 
 /**
  * A value's progress between `from` and `to`, from 0 to 1 and held outside: a draw timeline seen as one part's own.
@@ -145,7 +161,7 @@ export const within = (value: Anim<number>, from: number, to: number): Anim<numb
   return new Derived([new Window(value, from, to)], ([progress]) => progress as number);
 };
 
-const readable = (value: Read): boolean =>
+const readable = (value: unknown): value is Read =>
   isNumber(value)
     ? Number.isFinite(value)
     : Array.isArray(value) && value.length === 2 && value.every(Number.isFinite);

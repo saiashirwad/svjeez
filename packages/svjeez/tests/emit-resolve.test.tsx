@@ -9,7 +9,7 @@ const page = tokens({
 });
 
 const card = scene({ size: [40, 40], duration: 1, title: "Card", theme: page }, () => (
-  <Shape geometry={rect(40, 40)} fill={page.ink} stroke={{ color: page.bg, width: 2 }} />
+  <Shape geometry={rect(40, 40)} fill={page.ink} stroke={{ paint: page.bg, width: 2 }} />
 ));
 
 test("a resolved token is one CSS value, not light and dark ones", () => {

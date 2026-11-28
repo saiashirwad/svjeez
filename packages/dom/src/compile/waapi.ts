@@ -1,10 +1,17 @@
-import { span, track, type Anim, type Curve, type Track } from "svjeez";
-import type { Hex } from "svjeez/tools";
-import { isThemed, type Animation, type ElementNode, type Keyframe, type Rect } from "../schema.ts";
+import { span, track, type Anim, type Curve, type Track, type Hex } from "svjeez";
+
+import {
+  isThemed,
+  type Animation,
+  type ElementNode,
+  type Keyframe,
+  type Rect,
+  type Matrix,
+} from "../schema.ts";
 import { byte, type Context } from "./context.ts";
 import { curveOf, easedAt, parseEasing, reversed, windowOf, type Easing } from "./easing.ts";
 import { IDENTITY, decompose, multiply } from "./transform.ts";
-import type { Matrix } from "../schema.ts";
+
 import { isElement, type Paired } from "./pair.ts";
 
 type Vec = readonly [number, number];
@@ -355,7 +362,7 @@ interface Move<T> {
   /** A curve of its own, where `easing` (a CSS timing function) is not what draws it. */
   readonly curve?: Curve;
   readonly at: number;
-  readonly over: number;
+  readonly duration: number;
   readonly from: T;
   readonly to: T;
   readonly easing: Easing;
@@ -433,7 +440,7 @@ const movesOf = <T>(
   if (to < from - 1e-9) return [];
 
   if (size < 1e-9)
-    return [{ at: scene(from), over: 0, from: piece.end, to: piece.end, easing: piece.easing }];
+    return [{ at: scene(from), duration: 0, from: piece.end, to: piece.end, easing: piece.easing }];
 
   const [p0, p1] = [(from - piece.from) / size, (to - piece.from) / size];
   const { easing } = piece;
@@ -449,7 +456,7 @@ const movesOf = <T>(
 
       cuts.push({
         at: scene(piece.from + Math.max(p0, j / count) * size),
-        over: 0,
+        duration: 0,
         from: value,
         to: value,
         easing,
@@ -457,7 +464,7 @@ const movesOf = <T>(
     }
 
     if (p1 >= 1 - 1e-9)
-      cuts.push({ at: scene(piece.to), over: 0, from: piece.end, to: piece.end, easing });
+      cuts.push({ at: scene(piece.to), duration: 0, from: piece.end, to: piece.end, easing });
 
     return cuts;
   }
@@ -469,7 +476,7 @@ const movesOf = <T>(
   return [
     {
       at: a,
-      over: b - a,
+      duration: b - a,
       from: mix(piece.start, piece.end, easedAt(easing, p0)),
       to: mix(piece.start, piece.end, easedAt(easing, p1)),
       easing: windowOf(easing, p0, p1),
@@ -536,7 +543,13 @@ const plan = <T>(
     const held = piecesOf(stops, timing, iterations - 1).at(-1)?.end ?? first;
     const after = timing.fillsAfter ? held : base;
 
-    moves.push({ at: toScene(end), over: 0, from: after, to: after, easing: { kind: "linear" } });
+    moves.push({
+      at: toScene(end),
+      duration: 0,
+      from: after,
+      to: after,
+      easing: { kind: "linear" },
+    });
   }
 
   return { initial, moves };
@@ -558,14 +571,16 @@ const trackOf = <T, U>({ initial, moves, period }: Plan<T>, pick: (value: T) => 
   for (const move of moves) {
     const [from, to] = [pick(move.from), pick(move.to)];
 
-    if (move.over <= 0) {
+    if (move.duration <= 0) {
       if (key(current) !== key(to)) {
         made = made.set(goal(to), span(move.at));
         steps++;
       }
     } else if (key(from) !== key(to)) {
       if (key(current) !== key(from)) made = made.set(goal(from), span(move.at));
-      made = made.to(goal(to), span(move.at, move.over), move.curve ?? curveOf(move.easing));
+      made = made.to(goal(to), span(move.at, move.duration), {
+        curve: move.curve ?? curveOf(move.easing),
+      });
       steps++;
     } else if (key(current) !== key(from)) {
       made = made.set(goal(from), span(move.at));
@@ -870,7 +885,7 @@ const driveOf = (el: ElementNode, path: string, ctx: Context): Drives | undefine
 /** When a state is on the scene's clock: its move in starts at `start` (0 for the first state), it rests from `start + over` to `end`. */
 export interface Slot {
   readonly start: number;
-  readonly over: number;
+  readonly duration: number;
   readonly end: number;
 }
 
@@ -882,13 +897,13 @@ const withCurve = <T>(move: Move<T>, curve: Curve | undefined): Move<T> =>
 
 /** The move cut short at scene time `end`. */
 const cutAt = <T>(move: Move<T>, end: number, mix: (a: T, b: T, u: number) => T): Move<T> => {
-  if (move.at + move.over <= end + 1e-9 || move.over <= 0) return move;
+  if (move.at + move.duration <= end + 1e-9 || move.duration <= 0) return move;
 
-  const u = (end - move.at) / move.over;
+  const u = (end - move.at) / move.duration;
 
   return {
     ...move,
-    over: end - move.at,
+    duration: end - move.at,
     to: mix(move.from, move.to, easedAt(move.easing, u)),
     easing: windowOf(move.easing, 0, u),
   };
@@ -941,7 +956,7 @@ const lane = <T extends NonNullable<unknown>>(
       withCurve(
         {
           at: slots[i]!.start,
-          over: slots[i]!.over,
+          duration: slots[i]!.duration,
           from: current,
           to: target,
           easing: LINEAR,
@@ -968,13 +983,13 @@ const lane = <T extends NonNullable<unknown>>(
 
     const entering = i > 0 && statics[i - 1] === undefined;
     const leaving = last + 1 < slots.length && statics[last + 1] === undefined;
-    const start = i === 0 ? 0 : entering ? slots[i]!.start : slots[i]!.start + slots[i]!.over;
+    const start = i === 0 ? 0 : entering ? slots[i]!.start : slots[i]!.start + slots[i]!.duration;
 
     const end =
       last + 1 === slots.length
         ? total
         : leaving
-          ? slots[last + 1]!.start + slots[last + 1]!.over
+          ? slots[last + 1]!.start + slots[last + 1]!.duration
           : slots[last]!.end;
 
     const run = plan(drive.stops, drive.timing, drive.base, end - start, mix);

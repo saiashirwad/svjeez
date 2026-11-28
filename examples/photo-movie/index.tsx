@@ -160,8 +160,8 @@ export default scene(
               at={[0, bar]}
               width={frame.width}
               height={frame.height}
-              focus={track<Vec>(focus[0]).to(focus[1], span(0, hold), ease.inOut)}
-              zoom={track(zoom[0]).to(zoom[1], span(0, hold), ease.linear)}
+              focus={track<Vec>(focus[0]).to(focus[1], span(0, hold), { curve: ease.inOut })}
+              zoom={track(zoom[0]).to(zoom[1], span(0, hold), { curve: ease.linear })}
             />
             <Shape
               geometry={rect(frame.width, frame.height)}

@@ -60,6 +60,26 @@ const run = (page: Page, code: string) =>
 
 const IMAGE = 'document.getElementById("a")';
 
+test("player fade durations are seconds at the API boundary", async () => {
+  const page = await open(IMG);
+  await run(
+    page,
+    `
+    globalThis.durations = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function(frames, options) {
+      durations.push(options.duration);
+      return animate.call(this, frames, options);
+    };
+    globalThis.scene = lib.player(${IMAGE}, { poster: () => ${JSON.stringify(POSTER)}, fade: 0.125 });
+  `,
+  );
+  await page.waitForFunction(`${IMAGE}.dataset.state === "still"`);
+  await run(page, "await scene.play(); await scene.stop({ fade: true });");
+  expect(await page.evaluate("durations")).toContain(125);
+  await page.close();
+});
+
 const text = (page: Page, src: string) =>
   page.evaluate((url) => fetch(url).then((response) => response.text()), src);
 

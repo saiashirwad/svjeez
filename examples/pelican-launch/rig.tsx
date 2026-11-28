@@ -236,7 +236,7 @@ export const joints = (phase = 0) => {
 /** One turn per `period`, starting `from` degrees round. */
 const spin = (period: number, from = 0) =>
   track(from)
-    .to(from + 360, span(0, period), ease.linear)
+    .to(from + 360, span(0, period), { curve: ease.linear })
     .loop(period);
 
 const SPOKES = 24;
@@ -266,28 +266,28 @@ const Wheel = ({
               <Shape
                 key={i}
                 geometry={line(round(from), round(to))}
-                stroke={{ color: metal, width: look.width * 0.22 }}
+                stroke={{ paint: metal, width: look.width * 0.22 }}
               />
             );
           })}
         </Group>
       )}
-      <Shape geometry={circle(21.5)} stroke={{ color: metal, width: look.width * 1.1 }} />
-      <Shape geometry={circle(R - 1.2)} stroke={{ color: look.tyre, width: look.width * 2.6 }} />
+      <Shape geometry={circle(21.5)} stroke={{ paint: metal, width: look.width * 1.1 }} />
+      <Shape geometry={circle(R - 1.2)} stroke={{ paint: look.tyre, width: look.width * 2.6 }} />
       {look.finish && (
         <Group>
           <Shape
             geometry={circle(R - 0.3)}
-            stroke={{ color: alpha("#000000", 0.55), width: look.width * 0.8, dash: [0.7, 0.6] }}
+            stroke={{ paint: alpha("#000000", 0.55), width: look.width * 0.8, dash: [0.7, 0.6] }}
           />
           <Shape
             geometry={circle(R - 2.2)}
-            stroke={{ color: alpha(look.finish.light, 0.18), width: look.width * 0.35 }}
+            stroke={{ paint: alpha(look.finish.light, 0.18), width: look.width * 0.35 }}
           />
           <Shape
             geometry={circle(21.5)}
             stroke={{
-              color: linear.across({
+              paint: linear.across({
                 angle: 45,
                 stops: [
                   alpha(look.finish.light, 0.9),
@@ -323,16 +323,16 @@ const Frame = ({ look }: { readonly look: Look }): SceneElement => {
         <Group>
           <Shape
             geometry={path().moveTo([0, -26.5]).lineTo([-29, -27.6])}
-            stroke={{ color: look.tyre, width: look.width * 0.5 }}
+            stroke={{ paint: look.tyre, width: look.width * 0.5 }}
           />
           <Shape
             geometry={path().moveTo([0, -12.5]).lineTo([-29, -21.4])}
-            stroke={{ color: look.tyre, width: look.width * 0.5 }}
+            stroke={{ paint: look.tyre, width: look.width * 0.5 }}
           />
           <Shape
             geometry={circle(3)}
             offset={REAR}
-            stroke={{ color: metal, width: look.width * 0.8 }}
+            stroke={{ paint: metal, width: look.width * 0.8 }}
           />
         </Group>
       )}
@@ -340,7 +340,7 @@ const Frame = ({ look }: { readonly look: Look }): SceneElement => {
         geometry={circle(7)}
         offset={BB}
         stroke={{
-          color: metal,
+          paint: metal,
           width: look.width * 1.2,
           dash: look.detail ? [0.9, 0.5] : undefined,
         }}
@@ -349,7 +349,7 @@ const Frame = ({ look }: { readonly look: Look }): SceneElement => {
         <Shape
           key={`tube-${i}`}
           geometry={line(a, b)}
-          stroke={{ color: look.frame, width: look.width * w, cap: "round" }}
+          stroke={{ paint: look.frame, width: look.width * w, cap: "round" }}
         />
       ))}
       {look.finish &&
@@ -358,7 +358,7 @@ const Frame = ({ look }: { readonly look: Look }): SceneElement => {
             key={`glint-${i}`}
             geometry={line(add(a, [0, -w * 0.18]), add(b, [0, -w * 0.18]))}
             stroke={{
-              color: alpha(look.finish!.light, 0.55),
+              paint: alpha(look.finish!.light, 0.55),
               width: look.width * w * 0.28,
               cap: "round",
             }}
@@ -366,11 +366,11 @@ const Frame = ({ look }: { readonly look: Look }): SceneElement => {
         ))}
       <Shape
         geometry={path().moveTo(HEAD_BOTTOM).curveTo([39, -36], [42, -30], FRONT)}
-        stroke={{ color: look.frame, width: look.width * 1.3, cap: "round" }}
+        stroke={{ paint: look.frame, width: look.width * 1.3, cap: "round" }}
       />
       <Shape
         geometry={line(SEAT_TOP, [-13.5, -64])}
-        stroke={{ color: metal, width: look.width * 1.1 }}
+        stroke={{ paint: metal, width: look.width * 1.1 }}
       />
       <Shape
         geometry={path()
@@ -379,7 +379,7 @@ const Frame = ({ look }: { readonly look: Look }): SceneElement => {
           .lineTo([41, -61])
           .curveTo([48, -62.5], [49, -55], [46, -51])
           .lineTo([42, -50])}
-        stroke={{ color: look.frame, width: look.width * 1.2, cap: "round", join: "round" }}
+        stroke={{ paint: look.frame, width: look.width * 1.2, cap: "round", join: "round" }}
       />
       <Shape
         geometry={path()
@@ -398,7 +398,7 @@ const Crank = ({ look, phase }: { readonly look: Look; readonly phase: number })
   <Group>
     <Shape
       geometry={pedalled(phase).crank}
-      stroke={{ color: look.metal ?? look.frame, width: look.width * 1.6, cap: "round" }}
+      stroke={{ paint: look.metal ?? look.frame, width: look.width * 1.6, cap: "round" }}
     />
     <Shape geometry={pedalled(phase).pedalBody} fill={look.tyre} />
   </Group>
@@ -411,16 +411,16 @@ const Leg = ({ look, phase }: { readonly look: Look; readonly phase: number }): 
     <Group>
       <Shape
         geometry={pedalled(phase).thigh}
-        stroke={{ color: skin, width: look.width * 5.6, cap: "round" }}
+        stroke={{ paint: skin, width: look.width * 5.6, cap: "round" }}
       />
       <Shape
         geometry={pedalled(phase).shin}
-        stroke={{ color: skin, width: look.width * 3.8, cap: "round" }}
+        stroke={{ paint: skin, width: look.width * 3.8, cap: "round" }}
       />
       <Shape
         geometry={pedalled(phase).foot}
         fill={skin}
-        stroke={{ color: skin, width: look.width * 0.8, join: "round" }}
+        stroke={{ paint: skin, width: look.width * 0.8, join: "round" }}
       />
     </Group>
   );
@@ -715,7 +715,7 @@ const Form = ({
       <Shape
         geometry={part}
         stroke={{
-          color: linear({
+          paint: linear({
             from: top,
             to: bottom,
             stops: [
@@ -747,7 +747,7 @@ const Feathers = ({
         key={`${prefix}-${i}`}
         geometry={each}
         fill={finish.feather}
-        stroke={{ color: alpha(finish.featherEdge, 0.55), width: 0.12 }}
+        stroke={{ paint: alpha(finish.featherEdge, 0.55), width: 0.12 }}
       />
     ))}
   </Group>
@@ -766,7 +766,7 @@ export const Pelican = ({
 }): SceneElement => {
   const ink = look.incise ?? look.line;
   const far = look.far ?? 0.72;
-  const outline = { color: look.line, width: look.width, join: "round" as const };
+  const outline = { paint: look.line, width: look.width, join: "round" as const };
   const fin = look.finish;
 
   const cast = look.shade
@@ -798,7 +798,7 @@ export const Pelican = ({
           <Shape
             key={`rachis-${i}`}
             geometry={quill}
-            stroke={{ color: alpha(fin.light, 0.35), width: 0.25, cap: "round" }}
+            stroke={{ paint: alpha(fin.light, 0.35), width: 0.25, cap: "round" }}
           />
         ))}
       <Shape geometry={NECK} fill={look.body} stroke={outline} />
@@ -816,11 +816,11 @@ export const Pelican = ({
         <Group key={`crest-${i}`}>
           <Shape
             geometry={wisp}
-            stroke={{ color: look.line, width: look.width * 2.6, cap: "round" }}
+            stroke={{ paint: look.line, width: look.width * 2.6, cap: "round" }}
           />
           <Shape
             geometry={wisp}
-            stroke={{ color: look.body ?? look.line, width: look.width * 1.6, cap: "round" }}
+            stroke={{ paint: look.body ?? look.line, width: look.width * 1.6, cap: "round" }}
           />
         </Group>
       ))}
@@ -830,7 +830,7 @@ export const Pelican = ({
           <Shape
             key={`vein-${i}`}
             geometry={vein}
-            stroke={{ color: alpha(fin.vein, 0.4), width: 0.22, cap: "round" }}
+            stroke={{ paint: alpha(fin.vein, 0.4), width: 0.22, cap: "round" }}
           />
         ))}
       {fin && <Form finish={fin} part={POUCH} top={[50, -145]} bottom={[50, -128]} />}
@@ -839,25 +839,25 @@ export const Pelican = ({
           <Shape
             key={`wrinkle-${i}`}
             geometry={wrinkle}
-            stroke={{ color: ink, width: look.width * 0.35, cap: "round" }}
+            stroke={{ paint: ink, width: look.width * 0.35, cap: "round" }}
             opacity={0.5}
           />
         ))}
-      <Shape geometry={LOWER} stroke={{ ...outline, color: look.line, width: look.width * 1.4 }} />
+      <Shape geometry={LOWER} stroke={{ ...outline, paint: look.line, width: look.width * 1.4 }} />
       <Shape geometry={UPPER} fill={look.beak ?? look.body} stroke={outline} />
       {fin && (
         <Group>
           <Shape geometry={NAIL} fill={alpha(fin.vein, 0.75)} />
           <Shape
             geometry={BILL_GLINT}
-            stroke={{ color: alpha(fin.light, 0.6), width: 0.7, cap: "round" }}
+            stroke={{ paint: alpha(fin.light, 0.6), width: 0.7, cap: "round" }}
           />
         </Group>
       )}
       {look.detail && (
         <Shape
           geometry={CULMEN}
-          stroke={{ color: ink, width: look.width * 0.4, cap: "round" }}
+          stroke={{ paint: ink, width: look.width * 0.4, cap: "round" }}
           opacity={0.45}
         />
       )}
@@ -897,7 +897,7 @@ export const Pelican = ({
           <Shape
             key={`covert-${i}`}
             geometry={covert}
-            stroke={{ color: ink, width: look.width * 0.45, cap: "round" }}
+            stroke={{ paint: ink, width: look.width * 0.45, cap: "round" }}
             opacity={0.4}
           />
         ))}

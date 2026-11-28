@@ -49,7 +49,7 @@ export interface Defs {
 export const clockAttrs = (mark: ClockMark) => ({
   "data-clock": mark.name,
   "data-clock-at": num(mark.start),
-  "data-clock-over": num(mark.over),
+  "data-clock-over": num(mark.duration),
 });
 
 const byte = (unit: number): string =>
@@ -580,7 +580,7 @@ const noisePrimitives = (
   where: string,
 ): Primitive[] => {
   const noise = `${id}n`;
-  const [first, ...rest] = effect.ramp;
+  const [first, ...rest] = effect.stops;
 
   const out: Primitive[] = [
     {
@@ -598,7 +598,7 @@ const noisePrimitives = (
   ];
 
   rest.forEach((stop, i) => {
-    const from = effect.ramp[i]!.offset;
+    const from = effect.stops[i]!.offset;
     const slope = stop.offset > from ? 1 / (stop.offset - from) : 1e4;
     const [weight, color, mine, kept] = ["w", "f", "a", "b"].map((part) => `${id}${part}${i + 1}`);
 

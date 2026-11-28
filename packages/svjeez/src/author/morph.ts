@@ -2,7 +2,7 @@ import { SceneError } from "../model/scene-error";
 import type { Names } from "./names";
 import { num } from "../model/format";
 import { DEFAULT_EASE, EPSILON, type Seconds } from "../model/time";
-import { checkWindow, span, type Interval } from "./span";
+import { span, transitionInterval, type Interval, type When } from "./span";
 import { matched, mixGeometry } from "../model/geometry";
 import { isPlaced, placedLike } from "./identity";
 import type {
@@ -62,24 +62,33 @@ export interface MorphElement {
 
 const between = (
   states: readonly Child[],
-  spans: readonly Interval[],
+  timings: readonly When[],
   options: MorphOptions = {},
 ): SceneElement => {
   if (states.length < 2)
     throw new SceneError(`morph.between() needs two states or more, got ${states.length}.`);
 
-  if (spans.length !== states.length - 1)
+  if (timings.length !== states.length - 1)
     throw new SceneError(
-      `morph.between() takes one span per transition: ${states.length} states need ${states.length - 1} spans, got ${spans.length}.`,
+      `morph.between() takes one span per transition: ${states.length} states need ${states.length - 1} spans, got ${timings.length}.`,
     );
 
-  spans.forEach(({ start, over }, i) => {
-    checkWindow(start, over, "morph()");
+  const curve = options.curve;
+  const curves = isArray(curve) ? curve : undefined;
+
+  if (curves && curves.length !== timings.length)
+    throw new SceneError("morph.between() takes one curve per transition.");
+
+  const spans = timings.map((when, i) =>
+    transitionInterval(when, isArray(curve) ? curve[i]! : (curve ?? DEFAULT_EASE), "morph()"),
+  );
+
+  spans.forEach(({ start }, i) => {
     const before = spans[i - 1];
 
-    if (before && start < before.start + before.over - EPSILON)
+    if (before && start < before.start + before.duration - EPSILON)
       throw new SceneError(
-        `morph.between()'s spans must follow one another: span ${i + 1} starts at ${num(start)}s, before span ${i} ends at ${num(before.start + before.over)}s.`,
+        `morph.between()'s spans must follow one another: span ${i + 1} starts at ${num(start)}s, before span ${i} ends at ${num(before.start + before.duration)}s.`,
       );
   });
 
@@ -97,7 +106,7 @@ const between = (
 };
 
 export const morph = Object.assign(
-  (before: Child, after: Child, when: Interval, options: MorphOptions = {}): SceneElement =>
+  (before: Child, after: Child, when: When, options: MorphOptions = {}): SceneElement =>
     between([before, after], [when], options),
   { between },
 );
@@ -204,7 +213,7 @@ const preorder = (list: readonly Entry[]): Entry[] =>
 
 interface Window {
   readonly start: Seconds;
-  readonly over: Seconds;
+  readonly duration: Seconds;
 }
 
 interface Plan {
@@ -248,11 +257,13 @@ const travel = <T>(
   let passage = new Passage<{ readonly value: T }>({ initial: { value: initial }, steps: [] });
   let current = initial;
 
-  windows.forEach(({ start, over }, i) => {
+  windows.forEach(({ start, duration }, i) => {
     if (!same(current, from[i]!)) passage = passage.set({ value: from[i]! }, { start });
 
     if (!same(from[i]!, to[i]!))
-      passage = passage.to({ value: to[i]! }, span(start, over), adapt(plan.curves[i]!));
+      passage = passage.to({ value: to[i]! }, span(start, duration), {
+        curve: adapt(plan.curves[i]!),
+      });
     current = to[i]!;
   });
 
@@ -1019,12 +1030,12 @@ export const merge = (
   const windows = new Map<Entry, Window[]>();
   const all = preorder(top);
 
-  spans.forEach(({ start, over }, i) => {
+  spans.forEach(({ start, duration }, i) => {
     const moving = units(top, i);
 
-    if (each !== undefined && each > over + EPSILON)
+    if (each !== undefined && each > duration + EPSILON)
       throw new SceneError(
-        `morph() transition ${i + 1} has each of ${num(each)}s, longer than its ${num(over)}s span.`,
+        `morph() transition ${i + 1} has each of ${num(each)}s, longer than its ${num(duration)}s span.`,
       );
 
     const spread = each !== undefined && options.stagger === undefined;
@@ -1033,7 +1044,7 @@ export const merge = (
       const wait =
         spread && each !== undefined
           ? moving.length > 1
-            ? (r * (over - each)) / (moving.length - 1)
+            ? (r * (duration - each)) / (moving.length - 1)
             : 0
           : delay(r, moving.length);
 
@@ -1046,16 +1057,16 @@ export const merge = (
     });
 
     const latest = Math.max(0, ...waits);
-    const length = each ?? over - latest;
+    const length = each ?? duration - latest;
 
-    if (each !== undefined && latest + each > over + EPSILON)
+    if (each !== undefined && latest + each > duration + EPSILON)
       throw new SceneError(
-        `morph()'s stagger delays the last of the ${moving.length} things that change in transition ${i + 1} by ${num(latest)}s, and each of ${num(each)}s then ends after the ${num(over)}s span. Give it a longer span or a shorter stagger or each.`,
+        `morph()'s stagger delays the last of the ${moving.length} things that change in transition ${i + 1} by ${num(latest)}s, and each of ${num(each)}s then ends after the ${num(duration)}s span. Give it a longer span or a shorter stagger or each.`,
       );
 
     if (each === undefined && moving.length > 1 && !(length > EPSILON))
       throw new SceneError(
-        `morph()'s stagger delays the last of the ${moving.length} things that change in transition ${i + 1} by ${num(latest)}s, which takes the whole ${num(over)}s span. Give it a longer span or a shorter stagger.`,
+        `morph()'s stagger delays the last of the ${moving.length} things that change in transition ${i + 1} by ${num(latest)}s, which takes the whole ${num(duration)}s span. Give it a longer span or a shorter stagger.`,
       );
 
     const rank = new Map(
@@ -1068,8 +1079,8 @@ export const merge = (
 
       own.push(
         each !== undefined || (latest > 0 && moving.length > 1)
-          ? { start: start + wait, over: length }
-          : { start, over },
+          ? { start: start + wait, duration: length }
+          : { start, duration },
       );
       windows.set(entry, own);
     }

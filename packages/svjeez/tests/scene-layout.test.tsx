@@ -22,8 +22,9 @@ import {
   span,
   track,
   type SceneElement,
+  type StackProps,
 } from "svjeez";
-import type { StackProps } from "svjeez/tools";
+
 import { boxesOf, isLane, placements, svg, valueAt, type Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -307,7 +308,7 @@ describe("containers", () => {
           fill="#000000"
           key="b"
           geometry={rect(10, 10)}
-          rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)}
+          rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
           motion={{ offset: [0, 5] }}
         />
       </Stack>
@@ -328,7 +329,7 @@ describe("containers that draw themselves", () => {
         padding={4}
         gap={2}
         fill="#eeeeee"
-        stroke={{ color: "#000000", width: 2 }}
+        stroke={{ paint: "#000000", width: 2 }}
         radius={3}
         at={[10, 10]}
       >
@@ -354,7 +355,7 @@ describe("containers that draw themselves", () => {
 
   test("an unstroked child starts at the stroke's inner edge, never under it", () => {
     const model = made(() => (
-      <Stack key="window" fill="#ffffff" stroke={{ color: "#000000", width: 1.5 }}>
+      <Stack key="window" fill="#ffffff" stroke={{ paint: "#000000", width: 1.5 }}>
         <Shape fill="#000000" key="bar" geometry={rect(40, 10)} />
       </Stack>
     ));
@@ -436,7 +437,7 @@ describe("containers that draw themselves", () => {
       const color = track<`#${string}`>("#ffffff").to("#00ff00", span(0, 1));
 
       return (
-        <Grid key="grid" columns={2} gap={2} padding={2} fill={fill} stroke={{ color }}>
+        <Grid key="grid" columns={2} gap={2} padding={2} fill={fill} stroke={{ paint: color }}>
           <Shape fill="#000000" key="a" geometry={rect(10, 10)} />
           <Shape fill="#000000" key="b" geometry={rect(10, 10)} />
         </Grid>
@@ -472,7 +473,7 @@ describe("containers that draw themselves", () => {
 
   test("align stretch widens each container child to the stack's inner width, in a morph too", () => {
     const window = () => (
-      <Stack key="w" stretch fill="#ffffff" stroke={{ color: "#000000", width: 2 }}>
+      <Stack key="w" stretch fill="#ffffff" stroke={{ paint: "#000000", width: 2 }}>
         <Stack key="bar" direction="row" padding={2} fill="#cccccc">
           <Shape fill="#000000" key="dot" geometry={circle(2)} />
         </Stack>
@@ -560,7 +561,7 @@ describe("anchors", () => {
 
     const model = made(() => (
       <Group>
-        <Group offset={track([0, 0]).to([100, 40], span(1, 2), ease.inOut)}>
+        <Group offset={track([0, 0]).to([100, 40], span(1, 2), { curve: ease.inOut })}>
           <Shape fill="#000000" key="target" ref={target} geometry={rect(10, 10)} />
         </Group>
         <Group key="other" offset={[7, 3]}>
@@ -590,7 +591,10 @@ describe("anchors", () => {
 
     const model = made(() => (
       <Group>
-        <Group offset={[100, 50]} rotate={track(0).to(360, span(0, 4), ease.linear).loop(4)}>
+        <Group
+          offset={[100, 50]}
+          rotate={track(0).to(360, span(0, 4), { curve: ease.linear }).loop(4)}
+        >
           <Shape
             fill="#000000"
             key="target"
@@ -679,7 +683,7 @@ describe("arrows", () => {
       <Group>
         <Shape fill="#000000" key="a" ref={a} geometry={rect(20, 20)} at={[0, 0]} />
         <Shape fill="#000000" key="b" ref={b} geometry={rect(20, 20)} at={[100, 0]} />
-        <Arrow key="link" from={a.right} to={b.left} inset={5} stroke={{ color: "#000000" }} />
+        <Arrow key="link" from={a.right} to={b.left} inset={5} stroke={{ paint: "#000000" }} />
       </Group>
     ));
 
@@ -709,7 +713,7 @@ describe("arrows", () => {
           geometry={rect(20, 20)}
           at={track([100, 0]).to([100, 60], span(1, 1))}
         />
-        <Arrow key="link" from={a.right} to={b.left} stroke={{ color: "#000000" }} />
+        <Arrow key="link" from={a.right} to={b.left} stroke={{ paint: "#000000" }} />
       </Group>
     ));
 
@@ -749,7 +753,7 @@ describe("arrows", () => {
           from={a.right}
           to={b.left}
           bend={0.3}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       </Group>
     ));
@@ -785,7 +789,7 @@ describe("arrows", () => {
           key="link"
           from={a.right}
           to={b.left}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
           draw={track(0).to(1, span(2, 1))}
         />
       </Group>
@@ -804,8 +808,8 @@ describe("arrows", () => {
           key="link"
           from={[0, 0]}
           to={[100, 0]}
-          stroke={{ color: "#000000" }}
-          draw={track(0).to(1, span(1, 1), ease.linear)}
+          stroke={{ paint: "#000000" }}
+          draw={track(0).to(1, span(1, 1), { curve: ease.linear })}
         />
       </Group>
     ));
@@ -827,7 +831,7 @@ describe("clip in layout", () => {
     made(() => (
       <Stack key="card" gap={4}>
         <Group key="spark" clip={clip}>
-          <Shape geometry={line([0, 0], [900, 40])} stroke={{ color: "#000", width: 1 }} />
+          <Shape geometry={line([0, 0], [900, 40])} stroke={{ paint: "#000", width: 1 }} />
         </Group>
         <Shape key="below" geometry={rect(20, 10)} fill="#000" />
       </Stack>

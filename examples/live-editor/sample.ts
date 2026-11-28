@@ -150,7 +150,7 @@ export default ({ guest }) =>
         origin="center"
         fill="#f59e0b"
         stroke={{ color: "#fcd34d", width: 2 }}
-        scale={track(0).to(1, span(0.8, 0.6), ease.pop)}
+        scale={track(0).to(1, span(0.8, 0.6), { curve: ease.pop })}
       />
       <Arrow
         id="pointer"
@@ -158,7 +158,7 @@ export default ({ guest }) =>
         to={ref("note").top}
         inset={8}
         stroke={{ color: "#f59e0b", width: 2 }}
-        draw={track(0).to(1, span(1.4, 0.45), ease.out)}
+        draw={track(0).to(1, span(1.4, 0.45), { curve: ease.out })}
       />
       <Group id="slot" at={[210, 312]} anchor="top">
         <NoteCard id="note" width={240} reveal="fade" accent="#7c3aed" note="Bring a friend." />

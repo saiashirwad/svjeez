@@ -60,7 +60,7 @@ const Slots = ({ x, list, side }: { x: number; list: readonly Tile[]; side: -1 |
         <Shape
           geometry={rect(tile.size[0] + 8, tile.size[1] + 8, { radius: 11 })}
           at={corner(x, { ...tile, size: [tile.size[0] + 8, tile.size[1] + 8] })}
-          stroke={{ color: theme.border, width: 1, dash: [3, 3] }}
+          stroke={{ paint: theme.border, width: 1, dash: [3, 3] }}
         />
         <Text
           font={mono}
@@ -93,7 +93,7 @@ const matches = ["b", "c"].map((key) => {
   return { from, to, y: at(from, to, MID) };
 });
 
-const hairline = { color: theme.border, width: 1, dash: [2, 4] };
+const hairline = { paint: theme.border, width: 1, dash: [2, 4] };
 const PILL: Vec = [56, 20];
 
 const EXIT = MID - 72;
@@ -104,7 +104,7 @@ const Pill = ({ x = MID, y }: { x?: number; y: number }) => (
     geometry={rect(PILL[0], PILL[1], { radius: 10 })}
     at={[x - PILL[0] / 2, y - PILL[1] / 2]}
     fill={theme.background}
-    stroke={{ color: theme.border, width: 1 }}
+    stroke={{ paint: theme.border, width: 1 }}
   />
 );
 
@@ -151,7 +151,7 @@ export default scene(
         geometry={rect(696, 276, { radius: 12 })}
         at={[12, 12]}
         fill={theme.background}
-        stroke={{ color: theme.raised, width: 1 }}
+        stroke={{ paint: theme.raised, width: 1 }}
       />
 
       <Text font={mono} size={12} at={[LEFT, 40]} anchor="baseline" fill={theme.muted}>

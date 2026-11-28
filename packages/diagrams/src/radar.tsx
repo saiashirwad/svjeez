@@ -13,8 +13,10 @@ import {
   type SceneElement,
   type Span,
   type Vec,
+  type Child,
 } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkIds,
   extent,
@@ -230,11 +232,11 @@ export function radar<const C extends Record<string, readonly number[] | RadarCu
           <Shape
             key={`ring-${i + 1}`}
             geometry={ring((R * (i + 1)) / ticks)}
-            stroke={{ color: grid, width: 1 }}
+            stroke={{ paint: grid, width: 1 }}
             opacity={0.45}
           />
         ))}
-        <Shape key="spokes" geometry={spokes} stroke={{ color: grid, width: 1 }} opacity={0.7} />
+        <Shape key="spokes" geometry={spokes} stroke={{ paint: grid, width: 1 }} opacity={0.7} />
       </Group>
       {labels.map((b) => (
         <Text
@@ -262,7 +264,11 @@ export function radar<const C extends Record<string, readonly number[] | RadarCu
             motion={when && enter(when, { from: { opacity: 0, scale: 0.6 }, curve: ease.pop })}
           >
             <Shape key="fill" geometry={geometry} fill={color} opacity={0.2} />
-            <Shape key="line" geometry={geometry} stroke={{ color, width: 2, join: "round" }} />
+            <Shape
+              key="line"
+              geometry={geometry}
+              stroke={{ paint: color, width: 2, join: "round" }}
+            />
           </Group>
         );
       })}
@@ -281,7 +287,7 @@ export function radar<const C extends Record<string, readonly number[] | RadarCu
                 at={[lx + 6, y]}
                 fill={color}
                 opacity={0.55}
-                stroke={{ color, width: 1 }}
+                stroke={{ paint: color, width: 1 }}
               />
               <Text
                 key="label"

@@ -1,7 +1,20 @@
 /** @jsxImportSource svjeez */
 import { series } from "./series.ts";
-import { Group, Shape, Text, circle, enter, line, path, rect, type Span } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  Text,
+  circle,
+  enter,
+  line,
+  path,
+  rect,
+  type Span,
+  type Child,
+  type Color,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   Edge,
   extent,
@@ -129,9 +142,9 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
     return `${cut}…`;
   };
 
-  const band = mix(l.colors.line, l.colors.background, 0.12);
-  const edge = mix(l.colors.line, l.colors.background, 0.45);
-  const cardFill = mix(l.colors.line, l.colors.background, 0.07);
+  const band = mix(l.colors.line, l.colors.background, 0.88);
+  const edge = mix(l.colors.line, l.colors.background, 0.55);
+  const cardFill = mix(l.colors.line, l.colors.background, 0.93);
 
   const face = (cx: number, cy: number, score: number) => {
     const mouth =
@@ -149,7 +162,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
           anchor="center"
           at={[0, 0]}
           fill={l.colors.background}
-          stroke={{ color: l.colors.line, width: 1.5 }}
+          stroke={{ paint: l.colors.line, width: 1.5 }}
         />
         <Shape
           key="eye-l"
@@ -168,7 +181,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
         <Shape
           key="mouth"
           geometry={mouth}
-          stroke={{ color: l.colors.line, width: 1.2, cap: "round" }}
+          stroke={{ paint: l.colors.line, width: 1.2, cap: "round" }}
         />
       </Group>
     );
@@ -189,7 +202,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
             <Group key={`level-${level}`}>
               <Shape
                 geometry={line([left - 6, y], [total - PAD, y])}
-                stroke={{ color: l.colors.line, width: 1, dash: [1, 4] }}
+                stroke={{ paint: l.colors.line, width: 1, dash: [1, 4] }}
                 opacity={0.5}
               />
               <Text font={l.font} size={l.small} fill={l.colors.muted} anchor="left" at={[PAD, y]}>
@@ -309,7 +322,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
             key="box"
             geometry={rect(cardW, cardH, { radius: 6 })}
             fill={cardFill}
-            stroke={{ color: edge, width: 1 }}
+            stroke={{ paint: edge, width: 1 }}
           />
           {rows[i]!.map((text, n) => (
             <Text
@@ -331,7 +344,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
               anchor="center"
               at={[cardW / 2 + (n - (mine.length - 1) / 2) * spacing, cardH - 13]}
               fill={actorTint(name)}
-              stroke={{ color: cardFill, width: 1 }}
+              stroke={{ paint: cardFill, width: 1 }}
             />
           ))}
         </Group>

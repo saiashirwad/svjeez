@@ -13,8 +13,11 @@ import {
   type SceneElement,
   type Span,
   type Vec,
+  type Child,
+  type Color,
 } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
 import { DIRECTIONS, type Box, type Point } from "./layout/box.ts";
 import {
@@ -150,14 +153,14 @@ const StateBox = ({ look: l, node: n, box: b, header, ground }: StateBoxProps): 
       <Shape
         key="shape"
         geometry={rect(b.w, b.h, { radius })}
-        fill={n.role ? mix(l.tint(n.role), ground, n.inner ? 0.1 : 0.22) : ground}
-        stroke={{ color: rule, width: tint ? 1.5 : 1 }}
+        fill={n.role ? mix(l.tint(n.role), ground, 1 - (n.inner ? 0.1 : 0.22)) : ground}
+        stroke={{ paint: rule, width: tint ? 1.5 : 1 }}
       />
       {split && (
         <Shape
           key="rule"
           geometry={line([0, header], [b.w, header])}
-          stroke={{ color: rule, width: 1 }}
+          stroke={{ paint: rule, width: 1 }}
         />
       )}
       <Text
@@ -200,8 +203,8 @@ const NoteBox = ({ look: l, note, box: b, ground }: NoteBoxProps): SceneElement 
     <Shape
       key="shape"
       geometry={rect(b.w, b.h, { radius: 3 })}
-      fill={mix(l.tint("decision"), ground, 0.16)}
-      stroke={{ color: l.tint("decision"), width: 1 }}
+      fill={mix(l.tint("decision"), ground, 0.84)}
+      stroke={{ paint: l.tint("decision"), width: 1 }}
     />
     {note.lines.map((text, k) => (
       <Text
@@ -679,7 +682,7 @@ export function stateMachine<
   const boxes = new Map(ids.map((id) => [id, local.boxes.get(id)!]));
 
   const ground = (depth: number): Color =>
-    depth === 0 ? l.colors.background : mix(l.colors.line, l.colors.background, 0.08 * depth);
+    depth === 0 ? l.colors.background : mix(l.colors.line, l.colors.background, 1 - 0.08 * depth);
 
   const transitionKeys = keyed(transitions.map((t) => edgeKey(t.source, t.target)));
 
@@ -718,7 +721,7 @@ export function stateMachine<
         <Shape
           key={`divider-${k + 1}`}
           geometry={line([r[0]!.x, r[0]!.y], [r[1]!.x, r[1]!.y])}
-          stroke={{ color: l.colors.line, width: 1, dash: [6, 4] }}
+          stroke={{ paint: l.colors.line, width: 1, dash: [6, 4] }}
         />
       ))}
       {local.notes.map(({ i, box, lr }) => {
@@ -751,7 +754,7 @@ export function stateMachine<
                     ],
                   )
             }
-            stroke={{ color: l.colors.line, width: 1, dash: [3, 3] }}
+            stroke={{ paint: l.colors.line, width: 1, dash: [3, 3] }}
           />
         );
       })}
@@ -787,7 +790,7 @@ export function stateMachine<
             geometry={circle(RING / 2)}
             anchor="center"
             at={[0, 0]}
-            stroke={{ color: l.colors.text, width: 1.5 }}
+            stroke={{ paint: l.colors.text, width: 1.5 }}
           />
           <Shape geometry={circle(RING / 2 - 4)} anchor="center" at={[0, 0]} fill={l.colors.text} />
         </Group>
@@ -860,7 +863,7 @@ export function stateMachine<
       const legs = path.slice(1).map((next, k) => {
         const route = step(path[k]!, next);
 
-        return { route, over: Math.max(0.35, route.length / speed) };
+        return { route, duration: Math.max(0.35, route.length / speed) };
       });
 
       const list = isList(at) ? at : undefined;
@@ -883,32 +886,38 @@ export function stateMachine<
           lit.push(spanOf(list[k], `walk() at for state ${k + 1}`));
 
           if (k > 0) {
-            const gap = lit[k]!.start - (lit[k - 1]!.start + lit[k - 1]!.over);
+            const gap = lit[k]!.start - (lit[k - 1]!.start + lit[k - 1]!.duration);
 
-            const over = Math.max(
+            const duration = Math.max(
               0.05,
-              Math.min(legs[k - 1]!.over, gap > 0 ? gap : lit[k]!.start - lit[k - 1]!.start) /
+              Math.min(legs[k - 1]!.duration, gap > 0 ? gap : lit[k]!.start - lit[k - 1]!.start) /
                 (gap > 0 ? 1 : 2),
             );
 
-            runs.push({ route: legs[k - 1]!.route, when: span(lit[k]!.start - over, over) });
+            runs.push({
+              route: legs[k - 1]!.route,
+              when: span(lit[k]!.start - duration, duration),
+            });
           }
 
           return;
         }
 
-        const start = k === 0 ? first!.start : runs[k - 1]!.when.start + runs[k - 1]!.when.over;
-        lit.push(span(start, first!.over));
+        const start = k === 0 ? first!.start : runs[k - 1]!.when.start + runs[k - 1]!.when.duration;
+        lit.push(span(start, first!.duration));
 
         if (k < legs.length)
-          runs.push({ route: legs[k]!.route, when: span(start + first!.over, legs[k]!.over) });
+          runs.push({
+            route: legs[k]!.route,
+            when: span(start + first!.duration, legs[k]!.duration),
+          });
       });
 
       if (list)
         for (let k = 1; k < lit.length; k++) {
           const prev = lit[k - 1]!;
 
-          if (prev.start + prev.over > runs[k - 1]!.when.start)
+          if (prev.start + prev.duration > runs[k - 1]!.when.start)
             lit[k - 1] = span(prev.start, Math.max(0.05, runs[k - 1]!.when.start - prev.start));
         }
 
@@ -919,9 +928,9 @@ export function stateMachine<
         const b = boxes.get(s)!;
 
         const opacity = spans.reduce((t, x) => {
-          const edge = Math.min(0.15, x.over / 2);
+          const edge = Math.min(0.15, x.duration / 2);
 
-          return t.to(1, span(x.start, edge)).to(0, span(x.start + x.over - edge, edge));
+          return t.to(1, span(x.start, edge)).to(0, span(x.start + x.duration - edge, edge));
         }, track(0));
 
         const pad = 6;
@@ -932,13 +941,13 @@ export function stateMachine<
             key={s}
             geometry={rect(b.w + 2 * pad, b.h + 2 * pad, { radius })}
             at={[b.x - pad, b.y - pad]}
-            stroke={{ color: l.colors.highlight, width: 2 }}
+            stroke={{ paint: l.colors.highlight, width: 2 }}
             opacity={opacity}
           />
         );
       });
 
-      const end = lit.at(-1)!.start + lit.at(-1)!.over;
+      const end = lit.at(-1)!.start + lit.at(-1)!.duration;
       const whole = span(lit[0]!.start, end - lit[0]!.start);
 
       const token =
@@ -946,19 +955,22 @@ export function stateMachine<
         (() => {
           const [from, to] = [
             runs[0]!.when.start,
-            runs.at(-1)!.when.start + runs.at(-1)!.when.over,
+            runs.at(-1)!.when.start + runs.at(-1)!.when.duration,
           ];
 
           const where = (t: number): Vec => {
             const now = from + t;
-            const run = runs.find((r) => now <= r.when.start + r.when.over + 1e-9) ?? runs.at(-1)!;
-            const share = (now - run.when.start) / run.when.over;
+
+            const run =
+              runs.find((r) => now <= r.when.start + r.when.duration + 1e-9) ?? runs.at(-1)!;
+
+            const share = (now - run.when.start) / run.when.duration;
 
             return run.route.at(Math.min(1, Math.max(0, share)));
           };
 
           const opacity = runs.reduce(
-            (t, r) => t.set(1, r.when).set(0, span(r.when.start + r.when.over)),
+            (t, r) => t.set(1, r.when).set(0, span(r.when.start + r.when.duration)),
             track(0),
           );
 

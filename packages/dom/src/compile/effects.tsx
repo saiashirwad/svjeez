@@ -10,8 +10,9 @@ import {
   shadow,
   type Geometry,
   type SceneElement,
+  type Effect,
 } from "svjeez";
-import type { Effect } from "svjeez/tools";
+
 import type { Background, ClipShape, FilterFn } from "../schema.ts";
 import { painted } from "./context.ts";
 import { outline, type Radii } from "./geometry.ts";

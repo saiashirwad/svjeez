@@ -24,7 +24,7 @@ describe("plane()", () => {
     const geometry = graph.plot((x) => (Math.abs(x) < 0.5 ? 99 : 1));
 
     const model = made(() => (
-      <Shape key="curve" geometry={geometry} stroke={{ color: "#000000" }} />
+      <Shape key="curve" geometry={geometry} stroke={{ paint: "#000000" }} />
     ));
 
     const d = svg.emit(model).match(/<path d="([^"]+)"/)?.[1] ?? "";
@@ -96,7 +96,7 @@ describe("plane()", () => {
             )
             .grid(1),
         )}
-        stroke={{ color: "#000000" }}
+        stroke={{ paint: "#000000" }}
       />
     ));
 
@@ -115,8 +115,8 @@ describe("plane()", () => {
       <Axes
         key="axes"
         plane={graph}
-        stroke={{ color: "#000000" }}
-        grid={{ color: "#888888", width: 0.5 }}
+        stroke={{ paint: "#000000" }}
+        grid={{ paint: "#888888", width: 0.5 }}
         labels={{ font: mono, size: 10, fill: "#000000" }}
       />
     ));
@@ -125,7 +125,7 @@ describe("plane()", () => {
     expect(find(model, "labels/x -2").kind).toBe("text");
     expect(find(model, "labels/y 4").kind).toBe("text");
     expect(() =>
-      made(() => <Axes plane={graph} stroke={{ color: "#000000" }} ticks={0} />),
+      made(() => <Axes plane={graph} stroke={{ paint: "#000000" }} ticks={0} />),
     ).toThrow("<Axes> needs ticks above 0");
   });
 });

@@ -55,8 +55,8 @@ const Pin = ({ at, when }: { readonly at: LonLat; readonly when: number }): Scen
         geometry={circle(9)}
         at={[0, 0]}
         anchor="center"
-        stroke={{ color: theme.blue, width: 1.5 }}
-        scale={track(0.2).to(1.6, span(when, 0.8), ease.out)}
+        stroke={{ paint: theme.blue, width: 1.5 }}
+        scale={track(0.2).to(1.6, span(when, 0.8), { curve: ease.out })}
         opacity={track(0)
           .to(0.8, span(when, 0.05))
           .to(0, span(when + 0.05, 0.75))}
@@ -66,7 +66,7 @@ const Pin = ({ at, when }: { readonly at: LonLat; readonly when: number }): Scen
         at={[0, 0]}
         anchor="center"
         fill={theme.blue}
-        scale={track(0).to(1, span(when, 0.35), ease.pop)}
+        scale={track(0).to(1, span(when, 0.35), { curve: ease.pop })}
       />
     </Group>
   );
@@ -78,12 +78,12 @@ export const DotMap = ({ start }: { readonly start: number }): SceneElement => {
 
   return (
     <Group>
-      <Shape geometry={dots} stroke={{ color: theme.strong, width: 3, cap: "round" }} />
+      <Shape geometry={dots} stroke={{ paint: theme.strong, width: 3, cap: "round" }} />
       {routes.map((to, i) => (
         <Shape
           geometry={map.route(HUB, to)}
-          stroke={{ color: theme.blue, width: 1.5, cap: "round" }}
-          draw={track(0).to(1, flights[i]!, ease.inOut)}
+          stroke={{ paint: theme.blue, width: 1.5, cap: "round" }}
+          draw={track(0).to(1, flights[i]!, { curve: ease.inOut })}
         />
       ))}
       <Pin at={HUB} when={start + 0.1} />
@@ -110,20 +110,20 @@ export const WeekChart = ({
       bars([...week], {
         color: theme.strong,
         radius: 3,
-        draw: track(0).to(1, span(start, 1), ease.out),
+        draw: track(0).to(1, span(start, 1), { curve: ease.out }),
       }),
       plotted([...week], {
         color: theme.blue,
         curve: curve.monotone,
         dots: 3.5,
         stroke: { width: 2 },
-        draw: track(0).to(1, span(start + 0.8, 1), ease.inOut),
+        draw: track(0).to(1, span(start + 0.8, 1), { curve: ease.inOut }),
       }),
     ]}
     font={mono}
     textSize={12}
     axis={theme.line}
     label={theme.faint}
-    grid={{ color: theme.line, width: 1 }}
+    grid={{ paint: theme.line, width: 1 }}
   />
 );

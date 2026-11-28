@@ -7,7 +7,7 @@ const make = (shape: () => SceneElement) =>
 
 const emit = (shape: () => SceneElement): string => svg.emit(make(shape));
 
-const dashed = { color: "#FF0000" as const, width: 2, dash: [9, 7] };
+const dashed = { paint: "#FF0000" as const, width: 2, dash: [9, 7] };
 
 describe("dashed stroke with draw or trim", () => {
   test("draw reveals the dashed stroke through a mask of the same path, solid and animated", () => {
@@ -70,7 +70,7 @@ describe("dashed stroke with draw or trim", () => {
     const out = emit(() => (
       <Shape
         geometry={line([0, 0], [80, 0])}
-        stroke={{ color: "#FF0000" }}
+        stroke={{ paint: "#FF0000" }}
         draw={track(0).to(1, span(0, 1.4))}
       />
     ));

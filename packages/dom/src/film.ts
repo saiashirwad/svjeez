@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { scene, type Curve } from "svjeez";
-import type { Scene, Theme } from "svjeez/tools";
+import { scene, type Curve, type Theme } from "svjeez";
+
+import type { Scene } from "svjeez/tools";
 import type { Page } from "playwright-core";
 import { inlineAssets } from "./assets.ts";
 import { cached, cachePath } from "./cache.ts";
@@ -135,7 +136,7 @@ export const scriptInputs = (run: Function, film: string | undefined): string =>
  *     export default await film(serve(index, { selector: "#app" }), async ({ page, snap }) => {
  *       await snap("start");
  *       await page.getByRole("button").click();
- *       await snap("done", { over: 0.7 });
+ *       await snap("done", { duration: 0.7 });
  *     }, { scheme: "both", title: "Demo" });
  *
  * A target is an app (`serve`) or one mounted component (`component`, whose script can also `update` its props).

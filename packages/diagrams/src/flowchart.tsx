@@ -1,6 +1,17 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, rect, span, type SceneElement, type Span } from "svjeez";
-import { SceneError, type Child, type StrokeProps } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  Text,
+  rect,
+  span,
+  type SceneElement,
+  type Span,
+  type Child,
+  type StrokeProps,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
 import { DIRECTIONS, isVertical, type Box, type Point } from "./layout/box.ts";
 import {
@@ -172,9 +183,9 @@ export function flowchart<
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.4, (b ?? a)!.over);
+    const duration = Math.min(0.4, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   const groupAt = (g: FlowchartGroup<string>): Span | undefined => {
@@ -195,7 +206,7 @@ export function flowchart<
     ...lines.map((e, i) => {
       const t = timed[i];
 
-      return [edgeKeys[i]!, t && (e.box ? span(t.start, t.over + LABEL) : t)] as const;
+      return [edgeKeys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
 
@@ -212,7 +223,7 @@ export function flowchart<
             <Shape
               key="frame"
               geometry={rect(b.w, b.h, { radius: 10 })}
-              stroke={{ color: l.colors.line, width: 1, dash: [4, 3] }}
+              stroke={{ paint: l.colors.line, width: 1, dash: [4, 3] }}
             />
             <Text
               key="label"
@@ -270,7 +281,7 @@ export function flowchart<
               look={l}
               box={e.box}
               text={e.label}
-              motion={t && pop(span(t.start + t.over, LABEL))}
+              motion={t && pop(span(t.start + t.duration, LABEL))}
             />
           )
         );

@@ -12,8 +12,10 @@ import {
   track,
   type Span,
   type Vec,
+  type Child,
 } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import {
   extent,
   look,
@@ -245,8 +247,8 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
       ? [left + along(v) * plotW, top + catAt(i)]
       : [left + catAt(i), bottom - along(v) * plotH];
 
-  const grid = mix(l.colors.line, l.colors.background, 0.25);
-  const axis = mix(l.colors.line, l.colors.background, 0.7);
+  const grid = mix(l.colors.line, l.colors.background, 0.75);
+  const axis = mix(l.colors.line, l.colors.background, 0.3);
   const every = Math.max(1, Math.ceil((horizontal ? lineH : Math.ceil(widest) + 12) / slot));
   const bars = all.map((s, i) => [s, i] as const).filter(([s]) => s.mark === BAR);
   const lane = Math.min((slot * 0.72) / Math.max(bars.length, 1), 40);
@@ -324,7 +326,7 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
             <Shape
               key="grid"
               geometry={horizontal ? line([px, top], [px, bottom]) : line([left, py], [right, py])}
-              stroke={{ color: grid, width: 1, dash: [1, 4] }}
+              stroke={{ paint: grid, width: 1, dash: [1, 4] }}
             />
             {horizontal
               ? label("value", num(t), [px, py + TICK + 4], "top")
@@ -342,12 +344,12 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
       <Shape
         key="axis-x"
         geometry={line([left, bottom], [right, bottom])}
-        stroke={{ color: axis, width: 1.2 }}
+        stroke={{ paint: axis, width: 1.2 }}
       />
       <Shape
         key="axis-y"
         geometry={line([left, top], [left, bottom])}
-        stroke={{ color: axis, width: 1.2 }}
+        stroke={{ paint: axis, width: 1.2 }}
       />
       {leftTitle !== undefined &&
         label("left-title", leftTitle, [PAD + lineH / 2, top + plotH / 2], "center", true)}
@@ -401,7 +403,7 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
           <Shape
             key="line"
             geometry={shape}
-            stroke={{ color, width: 2.5, cap: "round", join: "round" }}
+            stroke={{ paint: color, width: 2.5, cap: "round", join: "round" }}
             trim={draw && through(draw, (d): Vec => [0, d])}
           />
         )}
@@ -412,7 +414,7 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
             anchor="center"
             at={p}
             fill={color}
-            stroke={{ color: l.colors.background, width: 1.5 }}
+            stroke={{ paint: l.colors.background, width: 1.5 }}
             motion={when && enter(when, { from: { opacity: 0 } })}
           />
         ))}

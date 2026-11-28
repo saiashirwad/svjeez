@@ -1,6 +1,13 @@
 import type { CurveFactory } from "d3-shape";
-import type { Anim, Paint, Span, Vec } from "svjeez";
-import type { Child, FontValue, StrokeProps } from "svjeez/tools";
+import {
+  type Anim,
+  type Paint,
+  type Span,
+  type Vec,
+  type Child,
+  type FontValue,
+  type StrokeProps,
+} from "svjeez";
 
 export type { CurveFactory } from "d3-shape";
 

@@ -9,8 +9,10 @@ import {
   through,
   type SceneElement,
   type Span,
+  type Child,
 } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
 import { DIRECTIONS, isVertical, type Box, type Point } from "./layout/box.ts";
 import {
@@ -232,9 +234,9 @@ export function requirementDiagram<
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.4, (b ?? a)!.over);
+    const duration = Math.min(0.4, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   const keys = keyed(lines.map((e) => edgeKey(e.relation.from, e.relation.to)));
@@ -246,7 +248,7 @@ export function requirementDiagram<
     ...lines.map((e, i) => {
       const t = timed[i];
 
-      return [keys[i]!, t && span(t.start, t.over + LABEL)] as const;
+      return [keys[i]!, t && span(t.start, t.duration + LABEL)] as const;
     }),
   ]);
 
@@ -261,7 +263,7 @@ export function requirementDiagram<
     const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length];
     const [cx, cy] = [a.x + ux * RING, a.y + uy * RING];
-    const mark = { color: l.colors.line, width: 1.5, cap: "round", join: "round" } as const;
+    const mark = { paint: l.colors.line, width: 1.5, cap: "round", join: "round" } as const;
 
     return (
       <Group
@@ -325,13 +327,13 @@ export function requirementDiagram<
               <Shape
                 key="rule"
                 geometry={line([0, c.head], [b.w, c.head])}
-                stroke={{ color: tint, width: 1 }}
+                stroke={{ paint: tint, width: 1 }}
               />
             )}
             <Shape
               key="frame"
               geometry={rect(b.w, b.h, { radius: 6 })}
-              stroke={{ color: tint, width: 1.5 }}
+              stroke={{ paint: tint, width: 1.5 }}
             />
             <Text
               key="stereotype"
@@ -401,7 +403,7 @@ export function requirementDiagram<
               look={l}
               box={e.box}
               text={`«${e.relation.type}»`}
-              motion={t && pop(span(t.start + t.over, LABEL))}
+              motion={t && pop(span(t.start + t.duration, LABEL))}
             />
           )
         );

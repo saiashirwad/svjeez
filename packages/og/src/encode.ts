@@ -1,8 +1,8 @@
-import { openScene, type SceneOptions } from "svjeez/frames";
+import { openScene, type CaptureOptions } from "svjeez/frames";
 
 export type Format = "png" | "webp" | "jpeg";
 
-export interface SnapshotOptions extends SceneOptions {
+export interface SnapshotOptions extends CaptureOptions {
   /** When to take the picture, given the scene's loop length in seconds. */
   readonly at: (duration: number) => number;
   readonly format: Format;

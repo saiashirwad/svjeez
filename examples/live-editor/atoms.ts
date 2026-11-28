@@ -1,10 +1,10 @@
-import { elementAt, locate } from "@svjeez/live";
-import type { Edit, Json, JsonObject, State } from "@svjeez/live";
-import { Atom, AsyncResult } from "effect/reactivity";
-import type { AtomRegistry } from "effect/reactivity";
+import { elementAt, locate, type Edit, type Json, type JsonObject, type State } from "@svjeez/live";
+
+import { Atom, AsyncResult, type AtomRegistry } from "effect/reactivity";
+
 import { Effect, Option, Stream, SubscriptionRef } from "effect";
-import { boot, freshId } from "./engine.ts";
-import type { Engine, Outcome, Rendered } from "./engine.ts";
+import { boot, freshId, type Engine, type Outcome, type Rendered } from "./engine.ts";
+
 import { isObject } from "./guards.ts";
 
 export interface Selection {

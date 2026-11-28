@@ -236,7 +236,7 @@ export const setRun = <S>(
 
   const outlined =
     face.outlines && !part.advances
-      ? face.path(text, { size, x, y, spacing: spacing ?? 0 })
+      ? face.path(text, { size, x, y, letterSpacing: spacing ?? 0 })
       : undefined;
 
   return {

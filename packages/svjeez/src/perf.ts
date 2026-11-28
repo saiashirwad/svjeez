@@ -4,14 +4,14 @@ import { seek } from "./browser-seek";
 import { loopLength } from "./page";
 import { systemColorScheme } from "./scheme";
 import { launch, size } from "./browser";
-import type { ColorScheme } from "./frames";
+import type { Scheme } from "./frames";
 
 export interface PerfOptions {
   /** How long each window plays, in milliseconds. Default 3000. */
   readonly ms?: number;
   /** How many windows, spread across the scene's duration. Default 4. */
   readonly windows?: number;
-  readonly colorScheme?: ColorScheme | "system";
+  readonly scheme?: Scheme | "system";
   /** The scene's length in seconds, when the caller knows it. Without it, read from the animations' periods. */
   readonly duration?: number;
   /** Whether the scene repeats. Without it, read from the animations. A scene that plays once keeps every window inside its length. */
@@ -53,7 +53,7 @@ export interface PerfReport {
   readonly animations: number;
   readonly duration: number;
   readonly loops: boolean;
-  readonly colorScheme: ColorScheme;
+  readonly scheme: Scheme;
   readonly size: { readonly raw: number; readonly gzip: number; readonly brotli: number };
   readonly windows: readonly PerfWindow[];
   /** The window with the lowest fps. */
@@ -139,8 +139,8 @@ export const mainThread = (events: readonly TraceEvent[]): MainThread => {
   return { byName: out, main: running / 1000 / seconds, worst: worst / 1000 };
 };
 
-const page = (svg: string, colorScheme: ColorScheme): string =>
-  `<!doctype html><style>:root{color-scheme:${colorScheme}}body{margin:0}</style><div id="host">${svg}</div>`;
+const page = (svg: string, scheme: Scheme): string =>
+  `<!doctype html><style>:root{color-scheme:${scheme}}body{margin:0}</style><div id="host">${svg}</div>`;
 
 /** Runs in the page: frame gaps from requestAnimationFrame, read and cleared per window. */
 const install = (): void => {
@@ -211,10 +211,8 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
 
   const { width, height } = size("measurePerf()", svg);
 
-  const colorScheme =
-    !options.colorScheme || options.colorScheme === "system"
-      ? systemColorScheme()
-      : options.colorScheme;
+  const scheme =
+    !options.scheme || options.scheme === "system" ? systemColorScheme() : options.scheme;
 
   const browser = await launch("measurePerf()", options.executablePath, true);
 
@@ -225,12 +223,12 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
         width: Math.max(400, Math.ceil(width)),
         height: Math.max(400, Math.ceil(height)),
       },
-      colorScheme,
+      colorScheme: scheme,
       reducedMotion: "no-preference",
     });
 
     await tab.route("https://svjeez.local/", (route) =>
-      route.fulfill({ contentType: "text/html; charset=utf-8", body: page(svg, colorScheme) }),
+      route.fulfill({ contentType: "text/html; charset=utf-8", body: page(svg, scheme) }),
     );
 
     await tab.goto("https://svjeez.local/");
@@ -304,7 +302,7 @@ export const measurePerf = async (svg: string, options: PerfOptions = {}): Promi
       animations: costOf(svg).animations,
       duration,
       loops,
-      colorScheme,
+      scheme,
       size: {
         raw: bytes.length,
         gzip: gzipSync(bytes).length,
@@ -337,5 +335,5 @@ export const formatPerf = (report: PerfReport): string =>
     `main thread ${rounded(report.main)} ms/s (style ${rounded(report.style)}, smil ${rounded(report.smil)}, paint ${rounded(report.paint)}), worst task ${rounded(report.worst, 1)} ms`,
     `size ${kb(report.size.raw)} raw, ${kb(report.size.gzip)} gzip, ${kb(report.size.brotli)} brotli`,
     `slowest window ${range(report.slowest)}: ${rounded(report.slowest.fps)} fps, p95 ${rounded(report.slowest.p95, 1)} ms, ${rounded(report.slowest.dropped)}% dropped`,
-    `${report.windows.length} windows over ${Number(report.duration.toFixed(2))}s, ${report.loops ? "looping" : "plays once"}, ${report.colorScheme}`,
+    `${report.windows.length} windows over ${Number(report.duration.toFixed(2))}s, ${report.loops ? "looping" : "plays once"}, ${report.scheme}`,
   ].join("\n");

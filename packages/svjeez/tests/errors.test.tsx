@@ -74,7 +74,7 @@ describe("SceneError", () => {
         jsxDEV(
           Shape,
           // SAFETY: the type says array; this is the plain-JS mistake under test.
-          { key: "dot", geometry: circle(4), stroke: { color: "#000000", dash: 2 as never } },
+          { key: "dot", geometry: circle(4), stroke: { paint: "#000000", dash: 2 as never } },
           undefined,
           false,
           at(7, 3),
@@ -143,7 +143,7 @@ describe("SceneError", () => {
           <Shape key="b" ref={b} geometry={rect(10, 10)} at={[100, 10]} fill="#000000" />
           {jsxDEV(
             Arrow,
-            { key: "link", from: a.right, to: b.left, stroke: { color: "#000000" } },
+            { key: "link", from: a.right, to: b.left, stroke: { paint: "#000000" } },
             undefined,
             false,
             at(12),
@@ -231,7 +231,7 @@ describe("two steps on one track", () => {
       "Two steps move this track at once: one from 0s to 1s, and another at 0.5s, before the first ends.",
     );
     expect(error.fix).toBe(
-      "Start the later step at 1s or later: the first step's span.next(over) starts where it ends.",
+      "Start the later step at 1s or later: the first step's span.next(duration) starts where it ends.",
     );
   });
 

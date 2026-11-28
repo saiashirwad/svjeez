@@ -131,15 +131,15 @@ const more = [
 const demo = `// board.film.tsx, next to the app
 export default await film(serve({ selector: "#root" }), async ({ page, snap }) => {
   await page.keyboard.press("ControlOrMeta+k");
-  await snap("palette", { over: 0.35 });
+  await snap("palette", { duration: 0.35 });
   await part("query").fill("new iss");
-  await snap("narrowed", { over: 0.4 });
+  await snap("narrowed", { duration: 0.4 });
   await part("cmd-new-issue").click();
-  await snap("dialog", { over: 0.3 });
+  await snap("dialog", { duration: 0.3 });
   await part("title").fill("Save drafts offline");
-  await snap("titled", { over: 1.1 });
+  await snap("titled", { duration: 1.1 });
   await part("create").click();
-  await snap("created", { over: 0.6 });
+  await snap("created", { duration: 0.6 });
 }, { cursor: true });`;
 
 const adaptive = `const theme = tokens({

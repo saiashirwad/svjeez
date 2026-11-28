@@ -102,8 +102,8 @@ export default scene({ size: [640, 400], duration: D, title: "Swimming octopus" 
     <Shape geometry={canvas.rect} fill="#06182E" />
     <Group
       offset={track<Vec>([0, 0])
-        .to([0, -10], span(0, D / 2), ease.inOut)
-        .to([0, 0], span(D / 2, D / 2), ease.inOut)}
+        .to([0, -10], span(0, D / 2), { curve: ease.inOut })
+        .to([0, 0], span(D / 2, D / 2), { curve: ease.inOut })}
     >
       {Array.from({ length: ARMS }, (_, i) => (
         <Tentacle key={`arm-${i}`} i={i} />
@@ -125,8 +125,8 @@ export default scene({ size: [640, 400], duration: D, title: "Swimming octopus" 
         geometry={circle(r)}
         fill="#9FD8F2"
         opacity={0.45}
-        stroke={{ color: "#9FD8F2", width: 1.2 }}
-        offset={track<Vec>([x, 410]).to([x + 14, -10], span(delay, RISE), ease.linear)}
+        stroke={{ paint: "#9FD8F2", width: 1.2 }}
+        offset={track<Vec>([x, 410]).to([x + 14, -10], span(delay, RISE), { curve: ease.linear })}
         motion={[enter(span(delay, 0.05)), exit(span(delay + RISE - 0.05, 0.05))]}
       />
     ))}

@@ -1,7 +1,7 @@
 import { cssFontStyle } from "../font/font";
 import type { Backend as Route, Channel, ChannelValues } from "./channels";
 import type { Canvas, Lane as CssLane } from "./compile";
-import type { Emit } from "./css";
+import { type Emit, REDUCED_MOTION, length } from "./css";
 import { num } from "../model/format";
 import { moving, type Key as Held } from "./keys";
 import { DEFAULT_EASE, EPSILON, isHold } from "../model/time";
@@ -59,7 +59,6 @@ import {
   working,
   type Defs,
 } from "./svg-paint";
-import { REDUCED_MOTION, length } from "./css";
 
 export interface SvgOptions {
   readonly prefix?: string;
@@ -328,7 +327,7 @@ const report = (ctx: Ctx, slot: string, lane: CssLane): void => {
     const next = lane.keys[index + 1]!;
     const start = (isHold(key.ease) ? next.t : key.t) * scale;
 
-    return [{ start, over: Math.max(0, next.t * scale - start) }];
+    return [{ start, duration: Math.max(0, next.t * scale - start) }];
   });
 
   if (spans.length === 0) return;
@@ -1681,7 +1680,7 @@ const tokenCss = (
 
     return mix
       ? [
-          `--${name}:color-mix(in srgb,${colorText(mix.a)} ${num(mix.share * 100)}%,${colorText(mix.b)})`,
+          `--${name}:color-mix(in srgb,${colorText(mix.a)} ${num((1 - mix.share) * 100)}%,${colorText(mix.b)})`,
         ]
       : [];
   });

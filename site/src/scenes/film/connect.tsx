@@ -14,8 +14,9 @@ import {
   track,
   type SceneElement,
   type Vec,
+  type Child,
 } from "svjeez";
-import type { Child } from "svjeez/tools";
+
 import { Builds } from "./builds";
 import { RESULT_COLUMN, SHOTS, mono, theme } from "./kit";
 
@@ -44,7 +45,7 @@ const Tile = ({
       <Shape
         geometry={rect(RESULT_COLUMN[2], RESULT_COLUMN[3], { radius: 12 })}
         fill={theme.surface}
-        stroke={{ color: theme.line, width: 1 }}
+        stroke={{ paint: theme.line, width: 1 }}
       />
     )}
     {children}
@@ -136,7 +137,7 @@ const Step = ({
         geometry={track(rect(0.01, 10, { radius: 5 })).to(
           rect(to - from, 10, { radius: 5 }),
           fills,
-          ease.inOut,
+          { curve: ease.inOut },
         )}
         at={[from, ROW.h / 2 - 5]}
         fill={theme.blue}
@@ -162,7 +163,7 @@ export const PipelineSlide = (): SceneElement => (
     name="deploy.tsx"
     file={pipelineFile}
     lands={[1.0, 3.4]}
-    over={SHOTS.pipeline.over!}
+    duration={SHOTS.pipeline.duration!}
     result={([rows, done]) => (
       <Group>
         {STEPS.map((_, i) => (
@@ -216,7 +217,7 @@ export const DiagramSlide = (): SceneElement => (
     name="arch.tsx"
     file={diagramFile}
     lands={[1.0, 3.0, 4.4]}
-    over={SHOTS.diagram.over!}
+    duration={SHOTS.diagram.duration!}
     result={([boxes, first, second]) => (
       <Tile from={boxes!}>
         <Stack
@@ -233,7 +234,7 @@ export const DiagramSlide = (): SceneElement => (
               justify="center"
               radius={10}
               fill={theme.background}
-              stroke={{ color: theme.faint, width: 1 }}
+              stroke={{ paint: theme.faint, width: 1 }}
               motion={enter(span(boxes! + i * 0.12, 0.4), {
                 from: { opacity: 0, scale: 0.7 },
                 curve: ease.pop,
@@ -249,15 +250,15 @@ export const DiagramSlide = (): SceneElement => (
           from={handles.app.right}
           to={handles.api.left}
           inset={6}
-          stroke={{ color: theme.blue, width: 2.5, cap: "round" }}
-          draw={track(0).to(1, span(first!, 0.6), ease.out)}
+          stroke={{ paint: theme.blue, width: 2.5, cap: "round" }}
+          draw={track(0).to(1, span(first!, 0.6), { curve: ease.out })}
         />
         <Arrow
           from={handles.api.right}
           to={handles.db.left}
           inset={6}
-          stroke={{ color: theme.blue, width: 2.5, cap: "round" }}
-          draw={track(0).to(1, span(second!, 0.6), ease.out)}
+          stroke={{ paint: theme.blue, width: 2.5, cap: "round" }}
+          draw={track(0).to(1, span(second!, 0.6), { curve: ease.out })}
         />
       </Tile>
     )}

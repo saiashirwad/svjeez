@@ -446,7 +446,7 @@ describe("animations across several states", () => {
     });
 
   /** One 20x20 box per state, moving right by 100 in each; its animations per state, or undefined where it is not there. */
-  const film = (per: (Animation[] | undefined)[], over = 1, hold = 1) => {
+  const film = (per: (Animation[] | undefined)[], duration = 1, hold = 1) => {
     const states = per.map((animations, i) => ({
       name: `s${i}`,
       snapshot: snapshot(
@@ -467,7 +467,7 @@ describe("animations across several states", () => {
       ),
     }));
 
-    const compiled = compile(states, { over, hold });
+    const compiled = compile(states, { duration, hold });
 
     const model = scene(
       { size: compiled.size, duration: compiled.duration, title: "t" },

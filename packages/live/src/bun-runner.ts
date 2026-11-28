@@ -1,10 +1,9 @@
 import vm from "node:vm";
 import { Effect, Layer } from "effect";
-import { asError, compileFailure, load } from "./commonjs.ts";
-import type { Body, Define } from "./commonjs.ts";
+import { asError, compileFailure, load, type Body, type Define } from "./commonjs.ts";
+
 import type { Namespace } from "./program.ts";
-import { Runner } from "./runner.ts";
-import type { Modules } from "./runner.ts";
+import { Runner, type Modules } from "./runner.ts";
 
 const engine: Define = {
   name: "vm",

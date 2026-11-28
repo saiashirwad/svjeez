@@ -10,8 +10,11 @@ import {
   through,
   type SceneElement,
   type Span,
+  type Child,
+  type Color,
 } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
 import { DIRECTIONS, isVertical, union, type Box, type Point } from "./layout/box.ts";
 import {
@@ -379,9 +382,9 @@ export function c4<
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.4, (b ?? a)!.over);
+    const duration = Math.min(0.4, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   const wallAt = (id: string): Span | undefined => {
@@ -402,7 +405,7 @@ export function c4<
     ...lines.map((e, i) => {
       const t = timed[i];
 
-      return [keys[i]!, t && (e.box ? span(t.start, t.over + LABEL) : t)] as const;
+      return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
 
@@ -415,12 +418,12 @@ export function c4<
   const tint = (e: Built): Color => (e.element.external ? grey : l.tint(ROLES[e.kind]));
 
   const fill = (e: Built): Color =>
-    e.element.external ? mix(grey, l.colors.background, 0.18) : l.wash(ROLES[e.kind], 0.2);
+    e.element.external ? mix(grey, l.colors.background, 0.82) : l.wash(ROLES[e.kind], 0.2);
 
   const card = (c: Built): SceneElement => {
     const b = boxes.get(c.id)!;
     const at = shown.get(c.id);
-    const stroke = { color: tint(c), width: 1.5 };
+    const stroke = { paint: tint(c), width: 1.5 };
 
     const geometry =
       c.element.shape === "db"
@@ -507,7 +510,7 @@ export function c4<
       <Group
         key={`${key}:label`}
         offset={[round(b.x), round(b.y)]}
-        motion={t && pop(span(t.start + t.over, LABEL))}
+        motion={t && pop(span(t.start + t.duration, LABEL))}
       >
         <Shape key="ground" geometry={rect(b.w, b.h, { radius: 3 })} fill={l.colors.background} />
         {e.tag.text !== "" && (
@@ -563,7 +566,7 @@ export function c4<
             <Shape
               key="frame"
               geometry={rect(b.w, b.h, { radius: 10 })}
-              stroke={{ color: l.colors.line, width: 1, dash: [6, 4] }}
+              stroke={{ paint: l.colors.line, width: 1, dash: [6, 4] }}
             />
             <Text
               key="label"

@@ -166,19 +166,19 @@ export const typings = (
 
     moves.forEach((move, i) => {
       if (!move) return;
-      const { start, over } = spans[i - 1]!;
+      const { start, duration } = spans[i - 1]!;
 
       value =
         move.kind === "fade"
           ? value.set(texts[i]!, span(start))
-          : value.to(texts[i]!, span(start, over));
+          : value.to(texts[i]!, span(start, duration));
 
-      const quick = Math.min(0.1, over);
+      const quick = Math.min(0.1, duration);
       const [from, to] = [seen[i - 1]?.node.placeholder, seen[i]?.node.placeholder];
 
       if (from && !to) hint = hint.to(0, span(start, quick));
 
-      if (!from && to) hint = hint.to(1, span(start + over - quick, quick));
+      if (!from && to) hint = hint.to(1, span(start + duration - quick, quick));
     });
 
     const focus = seen.map((one) => (one?.element.focused ? 1 : 0));

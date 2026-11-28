@@ -57,7 +57,7 @@ describe("endless animation that starts in a later state", () => {
       ),
     }));
 
-    expect(() => compile(states, { over: 0.3, hold: 0.7 })).not.toThrow();
+    expect(() => compile(states, { duration: 0.3, hold: 0.7 })).not.toThrow();
   });
 });
 

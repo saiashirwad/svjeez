@@ -36,7 +36,7 @@ const shading: Paint = pattern({
   tile: (
     <Shape
       geometry={line([0, 1.1], [2.2, 1.1])}
-      stroke={{ color: alpha(graphite, 0.22), width: 0.28 }}
+      stroke={{ paint: alpha(graphite, 0.22), width: 0.28 }}
     />
   ),
 });
@@ -65,7 +65,7 @@ const Paper = (): SceneElement => (
             frequency: 0.9,
             octaves: 2,
             seed: 3,
-            ramp: [
+            stops: [
               [0.3, alpha("#B9AF9C", 0)],
               [0.85, alpha("#B9AF9C", 0.55)],
             ],
@@ -77,7 +77,7 @@ const Paper = (): SceneElement => (
             frequency: 0.55,
             octaves: 2,
             seed: 9,
-            ramp: [
+            stops: [
               [0, "#FFFFFF"],
               [1, "#8E8676"],
             ],
@@ -91,7 +91,7 @@ const Paper = (): SceneElement => (
             frequency: 0.004,
             octaves: 3,
             seed: 5,
-            ramp: [
+            stops: [
               [0.3, alpha("#C9BFA8", 0)],
               [0.9, alpha("#C9BFA8", 0.14)],
             ],
@@ -142,7 +142,7 @@ const world = horizon(GROUND_Y, 40000);
 
 const pencil = [displace({ scale: 1.6, frequency: 0.9, seed: 12, octaves: 2 })];
 const LINE_SPAN = span(0.3, 1.5);
-const travel = track<Vec>([0, 0]).to([70, 0], span(1.4, OPEN - 2), ease.linear);
+const travel = track<Vec>([0, 0]).to([70, 0], span(1.4, OPEN - 2), { curve: ease.linear });
 
 export const Open = (): SceneElement => (
   <Group>
@@ -152,18 +152,18 @@ export const Open = (): SceneElement => (
         key="horizon"
         geometry={world.visible(world.reach)}
         offset={world.center}
-        stroke={{ color: alpha(graphite, 0.85), width: 1.4 }}
+        stroke={{ paint: alpha(graphite, 0.85), width: 1.4 }}
       />
     </Group>
     <Group
-      scale={track(1).to(1.05, span(0, OPEN), ease.linear)}
+      scale={track(1).to(1.05, span(0, OPEN), { curve: ease.linear })}
       origin={{ frame: [W / 2, GROUND_Y] }}
     >
       <Group effects={pencil}>
         <Shape
           geometry={wavering}
-          stroke={{ color: alpha(graphite, 0.85), width: 1.4 }}
-          draw={track(0).to(1, LINE_SPAN, ease.inOut)}
+          stroke={{ paint: alpha(graphite, 0.85), width: 1.4 }}
+          draw={track(0).to(1, LINE_SPAN, { curve: ease.inOut })}
         />
       </Group>
       <Group offset={[W / 2 - 70, GROUND_Y]} motion={{ offset: travel }}>

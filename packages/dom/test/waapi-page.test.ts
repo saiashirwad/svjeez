@@ -153,9 +153,9 @@ describe("animations on a real page", () => {
     const states = await record(page, "#app", async (snap) => {
       await snap("start");
       await page.evaluate(() => document.getElementById("card")!.classList.add("right"));
-      await snap("moved", { over: 0.7 });
+      await snap("moved", { duration: 0.7 });
       await page.evaluate(() => document.getElementById("card")!.classList.remove("right"));
-      await snap("back", { over: 0.7 });
+      await snap("back", { duration: 0.7 });
     });
 
     await page.close();

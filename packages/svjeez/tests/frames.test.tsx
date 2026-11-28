@@ -21,8 +21,10 @@ import {
   track,
   type SceneElement,
   type Vec,
+  type SceneOptions,
 } from "svjeez";
-import { svg, type SceneOptions, type SvgOptions } from "svjeez/tools";
+
+import { svg, type SvgOptions } from "svjeez/tools";
 import { systemColorScheme } from "../src/scheme";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -110,7 +112,11 @@ const solidPng = (
 const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
 
 const fade = emit([40, 20], 4, () => (
-  <Shape geometry={rect(40, 20)} fill="#3EE6D6" opacity={track(0).to(1, span(1, 1), ease.linear)} />
+  <Shape
+    geometry={rect(40, 20)}
+    fill="#3EE6D6"
+    opacity={track(0).to(1, span(1, 1), { curve: ease.linear })}
+  />
 ));
 
 const flooded = () => (
@@ -141,8 +147,8 @@ describe.if(browser)("renderFrames", () => {
       <Group>
         <Shape
           geometry={path().moveTo([10, 30]).curveTo([31.25, 30], [47.08, 19.52], [62.1, 7.48])}
-          stroke={{ color: "#000000", width: 2, cap: "round" }}
-          draw={track(0).to(1, span(0, 0.45), ease.inOut)}
+          stroke={{ paint: "#000000", width: 2, cap: "round" }}
+          draw={track(0).to(1, span(0, 0.45), { curve: ease.inOut })}
         />
         <Shape geometry={rect(45, 40)} fill="#FFFFFF" />
       </Group>
@@ -189,7 +195,9 @@ describe.if(browser)("renderFrames", () => {
               at={[20, 5]}
               fill="#3EE6D6"
               motion={{
-                offset: track<Vec>([0, 0]).to([10, 0], span(0, 0.5), ease.linear).loop(0.5),
+                offset: track<Vec>([0, 0])
+                  .to([10, 0], span(0, 0.5), { curve: ease.linear })
+                  .loop(0.5),
               }}
             />
           </Group>
@@ -225,12 +233,16 @@ describe.if(browser)("renderFrames", () => {
         <Shape
           geometry={rect(10, 10)}
           fill="#000000"
-          motion={{ offset: track<Vec>([0, 0]).to([10, 0], span(0, 2), ease.linear).loop(2) }}
+          motion={{
+            offset: track<Vec>([0, 0]).to([10, 0], span(0, 2), { curve: ease.linear }).loop(2),
+          }}
         />
         <Shape
           geometry={circle(4)}
           fill="#000000"
-          motion={{ offset: track<Vec>([0, 0]).to([0, 10], span(0, 3), ease.linear).loop(3) }}
+          motion={{
+            offset: track<Vec>([0, 0]).to([0, 10], span(0, 3), { curve: ease.linear }).loop(3),
+          }}
         />
       </Group>
     ));
@@ -244,14 +256,14 @@ describe.if(browser)("renderFrames", () => {
         <Shape
           geometry={rect(10, 10)}
           fill="#000000"
-          motion={{ offset: track<Vec>([0, 0]).to([10, 0], span(0, 12), ease.linear) }}
+          motion={{ offset: track<Vec>([0, 0]).to([10, 0], span(0, 12), { curve: ease.linear }) }}
         />
         {[2, 3, 5, 7, 8].map((laps) => (
           <Shape
             geometry={circle(4)}
             fill="#000000"
             rotate={track(0)
-              .to(360, span(0, 12 / laps), ease.linear)
+              .to(360, span(0, 12 / laps), { curve: ease.linear })
               .loop(12 / laps)}
           />
         ))}
@@ -296,14 +308,14 @@ describe.if(browser)("renderFrames", () => {
   });
 
   test("an open scene captures what renderFrames renders, in a secure context, until closed", async () => {
-    const opened = await openScene(fade, { scale: 2, colorScheme: "light" });
+    const opened = await openScene(fade, { scale: 2, scheme: "light" });
 
     try {
       expect(opened.duration).toBe(4);
       expect(
         await opened.evaluate((name) => name in window && isSecureContext, "VideoEncoder"),
       ).toBe(true);
-      const { frames } = await renderFrames(fade, { times: [1.5], scale: 2, colorScheme: "light" });
+      const { frames } = await renderFrames(fade, { times: [1.5], scale: 2, scheme: "light" });
       expect(same(await opened.capture(1.5), frames[0]!.png)).toBe(true);
     } finally {
       await opened.close();
@@ -311,7 +323,7 @@ describe.if(browser)("renderFrames", () => {
   });
 
   test("capture() encodes as fast-png or jpeg, and a pool of pages captures the same pixels", async () => {
-    const opened = await openScene(fade, { colorScheme: "light", pages: 2 });
+    const opened = await openScene(fade, { scheme: "light", pages: 2 });
 
     try {
       const png = await opened.capture(1.5);
@@ -350,15 +362,15 @@ describe.if(browser)("renderFrames", () => {
     const out = emit([20, 20], 1, () => <Shape geometry={rect(20, 20)} fill={theme.paper} />);
 
     const [light, dark, system, fallback] = await Promise.all([
-      renderFrames(out, { times: [0], colorScheme: "light" }),
-      renderFrames(out, { times: [0], colorScheme: "dark" }),
-      renderFrames(out, { times: [0], colorScheme: "system" }),
+      renderFrames(out, { times: [0], scheme: "light" }),
+      renderFrames(out, { times: [0], scheme: "dark" }),
+      renderFrames(out, { times: [0], scheme: "system" }),
       renderFrames(out, { times: [0] }),
     ]);
 
     expect(same(light.frames[0]!.png, dark.frames[0]!.png)).toBe(false);
-    expect(fallback.colorScheme).toBe(systemColorScheme());
-    expect(system.colorScheme).toBe(systemColorScheme());
+    expect(fallback.scheme).toBe(systemColorScheme());
+    expect(system.scheme).toBe(systemColorScheme());
     expect(
       same(fallback.frames[0]!.png, (systemColorScheme() === "dark" ? dark : light).frames[0]!.png),
     ).toBe(true);
@@ -378,8 +390,8 @@ describe.if(browser)("renderFrames", () => {
     );
 
     const paint = async (build: () => SceneElement) =>
-      (await renderFrames(emit([20, 20], 1, build), { times: [0], colorScheme: "light" }))
-        .frames[0]!.png;
+      (await renderFrames(emit([20, 20], 1, build), { times: [0], scheme: "light" })).frames[0]!
+        .png;
 
     const png = await paint(() => <Picture src={raster} width={20} height={20} />);
     const svgImage = await paint(() => <Picture src={vector} width={20} height={20} />);
@@ -395,8 +407,7 @@ describe.if(browser)("embedded fonts", async () => {
   const sans = await font.load(fontFixture("ABeeZee-Regular"));
 
   const shot = async (out: string) =>
-    (await renderFrames(out, { times: [0], colorScheme: "light", background: "#fff" })).frames[0]!
-      .png;
+    (await renderFrames(out, { times: [0], scheme: "light", background: "#fff" })).frames[0]!.png;
 
   const paint = (build: () => SceneElement) => shot(emit([240, 60], 1, build));
 
@@ -535,13 +546,13 @@ describe("restyle", () => {
           <Shape
             geometry={rect(40, 20)}
             fill="#3EE6D6"
-            opacity={track(0).to(1, span(0, 4), ease.linear)}
+            opacity={track(0).to(1, span(0, 4), { curve: ease.linear })}
           />
           <Shape
             geometry={rect(10, 10)}
             at={[10, 0]}
             fill="#EE6644"
-            effects={[blur(track(0).to(4, span(0, 2), ease.linear))]}
+            effects={[blur(track(0).to(4, span(0, 2), { curve: ease.linear }))]}
           />
         </Group>
       ),
@@ -556,7 +567,7 @@ describe("restyle", () => {
 
   describe.if(browser)("in the browser", () => {
     const paint = async (out: string, time: number) =>
-      (await renderFrames(out, { times: [time], colorScheme: "light" })).frames[0]!.png;
+      (await renderFrames(out, { times: [time], scheme: "light" })).frames[0]!.png;
 
     test("a copy started at 1.5 s begins where the original is at 1.5 s, CSS and SMIL motions alike", async () => {
       const out = made();
@@ -668,7 +679,7 @@ describe("restyle", () => {
         <Shape geometry={rect(10, 10)} fill="#000000" effects={[blur(amount)]} />
       );
 
-      const once = emit([40, 20], 4, square(track(0).to(4, span(0, 4), ease.linear)), {
+      const once = emit([40, 20], 4, square(track(0).to(4, span(0, 4), { curve: ease.linear })), {
         loop: false,
       });
 
@@ -702,7 +713,7 @@ describe.if(browser)("seek and loopLength on an inline <svg>", () => {
         <Shape
           geometry={rect(20, 20)}
           fill="#000000"
-          opacity={track(0).to(1, span(0, duration), ease.linear)}
+          opacity={track(0).to(1, span(0, duration), { curve: ease.linear })}
         />
       ),
       options,
@@ -785,10 +796,10 @@ describe.if(browser)("seek and loopLength on an inline <svg>", () => {
     const picture = (body: string, rate = 1) =>
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" width="100" height="50" data-playback-rate="${rate}">${body}</svg>`;
 
-    const colorScheme = "light";
+    const scheme = "light";
 
     const still = async (body: string) => {
-      const { frames } = await renderFrames(picture(body), { times: [0], colorScheme });
+      const { frames } = await renderFrames(picture(body), { times: [0], scheme });
 
       return frames[0]!.png;
     };
@@ -814,8 +825,8 @@ describe.if(browser)("seek and loopLength on an inline <svg>", () => {
       const times = [0.75, 1.75, 2.25];
 
       const [rendered, checked] = await Promise.all([
-        renderFrames(out, { times: [...times, 1.25], colorScheme }),
-        checkPixels(out, { times, colorScheme }),
+        renderFrames(out, { times: [...times, 1.25], scheme }),
+        checkPixels(out, { times, scheme }),
       ]);
 
       expect(rendered.duration).toBe(4);

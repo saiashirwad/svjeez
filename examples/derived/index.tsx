@@ -1,7 +1,9 @@
 import { Group, Shape, Text, circle, ease, line, rect, scene, span, track, type Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
-const theta = track(0).to(360, span(0.3, 4), ease.inOut).rewind(1.2, ease.inOut);
+const theta = track(0)
+  .to(360, span(0.3, 4), { curve: ease.inOut })
+  .rewind(1.2, { curve: ease.inOut });
 
 const CENTER: Vec = [140, 150];
 const RADIUS = 90;
@@ -37,20 +39,20 @@ export default scene(
       <Shape
         geometry={circle(RADIUS)}
         offset={CENTER}
-        stroke={{ color: theme.border, width: 1.5 }}
+        stroke={{ paint: theme.border, width: 1.5 }}
       />
       <Shape
         geometry={line([WAVE.x, WAVE.y], [WAVE.x + WAVE.width, WAVE.y])}
-        stroke={{ color: theme.border, width: 1 }}
+        stroke={{ paint: theme.border, width: 1 }}
       />
-      <Shape geometry={wave} stroke={{ color: theme.raised, width: 2, join: "round" }} />
+      <Shape geometry={wave} stroke={{ paint: theme.raised, width: 2, join: "round" }} />
       <Shape
         geometry={line([0, 0], [RADIUS, 0])}
         at={CENTER}
         anchor="left"
         origin="left"
         rotate={theta.map((t) => -t)}
-        stroke={{ color: theme.text, width: 2, cap: "round" }}
+        stroke={{ paint: theme.text, width: 2, cap: "round" }}
       />
       <Shape geometry={circle(4)} offset={CENTER} fill={theme.text} />
       <Shape geometry={circle(7)} offset={theta.map(onDial)} fill={theme.blue} />

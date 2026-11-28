@@ -1,8 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { renderFrames } from "svjeez/frames";
 import { restyle } from "svjeez/page";
-import { Shape, blur, ease, path, rect, scene, span, track, type SceneElement } from "svjeez";
-import { svg, type SceneOptions, type SvgOptions } from "svjeez/tools";
+import {
+  Shape,
+  blur,
+  ease,
+  path,
+  rect,
+  scene,
+  span,
+  track,
+  type SceneElement,
+  type SceneOptions,
+} from "svjeez";
+
+import { svg, type SvgOptions } from "svjeez/tools";
 
 const emit = (
   build: () => SceneElement,
@@ -32,7 +44,7 @@ const square = path.parse("M0 0L20 0L20 20L0 20Z");
 const inner = path.parse("M4 4L16 4L16 16L4 16Z");
 
 const morphing = (when = span(2, 1)) => (
-  <Shape geometry={track(square).to(inner, when, ease.linear)} fill="#FF0000" />
+  <Shape geometry={track(square).to(inner, when, { curve: ease.linear })} fill="#FF0000" />
 );
 
 const morph = emit(() => morphing());
@@ -41,7 +53,9 @@ const [, A = "", B = ""] = /values="([^";]*);([^";]*)"/.exec(morph) ?? [];
 
 const there = emit(() => (
   <Shape
-    geometry={track(square).to(inner, span(2, 1), ease.linear).to(square, span(8, 1), ease.linear)}
+    geometry={track(square)
+      .to(inner, span(2, 1), { curve: ease.linear })
+      .to(square, span(8, 1), { curve: ease.linear })}
     fill="#FF0000"
   />
 ));
@@ -50,7 +64,7 @@ const blurring = () => (
   <Shape
     geometry={rect(9, 9)}
     fill="#000000"
-    effects={[blur(track(6).to(0, span(1, 2), ease.linear))]}
+    effects={[blur(track(6).to(0, span(1, 2), { curve: ease.linear }))]}
   />
 );
 

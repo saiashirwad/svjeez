@@ -30,7 +30,7 @@ const spring = ease.spring({ stiffness: 185, damping: 15 });
 const forward = span(0.4, spring.settle);
 const back = span(3.4, spring.settle);
 
-const signal = track(0).to(1, forward, spring).to(0, back, spring);
+const signal = track(0).to(1, forward, { curve: spring }).to(0, back, { curve: spring });
 
 const clamp = (v: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, v));
 
@@ -114,7 +114,7 @@ const Card = ({
     justify={spread}
     radius={12}
     fill={theme.surface}
-    stroke={{ color: theme.border, width: 1 }}
+    stroke={{ paint: theme.border, width: 1 }}
     motion={lift ? { offset: signal.map((v): Vec => [0, -24 * v]) } : undefined}
   >
     <Stack direction="row" width={width - 30} justify={spread} align="center">
@@ -169,15 +169,15 @@ export default scene(
               <Shape geometry={rect(138, 76, { radius: 8 })} fill={theme.background} />
               <Shape
                 geometry={line([14, 24], [124, 24])}
-                stroke={{ color: theme.border, width: 1, dash: [3, 4] }}
+                stroke={{ paint: theme.border, width: 1, dash: [3, 4] }}
               />
               <Shape
                 geometry={line([34, 70], [104, 70])}
-                stroke={{ color: theme.border, width: 2, cap: "round" }}
+                stroke={{ paint: theme.border, width: 2, cap: "round" }}
               />
               <Shape
                 geometry={signal.map(coil)}
-                stroke={{ color: theme.blue, width: 2.2, cap: "round", join: "round" }}
+                stroke={{ paint: theme.blue, width: 2.2, cap: "round", join: "round" }}
               />
               <Shape
                 geometry={circle(8.5)}
@@ -226,14 +226,14 @@ export default scene(
               <Shape
                 geometry={circle(28)}
                 offset={[69, 38]}
-                stroke={{ color: theme.raised, width: 5.5 }}
+                stroke={{ paint: theme.raised, width: 5.5 }}
               />
               <Shape
                 geometry={circle(28)}
                 offset={[69, 38]}
                 origin="center"
                 rotate={-90}
-                stroke={{ color: theme.green, width: 5.5, cap: "round" }}
+                stroke={{ paint: theme.green, width: 5.5, cap: "round" }}
                 draw={signal.map((v) => clamp(v, 0.02, 1))}
               />
               <Text font={mono} size={14} at={[69, 38]} anchor="center" fill={theme.text}>
@@ -252,13 +252,13 @@ export default scene(
         from={driver.right}
         to={stage.left}
         inset={8}
-        stroke={{ color: theme.blue, width: 2 }}
+        stroke={{ paint: theme.blue, width: 2 }}
       />
       <Arrow
         from={stage.right}
         to={output.left}
         inset={8}
-        stroke={{ color: theme.magenta, width: 2 }}
+        stroke={{ paint: theme.magenta, width: 2 }}
       />
 
       <Align place="bottom" inset={16}>

@@ -9,7 +9,7 @@ export type Driver = (progress: (amount: number) => void) => () => void;
 export interface ClockControl {
   readonly name: string;
   /** The clock's length, in scene seconds. */
-  readonly over: Seconds;
+  readonly duration: Seconds;
   /** Where the clock is now, from 0 to `over`. */
   readonly time: Seconds;
   /** Show the clock at `time`, kept within 0 to `over`. Stops a to(), play() or reverse() in progress. */
@@ -44,7 +44,7 @@ export interface Mounted {
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const clamp = (amount: number, over: number) => Math.min(over, Math.max(0, amount));
+const clamp = (amount: number, duration: number) => Math.min(duration, Math.max(0, amount));
 
 const numberOf = (element: Element, name: string) => parseFloat(element.getAttribute(name) ?? "");
 
@@ -211,7 +211,7 @@ interface Part {
 }
 
 interface Group {
-  readonly over: Seconds;
+  readonly duration: Seconds;
   /** Scene seconds per second of playback. */
   readonly rate: number;
   readonly parts: Part[];
@@ -233,7 +233,7 @@ const grouped = (root: Element): Map<string, Group> => {
 
     if (!group) {
       const rate = numberOf(marked.closest("svg") ?? marked, RATE_ATTR) || 1;
-      group = { over: numberOf(marked, "data-clock-over"), rate, parts: [], tweens: [] };
+      group = { duration: numberOf(marked, "data-clock-over"), rate, parts: [], tweens: [] };
       groups.set(name, group);
     }
 
@@ -279,7 +279,7 @@ const grouped = (root: Element): Map<string, Group> => {
   return groups;
 };
 
-const control = (name: string, { over, rate, parts, tweens }: Group) => {
+const control = (name: string, { duration, rate, parts, tweens }: Group) => {
   let time = 0;
   let frame = 0;
   let ending: ((reached: boolean) => void) | undefined;
@@ -293,7 +293,7 @@ const control = (name: string, { over, rate, parts, tweens }: Group) => {
         ((start + at) / rate) * 1000 + Number(animation.effect?.getTiming().delay ?? 0);
 
     for (const { target, attribute, sample, at: start } of tweens)
-      target.setAttribute(attribute, sample((start + at) / rate, at === over));
+      target.setAttribute(attribute, sample((start + at) / rate, at === duration));
   };
 
   const halt = () => {
@@ -303,7 +303,7 @@ const control = (name: string, { over, rate, parts, tweens }: Group) => {
   };
 
   const run = (end: Seconds) => {
-    const to = clamp(end, over);
+    const to = clamp(end, duration);
 
     return new Promise<boolean>((resolve) => {
       halt();
@@ -337,10 +337,10 @@ const control = (name: string, { over, rate, parts, tweens }: Group) => {
 
   const seek = (at: Seconds) => {
     halt();
-    show(clamp(at, over));
+    show(clamp(at, duration));
   };
 
-  const progress = (amount: number) => seek(clamp(amount, 1) * over);
+  const progress = (amount: number) => seek(clamp(amount, 1) * duration);
 
   const follow = (driver: Driver) => {
     const stop = driver(progress);
@@ -357,7 +357,7 @@ const control = (name: string, { over, rate, parts, tweens }: Group) => {
   for (const { animation, at: start } of parts) {
     const effect = animation.effect;
     const timing = effect?.getComputedTiming();
-    const count = wholeCycles(((start + over) / rate) * 1000, Number(timing?.duration));
+    const count = wholeCycles(((start + duration) / rate) * 1000, Number(timing?.duration));
 
     if (timing?.iterations === Infinity && count) effect?.updateTiming({ iterations: count });
     animation.pause();
@@ -367,14 +367,14 @@ const control = (name: string, { over, rate, parts, tweens }: Group) => {
 
   const clock: ClockControl = {
     name,
-    over,
+    duration,
     get time() {
       return time;
     },
     seek,
     progress,
     to: run,
-    play: () => run(over),
+    play: () => run(duration),
     reverse: () => run(0),
     pause: halt,
     follow,

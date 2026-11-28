@@ -7,30 +7,30 @@ import { checkWindow, isWhen, type Interval } from "./span";
 export interface Clock {
   readonly name: string;
   readonly start: Seconds;
-  readonly over: Seconds;
+  readonly duration: Seconds;
 }
 
 class Named implements Clock {
   constructor(
     readonly name: string,
     readonly start: Seconds,
-    readonly over: Seconds,
+    readonly duration: Seconds,
   ) {}
 }
 
 export const isClock = (value: unknown): value is Clock => value instanceof Named;
 
-/** A clock named `name` that runs `demo.over` seconds, and plays at `demo.start` in the plain SVG. */
+/** A clock named `name` that runs `demo.duration` seconds, and plays at `demo.start` in the plain SVG. */
 export const clock = (name: string, demo: Interval): Clock => {
   checkName(name, "clock()", 'clock("open", span(1, 0.4))');
 
-  if (!isWhen(demo) || demo.over === undefined)
+  if (!isWhen(demo) || demo.duration === undefined)
     throw new SceneError(
       `clock("${name}") needs the span it plays at in the static file, with a length, got ${String(demo)}.`,
       `Write it as clock("${name}", span(1, 0.4)).`,
     );
 
-  checkWindow(demo.start, demo.over, `clock("${name}")`);
+  checkWindow(demo.start, demo.duration, `clock("${name}")`);
 
-  return new Named(name, demo.start, demo.over);
+  return new Named(name, demo.start, demo.duration);
 };

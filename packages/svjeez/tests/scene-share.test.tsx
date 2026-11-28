@@ -14,17 +14,11 @@ import {
   track,
   type SceneElement,
   type Vec,
-} from "svjeez";
-import {
-  SceneError,
-  boxesOf,
-  isLane,
-  svg,
-  valueAt,
   type Hex,
-  type Model,
   type SeriesShare,
-} from "svjeez/tools";
+} from "svjeez";
+
+import { SceneError, boxesOf, isLane, svg, valueAt, type Model } from "svjeez/tools";
 import { mixGeometry } from "../src/model/geometry";
 
 const LENGTH = 4;
@@ -77,7 +71,7 @@ const shot = (
           key="horizon"
           geometry={arc({ radius, start: -110, sweep: 40 })}
           offset={[200, 100 + radius]}
-          stroke={{ color, width: 4 }}
+          stroke={{ paint: color, width: 4 }}
         />
       )}
       <Shape geometry={rect(20, 20)} at={[190, 40]} fill="#141413" />
@@ -155,7 +149,7 @@ describe("<Series share>", () => {
             key="horizon"
             geometry={arc({ radius: 300, start: -110, sweep: 40 })}
             offset={[80, 320]}
-            stroke={{ color: "#141413", width: 4 }}
+            stroke={{ paint: "#141413", width: 4 }}
           />
         </Group>
       </Group>
@@ -178,12 +172,12 @@ describe("<Series share>", () => {
 
   test("a copy whose parent drifts over its shot follows the drift and still meets the other copy", () => {
     const drifting = (
-      <Group offset={track<Vec>([6, 0]).to([-34, 15], span(0, LENGTH), ease.linear)}>
+      <Group offset={track<Vec>([6, 0]).to([-34, 15], span(0, LENGTH), { curve: ease.linear })}>
         <Shape
           key="horizon"
           geometry={arc({ radius: 400, start: -110, sweep: 40 })}
           offset={[200, 500]}
-          stroke={{ color: "#141413", width: 4 }}
+          stroke={{ paint: "#141413", width: 4 }}
         />
       </Group>
     );
@@ -209,7 +203,7 @@ describe("<Series share>", () => {
     expect(isLane(after!.geometry)).toBe(false);
     expect(radiusAt(after!, 0)).toBe(400);
 
-    const [tweened] = copies(made(() => film({ keys: "horizon", over: 0.6 }, 0.2), 8.2));
+    const [tweened] = copies(made(() => film({ keys: "horizon", duration: 0.6 }, 0.2), 8.2));
 
     expect(radiusAt(tweened!, 3.79)).toBe(100);
     expect(radiusAt(tweened!, 4.1)).toBeGreaterThan(100);
@@ -228,7 +222,7 @@ describe("<Series share>", () => {
       <Shape
         key="horizon"
         geometry={arc({ radius: 400, start: -110, sweep: 40 })}
-        stroke={{ color: "#141413", width: 4, dash: [4, 4] }}
+        stroke={{ paint: "#141413", width: 4, dash: [4, 4] }}
       />
     );
 

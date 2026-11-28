@@ -1,6 +1,17 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, circle, path, rect, type SceneElement, type Span } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  Text,
+  circle,
+  path,
+  rect,
+  type SceneElement,
+  type Span,
+  type Child,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkIds,
   extent,
@@ -154,7 +165,7 @@ export function pie<const S extends Record<string, number | PieSlice>>(
                 key="slice"
                 geometry={lonely ? circle(R) : wedge(R, s.from, s.to)}
                 fill={s.color}
-                stroke={{ color: l.colors.background, width: 2, join: "round" }}
+                stroke={{ paint: l.colors.background, width: 2, join: "round" }}
               />
             )}
             {s.share >= HIDDEN && (

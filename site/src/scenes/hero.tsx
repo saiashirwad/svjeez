@@ -12,8 +12,10 @@ import {
   wiggle,
   type Span,
   type Vec,
+  type Layer,
+  type Layers,
 } from "svjeez";
-import type { Layer, Layers } from "svjeez/tools";
+
 import { theme } from "../../../examples/theme";
 import { BLIP, Blip, GROUND, Pivot, flashes, flight, jumps, type Hop } from "./blip";
 import { BAR, CodeLine, Listing, ROW, Selection, Squiggle, Window, word } from "./editor";
@@ -94,11 +96,9 @@ const flutter = [...popped(2), wiggle({ rotate: 7 }, { seed: "kite", rate: 2 })]
 const drift = [
   ...popped(3),
   {
-    offset: track<Vec>([0, 0]).to(
-      [-36, 0],
-      span(cloudUp.start, D - 0.8 - cloudUp.start),
-      ease.inOut,
-    ),
+    offset: track<Vec>([0, 0]).to([-36, 0], span(cloudUp.start, D - 0.8 - cloudUp.start), {
+      curve: ease.inOut,
+    }),
   },
 ];
 
@@ -106,14 +106,14 @@ const arrive = (when: Span): Layers => enter(when, { from: { offset: [0, -10] },
 
 /** The closing line rides under the last line in, starting where the second line will be. */
 const closing = lines.reduce(
-  (t, when, i) => t.to([0, -(lines.length - 1 - i) * ROW], when.shift(-0.3), ease.inOut),
+  (t, when, i) => t.to([0, -(lines.length - 1 - i) * ROW], when.shift(-0.3), { curve: ease.inOut }),
   track<Vec>([0, -lines.length * ROW]),
 );
 
 const jumping = jumps(hops);
 
 const travel = stops.reduce(
-  (t, stop, i) => t.to(stop, flight(hops[i]!), ease.linear),
+  (t, stop, i) => t.to(stop, flight(hops[i]!), { curve: ease.linear }),
   track<Vec>([0, 0]).set(
     editor.topRight.map(([x, y]): Vec => [x - 60, y]),
     span(0),
@@ -125,8 +125,10 @@ const look = hops
   .reduce(
     (t, { land }, i) =>
       i === stops.length - 1
-        ? t.to([5, -6], span(land + 0.2, 0.3), ease.inOut)
-        : t.to([6, -1], span(land + 0.1, 0.25)).to([0, 2], span(land + 0.75, 0.3), ease.inOut),
+        ? t.to([5, -6], span(land + 0.2, 0.3), { curve: ease.inOut })
+        : t
+            .to([6, -1], span(land + 0.1, 0.25))
+            .to([0, 2], span(land + 0.75, 0.3), { curve: ease.inOut }),
     track<Vec>([0, 2]),
   );
 
@@ -137,7 +139,7 @@ const appear: Layers = [
   exit(span(out.start + 0.15, 0.25), { to: { scale: 0 }, curve: ease.in }),
 ];
 
-const march = track(0).to(-12, span(0, 0.9), ease.linear).loop(0.9);
+const march = track(0).to(-12, span(0, 0.9), { curve: ease.linear }).loop(0.9);
 
 const source = SOURCE.split("\n");
 const night = NIGHT.split("\n");

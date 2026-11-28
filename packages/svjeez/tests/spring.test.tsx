@@ -15,8 +15,10 @@ import {
   track,
   type SceneElement,
   type Vec,
+  type Spring,
 } from "svjeez";
-import { isLane, svg, type Model, type Spring } from "svjeez/tools";
+
+import { isLane, svg, type Model } from "svjeez/tools";
 
 const made = (build: () => SceneElement, duration = 4): Model.Scene =>
   scene({ size: [200, 100], duration, title: "Test" }, build);
@@ -134,7 +136,7 @@ describe("spring steps", () => {
         fill="#000000"
         geometry={circle(4)}
         anchor="center"
-        at={track([0, 0]).to([300, 0], span(0.5, bouncy.settle), bouncy)}
+        at={track([0, 0]).to([300, 0], span(0.5, bouncy.settle), { curve: bouncy })}
       />
     ));
 
@@ -182,7 +184,7 @@ describe("spring steps", () => {
           key="dot"
           geometry={circle(4)}
           anchor="center"
-          at={track([0, 0]).to([100, 0], span(0, 0.5), bouncy)}
+          at={track([0, 0]).to([100, 0], span(0, 0.5), { curve: bouncy })}
         />
       )),
     ).toThrow(
@@ -197,7 +199,9 @@ describe("spring steps", () => {
           fill="#000000"
           geometry={circle(4)}
           anchor="center"
-          at={track([0, 0]).to([200, 0], span(0, 2), bouncy).to([60, 0], span(0.3, 2), bouncy)}
+          at={track([0, 0])
+            .to([200, 0], span(0, 2), { curve: bouncy })
+            .to([60, 0], span(0.3, 2), { curve: bouncy })}
         />
       )),
     );
@@ -219,7 +223,9 @@ describe("spring steps", () => {
           fill="#000000"
           geometry={circle(4)}
           anchor="center"
-          at={track([0, 0]).to([200, 0], span(0, 2), bouncy).to([200, 120], span(0.4, 2), bouncy)}
+          at={track([0, 0])
+            .to([200, 0], span(0, 2), { curve: bouncy })
+            .to([200, 120], span(0.4, 2), { curve: bouncy })}
         />
       )),
     );
@@ -251,7 +257,9 @@ describe("spring steps", () => {
           fill="#000000"
           geometry={circle(4)}
           anchor="center"
-          at={track([0, 0]).to([100, 0], span(0, 1), ease.linear).to([150, 0], span(1, 2), bouncy)}
+          at={track([0, 0])
+            .to([100, 0], span(0, 1), { curve: ease.linear })
+            .to([150, 0], span(1, 2), { curve: bouncy })}
         />
       )),
     );
@@ -270,8 +278,8 @@ describe("spring steps", () => {
             geometry={circle(4)}
             anchor="center"
             at={track([0, 0])
-              .to([100, 0], span(0, 1), curve)
-              .to([150, 0], span(1 + gap, 2), bouncy)}
+              .to([100, 0], span(0, 1), { curve: curve })
+              .to([150, 0], span(1 + gap, 2), { curve: bouncy })}
           />
         )),
       );
@@ -289,17 +297,17 @@ describe("spring steps", () => {
           fill="#000000"
           geometry={circle(4)}
           anchor="center"
-          at={track([0, 0]).to([100, 0], span(0, 2), bouncy).to([0, 0], span(0.5, 0.5))}
+          at={track([0, 0]).to([100, 0], span(0, 2), { curve: bouncy }).to([0, 0], span(0.5, 0.5))}
         />
       )),
     );
 
     expect(cut.keys.find((key) => key.t === 1)?.value).toEqual([0, 0]);
     expect(valueAt(cut, 0.5)[0]).toBeCloseTo(100 + bouncy.state(-100, 0, 0.5)[0], 1);
-    expect(() => track(0).to(1, span(0, 1)).to(2, span(0.5, 1), bouncy)).toThrow(
+    expect(() => track(0).to(1, span(0, 1)).to(2, span(0.5, 1), { curve: bouncy })).toThrow(
       "Two steps move this track at once",
     );
-    expect(() => track(0).to(1, span(0, 2), bouncy).to(2, span(0, 1))).toThrow(
+    expect(() => track(0).to(1, span(0, 2), { curve: bouncy }).to(2, span(0, 1))).toThrow(
       "Two steps move this track at once",
     );
   });
@@ -315,7 +323,7 @@ describe("spring steps", () => {
         <Shape
           key="dot"
           geometry={circle(4)}
-          fill={track(theme.a).to(theme.b, span(0, 2), bouncy)}
+          fill={track(theme.a).to(theme.b, span(0, 2), { curve: bouncy })}
         />
       )),
     ).toThrow(
@@ -332,7 +340,7 @@ describe("spring steps", () => {
               fill="#000000"
               geometry={circle(4)}
               anchor="center"
-              at={track([0, 0]).to([80, 0], span(0, bouncy.settle), bouncy)}
+              at={track([0, 0]).to([80, 0], span(0, bouncy.settle), { curve: bouncy })}
             />
           </Sequence>
         </Group>
@@ -356,7 +364,7 @@ describe("spring steps", () => {
           fill="#000000"
           geometry={circle(4)}
           anchor="center"
-          at={track([0, 0]).to([50, 0], span(0, 1.5), bouncy).repeat(2)}
+          at={track([0, 0]).to([50, 0], span(0, 1.5), { curve: bouncy }).repeat(2)}
         />
       )),
     );
@@ -366,14 +374,14 @@ describe("spring steps", () => {
   });
 
   test("a loop closes only when the spring settles inside it", () => {
-    expect(() => track(0).to(1, span(0, 0.5), bouncy).loop(0.5)).not.toThrow();
+    expect(() => track(0).to(1, span(0, 0.5), { curve: bouncy }).loop(0.5)).not.toThrow();
     expect(() =>
       made(() => (
         <Shape
           fill="#000000"
           key="dot"
           geometry={circle(4)}
-          rotate={track(0).to(90, span(0, 0.5), bouncy).loop(0.5)}
+          rotate={track(0).to(90, span(0, 0.5), { curve: bouncy }).loop(0.5)}
         />
       )),
     ).toThrow("needs");
@@ -382,7 +390,7 @@ describe("spring steps", () => {
       <Shape
         fill="#000000"
         geometry={circle(4)}
-        rotate={track(0).to(90, span(0, 1.5), bouncy).to(0, span(1.5, 0.5)).loop(2)}
+        rotate={track(0).to(90, span(0, 1.5), { curve: bouncy }).to(0, span(1.5, 0.5)).loop(2)}
       />
     ));
 
@@ -396,7 +404,9 @@ describe("spring steps", () => {
           fill="#000000"
           geometry={circle(4)}
           motion={{
-            offset: track<Vec>([0, 0]).to([40, 20], span(0, 1.5), bouncy).rewind(1.5, bouncy),
+            offset: track<Vec>([0, 0])
+              .to([40, 20], span(0, 1.5), { curve: bouncy })
+              .rewind(1.5, { curve: bouncy }),
           }}
         />
       )),
@@ -415,7 +425,7 @@ describe("spring steps", () => {
           fill="#000000"
           geometry={circle(4)}
           anchor="center"
-          at={track([0, 0]).to([100, 0], span(0, bouncy.settle), bouncy)}
+          at={track([0, 0]).to([100, 0], span(0, bouncy.settle), { curve: bouncy })}
         />
       )),
     );

@@ -2,8 +2,9 @@ import { alongOutline, contoursOf, lengthOf, outlineBoxOf } from "../model/geome
 import { lineCubic } from "../model/curve";
 import type { Box, Contour, Cubic, Geometry as Outline, Vec } from "../model/ir";
 import { SceneError } from "../model/scene-error";
-import { outlineOf, type Geometry } from "./values";
+import { finitePoint, outlineOf, type Geometry } from "./values";
 import { isNumber, isArray } from "../model/guards";
+import { add } from "../model/vec";
 
 export interface AroundOptions {
   readonly about?: Vec;
@@ -25,11 +26,6 @@ const DEG = Math.PI / 180;
 const isBuilder = (
   shape: Geometry | ((deg: number, index: number) => Geometry),
 ): shape is (deg: number, index: number) => Geometry => typeof shape === "function";
-
-const finitePoint = (point: Vec, what: string): void => {
-  if (!point.every((n) => Number.isFinite(n)))
-    throw new SceneError(`${what} needs a finite point, got ${JSON.stringify(point)}.`);
-};
 
 const finiteNumber = (value: number, what: string, label: string): void => {
   if (!Number.isFinite(value))
@@ -55,6 +51,13 @@ const transformOutline = (geometry: Geometry, map: (point: Vec) => Vec): Outline
         rule: outline.kind === "path" ? outline.rule : "nonzero",
       };
   }
+};
+
+export const moved = (geometry: Geometry, by: Vec): Outline => {
+  if (!by.every((n) => Number.isFinite(n)))
+    throw new SceneError(`moved() needs a finite point to move by, got ${JSON.stringify(by)}.`);
+
+  return transformOutline(geometry, (point) => add(point, by));
 };
 
 /** Rotates `geometry` clockwise by `deg` degrees around `about` (default `[0, 0]`). */

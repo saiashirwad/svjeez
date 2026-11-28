@@ -9,8 +9,10 @@ import {
   radial,
   rect,
   type SceneElement,
+  type PictureData,
+  type Stops,
 } from "svjeez";
-import type { PictureData, Stops } from "svjeez/tools";
+
 import type {
   Background,
   Extent,

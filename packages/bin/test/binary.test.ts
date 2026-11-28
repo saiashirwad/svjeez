@@ -68,7 +68,7 @@ export default scene({ size: [200, 100], duration: 2, title: "Lone", desc: "Dots
     {[0, 1].map((i) => (
       <Shape key={\`dot-\${i}\`} geometry={circle(5)} at={[50 + i * 50, 50]} fill="#000000" />
     ))}
-    <Shape key="mover" geometry={circle(5)} at={track([0, 80]).to([200, 80], span(0, 1), ease.out)} fill="#000000" />
+    <Shape key="mover" geometry={circle(5)} at={track([0, 80]).to([200, 80], span(0, 1), { curve: ease.out })} fill="#000000" />
   </Group>
 ));
 `,

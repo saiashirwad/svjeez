@@ -10,8 +10,10 @@ import {
   span,
   type SceneElement,
   type Span,
+  type Child,
 } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import type { Box, Point, Size } from "./layout/box.ts";
 import { block as place, type BlockCell } from "./layout/block.ts";
 import {
@@ -266,8 +268,8 @@ const outlineOf = (l: Look, shape: BlockShape, w: number, h: number): SceneEleme
   const arrow = arrowOf(shape);
   const role = ROLES[shape];
   const tint = arrow ? l.colors.accent : l.tint(role);
-  const fill = arrow ? mix(tint, l.colors.background, 0.22) : l.wash(role);
-  const stroke = { color: tint, width: 1.5, join: "round" } as const;
+  const fill = arrow ? mix(tint, l.colors.background, 0.78) : l.wash(role);
+  const stroke = { paint: tint, width: 1.5, join: "round" } as const;
 
   if (arrow)
     return <Shape key="shape" geometry={arrowGeometry(arrow, w, h)} fill={fill} stroke={stroke} />;
@@ -373,9 +375,9 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.4, (b ?? a)!.over);
+    const duration = Math.min(0.4, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   const keys = keyed(lines.map((e) => edgeKey(e.from, e.to)));
@@ -387,7 +389,7 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
     ...lines.map((e, i) => {
       const t = timed[i];
 
-      return [keys[i]!, t && (e.box ? span(t.start, t.over + LABEL) : t)] as const;
+      return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
 
@@ -412,7 +414,7 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
             <Shape
               key="frame"
               geometry={rect(round(b.w), round(b.h), { radius: 10 })}
-              stroke={{ color: l.colors.line, width: 1, dash: [4, 3] }}
+              stroke={{ paint: l.colors.line, width: 1, dash: [4, 3] }}
             />
             {f.label !== undefined && (
               <Text key="label" font={l.font} size={l.small} fill={l.colors.muted} at={[12, 8]}>
@@ -476,7 +478,7 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
               look={l}
               box={e.box}
               text={e.label}
-              motion={t && pop(span(t.start + t.over, LABEL))}
+              motion={t && pop(span(t.start + t.duration, LABEL))}
             />
           )
         );

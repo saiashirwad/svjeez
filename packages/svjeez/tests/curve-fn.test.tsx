@@ -10,7 +10,7 @@ const opacityOf = (curve: Curve) => {
       key="box"
       geometry={rect(40, 40)}
       fill="#000000"
-      opacity={track(0).to(1, span(0, 2), curve)}
+      opacity={track(0).to(1, span(0, 2), { curve: curve })}
     />
   ));
 

@@ -13,7 +13,7 @@ const hour = (t: number) => new Date(SOLSTICE + t * 3_600_000);
 const earth = globe(world, {
   radius: RADIUS,
   facing: [sun(hour(0))[0] + 72, 22],
-  turn: { by: -360, over: span(0, DAY) },
+  turn: { by: -360, when: span(0, DAY) },
   simplify: 0.8,
 });
 
@@ -55,11 +55,11 @@ export default scene(
         <GlobeShape of={earth.night(hour)} fill="#000000" opacity={0.5} />
         <GlobeShape
           of={earth.terminator(hour)}
-          stroke={{ color: theme.orange, width: 10 }}
+          stroke={{ paint: theme.orange, width: 10 }}
           opacity={0.35}
           effects={[blur(6)]}
         />
-        <Shape geometry={earth.sphere} stroke={{ color: theme.cyan, width: 1 }} opacity={0.3} />
+        <Shape geometry={earth.sphere} stroke={{ paint: theme.cyan, width: 1 }} opacity={0.3} />
         {CITIES.map((city) => (
           <Group key={city.name} {...earth.place(city.at)}>
             <Shape geometry={circle(3)} fill={theme.orange} />

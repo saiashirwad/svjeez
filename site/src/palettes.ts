@@ -1,5 +1,5 @@
 import { tokens } from "svjeez";
-import type { Hex, Theme } from "svjeez/tools";
+import type { Hex, Theme } from "svjeez";
 import type { CodeRole } from "@svjeez/code/palettes";
 import { theme } from "@examples/colors.ts";
 

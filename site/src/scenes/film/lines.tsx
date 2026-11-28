@@ -7,7 +7,7 @@ const hand = await casual();
 
 /** The handwritten line, across the whole stage. */
 export const Anything = (): SceneElement => (
-  <Group motion={exit(span(SHOTS.anything.over! - 0.35, 0.3))}>
+  <Group motion={exit(span(SHOTS.anything.duration! - 0.35, 0.3))}>
     <Group offset={[STAGE.x, STAGE.y + STAGE.h / 2 + 30]}>
       <Lettering
         font={hand}
@@ -31,7 +31,7 @@ const FACTS = [
 
 /** Three plain facts, each a beat after the last. */
 export const Facts = (): SceneElement => (
-  <Group motion={exit(span(SHOTS.facts.over! - 0.35, 0.3))}>
+  <Group motion={exit(span(SHOTS.facts.duration! - 0.35, 0.3))}>
     {FACTS.map(({ lead, rest }, i) => (
       <Text
         font={geist}

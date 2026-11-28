@@ -13,7 +13,7 @@ export default await film(
   async ({ snap, update }) => {
     await snap("start");
     await update({ rows: [rows[2]!, rows[0]!, rows[1]!] });
-    await snap("sorted", { over: 1 });
+    await snap("sorted", { duration: 1 });
   },
   { onDiagnostics: () => {}, viewport: { width: 300, height: 120 } },
 );

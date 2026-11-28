@@ -64,7 +64,7 @@ export const withGoals = (
 
       if (!isAnchor(goal)) return { ...step, values: goal === undefined ? {} : { value: goal } };
 
-      const t = timing.clock.offset + step.start + step.over;
+      const t = timing.clock.offset + step.start + step.duration;
       const lane = seen.get(goal) ?? read(goal);
 
       seen.set(goal, lane);

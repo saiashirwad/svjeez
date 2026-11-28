@@ -36,8 +36,8 @@ const Row = ({
 
   return (
     <Group
-      offset={track<Vec>([-12, y]).to([0, y], settle, ease.out)}
-      opacity={track(0).to(1, settle, ease.out)}
+      offset={track<Vec>([-12, y]).to([0, y], settle, { curve: ease.out })}
+      opacity={track(0).to(1, settle, { curve: ease.out })}
     >
       <Shape geometry={rect(188, 30, { radius: 8 })} fill={theme.raised} />
       <Text font={geist} size={13} at={[14, 19]} anchor="baseline-left" fill={theme.text}>
@@ -62,7 +62,7 @@ const Bar = ({
     anchor="bottom-left"
     origin="at"
     fill={theme.blue}
-    scale={track<Vec>([1, 0]).to([1, 1], span(index * 0.15, 0.6), ease.out)}
+    scale={track<Vec>([1, 0]).to([1, 1], span(index * 0.15, 0.6), { curve: ease.out })}
   />
 );
 
@@ -83,7 +83,7 @@ export default scene(
         geometry={rect(440, 260, { radius: 18 })}
         at={[20, 20]}
         fill={theme.surface}
-        stroke={{ color: theme.raised, width: 1.5 }}
+        stroke={{ paint: theme.raised, width: 1.5 }}
       />
       <Group offset={[44, 44]}>
         <Text font={geist} weight={600} size={16} fill={theme.text}>
@@ -97,7 +97,7 @@ export default scene(
           />
           <Shape
             geometry={circle(8)}
-            at={track<Vec>([157, 7]).to([175, 7], span(0, 0.5), ease.inOut)}
+            at={track<Vec>([157, 7]).to([175, 7], span(0, 0.5), { curve: ease.inOut })}
             anchor="center"
             fill={theme.background}
           />
@@ -128,12 +128,12 @@ export default scene(
           anchor="center"
           fill={theme.green}
           scale={track(1)
-            .to(1.5, span(0, 0.8), ease.inOut)
-            .to(1, span(0.8, 0.8), ease.inOut)
+            .to(1.5, span(0, 0.8), { curve: ease.inOut })
+            .to(1, span(0.8, 0.8), { curve: ease.inOut })
             .loop(1.6)}
           opacity={track(1)
-            .to(0.5, span(0, 0.8), ease.inOut)
-            .to(1, span(0.8, 0.8), ease.inOut)
+            .to(0.5, span(0, 0.8), { curve: ease.inOut })
+            .to(1, span(0.8, 0.8), { curve: ease.inOut })
             .loop(1.6)}
         />
         <Text font={mono} size={11} at={[18, 9]} anchor="baseline-left" fill={theme.muted}>

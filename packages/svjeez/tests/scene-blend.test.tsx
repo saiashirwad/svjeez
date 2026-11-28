@@ -108,7 +108,7 @@ describe("stroke dashOffset", () => {
     <Shape
       key="ring"
       geometry={circle(10)}
-      stroke={{ color: "#FF0000", dash: [4, 4], dashOffset }}
+      stroke={{ paint: "#FF0000", dash: [4, 4], dashOffset }}
     />
   );
 
@@ -131,7 +131,7 @@ describe("stroke dashOffset", () => {
 
   test("needs a dash", () => {
     expect(() =>
-      made(() => <Shape geometry={circle(10)} stroke={{ color: "#FF0000", dashOffset: 3 }} />),
+      made(() => <Shape geometry={circle(10)} stroke={{ paint: "#FF0000", dashOffset: 3 }} />),
     ).toThrow("has a dashOffset but no dash to slide");
   });
 
@@ -140,7 +140,7 @@ describe("stroke dashOffset", () => {
       made(() => (
         <Shape
           geometry={circle(10)}
-          stroke={{ color: "#FF0000", dash: [4, 4], dashOffset: 3 }}
+          stroke={{ paint: "#FF0000", dash: [4, 4], dashOffset: 3 }}
           trim={[0, 0.5]}
         />
       )),
@@ -149,7 +149,7 @@ describe("stroke dashOffset", () => {
 
   test("morph blends the offset like the width, treating a missing one as 0", () => {
     const state = (stroke: { dashOffset?: number }) => (
-      <Shape key="a" geometry={circle(10)} stroke={{ color: "#FF0000", dash: [4, 4], ...stroke }} />
+      <Shape key="a" geometry={circle(10)} stroke={{ paint: "#FF0000", dash: [4, 4], ...stroke }} />
     );
 
     const model = made(() => morph(state({}), state({ dashOffset: 8 }), span(1, 1)));
@@ -166,8 +166,8 @@ describe("stroke dashOffset", () => {
     expect(() =>
       made(() =>
         morph(
-          <Shape key="a" geometry={circle(10)} stroke={{ color: "#FF0000", dash: [4, 4] }} />,
-          <Shape key="a" geometry={circle(10)} stroke={{ color: "#FF0000", dash: [2, 2] }} />,
+          <Shape key="a" geometry={circle(10)} stroke={{ paint: "#FF0000", dash: [4, 4] }} />,
+          <Shape key="a" geometry={circle(10)} stroke={{ paint: "#FF0000", dash: [2, 2] }} />,
           span(1, 1),
         ),
       ),

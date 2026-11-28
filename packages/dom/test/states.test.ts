@@ -17,8 +17,8 @@ const at = (key: string, x: number, y: number, props: Partial<ElementNode> = {})
   box({ key, rect: { x, y, width: 40, height: 20 }, background: "rgb(255, 0, 0)", ...props });
 
 /** Compiles `states` and places everything at time `t`: the boxes by path. */
-const drawn = (states: readonly State[], over = 1, hold = 1) => {
-  const compiled = compile(states, { over, hold });
+const drawn = (states: readonly State[], duration = 1, hold = 1) => {
+  const compiled = compile(states, { duration, hold });
 
   const model = scene(
     { size: compiled.size, duration: compiled.duration, title: "dom" },
@@ -61,7 +61,7 @@ describe("compileStates", () => {
 
     expect(compile([a, b]).duration).toBeCloseTo(0.8 + 0.6 + 0.8);
 
-    expect(compile([a, { ...b, over: 2, hold: 0.1 }]).duration).toBeCloseTo(0.8 + 2 + 0.1);
+    expect(compile([a, { ...b, duration: 2, hold: 0.1 }]).duration).toBeCloseTo(0.8 + 2 + 0.1);
   });
 
   test("a move into a state takes that state's ease", () => {

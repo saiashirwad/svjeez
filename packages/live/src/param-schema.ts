@@ -1,4 +1,4 @@
-import type { Fields, Param, ScalarParam, Schema } from "svjeez/tools";
+import type { Fields, Param, ScalarParam, Schema } from "svjeez";
 import type { JsonObject, JsonSchema } from "./types.ts";
 
 /** Plain data out of anything JSON-shaped, as a library hands it over: what a facade or another language receives. */

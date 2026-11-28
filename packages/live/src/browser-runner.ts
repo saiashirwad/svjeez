@@ -1,7 +1,7 @@
 import { Effect, Layer } from "effect";
 import * as svjeez from "svjeez";
-import { asError, compileFailure, load } from "./commonjs.ts";
-import type { Body, Define } from "./commonjs.ts";
+import { asError, compileFailure, load, type Body, type Define } from "./commonjs.ts";
+
 import type { Namespace } from "./program.ts";
 import { Runner } from "./runner.ts";
 

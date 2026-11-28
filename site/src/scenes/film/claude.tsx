@@ -84,7 +84,7 @@ const Banner = (): SceneElement => (
 );
 
 export const ClaudeSlide = (): SceneElement => (
-  <Group motion={shown(SHOTS.claude.over!, 0.1)}>
+  <Group motion={shown(SHOTS.claude.duration!, 0.1)}>
     <Session
       at={[STAGE.x + 30, STAGE.y]}
       size={SIZE}
@@ -102,4 +102,4 @@ export const ClaudeSlide = (): SceneElement => (
   </Group>
 );
 
-export const CLAUDE = { steps, over: SHOTS.claude.over! } as const;
+export const CLAUDE = { steps, duration: SHOTS.claude.duration! } as const;

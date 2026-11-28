@@ -1,6 +1,17 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, line, rect, span, type SceneElement, type Span } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  Text,
+  line,
+  rect,
+  span,
+  type SceneElement,
+  type Span,
+  type Child,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
 import { DIRECTIONS, isVertical, type Box, type Point } from "./layout/box.ts";
 import {
@@ -326,7 +337,7 @@ export function classDiagram<
     };
   });
 
-  const noteTint = mix(l.colors.accent, l.colors.background, 0.12);
+  const noteTint = mix(l.colors.accent, l.colors.background, 0.88);
 
   const slants =
     "faces" in l.font && l.font.faces.some((f) => f.italic && f.weight === (l.weight ?? 400));
@@ -342,16 +353,16 @@ export function classDiagram<
   const noteAt = (i: number): Span | undefined => {
     const t = shown.get(stickies[i]!.target ?? order[0]!);
 
-    return t && span(t.start + t.over, LABEL);
+    return t && span(t.start + t.duration, LABEL);
   };
 
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
     if (!a && !b) return undefined;
-    const over = Math.min(0.4, (b ?? a)!.over);
+    const duration = Math.min(0.4, (b ?? a)!.duration);
 
-    return span(Math.max(0, a?.start ?? 0, b ? b.start - over : 0), over);
+    return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
 
   const spaceAt = (g: ClassNamespace<string>): Span | undefined => {
@@ -372,7 +383,7 @@ export function classDiagram<
     ...lines.map((e, i) => {
       const t = timed[i];
 
-      return [keys[i]!, t && (e.box ? span(t.start, t.over + LABEL) : t)] as const;
+      return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
 
@@ -443,7 +454,7 @@ export function classDiagram<
             <Shape
               key="frame"
               geometry={rect(b.w, b.h, { radius: 10 })}
-              stroke={{ color: l.colors.line, width: 1, dash: [4, 3] }}
+              stroke={{ paint: l.colors.line, width: 1, dash: [4, 3] }}
             />
             <Text key="label" font={l.font} size={l.small} fill={l.colors.muted} at={[12, 6]}>
               {g.label ?? id}
@@ -478,7 +489,7 @@ export function classDiagram<
             start="none"
             end="none"
             dashed
-            draw={drawnBy(undefined, `note-${i + 1}`, t && span(t.start, t.over), WHAT)}
+            draw={drawnBy(undefined, `note-${i + 1}`, t && span(t.start, t.duration), WHAT)}
           />
         );
       })}
@@ -513,7 +524,7 @@ export function classDiagram<
                       [s.side, round(y + l.size * 0.6)],
                       [s.side + l.measure(m.text, l.size, l.weight), round(y + l.size * 0.6)],
                     )}
-                    stroke={{ color: l.colors.text, width: 1 }}
+                    stroke={{ paint: l.colors.text, width: 1 }}
                   />
                 )}
               </Group>
@@ -531,19 +542,19 @@ export function classDiagram<
                 <Shape
                   key="head"
                   geometry={line([0, c.head], [b.w, c.head])}
-                  stroke={{ color: tint, width: 1 }}
+                  stroke={{ paint: tint, width: 1 }}
                 />
                 <Shape
                   key="methods"
                   geometry={line([0, c.head + c.attrs], [b.w, c.head + c.attrs])}
-                  stroke={{ color: tint, width: 1 }}
+                  stroke={{ paint: tint, width: 1 }}
                 />
               </Group>
             )}
             <Shape
               key="frame"
               geometry={rect(b.w, b.h, { radius: 6 })}
-              stroke={{ color: tint, width: 1.5 }}
+              stroke={{ paint: tint, width: 1.5 }}
             />
             {c.annotation !== undefined && (
               <Text
@@ -586,7 +597,7 @@ export function classDiagram<
               key="card"
               geometry={rect(b.w, b.h, { radius: 4 })}
               fill={noteTint}
-              stroke={{ color: l.colors.accent, width: 1 }}
+              stroke={{ paint: l.colors.accent, width: 1 }}
             />
             {n.lines.map((text, k) => (
               <Text
@@ -614,7 +625,7 @@ export function classDiagram<
               look={l}
               box={e.box}
               text={e.relation.label}
-              motion={t && pop(span(t.start + t.over, LABEL))}
+              motion={t && pop(span(t.start + t.duration, LABEL))}
             />
           )
         );
@@ -625,7 +636,7 @@ export function classDiagram<
           look={l}
           box={c.box}
           text={c.text}
-          motion={c.at && pop(span(c.at.start + c.at.over, LABEL))}
+          motion={c.at && pop(span(c.at.start + c.at.duration, LABEL))}
         />
       ))}
     </Group>

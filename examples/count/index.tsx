@@ -13,8 +13,9 @@ import {
   span,
   track,
   type Span,
+  type TextProps,
 } from "svjeez";
-import type { TextProps } from "svjeez/tools";
+
 import { geist } from "../fonts/faces";
 import { theme } from "../theme";
 
@@ -45,7 +46,7 @@ const Stat = ({ label, at, children }: StatProps) => (
 );
 
 const climb = (from: number, to: number, start: number) =>
-  track(from).to(to, span(start, 2.2), ease.out);
+  track(from).to(to, span(start, 2.2), { curve: ease.out });
 
 export default scene(
   {

@@ -18,7 +18,7 @@ describe("fromTheme", () => {
   });
 
   test("a color-mix() of two tokens is their mix() at a whole percent", () => {
-    const made = mix(theme.blue, theme.background, 0.12);
+    const made = mix(theme.blue, theme.background, 0.88);
     const token = fromTheme(made.light, made.dark, theme);
 
     expect(token?.mix).toBeDefined();

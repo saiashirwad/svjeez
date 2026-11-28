@@ -1,7 +1,19 @@
 /** @jsxImportSource svjeez */
 import { series } from "./series.ts";
-import { Group, Shape, Text, circle, enter, line, rect, type Span } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  Text,
+  circle,
+  enter,
+  line,
+  rect,
+  type Span,
+  type Child,
+  type Color,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   Edge,
   extent,
@@ -109,8 +121,8 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
 
   const height = Math.ceil(eventsTop + Math.max(...periods.map((_, i) => stackH(i))) + PAD);
 
-  const edge = mix(l.colors.line, l.colors.background, 0.45);
-  const band = mix(l.colors.line, l.colors.background, 0.12);
+  const edge = mix(l.colors.line, l.colors.background, 0.55);
+  const band = mix(l.colors.line, l.colors.background, 0.88);
   const cx = (i: number): number => PAD + i * pitch + cardW / 2;
 
   const fit = (text: string, room: number): string => {
@@ -134,8 +146,8 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
       <Shape
         key="box"
         geometry={rect(cardW, boxH(rows), { radius: 6 })}
-        fill={mix(tint, l.colors.background, strong ? 0.3 : 0.1)}
-        stroke={{ color: strong ? tint : edge, width: 1 }}
+        fill={mix(tint, l.colors.background, 1 - (strong ? 0.3 : 0.1))}
+        stroke={{ paint: strong ? tint : edge, width: 1 }}
       />
       {rows.map((text, n) => (
         <Text
@@ -212,13 +224,13 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
         <Shape
           key="stem"
           geometry={line([cx(i), periodsTop + periodH], [cx(i), axisY])}
-          stroke={{ color: edge, width: 1, dash: [2, 3] }}
+          stroke={{ paint: edge, width: 1, dash: [2, 3] }}
         />
         {eventRows[i]!.length > 0 && (
           <Shape
             key="spine"
             geometry={line([cx(i), axisY], [cx(i), eventsTop + stackH(i) - 8])}
-            stroke={{ color: edge, width: 1, dash: [2, 3] }}
+            stroke={{ paint: edge, width: 1, dash: [2, 3] }}
           />
         )}
         {card("card", periodRows[i]!, PAD + i * pitch, periodsTop, tint, true)}
@@ -228,7 +240,7 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
           anchor="center"
           at={[cx(i), axisY]}
           fill={tint}
-          stroke={{ color: l.colors.background, width: 1.5 }}
+          stroke={{ paint: l.colors.background, width: 1.5 }}
         />
         {eventRows[i]!.map((rows, n) => {
           const at = y;

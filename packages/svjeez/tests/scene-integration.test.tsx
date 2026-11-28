@@ -88,7 +88,7 @@ describe("timelines reach a node wherever it sits", () => {
 
   test("inside a Grid, a track on one of its parts", () => {
     const model = made(() => {
-      const dim = track(1).to(0.25, span(0, 1), ease.linear);
+      const dim = track(1).to(0.25, span(0, 1), { curve: ease.linear });
 
       return (
         <Grid key="grid" columns={2} gap={4}>
@@ -121,7 +121,7 @@ describe("timelines reach a node wherever it sits", () => {
 
   test("inside nested Sequences, on the clock of the one the node sits in", () => {
     const model = made(() => {
-      const dot = track<Vec>([0, 0]).to([10, 0], span(0, 1), ease.linear);
+      const dot = track<Vec>([0, 0]).to([10, 0], span(0, 1), { curve: ease.linear });
 
       return (
         <Sequence when={span(1)}>
@@ -212,10 +212,10 @@ describe("morph between states that hold layout, text, connectors, images", () =
             <Shape key="a" ref={a} geometry={rect(10, 10)} fill={red} />
             {morph(
               <Stack key="s">
-                <Arrow head="none" key="l" from={[0, 0]} to={a.right} stroke={{ color: red }} />
+                <Arrow head="none" key="l" from={[0, 0]} to={a.right} stroke={{ paint: red }} />
               </Stack>,
               <Stack key="s" gap={4}>
-                <Arrow head="none" key="l" from={[0, 0]} to={a.right} stroke={{ color: red }} />
+                <Arrow head="none" key="l" from={[0, 0]} to={a.right} stroke={{ paint: red }} />
               </Stack>,
               span(1, 1),
             )}
@@ -353,14 +353,14 @@ describe("morph between states that hold layout, text, connectors, images", () =
     const untyped = moving as never;
 
     expect(() =>
-      made(() => <Arrow key="arrow" from={[0, 0]} to={untyped} stroke={{ color: blue }} />),
+      made(() => <Arrow key="arrow" from={[0, 0]} to={untyped} stroke={{ paint: blue }} />),
     ).toThrow(
       '<Arrow> "arrow" is given a track for its to, but an end is a point or an anchor. To move an end, attach it to a ref\'s anchor, as in to={card.left}, and move the node it is attached to.',
     );
 
     expect(() =>
       made(() => (
-        <Arrow head="none" key="line" from={untyped} to={[9, 9]} stroke={{ color: blue }} />
+        <Arrow head="none" key="line" from={untyped} to={[9, 9]} stroke={{ paint: blue }} />
       )),
     ).toThrow('<Arrow> "line" is given a track for its from');
   });
@@ -416,7 +416,7 @@ describe("morph between states that hold layout, text, connectors, images", () =
       return (
         <Group>
           {morph(state(0), state(60), span(1, 1))}
-          <Arrow key="arrow" from={a.right} to={b.left} stroke={{ color: blue }} />
+          <Arrow key="arrow" from={a.right} to={b.left} stroke={{ paint: blue }} />
         </Group>
       );
     });
@@ -506,11 +506,9 @@ describe("anchors follow whatever moves their node", () => {
     follows(
       (node) => (
         <Group
-          offset={track<Vec>([0, 0]).to(
-            [80, 40],
-            span(0, 2),
-            ease.spring({ stiffness: 120, damping: 10 }),
-          )}
+          offset={track<Vec>([0, 0]).to([80, 40], span(0, 2), {
+            curve: ease.spring({ stiffness: 120, damping: 10 }),
+          })}
         >
           {node}
         </Group>
@@ -534,7 +532,7 @@ describe("anchors follow whatever moves their node", () => {
   });
 
   test("a derived track", () => {
-    const angle = track(0).to(180, span(0, 2), ease.inOut);
+    const angle = track(0).to(180, span(0, 2), { curve: ease.inOut });
 
     follows(
       (node) => (
@@ -555,7 +553,7 @@ describe("anchors follow whatever moves their node", () => {
           <Shape
             key="bar"
             ref={bar}
-            geometry={track(rect(10, 10)).to(rect(60, 10), span(0, 1), ease.linear)}
+            geometry={track(rect(10, 10)).to(rect(60, 10), span(0, 1), { curve: ease.linear })}
             fill={red}
           />
           <Shape key="dot" geometry={circle(1)} anchor="center" at={bar.right} fill={blue} />
@@ -615,8 +613,8 @@ describe("springs across slices", () => {
 
   test("a step hands a spring's speed on to the next step", () => {
     const model = made(() => {
-      const first = track<Vec>([0, 0]).to([60, 0], span(0, 0.4), ease.spring(settle));
-      const dot = first.to([60, 60], first.span.next(1.5), ease.spring(settle));
+      const first = track<Vec>([0, 0]).to([60, 0], span(0, 0.4), { curve: ease.spring(settle) });
+      const dot = first.to([60, 60], first.span.next(1.5), { curve: ease.spring(settle) });
 
       return <Shape key="dot" geometry={circle(4)} anchor="center" at={dot} fill={red} />;
     });
@@ -651,8 +649,8 @@ describe("springs across slices", () => {
       <Shape
         key="s"
         geometry={rect(10, 10)}
-        stroke={{ color: red }}
-        trim={track<Vec>([0, 0]).to([0, 1], span(0, 2), ease.spring(settle))}
+        stroke={{ paint: red }}
+        trim={track<Vec>([0, 0]).to([0, 1], span(0, 2), { curve: ease.spring(settle) })}
       />
     ));
 
@@ -664,7 +662,9 @@ describe("springs across slices", () => {
       made(() => (
         <Shape
           key="s"
-          geometry={track(rect(10, 10)).to(rect(40, 10), span(0, 2), ease.spring(settle))}
+          geometry={track(rect(10, 10)).to(rect(40, 10), span(0, 2), {
+            curve: ease.spring(settle),
+          })}
           fill={red}
         />
       )),
@@ -677,7 +677,7 @@ describe("springs across slices", () => {
         <Shape
           key="s"
           geometry={rect(10, 10)}
-          fill={track<Paint>(red).to(blue, span(0, 2), ease.spring(settle))}
+          fill={track<Paint>(red).to(blue, span(0, 2), { curve: ease.spring(settle) })}
         />
       )),
     ).toThrow('fill on <Shape> "s" moves on a spring');
@@ -685,7 +685,7 @@ describe("springs across slices", () => {
 });
 
 describe("derived tracks feed every kind of value", () => {
-  const angle = track(0).to(1, span(0, 2), ease.inOut);
+  const angle = track(0).to(1, span(0, 2), { curve: ease.inOut });
 
   test("geometry, trim, a color and an anchor's node", () => {
     const model = made(() => {
@@ -697,7 +697,7 @@ describe("derived tracks feed every kind of value", () => {
           <Shape
             key="ring"
             geometry={circle(10)}
-            stroke={{ color: red }}
+            stroke={{ paint: red }}
             trim={angle.map((u): Vec => [0, u])}
           />
           <Shape key="lamp" geometry={circle(4)} fill={angle.map((u) => (u < 0.5 ? red : blue))} />
@@ -709,7 +709,7 @@ describe("derived tracks feed every kind of value", () => {
             at={angle.map((u): Vec => [100 + 50 * u, 50])}
             fill={red}
           />
-          <Arrow head="none" key="tie" from={[100, 0]} to={dot.top} stroke={{ color: blue }} />
+          <Arrow head="none" key="tie" from={[100, 0]} to={dot.top} stroke={{ paint: blue }} />
         </Group>
       );
     });
@@ -864,7 +864,7 @@ describe("the SVG backend", () => {
           geometry={track(polygon([0, 0], [10, 0], [5, 20])).to(
             polygon([0, 0], [10, 0], [90, 20]),
             span(0, 2),
-            back,
+            { curve: back },
           )}
           fill={red}
         />

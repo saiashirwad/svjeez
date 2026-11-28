@@ -129,7 +129,7 @@ describe("cursor", () => {
       await snap("clicked");
     });
 
-    const { element } = compile(states.map((state) => ({ ...state, over: 0.4 })));
+    const { element } = compile(states.map((state) => ({ ...state, duration: 0.4 })));
     const found = keys(element);
 
     expect(found).toContain("@cursor");
@@ -148,7 +148,7 @@ describe("cursor", () => {
     expect(late[1]!.pointer).toEqual({ at: [250, 150], down: false, presses: [[200, 20]] });
     svg.emit(scene({ size: [320, 240], duration: 2, title: "late" }, () => compile(late).element));
 
-    const bare = compile(states.map(({ name, snapshot }) => ({ name, snapshot, over: 0.4 })));
+    const bare = compile(states.map(({ name, snapshot }) => ({ name, snapshot, duration: 0.4 })));
 
     expect(keys(bare.element)).not.toContain("@cursor");
   }, 60_000);

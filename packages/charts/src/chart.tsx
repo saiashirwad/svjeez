@@ -14,8 +14,11 @@ import {
   type Anim,
   type SceneElement,
   type Vec,
+  type PathBuilder,
+  type StrokeProps,
 } from "svjeez";
-import { SceneError, type PathBuilder, type StrokeProps } from "svjeez/tools";
+
+import { SceneError } from "svjeez/tools";
 import { curve } from "./curve.ts";
 import { TICK, layoutOf, type Layout } from "./layout.ts";
 import type { AreaOptions, BarsOptions, ChartProps, Datum, LineOptions, Series } from "./types.ts";
@@ -91,15 +94,15 @@ const Axes = ({ look: { chart, layout, size } }: { readonly look: Look }): Scene
         <Shape
           key="grid"
           geometry={strokes(...guides)}
-          stroke={{ color: chart.axis, width: 1, ...chart.grid }}
+          stroke={{ paint: chart.axis, width: 1, ...chart.grid }}
           opacity={0.25}
         />
       )}
-      <Shape key="ticks" geometry={strokes(...marks)} stroke={{ color: chart.axis, width: 1 }} />
+      <Shape key="ticks" geometry={strokes(...marks)} stroke={{ paint: chart.axis, width: 1 }} />
       <Shape
         key="axes"
         geometry={path().moveTo([0, 0]).lineTo([0, bottom]).lineTo([width, bottom])}
-        stroke={{ color: chart.axis, width: 1.5 }}
+        stroke={{ paint: chart.axis, width: 1.5 }}
       />
       {yTicks.map(({ value, at, label }) => (
         <Text
@@ -250,7 +253,15 @@ const Line = ({
   stroked = true,
 }: LineProps): SceneElement => {
   const { color, draw, label } = options;
-  const stroke: StrokeProps = { color, width: 2.5, cap: "round", join: "round", ...options.stroke };
+
+  const stroke: StrokeProps = {
+    paint: color,
+    width: 2.5,
+    cap: "round",
+    join: "round",
+    ...options.stroke,
+  };
+
   // SAFETY: Number.isFinite is true only for a plain number.
   const width = Number.isFinite(stroke.width) ? (stroke.width as number) : 2.5;
   const drawn = drawing(draw);

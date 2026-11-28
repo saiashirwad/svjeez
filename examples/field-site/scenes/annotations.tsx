@@ -42,10 +42,10 @@ export const Reveal = ({ when, children }: { readonly when: Span; readonly child
 const sign = (q: number): Color => (q > 0 ? WARM : COOL);
 
 /** A turn of -180° to 180° over a clock. */
-const turning = (c: Clock) => track(-180).to(180, span(0, c.over), ease.linear);
+const turning = (c: Clock) => track(-180).to(180, span(0, c.duration), { curve: ease.linear });
 
 /** 0 to 1 over a clock. */
-const share = (c: Clock) => track(0).to(1, span(0, c.over), ease.linear);
+const share = (c: Clock) => track(0).to(1, span(0, c.duration), { curve: ease.linear });
 
 /** Each charge's push at the probe, as its heading, its heading turned from the one before (for tip to tail), and its length. */
 const PARTS = CHARGES.map(({ name, q }) => ({
@@ -71,12 +71,14 @@ const Chain = ({ parts }: { parts: readonly Part[] }) => {
           <Group>
             <Shape
               geometry={line([0, 0], [LONGEST, 0])}
-              stroke={{ color: sign(first.q), width: 1, dash: [3, 3] }}
+              stroke={{ paint: sign(first.q), width: 1, dash: [3, 3] }}
               draw={share(first.length)}
               opacity={0.7}
             />
             <Group
-              offset={track<Vec>([0, 0]).to([LONGEST, 0], span(0, first.length.over), ease.linear)}
+              offset={track<Vec>([0, 0]).to([LONGEST, 0], span(0, first.length.duration), {
+                curve: ease.linear,
+              })}
             >
               <Chain parts={rest} />
             </Group>
@@ -104,7 +106,7 @@ export const Superposition = () => (
               inset={0}
               head={6}
               draw={share(length)}
-              stroke={{ color: sign(q), width: 1.25, cap: "round" }}
+              stroke={{ paint: sign(q), width: 1.25, cap: "round" }}
               opacity={0.85}
             />
           </Sequence>
@@ -123,7 +125,7 @@ const [bearing, upright, gap] = [
 
 /** How far the dimension line sits off the line between the probe and the charge, and its ticks. */
 const ASIDE = -28;
-const hair = { color: MUTED, width: 1 } as const;
+const hair = { paint: MUTED, width: 1 } as const;
 
 /** A dimension line from the probe to the nearest charge, set off to one side, with its length in u. */
 export const Distance = () => (
@@ -140,25 +142,32 @@ export const Distance = () => (
               draw={share(gap)}
               opacity={0.8}
             />
-            <Group offset={track<Vec>([0, 0]).to([FARTHEST, 0], span(0, gap.over), ease.linear)}>
+            <Group
+              offset={track<Vec>([0, 0]).to([FARTHEST, 0], span(0, gap.duration), {
+                curve: ease.linear,
+              })}
+            >
               <Shape geometry={line([0, -22], [0, ASIDE - 5])} stroke={hair} opacity={0.8} />
               <Shape geometry={line([-4, ASIDE + 4], [4, ASIDE - 4])} stroke={hair} />
             </Group>
             <Group
               offset={track<Vec>([0, ASIDE - 11]).to(
                 [FARTHEST / 2, ASIDE - 11],
-                span(0, gap.over),
-                ease.linear,
+                span(0, gap.duration),
+                { curve: ease.linear },
               )}
             >
               <Sequence clock={upright}>
                 <Group rotate={turning(upright)} origin="at">
                   <Sequence clock={gap}>
                     <Text font={mono} size={11} fill={MUTED} at={[0, 0]} anchor="center">
-                      {count(track(0).to(FARTHEST / 100, span(0, gap.over), ease.linear), {
-                        format: (u) => `${u.toFixed(1)} u`,
-                        rate: 400,
-                      })}
+                      {count(
+                        track(0).to(FARTHEST / 100, span(0, gap.duration), { curve: ease.linear }),
+                        {
+                          format: (u) => `${u.toFixed(1)} u`,
+                          rate: 400,
+                        },
+                      )}
                     </Text>
                   </Sequence>
                 </Group>
@@ -247,7 +256,7 @@ export const Legend = ({ potential }: { potential: Clock }) => (
         <Group key={`tick-${phi}`}>
           <Shape
             geometry={line([LEGEND.x - 3, height(phi)], [LEGEND.x + LEGEND.width, height(phi)])}
-            stroke={{ color: phi === 0 ? MUTED : sign(phi), width: 1 }}
+            stroke={{ paint: phi === 0 ? MUTED : sign(phi), width: 1 }}
           />
           <Text
             font={mono}
@@ -263,7 +272,7 @@ export const Legend = ({ potential }: { potential: Clock }) => (
       <Shape
         geometry={rect(LEGEND.width, LEGEND.bottom - LEGEND.top)}
         at={[LEGEND.x, LEGEND.top]}
-        stroke={{ color: "#3A4556", width: 1 }}
+        stroke={{ paint: "#3A4556", width: 1 }}
       />
       <Text
         font={mono}
@@ -278,14 +287,14 @@ export const Legend = ({ potential }: { potential: Clock }) => (
         <Group
           offset={track<Vec>([LEGEND.x + LEGEND.width + 2, LEGEND.bottom]).to(
             [LEGEND.x + LEGEND.width + 2, LEGEND.top],
-            span(0, potential.over),
-            ease.linear,
+            span(0, potential.duration),
+            { curve: ease.linear },
           )}
         >
           <Shape geometry={polygon([0, 0], [7, -4.5], [7, 4.5])} fill={TEXT} />
           <Shape
             geometry={line([-LEGEND.width - 2, 0], [0, 0])}
-            stroke={{ color: TEXT, width: 1.5 }}
+            stroke={{ paint: TEXT, width: 1.5 }}
           />
         </Group>
       </Sequence>

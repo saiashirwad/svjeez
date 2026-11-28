@@ -1,4 +1,4 @@
-import type { Font, Hex, Theme, Token } from "svjeez/tools";
+import type { Font, Hex, Theme, Token } from "svjeez";
 import { isThemed, type Color, type WebFont } from "../schema.ts";
 import { fromTheme } from "./theme.ts";
 import type { Typing } from "./typing.ts";

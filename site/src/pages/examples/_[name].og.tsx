@@ -1,8 +1,8 @@
 import type { OgCard } from "@svjeez/astro/og";
 import { ogScene } from "@svjeez/og";
-import { Picture, Group, Shape, picture, rect, shadow } from "svjeez";
+import { Picture, Group, Shape, picture, rect, shadow, Align } from "svjeez";
 import { theme } from "@examples/theme";
-import { Align } from "svjeez";
+
 import { Backdrop, Copy, Mascot } from "../../og/kit";
 import { renderStill } from "@svjeez/og/render";
 import { example } from "../../examples";

@@ -34,7 +34,7 @@ describe("fillOpacity, Text draw, radial.across, pattern.rotate, Child, exports"
             at={[60, 30]}
             fill="#CC3355"
             fillOpacity={track(0).to(1, span(1.2, 0.8))}
-            stroke={{ color: "#111111", width: 2 }}
+            stroke={{ paint: "#111111", width: 2 }}
             draw={track(0).to(1, span(0, 1.2))}
           />
         </Group>
@@ -59,7 +59,7 @@ describe("fillOpacity, Text draw, radial.across, pattern.rotate, Child, exports"
           anchor="center"
           fill="#222222"
           fillOpacity={track(0).to(1, span(1.5, 0.6))}
-          stroke={{ color: "#222222", width: 1.5 }}
+          stroke={{ paint: "#222222", width: 1.5 }}
           draw={track(0).to(1, span(0.1, 1.4))}
         >
           Ananya
@@ -75,7 +75,7 @@ describe("fillOpacity, Text draw, radial.across, pattern.rotate, Child, exports"
     expect(check(model).problems.filter((p) => p.severity === "error")).toEqual([]);
   });
 
-  test("radial.across supports fit: 'inside' and fractional center", () => {
+  test("radial.across supports contain and fractional center", () => {
     const model = scene({ size: [200, 200], duration: 1, title: "Radial" }, () => (
       <Group>
         <Shape
@@ -83,7 +83,7 @@ describe("fillOpacity, Text draw, radial.across, pattern.rotate, Child, exports"
           at={[100, 100]}
           anchor="center"
           fill={radial.across({
-            fit: "inside",
+            fit: "contain",
             center: [0.3, 0.4],
             stops: ["#FFCC00", "#FFCC0000"],
           })}
@@ -102,7 +102,7 @@ describe("fillOpacity, Text draw, radial.across, pattern.rotate, Child, exports"
           geometry={circle(50)}
           at={[100, 100]}
           anchor="center"
-          fill={radial.across({ fit: "inside", stops: ["#FFCC00", "#FFCC0000"] })}
+          fill={radial.across({ fit: "contain", stops: ["#FFCC00", "#FFCC0000"] })}
         />
       </Group>
     ));
@@ -134,7 +134,7 @@ describe("fillOpacity, Text draw, radial.across, pattern.rotate, Child, exports"
         <Shape
           geometry={rect(60, 20)}
           at={[20, 40]}
-          stroke={{ color: "#111111", width: 2, dash: [4, 4], cap: "round" }}
+          stroke={{ paint: "#111111", width: 2, dash: [4, 4], cap: "round" }}
           draw={track(0).to(1, span(0, 1))}
         />
       </Group>

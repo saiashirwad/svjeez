@@ -15,40 +15,40 @@ export default await film(
     await snap("idle", { hold: 1.2 });
 
     await page.keyboard.press("ControlOrMeta+k");
-    await snap("palette", { over: 0.35 });
+    await snap("palette", { duration: 0.35 });
     await part("query").fill("new");
-    await snap("query", { over: 0.45 });
+    await snap("query", { duration: 0.45 });
     await part("query").fill("new iss");
-    await snap("narrowed", { over: 0.4, hold: 0.4 });
+    await snap("narrowed", { duration: 0.4, hold: 0.4 });
 
     await part("cmd-new-issue").click();
-    await snap("dialog", { over: 0.3 });
+    await snap("dialog", { duration: 0.3 });
     await part("title").fill("Save drafts offline");
-    await snap("titled", { over: 1.1, hold: 0.3 });
+    await snap("titled", { duration: 1.1, hold: 0.3 });
 
     await part("label-feature").click();
-    await snap("labelled", { over: 0.2, hold: 0.35 });
+    await snap("labelled", { duration: 0.2, hold: 0.35 });
     await part("who-mara").click();
-    await snap("assigned", { over: 0.2, hold: 0.4 });
+    await snap("assigned", { duration: 0.2, hold: 0.4 });
     await part("create").click();
-    await snap("created", { over: 0.6, hold: 0.9 });
+    await snap("created", { duration: 0.6, hold: 0.9 });
 
     await part("card-ENG-143").hover();
     await page.mouse.down();
     await part("lane-progress").hover({ force: true });
-    await snap("carried", { over: 0.6 });
+    await snap("carried", { duration: 0.6 });
     await page.mouse.up();
-    await snap("dropped", { over: 0.2, hold: 0.6 });
+    await snap("dropped", { duration: 0.2, hold: 0.6 });
 
     await part("status-ENG-143").click();
-    await snap("menu", { over: 0.25, hold: 0.4 });
+    await snap("menu", { duration: 0.25, hold: 0.4 });
     await part("set-done").click();
-    await snap("done", { over: 0.7, hold: 2.8 });
+    await snap("done", { duration: 0.7, hold: 2.8 });
 
     await page.reload();
     await part("board").waitFor();
     await rest();
-    await snap("again", { over: 0.9, hold: 0.4 });
+    await snap("again", { duration: 0.9, hold: 0.4 });
   },
   {
     theme,

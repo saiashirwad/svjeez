@@ -55,7 +55,7 @@ const state = (name: string, el: ElementNode, timing: Partial<State> = {}): Stat
 });
 
 const lowered = (states: readonly State[], options: Parameters<typeof compile>[1] = {}) => {
-  const compiled = compile(states, { over: 1, hold: 1, ...options });
+  const compiled = compile(states, { duration: 1, hold: 1, ...options });
 
   return scene(
     { size: compiled.size, duration: compiled.duration, title: "typing" },

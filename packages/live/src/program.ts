@@ -1,15 +1,16 @@
 import { Effect } from "effect";
+import { parse, type StandardSchemaV1, type Schema } from "svjeez";
 import {
   SceneError,
   componentMeta,
   isComponent,
   isScene,
   isStandardJsonSchema,
-  parse,
   svg,
+  type Diagnostic,
+  type Scene,
 } from "svjeez/tools";
-import type { StandardSchemaV1 } from "svjeez";
-import type { Diagnostic, Scene, Schema } from "svjeez/tools";
+
 import { RenderError } from "./errors.ts";
 import { NO_PARAMS, schemaOf, toJson } from "./param-schema.ts";
 import type { JsonObject, JsonSchema } from "./types.ts";

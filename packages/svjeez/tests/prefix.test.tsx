@@ -27,7 +27,7 @@ const model = scene({ size: [100, 100], duration: 4, title: "P", desc: "D", stil
     <Shape
       geometry={circle(4)}
       fill="#000000"
-      effects={[blur(track(0).to(4, span(2, 1), ease.linear))]}
+      effects={[blur(track(0).to(4, span(2, 1), { curve: ease.linear }))]}
     />
     <Shape geometry={circle(4)} fill="#000000" motion={{ scale: track(1).to(2, span(2, 1)) }} />
   </Group>

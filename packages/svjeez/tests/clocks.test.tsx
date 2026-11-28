@@ -121,9 +121,9 @@ test("seek shows the picture of scene time at + t, and progress is a share of th
 
   await run(page, MOUNT);
 
-  expect(await run(page, "return [scene.clock('open').over, scene.clock('open').time];")).toEqual([
-    0.4, 0,
-  ]);
+  expect(
+    await run(page, "return [scene.clock('open').duration, scene.clock('open').time];"),
+  ).toEqual([0.4, 0]);
   expect(await looks(page)).toEqual(await seeking(markup, 1));
 
   await run(page, "scene.clock('open').seek(0.2);");
@@ -178,7 +178,7 @@ test("mount finds a named clock with static content", async () => {
 
   await run(page, MOUNT);
 
-  expect(await run(page, "return scene.clock('still').over;")).toBe(1);
+  expect(await run(page, "return scene.clock('still').duration;")).toBe(1);
   await page.close();
 });
 
@@ -430,19 +430,21 @@ const moving = (options: {
   playbackRate?: number;
   duration?: number;
   at?: number;
-  over?: number;
+  clockDuration?: number;
 }) => {
-  const { loop = true, playbackRate = 1, duration = 4, at = 1, over = 0.6 } = options;
+  const { loop = true, playbackRate = 1, duration = 4, at = 1, clockDuration = 0.6 } = options;
   const g = (x: number) => linear({ from: [0, 0], to: [x, 0], stops: ["#ff0000", "#000000"] });
 
   return svg.emit(
     scene({ size: [200, 100], duration, title: "SMIL on a clock", loop }, () => (
       <>
-        <Sequence clock={clock("open", span(at, over))}>
+        <Sequence clock={clock("open", span(at, clockDuration))}>
           <Shape
             key="morph"
-            geometry={track(rect(20, 20)).to(circle(10), span(0, over), ease.out)}
-            fill={track(g(10)).to(g(40), span(0, over), ease.inOut)}
+            geometry={track(rect(20, 20)).to(circle(10), span(0, clockDuration), {
+              curve: ease.out,
+            })}
+            fill={track(g(10)).to(g(40), span(0, clockDuration), { curve: ease.inOut })}
           />
           <Text
             key="word"
@@ -450,7 +452,7 @@ const moving = (options: {
             size={10}
             fill="#000000"
             along={line([0, 50], [180, 50])}
-            start={track(0).to(1, span(0, over))}
+            start={track(0).to(1, span(0, clockDuration))}
           >
             Hi
           </Text>
@@ -489,12 +491,15 @@ test("a clock takes over the SMIL inside it, and shows what the browser's SMIL s
     { name: "a looping scene's window", options: {} },
     { name: "a scene that plays once", options: { loop: false } },
     { name: "a playback rate of 2", options: { playbackRate: 2 } },
-    { name: "a window too long to cut, which repeats", options: { duration: 1, at: 0, over: 0.9 } },
+    {
+      name: "a window too long to cut, which repeats",
+      options: { duration: 1, at: 0, clockDuration: 0.9 },
+    },
   ];
 
   for (const { name, options } of cases) {
     const markup = moving(options);
-    const over = options.over ?? 0.6;
+    const duration = options.clockDuration ?? 0.6;
     const at = options.at ?? 1;
     const expected = await page_(markup);
     const page = await page_(markup);
@@ -502,7 +507,7 @@ test("a clock takes over the SMIL inside it, and shows what the browser's SMIL s
     await run(page, MOUNT);
 
     for (const share of [0, 0.05, 0.25, 0.5, 0.75, 1]) {
-      const time = share * over;
+      const time = share * duration;
       await run(expected, `lib.seek(${at + time});`);
       await run(page, `scene.clock('open').seek(${time});`);
 
@@ -526,8 +531,8 @@ test("a clock takes over the SMIL inside it, and shows what the browser's SMIL s
 
 test("a mounted clock holds its SMIL endpoint at the scene's loop boundary", async () => {
   for (const options of [
-    { duration: 1, at: 0, over: 1 },
-    { duration: 1, at: 0.5, over: 0.5 },
+    { duration: 1, at: 0, clockDuration: 1 },
+    { duration: 1, at: 0.5, clockDuration: 0.5 },
   ]) {
     const page = await page_(moving(options));
 
@@ -600,7 +605,9 @@ const slotted = () =>
   svg.emit(
     scene({ size: [200, 120], duration: 2, title: "Slots" }, () => (
       <Sequence clock={slide}>
-        <Group motion={{ offset: track<Vec>([0, 0]).to([60, 10], span(0, 1), ease.linear) }}>
+        <Group
+          motion={{ offset: track<Vec>([0, 0]).to([60, 10], span(0, 1), { curve: ease.linear }) }}
+        >
           <Slot name="field" width={80} height={50} at={[20, 30]}>
             <Shape geometry={rect(80, 50)} fill="#00aa00" />
           </Slot>
@@ -696,15 +703,15 @@ const nested = () =>
   svg.emit(
     scene({ size: [60, 60], duration: 4, title: "Nested clocks" }, () => (
       <Sequence clock={body}>
-        <Group key="body" rotate={track(0).to(90, span(0, 1), ease.linear)}>
+        <Group key="body" rotate={track(0).to(90, span(0, 1), { curve: ease.linear })}>
           <Shape key="trunk" geometry={rect(20, 20)} fill="#0000ff" />
           <Sequence clock={face}>
             <Shape
               key="eye"
               at={[30, 30]}
-              geometry={track(rect(10, 10)).to(circle(5), span(0, 0.6), ease.linear)}
+              geometry={track(rect(10, 10)).to(circle(5), span(0, 0.6), { curve: ease.linear })}
               fill="#00ff00"
-              opacity={track(0).to(1, span(0, 0.6), ease.linear)}
+              opacity={track(0).to(1, span(0, 0.6), { curve: ease.linear })}
             />
           </Sequence>
         </Group>
@@ -745,9 +752,9 @@ test("a clock inside another moves its own nodes, each seeking apart and equal t
   await run(page, MOUNT);
 
   expect(await run(page, "return [...scene.clocks.keys()];")).toEqual(["body", "face"]);
-  expect(await run(page, "return [scene.clock('body').over, scene.clock('face').over];")).toEqual([
-    1, 0.6,
-  ]);
+  expect(
+    await run(page, "return [scene.clock('body').duration, scene.clock('face').duration];"),
+  ).toEqual([1, 0.6]);
 
   const cases = [
     { body: 0.5, face: 0.3 },

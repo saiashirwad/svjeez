@@ -35,7 +35,7 @@ export default scene(
         key="dot"
         geometry={circle(18)}
         anchor="center"
-        at={track([110, 40]).to([110, 90], span(0.2, 0.8), ease.out)}
+        at={track([110, 40]).to([110, 90], span(0.2, 0.8), { curve: ease.out })}
         fill="#5EA0FF"
         motion={[enter(span(0.2, 0.3))]}
       />

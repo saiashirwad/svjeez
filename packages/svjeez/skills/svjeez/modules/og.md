@@ -49,7 +49,7 @@ const theme = tokens({
 });
 
 const bob = span(0, 2);
-const bobbing = track(0).to(-12, bob, ease.inOut).to(0, bob.next(2), ease.inOut).loop(4);
+const bobbing = track(0).to(-12, bob, { curve: ease.inOut }).to(0, bob.next(2), { curve: ease.inOut }).loop(4);
 
 export default ogScene({ theme, title: "Post card", desc: "A link preview with a title and bobbing dot." }, (canvas) => (
   <Group>

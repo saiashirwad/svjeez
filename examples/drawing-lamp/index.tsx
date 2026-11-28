@@ -84,7 +84,7 @@ export default scene(
         bones={BONES}
         reach={tipAt}
         aim={ballAt}
-        over={span(0, PERIOD)}
+        when={span(0, PERIOD)}
         bend={1}
         tolerance={0.2}
         step={PERIOD / 96}
@@ -104,7 +104,7 @@ export default scene(
               <Shape
                 geometry={line(...zigzag(18, length - 18, -9))}
                 fill={undefined}
-                stroke={{ color: STEEL_LIGHT, width: 1.5, join: "round" }}
+                stroke={{ paint: STEEL_LIGHT, width: 1.5, join: "round" }}
               />
             )}
           </Group>

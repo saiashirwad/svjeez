@@ -14,8 +14,8 @@ import {
   valueAt,
   type Idle,
 } from "../model/sample";
-import type { RunKey } from "./spring";
-import { ease } from "./spring";
+import { type RunKey, ease } from "./spring";
+
 import type { Connect } from "./settle";
 import type { Anim } from "./track";
 import { lookOf, paintedBoxOf } from "../model/painted";
@@ -412,7 +412,7 @@ export const Arrow = (props: ArrowProps): SceneElement => {
       `${label} needs a head longer than 0, got ${String(head)}. For a plain line, write head="none".`,
     );
 
-  if (stroke === undefined || stroke.color === undefined)
+  if (stroke === undefined || stroke.paint === undefined)
     throw new SceneError(
       `${label} needs a stroke with a color, as in stroke={{ color: theme.text }}.`,
     );

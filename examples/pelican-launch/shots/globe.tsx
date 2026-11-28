@@ -48,7 +48,7 @@ const SEAT = rim.at(0.45 * W);
 const earth = globe(world, {
   radius: R,
   facing: [16, 12],
-  turn: { by: 10, over: span(0, GLOBE) },
+  turn: { by: 10, when: span(0, GLOBE) },
   canvas: { size: [W, H], center: rim.center },
   simplify: 0.3,
   tolerance: 2,
@@ -90,7 +90,7 @@ const Pin = ({
   <Group {...earth.place(at)}>
     <Group motion={enter(span(when, 0.5), { from: { opacity: 0, scale: 0.6 }, curve: ease.out })}>
       <Shape geometry={circle(4)} fill={route} />
-      <Shape geometry={circle(9)} stroke={{ color: route, width: 1.2 }} />
+      <Shape geometry={circle(9)} stroke={{ paint: route, width: 1.2 }} />
       <Text font={mono} size={11} letterSpacing={2} fill={ink} at={label}>
         {name}
       </Text>
@@ -104,14 +104,14 @@ export const Globe = (): SceneElement => (
     <Group offset={rim.center}>
       <Shape geometry={circle(R + 18)} fill={air} />
       <Shape geometry={earth.sphere} fill={sea} />
-      <GlobeShape of={earth.graticule(15)} stroke={{ color: alpha(ink, 0.14), width: 0.6 }} />
-      <GlobeShape of={earth.land} fill={land} stroke={{ color: coast, width: 0.7 }} />
-      <GlobeShape of={earth.borders} stroke={{ color: alpha(coast, 0.35), width: 0.5 }} />
+      <GlobeShape of={earth.graticule(15)} stroke={{ paint: alpha(ink, 0.14), width: 0.6 }} />
+      <GlobeShape of={earth.land} fill={land} stroke={{ paint: coast, width: 0.7 }} />
+      <GlobeShape of={earth.borders} stroke={{ paint: alpha(coast, 0.35), width: 0.5 }} />
       <Shape geometry={earth.sphere} fill={shade} />
       <GlobeShape
         of={earth.route(FROM, TO)}
-        stroke={{ color: route, width: 2.2, dash: [7, 6] }}
-        draw={track(0).to(1, SORTIE, ease.inOut)}
+        stroke={{ paint: route, width: 2.2, dash: [7, 6] }}
+        draw={track(0).to(1, SORTIE, { curve: ease.inOut })}
       />
       <Pin {...PLACES[0]!} when={0.7} />
       <Pin {...PLACES[1]!} when={1.1} />
@@ -119,7 +119,7 @@ export const Globe = (): SceneElement => (
         <Shape
           geometry={circle(6)}
           fill={route}
-          stroke={{ color: paper, width: 2 }}
+          stroke={{ paint: paper, width: 2 }}
           motion={enter(span(0.9, 0.4), { from: { opacity: 0, scale: 0.4 }, curve: ease.out })}
         />
       </Group>
@@ -128,7 +128,7 @@ export const Globe = (): SceneElement => (
       key="horizon"
       geometry={rim.visible(rim.reach)}
       offset={rim.center}
-      stroke={{ color: ink, width: 1.6 }}
+      stroke={{ paint: ink, width: 1.6 }}
     />
     <Group offset={SEAT.point} rotate={SEAT.angle} scale={0.7} origin="own">
       <Pelican look={studio} />

@@ -17,7 +17,7 @@ const lane = (value: ReturnType<typeof track<number>>) =>
   );
 
 test("a looped sawtooth changes across every period, jump back included", () => {
-  const saw = lane(track(0).to(10, span(0, 0.5), ease.linear).loop(0.5));
+  const saw = lane(track(0).to(10, span(0, 0.5), { curve: ease.linear }).loop(0.5));
   const changes = changesOf(saw, DURATION);
 
   for (const period of [0, 1, 2, 3]) {

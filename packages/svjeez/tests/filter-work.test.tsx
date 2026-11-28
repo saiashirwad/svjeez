@@ -52,16 +52,22 @@ const work = (model: Scene) => {
 };
 
 const swing = (to: number) =>
-  track(1).to(to, span(0, 2), ease.linear).to(1, span(2, 2), ease.linear).loop(4);
+  track(1)
+    .to(to, span(0, 2), { curve: ease.linear })
+    .to(1, span(2, 2), { curve: ease.linear })
+    .loop(4);
 
 const slide = (from: Vec, to: Vec) =>
-  track<Vec>(from).to(to, span(0, 2), ease.linear).to(from, span(2, 2), ease.linear).loop(4);
+  track<Vec>(from)
+    .to(to, span(0, 2), { curve: ease.linear })
+    .to(from, span(2, 2), { curve: ease.linear })
+    .loop(4);
 
 /** A canvas-sized layer textured with noise: the costliest still layer there is. */
 const Grain = ({ seed = 1 }: { readonly seed?: number }) => (
   <Shape
     geometry={rect(W, H)}
-    fill={noise({ frequency: 0.02, seed, ramp: ["#20180F", "#C8A878"] })}
+    fill={noise({ frequency: 0.02, seed, stops: ["#20180F", "#C8A878"] })}
   />
 );
 
@@ -242,7 +248,7 @@ describe("moving-filter budget", () => {
 
   test("a spike shorter than the sustain window stays info", () => {
     const model = make(() => (
-      <Group scale={track(1).to(1.04, span(1, 0.2), ease.linear)} origin="own">
+      <Group scale={track(1).to(1.04, span(1, 0.2), { curve: ease.linear })} origin="own">
         {grains(fits + 4)}
       </Group>
     ));

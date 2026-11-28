@@ -154,13 +154,13 @@ const drawing = span(0.8, 10);
 const [shown, fill, gone] = [span(drawing.start, 0.5), drawing.next(0.6), drawing.next(0.6, 2)];
 
 const drawn = (t: number): number => {
-  const u = Math.min(1, t / drawing.over) * TRACE;
+  const u = Math.min(1, t / drawing.duration) * TRACE;
   const j = Math.min(TRACE - 1, Math.floor(u));
 
   return (along[j]! + (along[j + 1]! - along[j]!) * (u - j)) / total;
 };
 
-const ring = { color: theme.blue, width: 1 };
+const ring = { paint: theme.blue, width: 1 };
 
 const Chain = ({ from }: { readonly from: number }): SceneElement => {
   const { k, r, phase } = terms[from]!;
@@ -175,7 +175,7 @@ const Chain = ({ from }: { readonly from: number }): SceneElement => {
     <Group
       offset={at}
       origin="at"
-      rotate={track(0).to(360 * (k - (before?.k ?? 0)), drawing, ease.linear)}
+      rotate={track(0).to(360 * (k - (before?.k ?? 0)), drawing, { curve: ease.linear })}
     >
       {from < CIRCLES && <Shape geometry={circle(tenth(r))} stroke={ring} opacity={0.4} />}
       {from < CIRCLES && (
@@ -206,7 +206,7 @@ export default scene(
         <Shape geometry={polygon(...trace)} fill={theme.blue} opacity={track(0).to(1, fill)} />
         <Shape
           geometry={polygon(...trace)}
-          stroke={{ color: theme.orange, width: 2, join: "round", cap: "round" }}
+          stroke={{ paint: theme.orange, width: 2, join: "round", cap: "round" }}
           trim={sampled((t): Vec => [0, drawn(t)], drawing, { tolerance: 0.002 })}
         />
       </Group>

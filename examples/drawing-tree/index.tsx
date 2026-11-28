@@ -167,8 +167,8 @@ const Cloud = ({ at, size, opacity }: { at: Vec; size: number; opacity: number }
       { round: 0.6 },
     )}
     offset={track<Vec>(at)
-      .to([at[0] + 40, at[1]], span(0, PERIOD / 2), ease.inOut)
-      .to(at, span(PERIOD / 2, PERIOD / 2), ease.inOut)}
+      .to([at[0] + 40, at[1]], span(0, PERIOD / 2), { curve: ease.inOut })
+      .to(at, span(PERIOD / 2, PERIOD / 2), { curve: ease.inOut })}
     fill="#FFFFFF"
     opacity={opacity}
   />

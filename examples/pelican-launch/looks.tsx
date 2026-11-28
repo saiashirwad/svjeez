@@ -54,7 +54,7 @@ const hatch = (ink: Color, gap: number, angle: number, weight: number, tint?: Co
         {tint && <Shape geometry={rect(gap, gap)} offset={[gap / 2, gap / 2]} fill={tint} />}
         <Shape
           geometry={line([0, gap / 2], [gap, gap / 2])}
-          stroke={{ color: ink, width: weight }}
+          stroke={{ paint: ink, width: weight }}
         />
       </Group>
     ),
@@ -68,11 +68,11 @@ const crosshatch = (ink: Color, gap: number, weight: number): Paint =>
       <Group>
         <Shape
           geometry={line([0, gap / 2], [gap, gap / 2])}
-          stroke={{ color: ink, width: weight }}
+          stroke={{ paint: ink, width: weight }}
         />
         <Shape
           geometry={line([gap / 2, 0], [gap / 2, gap])}
-          stroke={{ color: ink, width: weight }}
+          stroke={{ paint: ink, width: weight }}
         />
       </Group>
     ),

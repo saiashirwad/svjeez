@@ -207,7 +207,7 @@ export type Effect =
       readonly seed: number;
       readonly type: "fractal" | "turbulence";
       readonly stitch: boolean;
-      readonly ramp: readonly Stop[];
+      readonly stops: readonly Stop[];
     }
   /** Lights the node's own alpha as a bump map, so it reads as raised. */
   | {
@@ -259,7 +259,7 @@ export interface ShaderMark {
 export interface ClockMark {
   readonly name: string;
   readonly start: Seconds;
-  readonly over: Seconds;
+  readonly duration: Seconds;
 }
 
 interface Base {

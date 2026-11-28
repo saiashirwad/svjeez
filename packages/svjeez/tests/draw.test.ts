@@ -271,13 +271,13 @@ describe("<Limb>", () => {
       root: ROOT,
       bones: BONES,
       reach: around,
-      over: span(0, 4),
+      when: span(0, 4),
       bend: -1,
       bone: (length, index) =>
         Shape({
           key: `bone-${index}`,
           geometry: line([0, 0], [length, 0]),
-          stroke: { color: "#000000" },
+          stroke: { paint: "#000000" },
         }),
       joint: (index) =>
         index === BONES.length
@@ -328,7 +328,7 @@ describe("limb.pose, aim and a moving root", () => {
     Shape({
       key: `${key}-${index}`,
       geometry: line([0, 0], [length, 0]),
-      stroke: { color: "#000000" },
+      stroke: { paint: "#000000" },
     });
 
   test("pose matches limb() joints and each bone's angle", () => {
@@ -356,13 +356,13 @@ describe("limb.pose, aim and a moving root", () => {
         bones,
         reach,
         aim: ball,
-        over: span(0, 6),
+        when: span(0, 6),
         tolerance: 0.05,
         step: 0.05,
         bone: spot("bone"),
         joint: (index) =>
           index === bones.length
-            ? Shape({ key: "tip", geometry: line([0, 0], [40, 0]), stroke: { color: "#FF0000" } })
+            ? Shape({ key: "tip", geometry: line([0, 0], [40, 0]), stroke: { paint: "#FF0000" } })
             : undefined,
       }),
     );
@@ -386,7 +386,7 @@ describe("limb.pose, aim and a moving root", () => {
         root: hip,
         bones: [60, 50],
         reach: (t) => [130 + 10 * Math.cos(t), 100],
-        over: span(0, 6),
+        when: span(0, 6),
         tolerance: 0.05,
         step: 0.05,
         bone: spot("bone"),
@@ -451,14 +451,14 @@ describe("review findings", () => {
         root,
         bones: [60, 50],
         reach: around,
-        over: span(3, 1),
+        when: span(3, 1),
         tolerance: 0.05,
         step: 0.02,
         bone: (length, index) =>
           Shape({
             key: `bone-${index}`,
             geometry: line([0, 0], [length, 0]),
-            stroke: { color: "#000000" },
+            stroke: { paint: "#000000" },
           }),
         joint: (index) =>
           index === 2 ? Shape({ key: "tip", geometry: circle(1), fill: "#FF0000" }) : undefined,
@@ -557,9 +557,9 @@ describe("review findings", () => {
         bones: [10, 10],
         reach: () => [10, 5],
         aim: () => [50, 50],
-        over: span(0, 1),
+        when: span(0, 1),
         bone: (length) =>
-          Shape({ geometry: line([0, 0], [length, 0]), stroke: { color: "#000000" } }),
+          Shape({ geometry: line([0, 0], [length, 0]), stroke: { paint: "#000000" } }),
       });
 
     expect(attempt).toThrow(SceneError);

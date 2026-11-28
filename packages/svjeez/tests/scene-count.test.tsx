@@ -15,9 +15,13 @@ import {
   span,
   track,
   type SceneElement,
+  type TextChild,
+  type TextContent,
+  type TextProps,
 } from "svjeez";
 import { renderFrames } from "svjeez/frames";
 import { restyle } from "svjeez/page";
+
 import {
   describe as described,
   SceneError,
@@ -26,9 +30,6 @@ import {
   svg,
   valueAt,
   type Model,
-  type TextChild,
-  type TextContent,
-  type TextProps,
 } from "svjeez/tools";
 import { jsxDEV } from "svjeez/jsx-dev-runtime";
 import { ticksOf } from "../src/author/count";
@@ -170,7 +171,9 @@ describe("format", () => {
       <Group>
         <Shape geometry={rect(200, 60)} fill="#FFFFFF" />
         <Text key="n" font={mono} size={20} at={[10, 10]} fill="#000000">
-          {count(track(0).to(45, span(0, 1), ease.linear), { format: (n) => `${Math.round(n)}%` })}
+          {count(track(0).to(45, span(0, 1), { curve: ease.linear }), {
+            format: (n) => `${Math.round(n)}%`,
+          })}
         </Text>
       </Group>
     ));
@@ -259,7 +262,7 @@ describe("a counting Text", () => {
       <Group>
         <Shape geometry={rect(200, 60)} fill="#FFFFFF" />
         <Text key="n" font={mono} size={20} at={[10, 10]} fill="#000000" {...props}>
-          {count(track(0).to(to, span(0.5, 2), ease.out).rewind(0.4))}
+          {count(track(0).to(to, span(0.5, 2), { curve: ease.out }).rewind(0.4))}
         </Text>
       </Group>
     ));
@@ -283,7 +286,7 @@ describe("a counting Text", () => {
     const paid = (align: "start" | "end") =>
       made(() => (
         <Text key="n" font={mono} size={20} fill="#000000" align={align}>
-          ${count(track(5).to(1500, span(0, 1), ease.linear))} paid
+          ${count(track(5).to(1500, span(0, 1), { curve: ease.linear }))} paid
         </Text>
       ));
 
@@ -332,7 +335,7 @@ describe("a counting Text", () => {
     const out = svg.emit(
       made(() => (
         <Text key="n" font={mono} size={20} fill="#000000">
-          {count(track(0).to(30, span(0, 1), ease.linear))}
+          {count(track(0).to(30, span(0, 1), { curve: ease.linear }))}
         </Text>
       )),
     );
@@ -498,7 +501,7 @@ describe.if(browser)("in the browser", () => {
     <Group>
       <Shape geometry={rect(200, 60)} fill="#FFFFFF" />
       <Text key="n" font={mono} size={20} at={[10, 10]} fill="#000000">
-        {count(track(0).to(12345, span(0.5, 2), ease.out).rewind(0.4))}
+        {count(track(0).to(12345, span(0.5, 2), { curve: ease.out }).rewind(0.4))}
       </Text>
     </Group>
   ));
@@ -516,7 +519,7 @@ describe.if(browser)("in the browser", () => {
     );
 
   const paint = async (out: string, time: number) =>
-    Buffer.from((await renderFrames(out, { times: [time], colorScheme: "light" })).frames[0]!.png);
+    Buffer.from((await renderFrames(out, { times: [time], scheme: "light" })).frames[0]!.png);
 
   test("each frame draws exactly the digits of its time, and the still those of the still's time", async () => {
     const out = svg.emit(counting);

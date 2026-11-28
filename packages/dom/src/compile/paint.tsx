@@ -1,6 +1,16 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, blur, polygon, shadow, type Anim, type SceneElement } from "svjeez";
-import type { Hex, StrokeProps } from "svjeez/tools";
+import {
+  Group,
+  Shape,
+  blur,
+  polygon,
+  shadow,
+  type Anim,
+  type SceneElement,
+  type Hex,
+  type StrokeProps,
+} from "svjeez";
+
 import type { Background, BorderStyle, Color, Rect, Shadow, Side } from "../schema.ts";
 import { layer } from "./background.tsx";
 import { colorKey, painted, type Context } from "./context.ts";
@@ -97,7 +107,7 @@ const line = (
     <Shape
       key={key}
       {...rounded(middle.box, middle.radii, width)}
-      stroke={{ color: paint.rgba, width, ...dashes(style, width) }}
+      stroke={{ paint: paint.rgba, width, ...dashes(style, width) }}
     />,
   ];
 };

@@ -14,8 +14,15 @@ import {
   type StandardSchemaV1,
 } from "svjeez";
 import { jsxDEV } from "svjeez/jsx-dev-runtime";
-import { componentMeta, isComponent, isStandardJsonSchema, SceneError, svg } from "svjeez/tools";
-import type { Model } from "svjeez/tools";
+import {
+  componentMeta,
+  isComponent,
+  isStandardJsonSchema,
+  SceneError,
+  svg,
+  type Model,
+} from "svjeez/tools";
+
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -289,7 +296,7 @@ describe("id", () => {
     const model = made(() => (
       <Group>
         <Plain id="p" />
-        <Arrow key="link" from={ref("p").right} to={[100, 20]} stroke={{ color: "#000000" }} />
+        <Arrow key="link" from={ref("p").right} to={[100, 20]} stroke={{ paint: "#000000" }} />
       </Group>
     ));
 
@@ -517,7 +524,7 @@ describe('ref("id")', () => {
           key="link"
           from={ref("name").right}
           to={ref("note").left}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       </Group>
     ));
@@ -529,7 +536,7 @@ describe('ref("id")', () => {
         <Group>
           <Shape ref={name} geometry={rect(20, 20)} at={[10, 10]} fill="#000000" />
           <Shape ref={note} geometry={rect(20, 20)} at={[150, 10]} fill="#000000" />
-          <Arrow key="link" from={name.right} to={note.left} stroke={{ color: "#000000" }} />
+          <Arrow key="link" from={name.right} to={note.left} stroke={{ paint: "#000000" }} />
         </Group>
       );
     });
@@ -547,7 +554,7 @@ describe('ref("id")', () => {
           key="link"
           from={ref("card1/box").right}
           to={ref("other").left}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       </Group>
     ));
@@ -560,7 +567,7 @@ describe('ref("id")', () => {
           key="link"
           from={ref("card1/note").right}
           to={ref("other").left}
-          stroke={{ color: "#000000" }}
+          stroke={{ paint: "#000000" }}
         />
       </Group>
     ));
@@ -580,7 +587,7 @@ describe('ref("id")', () => {
             key="link"
             from={ref("a").right}
             to={ref("b").left}
-            stroke={{ color: "#000000" }}
+            stroke={{ paint: "#000000" }}
           />
         </Group>
       ),
@@ -613,7 +620,7 @@ describe('ref("id")', () => {
       return (
         <Group>
           <Shape ref={card} geometry={rect(20, 20)} at={[10, 10]} fill="#000000" />
-          <Arrow key="link" from={card.right} to={[100, 20]} stroke={{ color: "#000000" }} />
+          <Arrow key="link" from={card.right} to={[100, 20]} stroke={{ paint: "#000000" }} />
         </Group>
       );
     });
@@ -630,7 +637,7 @@ describe('ref("id")', () => {
             key="link"
             from={ref("missing").right}
             to={[100, 20]}
-            stroke={{ color: "#000000" }}
+            stroke={{ paint: "#000000" }}
           />
         </Group>
       )),
@@ -644,7 +651,7 @@ describe('ref("id")', () => {
     const error = thrown(() =>
       made(() => (
         <Group>
-          <Arrow key="link" from={ref("nope").right} to={[100, 20]} stroke={{ color: "#000000" }} />
+          <Arrow key="link" from={ref("nope").right} to={[100, 20]} stroke={{ paint: "#000000" }} />
         </Group>
       )),
     );

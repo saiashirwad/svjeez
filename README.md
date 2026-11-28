@@ -52,7 +52,7 @@ export default scene(
       <Shape geometry={canvas.rect} fill="#18181b" />
       <Shape
         geometry={path().moveTo([20, 100]).curveTo([60, 20], [140, 20], [180, 100])}
-        stroke={{ color: "#FF5FA8", width: 4 }}
+        stroke={{ paint: "#FF5FA8", width: 4 }}
         draw={track(0).to(1, span(0.2, 1.2))}
       />
       <Shape
@@ -86,6 +86,35 @@ cd your-scene-project && bun link svjeez
 ```
 
 Run scenes that import `svjeez` directly with `bun --conditions @svjeez/source scene.ts`. Or build once with `bun run build:package` in `packages/svjeez` and skip the flags.
+
+## API conventions
+
+Authoring functions and their types come from `svjeez`. Rendering and inspection live in `svjeez/tools`, browser capture in `svjeez/frames`, and playback controls in `svjeez/page`.
+
+- **Timing:** seconds throughout; intervals have `start`, `duration`, and `end`. Pass the value first, timing next, and options last: `track(0).to(1, span(0, 1), { curve: ease.out })`.
+- **Spring timing:** `.to`, `enter`, `exit`, and `morph` accept `span(start)` with a spring and use its settle duration. Other curves need `span(start, duration)`. An open `Sequence` runs until its enclosing clock ends.
+- **Interpolation:** `mix(from, to, progress)` starts at `from` at 0 and reaches `to` at 1. `alpha(color, opacity)` sets its opacity.
+- **Paint:** strokes use `{ paint, width }`; gradients and noise use `stops`. Shape strokes can layer paints; text strokes take one paint.
+- **Derived values:** map number or point tracks to supported animated values, then compose derived outputs with `.map()`.
+
+### Migrating from the previous API
+
+| Before | Now |
+| --- | --- |
+| `span.duration` was named `span.over` | `.duration` on spans, clocks, and timing records |
+| `.to(value, when, curve)` / `.rewind(duration, curve)` | `.to(value, when, { curve })` / `.rewind(duration, { curve })` |
+| `mix(a, b, shareOfA)` | `mix(a, b, 1 - shareOfA)` to preserve the old color |
+| `stroke: { color }` | `stroke: { paint: color }` |
+| `noise({ ramp, ... })` | `noise({ stops, ... })` |
+| `font.path(text, { spacing, ... })` | `font.path(text, { letterSpacing, ... })` |
+| Radial `fit: "inside"` | `fit: "contain"` |
+| Capture `colorScheme` | `scheme` |
+| Player `fade: 200` (milliseconds) | `fade: 0.2` (seconds) |
+| Authoring types from `svjeez/tools` | Import them from `svjeez` |
+| Capture `Scene` / `SceneOptions` | `CaptureSession` / `CaptureOptions` from `svjeez/frames` |
+| `Limb` / globe windows named `over` | `when` for an interval; `duration` for an elapsed length |
+
+`wiggle` now animates `skew`. Invalid mapping sources, layered text strokes, and backdrop props on `Group` are rejected by types; runtime checks also catch untyped callers. Point constructors reject non-finite coordinates immediately.
 
 ## JSX or plain `h()` calls
 
@@ -198,8 +227,8 @@ A `<Slot>` is the same box for the page's own HTML: `mount(svg).slot("field").ho
 ```text
 film(serve(index, { selector: "#app" }), script, { scheme: "both" })
   snap("start")
-  click "move"          → snap("moved", { over: 0.7 })
-  type + click "Add"    → snap("added", { over: 0.7 })
+  click "move"          → snap("moved", { duration: 0.7 })
+  type + click "Add"    → snap("added", { duration: 0.7 })
   ↓
 light and dark snapshots → transitions → one zero-JS .svg
 ```
@@ -250,8 +279,8 @@ svjeez perf scene.tsx            fps, dropped frames and the slowest stretch, in
 ```tsx
 fill={[
   "#F7F3EA",                                                         // paper
-  { paint: noise({ frequency: 0.6, seed: 4, ramp }), blend: "multiply" }, // grain
-  { paint: noise({ frequency: 0.08, seed: 8, ramp }), effects: [emboss()] }, // raised tooth
+  { paint: noise({ frequency: 0.6, seed: 4, stops }), blend: "multiply" }, // grain
+  { paint: noise({ frequency: 0.08, seed: 8, stops }), effects: [emboss()] }, // raised tooth
 ]}
 ```
 

@@ -163,7 +163,12 @@ describe("<Tex>", () => {
 
   test("draw strokes each glyph on, then fills it", () => {
     const model = made(() => (
-      <Tex key="eq" size={40} fill="#000000" draw={track(0).to(1, span(0.5, 1.5), ease.linear)}>
+      <Tex
+        key="eq"
+        size={40}
+        fill="#000000"
+        draw={track(0).to(1, span(0.5, 1.5), { curve: ease.linear })}
+      >
         {"x+y"}
       </Tex>
     ));

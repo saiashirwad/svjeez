@@ -24,9 +24,6 @@ import {
   type Span,
   type Track,
   type Vec,
-} from "svjeez";
-import {
-  SceneError,
   type Child,
   type Color,
   type Font,
@@ -35,7 +32,9 @@ import {
   type Layers,
   type PathBuilder,
   type StrokeProps,
-} from "svjeez/tools";
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { curve, vec } from "./curve.ts";
 import type { Box, Point, Size } from "./layout/box.ts";
 import type { ArrowHead, Labelled, NodeRole, NodeShape, NodeStyle } from "./types.ts";
@@ -175,7 +174,7 @@ export const look = (options: DiagramOptions | undefined, what: string): Look =>
       const known = washes.get(key);
 
       if (known) return known;
-      const made = mix(tint(role), colors.background, share);
+      const made = mix(tint(role), colors.background, 1 - share);
       washes.set(key, made);
 
       return made;
@@ -459,7 +458,7 @@ export const Node = ({ look: l, ...n }: NodeProps): SceneElement => {
   const tint = n.style?.stroke ?? l.tint(n.role);
   const [w, h] = [round(n.box.w), round(n.box.h)];
   const detail = detailOf(form, w, h);
-  const stroke = { color: tint, width: n.style?.width ?? 1.5, dash: n.style?.dash };
+  const stroke = { paint: tint, width: n.style?.width ?? 1.5, dash: n.style?.dash };
 
   return (
     <Group key={n.key} offset={[round(n.box.x), round(n.box.y)]} motion={n.motion}>
@@ -593,7 +592,7 @@ export const Edge = ({ look: l, ...e }: EdgeProps): SceneElement => {
   if (tail === "filled") points[0] = { x: d.x - vx * (HEAD - 1), y: d.y - vy * (HEAD - 1) };
 
   const stroke: StrokeProps = {
-    color,
+    paint: color,
     width: 1.5,
     cap: "round",
     join: "round",
@@ -601,7 +600,7 @@ export const Edge = ({ look: l, ...e }: EdgeProps): SceneElement => {
   };
 
   const mark = {
-    color,
+    paint: color,
     width: stroke.width ?? 1.5,
     cap: "round",
     join: "round",
@@ -684,21 +683,24 @@ export const Chip = ({ look: l, ...c }: ChipProps): SceneElement => (
 );
 
 const isSpan = (value: Reveal<string>): value is Span =>
-  typeof value.start === "number" && typeof value.over === "number";
+  typeof value.start === "number" && typeof value.duration === "number";
 
 const given = (value: Span | undefined): value is Span =>
   typeof value === "object" && value !== null && isSpan(value);
 
 export const spanOf = (value: Span | undefined, what: string): Span => {
   if (!given(value))
-    throw new SceneError(`${what} needs a span, got ${String(value)}.`, "Write span(start, over).");
-
-  if (!(value.start >= 0 && value.over > 0 && Number.isFinite(value.start + value.over)))
     throw new SceneError(
-      `${what} needs a span that starts at 0 or later and lasts longer than 0, got span(${value.start}, ${value.over}).`,
+      `${what} needs a span, got ${String(value)}.`,
+      "Write span(start, duration).",
     );
 
-  return span(value.start, value.over);
+  if (!(value.start >= 0 && value.duration > 0 && Number.isFinite(value.start + value.duration)))
+    throw new SceneError(
+      `${what} needs a span that starts at 0 or later and lasts longer than 0, got span(${value.start}, ${value.duration}).`,
+    );
+
+  return span(value.start, value.duration);
 };
 
 const quoted = (ids: readonly string[]): string =>
@@ -710,7 +712,7 @@ const quoted = (ids: readonly string[]): string =>
     : ids.map((id) => `"${id}"`).join(", ");
 
 export const beatOf = (beat: Span, i: number): Span =>
-  span(Math.round((beat.start + i * beat.over) * 1e6) / 1e6, beat.over);
+  span(Math.round((beat.start + i * beat.duration) * 1e6) / 1e6, beat.duration);
 
 export const schedule = (
   reveal: Reveal<string> | undefined,
@@ -780,7 +782,7 @@ export const extent = (spans: readonly (Span | undefined)[]): Span | undefined =
   if (known.length === 0) return undefined;
   const first = Math.min(...known.map((s) => s.start));
 
-  return span(first, Math.max(...known.map((s) => s.start + s.over)) - first);
+  return span(first, Math.max(...known.map((s) => s.start + s.duration)) - first);
 };
 
 export const checkIds = (ids: readonly string[], what: string, kind: string): void => {
@@ -908,6 +910,6 @@ export class Route {
   travel(when: Span): Track<Vec> {
     const s = spanOf(when, "travel()");
 
-    return sampled((t: number): Vec => this.at(t / s.over), s, { tolerance: 0.5 });
+    return sampled((t: number): Vec => this.at(t / s.duration), s, { tolerance: 0.5 });
   }
 }

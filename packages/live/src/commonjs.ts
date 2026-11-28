@@ -1,9 +1,8 @@
 import { transform } from "sucrase";
 import { CompileError } from "./errors.ts";
-import { programOf } from "./program.ts";
-import type { Exported, Namespace, Program } from "./program.ts";
-import { GUARD, LIBRARY } from "./runner.ts";
-import type { Modules } from "./runner.ts";
+import { programOf, type Exported, type Namespace, type Program } from "./program.ts";
+
+import { GUARD, LIBRARY, type Modules } from "./runner.ts";
 
 type Require = (specifier: string) => Namespace;
 

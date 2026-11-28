@@ -1,4 +1,4 @@
-import type { Color, Hex } from "svjeez/tools";
+import type { Color, Hex } from "svjeez";
 
 export type Direction = "TB" | "LR" | "BT" | "RL";
 
@@ -166,7 +166,7 @@ export type TreeSpec<N extends string> =
 export interface LaneBar<L extends string> {
   readonly lane: L;
   readonly at: number;
-  readonly over: number;
+  readonly duration: number;
   readonly label?: string;
   readonly role?: NodeRole;
 }

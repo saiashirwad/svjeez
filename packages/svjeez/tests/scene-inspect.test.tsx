@@ -92,7 +92,7 @@ group("never-visible", () => {
 
     for (const shape of [
       <Shape geometry={rect(10, 10)} fill="#FF000000" />,
-      <Shape geometry={rect(10, 10)} stroke={{ color: "#FF0000", width: 0 }} />,
+      <Shape geometry={rect(10, 10)} stroke={{ paint: "#FF0000", width: 0 }} />,
     ])
       expect(
         only(
@@ -104,8 +104,8 @@ group("never-visible", () => {
 
   test("a stroke alone, or a clear fill with a stroke, paints", () => {
     for (const shape of [
-      <Shape geometry={rect(10, 10)} stroke={{ color: "#FF0000", width: 1 }} />,
-      <Shape geometry={rect(10, 10)} fill="#FF000000" stroke={{ color: "#FF0000", width: 1 }} />,
+      <Shape geometry={rect(10, 10)} stroke={{ paint: "#FF0000", width: 1 }} />,
+      <Shape geometry={rect(10, 10)} fill="#FF000000" stroke={{ paint: "#FF0000", width: 1 }} />,
     ])
       expect(codes(made(() => <Group>{shape}</Group>))).not.toContain("never-visible");
   });
@@ -299,7 +299,7 @@ group("text", () => {
       );
 
     const clips = (shape: (w: number) => ReturnType<typeof polygon>) =>
-      track(shape(200)).to(shape(0), span(1, 2), ease.linear);
+      track(shape(200)).to(shape(0), span(1, 2), { curve: ease.linear });
 
     const wiped = made(() => (
       <Group>
@@ -407,7 +407,7 @@ group("low-contrast", () => {
           <Shape
             key="rain"
             geometry={line([0, 0], [0, 20])}
-            stroke={{ color: "#FFFFFF", width: 1 }}
+            stroke={{ paint: "#FFFFFF", width: 1 }}
             at={track(from).to(to, span(0, 4))}
           />
         </Group>
@@ -494,7 +494,7 @@ group("moving-box", () => {
 group("loop-seam off canvas", () => {
   const lap = (on: boolean) =>
     made(() => (
-      <Group offset={track<Vec>([-60, 0]).to([260, 0], span(0, 4), ease.linear)}>
+      <Group offset={track<Vec>([-60, 0]).to([260, 0], span(0, 4), { curve: ease.linear })}>
         <Dot at={[0, 20]} />
         <Dot at={[20, 20]} opacity={0} />
         {on && <Dot at={[200, 20]} />}
@@ -525,7 +525,7 @@ group("loop-seam", () => {
     const near = [
       made(() => <Dot at={track([0, 0]).to([50, 0], span(0, 1)).to([0, 0], span(2, 1))} />),
       made(() => <Dot at={track([0, 0]).to([50, 0], span(0, 1))} />, 4, false),
-      made(() => <Dot rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)} />),
+      made(() => <Dot rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)} />),
       made(() => <Dot rotate={track(0).to(360, span(0, 4))} />),
       made(() => (
         <Dot at={track([0, 0]).to([50, 0], span(0, 1))} opacity={track(1).to(0, span(3, 0.5))} />
@@ -550,7 +550,7 @@ group("timing", () => {
   });
 
   test("a fill showing while its stroke draws in", () => {
-    const stroked = { color: "#000000", width: 2 } as const;
+    const stroked = { paint: "#000000", width: 2 } as const;
 
     expect(codes(made(() => <Dot stroke={stroked} draw={track(0).to(1, span(0, 1))} />))).toContain(
       "visible-at-zero",
@@ -643,7 +643,7 @@ group("timing", () => {
             key="link"
             from={a.right}
             to={b.left}
-            stroke={{ color: "#222222" }}
+            stroke={{ paint: "#222222" }}
             motion={enter(span(2, 0.5))}
           />
         </Group>
@@ -666,13 +666,16 @@ group("timing", () => {
         "static",
       )[0]!.fix,
     ).not.toMatch(/duration of 0\b(?! is not)/);
-    const spin = () => <Dot rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)} />;
+
+    const spin = () => (
+      <Dot rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)} />
+    );
 
     expect(codes(made(spin, 4, false))).toContain("nothing-enters");
     expect(codes(made(spin))).not.toContain("nothing-enters");
-    expect(codes(made(() => <Dot rotate={track(0).to(90, span(0, 2), ease.linear)} />))).toContain(
-      "loop-seam",
-    );
+    expect(
+      codes(made(() => <Dot rotate={track(0).to(90, span(0, 2), { curve: ease.linear })} />)),
+    ).toContain("loop-seam");
     expect(codes(made(() => <Dot opacity={track(0).to(1, span(0, 1))} />))).not.toContain(
       "nothing-enters",
     );
@@ -693,7 +696,7 @@ group("capabilities and the model alone", () => {
       <Group>
         <Dot key="far" at={[300, 10]} />
         <Dot key="cut" at={[192, 10]} />
-        <Dot key="spin" rotate={track(0).to(360, span(0, 2), ease.linear).loop(2)} />
+        <Dot key="spin" rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)} />
       </Group>
     ));
 
@@ -865,7 +868,7 @@ group("loop-seam for what enters and stays", () => {
               fill="#336699"
               motion={enter(span(0.2, 0.5), { from: { scale: 0 } })}
             />
-            <Arrow key="link" from={a.right} to={b.left} stroke={{ color: "#222222" }} />
+            <Arrow key="link" from={a.right} to={b.left} stroke={{ paint: "#222222" }} />
           </Group>
         );
       }),
@@ -885,14 +888,14 @@ group("describe what is drawn", () => {
           key="trimmed"
           geometry={line([0, 0], [50, 0])}
           at={[10, 40]}
-          stroke={{ color: "#222222" }}
+          stroke={{ paint: "#222222" }}
           trim={[0.5, 0.5]}
         />
         <Shape
           key="drawn"
           geometry={line([0, 0], [50, 0])}
           at={[10, 60]}
-          stroke={{ color: "#222222" }}
+          stroke={{ paint: "#222222" }}
           trim={track<Vec>([0, 0]).to([0, 1], span(1, 1))}
         />
       </Group>

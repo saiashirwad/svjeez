@@ -16,11 +16,12 @@ import {
 const keyframes = <V,>(
   frames: readonly (readonly [Interval, Goal<V>, Curve?])[],
   from: V,
-): Track<V> => frames.reduce((t, [when, value, curve]) => t.to(value, when, curve), track(from));
+): Track<V> =>
+  frames.reduce((t, [when, value, curve]) => t.to(value, when, { curve: curve }), track(from));
 
 const scaled = (t: Track<number>, by: number): Derived<number> => t.map((v) => v * by);
 
-const anim: Anim<number> = scaled(keyframes([[{ start: 0, over: 1 }, 5]], 0), 2);
+const anim: Anim<number> = scaled(keyframes([[{ start: 0, duration: 1 }, 5]], 0), 2);
 
 const sky = (a: Color, b: Color): Paint => linear({ from: [0, 0], to: [0, 100], stops: [a, b] });
 

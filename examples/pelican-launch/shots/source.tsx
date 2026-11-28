@@ -98,7 +98,7 @@ const after = render("risoBlue", riso);
 
 /** One of the pelican's paints: a track from its color in the first look to its color in the second. */
 const fade = (key: keyof Colors): Track<Paint> =>
-  track<Paint>(studio[key]).to(riso[key], SWAP, ease.inOut);
+  track<Paint>(studio[key]).to(riso[key], SWAP, { curve: ease.inOut });
 
 const dressed: Look = {
   line: fade("line"),
@@ -155,7 +155,7 @@ export const Source = (): SceneElement => (
       key="horizon"
       geometry={ground.visible(ground.reach)}
       offset={ground.center}
-      stroke={{ color: alpha(slate, 0.5), width: 1 }}
+      stroke={{ paint: alpha(slate, 0.5), width: 1 }}
     />
     <Group
       motion={enter(span(0.2, 0.7), { from: { opacity: 0, offset: [0, 14] }, curve: ease.out })}
@@ -176,7 +176,7 @@ export const Source = (): SceneElement => (
             fill={clay}
             opacity={track(0)
               .to(0.3, span(SWAP.start - 0.2, 0.3))
-              .to(0, span(SWAP.start + SWAP.over + 0.3, 0.6))}
+              .to(0, span(SWAP.start + SWAP.duration + 0.3, 0.6))}
           />
         );
       })}

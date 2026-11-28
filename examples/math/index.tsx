@@ -52,7 +52,7 @@ export default scene(
         >
           <Shape
             geometry={brace(cross.width, { height: 12 })}
-            stroke={{ color: theme.orange, width: 1.5, cap: "round", join: "round" }}
+            stroke={{ paint: theme.orange, width: 1.5, cap: "round", join: "round" }}
           />
           <Text font={mono} size={18} fill={theme.muted}>
             cross term
@@ -62,8 +62,8 @@ export default scene(
           <Axes
             plane={graph}
             ticks={[1, 3]}
-            stroke={{ color: theme.muted, width: 1 }}
-            grid={{ color: theme.border, width: 0.5 }}
+            stroke={{ paint: theme.muted, width: 1 }}
+            grid={{ paint: theme.border, width: 0.5 }}
             labels={{ font: mono, size: 14, fill: theme.muted }}
           />
           <Tex size={24} at={graph.point([-3.2, 8.2])} fill={theme.blue}>
@@ -71,7 +71,7 @@ export default scene(
           </Tex>
           <Shape
             geometry={graph.plot((a) => (a + 1) ** 2)}
-            stroke={{ color: theme.blue, width: 2.5, cap: "round", join: "round" }}
+            stroke={{ paint: theme.blue, width: 2.5, cap: "round", join: "round" }}
             draw={track(0).to(1, drawn)}
           />
         </Group>

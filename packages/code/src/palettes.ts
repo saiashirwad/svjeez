@@ -1,5 +1,5 @@
-import { tokens } from "svjeez";
-import type { Hex } from "svjeez/tools";
+import { tokens, type Hex } from "svjeez";
+
 import { ROLES, type CodeRole, type Palette } from "./roles.ts";
 
 export type { CodeRole, Palette } from "./roles.ts";

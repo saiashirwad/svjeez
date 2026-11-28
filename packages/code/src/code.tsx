@@ -1,6 +1,17 @@
 /** @jsxImportSource svjeez */
-import { Group, Run, Text, ease, rect, track, type Span } from "svjeez";
-import { SceneError, type Common, type FontValue } from "svjeez/tools";
+import {
+  Group,
+  Run,
+  Text,
+  ease,
+  rect,
+  track,
+  type Span,
+  type Common,
+  type FontValue,
+} from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { highlight, type Lang, type Piece } from "./highlight.ts";
 import { faceOf } from "./layout.ts";
 import type { Palette } from "./roles.ts";
@@ -95,8 +106,8 @@ export const Code = ({
         if (chars === 0) return null;
 
         const when = typing && {
-          start: typing.start + (typing.over * typed) / total,
-          over: (typing.over * chars) / total,
+          start: typing.start + (typing.duration * typed) / total,
+          duration: (typing.duration * chars) / total,
         };
 
         const before = (code[line] ?? [])
@@ -117,7 +128,9 @@ export const Code = ({
             clip={
               when &&
               ((own) =>
-                track(rect(0, own.height)).to(rect(own.width, own.height), when, ease.steps(chars)))
+                track(rect(0, own.height)).to(rect(own.width, own.height), when, {
+                  curve: ease.steps(chars),
+                }))
             }
           >
             {pieces.map(([role, text]) => (

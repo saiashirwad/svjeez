@@ -88,8 +88,8 @@ const pixels = (png: Uint8Array) => {
 
 const shoot = async (out: string, time = 0) =>
   pixels(
-    (await renderFrames(out, { times: [time], colorScheme: "light", background: "#ffffff" }))
-      .frames[0]!.png,
+    (await renderFrames(out, { times: [time], scheme: "light", background: "#ffffff" })).frames[0]!
+      .png,
   );
 
 describe("emboss inside a mirrored group", () => {
@@ -143,13 +143,13 @@ describe.if(browser)("a stroke drawn from 0", () => {
             <Group key={cap}>
               <Shape
                 geometry={line([20, 20 + i * 40], [80, 20 + i * 40])}
-                stroke={{ color: "#000000", width: 10, cap }}
+                stroke={{ paint: "#000000", width: 10, cap }}
                 draw={drawn}
               />
               <Shape
                 geometry={circle(8)}
                 offset={[50, 30 + i * 40]}
-                stroke={{ color: "#000000", width: 10, cap, dash: [4, 2] }}
+                stroke={{ paint: "#000000", width: 10, cap, dash: [4, 2] }}
                 draw={drawn}
               />
             </Group>

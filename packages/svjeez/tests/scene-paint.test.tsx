@@ -28,8 +28,10 @@ import {
   type Paint,
   type SceneElement,
   type Vec,
+  type Effect,
 } from "svjeez";
-import { boxesOf, hitTest, isLane, svg, type Effect, type Model } from "svjeez/tools";
+
+import { boxesOf, hitTest, isLane, svg, type Model } from "svjeez/tools";
 import { diagnose } from "../src/model/backend";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -135,7 +137,7 @@ describe("gradients", () => {
         <Shape geometry={rect(200, 100)} fill={radial.across({ shape: "ellipse", stops })} />
         <Shape
           geometry={rect(200, 100)}
-          fill={radial.across({ shape: "ellipse", fit: "inside", stops })}
+          fill={radial.across({ shape: "ellipse", fit: "contain", stops })}
         />
         <Shape geometry={rect(200, 100)} fill={radial.across({ stops })} />
       </Group>
@@ -254,7 +256,7 @@ describe("gradients", () => {
       made(() => (
         <Group>
           <Shape geometry={rect(40, 20)} at={[10, 10]} fill={sky} />
-          <Shape geometry={rect(40, 20)} at={[9.5, 9.5]} stroke={{ color: sky }} />
+          <Shape geometry={rect(40, 20)} at={[9.5, 9.5]} stroke={{ paint: sky }} />
           <Shape geometry={rect(40, 20, { radius: [4, 0, 0, 0] })} at={[10, 10]} fill={sky} />
         </Group>
       )),
@@ -339,7 +341,7 @@ describe("patterns", () => {
     const model = made(() => (
       <Group>
         <Shape geometry={rect(40, 20)} fill={dots} />
-        <Shape geometry={rect(40, 20)} stroke={{ color: dots }} />
+        <Shape geometry={rect(40, 20)} stroke={{ paint: dots }} />
       </Group>
     ));
 
@@ -363,7 +365,7 @@ describe("patterns", () => {
       made(() => (
         <Group>
           <Shape geometry={rect(40, 20)} fill={dots} />
-          <Shape geometry={rect(40, 20)} stroke={{ color: dots }} />
+          <Shape geometry={rect(40, 20)} stroke={{ paint: dots }} />
         </Group>
       )),
     );
@@ -917,7 +919,7 @@ describe("effects", () => {
         <Shape
           geometry={rect(40, 20)}
           fill="#FF0000"
-          effects={[blur(track(8).to(0, span(0, 1), ease.linear))]}
+          effects={[blur(track(8).to(0, span(0, 1), { curve: ease.linear }))]}
         />
       )),
     );
@@ -938,7 +940,7 @@ describe("effects", () => {
           <Shape
             key="a"
             geometry={rect(4, 4)}
-            stroke={{ color: "#000000", fixedWidth: true }}
+            stroke={{ paint: "#000000", fixedWidth: true }}
             effects={[blur(1)]}
           />
         )),
@@ -985,8 +987,8 @@ describe("adjust and displace", () => {
   test("adjust animates its attributes", () => {
     const out = drawn(
       adjust({
-        saturate: track(1).to(0, span(0, 1), ease.linear),
-        contrast: track(1).to(2, span(0, 1), ease.linear),
+        saturate: track(1).to(0, span(0, 1), { curve: ease.linear }),
+        contrast: track(1).to(2, span(0, 1), { curve: ease.linear }),
       }),
     );
 
@@ -1210,7 +1212,7 @@ describe("one stroke, colors that move", () => {
         key="card"
         padding={4}
         fill="#ffffff"
-        stroke={{ color: "#000000", width: track(1).to(4, span(0, 1)) }}
+        stroke={{ paint: "#000000", width: track(1).to(4, span(0, 1)) }}
       >
         <Shape geometry={rect(10, 10)} fill="#ff0000" />
       </Stack>

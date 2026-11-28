@@ -121,11 +121,11 @@ const tiles = [
 ];
 
 export const Montage = (): SceneElement => {
-  const { over } = SHOTS.montage;
+  const { duration } = SHOTS.montage;
 
   return (
     <Group>
-      <Group motion={shown(over!, 0)}>
+      <Group motion={shown(duration!, 0)}>
         {tiles.map(({ label, body }, i) => (
           <Group
             offset={corner(i)}
@@ -134,7 +134,7 @@ export const Montage = (): SceneElement => {
             <Shape
               geometry={rect(TILE[0], TILE[1], { radius: 12 })}
               fill={theme.surface}
-              stroke={{ color: theme.line, width: 1 }}
+              stroke={{ paint: theme.line, width: 1 }}
             />
             {body}
             <Text

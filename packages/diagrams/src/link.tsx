@@ -9,9 +9,11 @@ import {
   through,
   type Anim,
   type Geometry,
+  type SceneElement,
+  type Color,
+  type StrokeProps,
 } from "svjeez";
-import type { SceneElement } from "svjeez";
-import type { Color, StrokeProps } from "svjeez/tools";
+
 import { curve, vec } from "./curve.ts";
 import type { Point } from "./layout/box.ts";
 import { Route, type Look } from "./kit.tsx";
@@ -99,14 +101,14 @@ export const Link = ({ look: l, ...e }: LinkProps): SceneElement => {
   const color: Color = l.colors.line;
 
   const stroke: StrokeProps = {
-    color,
+    paint: color,
     width: 1.5,
     cap: "round",
     join: "round",
     ...(e.dashed && { dash: [6, 4] }),
   };
 
-  const solid: StrokeProps = { color, width: 1.5, cap: "round", join: "round" };
+  const solid: StrokeProps = { paint: color, width: 1.5, cap: "round", join: "round" };
   const length = new Route([e.points]).length || 1;
   const reach = Math.min(1, Math.max(0, 1 - REACH / length));
   const [first, second] = [e.points[0]!, e.points[1]!];

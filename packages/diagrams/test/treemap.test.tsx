@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, circle, font, scene, span } from "svjeez";
-import { SceneError, check, svg, type Child } from "svjeez/tools";
+import { Group, Shape, circle, font, scene, span, type Child } from "svjeez";
+
+import { SceneError, check, svg } from "svjeez/tools";
 import type { DiagramColors } from "../src/kit.tsx";
 import { layoutTreemap } from "../src/layout/treemap.ts";
 import { treemap } from "../src/treemap.tsx";

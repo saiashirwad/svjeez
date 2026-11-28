@@ -1,7 +1,7 @@
 import type { Seconds } from "../model/time";
 import type { Source } from "../model/ir";
 import type { Code, Problem } from "./inspect-context";
-import { openScene, type SceneOptions } from "../frames";
+import { openScene, type CaptureOptions } from "../frames";
 import {
   measure,
   setup,
@@ -17,7 +17,7 @@ interface Found extends Problem {
   readonly at?: string;
 }
 
-export interface CheckOptions extends SceneOptions {
+export interface CheckOptions extends CaptureOptions {
   readonly times?: readonly Seconds[];
   readonly cues?: readonly Seconds[];
 }
@@ -249,10 +249,10 @@ const offCanvas = (
 
       if (w >= width / 2 || h >= height / 2) return false;
       const [l, t, r, d] = past(b, 0, 0, width, height);
-      const over = Math.max(l, r) / w > Math.max(t, d) / h ? Math.max(l, r) : Math.max(t, d);
+      const duration = Math.max(l, r) / w > Math.max(t, d) / h ? Math.max(l, r) : Math.max(t, d);
       const size = Math.max(l, r) / w > Math.max(t, d) / h ? w : h;
 
-      return over > SLACK && over < size / 4;
+      return duration > SLACK && duration < size / 4;
     });
 
     if (cut.length === 0 || !placed(seen)) return [];

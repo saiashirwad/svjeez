@@ -9,7 +9,7 @@ export interface BuildsProps {
   /** When each piece lands in the file, in the slide's seconds. */
   readonly lands: readonly number[];
   /** How long the slide lasts. */
-  readonly over: number;
+  readonly duration: number;
   /** What the pieces draw, given when each one starts playing. */
   readonly result: (plays: readonly number[]) => SceneElement;
 }
@@ -17,11 +17,11 @@ export interface BuildsProps {
 /** A beat after a piece lands, it plays. */
 export const playsOf = (lands: readonly number[]): number[] => lands.map((t) => t + 0.6);
 
-export const Builds = ({ name, file, lands, over, result }: BuildsProps): SceneElement => {
+export const Builds = ({ name, file, lands, duration, result }: BuildsProps): SceneElement => {
   const steps: Span[] = lands.map((t) => span(t, spring.settle));
 
   return (
-    <Group motion={shown(over, 0.1)}>
+    <Group motion={shown(duration, 0.1)}>
       <Listing
         name={name}
         size={20}

@@ -49,13 +49,13 @@ describe("check(scene)", () => {
 
     expect(find(lanes, "fade", "opacity")).toMatchObject({
       backend: "css",
-      spans: [{ start: 0.5, over: 1 }],
+      spans: [{ start: 0.5, duration: 1 }],
       period: 4,
     });
     expect(find(lanes, "blob", "d")).toMatchObject({ backend: "smil" });
     expect(find(lanes, "glow", "stdDeviation")).toMatchObject({
       backend: "smil",
-      spans: [{ start: 0, over: 2 }],
+      spans: [{ start: 0, duration: 2 }],
     });
 
     for (const key of ["fade", "blob", "glow"])

@@ -380,8 +380,8 @@ describe("<Picture> fit and focus", () => {
         height={100}
         at={[200, 150]}
         anchor="center"
-        focus={track<Vec>([0, 0.5]).to([1, 0.5], span(0, 1), ease.linear)}
-        zoom={track(1).to(2, span(0, 1), ease.linear)}
+        focus={track<Vec>([0, 0.5]).to([1, 0.5], span(0, 1), { curve: ease.linear })}
+        zoom={track(1).to(2, span(0, 1), { curve: ease.linear })}
       />
     ));
 

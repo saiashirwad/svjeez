@@ -1,6 +1,7 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, circle, rect, type Span } from "svjeez";
-import { SceneError, type Child, type Color } from "svjeez/tools";
+import { Group, Shape, Text, circle, rect, type Span, type Child, type Color } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   extent,
   look,
@@ -98,7 +99,7 @@ export function quadrantChart(
   ];
 
   const fills = [0.1, 0.07, 0.04, 0.07].map((share) =>
-    mix(l.colors.line, l.colors.background, share),
+    mix(l.colors.line, l.colors.background, 1 - share),
   );
 
   const labelH = Math.round(l.small * 1.3);
@@ -253,7 +254,7 @@ export function quadrantChart(
           anchor="center"
           at={[d.x, d.y]}
           fill={d.color}
-          stroke={{ color: l.colors.background, width: 1.5 }}
+          stroke={{ paint: l.colors.background, width: 1.5 }}
         />
         <Text
           key="label"

@@ -40,14 +40,17 @@ export const github = scene({ size: [28, 28], duration: D, title: "GitHub", stil
   const [up, back, again, rest] = span(0, 0.2).chain(0.3, 0.25, 0.25);
 
   const wave = track(0)
-    .to(-12, up, ease.out)
-    .to(10, back, ease.inOut)
-    .to(-5, again, ease.inOut)
-    .to(0, rest, ease.inOut);
+    .to(-12, up, { curve: ease.out })
+    .to(10, back, { curve: ease.inOut })
+    .to(-5, again, { curve: ease.inOut })
+    .to(0, rest, { curve: ease.inOut });
 
   const grow = span(0.15, 0.35);
-  const pop = track(0).to(1.2, grow, ease.pop).to(0, grow.next(0.4), ease.in);
-  const spin = track(0).to(90, grow, ease.pop).to(180, grow.next(0.4), ease.in);
+  const pop = track(0).to(1.2, grow, { curve: ease.pop }).to(0, grow.next(0.4), { curve: ease.in });
+
+  const spin = track(0)
+    .to(90, grow, { curve: ease.pop })
+    .to(180, grow.next(0.4), { curve: ease.in });
 
   return (
     <Group>
@@ -73,7 +76,7 @@ const rays = path.parse(
 
 /** The sun spins its rays and puffs up. */
 export const sun = scene({ size: [24, 24], duration: D, title: "Light", still: false }, () => {
-  const stroke = { color: page.ink, width: 1.8, cap: "round" } as const;
+  const stroke = { paint: page.ink, width: 1.8, cap: "round" } as const;
   const half = span(0, D / 2);
 
   return (
@@ -82,7 +85,7 @@ export const sun = scene({ size: [24, 24], duration: D, title: "Light", still: f
         geometry={rays}
         origin="center"
         stroke={stroke}
-        rotate={track(0).to(90, span(0, D), ease.inOut)}
+        rotate={track(0).to(90, span(0, D), { curve: ease.inOut })}
       />
       <Shape
         geometry={circle(4)}
@@ -90,8 +93,8 @@ export const sun = scene({ size: [24, 24], duration: D, title: "Light", still: f
         origin="center"
         stroke={stroke}
         scale={track(1)
-          .to(1.25, half, ease.out)
-          .to(1, half.next(D / 2), ease.in)}
+          .to(1.25, half, { curve: ease.out })
+          .to(1, half.next(D / 2), { curve: ease.in })}
       />
     </Group>
   );
@@ -102,7 +105,11 @@ const crescent = path.parse("M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.
 /** The moon rocks to sleep while a star twinkles beside it. */
 export const moon = scene({ size: [24, 24], duration: D, title: "Dark", still: false }, () => {
   const [left, right, home] = span(0, D / 3).chain(D / 3, D / 3);
-  const rock = track(0).to(-14, left, ease.inOut).to(10, right, ease.inOut).to(0, home, ease.inOut);
+
+  const rock = track(0)
+    .to(-14, left, { curve: ease.inOut })
+    .to(10, right, { curve: ease.inOut })
+    .to(0, home, { curve: ease.inOut });
 
   const twinkle = span(0.2, 0.3);
 
@@ -111,7 +118,7 @@ export const moon = scene({ size: [24, 24], duration: D, title: "Dark", still: f
       <Group offset={[12, 20]} origin="at" rotate={rock}>
         <Shape
           geometry={moved(crescent, [-12, -20])}
-          stroke={{ color: page.ink, width: 1.8, join: "round" }}
+          stroke={{ paint: page.ink, width: 1.8, join: "round" }}
         />
       </Group>
       <Shape
@@ -120,7 +127,9 @@ export const moon = scene({ size: [24, 24], duration: D, title: "Dark", still: f
         anchor="center"
         origin="center"
         fill={GOLD}
-        scale={track(0).to(1, twinkle, ease.pop).to(0, twinkle.next(0.4), ease.in)}
+        scale={track(0)
+          .to(1, twinkle, { curve: ease.pop })
+          .to(0, twinkle.next(0.4), { curve: ease.in })}
       />
     </Group>
   );
@@ -129,22 +138,26 @@ export const moon = scene({ size: [24, 24], duration: D, title: "Dark", still: f
 /** The screen, with Blip's antenna popping up from behind it. */
 export const system = scene({ size: [24, 24], duration: D, title: "System", still: false }, () => {
   const up = span(0, 0.3);
-  const rise = track<Vec>([0, 6]).to([0, 0], up, ease.pop).to([0, 6], up.next(0.3, 0.5), ease.in);
-  const ink = { color: page.ink, width: 1.8, cap: "round" } as const;
+
+  const rise = track<Vec>([0, 6])
+    .to([0, 0], up, { curve: ease.pop })
+    .to([0, 6], up.next(0.3, 0.5), { curve: ease.in });
+
+  const ink = { paint: page.ink, width: 1.8, cap: "round" } as const;
 
   return (
     <Group>
       <Group offset={rise}>
         <Shape
           geometry={path.parse("M12 4V0.5")}
-          stroke={{ color: "#E3A100", width: 1.6, cap: "round" }}
+          stroke={{ paint: "#E3A100", width: 1.6, cap: "round" }}
         />
         <Shape geometry={circle(1.6)} offset={[12, 0.8]} fill={GOLD} />
       </Group>
       <Shape
         geometry={moved(rect(18, 12.5, { radius: 2 }), [3, 4])}
         fill={page.bg}
-        stroke={{ color: page.ink, width: 1.8 }}
+        stroke={{ paint: page.ink, width: 1.8 }}
       />
       <Shape geometry={path.parse("M8.5 20.5h7M12 16.5v4")} stroke={ink} />
     </Group>

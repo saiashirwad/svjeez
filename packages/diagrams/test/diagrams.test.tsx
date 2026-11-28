@@ -1,6 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { Align, Group, Shape, circle, ease, font, scene, span, track } from "svjeez";
-import { SceneError, check, svg, type Child, type Model, type When } from "svjeez/tools";
+import {
+  Align,
+  Group,
+  Shape,
+  circle,
+  ease,
+  font,
+  scene,
+  span,
+  track,
+  type Child,
+  type When,
+} from "svjeez";
+
+import { SceneError, check, svg, type Model } from "svjeez/tools";
 import { Edge, look } from "../src/kit.tsx";
 import { blendNumber, valueAt } from "../../svjeez/src/model/sample";
 import {
@@ -82,7 +95,7 @@ describe("flowchart", () => {
     expect((["pr", "lint", "ok", "post"] as const).map((id) => chart.when(id)?.start)).toEqual([
       0.5, 0.9, 1.3, 1.7,
     ]);
-    expect(chart.when("pr->lint")).toMatchObject({ start: 0.5, over: 0.4 });
+    expect(chart.when("pr->lint")).toMatchObject({ start: 0.5, duration: 0.4 });
     expect(chart.when("agent")?.start).toBe(0.9);
     expect(chart.span).toMatchObject({ start: 0.5 });
   });
@@ -94,8 +107,8 @@ describe("flowchart", () => {
     );
 
     expect(chart.when("a")).toBeUndefined();
-    expect(chart.when("b")).toMatchObject({ start: 2, over: 0.3 });
-    expect(chart.when("a->b")).toMatchObject({ start: 1.7, over: 0.3 });
+    expect(chart.when("b")).toMatchObject({ start: 2, duration: 0.3 });
+    expect(chart.when("a->b")).toMatchObject({ start: 1.7, duration: 0.3 });
   });
 
   test("an edge can draw from a timeline of its own, but not also from a reveal", () => {
@@ -215,7 +228,7 @@ describe("flowchart", () => {
 
     expect(
       errorsOf(
-        chart.with(<Shape geometry={route.geometry} stroke={{ color: "#FF8800", width: 2 }} />),
+        chart.with(<Shape geometry={route.geometry} stroke={{ paint: "#FF8800", width: 2 }} />),
       ),
     ).toEqual([]);
   });
@@ -372,7 +385,7 @@ describe("sequence", () => {
     const s = login();
     const reply = s.message(2);
 
-    expect(reply.span).toMatchObject({ start: 1.8, over: 0.8 });
+    expect(reply.span).toMatchObject({ start: 1.8, duration: 0.8 });
     expect(reply.route.points[0]![0]).toBeGreaterThan(reply.route.points.at(-1)![0]);
     expect(errorsOf(s.node)).toEqual([]);
   });
@@ -540,7 +553,7 @@ describe("state machine", () => {
   test("a walk lights each state for its span, the token travelling between", () => {
     const walk = machine().walk(["idle", "busy", "plan", "act", "done"], { at: span(0.5, 0.6) });
 
-    expect(walk.spans.idle).toEqual([expect.objectContaining({ start: 0.5, over: 0.6 })]);
+    expect(walk.spans.idle).toEqual([expect.objectContaining({ start: 0.5, duration: 0.6 })]);
     expect(walk.spans.busy[0]!.start).toBeGreaterThan(1.1);
     expect(walk.spans.done).toHaveLength(1);
     expect(walk.span.start).toBe(0.5);
@@ -685,7 +698,7 @@ describe("lanes", () => {
     lanes(
       {
         lanes: { lead: "Lead", build: "Build" },
-        spans: [{ lane: "lead", at: 0, over: 2, label: "plan" }],
+        spans: [{ lane: "lead", at: 0, duration: 2, label: "plan" }],
         events: [{ lane: "build", at: 1, label: "edit" }],
         links: [{ from: "lead", to: "build", at: 1.5 }],
       },
@@ -700,8 +713,8 @@ describe("lanes", () => {
   });
 
   test("a reveal plays lane time from its start, stretched to its length", () => {
-    expect(run({ start: 1 }).span).toMatchObject({ start: 1, over: 2 });
-    expect(run({ start: 1, over: 4 }).when("build")).toMatchObject({ start: 3 });
+    expect(run({ start: 1 }).span).toMatchObject({ start: 1, duration: 2 });
+    expect(run({ start: 1, duration: 4 }).when("build")).toMatchObject({ start: 3 });
     expect(errorsOf(run({ start: 0.5 }).node)).toEqual([]);
   });
 
@@ -733,7 +746,7 @@ describe("Edge head", () => {
         points={points}
         head={head}
         {...(dash && { stroke: { dash: [4, 4] } })}
-        draw={track(0).to(1, span(0, 1), ease.linear)}
+        draw={track(0).to(1, span(0, 1), { curve: ease.linear })}
       />
     ));
 

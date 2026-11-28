@@ -37,7 +37,7 @@ describe("ride", () => {
   });
 
   test("a track gives a lane that lands on the path", () => {
-    const progress = track(0).to(1, span(0, 2), ease.linear);
+    const progress = track(0).to(1, span(0, 2), { curve: ease.linear });
 
     const node = scene(size, () => (
       <Shape geometry={circle(4)} fill={red} motion={ride(route, progress, { turn: true })} />
@@ -56,11 +56,11 @@ describe("ride", () => {
   });
 
   test("the same track as draw puts the marker at the line's tip", () => {
-    const progress = track(0).to(1, span(0, 2), ease.inOut);
+    const progress = track(0).to(1, span(0, 2), { curve: ease.inOut });
 
     const [line, marker] = scene(size, () => (
       <>
-        <Shape geometry={route} stroke={{ color: red }} draw={progress} />
+        <Shape geometry={route} stroke={{ paint: red }} draw={progress} />
         <Shape geometry={circle(4)} fill={red} motion={ride(route, progress)} />
       </>
     )).root.children;
@@ -81,7 +81,7 @@ describe("ride", () => {
   });
 
   test("a looping track loops", () => {
-    const progress = track(0).to(1, span(0, 1), ease.linear).loop(1);
+    const progress = track(0).to(1, span(0, 1), { curve: ease.linear }).loop(1);
 
     const node = scene(size, () => (
       <Shape geometry={circle(4)} fill={red} motion={ride(route, progress)} />

@@ -1,6 +1,7 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, enter, rect, type SceneElement, type Span } from "svjeez";
-import { SceneError, type Child } from "svjeez/tools";
+import { Group, Shape, Text, enter, rect, type SceneElement, type Span, type Child } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import {
   checkIds,
   extent,
@@ -191,8 +192,8 @@ export function treemap<const N extends Record<string, TreemapNode>>(
           key="box"
           geometry={rect(b.w, b.h, { radius: Math.min(4, Math.min(b.w, b.h) / 4) })}
           at={[left + b.x, top + b.y]}
-          fill={mix(c, l.colors.background, 0.12)}
-          stroke={{ color: c, width: 1 }}
+          fill={mix(c, l.colors.background, 0.88)}
+          stroke={{ paint: c, width: 1 }}
         />
         {text && text.size * LINE < b.header && (
           <Text

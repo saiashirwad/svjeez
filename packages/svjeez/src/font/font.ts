@@ -56,12 +56,12 @@ export interface SystemFontOptions {
 
 export interface PathOptions {
   readonly size: number;
-  readonly spacing?: number;
+  readonly letterSpacing?: number;
   readonly x?: number;
   readonly y?: number;
 }
 
-interface GlyphPath {
+export interface GlyphPath {
   readonly char: string;
   readonly d: string;
   readonly x: number;
@@ -353,10 +353,10 @@ export class Font {
   measure(text: string, size: number, options?: MeasureOptions): number {
     const scale = size / this.metrics.unitsPerEm;
     const glyphs = this.#typeset(text, "measure()");
-    const spacing = options?.letterSpacing ?? 0;
+    const letterSpacing = options?.letterSpacing ?? 0;
     const base = glyphs.reduce((width, glyph) => width + glyph.advance * scale, 0);
 
-    return base + (glyphs.length > 1 ? spacing * (glyphs.length - 1) : 0);
+    return base + (glyphs.length > 1 ? letterSpacing * (glyphs.length - 1) : 0);
   }
 
   advances(text: string, size: number): number[] {
@@ -371,7 +371,7 @@ export class Font {
     return this.#format === "ttf" && this.#sfnt !== undefined;
   }
 
-  path(text: string, { size, x = 0, y = 0, spacing = 0 }: PathOptions): TextPath {
+  path(text: string, { size, x = 0, y = 0, letterSpacing = 0 }: PathOptions): TextPath {
     const font = this.#readable("path()");
 
     if (!this.outlines)
@@ -389,7 +389,7 @@ export class Font {
     const placedList = this.#typeset(text, "path()");
 
     const glyphs = placedList.map((glyph, index): GlyphPath => {
-      const gap = index + 1 < placedList.length ? spacing : 0;
+      const gap = index + 1 < placedList.length ? letterSpacing : 0;
 
       const placed = {
         char: glyph.chars,

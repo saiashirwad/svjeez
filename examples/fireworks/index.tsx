@@ -69,10 +69,22 @@ const stars: readonly Star[] = Array.from({ length: 96 }, (_, i) => {
 });
 
 const twinkles: readonly Track<number>[] = [
-  track(0.22).to(0.95, span(0.4, 0.8), ease.inOut).to(0.22, span(1.2, 0.8), ease.inOut).loop(2),
-  track(0.18).to(0.92, span(1.2, 1.0), ease.inOut).to(0.18, span(2.2, 1.0), ease.inOut).loop(4),
-  track(0.25).to(1.0, span(0.1, 0.9), ease.inOut).to(0.25, span(1.0, 1.1), ease.inOut).loop(4),
-  track(0.16).to(0.88, span(0.8, 0.6), ease.inOut).to(0.16, span(1.4, 0.6), ease.inOut).loop(2),
+  track(0.22)
+    .to(0.95, span(0.4, 0.8), { curve: ease.inOut })
+    .to(0.22, span(1.2, 0.8), { curve: ease.inOut })
+    .loop(2),
+  track(0.18)
+    .to(0.92, span(1.2, 1.0), { curve: ease.inOut })
+    .to(0.18, span(2.2, 1.0), { curve: ease.inOut })
+    .loop(4),
+  track(0.25)
+    .to(1.0, span(0.1, 0.9), { curve: ease.inOut })
+    .to(0.25, span(1.0, 1.1), { curve: ease.inOut })
+    .loop(4),
+  track(0.16)
+    .to(0.88, span(0.8, 0.6), { curve: ease.inOut })
+    .to(0.16, span(1.4, 0.6), { curve: ease.inOut })
+    .loop(2),
 ];
 
 const MOON_AT: Vec = [104, 78];
@@ -416,26 +428,26 @@ const buildShell = (spec: ShellSpec): BuiltShell => {
   );
 
   const launchOpacity = track(0)
-    .to(1, span(spec.launch, 0.08), ease.out)
-    .to(0, span(spec.apex - 0.06, 0.08), ease.in);
+    .to(1, span(spec.launch, 0.08), { curve: ease.out })
+    .to(0, span(spec.apex - 0.06, 0.08), { curve: ease.in });
 
   const maxLife = Math.max(...spec.rings.map((r) => r.life));
 
   const bloomOpacity = track(0)
-    .to(0.55, span(spec.apex, 0.14), ease.out)
-    .to(0.24, span(spec.apex + 0.14, maxLife * 0.45), ease.out)
-    .to(0, span(spec.apex + 0.14 + maxLife * 0.45, maxLife * 0.55), ease.in);
+    .to(0.55, span(spec.apex, 0.14), { curve: ease.out })
+    .to(0.24, span(spec.apex + 0.14, maxLife * 0.45), { curve: ease.out })
+    .to(0, span(spec.apex + 0.14 + maxLife * 0.45, maxLife * 0.55), { curve: ease.in });
 
   const flashOpacity = track(0)
-    .to(0.95, span(spec.apex, 0.06), ease.out)
-    .to(0, span(spec.apex + 0.06, 0.28), ease.in);
+    .to(0.95, span(spec.apex, 0.06), { curve: ease.out })
+    .to(0, span(spec.apex + 0.06, 0.28), { curve: ease.in });
 
-  const flashScale = track(0.15).to(1.25, span(spec.apex, 0.34), ease.out);
+  const flashScale = track(0.15).to(1.25, span(spec.apex, 0.34), { curve: ease.out });
 
   const reflectionOpacity = track(0)
-    .to(0.85, span(spec.apex, 0.16), ease.out)
-    .to(0.42, span(spec.apex + 0.16, maxLife * 0.45), ease.out)
-    .to(0, span(spec.apex + 0.16 + maxLife * 0.45, maxLife * 0.55), ease.in);
+    .to(0.85, span(spec.apex, 0.16), { curve: ease.out })
+    .to(0.42, span(spec.apex + 0.16, maxLife * 0.45), { curve: ease.out })
+    .to(0, span(spec.apex + 0.16 + maxLife * 0.45, maxLife * 0.55), { curve: ease.in });
 
   const rings: BuiltRing[] = spec.rings.map((ring, rIdx) => {
     const rays: Ray[] = [];
@@ -505,25 +517,25 @@ const buildShell = (spec: ShellSpec): BuiltShell => {
 
     const tailOpacity = track(0)
       .set(1, span(spec.apex))
-      .to(0.88, span(spec.apex, ring.life * 0.6), ease.out)
-      .to(0, span(spec.apex + ring.life * 0.6, totalRun - ring.life * 0.6), ease.in);
+      .to(0.88, span(spec.apex, ring.life * 0.6), { curve: ease.out })
+      .to(0, span(spec.apex + ring.life * 0.6, totalRun - ring.life * 0.6), { curve: ease.in });
 
     const headOpacity = track(0)
       .set(1, span(spec.apex))
-      .to(0.95, span(spec.apex, ring.life * 0.55), ease.out)
-      .to(0, span(spec.apex + ring.life * 0.55, ring.life * 0.45), ease.in);
+      .to(0.95, span(spec.apex, ring.life * 0.55), { curve: ease.out })
+      .to(0, span(spec.apex + ring.life * 0.55, ring.life * 0.45), { curve: ease.in });
 
     const glitterTracks: Track<number>[] = ring.glitter
       ? [0, 0.14, 0.28].map((delay) => {
           const t0 = spec.apex + ring.life * 0.52 + delay;
 
           return track(0)
-            .to(1, span(t0, 0.12), ease.out)
-            .to(0.15, span(t0 + 0.12, 0.14), ease.inOut)
-            .to(0.92, span(t0 + 0.26, 0.12), ease.inOut)
-            .to(0.1, span(t0 + 0.38, 0.16), ease.inOut)
-            .to(0.65, span(t0 + 0.54, 0.12), ease.inOut)
-            .to(0, span(t0 + 0.66, 0.24), ease.in);
+            .to(1, span(t0, 0.12), { curve: ease.out })
+            .to(0.15, span(t0 + 0.12, 0.14), { curve: ease.inOut })
+            .to(0.92, span(t0 + 0.26, 0.12), { curve: ease.inOut })
+            .to(0.1, span(t0 + 0.38, 0.16), { curve: ease.inOut })
+            .to(0.65, span(t0 + 0.54, 0.12), { curve: ease.inOut })
+            .to(0, span(t0 + 0.66, 0.24), { curve: ease.in });
         })
       : [];
 
@@ -698,13 +710,13 @@ const buildingSilhouette = (b: BuildingSpec): Geometry => {
 };
 
 const beaconA = track(0.15)
-  .to(1, span(0, 0.35), ease.inOut)
-  .to(0.15, span(0.35, 0.55), ease.inOut)
+  .to(1, span(0, 0.35), { curve: ease.inOut })
+  .to(0.15, span(0.35, 0.55), { curve: ease.inOut })
   .loop(2);
 
 const beaconB = track(0.15)
-  .to(1, span(1.0, 0.35), ease.inOut)
-  .to(0.15, span(1.35, 0.55), ease.inOut)
+  .to(1, span(1.0, 0.35), { curve: ease.inOut })
+  .to(0.15, span(1.35, 0.55), { curve: ease.inOut })
   .loop(2);
 
 const lamps = Array.from({ length: 19 }, (_, i) => q(232 + i * 40));
@@ -752,13 +764,13 @@ const bridgeLights: readonly Vec[] = [
 ];
 
 const rippleA = track(0.42)
-  .to(0.95, span(0, 1.0), ease.inOut)
-  .to(0.42, span(1.0, 1.0), ease.inOut)
+  .to(0.95, span(0, 1.0), { curve: ease.inOut })
+  .to(0.42, span(1.0, 1.0), { curve: ease.inOut })
   .loop(2);
 
 const rippleB = track(0.88)
-  .to(0.36, span(0, 1.0), ease.inOut)
-  .to(0.88, span(1.0, 1.0), ease.inOut)
+  .to(0.36, span(0, 1.0), { curve: ease.inOut })
+  .to(0.88, span(1.0, 1.0), { curve: ease.inOut })
   .loop(2);
 
 const renderRing = (ring: BuiltRing): SceneElement => (
@@ -771,7 +783,7 @@ const renderRing = (ring: BuiltRing): SceneElement => (
           trim={ring.tailTrim}
           opacity={q(ray.depthOpacity * 0.24)}
           stroke={{
-            color: ray.color,
+            paint: ray.color,
             width: q(ray.width * 3.1),
             cap: "round",
           }}
@@ -787,7 +799,7 @@ const renderRing = (ring: BuiltRing): SceneElement => (
           trim={ring.tailTrim}
           opacity={ray.depthOpacity}
           stroke={{
-            color: ray.color,
+            paint: ray.color,
             width: ray.width,
             cap: "round",
           }}
@@ -804,7 +816,7 @@ const renderRing = (ring: BuiltRing): SceneElement => (
             trim={ring.headTrim}
             opacity={ray.depthOpacity}
             stroke={{
-              color: "#FFFDF6",
+              paint: "#FFFDF6",
               width: q(Math.max(1.25, ray.width * 0.78)),
               cap: "round",
             }}
@@ -888,11 +900,11 @@ export default scene(
               <Group opacity={0.55}>
                 <Shape
                   geometry={line([star.x - 4.5, star.y], [star.x + 4.5, star.y])}
-                  stroke={{ color: star.color, width: 0.65, cap: "round" }}
+                  stroke={{ paint: star.color, width: 0.65, cap: "round" }}
                 />
                 <Shape
                   geometry={line([star.x, star.y - 4.5], [star.x, star.y + 4.5])}
-                  stroke={{ color: star.color, width: 0.65, cap: "round" }}
+                  stroke={{ paint: star.color, width: 0.65, cap: "round" }}
                 />
               </Group>
             )}
@@ -936,9 +948,9 @@ export default scene(
               center: [0, 0],
               radius: spec.bloomRadius,
               stops: [
-                [0, mix(spec.bloomColor, "#00000000", 0.52)],
-                [0.32, mix(spec.bloomColor, "#00000000", 0.22)],
-                [0.68, mix(spec.bloomColor, "#00000000", 0.05)],
+                [0, mix(spec.bloomColor, "#00000000", 0.48)],
+                [0.32, mix(spec.bloomColor, "#00000000", 0.78)],
+                [0.68, mix(spec.bloomColor, "#00000000", 0.95)],
                 [1, "#00000000"],
               ],
             })}
@@ -953,17 +965,17 @@ export default scene(
               geometry={launchPath}
               trim={launchTrim}
               opacity={0.38}
-              stroke={{ color: "#FFB85C", width: 5.5, cap: "round" }}
+              stroke={{ paint: "#FFB85C", width: 5.5, cap: "round" }}
             />
             <Shape
               geometry={launchPath}
               trim={launchTrim}
-              stroke={{ color: "#FFE3A3", width: 1.8, cap: "round" }}
+              stroke={{ paint: "#FFE3A3", width: 1.8, cap: "round" }}
             />
             <Shape
               geometry={launchPath}
               trim={launchHeadTrim}
-              stroke={{ color: "#FFFFFF", width: 2.8, cap: "round" }}
+              stroke={{ paint: "#FFFFFF", width: 2.8, cap: "round" }}
             />
           </Group>
         ))}
@@ -981,8 +993,8 @@ export default scene(
                   radius: 62,
                   stops: [
                     [0, "#FFFFFF"],
-                    [0.24, mix(spec.bloomColor, "#00000000", 0.8)],
-                    [0.62, mix(spec.bloomColor, "#00000000", 0.14)],
+                    [0.24, mix(spec.bloomColor, "#00000000", 0.2)],
+                    [0.62, mix(spec.bloomColor, "#00000000", 0.86)],
                     [1, "#00000000"],
                   ],
                 })}
@@ -997,13 +1009,13 @@ export default scene(
           <Shape
             key={`susp-${i}`}
             geometry={line([bx, by], [bx, BRIDGE_DECK_Y])}
-            stroke={{ color: "#141F42", width: 0.9 }}
+            stroke={{ paint: "#141F42", width: 0.9 }}
           />
         ))}
-        <Shape geometry={bridgeCable} stroke={{ color: "#1B2852", width: 1.8 }} />
+        <Shape geometry={bridgeCable} stroke={{ paint: "#1B2852", width: 1.8 }} />
         <Shape
           geometry={line([-10, BRIDGE_DECK_Y], [238, BRIDGE_DECK_Y])}
-          stroke={{ color: "#0B1126", width: 3.4 }}
+          stroke={{ paint: "#0B1126", width: 3.4 }}
         />
         {[TOWER_1_X, TOWER_2_X].map((tx, i) => (
           <Group key={`tower-${i}`}>
@@ -1055,13 +1067,13 @@ export default scene(
               {b.kind === "spire" && (
                 <Shape
                   geometry={line([b.x + b.w / 2, b.top], [b.x + b.w / 2, b.top - 36])}
-                  stroke={{ color: "#0B1126", width: 2.2, cap: "round" }}
+                  stroke={{ paint: "#0B1126", width: 2.2, cap: "round" }}
                 />
               )}
               {b.crownLight && (
                 <Shape
                   geometry={line([b.x + 8, b.top + 12], [b.x + b.w - 8, b.top + 12])}
-                  stroke={{ color: "#FFD98A", width: 1.4, cap: "round" }}
+                  stroke={{ paint: "#FFD98A", width: 1.4, cap: "round" }}
                   opacity={0.55}
                 />
               )}
@@ -1070,7 +1082,7 @@ export default scene(
                   {b.kind !== "spire" && (
                     <Shape
                       geometry={line([b.x + b.w / 2, b.top], [b.x + b.w / 2, b.top - 20])}
-                      stroke={{ color: "#0B1126", width: 1.6 }}
+                      stroke={{ paint: "#0B1126", width: 1.6 }}
                     />
                   )}
                   <Shape
@@ -1145,7 +1157,7 @@ export default scene(
                   [MOON_AT[0] + shift - rw / 2, ry],
                   [MOON_AT[0] + shift + rw / 2, ry],
                 )}
-                stroke={{ color: "#DCE8FF", width: q(1.5 - i * 0.13), cap: "round" }}
+                stroke={{ paint: "#DCE8FF", width: q(1.5 - i * 0.13), cap: "round" }}
                 opacity={i % 2 === 0 ? rippleA : rippleB}
               />
             );
@@ -1162,7 +1174,7 @@ export default scene(
                       [bx - 5, 8 + ((i / 2) % 4) * 5],
                       [bx + 5, 8 + ((i / 2) % 4) * 5],
                     )}
-                    stroke={{ color: "#FFD985", width: 1.2, cap: "round" }}
+                    stroke={{ paint: "#FFD985", width: 1.2, cap: "round" }}
                     opacity={(i / 2) % 2 === 0 ? rippleA : rippleB}
                   />,
                 ]
@@ -1175,12 +1187,12 @@ export default scene(
             <Group key={`lamp-ref-${i}`}>
               <Shape
                 geometry={line([lx - 4.5, 5 + (i % 3) * 3], [lx + 4.5, 5 + (i % 3) * 3])}
-                stroke={{ color: "#FFD580", width: 1.4, cap: "round" }}
+                stroke={{ paint: "#FFD580", width: 1.4, cap: "round" }}
               />
               {i % 2 === 0 && (
                 <Shape
                   geometry={line([lx - 7, 15 + (i % 4) * 5], [lx + 7, 15 + (i % 4) * 5])}
-                  stroke={{ color: "#FFC566", width: 1.1, cap: "round" }}
+                  stroke={{ paint: "#FFC566", width: 1.1, cap: "round" }}
                   opacity={i % 4 === 0 ? rippleA : rippleB}
                 />
               )}
@@ -1193,14 +1205,14 @@ export default scene(
             <Shape
               key={`wave-${i}`}
               geometry={line([0, wy], [WIDTH, wy])}
-              stroke={{ color: "#5270B5", width: 0.7 }}
+              stroke={{ paint: "#5270B5", width: 0.7 }}
             />
           ))}
         </Group>
 
         <Shape
           geometry={line([0, 0.8], [WIDTH, 0.8])}
-          stroke={{ color: "#4C67A8", width: 1.2 }}
+          stroke={{ paint: "#4C67A8", width: 1.2 }}
           opacity={0.42}
         />
       </Group>
@@ -1214,8 +1226,8 @@ export default scene(
               anchor="center"
               fill={radial.across({
                 stops: [
-                  [0, mix(spec.reflectionColor, "#00000000", 0.4)],
-                  [0.3, mix(spec.reflectionColor, "#00000000", 0.16)],
+                  [0, mix(spec.reflectionColor, "#00000000", 0.6)],
+                  [0.3, mix(spec.reflectionColor, "#00000000", 0.84)],
                   [0.62, "#00000000"],
                   [1, "#00000000"],
                 ],
@@ -1226,7 +1238,7 @@ export default scene(
                 key={`rip-${j}`}
                 geometry={line([seg.x1, seg.y], [seg.x2, seg.y])}
                 stroke={{
-                  color: seg.hot ? "#FFF4DB" : spec.reflectionColor,
+                  paint: seg.hot ? "#FFF4DB" : spec.reflectionColor,
                   width: seg.width,
                   cap: "round",
                 }}

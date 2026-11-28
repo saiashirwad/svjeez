@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { param, ease } from "svjeez";
-import { defaults, type Handles } from "svjeez/tools";
+import { param, ease, defaults, type Handles } from "svjeez";
 
 const params = {
   flowers: param.count(5, { min: 1, max: 12, label: "how many" }),

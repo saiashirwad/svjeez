@@ -48,8 +48,8 @@ describe("tracks you write", () => {
   test("a node reads the track it is given as the prop", () => {
     const model = made(() => {
       const pos = track<Vec>([10, 20])
-        .to([50, 20], span(0, 1), ease.linear)
-        .to([60, 20], span(1, 0.5), ease.linear);
+        .to([50, 20], span(0, 1), { curve: ease.linear })
+        .to([60, 20], span(1, 0.5), { curve: ease.linear });
 
       const rotate = track(15).to(90, span(1.5, 1));
       const scale = track<Vec>([1, 1]).to([2, 2], span(1.5, 1));
@@ -99,7 +99,7 @@ describe("tracks you write", () => {
           key="box"
           geometry={rect(10, 10)}
           fill={fill}
-          stroke={{ color, width: 2 }}
+          stroke={{ paint: color, width: 2 }}
           trim={trim}
           opacity={opacity}
         />
@@ -123,9 +123,11 @@ describe("tracks you write", () => {
 
   test("a cut of the trim to nothing, then a trim to the whole, draws a stroke on", () => {
     const model = made(() => {
-      const trim = track<Vec>([0, 1]).set([0, 0], span(1)).to([0, 1], span(1, 1), ease.linear);
+      const trim = track<Vec>([0, 1])
+        .set([0, 0], span(1))
+        .to([0, 1], span(1, 1), { curve: ease.linear });
 
-      return <Shape key="s" geometry={rect(10, 10)} stroke={{ color: "#000000" }} trim={trim} />;
+      return <Shape key="s" geometry={rect(10, 10)} stroke={{ paint: "#000000" }} trim={trim} />;
     });
 
     const node = find(model, "s");
@@ -175,9 +177,9 @@ describe("tracks you write", () => {
     const model = made(() => {
       const pos = track<Vec>([0, 0])
         .to([40, 0], span(0, 1))
-        .to([0, 0], span(3.5, 0.5), ease.linear);
+        .to([0, 0], span(3.5, 0.5), { curve: ease.linear });
 
-      const rotate = track(0).to(90, span(0, 1)).to(0, span(3.5, 0.5), ease.linear);
+      const rotate = track(0).to(90, span(0, 1)).to(0, span(3.5, 0.5), { curve: ease.linear });
 
       return (
         <Shape
@@ -241,8 +243,8 @@ describe("tracks that go to anchors", () => {
   test("a step to a moving anchor lands where the anchor is when the step ends", () => {
     const model = made(() => {
       const card = ref();
-      const cardAt = track<Vec>([0, 0]).to([100, 0], span(0, 2), ease.linear);
-      const dotAt = track<Vec>([0, 0]).to(card.right, span(0, 1), ease.linear);
+      const cardAt = track<Vec>([0, 0]).to([100, 0], span(0, 2), { curve: ease.linear });
+      const dotAt = track<Vec>([0, 0]).to(card.right, span(0, 1), { curve: ease.linear });
 
       return (
         <Group>
@@ -319,9 +321,9 @@ describe("springs, arrows and parts", () => {
     const flick = ease.spring({ stiffness: 320, damping: 22 });
 
     const model = made(() => {
-      const knob = track<Vec>([0, 0]).to([20, 0], span(0, flick.settle), flick);
+      const knob = track<Vec>([0, 0]).to([20, 0], span(0, flick.settle), { curve: flick });
 
-      expect(knob.span.over).toBeCloseTo(flick.settle, 9);
+      expect(knob.span.duration).toBeCloseTo(flick.settle, 9);
 
       return <Shape fill="#000000" key="knob" geometry={circle(3)} at={knob} />;
     });
@@ -334,14 +336,14 @@ describe("springs, arrows and parts", () => {
   test("draw and stroke on an arrow draw and recolor its shaft and head", () => {
     const model = made(() => {
       const [a, b] = [ref(), ref()];
-      const progress = track(0).to(1, span(0, 1), ease.linear);
+      const progress = track(0).to(1, span(0, 1), { curve: ease.linear });
       const color = track<`#${string}`>("#000000").to("#ff0000", span(1, 0.5));
 
       return (
         <Group>
           <Shape fill="#000000" key="a" ref={a} geometry={rect(10, 10)} at={[0, 0]} />
           <Shape fill="#000000" key="b" ref={b} geometry={rect(10, 10)} at={[100, 0]} />
-          <Arrow key="arrow" from={a.right} to={b.left} draw={progress} stroke={{ color }} />
+          <Arrow key="arrow" from={a.right} to={b.left} draw={progress} stroke={{ paint: color }} />
         </Group>
       );
     });
@@ -392,7 +394,7 @@ describe("spans", () => {
     const model = made(() => {
       const first = track<Vec>([0, 0]).to([1, 0], span(0, 1));
 
-      expect([first.span.start, first.span.over, first.span.end]).toEqual([0, 1, 1]);
+      expect([first.span.start, first.span.duration, first.span.end]).toEqual([0, 1, 1]);
 
       const dot = first.to([2, 0], first.span.next(1, 0.5));
 
@@ -405,7 +407,7 @@ describe("spans", () => {
   test("span before anything is written says what is missing", () => {
     expect(() => track(0).span).toThrow("this track has no step yet");
     expect(track(1).to(0, span(1, 2)).span.end).toBe(3);
-    expect(track(0).set(1, span(2)).span.over).toBe(0);
+    expect(track(0).set(1, span(2)).span.duration).toBe(0);
   });
 
   test("cascade starts each step a step after the one before", () => {
@@ -458,8 +460,8 @@ describe("tracks", () => {
       const spring = ease.spring({ stiffness: 120, damping: 8 });
 
       const dot = track<Vec>([0, 0])
-        .to([100, 0], span(0, 2), spring)
-        .to([0, 50], span(0.3, 2), spring);
+        .to([100, 0], span(0, 2), { curve: spring })
+        .to([0, 50], span(0.3, 2), { curve: spring });
 
       return <Shape fill="#000000" key="dot" geometry={circle(4)} anchor="center" at={dot} />;
     });
@@ -469,7 +471,7 @@ describe("tracks", () => {
 
   test("two steps that overlap throw, naming both spans and how to fix it", () => {
     expect(() => track<Vec>([0, 0]).to([1, 0], span(0, 1)).to([2, 1], span(0.5, 1))).toThrow(
-      "Two steps move this track at once: one from 0s to 1s, and another from 0.5s to 1.5s, before the first ends. Start the later step at 1s or later: the first step's span.next(over) starts where it ends.",
+      "Two steps move this track at once: one from 0s to 1s, and another from 0.5s to 1.5s, before the first ends. Start the later step at 1s or later: the first step's span.next(duration) starts where it ends.",
     );
     expect(() => track(1).to(0, span(0, 1)).to(1, span(0.5, 1))).toThrow(
       "Two steps move this track at once",
@@ -510,7 +512,7 @@ describe("tracks", () => {
 describe("clocks", () => {
   test("a track inside a sequence runs on its clock", () => {
     const model = made(() => {
-      const dot = track<Vec>([0, 0]).to([10, 0], span(0, 1), ease.linear);
+      const dot = track<Vec>([0, 0]).to([10, 0], span(0, 1), { curve: ease.linear });
 
       return (
         <Sequence when={span(1.5)}>

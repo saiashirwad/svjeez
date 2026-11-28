@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import type { ColorScheme } from "./frames";
+import type { Scheme } from "./frames";
 
 const read = (command: string, args: readonly string[]): string =>
   execFileSync(command, args, {
@@ -8,7 +8,7 @@ const read = (command: string, args: readonly string[]): string =>
     timeout: 2000,
   });
 
-export const systemColorScheme = (): ColorScheme => {
+export const systemColorScheme = (): Scheme => {
   try {
     switch (process.platform) {
       case "darwin":

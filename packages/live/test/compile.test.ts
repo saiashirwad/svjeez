@@ -15,16 +15,15 @@ import {
   WorkerLoaderRunner,
   bunRunner,
   compile,
+  type CompileOptions,
+  type Files,
+  type WorkerCode,
+  type WorkerEntrypoint,
+  type WorkerLoader,
 } from "../src/index.ts";
-import type {
-  CompileOptions,
-  Files,
-  WorkerCode,
-  WorkerEntrypoint,
-  WorkerLoader,
-} from "../src/index.ts";
-import { instantiate } from "../src/commonjs.ts";
-import type { Define } from "../src/commonjs.ts";
+
+import { instantiate, type Define } from "../src/commonjs.ts";
+
 import type { Namespace } from "../src/program.ts";
 
 const SCENE = `import { Shape, rect, scene } from "svjeez";

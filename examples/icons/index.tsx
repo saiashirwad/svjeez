@@ -40,7 +40,7 @@ export default scene(
             columns={4}
             padding={8}
             fill={theme.surface}
-            stroke={{ color: theme.raised, width: 1 }}
+            stroke={{ paint: theme.raised, width: 1 }}
             radius={20}
           >
             {outlines.map((icon, index) => (

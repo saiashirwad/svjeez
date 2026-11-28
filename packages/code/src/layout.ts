@@ -1,5 +1,6 @@
-import type { Vec } from "svjeez";
-import { SceneError, type Font, type FontFamily, type FontValue } from "svjeez/tools";
+import { type Vec, type Font, type FontFamily, type FontValue } from "svjeez";
+
+import { SceneError } from "svjeez/tools";
 import { sourceLines } from "./highlight.ts";
 
 /** What sets where code's characters land: the same props `<Code>` takes, and where it is placed. */

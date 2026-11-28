@@ -43,7 +43,9 @@ const swing = (n: number) => {
   let lane = track(AMPLITUDE);
 
   for (let i = 1; i <= n * 2; i++)
-    lane = lane.to(i % 2 === 1 ? -AMPLITUDE : AMPLITUDE, span((i - 1) * half, half), sine);
+    lane = lane.to(i % 2 === 1 ? -AMPLITUDE : AMPLITUDE, span((i - 1) * half, half), {
+      curve: sine,
+    });
 
   return lane;
 };
@@ -54,7 +56,7 @@ const pendulums = lengths.map((length, i) => ({
   lane: swing(FIRST + i),
 }));
 
-const elapsed = track(0).to(SECONDS, span(0, SECONDS), ease.linear);
+const elapsed = track(0).to(SECONDS, span(0, SECONDS), { curve: ease.linear });
 
 export default scene(
   {
@@ -72,7 +74,7 @@ export default scene(
         geometry={rect(864, 18, { radius: 9 })}
         at={[48, 88]}
         fill={theme.raised}
-        stroke={{ color: theme.border, width: 1 }}
+        stroke={{ paint: theme.border, width: 1 }}
       />
       {pendulums.map(({ x }, i) => (
         <Shape
@@ -88,7 +90,7 @@ export default scene(
         <Group key={`n-${i}`} offset={[x, PIVOT_Y]} origin="at" rotate={lane}>
           <Shape
             geometry={line([0, 0], [0, length])}
-            stroke={{ color: theme.muted, width: 2, cap: "round" }}
+            stroke={{ paint: theme.muted, width: 2, cap: "round" }}
           />
           <Shape geometry={circle(11)} at={[0, length]} anchor="center" fill={theme.orange} />
           <Shape

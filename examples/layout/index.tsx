@@ -42,13 +42,13 @@ const Card = ({ handle, title, dot, when, children, drift }: CardProps): SceneEl
     height={112}
     radius={10}
     fill={theme.surface}
-    stroke={{ color: theme.raised, width: 1.5 }}
+    stroke={{ paint: theme.raised, width: 1.5 }}
     motion={[
       enter(when, { from: { offset: [0, 10] } }),
       drift && {
         offset: track<Vec>([0, 0])
-          .to([0, 56], span(3.2, 1.1), ease.inOut)
-          .to([0, 0], span(5.2, 1.1), ease.inOut),
+          .to([0, 56], span(3.2, 1.1), { curve: ease.inOut })
+          .to([0, 0], span(5.2, 1.1), { curve: ease.inOut }),
       },
     ]}
   >
@@ -97,14 +97,14 @@ export default scene(
           from={measure.right}
           to={place.left}
           inset={6}
-          stroke={{ color: theme.blue }}
+          stroke={{ paint: theme.blue }}
           draw={track(0).to(1, span(1.5, 0.5))}
         />
         <Arrow
           from={place.right}
           to={follow.left}
           inset={6}
-          stroke={{ color: theme.blue }}
+          stroke={{ paint: theme.blue }}
           draw={track(0).to(1, span(1.9, 0.5))}
         />
       </Group>

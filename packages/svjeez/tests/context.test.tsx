@@ -32,13 +32,18 @@ const idsOf = (node: Model.SceneNode): string[] => [
 const made = (build: () => SceneElement, duration?: number): Model.Scene =>
   scene({ size: [100, 100], title: "Context", ...(duration && { duration }) }, build);
 
-const beat = (over: number, key: string): SceneElement => (
-  <Sequence when={span(0, over)}>
-    <Shape key={key} geometry={circle(2)} fill="#000000" opacity={track(0).to(1, span(0, over))} />
+const beat = (duration: number, key: string): SceneElement => (
+  <Sequence when={span(0, duration)}>
+    <Shape
+      key={key}
+      geometry={circle(2)}
+      fill="#000000"
+      opacity={track(0).to(1, span(0, duration))}
+    />
   </Sequence>
 );
 
-const startOf = (model: Model.Scene, key: string, over: number): number => {
+const startOf = (model: Model.Scene, key: string, duration: number): number => {
   const find = (node: Model.SceneNode): Model.SceneNode | undefined =>
     node.key.endsWith(key)
       ? node
@@ -48,7 +53,7 @@ const startOf = (model: Model.Scene, key: string, over: number): number => {
 
   const value = find(model.root)!.layers.at(-1)!.opacity!;
 
-  return isLane(value) ? value.keys.find((key) => key.value === 1)!.t - over : -1;
+  return isLane(value) ? value.keys.find((key) => key.value === 1)!.t - duration : -1;
 };
 
 describe("context()", () => {

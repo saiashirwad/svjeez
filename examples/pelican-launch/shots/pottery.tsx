@@ -192,7 +192,7 @@ const Clay = (): SceneElement => (
             frequency: [0.007, 0.012],
             octaves: 4,
             seed: 12,
-            ramp: [
+            stops: [
               [0.3, "#7A3A18"],
               [0.62, alpha("#7A3A18", 0)],
             ],
@@ -205,7 +205,7 @@ const Clay = (): SceneElement => (
             frequency: 0.011,
             octaves: 3,
             seed: 5,
-            ramp: [
+            stops: [
               [0.55, alpha("#F0B07A", 0)],
               [0.8, "#F0B07A"],
             ],
@@ -217,7 +217,7 @@ const Clay = (): SceneElement => (
             frequency: 0.85,
             octaves: 2,
             seed: 9,
-            ramp: [
+            stops: [
               [0, "#3A1A0A"],
               [0.4, alpha("#3A1A0A", 0)],
             ],
@@ -229,7 +229,7 @@ const Clay = (): SceneElement => (
             frequency: 0.6,
             octaves: 1,
             seed: 2,
-            ramp: [
+            stops: [
               [0.72, alpha("#FFE2C0", 0)],
               [0.82, "#FFE2C0"],
             ],
@@ -247,7 +247,7 @@ const Clay = (): SceneElement => (
           key={i}
           geometry={circle(r)}
           stroke={{
-            color: alpha(i % 2 ? "#5A2A10" : "#F2B581", 0.06 + next() * 0.05),
+            paint: alpha(i % 2 ? "#5A2A10" : "#F2B581", 0.06 + next() * 0.05),
             width: 1 + next() * 2,
           }}
         />
@@ -262,14 +262,14 @@ const Lip = (): SceneElement => (
     <Shape
       geometry={arc({ radius: R - LIP / 2, start: -90 - 50, sweep: 100 })}
       stroke={{
-        color: [
+        paint: [
           glaze,
           {
             paint: noise({
               frequency: [0.35, 0.5],
               octaves: 2,
               seed: 17,
-              ramp: [
+              stops: [
                 [0.66, alpha("#8C4A26", 0)],
                 [0.74, "#8C4A26"],
               ],
@@ -285,17 +285,17 @@ const Lip = (): SceneElement => (
     />
     <Shape
       geometry={arc({ radius: R - 11, start: -90 - 26, sweep: 24 })}
-      stroke={{ color: "#FFF4E6", width: 4, cap: "round" }}
+      stroke={{ paint: "#FFF4E6", width: 4, cap: "round" }}
       opacity={0.42}
       effects={[blur(4)]}
     />
     <Shape
       geometry={arc({ radius: R - 11, start: -90 - 19, sweep: 10 })}
-      stroke={{ color: "#FFFFFF", width: 1.6, cap: "round" }}
+      stroke={{ paint: "#FFFFFF", width: 1.6, cap: "round" }}
       opacity={0.5}
       effects={[blur(1.6)]}
     />
-    <Shape geometry={circle(R)} stroke={{ color: alpha("#000000", 0.6), width: 1.5 }} />
+    <Shape geometry={circle(R)} stroke={{ paint: alpha("#000000", 0.6), width: 1.5 }} />
   </Group>
 );
 
@@ -309,7 +309,7 @@ const Rules = (): SceneElement => (
       [GROUND - 12, 2],
       [GROUND - 20, 2],
     ].map(([r, w]) => (
-      <Shape key={r} geometry={circle(r!)} stroke={{ color: alpha(glaze, 0.92), width: w! }} />
+      <Shape key={r} geometry={circle(r!)} stroke={{ paint: alpha(glaze, 0.92), width: w! }} />
     ))}
   </Group>
 );
@@ -327,10 +327,10 @@ const TURN = 7;
 
 /** Everything painted on the vase, turning with it about its axis. */
 const Painted = (): SceneElement => (
-  <Group rotate={track(0).to(TURN, span(0, POTTERY), ease.linear)} origin="own">
+  <Group rotate={track(0).to(TURN, span(0, POTTERY), { curve: ease.linear })} origin="own">
     <Shape
       geometry={meander()}
-      stroke={{ color: glaze, width: 2.6, join: "sharp", cap: "square" }}
+      stroke={{ paint: glaze, width: 2.6, join: "sharp", cap: "square" }}
     />
     {RIDERS.map(({ deg, scale }, i) => (
       <Group key={i} rotate={deg} origin={{ frame: [0, 0] }}>
@@ -344,7 +344,7 @@ const Painted = (): SceneElement => (
         <Shape
           geometry={chip}
           fill="#B8693A"
-          stroke={{ color: alpha("#3A1A0A", 0.6), width: 0.6 }}
+          stroke={{ paint: alpha("#3A1A0A", 0.6), width: 0.6 }}
         />
       </Group>
     ))}
@@ -353,9 +353,9 @@ const Painted = (): SceneElement => (
         <Shape
           geometry={spline(points)}
           offset={[0.8, 0.9]}
-          stroke={{ color: alpha("#F7C79A", 0.35), width: 0.7, cap: "round" }}
+          stroke={{ paint: alpha("#F7C79A", 0.35), width: 0.7, cap: "round" }}
         />
-        <Shape geometry={spline(points)} stroke={{ color: "#2A1208", width: 1.1, cap: "round" }} />
+        <Shape geometry={spline(points)} stroke={{ paint: "#2A1208", width: 1.1, cap: "round" }} />
       </Group>
     ))}
   </Group>
@@ -410,7 +410,7 @@ export const Pottery = (): SceneElement => (
       key="horizon"
       geometry={vase.visible(vase.reach)}
       offset={vase.center}
-      stroke={{ color: "#E8B98A", width: 1.6 }}
+      stroke={{ paint: "#E8B98A", width: 1.6 }}
     />
     <Shape
       geometry={rect(W, H)}

@@ -85,14 +85,17 @@ const both = ({ start, legs, finish = {}, inside, duration = 4 }: Route) => {
   let layer = track<Vec>(start);
 
   for (const [to, when, curve] of legs) {
-    at = at.to(to, when, curve);
-    layer = layer.to(to, when, curve);
+    at = at.to(to, when, { curve: curve });
+    layer = layer.to(to, when, { curve: curve });
   }
 
   if (finish.repeat) [at, layer] = [at.repeat(finish.repeat), layer.repeat(finish.repeat)];
 
   if (finish.rewind !== undefined)
-    [at, layer] = [at.rewind(finish.rewind, swing), layer.rewind(finish.rewind, swing)];
+    [at, layer] = [
+      at.rewind(finish.rewind, { curve: swing }),
+      layer.rewind(finish.rewind, { curve: swing }),
+    ];
 
   if (finish.loop !== undefined) [at, layer] = [at.loop(finish.loop), layer.loop(finish.loop)];
 
@@ -235,7 +238,7 @@ describe("springs that turn write curved keys", () => {
       start: [0, 0],
       legs: thrown.legs.map(([to, when, curve]): Leg => [
         to,
-        span(when.start, Math.min(when.over, 1.6)),
+        span(when.start, Math.min(when.duration, 1.6)),
         curve,
       ]),
       finish: { repeat: { until: 3 } },
@@ -317,11 +320,11 @@ describe("readers of a curved spring agree with it", () => {
             ref={dot}
             geometry={rect(10, 10)}
             at={track<Vec>([0, 0])
-              .to([200, 0], span(0, 0.5), ease.linear)
-              .to([200, 100], span(0.5, 3), swing)}
+              .to([200, 0], span(0, 0.5), { curve: ease.linear })
+              .to([200, 100], span(0.5, 3), { curve: swing })}
             fill={red}
           />
-          <Arrow key="arrow" from={[380, 280]} to={dot.right} stroke={{ color: red }} />
+          <Arrow key="arrow" from={[380, 280]} to={dot.right} stroke={{ paint: red }} />
         </Group>
       );
     });
@@ -340,8 +343,8 @@ describe("readers of a curved spring agree with it", () => {
   test("a node with a curved spring inside a group that a spring morph moves is at both", () => {
     const route = () =>
       track<Vec>([0, 0])
-        .to([200, 0], span(0, 0.5), ease.linear)
-        .to([200, 100], span(0.5, 3), swing);
+        .to([200, 0], span(0, 0.5), { curve: ease.linear })
+        .to([200, 100], span(0.5, 3), { curve: swing });
 
     const pop = ease.spring({ stiffness: 170, damping: 14 });
 
@@ -380,8 +383,8 @@ describe("readers of a curved spring agree with it", () => {
       const [slide, drop, back] = span(0, 0.5).chain(0.4, 1);
 
       const dot = track<Vec>([0, 0])
-        .to([200, 0], slide, ease.linear)
-        .to([200, 100], drop, swing)
+        .to([200, 0], slide, { curve: ease.linear })
+        .to([200, 100], drop, { curve: swing })
         .to([150, 100], back);
 
       return <Shape key="dot" geometry={circle(4)} anchor="center" at={dot} fill={red} />;

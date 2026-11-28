@@ -244,7 +244,7 @@ const run = (group: Element, scene: Scene): (() => void) => {
     const clockProgress = (clock: string): number => {
       const found = scene.clocks.get(clock);
 
-      return found ? found.time / found.over : 0;
+      return found ? found.time / found.duration : 0;
     };
 
     const begun = performance.now();

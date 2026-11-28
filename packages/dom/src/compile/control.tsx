@@ -1,8 +1,8 @@
 /** @jsxImportSource svjeez */
 import { Shape, circle, line, type SceneElement } from "svjeez";
 import type { Control, Rect } from "../schema.ts";
-import { painted } from "./context.ts";
-import type { Context } from "./context.ts";
+import { painted, type Context } from "./context.ts";
+
 import { rounded } from "./geometry.ts";
 
 /** The unchecked chrome of a native checkbox or radio: white, with a thin gray edge. */
@@ -27,7 +27,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
       <Shape
         key="@chevron"
         geometry={line([cx - 4, cy - 2], [cx, cy + 2], [cx + 4, cy - 2])}
-        stroke={{ color: stroke.rgba, width: 1.5, cap: "round", join: "round" }}
+        stroke={{ paint: stroke.rgba, width: 1.5, cap: "round", join: "round" }}
       />,
     ];
   }
@@ -55,7 +55,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
         geometry={circle(r - 0.5)}
         at={[x + 0.5, y + 0.5]}
         fill={FACE}
-        stroke={{ color: edge, width: 1 }}
+        stroke={{ paint: edge, width: 1 }}
       />,
     );
 
@@ -88,12 +88,12 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
       key="@face"
       {...face}
       fill={on ? accent.rgba : FACE}
-      stroke={{ color: edge, width: 1 }}
+      stroke={{ paint: edge, width: 1 }}
     />,
   );
 
   const mark = {
-    color: "#ffffff" as const,
+    paint: "#ffffff" as const,
     width: Math.max(1.5, size * 0.15),
     cap: "flat" as const,
     join: "sharp" as const,

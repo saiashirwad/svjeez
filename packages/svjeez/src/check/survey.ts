@@ -25,6 +25,9 @@ import { same } from "../model/steps";
 import { nodeName } from "../model/naming";
 import { walkScene } from "../model/walk";
 import { isArray } from "../model/guards";
+import { merged, type Stretch } from "../model/dark";
+
+export { merged, type Stretch } from "../model/dark";
 
 export interface Entry {
   readonly node: SceneNode;
@@ -124,7 +127,9 @@ export const valuesOf = (node: SceneNode): Named[] => {
     out.push({ name: "geometry", kind: "geometry", value: node.geometry });
 
     if (node.fill !== undefined) out.push({ name: "fill", kind: "paint", value: node.fill });
+  }
 
+  if (node.kind === "shape" || node.kind === "text") {
     if (node.fillOpacity !== undefined)
       out.push({ name: "fill opacity", kind: "number", value: node.fillOpacity });
 
@@ -138,17 +143,6 @@ export const valuesOf = (node: SceneNode): Named[] => {
   }
 
   if (node.kind === "text") {
-    if (node.fillOpacity !== undefined)
-      out.push({ name: "fill opacity", kind: "number", value: node.fillOpacity });
-
-    if (node.stroke)
-      out.push(
-        { name: "stroke color", kind: "paint", value: node.stroke.color },
-        { name: "stroke width", kind: "number", value: node.stroke.width },
-      );
-
-    if (node.trim !== undefined) out.push({ name: "trim", kind: "vec", value: node.trim });
-
     for (const run of runsOf(node)) {
       out.push({ name: "text fill", kind: "paint", value: run.fill });
 
@@ -169,13 +163,8 @@ export const textOf = (node: TextNode): string =>
     .join(" ")
     .trim();
 
-const keysOver = <T>(lane: Lane<T>, duration: Seconds): readonly Key<T>[] =>
-  wrapped(lane, duration);
-
-export type Stretch = readonly [from: Seconds, to: Seconds];
-
 const stretchOf = (a: Key<unknown>, b: Key<unknown>): Stretch | undefined =>
-  !b.via && same(a.value, b.value) ? undefined : isCut(b) ? [b.t, b.t] : [a.t, b.t];
+  !b.via && same(a.value, b.value) ? undefined : isHold(b.ease) ? [b.t, b.t] : [a.t, b.t];
 
 export const changesOf = (value: Animated<unknown>, duration: Seconds): Stretch[] => {
   if (!isLane(value)) return [];
@@ -209,22 +198,6 @@ export const changesOf = (value: Animated<unknown>, duration: Seconds): Stretch[
   return out;
 };
 
-const isCut = (key: Key<unknown>): boolean => isHold(key.ease);
-
-export const merged = (stretches: readonly Stretch[]): Stretch[] => {
-  const sorted = [...stretches].sort((a, b) => a[0] - b[0]);
-  const out: [Seconds, Seconds][] = [];
-
-  for (const [from, to] of sorted) {
-    const last = out.at(-1);
-
-    if (last && from <= last[1] + 1e-6) last[1] = Math.max(last[1], to);
-    else out.push([from, to]);
-  }
-
-  return out;
-};
-
 export const covers = (stretches: readonly Stretch[], from: Seconds, to: Seconds): boolean =>
   merged(stretches).some(([a, b]) => a <= from + 1e-6 && b >= to - 1e-6);
 
@@ -233,7 +206,7 @@ export const inside = (stretches: readonly Stretch[], t: Seconds): boolean =>
 
 export const zerosOf = (value: Animated<number>, duration: Seconds): Stretch[] => {
   if (!isLane(value)) return value === 0 ? [[0, duration]] : [];
-  const keys = keysOver(value, duration);
+  const keys = wrapped(value, duration);
   const out: Stretch[] = [];
   const [first, last] = [keys[0]!, keys.at(-1)!];
 
@@ -242,7 +215,7 @@ export const zerosOf = (value: Animated<number>, duration: Seconds): Stretch[] =
   for (let i = 1; i < keys.length; i++) {
     const [a, b] = [keys[i - 1]!, keys[i]!];
 
-    if (a.value === 0 && (b.value === 0 || isCut(b))) out.push([a.t, b.t]);
+    if (a.value === 0 && (b.value === 0 || isHold(b.ease))) out.push([a.t, b.t]);
   }
 
   if (last.value === 0) out.push([last.t, Math.max(duration, last.t)]);

@@ -1,8 +1,9 @@
 /** @jsxImportSource svjeez */
 import { describe, expect, test } from "bun:test";
-import { Group, font, scene, span } from "svjeez";
+import { Group, font, scene, span, type Child } from "svjeez";
 import type { DiagramColors } from "../src/kit.tsx";
-import { SceneError, check, svg, type Child } from "svjeez/tools";
+
+import { SceneError, check, svg } from "svjeez/tools";
 import { xyBar, xyChart, xyLine, type XyChartSpec } from "../src/xychart.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 

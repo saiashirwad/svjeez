@@ -41,7 +41,7 @@ const read = async (bytes: Uint8Array) => {
 
 describe("video", () => {
   test("webm is VP9 by default, one frame per 1/fps of the loop", async () => {
-    const clip = await video(slide, { format: "webm", fps: 12, colorScheme: "light" });
+    const clip = await video(slide, { format: "webm", fps: 12, scheme: "light" });
 
     expect(clip).toMatchObject({ mime: "video/webm", codec: "vp9", frames: 12, playTime: 1 });
     expect(await read(clip.bytes)).toMatchObject({

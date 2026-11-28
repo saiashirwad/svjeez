@@ -121,7 +121,7 @@ const sizeOf = (svg: string) => {
 
 /** The built-in rasterizer: headless Chromium through `playwright-core`. */
 export const chromium: Rasterizer = (svg, { time, scheme, scale, format, quality }) =>
-  snapshot(svg, { colorScheme: scheme, scale, format, quality, at: () => time }, "renderOg()");
+  snapshot(svg, { scheme: scheme, scale, format, quality, at: () => time }, "renderOg()");
 
 /** A scene, or SVG markup, as an image: its first frame unless `time` says otherwise. */
 export const renderOg = async (
@@ -178,7 +178,7 @@ export const renderStill = (
     snapshot(
       svg,
       {
-        colorScheme: scheme,
+        scheme: scheme,
         scale,
         background,
         format: "png",

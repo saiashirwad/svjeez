@@ -91,12 +91,10 @@ describe("the d channel", () => {
     const out = emit(
       () => (
         <Shape
-          geometry={track(path.parse("M0 0H10")).to(
-            path.parse("M0 10H20"),
-            span(1, 2),
-            ease.linear,
-          )}
-          stroke={{ color: "#000000" }}
+          geometry={track(path.parse("M0 0H10")).to(path.parse("M0 10H20"), span(1, 2), {
+            curve: ease.linear,
+          })}
+          stroke={{ paint: "#000000" }}
         />
       ),
       2,
@@ -128,7 +126,7 @@ describe("sampled with path data", () => {
         geometry={sampled((t) => path.parse(`M0 0L${5 + 10 * t} 5`), span(0, 4), {
           tolerance: 0.1,
         })}
-        stroke={{ color: "#000000" }}
+        stroke={{ paint: "#000000" }}
       />
     ));
 

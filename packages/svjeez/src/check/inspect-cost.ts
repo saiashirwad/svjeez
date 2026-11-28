@@ -572,7 +572,7 @@ export const movingFilter = (survey: Survey): number => {
     });
 
   const warned = new Set<FilterWork>();
-  const over = `${megapixels(sustained)} units² of filter raster a frame, past the ${megapixels(BUDGET)} a 60 fps frame has room for`;
+  const budget = `${megapixels(sustained)} units² of filter raster a frame, past the ${megapixels(BUDGET)} a 60 fps frame has room for`;
 
   for (const { cause, filters, share, at } of groups.values()) {
     if (share < NAMED) continue;
@@ -587,10 +587,10 @@ export const movingFilter = (survey: Survey): number => {
 
     const message =
       cause.kind === "ancestor"
-        ? `${label(cause.node)} animates its ${cause.what} above ${many} (${kindsOf(nodes)}) ${during}, so Chromium rasters them again every frame: ${over}, ${part}.`
+        ? `${label(cause.node)} animates its ${cause.what} above ${many} (${kindsOf(nodes)}) ${during}, so Chromium rasters them again every frame: ${budget}, ${part}.`
         : cause.kind === "over"
-          ? `${label(cause.node)} moves ${cause.filtered ? "inside a filter drawn " : ""}over ${many} (${kindsOf(nodes)}) ${during}, so they are rastered again every frame where it repaints: ${over}, ${part}.`
-          : `${label(nodes[0]!)} has a ${kindsOf(nodes)} rastered again every frame ${during}: ${describe(survey, cause).why}. That makes ${over}, ${part}.`;
+          ? `${label(cause.node)} moves ${cause.filtered ? "inside a filter drawn " : ""}over ${many} (${kindsOf(nodes)}) ${during}, so they are rastered again every frame where it repaints: ${budget}, ${part}.`
+          : `${label(nodes[0]!)} has a ${kindsOf(nodes)} rastered again every frame ${during}: ${describe(survey, cause).why}. That makes ${budget}, ${part}.`;
 
     add(survey, {
       code: "moving-filter",

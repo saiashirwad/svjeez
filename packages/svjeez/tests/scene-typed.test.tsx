@@ -12,8 +12,10 @@ import {
   words,
   type SceneElement,
   type Split,
+  type TextProps,
 } from "svjeez";
-import { check, isLane, svg, valueAt, type Model, type TextProps } from "svjeez/tools";
+
+import { check, isLane, svg, valueAt, type Model } from "svjeez/tools";
 import { editOf, typing } from "../src/author/typed";
 import { blendNumber } from "../src/model/sample";
 import { mixVec } from "../src/model/steps";
@@ -175,7 +177,7 @@ describe("typed()", () => {
 
   test("the span's curve paces the keystrokes", () => {
     const even = ticksOf(typedText(typed(track("").to("abcd", span(0, 2)))));
-    const slow = ticksOf(typedText(typed(track("").to("abcd", span(0, 2), ease.in))));
+    const slow = ticksOf(typedText(typed(track("").to("abcd", span(0, 2), { curve: ease.in }))));
 
     expect(slow[1]!.t).toBeGreaterThan(even[1]!.t);
     expect(slow.at(-1)!.t).toBe(2);

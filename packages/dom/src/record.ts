@@ -11,7 +11,7 @@ import type { TextPolicy } from "./compile/typing.ts";
  */
 export interface Timing {
   /** How long the move from the previous state into this one takes. Ignored on the first state. */
-  readonly over?: number;
+  readonly duration?: number;
   /** How long this state rests before the move to the next one. */
   readonly hold?: number;
   /**
@@ -153,7 +153,7 @@ const emulate = async (page: Page, scheme: "light" | "dark"): Promise<void> => {
  *     const states = await record(page, "#app", async (snap) => {
  *       await snap("empty");
  *       await page.fill("input", "Ada");
- *       await snap("typed", { over: 0.8 });
+ *       await snap("typed", { duration: 0.8 });
  *     });
  *
  * `selector` is the element to capture, and `page` is yours: navigate and interact however you like.
