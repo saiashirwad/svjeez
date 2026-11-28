@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { toPortable } from "../src/portable.ts";
 import { scriptInputs } from "../src/film.ts";
 import type { State } from "../src/record.ts";
+import { box, snapshot } from "./fixtures.ts";
 
-// SAFETY: the portable pass only stringifies and rewrites the states, so a stand-in object with one string field is enough.
-const state = (html: string): State[] => JSON.parse(JSON.stringify([{ html }]));
+const state = (html: string): Array<State> => [{ name: html, snapshot: snapshot(box()) }];
 const origin = "http://localhost:1234";
 
 describe("toPortable with a short base", () => {

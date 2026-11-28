@@ -1,18 +1,17 @@
-import { span, track, type Anim, type Curve, type Track, type Hex } from "svjeez";
+import { span, track } from "svjeez";
+import type { Anim, Curve, Track, Hex } from "svjeez";
 
-import {
-  isThemed,
-  type Animation,
-  type ElementNode,
-  type Keyframe,
-  type Rect,
-  type Matrix,
-} from "../schema.ts";
-import { byte, type Context } from "./context.ts";
-import { curveOf, easedAt, parseEasing, reversed, windowOf, type Easing } from "./easing.ts";
+import { isThemed } from "../schema.ts";
+import type { Animation, ElementNode, Keyframe, Rect, Matrix } from "../schema.ts";
+import { byte } from "./context.ts";
+import type { Context } from "./context.ts";
+import { curveOf, easedAt, parseEasing, reversed, windowOf } from "./easing.ts";
+import type { Easing } from "./easing.ts";
 import { IDENTITY, decompose, multiply } from "./transform.ts";
+import { required } from "../required.ts";
 
-import { isElement, type Paired } from "./pair.ts";
+import { isElement } from "./pair.ts";
+import type { Paired } from "./pair.ts";
 
 type Vec = readonly [number, number];
 
@@ -35,6 +34,9 @@ export interface Motion {
 class Reason {
   constructor(readonly why: string) {}
 }
+
+const isReason = (value: unknown): value is Reason =>
+  typeof value === "object" && value !== null && "why" in value && typeof value.why === "string";
 
 const DEGREES = 180 / Math.PI;
 
@@ -91,14 +93,24 @@ const rgbaOfHex = (hex: string): Rgba => {
 const rgbaOf = (css: string): Rgba | undefined => {
   const text = css.trim().toLowerCase();
 
-  if (text === "transparent") return [0, 0, 0, 0];
+  if (text === "transparent") {
+    return [0, 0, 0, 0];
+  }
 
   const hex = /^#([0-9a-f]{3,8})$/.exec(text)?.[1];
 
-  if (hex && (hex.length === 3 || hex.length === 4))
-    return rgbaOfHex(`#${[...hex].map((c) => c + c).join("")}`);
+  if (hex && (hex.length === 3 || hex.length === 4)) {
+    return rgbaOfHex(
+      `#${hex
+        .split("")
+        .map((c) => c + c)
+        .join("")}`,
+    );
+  }
 
-  if (hex && (hex.length === 6 || hex.length === 8)) return rgbaOfHex(`#${hex}`);
+  if (hex && (hex.length === 6 || hex.length === 8)) {
+    return rgbaOfHex(`#${hex}`);
+  }
 
   const parts = /^rgba?\((.+)\)$/
     .exec(text)?.[1]
@@ -117,11 +129,15 @@ const rgbaOf = (css: string): Rgba | undefined => {
 const lengthOf = (token: string, basis: number): number | undefined => {
   const match = /^(-?\d*\.?\d+(?:e-?\d+)?)(px|%)?$/i.exec(token);
 
-  if (!match) return undefined;
+  if (!match) {
+    return undefined;
+  }
 
   const value = Number(match[1]);
 
-  if (match[2] === "%") return (value / 100) * basis;
+  if (match[2] === "%") {
+    return (value / 100) * basis;
+  }
 
   return match[2] === "px" || value === 0 ? value : undefined;
 };
@@ -130,7 +146,9 @@ const lengthOf = (token: string, basis: number): number | undefined => {
 const angleOf = (token: string): number | undefined => {
   const match = /^(-?\d*\.?\d+(?:e-?\d+)?)(deg|rad|grad|turn)?$/i.exec(token);
 
-  if (!match) return undefined;
+  if (!match) {
+    return undefined;
+  }
 
   const value = Number(match[1]);
 
@@ -168,7 +186,9 @@ const NONE: Parsed = { matrix: IDENTITY, turns: undefined };
 const transformOf = (text: string, rect: Rect): Parsed | Reason => {
   const source = text.trim();
 
-  if (source === "none" || source === "") return NONE;
+  if (source === "none" || source === "") {
+    return NONE;
+  }
 
   let matrix: Matrix = IDENTITY;
   let turns: number | undefined;
@@ -188,8 +208,14 @@ const transformOf = (text: string, rect: Rect): Parsed | Reason => {
         const [a, b, c, d, e, f] = args.map(numberOf);
 
         next =
-          args.length === 6 && [a, b, c, d, e, f].every((value) => value !== undefined)
-            ? [a!, b!, c!, d!, e!, f!]
+          args.length === 6 &&
+          a !== undefined &&
+          b !== undefined &&
+          c !== undefined &&
+          d !== undefined &&
+          e !== undefined &&
+          f !== undefined
+            ? [a, b, c, d, e, f]
             : undefined;
         break;
       }
@@ -221,7 +247,8 @@ const transformOf = (text: string, rect: Rect): Parsed | Reason => {
           q === undefined ? undefined : numberOf(q),
         ];
 
-        next = x === undefined ? undefined : [x, 0, 0, q === undefined ? x : (y ?? NaN), 0, 0];
+        next =
+          x === undefined ? undefined : [x, 0, 0, q === undefined ? x : (y ?? Number.NaN), 0, 0];
         break;
       }
 
@@ -278,10 +305,11 @@ const transformOf = (text: string, rect: Rect): Parsed | Reason => {
         return new Reason(`the transform function ${rawName}() is not compiled`);
     }
 
-    if (!next || next.some(Number.isNaN))
+    if (!next || next.some(Number.isNaN)) {
       return new Reason(
         `the transform "${whole}" could not be read (only px, %, deg, rad, turn and unitless numbers are)`,
       );
+    }
 
     matrix = multiply(matrix, next);
     rest = rest.replace(whole, "");
@@ -300,18 +328,21 @@ const poseOf = (props: Readonly<Record<string, string>>, rect: Rect): Parsed | R
   const { translate, rotate, scale, transform } = props;
 
   if (translate && translate !== "none") {
-    const [x, y = "0px"] = translate.trim().split(/\s+/);
-    const [dx, dy] = [lengthOf(x!, rect.width), lengthOf(y, rect.height)];
+    const [x = "", y = "0px"] = translate.trim().split(/\s+/);
+    const [dx, dy] = [lengthOf(x, rect.width), lengthOf(y, rect.height)];
 
-    if (dx === undefined || dy === undefined)
+    if (dx === undefined || dy === undefined) {
       return new Reason(`the translate "${translate}" could not be read`);
+    }
     matrix = multiply(matrix, [1, 0, 0, 1, dx, dy]);
   }
 
   if (rotate && rotate !== "none") {
     const degrees = angleOf(rotate.trim());
 
-    if (degrees === undefined) return new Reason(`the rotate "${rotate}" could not be read`);
+    if (degrees === undefined) {
+      return new Reason(`the rotate "${rotate}" could not be read`);
+    }
     const r = degrees / DEGREES;
 
     turns = degrees;
@@ -321,18 +352,23 @@ const poseOf = (props: Readonly<Record<string, string>>, rect: Rect): Parsed | R
   if (scale && scale !== "none") {
     const [x, y = x] = scale.trim().split(/\s+/).map(numberOf);
 
-    if (x === undefined || y === undefined)
+    if (x === undefined || y === undefined) {
       return new Reason(`the scale "${scale}" could not be read`);
+    }
     matrix = multiply(matrix, [x, 0, 0, y, 0, 0]);
   }
 
   if (transform !== undefined) {
     const parsed = transformOf(transform, rect);
 
-    if (parsed instanceof Reason) return parsed;
+    if ("why" in parsed) {
+      return parsed;
+    }
     matrix = multiply(matrix, parsed.matrix);
 
-    if (parsed.turns !== undefined) turns = (turns ?? 0) + parsed.turns;
+    if (parsed.turns !== undefined) {
+      turns = (turns ?? 0) + parsed.turns;
+    }
   }
 
   return { matrix, turns };
@@ -386,13 +422,13 @@ interface Timing {
 
 interface Plan<T> {
   readonly initial: T;
-  readonly moves: readonly Move<T>[];
+  readonly moves: ReadonlyArray<Move<T>>;
   readonly period?: number;
 }
 
 const round = (value: number): number => Math.round(value * 1e6) / 1e6;
 
-const piecesOf = <T>(stops: readonly Stop<T>[], timing: Timing, i: number): Piece<T>[] => {
+const piecesOf = <T>(stops: ReadonlyArray<Stop<T>>, timing: Timing, i: number): Array<Piece<T>> => {
   const { length, direction } = timing;
 
   const back =
@@ -401,7 +437,7 @@ const piecesOf = <T>(stops: readonly Stop<T>[], timing: Timing, i: number): Piec
     (direction === "alternate-reverse" && i % 2 === 0);
 
   const out = stops.slice(0, -1).map((stop, j): Piece<T> => {
-    const next = stops[j + 1]!;
+    const next = required(stops[j + 1], "next animation stop");
 
     const easing =
       stops.length === 2 && stop.easing.kind === "linear" ? timing.easing : stop.easing;
@@ -433,26 +469,35 @@ const movesOf = <T>(
   high: number,
   mix: (a: T, b: T, u: number) => T,
   scene: (clock: number) => number,
-): Move<T>[] => {
+): Array<Move<T>> => {
   const [from, to] = [Math.max(piece.from, low), Math.min(piece.to, high)];
   const size = piece.to - piece.from;
 
-  if (to < from - 1e-9) return [];
+  if (to < from - 1e-9) {
+    return [];
+  }
 
-  if (size < 1e-9)
+  if (size < 1e-9) {
     return [{ at: scene(from), duration: 0, from: piece.end, to: piece.end, easing: piece.easing }];
+  }
 
   const [p0, p1] = [(from - piece.from) / size, (to - piece.from) / size];
   const { easing } = piece;
 
   if (easing.kind === "steps") {
     const count = easing.levels.length;
-    const cuts: Move<T>[] = [];
+    const cuts: Array<Move<T>> = [];
 
     for (let j = Math.floor(p0 * count + 1e-9); j < count; j++) {
-      if (j / count >= p1 - 1e-9 && j > Math.floor(p0 * count + 1e-9)) break;
+      if (j / count >= p1 - 1e-9 && j > Math.floor(p0 * count + 1e-9)) {
+        break;
+      }
 
-      const value = mix(piece.start, piece.end, easing.levels[j]!);
+      const value = mix(
+        piece.start,
+        piece.end,
+        required(easing.levels[j], "animation easing step"),
+      );
 
       cuts.push({
         at: scene(piece.from + Math.max(p0, j / count) * size),
@@ -463,13 +508,16 @@ const movesOf = <T>(
       });
     }
 
-    if (p1 >= 1 - 1e-9)
+    if (p1 >= 1 - 1e-9) {
       cuts.push({ at: scene(piece.to), duration: 0, from: piece.end, to: piece.end, easing });
+    }
 
     return cuts;
   }
 
-  if (to - from < 1e-9) return [];
+  if (to - from < 1e-9) {
+    return [];
+  }
 
   const [a, b] = [scene(from), scene(to)];
 
@@ -489,7 +537,7 @@ const movesOf = <T>(
  * An infinite animation already running becomes one cycle, started at its phase, and looped.
  */
 const plan = <T>(
-  stops: readonly Stop<T>[],
+  stops: ReadonlyArray<Stop<T>>,
   timing: Timing,
   base: T,
   last: number,
@@ -499,7 +547,7 @@ const plan = <T>(
   const run = now - delay;
   const through = run + rate * last;
 
-  const first = stops[0]!.value;
+  const first = required(stops[0], "initial animation stop").value;
   const toScene = (clock: number) => round((clock - run) / rate);
 
   if (!Number.isFinite(iterations) && run >= 0) {
@@ -522,7 +570,7 @@ const plan = <T>(
     return { initial: moves[0]?.from ?? first, moves, period: round(period / rate) };
   }
 
-  const moves: Move<T>[] = [];
+  const moves: Array<Move<T>> = [];
   const low = Math.max(0, run);
   const high = Math.min(iterations * length, through);
 
@@ -530,9 +578,11 @@ const plan = <T>(
     let i = Math.max(0, Math.floor(run / length));
     i < iterations && i * length < high && moves.length < MAX_STEPS;
     i++
-  )
-    for (const piece of piecesOf(stops, timing, i))
+  ) {
+    for (const piece of piecesOf(stops, timing, i)) {
       moves.push(...movesOf(piece, low, high, mix, toScene));
+    }
+  }
 
   const before = run < 0 ? (timing.fillsBefore ? (moves[0]?.from ?? first) : base) : undefined;
   const initial = before ?? moves[0]?.from ?? base;
@@ -558,6 +608,7 @@ const plan = <T>(
 const key = <T>(value: T): string => JSON.stringify(value);
 
 // SAFETY: a value of the track is a number, a point or a color, never an anchor, so what `Goal` adds to it is not in play.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Generic conditional Goal<T> cannot reduce until T is instantiated.
 const goal = <T>(value: T): never => value as never;
 
 /** A track of one projection of a plan's values, or the plain value when nothing moves. */
@@ -577,7 +628,9 @@ const trackOf = <T, U>({ initial, moves, period }: Plan<T>, pick: (value: T) => 
         steps++;
       }
     } else if (key(from) !== key(to)) {
-      if (key(current) !== key(from)) made = made.set(goal(from), span(move.at));
+      if (key(current) !== key(from)) {
+        made = made.set(goal(from), span(move.at));
+      }
       made = made.to(goal(to), span(move.at, move.duration), {
         curve: move.curve ?? curveOf(move.easing),
       });
@@ -590,7 +643,9 @@ const trackOf = <T, U>({ initial, moves, period }: Plan<T>, pick: (value: T) => 
     current = to;
   }
 
-  if (steps === 0) return start;
+  if (steps === 0) {
+    return start;
+  }
 
   return period === undefined ? made : made.loop(period);
 };
@@ -604,10 +659,14 @@ export const watchFor = (el: ElementNode): number => {
   let longest = 0;
 
   for (const animation of el.animations ?? []) {
-    if (animation.playState !== "running" || animation.playbackRate <= 0) continue;
+    if (animation.playState !== "running" || animation.playbackRate <= 0) {
+      continue;
+    }
     const length = animation.duration / 1000;
 
-    if (length <= 0) continue;
+    if (length <= 0) {
+      continue;
+    }
 
     const cycle = animation.direction.startsWith("alternate") ? 2 : 1;
     const left = Math.max(0, animation.delay / 1000 - animation.currentTime / 1000);
@@ -624,8 +683,11 @@ export const watchFor = (el: ElementNode): number => {
     longest = Math.max(longest, (left + run) / animation.playbackRate);
   }
 
-  for (const child of el.children)
-    if (child.type === "element") longest = Math.max(longest, watchFor(child));
+  for (const child of el.children) {
+    if (child.type === "element") {
+      longest = Math.max(longest, watchFor(child));
+    }
+  }
 
   return longest;
 };
@@ -633,18 +695,20 @@ export const watchFor = (el: ElementNode): number => {
 /** The keyframes that set one of `names`, with the ends the animation leaves out filled with `rest`. */
 const stopsOf = <T>(
   animation: Animation,
-  names: readonly string[],
+  names: ReadonlyArray<string>,
   read: (frame: Keyframe) => T | Reason,
   rest: T | undefined,
   say: (what: string) => void,
-): Stop<T>[] | undefined => {
-  const stops: Stop<T>[] = [];
+): Array<Stop<T>> | undefined => {
+  const stops: Array<Stop<T>> = [];
 
   for (const frame of animation.keyframes) {
-    if (!names.some((name) => name in frame.props)) continue;
+    if (!names.some((name) => name in frame.props)) {
+      continue;
+    }
     const value = read(frame);
 
-    if (value instanceof Reason) {
+    if (isReason(value)) {
       say(value.why);
 
       return undefined;
@@ -652,14 +716,21 @@ const stopsOf = <T>(
 
     const parsed = parseEasing(frame.easing);
 
-    if (!parsed) say(`the easing "${frame.easing}" is drawn as linear`);
+    if (!parsed) {
+      say(`the easing "${frame.easing}" is drawn as linear`);
+    }
 
     stops.push({ offset: frame.offset, value, easing: parsed ?? LINEAR });
   }
 
-  if (stops.length === 0) return undefined;
+  if (stops.length === 0) {
+    return undefined;
+  }
 
-  const [head, tail] = [stops[0]!, stops.at(-1)!];
+  const [head, tail] = [stops[0], stops.at(-1)];
+  if (!head || !tail) {
+    return undefined;
+  }
 
   if ((head.offset > 1e-9 || tail.offset < 1 - 1e-9) && rest === undefined) {
     say("leaves out a keyframe at 0% or 100% and has nothing to fill it with");
@@ -667,9 +738,13 @@ const stopsOf = <T>(
     return undefined;
   }
 
-  if (head.offset > 1e-9) stops.unshift({ offset: 0, value: rest!, easing: head.easing });
+  if (head.offset > 1e-9 && rest !== undefined) {
+    stops.unshift({ offset: 0, value: rest, easing: head.easing });
+  }
 
-  if (tail.offset < 1 - 1e-9) stops.push({ offset: 1, value: rest!, easing: tail.easing });
+  if (tail.offset < 1 - 1e-9 && rest !== undefined) {
+    stops.push({ offset: 1, value: rest, easing: tail.easing });
+  }
 
   return stops;
 };
@@ -692,9 +767,11 @@ const timingOf = (animation: Animation): Timing => {
 };
 
 /** A transparent stop takes the color of its neighbor, as CSS blends premultiplied colors. */
-const solidified = (stops: Stop<Rgba>[]): Stop<Rgba>[] =>
+const solidified = (stops: Array<Stop<Rgba>>): Array<Stop<Rgba>> =>
   stops.map((stop, i) => {
-    if (stop.value[3] > 0) return stop;
+    if (stop.value[3] > 0) {
+      return stop;
+    }
 
     const near =
       stops.slice(i + 1).find((other) => other.value[3] > 0) ??
@@ -707,7 +784,7 @@ const solidified = (stops: Stop<Rgba>[]): Stop<Rgba>[] =>
 interface Drive<T> {
   /** The same in every state where it is the same animation: its name and keyframes. */
   readonly id: string;
-  readonly stops: Stop<T>[];
+  readonly stops: Array<Stop<T>>;
   readonly timing: Timing;
   readonly base: T;
 }
@@ -729,7 +806,9 @@ interface Drives {
 const driveOf = (el: ElementNode, path: string, ctx: Context): Drives | undefined => {
   const running = (el.animations ?? []).filter((animation) => animation.playState === "running");
 
-  if (running.length === 0) return undefined;
+  if (running.length === 0) {
+    return undefined;
+  }
 
   const themed = isThemed(el.background);
   const staticFill: Rgba = (!isThemed(el.background) && rgbaOf(el.background ?? "")) || CLEAR;
@@ -739,7 +818,7 @@ const driveOf = (el: ElementNode, path: string, ctx: Context): Drives | undefine
   const underPose = ((): Pose | undefined => {
     const parsed = under && poseOf(under, el.rect);
 
-    return parsed && !(parsed instanceof Reason) ? poseOfMatrix(parsed.matrix) : undefined;
+    return parsed && !isReason(parsed) ? poseOfMatrix(parsed.matrix) : undefined;
   })();
 
   const underAlpha = under?.opacity === undefined ? undefined : numberOf(under.opacity);
@@ -766,16 +845,19 @@ const driveOf = (el: ElementNode, path: string, ctx: Context): Drives | undefine
 
     const names = new Set(animation.keyframes.flatMap((frame) => Object.keys(frame.props)));
 
-    for (const name of names)
-      if (![...TRANSFORM, "opacity", "backgroundColor"].includes(name) && !IGNORED.has(name))
+    for (const name of names) {
+      if (![...TRANSFORM, "opacity", "backgroundColor"].includes(name) && !IGNORED.has(name)) {
         say(`the property ${name} is not compiled`);
+      }
+    }
 
     const timing = timingOf(animation);
     const id = JSON.stringify([animation.name, animation.keyframes]);
     const idle = animation.currentTime < animation.delay;
 
-    if (animation.keyframes.length > 2 && timing.easing.kind !== "linear")
+    if (animation.keyframes.length > 2 && timing.easing.kind !== "linear") {
       say("the easing of the whole effect is only compiled for two keyframes");
+    }
 
     const drives_ = (group: string): boolean => {
       if (given.has(group)) {
@@ -801,12 +883,16 @@ const driveOf = (el: ElementNode, path: string, ctx: Context): Drives | undefine
           for (const name of TRANSFORM) {
             const value = frame.props[name] ?? under?.[name];
 
-            if (value !== undefined) merged[name] = value;
+            if (value !== undefined) {
+              merged[name] = value;
+            }
           }
 
           const parsed = poseOf(merged, el.rect);
 
-          if (parsed instanceof Reason) return parsed;
+          if ("why" in parsed) {
+            return parsed;
+          }
 
           const pose = poseOfMatrix(parsed.matrix);
 
@@ -818,13 +904,14 @@ const driveOf = (el: ElementNode, path: string, ctx: Context): Drives | undefine
         say,
       );
 
-      if (stops && drives_("transform"))
+      if (stops && drives_("transform")) {
         drives.transform = {
           id,
           stops,
           timing,
           base: underPose ?? (idle && el.transform ? poseOfMatrix(el.transform.matrix) : REST),
         };
+      }
     }
 
     if (names.has("opacity") && !drives.opacity) {
@@ -838,13 +925,14 @@ const driveOf = (el: ElementNode, path: string, ctx: Context): Drives | undefine
         say,
       );
 
-      if (stops && drives_("opacity"))
+      if (stops && drives_("opacity")) {
         drives.opacity = {
           id,
           stops,
           timing,
           base: underAlpha ?? (idle ? (el.opacity ?? 1) : 1),
         };
+      }
     }
 
     if (names.has("backgroundColor") && !drives.fill) {
@@ -866,8 +954,9 @@ const driveOf = (el: ElementNode, path: string, ctx: Context): Drives | undefine
       if (stops && drives_("fill")) {
         const holds = !underFill && !idle;
 
-        if (holds && !timing.fillsAfter && Number.isFinite(timing.count))
+        if (holds && !timing.fillsAfter && Number.isFinite(timing.count)) {
           say("has no base color, so the background color keeps its last keyframe once it ends");
+        }
 
         drives.fill = {
           id,
@@ -890,14 +979,16 @@ export interface Slot {
 }
 
 /** The ease of each move into a state; the first state has none. */
-type Eases = readonly (Curve | undefined)[];
+type Eases = ReadonlyArray<Curve | undefined>;
 
 const withCurve = <T>(move: Move<T>, curve: Curve | undefined): Move<T> =>
   curve ? { ...move, curve } : move;
 
 /** The move cut short at scene time `end`. */
 const cutAt = <T>(move: Move<T>, end: number, mix: (a: T, b: T, u: number) => T): Move<T> => {
-  if (move.at + move.duration <= end + 1e-9 || move.duration <= 0) return move;
+  if (move.at + move.duration <= end + 1e-9 || move.duration <= 0) {
+    return move;
+  }
 
   const u = (end - move.at) / move.duration;
 
@@ -922,9 +1013,9 @@ const cutAt = <T>(move: Move<T>, end: number, mix: (a: T, b: T, u: number) => T)
  * @param statics The property as each state shows it without animations; undefined where the element is not in that state.
  */
 const lane = <T extends NonNullable<unknown>>(
-  drives: readonly (Drive<T> | undefined)[],
-  statics: readonly (T | undefined)[],
-  slots: readonly Slot[],
+  drives: ReadonlyArray<Drive<T> | undefined>,
+  statics: ReadonlyArray<T | undefined>,
+  slots: ReadonlyArray<Slot>,
   eases: Eases,
   mix: (a: T, b: T, u: number) => T,
   /** The value to move to, brought close to the one it moves from, so a turn takes the short way. */
@@ -932,31 +1023,36 @@ const lane = <T extends NonNullable<unknown>>(
 ): Plan<T> | undefined => {
   const first = drives.find(Boolean);
 
-  if (!first) return undefined;
+  if (!first) {
+    return undefined;
+  }
 
-  const total = slots.at(-1)!.end;
+  const total = required(slots.at(-1), "last animation slot").end;
 
   if (
     drives.every((drive) => drive?.id === first.id) &&
     statics.every((value) => value !== undefined)
-  )
+  ) {
     return plan(first.stops, first.timing, first.base, total, mix);
+  }
 
-  const moves: Move<T>[] = [];
+  const moves: Array<Move<T>> = [];
   const present = statics.findIndex((value) => value !== undefined);
-  let current = statics[present]!;
+  let current = required(statics[present], "initial static animation value");
   let initial = current;
 
   const go = (i: number, to: T): void => {
     const target = near(to, current);
 
-    if (key(current) === key(target)) return;
+    if (key(current) === key(target)) {
+      return;
+    }
 
     moves.push(
       withCurve(
         {
-          at: slots[i]!.start,
-          duration: slots[i]!.duration,
+          at: required(slots[i], "animation slot").start,
+          duration: required(slots[i], "animation slot").duration,
           from: current,
           to: target,
           easing: LINEAR,
@@ -971,7 +1067,10 @@ const lane = <T extends NonNullable<unknown>>(
     const drive = drives[i];
 
     if (!drive) {
-      if (i > 0 && statics[i] !== undefined) go(i, statics[i]!);
+      const value = statics[i];
+      if (i > 0 && value !== undefined) {
+        go(i, value);
+      }
 
       i++;
       continue;
@@ -979,39 +1078,51 @@ const lane = <T extends NonNullable<unknown>>(
 
     let last = i;
 
-    while (drives[last + 1]?.id === drive.id) last++;
+    while (drives[last + 1]?.id === drive.id) {
+      last++;
+    }
 
     const entering = i > 0 && statics[i - 1] === undefined;
     const leaving = last + 1 < slots.length && statics[last + 1] === undefined;
-    const start = i === 0 ? 0 : entering ? slots[i]!.start : slots[i]!.start + slots[i]!.duration;
+    const slot = required(slots[i], "animation start slot");
+    const start = i === 0 ? 0 : entering ? slot.start : slot.start + slot.duration;
 
     const end =
       last + 1 === slots.length
         ? total
         : leaving
-          ? slots[last + 1]!.start + slots[last + 1]!.duration
-          : slots[last]!.end;
+          ? required(slots[last + 1], "animation exit slot").start +
+            required(slots[last + 1], "animation exit slot").duration
+          : required(slots[last], "animation end slot").end;
 
     const run = plan(drive.stops, drive.timing, drive.base, end - start, mix);
 
-    if (i > 0 && !entering) go(i, run.initial);
-    else if (moves.length === 0 && i === present) initial = current = run.initial;
+    if (i > 0 && !entering) {
+      go(i, run.initial);
+    } else if (moves.length === 0 && i === present) {
+      initial = current = run.initial;
+    }
 
     const cycles = run.period === undefined ? 1 : Math.ceil((end - start) / run.period);
 
-    outer: for (let k = 0; k < cycles && moves.length < MAX_STEPS; k++)
+    outer: for (let k = 0; k < cycles && moves.length < MAX_STEPS; k++) {
       for (const move of run.moves) {
         const at = round(start + k * (run.period ?? 0) + move.at);
 
-        if (at >= end - 1e-9) break outer;
+        if (at >= end - 1e-9) {
+          break outer;
+        }
 
         const placed = cutAt({ ...move, at }, end, mix);
 
         moves.push(placed);
         current = placed.to;
       }
+    }
 
-    if (run.moves.length === 0) current = run.initial;
+    if (run.moves.length === 0) {
+      current = run.initial;
+    }
 
     i = last + 1;
   }
@@ -1028,12 +1139,12 @@ const lane = <T extends NonNullable<unknown>>(
  * lane, and the element keeps animating while it moves, enters or exits. See `lane` for when a run starts and ends.
  */
 export const animate = (
-  roots: readonly Paired<ElementNode>[],
-  slots: readonly Slot[],
+  roots: ReadonlyArray<Paired<ElementNode>>,
+  slots: ReadonlyArray<Slot>,
   eases: Eases,
   ctx: Context,
 ): Map<string, Motion> => {
-  const found = new Map<string, (ElementNode | undefined)[]>();
+  const found = new Map<string, Array<ElementNode | undefined>>();
 
   const visit = (paired: Paired<ElementNode>, path: string, state: number): void => {
     const nodes = found.get(path) ?? roots.map(() => undefined);
@@ -1041,7 +1152,11 @@ export const animate = (
     nodes[state] = paired.node;
     found.set(path, nodes);
 
-    for (const kid of paired.children) if (isElement(kid)) visit(kid, `${path}/${kid.key}`, state);
+    for (const kid of paired.children) {
+      if (isElement(kid)) {
+        visit(kid, `${path}/${kid.key}`, state);
+      }
+    }
   };
 
   roots.forEach((root, state) => visit(root, root.key, state));
@@ -1049,11 +1164,15 @@ export const animate = (
   const out = new Map<string, Motion>();
 
   for (const [path, nodes] of found) {
-    if (!nodes.some((el) => el?.animations?.length)) continue;
+    if (!nodes.some((el) => el?.animations?.length)) {
+      continue;
+    }
 
     const drives = nodes.map((el) => el && driveOf(el, path, ctx));
 
-    if (drives.every((one) => !one)) continue;
+    if (drives.every((one) => !one)) {
+      continue;
+    }
 
     const motion: { -readonly [K in keyof Motion]: Motion[K] } = {};
     const pick = <K extends keyof Drives>(group: K) => drives.map((one) => one?.[group]);
@@ -1067,13 +1186,14 @@ export const animate = (
       (target, from) => ({ ...target, rotate: wound(target.rotate, from.rotate) }),
     );
 
-    if (poses)
+    if (poses) {
       motion.transform = {
         offset: trackOf(poses, (pose) => pose.translate),
         rotate: trackOf(poses, (pose) => pose.rotate),
         scale: trackOf(poses, (pose) => pose.scale),
         skew: trackOf(poses, (pose) => pose.skew),
       };
+    }
 
     const alpha = lane<number>(
       pick("opacity"),
@@ -1083,11 +1203,14 @@ export const animate = (
       mixNumber,
     );
 
-    if (alpha) motion.opacity = trackOf(alpha, (value) => value);
+    if (alpha) {
+      motion.opacity = trackOf(alpha, (value) => value);
+    }
 
     if (nodes.some((el) => isThemed(el?.background))) {
-      if (pick("fill").some(Boolean))
+      if (pick("fill").some(Boolean)) {
         ctx.note(path, "a background color that follows the color scheme is not animated");
+      }
     } else {
       const fills = lane<Rgba>(
         pick("fill"),
@@ -1099,10 +1222,14 @@ export const animate = (
         mixRgba,
       );
 
-      if (fills) motion.fill = trackOf(fills, hexOf);
+      if (fills) {
+        motion.fill = trackOf(fills, hexOf);
+      }
     }
 
-    if (Object.keys(motion).length > 0) out.set(path, motion);
+    if (Object.keys(motion).length > 0) {
+      out.set(path, motion);
+    }
   }
 
   return out;

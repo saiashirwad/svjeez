@@ -10,8 +10,8 @@ export interface Sfnt {
   readonly tables: ReadonlyMap<string, TableRecord>;
 }
 
-export const SFNT_TRUETYPE = 0x00010000;
-export const SFNT_CFF = 0x4f54544f;
+export const SFNT_TRUETYPE = 0x00_01_00_00;
+export const SFNT_CFF = 0x4f_54_54_4f;
 
 export const u8 = (f: Sfnt, at: number): number => f.view.getUint8(at);
 export const i8 = (f: Sfnt, at: number): number => f.view.getInt8(at);
@@ -19,14 +19,16 @@ export const u16 = (f: Sfnt, at: number): number => f.view.getUint16(at);
 export const i16 = (f: Sfnt, at: number): number => f.view.getInt16(at);
 export const u32 = (f: Sfnt, at: number): number => f.view.getUint32(at);
 
-export const f2dot14 = (f: Sfnt, at: number): number => i16(f, at) / 16384;
+export const f2dot14 = (f: Sfnt, at: number): number => i16(f, at) / 16_384;
 
 export const table = (f: Sfnt, tag: string): number | undefined => f.tables.get(tag)?.offset;
 
 export const requiredTable = (f: Sfnt, tag: string): TableRecord => {
   const record = f.tables.get(tag);
 
-  if (!record) throw new SceneError(`This font has no ${tag} table.`);
+  if (!record) {
+    throw new SceneError(`This font has no ${tag} table.`);
+  }
 
   return record;
 };
@@ -38,17 +40,19 @@ export const sfnt = (bytes: Uint8Array): Sfnt => {
   const tables = new Map<string, TableRecord>();
   const count = view.getUint16(4);
 
-  if (12 + 16 * count > bytes.length)
+  if (12 + 16 * count > bytes.length) {
     throw new SceneError(
       "This font is truncated: its table directory runs past the end of the file.",
     );
+  }
 
   for (let i = 0; i < count; i++) {
     const record = 12 + 16 * i;
     const [offset, length] = [view.getUint32(record + 8), view.getUint32(record + 12)];
 
-    if (offset + length > bytes.length)
+    if (offset + length > bytes.length) {
       throw new SceneError("This font is truncated: a table runs past the end of the file.");
+    }
     const tag = String.fromCharCode(...bytes.subarray(record, record + 4));
     tables.set(tag, { offset, length });
   }
@@ -95,10 +99,12 @@ const utf16be = (f: Sfnt, at: number, length: number): string =>
 const latin1 = (f: Sfnt, at: number, length: number): string =>
   String.fromCharCode(...Array.from({ length }, (_, i) => u8(f, at + i)));
 
-export const name = (f: Sfnt, ...ids: readonly number[]): string | undefined => {
+export const name = (f: Sfnt, ...ids: ReadonlyArray<number>): string | undefined => {
   const at = table(f, "name");
 
-  if (at === undefined) return undefined;
+  if (at === undefined) {
+    return undefined;
+  }
   const strings = at + u16(f, at + 4);
 
   const records = Array.from({ length: u16(f, at + 2) }, (_, i) => {
@@ -115,13 +121,17 @@ export const name = (f: Sfnt, ...ids: readonly number[]): string | undefined => 
 
   for (const id of ids) {
     const windows =
-      records.find((r) => r.id === id && r.platform === 3 && r.language === 0x409) ??
+      records.find((r) => r.id === id && r.platform === 3 && r.language === 0x4_09) ??
       records.find((r) => r.id === id && r.platform === 3);
 
-    if (windows) return utf16be(f, windows.offset, windows.length);
+    if (windows) {
+      return utf16be(f, windows.offset, windows.length);
+    }
     const mac = records.find((r) => r.id === id && r.platform === 1 && r.language === 0);
 
-    if (mac) return latin1(f, mac.offset, mac.length);
+    if (mac) {
+      return latin1(f, mac.offset, mac.length);
+    }
   }
 
   return undefined;
@@ -136,7 +146,9 @@ export const weightOf = (f: Sfnt): number => {
 export const isItalic = (f: Sfnt): boolean => {
   const os2 = table(f, "OS/2");
 
-  if (os2 !== undefined) return (u16(f, os2 + 62) & 0x201) !== 0;
+  if (os2 !== undefined) {
+    return (u16(f, os2 + 62) & 0x2_01) !== 0;
+  }
 
   return (u16(f, required(f, "head") + 44) & 2) !== 0;
 };

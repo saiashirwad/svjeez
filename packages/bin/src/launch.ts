@@ -35,15 +35,19 @@ export const assetFor = (
 
 /** What the url serves, or nothing when it can't be reached or answers anything but 200. */
 const get = async (url: string): Promise<Response | undefined> => {
-  const response = await fetch(url).catch((error: Error) => {
-    console.error(`svjeez: could not reach ${url}: ${error.message}`);
+  const response = await fetch(url).catch((error: unknown) => {
+    console.error(`svjeez: could not reach ${url}: ${String(error)}`);
 
     return undefined;
   });
 
-  if (response === undefined) return undefined;
+  if (response === undefined) {
+    return undefined;
+  }
 
-  if (!response.ok) console.error(`svjeez: ${url} answered ${response.status}.`);
+  if (!response.ok) {
+    console.error(`svjeez: ${url} answered ${response.status}.`);
+  }
 
   return response.ok ? response : undefined;
 };
@@ -53,7 +57,9 @@ const download = async (given: Given, file: string): Promise<boolean> => {
   const sums = await get(`${base}/svjeez-checksums.txt`);
   const body = sums && (await get(`${base}/${given.asset}`))?.body;
 
-  if (!sums || !body) return false;
+  if (!sums || !body) {
+    return false;
+  }
 
   const expected = (await sums.text())
     .split("\n")
@@ -84,8 +90,10 @@ const download = async (given: Given, file: string): Promise<boolean> => {
       return false;
     }
 
-    await rename(staging, file).catch(async (error: NodeJS.ErrnoException) => {
-      if (!(await exists(file))) throw error;
+    await rename(staging, file).catch(async (error: unknown) => {
+      if (!(await exists(file))) {
+        throw error;
+      }
     });
 
     return true;
@@ -104,21 +112,25 @@ export interface Given {
   readonly cache: string;
   /** The executable's name in the release. */
   readonly asset: string;
-  readonly argv: readonly string[];
+  readonly argv: ReadonlyArray<string>;
 }
 
 /** Runs the executable with argv, downloading it when the cache doesn't have it. Its exit status, or 1. */
 export const launch = async (given: Given): Promise<number> => {
   const file = join(given.cache, given.version, given.asset);
 
-  if (!(await exists(file)) && !(await download(given, file))) return 1;
+  if (!(await exists(file)) && !(await download(given, file))) {
+    return 1;
+  }
 
   const child = spawn(file, [...given.argv], { stdio: "inherit" });
   const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
   const forward = (signal: NodeJS.Signals): void => void child.kill(signal);
 
-  for (const signal of signals) process.on(signal, forward);
+  for (const signal of signals) {
+    process.on(signal, forward);
+  }
 
   try {
     return await new Promise<number>((resolve) => {
@@ -135,6 +147,8 @@ export const launch = async (given: Given): Promise<number> => {
       );
     });
   } finally {
-    for (const signal of signals) process.off(signal, forward);
+    for (const signal of signals) {
+      process.off(signal, forward);
+    }
   }
 };

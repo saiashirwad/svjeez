@@ -23,5 +23,6 @@ export interface RenderSettings {
 
 const key = Symbol.for("svjeez.og.render");
 
-// SAFETY: only this module writes the symbol, always with settings, so whatever is stored under it is one. A global,
+// Only this module writes this symbol; sharing it keeps settings across Vite module instances.
+// eslint-disable-next-line typescript/no-unsafe-type-assertion -- Symbol.for properties cannot be declared in TypeScript's global augmentation.
 export const settings: RenderSettings = ((globalThis as { [key]?: RenderSettings })[key] ??= {});

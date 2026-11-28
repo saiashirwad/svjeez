@@ -3,7 +3,8 @@ import { mix, scene, tokens } from "svjeez";
 import { restyle } from "svjeez/page";
 import { svg } from "svjeez/tools";
 import { fromTheme } from "../src/compile/theme.ts";
-import { compile, film, mergeSchemes, themeCss, type Target } from "../src/index.ts";
+import { compile, film, mergeSchemes, themeCss } from "../src/index.ts";
+import type { Target } from "../src/index.ts";
 import { box, snapshot } from "./fixtures.ts";
 
 const theme = tokens({

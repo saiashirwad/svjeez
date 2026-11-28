@@ -1,45 +1,26 @@
 /** @jsxImportSource svjeez */
 import { series } from "./series.ts";
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  enter,
-  line,
-  rect,
-  type Span,
-  type Child,
-  type Color,
-} from "svjeez";
+import { Group, Shape, Text, circle, enter, line, rect } from "svjeez";
+import type { Span, Child, Color } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import {
-  Edge,
-  extent,
-  look,
-  mix,
-  partsOf,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Reveal,
-} from "./kit.tsx";
+import { Edge, extent, look, mix, partsOf, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Reveal } from "./kit.tsx";
 
 export interface TimelinePeriod {
   readonly label: string;
-  readonly events?: readonly string[];
+  readonly events?: ReadonlyArray<string>;
 }
 
 export interface TimelineSection {
   /** An empty label draws the section's periods with no header. */
   readonly label: string;
-  readonly periods: readonly TimelinePeriod[];
+  readonly periods: ReadonlyArray<TimelinePeriod>;
 }
 
 export interface TimelineSpec {
   readonly title?: string;
-  readonly sections: readonly TimelineSection[];
+  readonly sections: ReadonlyArray<TimelineSection>;
 }
 
 export interface TimelineOptions extends DiagramOptions {
@@ -61,7 +42,9 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
   const sections = spec.sections.filter((s) => s.periods.length > 0);
   const periods = sections.flatMap((s) => s.periods);
 
-  if (periods.length === 0) throw new SceneError(`${WHAT} needs at least one period, got none.`);
+  if (periods.length === 0) {
+    throw new SceneError(`${WHAT} needs at least one period, got none.`);
+  }
   const ids = periods.map((_, i) => `period-${i + 1}`);
   const beats = schedule(options.reveal, ids, WHAT);
 
@@ -74,15 +57,16 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
   const cardW = textW + 2 * INSET;
   const pitch = cardW + GAP;
 
-  const wrap = (text: string): string[] => {
-    const rows: string[] = [];
+  const wrap = (text: string): Array<string> => {
+    const rows: Array<string> = [];
     let current = "";
 
     for (const word of text.split(/\s+/)) {
       const next = current === "" ? word : `${current} ${word}`;
 
-      if (current === "" || l.measure(next, l.size, l.weight) <= textW) current = next;
-      else {
+      if (current === "" || l.measure(next, l.size, l.weight) <= textW) {
+        current = next;
+      } else {
         rows.push(current);
         current = word;
       }
@@ -92,11 +76,11 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
   };
 
   const lineH = Math.round(l.size * 1.3);
-  const boxH = (rows: readonly string[]): number => rows.length * lineH + 16;
+  const boxH = (rows: ReadonlyArray<string>): number => rows.length * lineH + 16;
 
   const named = sections.some((s) => s.label !== "");
 
-  const tints: Color[] = sections.flatMap((s, i) =>
+  const tints: Array<Color> = sections.flatMap((s, i) =>
     s.periods.map((_, n) =>
       series(l, named ? i : n + sections.slice(0, i).reduce((a, p) => a + p.periods.length, 0)),
     ),
@@ -117,6 +101,7 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
   const eventsTop = axisY + 18;
   const eventRows = periods.map((p) => (p.events ?? []).map(wrap));
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const stackH = (i: number): number => eventRows[i]!.reduce((h, rows) => h + boxH(rows) + 8, 0);
 
   const height = Math.ceil(eventsTop + Math.max(...periods.map((_, i) => stackH(i))) + PAD);
@@ -126,17 +111,21 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
   const cx = (i: number): number => PAD + i * pitch + cardW / 2;
 
   const fit = (text: string, room: number): string => {
-    if (l.measure(text, l.small, l.weight) <= room) return text;
+    if (l.measure(text, l.small, l.weight) <= room) {
+      return text;
+    }
     let cut = text;
 
-    while (cut.length > 1 && l.measure(`${cut}…`, l.small, l.weight) > room) cut = cut.slice(0, -1);
+    while (cut.length > 1 && l.measure(`${cut}…`, l.small, l.weight) > room) {
+      cut = cut.slice(0, -1);
+    }
 
     return `${cut}…`;
   };
 
   const card = (
     key: string,
-    rows: readonly string[],
+    rows: ReadonlyArray<string>,
     x: number,
     y: number,
     tint: Color,
@@ -215,10 +204,15 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
   );
 
   const periodNode = (p: (typeof periods)[number], i: number) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const when: Span | undefined = beats.get(ids[i]!);
-    const tint = tints[i]!;
+    const tint = tints[i];
+    if (tint === undefined || tint === null) {
+      throw new Error("Expected tint to be present.");
+    }
     let y = eventsTop;
 
+    /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
     return (
       <Group key={ids[i]} motion={when && enter(when)}>
         <Shape
@@ -250,6 +244,7 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
         })}
       </Group>
     );
+    /* oxlint-enable typescript/no-non-null-assertion */
   };
 
   const handle = partsOf<string>(WHAT, new Map(ids.map((id) => [id, beats.get(id)])));

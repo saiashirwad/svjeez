@@ -1,16 +1,6 @@
 import { Lettering, handwrite } from "@svjeez/fonts/handwriting";
-import {
-  Group,
-  Shape,
-  ease,
-  path,
-  scene,
-  span,
-  tokens,
-  track,
-  type SceneElement,
-  type Span,
-} from "svjeez";
+import { Group, Shape, ease, path, scene, span, tokens, track } from "svjeez";
+import type { SceneElement, Span } from "svjeez";
 import { hand } from "./cue";
 
 const W = 160;

@@ -1,7 +1,9 @@
-import { useContext, useEffect, useId, useRef, type MouseEvent } from "react";
+import { useContext, useEffect, useId, useRef } from "react";
+import type { MouseEvent } from "react";
 
 import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react";
-import { locate, type Json, type JsonObject, type Range, type State } from "@svjeez/live";
+import { locate } from "@svjeez/live";
+import type { Json, JsonObject, Range, State } from "@svjeez/live";
 
 import {
   apply,
@@ -52,7 +54,9 @@ const Source = ({ text, range }: { readonly text: string; readonly range?: Range
     mark.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [range?.file, range?.from, range?.to]);
 
-  if (!range) return <pre className="code">{text}</pre>;
+  if (!range) {
+    return <pre className="code">{text}</pre>;
+  }
 
   return (
     <pre className="code">
@@ -109,19 +113,26 @@ export const App = () => {
     (state && selection?.svgId ? locate(state.parsed, selection.svgId) : undefined) ?? node?.range;
 
   const onStageClick = (event: MouseEvent) => {
-    if (!state || rendered?.revision !== state.revision || !(event.target instanceof Element))
+    // DOM event targets must be narrowed to the actual browser Element interface.
+    // oxlint-disable-next-line @nkzw/no-instanceof
+    if (!state || rendered?.revision !== state.revision || !(event.target instanceof Element)) {
       return;
+    }
     const svgId = event.target.closest("[data-svz-id]")?.getAttribute("data-svz-id");
 
-    if (svgId) pick(registry, state, svgId);
+    if (svgId) {
+      pick(registry, state, svgId);
+    }
   };
 
   const rename = () => {
     const to = renameTo.trim();
 
-    if (!node || to === "" || to === node.id) return;
+    if (!node || to === "" || to === node.id) {
+      return;
+    }
 
-    return renameNode(registry, node.id, to);
+    void renameNode(registry, node.id, to);
   };
 
   const colors = state ? colorsIn(state) : [];
@@ -233,7 +244,7 @@ export const App = () => {
                   name={name}
                   prop={prop}
                   onCommit={(value) =>
-                    apply(registry, [{ op: "set", target: node.id, prop: name, value }])
+                    void apply(registry, [{ op: "set", target: node.id, prop: name, value }])
                   }
                 />
               ))}
@@ -261,7 +272,11 @@ export const App = () => {
                 type="button"
                 className="primary"
                 disabled={!state}
-                onClick={() => state && insertNote(registry, state)}
+                onClick={() => {
+                  if (state) {
+                    void insertNote(registry, state);
+                  }
+                }}
               >
                 Insert NoteCard
               </button>
@@ -269,12 +284,13 @@ export const App = () => {
                 type="button"
                 className="danger"
                 disabled={!node}
-                onClick={() =>
-                  node &&
-                  apply(registry, [{ op: "remove", target: node.id }], () =>
-                    registry.set(selectionAtom, undefined),
-                  )
-                }
+                onClick={() => {
+                  if (node) {
+                    void apply(registry, [{ op: "remove", target: node.id }], () =>
+                      registry.set(selectionAtom, undefined),
+                    );
+                  }
+                }}
               >
                 Remove {node?.id ?? ""}
               </button>
@@ -300,7 +316,9 @@ export const App = () => {
                 type="button"
                 className="secondary"
                 disabled={!state || from === ""}
-                onClick={() => recolor(registry, from, recolorTo)}
+                onClick={() => {
+                  void recolor(registry, from, recolorTo);
+                }}
               >
                 Recolor
               </button>

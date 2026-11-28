@@ -1,48 +1,28 @@
 /** @jsxImportSource svjeez */
 import { series } from "./series.ts";
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  enter,
-  line,
-  path,
-  rect,
-  type Span,
-  type Child,
-  type Color,
-} from "svjeez";
+import { Group, Shape, Text, circle, enter, line, path, rect } from "svjeez";
+import type { Span, Child, Color } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import {
-  Edge,
-  extent,
-  look,
-  mix,
-  partsOf,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Reveal,
-} from "./kit.tsx";
+import { Edge, extent, look, mix, partsOf, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Reveal } from "./kit.tsx";
 
 export interface JourneyTask {
   readonly label: string;
   /** From 1 (worst) to 5 (best). */
   readonly score: number;
-  readonly actors?: readonly string[];
+  readonly actors?: ReadonlyArray<string>;
 }
 
 export interface JourneySection {
   /** An empty label draws the section's tasks with no header. */
   readonly label: string;
-  readonly tasks: readonly JourneyTask[];
+  readonly tasks: ReadonlyArray<JourneyTask>;
 }
 
 export interface JourneySpec {
   readonly title?: string;
-  readonly sections: readonly JourneySection[];
+  readonly sections: ReadonlyArray<JourneySection>;
 }
 
 export interface JourneyOptions extends DiagramOptions {
@@ -65,13 +45,16 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
   const sections = spec.sections.filter((s) => s.tasks.length > 0);
   const tasks = sections.flatMap((s) => s.tasks);
 
-  if (tasks.length === 0) throw new SceneError(`${WHAT} needs at least one task, got none.`);
+  if (tasks.length === 0) {
+    throw new SceneError(`${WHAT} needs at least one task, got none.`);
+  }
 
   tasks.forEach((t, i) => {
-    if (!(t.score >= 1 && t.score <= 5))
+    if (!(t.score >= 1 && t.score <= 5)) {
       throw new SceneError(
         `${WHAT} task ${i + 1} ("${t.label}") needs a score from 1 to 5, got ${t.score}.`,
       );
+    }
   });
   const ids = tasks.map((_, i) => `task-${i + 1}`);
   const beats = schedule(options.reveal, ids, WHAT);
@@ -85,15 +68,16 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
   const cardW = textW + 20;
   const pitch = cardW + GAP;
 
-  const wrap = (text: string): string[] => {
-    const rows: string[] = [];
+  const wrap = (text: string): Array<string> => {
+    const rows: Array<string> = [];
     let current = "";
 
     for (const word of text.split(/\s+/)) {
       const next = current === "" ? word : `${current} ${word}`;
 
-      if (current === "" || l.measure(next, l.size, l.weight) <= textW) current = next;
-      else {
+      if (current === "" || l.measure(next, l.size, l.weight) <= textW) {
+        current = next;
+      } else {
         rows.push(current);
         current = word;
       }
@@ -120,13 +104,15 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
   const cardsTop = chartBottom + 6;
 
   const legendRow = Math.round(l.size * 1.6);
-  const legend: { readonly name: string; readonly x: number; readonly y: number }[] = [];
+  const legend: Array<{ readonly name: string; readonly x: number; readonly y: number }> = [];
   let [lx, ly] = [PAD, cardsTop + cardH + 16];
 
   for (const name of actors) {
     const w = 18 + l.measure(name, l.small) + 16;
 
-    if (lx > PAD && lx + w > total) [lx, ly] = [PAD, ly + legendRow];
+    if (lx > PAD && lx + w > total) {
+      [lx, ly] = [PAD, ly + legendRow];
+    }
     legend.push({ name, x: lx, y: ly });
     lx += w;
   }
@@ -134,10 +120,14 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
   const height = Math.ceil(actors.length === 0 ? cardsTop + cardH + PAD : ly + legendRow);
 
   const fit = (text: string, room: number): string => {
-    if (l.measure(text, l.small, l.weight) <= room) return text;
+    if (l.measure(text, l.small, l.weight) <= room) {
+      return text;
+    }
     let cut = text;
 
-    while (cut.length > 1 && l.measure(`${cut}…`, l.small, l.weight) > room) cut = cut.slice(0, -1);
+    while (cut.length > 1 && l.measure(`${cut}…`, l.small, l.weight) > room) {
+      cut = cut.slice(0, -1);
+    }
 
     return `${cut}…`;
   };
@@ -246,7 +236,10 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
         );
       })}
       {actors.map((name, i) => {
-        const p = legend[i]!;
+        const p = legend[i];
+        if (p === undefined || p === null) {
+          throw new Error("Expected p to be present.");
+        }
 
         return (
           <Group key={`actor-${i}`}>
@@ -274,8 +267,12 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
   );
 
   const taskNode = (t: JourneyTask, i: number) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const when: Span | undefined = beats.get(ids[i]!);
-    const c = centers[i]!;
+    const c = centers[i];
+    if (c === undefined || c === null) {
+      throw new Error("Expected c to be present.");
+    }
     const prev = centers[i - 1];
     const x0 = left + i * pitch;
     const mine = t.actors ?? [];
@@ -286,6 +283,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
       to: c,
     };
 
+    /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
     return (
       <Group key={ids[i]} motion={when && enter(when)}>
         {hop &&
@@ -351,6 +349,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
         {face(c.x, c.y, t.score)}
       </Group>
     );
+    /* oxlint-enable typescript/no-non-null-assertion */
   };
 
   const handle = partsOf<string>(WHAT, new Map(ids.map((id) => [id, beats.get(id)])));

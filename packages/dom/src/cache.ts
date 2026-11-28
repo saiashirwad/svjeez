@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, resolve } from "node:path";
-import { SNAPSHOT_VERSION, type Json } from "./schema.ts";
+import { SNAPSHOT_VERSION } from "./schema.ts";
+import type { Json } from "./schema.ts";
 
 const isFields = (value: Json): value is { readonly [key: string]: Json } =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -33,12 +34,18 @@ export const cached = async <T>(
 ): Promise<T> => {
   const key = hash(inputs);
 
-  if (process.env.SVJEEZ_DOM_REFRESH !== "1")
+  if (process.env.SVJEEZ_DOM_REFRESH !== "1") {
     try {
+      // oxlint-disable-next-line typescript/no-unsafe-assignment -- The private cache is written below from Stored<T>; version and input hash gate reuse.
       const stored: Stored<T> = JSON.parse(await readFile(file, "utf8"));
 
-      if (stored.version === SNAPSHOT_VERSION && stored.inputs === key) return stored.value;
-    } catch {}
+      if (stored.version === SNAPSHOT_VERSION && stored.inputs === key) {
+        return stored.value;
+      }
+    } catch {
+      // Missing, unreadable, or truncated caches are regenerated.
+    }
+  }
 
   const value = await fn();
   const stored: Stored<T> = { version: SNAPSHOT_VERSION, inputs: key, value };
@@ -54,12 +61,15 @@ export const cached = async <T>(
  * relative to the film file's directory, an absolute path is kept.
  */
 export const cachePath = (cache: true | string, film: string | undefined): string => {
-  if (cache !== true && isAbsolute(cache)) return cache;
+  if (cache !== true && isAbsolute(cache)) {
+    return cache;
+  }
 
-  if (!film)
+  if (!film) {
     throw new Error(
       "film: could not tell which file called film(), so `cache` needs an absolute path (or run the film file through Bun or runFilm).",
     );
+  }
 
   return cache === true
     ? `${film.slice(0, film.length - extname(film).length)}.states.json`

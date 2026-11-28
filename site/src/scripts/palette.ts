@@ -1,4 +1,5 @@
-import { DEFAULT_PALETTE, PALETTES, type PaletteId } from "../palettes";
+import { DEFAULT_PALETTE, PALETTES } from "../palettes";
+import type { PaletteId } from "../palettes";
 
 export type { PaletteId };
 
@@ -11,13 +12,21 @@ export const palette = (): PaletteId =>
 export const choose = (id: PaletteId) => {
   const root = document.documentElement;
 
-  if (id === DEFAULT_PALETTE) delete root.dataset.palette;
-  else root.dataset.palette = id;
+  if (id === DEFAULT_PALETTE) {
+    delete root.dataset.palette;
+  } else {
+    root.dataset.palette = id;
+  }
 
   try {
-    if (id === DEFAULT_PALETTE) localStorage.removeItem("palette");
-    else localStorage.setItem("palette", id);
-  } catch {}
+    if (id === DEFAULT_PALETTE) {
+      localStorage.removeItem("palette");
+    } else {
+      localStorage.setItem("palette", id);
+    }
+  } catch {
+    /* Storage may be unavailable; retain the current page's selection. */
+  }
 
   dispatchEvent(new Event(PALETTECHANGE));
 };

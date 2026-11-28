@@ -11,7 +11,7 @@ const FS = "/@fs";
 /** What follows `/@fs` in a URL: the absolute path, up to the end of the URL. */
 const FS_PATH = /\/@fs(\/[^"'()\s?#\\]*)/g;
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escape = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 /** Whether `base` is in `text` as a path root (`<base>/...` right after a quote, `(`, `=`, `file://` or `@fs`), not as a substring of `/app-icon.png` or prose. */
 const leaks = (text: string, base: string): boolean =>
@@ -24,25 +24,28 @@ const leaks = (text: string, base: string): boolean =>
  * URLs (files outside its root) become paths relative to `base`, so the file is the same on every machine and checkout.
  * Throws if the absolute `base` is still in there (a leak that is not a `/@fs` URL).
  */
-export const toPortable = (states: State[], origin: string, base: string): State[] => {
+export const toPortable = (states: Array<State>, origin: string, base: string): Array<State> => {
   const text = JSON.stringify(states)
     .replaceAll(`${origin}${FS}`, `${ORIGIN}${FS}`)
     .replaceAll(origin, ORIGIN)
-    .replace(FS_PATH, (_, path: string) => `${BASE}${relative(base, path)}`);
+    .replaceAll(FS_PATH, (_, path: string) => `${BASE}${relative(base, path)}`);
 
-  if (base.length > 1 && leaks(text, base))
+  if (base.length > 1 && leaks(text, base)) {
     throw new Error(
       `film: the recorded page leaks the absolute path ${base} into the cache file. Cached states must not hold absolute paths.`,
     );
+  }
 
+  // oxlint-disable-next-line typescript/no-unsafe-return -- text is serialized State[] with URL string substitutions only.
   return JSON.parse(text);
 };
 
 /** The inverse of `toPortable`: this run's origin, and live `/@fs/<absolute path>` URLs. */
-export const fromPortable = (states: State[], origin: string, base: string): State[] =>
+export const fromPortable = (states: Array<State>, origin: string, base: string): Array<State> =>
+  // oxlint-disable-next-line typescript/no-unsafe-return -- Reverses URL string substitutions on serialized State[], preserving its structure.
   JSON.parse(
     JSON.stringify(states)
-      .replace(
+      .replaceAll(
         new RegExp(`${ORIGIN}${BASE}([^"'()\\s?#\\\\]*)`, "g"),
         (_, path: string) => `${origin}${FS}${resolve(base, path)}`,
       )

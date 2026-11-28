@@ -1,19 +1,11 @@
 import type { CurveFactory } from "d3-shape";
-import {
-  type Anim,
-  type Paint,
-  type Span,
-  type Vec,
-  type Child,
-  type FontValue,
-  type StrokeProps,
-} from "svjeez";
+import type { Anim, Paint, Span, Vec, Child, FontValue, StrokeProps } from "svjeez";
 
 export type { CurveFactory } from "d3-shape";
 
 export interface BandX {
   readonly kind: "band";
-  readonly domain: readonly string[];
+  readonly domain: ReadonlyArray<string>;
   readonly padding?: number;
   readonly format?: (key: string) => string;
 }
@@ -72,11 +64,11 @@ export interface AreaOptions extends LineOptions {
 export type Series =
   | {
       readonly kind: "bars";
-      readonly data: readonly Datum<string>[];
+      readonly data: ReadonlyArray<Datum<string>>;
       readonly options: BarsOptions;
     }
-  | { readonly kind: "line"; readonly data: readonly Datum[]; readonly options: LineOptions }
-  | { readonly kind: "area"; readonly data: readonly Datum[]; readonly options: AreaOptions };
+  | { readonly kind: "line"; readonly data: ReadonlyArray<Datum>; readonly options: LineOptions }
+  | { readonly kind: "area"; readonly data: ReadonlyArray<Datum>; readonly options: AreaOptions };
 
 export interface Plot {
   readonly size: Vec;
@@ -88,7 +80,7 @@ export interface Plot {
 export interface ChartProps {
   readonly size: Vec;
   readonly x: XScale;
-  readonly series: readonly Series[];
+  readonly series: ReadonlyArray<Series>;
   readonly font: FontValue;
   readonly axis: Paint;
   readonly label: Paint;

@@ -9,9 +9,10 @@ const pairs = [
   ["plain-ts/count.ts", "count/index.tsx"],
 ] as const;
 
-for (const [plain, jsx] of pairs)
+for (const [plain, jsx] of pairs) {
   test(`${plain} emits the same SVG as ${jsx}`, async () => {
     const [a, b] = await Promise.all([import(`../${plain}`), import(`../${jsx}`)]);
 
     expect(svg.emit(a.default)).toBe(svg.emit(b.default));
   });
+}

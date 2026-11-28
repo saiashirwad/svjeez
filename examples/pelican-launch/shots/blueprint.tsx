@@ -12,11 +12,11 @@ import {
   ride,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon, mono } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 import { BlueprintPaper } from "../textures";
 
 export const BLUEPRINT = 7;
@@ -37,7 +37,7 @@ const Chalky = ({
   seed,
   floor = 0.3,
 }: {
-  readonly children: SceneElement | readonly SceneElement[];
+  readonly children: SceneElement | ReadonlyArray<SceneElement>;
   readonly seed: number;
   readonly floor?: number;
 }): SceneElement => (

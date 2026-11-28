@@ -1,15 +1,7 @@
 import { describe as suite, expect, test } from "bun:test";
 import { Effect } from "effect";
-import {
-  BunRunner,
-  compile,
-  defaultAllowlist,
-  describe,
-  locate,
-  parse,
-  type Files,
-  type Prop,
-} from "../src/index.ts";
+import { BunRunner, compile, defaultAllowlist, describe, locate, parse } from "../src/index.ts";
+import type { Files, Prop } from "../src/index.ts";
 
 const CARD = `import { Group, Shape, component, rect } from "svjeez";
 
@@ -73,7 +65,9 @@ const load = (source: Files = files) =>
   );
 
 const editable = (prop: Prop | undefined) => {
-  if (!prop?.editable) throw new Error("expected an editable prop");
+  if (!prop?.editable) {
+    throw new Error("expected an editable prop");
+  }
 
   return prop;
 };
@@ -241,6 +235,8 @@ export const NoteCard = component({
     expect(ids).toContain("one/note");
     expect(ids.length).toBeGreaterThan(3);
 
-    for (const id of ids) expect(locate(parsed, id), id).toBeDefined();
+    for (const id of ids) {
+      expect(locate(parsed, id), id).toBeDefined();
+    }
   });
 });

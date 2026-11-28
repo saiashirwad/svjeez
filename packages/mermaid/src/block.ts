@@ -1,11 +1,8 @@
-import {
-  blockDiagram,
-  type BlockDiagram,
-  type BlockItem,
-  type DiagramOptions,
-} from "@svjeez/diagrams";
+import { blockDiagram } from "@svjeez/diagrams";
+import type { BlockDiagram, BlockItem, DiagramOptions } from "@svjeez/diagrams";
 import type { Span } from "svjeez";
-import { clean, fail, sourceOf, unquote, type Line } from "./errors.ts";
+import { clean, fail, sourceOf, unquote } from "./errors.ts";
+import type { Line } from "./errors.ts";
 import type { Place } from "./types.ts";
 
 export type BlockShapeDoc =
@@ -41,7 +38,7 @@ export interface BlockGroupDoc {
   readonly id: string;
   readonly span: number;
   readonly columns?: number;
-  readonly items: readonly BlockItemDoc[];
+  readonly items: ReadonlyArray<BlockItemDoc>;
 }
 
 export type BlockItemDoc = BlockNodeDoc | BlockSpaceDoc | BlockGroupDoc;
@@ -58,14 +55,14 @@ export interface BlockDoc {
   readonly kind: "block";
   readonly source: Place;
   readonly columns?: number;
-  readonly items: readonly BlockItemDoc[];
-  readonly edges: readonly BlockEdgeDoc[];
+  readonly items: ReadonlyArray<BlockItemDoc>;
+  readonly edges: ReadonlyArray<BlockEdgeDoc>;
 }
 
 const SUPPORTED =
   'Supported: `columns N`, blocks `a` `a["text"]` `a("text")` `a(["text"])` `a{"text"}` `a(("text"))` `a[["text"]]` `a[("text")]` with a width `a:2`, block arrows `a<["text"]>(right)`, `space` or `space:N`, `block` ... `end` or `block:id:2` ... `end`, and edges `a --> b`, `a --- b`, `a ==> b`, `a -.-> b` or `a -- "text" --> b`.';
 
-const OPENERS: readonly (readonly [open: string, close: string, shape: BlockShapeDoc])[] = [
+const OPENERS: ReadonlyArray<readonly [open: string, close: string, shape: BlockShapeDoc]> = [
   ["[[", "]]", "subroutine"],
   ["[(", ")]", "cylinder"],
   ["((", "))", "circle"],
@@ -101,8 +98,9 @@ interface Ref {
 const readRef = (l: Line, s: string): [Ref, string] => {
   const id = /^\w+/.exec(s)?.[0];
 
-  if (!id)
+  if (!id) {
     return fail(l, `expected a block id, found ${JSON.stringify(s.slice(0, 12))}. ${SUPPORTED}`);
+  }
   let rest = s.slice(id.length);
   let shape: BlockShapeDoc | undefined;
   let label: string | undefined;
@@ -114,19 +112,21 @@ const readRef = (l: Line, s: string): [Ref, string] => {
       const end = trimmed.indexOf('"', 1);
       const tail = end < 0 ? "" : trimmed.slice(end + 1).trimStart();
 
-      if (!tail.startsWith(close))
+      if (!tail.startsWith(close)) {
         return fail(l, `block ${id} has a quoted label that is not closed by ${close}.`);
+      }
 
       return [trimmed.slice(1, end), tail.slice(close.length)];
     }
 
     const end = trimmed.indexOf(close);
 
-    if (end < 0)
+    if (end < 0) {
       return fail(
         l,
         `block ${id} opens with ${open} but never closes with ${close}. Quote a label that contains ${close}.`,
       );
+    }
 
     return [trimmed.slice(0, end), trimmed.slice(end + close.length)];
   };
@@ -135,18 +135,23 @@ const readRef = (l: Line, s: string): [Ref, string] => {
     const [raw, after] = text("<[", "]>", rest.slice(2));
     const named = /^\(([^)]*)\)/.exec(after);
 
-    if (!named)
+    if (!named) {
       return fail(l, `block arrow ${id} needs a direction, as in ${id}<["text"]>(right).`);
+    }
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
     const dirs = named[1]!.split(",").map((d) => d.trim());
 
-    if (!dirs.every((d) => ARROWS.has(d)))
+    if (!dirs.every((d) => ARROWS.has(d))) {
       return fail(l, `block arrow ${id} points ${named[1]}. Use right, left, up, down, x or y.`);
+    }
 
-    if (dirs.length !== 1)
+    if (dirs.length !== 1) {
       return fail(
         l,
         `block arrow ${id} points two ways. svjeez draws one arrow per block: use x for both left and right, y for both up and down.`,
       );
+    }
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
     shape = ARROWS.get(dirs[0]!);
     label = clean(raw);
     rest = after.slice(named[0].length);
@@ -165,23 +170,30 @@ const readRef = (l: Line, s: string): [Ref, string] => {
       label = clean(raw);
       rest = after;
 
-      if (label === "") return fail(l, `block ${id} has an empty label.`);
+      if (label === "") {
+        return fail(l, `block ${id} has an empty label.`);
+      }
     }
   }
 
   const width = /^:(\d+)/.exec(rest);
 
-  if (width) rest = rest.slice(width[0].length);
+  if (width) {
+    rest = rest.slice(width[0].length);
+  }
   const span = width ? Number(width[1]) : 1;
 
-  if (span < 1) return fail(l, `block ${id} is ${span} columns wide. Write a width of 1 or more.`);
+  if (span < 1) {
+    return fail(l, `block ${id} is ${span} columns wide. Write a width of 1 or more.`);
+  }
 
   return [{ id, shape, label, span }, rest];
 };
 
-export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
-  if (!/^block(?:-beta)?$/.test(header.text))
+export const parseBlock = (header: Line, body: ReadonlyArray<Line>): BlockDoc => {
+  if (!/^block(?:-beta)?$/.test(header.text)) {
     return fail(header, `cannot read the block header. Write \`block-beta\`. ${SUPPORTED}`);
+  }
 
   const root: Draft<BlockDoc> = {
     kind: "block",
@@ -190,15 +202,16 @@ export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
     edges: [],
   };
 
-  const edges: BlockEdgeDoc[] = [];
+  const edges: Array<BlockEdgeDoc> = [];
   const placed = new Map<string, Draft<BlockNodeDoc> | Draft<BlockGroupDoc>>();
 
-  const stack: { items: BlockItemDoc[]; group?: Draft<BlockGroupDoc>; line?: Line }[] = [
+  const stack: Array<{ items: Array<BlockItemDoc>; group?: Draft<BlockGroupDoc>; line?: Line }> = [
     { items: [] },
   ];
 
   let anonymous = 0;
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
   const here = () => stack.at(-1)!;
 
   const touch = (l: Line, ref: Ref): void => {
@@ -219,10 +232,13 @@ export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
       return;
     }
 
-    if (ref.shape === undefined) return;
+    if (ref.shape === undefined) {
+      return;
+    }
 
-    if (known.kind === "group")
+    if (known.kind === "group") {
       return fail(l, `${ref.id} names a block group, which cannot take a shape or label.`);
+    }
     known.shape = ref.shape;
     known.label = ref.label ?? known.label;
   };
@@ -230,19 +246,21 @@ export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
   for (const l of body) {
     const word = UNSUPPORTED.exec(l.text)?.[1];
 
-    if (word)
+    if (word) {
       return fail(
         l,
         `${word} is not supported: svjeez themes and positions diagrams itself. ${SUPPORTED}`,
       );
+    }
 
     const columns = /^columns\s+(\S+)$/.exec(l.text);
 
     if (columns) {
       const n = columns[1] === "auto" ? undefined : Number(columns[1]);
 
-      if (n !== undefined && !(Number.isInteger(n) && n >= 1))
+      if (n !== undefined && !(Number.isInteger(n) && n >= 1)) {
         return fail(l, "columns needs a whole number of 1 or more, or `auto`.");
+      }
       const target = here().group ?? root;
       target.columns = n;
       continue;
@@ -253,8 +271,10 @@ export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
     if (open) {
       const id = open[1] ?? `group-${++anonymous}`;
 
-      if (placed.has(id)) return fail(l, `the id ${id} is already used. Give each block its own.`);
-      const items: BlockItemDoc[] = [];
+      if (placed.has(id)) {
+        return fail(l, `the id ${id} is already used. Give each block its own.`);
+      }
+      const items: Array<BlockItemDoc> = [];
 
       const group: Draft<BlockGroupDoc> = {
         kind: "group",
@@ -270,11 +290,17 @@ export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
     }
 
     if (l.text === "end") {
-      if (stack.length === 1) return fail(l, "`end` closes a block, and none is open.");
-      const closed = stack.pop()!;
+      if (stack.length === 1) {
+        return fail(l, "`end` closes a block, and none is open.");
+      }
+      const closed = stack.pop();
+      if (closed === undefined || closed === null) {
+        throw new Error("Expected closed to be present.");
+      }
 
-      if (closed.items.length === 0)
+      if (closed.items.length === 0) {
         return fail(l, "this block group is empty. Put a block in it, or leave it out.");
+      }
       continue;
     }
 
@@ -287,7 +313,9 @@ export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
       if (space) {
         const span = space[1] === undefined ? 1 : Number(space[1]);
 
-        if (span < 1) return fail(l, "space needs a width of 1 or more.");
+        if (span < 1) {
+          return fail(l, "space needs a width of 1 or more.");
+        }
         here().items.push({ kind: "space", span });
         rest = rest.slice(space[0].length).trimStart();
         last = undefined;
@@ -298,19 +326,27 @@ export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
       const plain = last && !labelled ? PLAIN.exec(rest) : null;
 
       if (last && (labelled || plain)) {
-        const match = (labelled ?? plain)!;
+        const match = labelled ?? plain;
+        if (match === undefined || match === null) {
+          throw new Error("Expected match to be present.");
+        }
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
         const token = labelled ? match[2]! : match[0];
         const after = rest.slice(match[0].length).trimStart();
 
-        if (after === "") return fail(l, "an edge needs a block after it.");
+        if (after === "") {
+          return fail(l, "an edge needs a block after it.");
+        }
         const [next, afterNext] = readRef(l, after);
         touch(l, next);
 
-        if (next.id === last.id)
+        if (next.id === last.id) {
           return fail(l, `${last.id} points back to itself. Edges join two different blocks.`);
+        }
         edges.push({
           from: last.id,
           to: next.id,
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
           ...(labelled && { label: clean(unquote(match[1]!)) }),
           line: token.includes(".") ? "dotted" : token.startsWith("=") ? "thick" : "solid",
           arrow: token.endsWith(">"),
@@ -327,15 +363,22 @@ export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
     }
   }
 
-  if (stack.length > 1)
+  if (stack.length > 1) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
     return fail(stack.at(-1)!.line!, "this block is never closed. Add `end` after its cells.");
+  }
 
-  for (const e of edges)
-    if (!placed.has(e.from) || !placed.has(e.to))
+  for (const e of edges) {
+    if (!placed.has(e.from) || !placed.has(e.to)) {
       return fail(header, "an edge names a block that does not exist.");
+    }
+  }
 
-  if (!placed.size) return fail(header, "the block diagram has no blocks.");
+  if (!placed.size) {
+    return fail(header, "the block diagram has no blocks.");
+  }
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
   root.items = stack[0]!.items;
   root.edges = edges;
 
@@ -343,15 +386,18 @@ export const parseBlock = (header: Line, body: readonly Line[]): BlockDoc => {
 };
 
 const itemOf = (item: BlockItemDoc): BlockItem => {
-  if (item.kind === "space") return { space: item.span };
+  if (item.kind === "space") {
+    return { space: item.span };
+  }
 
-  if (item.kind === "group")
+  if (item.kind === "group") {
     return {
       id: item.id,
       span: item.span,
       columns: item.columns,
       cells: item.items.map(itemOf),
     };
+  }
 
   return { id: item.id, label: item.label, shape: item.shape, span: item.span };
 };

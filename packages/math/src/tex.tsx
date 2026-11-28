@@ -1,24 +1,22 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  path,
-  through,
-  within,
-  type Anim,
-  type Geometry,
-  type Paint,
-  type SceneElement,
-  type Vec,
-  type Common,
-  type Hex,
-  type Place,
-  type TextAnchorPlace,
+import { Group, Shape, path, through, within } from "svjeez";
+import type {
+  Anim,
+  Geometry,
+  Paint,
+  SceneElement,
+  Vec,
+  Common,
+  Hex,
+  Place,
+  TextAnchorPlace,
 } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import { typeset, type Mark, type Typeset } from "./mathjax.ts";
-import { mapRing, pointsOf, type Ring } from "./path.ts";
+import { typeset } from "./mathjax.ts";
+import type { Mark, Typeset } from "./mathjax.ts";
+import { mapRing, pointsOf } from "./path.ts";
+import type { Ring } from "./path.ts";
 
 export interface TexOptions {
   readonly size: number;
@@ -27,7 +25,7 @@ export interface TexOptions {
 }
 
 export interface TexProps extends Omit<Common, "anchor">, TexOptions {
-  readonly children: string | readonly string[];
+  readonly children: string | ReadonlyArray<string>;
   readonly fill: Anim<Paint>;
   readonly colors?: Readonly<Record<string, Anim<Paint>>>;
   /**
@@ -46,7 +44,7 @@ export interface TexBox {
 
 export interface TexMeasure extends TexBox {
   readonly baseline: number;
-  readonly parts: readonly string[];
+  readonly parts: ReadonlyArray<string>;
   part(id: string): TexBox;
 }
 
@@ -73,8 +71,12 @@ const isFraction = (anchor: TextAnchorPlace): anchor is readonly [number, number
 
 const fractionOf = (anchor: TextAnchorPlace): Vec => {
   if (isFraction(anchor)) {
-    if (anchor.length === 2 && anchor.every(Number.isFinite)) return anchor;
-  } else if (Object.hasOwn(PLACES, anchor)) return PLACES[anchor];
+    if (anchor.length === 2 && anchor.every(Number.isFinite)) {
+      return anchor;
+    }
+  } else if (Object.hasOwn(PLACES, anchor)) {
+    return PLACES[anchor];
+  }
 
   throw new SceneError(
     `<Tex> takes an anchor that names a place, such as "center" or "baseline-left", or two fractions of its box such as [0.5, 1], got ${JSON.stringify(anchor)}.`,
@@ -93,16 +95,17 @@ const typesetOnce = (source: string, display: boolean): Typeset => {
 };
 
 const sourceOf = (children: TexProps["children"]): string => {
-  const given: readonly unknown[] = Array.isArray(children) ? children : [children];
+  const given: ReadonlyArray<unknown> = Array.isArray(children) ? children : [children];
 
   if (
     !given.every((part): part is string => typeof part === "string") ||
     given.join("").trim() === ""
-  )
+  ) {
     throw new SceneError(
       "<Tex> holds no TeX source.",
       "Write it as a string child: <Tex size={32} fill={…}>{String.raw`\\frac{a}{b}`}</Tex>.",
     );
+  }
 
   return given.join("");
 };
@@ -112,7 +115,7 @@ const round = (n: number): number => Math.round(n * 100) / 100 + 0;
 const tenth = (n: number): number => Math.round(n * 10) / 10 + 0;
 
 interface Laid {
-  readonly marks: readonly (Mark & { readonly rings: readonly Ring[] })[];
+  readonly marks: ReadonlyArray<Mark & { readonly rings: ReadonlyArray<Ring> }>;
   readonly width: number;
   readonly height: number;
   readonly origin: Vec;
@@ -120,8 +123,9 @@ interface Laid {
 }
 
 const lay = (source: string, { size, display = true, anchor = "top-left" }: TexOptions): Laid => {
-  if (!(size > 0 && Number.isFinite(size)))
+  if (!(size > 0 && Number.isFinite(size))) {
     throw new SceneError(`<Tex> needs a size above 0, the pixels in one em, got ${size}.`);
+  }
   const { box, marks } = typesetOnce(source, display);
   const k = size / 1000;
   const [width, height, baseline] = [box[2] * k, box[3] * k, -box[1] * k];
@@ -142,17 +146,18 @@ const lay = (source: string, { size, display = true, anchor = "top-left" }: TexO
   };
 };
 
-const geometryOf = (rings: readonly Ring[]): Geometry =>
+const geometryOf = (rings: ReadonlyArray<Ring>): Geometry =>
   rings.reduce((built, ring) => {
     let next = built.moveTo(ring.start);
 
-    for (const { to, via } of ring.segments)
+    for (const { to, via } of ring.segments) {
       next = via ? next.curveTo(via[0], via[1], to) : next.lineTo(to);
+    }
 
     return next.close();
   }, path());
 
-const boxOf = (rings: readonly Ring[]): TexBox => {
+const boxOf = (rings: ReadonlyArray<Ring>): TexBox => {
   const points = rings.flatMap(pointsOf);
   const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
@@ -160,7 +165,7 @@ const boxOf = (rings: readonly Ring[]): TexBox => {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 };
 
-const partList = (marks: readonly Mark[]): string[] => [
+const partList = (marks: ReadonlyArray<Mark>): Array<string> => [
   ...new Set(marks.flatMap((mark) => mark.parts)),
 ];
 
@@ -178,13 +183,14 @@ const measure = (source: string, options: TexOptions): TexMeasure => {
     part(id) {
       const marks = laid.marks.filter((mark) => mark.parts.includes(id));
 
-      if (marks.length === 0)
+      if (marks.length === 0) {
         throw new SceneError(
           `Tex.measure() found no part "${id}" in ${JSON.stringify(source)}.`,
           parts.length > 0
             ? `Its parts are ${parts.map((p) => `"${p}"`).join(", ")}.`
             : `Name one with \\cssId{${id}}{…}.`,
         );
+      }
 
       return boxOf(marks.flatMap((mark) => mark.rings));
     },
@@ -200,36 +206,41 @@ const isHex = (color: string): color is Hex => /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i
 
 interface Tree {
   readonly id?: string;
-  readonly items: (Mark | Tree)[];
+  readonly items: Array<Mark | Tree>;
 }
 
 const isTree = (item: Mark | Tree): item is Tree => "items" in item;
 
-const treeOf = (marks: readonly Mark[], source: string): Tree => {
+const treeOf = (marks: ReadonlyArray<Mark>, source: string): Tree => {
   const root: Tree = { items: [] };
   const seen = new Set<string>();
-  const stack: Tree[] = [root];
+  const stack: Array<Tree> = [root];
 
   for (const mark of marks) {
     let depth = 1;
 
-    while (depth < stack.length && stack[depth]!.id === mark.parts[depth - 1]) depth++;
+    while (depth < stack.length && stack[depth]?.id === mark.parts[depth - 1]) {
+      depth++;
+    }
     stack.length = depth;
+    let parent = stack.at(-1) ?? root;
 
     for (const id of mark.parts.slice(depth - 1)) {
-      if (seen.has(id))
+      if (seen.has(id)) {
         throw new SceneError(
           `<Tex> names two parts "${id}" in ${JSON.stringify(source)}.`,
-          "Give each \\cssId{…} its own name.",
+          String.raw`Give each \cssId{…} its own name.`,
         );
+      }
       seen.add(id);
       const tree: Tree = { id, items: [] };
 
-      stack.at(-1)!.items.push(tree);
+      parent.items.push(tree);
       stack.push(tree);
+      parent = tree;
     }
 
-    stack.at(-1)!.items.push(mark);
+    parent.items.push(mark);
   }
 
   return root;
@@ -260,11 +271,18 @@ export function Tex({
   const step = total > 1 ? (1 - share) / (total - 1) : 0;
 
   const paintOf = (mark: Mark): Anim<Paint> => {
-    if (mark.color === undefined) return fill;
+    if (mark.color === undefined) {
+      return fill;
+    }
 
-    if (Object.hasOwn(colors, mark.color)) return colors[mark.color]!;
+    const color = Object.hasOwn(colors, mark.color) ? colors[mark.color] : undefined;
+    if (color !== undefined) {
+      return color;
+    }
 
-    if (isHex(mark.color)) return mark.color;
+    if (isHex(mark.color)) {
+      return mark.color;
+    }
 
     throw new SceneError(
       `<Tex> colors part of ${JSON.stringify(source)} with \\color{${mark.color}}, which its colors don't name.`,
@@ -273,13 +291,15 @@ export function Tex({
   };
 
   let index = 0;
-  const outlines: SceneElement[] = [];
+  const outlines: Array<SceneElement> = [];
 
-  const build = (tree: Tree): SceneElement[] => {
+  const build = (tree: Tree): Array<SceneElement> => {
     const counts = new Map<string, number>();
 
     return tree.items.map((item) => {
-      if (isTree(item)) return <Group key={item.id}>{build(item)}</Group>;
+      if (isTree(item)) {
+        return <Group key={item.id}>{build(item)}</Group>;
+      }
       const name = NAMES.get(item.char) ?? (item.char.trim() || "symbol");
       const count = (counts.get(name) ?? 0) + 1;
 
@@ -295,17 +315,18 @@ export function Tex({
       const paint = paintOf(item);
       const begin = index++ * step;
 
-      if (draw !== undefined)
+      if (draw !== undefined) {
         outlines.push(
           <Shape
             key={`${outlines.length}`}
             geometry={geometry}
             at={at}
-            stroke={{ paint: paint, width: round(size * 0.025), join: "round" }}
+            stroke={{ paint, width: round(size * 0.025), join: "round" }}
             draw={within(draw, begin, begin + share * 0.7)}
             opacity={through(within(draw, begin + share * 0.7, begin + share), (p) => 1 - p)}
           />,
         );
+      }
 
       return (
         <Shape

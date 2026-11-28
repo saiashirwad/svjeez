@@ -1,4 +1,5 @@
-import { openScene, type CaptureOptions } from "svjeez/frames";
+import { openScene } from "svjeez/frames";
+import type { CaptureOptions } from "svjeez/frames";
 
 export type Format = "png" | "webp" | "jpeg";
 
@@ -10,11 +11,13 @@ export interface SnapshotOptions extends CaptureOptions {
 }
 
 export const checkEncoding = (format: Format, quality: number): void => {
-  if (!["png", "jpeg", "webp"].includes(format))
+  if (!["png", "jpeg", "webp"].includes(format)) {
     throw new Error(`Image format must be png, jpeg or webp, got ${format}.`);
+  }
 
-  if (!(Number.isFinite(quality) && quality >= 0 && quality <= 1))
+  if (!(Number.isFinite(quality) && quality >= 0 && quality <= 1)) {
     throw new Error(`Image quality must be from 0 to 1, got ${quality}.`);
+  }
 };
 
 /**
@@ -32,7 +35,9 @@ export const snapshot = async (
   try {
     const png = await scene.capture(at(scene.duration));
 
-    if (format === "png") return png;
+    if (format === "png") {
+      return png;
+    }
 
     const base64 = await scene.evaluate(
       async ({ data, format, quality }) => {
@@ -42,7 +47,10 @@ export const snapshot = async (
         const canvas = document.createElement("canvas");
         canvas.width = image.naturalWidth;
         canvas.height = image.naturalHeight;
-        const context = canvas.getContext("2d")!;
+        const context = canvas.getContext("2d");
+        if (!context) {
+          throw new Error("Image encoding needs a 2D canvas context.");
+        }
 
         if (format === "jpeg") {
           context.fillStyle = "#fff";
@@ -51,7 +59,12 @@ export const snapshot = async (
 
         context.drawImage(image, 0, 0);
 
-        return canvas.toDataURL(`image/${format}`, quality).split(",")[1]!;
+        const url = canvas.toDataURL(`image/${format}`, quality);
+        const comma = url.indexOf(",");
+        if (comma < 0) {
+          throw new Error("Canvas did not produce an encoded image.");
+        }
+        return url.slice(comma + 1);
       },
       { data: Buffer.from(png).toString("base64"), format, quality },
     );

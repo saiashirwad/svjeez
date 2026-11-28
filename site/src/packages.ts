@@ -12,7 +12,7 @@ const manifests = import.meta.glob<{ name: string; description: string }>(
 );
 
 /** Every package in the workspace, `svjeez` first. */
-export const packages: Package[] = Object.entries(manifests)
+export const packages: Array<Package> = Object.entries(manifests)
   .map(([path, { name, description }]) => ({
     name,
     description,

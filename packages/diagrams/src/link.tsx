@@ -1,22 +1,11 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  circle,
-  line,
-  path,
-  polygon,
-  through,
-  type Anim,
-  type Geometry,
-  type SceneElement,
-  type Color,
-  type StrokeProps,
-} from "svjeez";
+import { Group, Shape, circle, line, path, polygon, through } from "svjeez";
+import type { Anim, Geometry, SceneElement, Color, StrokeProps } from "svjeez";
 
 import { curve, vec } from "./curve.ts";
 import type { Point } from "./layout/box.ts";
-import { Route, type Look } from "./kit.tsx";
+import { Route } from "./kit.tsx";
+import type { Look } from "./kit.tsx";
 
 /** What is drawn at one end of a class relationship. */
 export type ClassEnd = "none" | "triangle" | "diamond" | "diamond-filled" | "arrow";
@@ -83,7 +72,7 @@ const markerOf = (end: End, tip: Point, ux: number, uy: number): Marker => {
 export interface LinkProps {
   readonly key: string;
   readonly look: Look;
-  readonly points: readonly Point[];
+  readonly points: ReadonlyArray<Point>;
   readonly start: End;
   readonly end: End;
   readonly dashed?: boolean;
@@ -111,7 +100,9 @@ export const Link = ({ look: l, ...e }: LinkProps): SceneElement => {
   const solid: StrokeProps = { paint: color, width: 1.5, cap: "round", join: "round" };
   const length = new Route([e.points]).length || 1;
   const reach = Math.min(1, Math.max(0, 1 - REACH / length));
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const [first, second] = [e.points[0]!, e.points[1]!];
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const [last, before] = [e.points.at(-1)!, e.points.at(-2)!];
 
   const ends = [

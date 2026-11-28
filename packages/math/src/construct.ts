@@ -1,4 +1,5 @@
-import { path, type Geometry, type Vec } from "svjeez";
+import { path } from "svjeez";
+import type { Geometry, Vec } from "svjeez";
 import { SceneError } from "svjeez/tools";
 
 const DEG = Math.PI / 180;
@@ -37,10 +38,11 @@ export const meet = (a: readonly [Vec, Vec], b: readonly [Vec, Vec]): Vec => {
   const [q, s] = [b[0], sub(b[1], b[0])];
   const denominator = cross(r, s);
 
-  if (Math.abs(denominator) < 1e-9)
+  if (Math.abs(denominator) < 1e-9) {
     fail(
       `meet() found no point: the line through ${show(a[0])} and ${show(a[1])} runs parallel to the one through ${show(b[0])} and ${show(b[1])}.`,
     );
+  }
 
   return add(p, times(r, cross(sub(q, p), s) / denominator));
 };
@@ -52,7 +54,7 @@ export interface Circle {
 
 const isCircle = (value: Circle | readonly [Vec, Vec]): value is Circle => "center" in value;
 
-export const crossings = (a: Circle, b: Circle | readonly [Vec, Vec]): Vec[] => {
+export const crossings = (a: Circle, b: Circle | readonly [Vec, Vec]): Array<Vec> => {
   if (!isCircle(b)) {
     const [p, q] = b;
     const d = unit(sub(q, p), "crossings()");
@@ -60,7 +62,9 @@ export const crossings = (a: Circle, b: Circle | readonly [Vec, Vec]): Vec[] => 
     const along = -(f[0] * d[0] + f[1] * d[1]);
     const gap = a.radius ** 2 - (f[0] ** 2 + f[1] ** 2 - along ** 2);
 
-    if (gap < -1e-9) return [];
+    if (gap < -1e-9) {
+      return [];
+    }
     const half = Math.sqrt(Math.max(0, gap));
 
     return [add(p, times(d, along - half)), add(p, times(d, along + half))];
@@ -73,8 +77,9 @@ export const crossings = (a: Circle, b: Circle | readonly [Vec, Vec]): Vec[] => 
     apart < 1e-9 ||
     apart > a.radius + other.radius + 1e-9 ||
     apart < Math.abs(a.radius - other.radius) - 1e-9
-  )
+  ) {
     return [];
+  }
   const along = (a.radius ** 2 - other.radius ** 2 + apart ** 2) / (2 * apart);
   const half = Math.sqrt(Math.max(0, a.radius ** 2 - along ** 2));
   const d = times(sub(other.center, a.center), 1 / apart);
@@ -131,8 +136,9 @@ export const compass = (
 ): Geometry => {
   const radius = distance(center, through);
 
-  if (!(radius > 0))
+  if (!(radius > 0)) {
     fail(`compass() needs a point away from its center, got ${show(through)} for both.`);
+  }
 
   return arcPath(center, radius, angleOf(sub(through, center)), sweep);
 };
@@ -146,9 +152,13 @@ export const angle = (
   const start = angleOf(sub(from, vertex));
   let sweep = angleOf(sub(to, vertex)) - start;
 
-  while (sweep > 180) sweep -= 360;
+  while (sweep > 180) {
+    sweep -= 360;
+  }
 
-  while (sweep < -180) sweep += 360;
+  while (sweep < -180) {
+    sweep += 360;
+  }
 
   return arcPath(vertex, radius, start, sweep);
 };
@@ -192,8 +202,9 @@ export const brace = (
   width: number,
   { height = 10 }: { readonly height?: number } = {},
 ): Geometry => {
-  if (!(width > 0 && height > 0))
+  if (!(width > 0 && height > 0)) {
     fail(`brace() needs a width and height above 0, got ${width} and ${height}.`);
+  }
   const [w, h] = [width, height];
   const r = Math.min(h / 2, w / 4);
   const mid = h / 2;

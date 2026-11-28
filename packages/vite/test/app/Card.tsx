@@ -7,6 +7,7 @@ export interface CardProps {
 export default function Card({ title, done, onToggle }: CardProps) {
   return (
     <button
+      type="button"
       id="card"
       onClick={onToggle}
       style={{

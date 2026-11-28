@@ -1,4 +1,5 @@
-import { google, type GoogleOptions } from "@svjeez/fonts";
+import { google } from "@svjeez/fonts";
+import type { GoogleOptions } from "@svjeez/fonts";
 import { casual, handwrite } from "@svjeez/fonts/handwriting";
 
 const options: GoogleOptions = { weight: 500, ligatures: false };

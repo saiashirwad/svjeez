@@ -13,9 +13,8 @@ import {
   shadow,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const TILE = 136;

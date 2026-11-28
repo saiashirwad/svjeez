@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import { Code, codeLayout, codeTokens, ts } from "@svjeez/code";
 import { tomorrow } from "@svjeez/code/palettes";
 import {
@@ -36,7 +37,7 @@ const steps = [
 ];
 
 const brightness = (key: string) => {
-  const at = (i: number) => (steps[i]!.lit.includes(key) ? 1 : 0.25);
+  const at = (i: number) => (required(steps[i]).lit.includes(key) ? 1 : 0.25);
 
   return steps
     .slice(1)

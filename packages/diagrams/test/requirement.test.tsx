@@ -1,10 +1,34 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, circle, font, scene, span, type Child } from "svjeez";
+import { Group, Shape, circle, font, scene, span } from "svjeez";
+import type { Child } from "svjeez";
 
 import { SceneError, check, svg } from "svjeez/tools";
 import type { DiagramColors } from "../src/kit.tsx";
 import { requirementDiagram } from "../src/requirement.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const onlyHelper = (type: "contains" | "traces") =>
+  svg.emit(
+    draw(
+      requirementDiagram(
+        {
+          nodes: { a: { stereotype: "R" }, b: { stereotype: "R" } },
+          relations: [{ from: "a", to: "b", type }],
+        },
+        options,
+      ).node,
+    ),
+  );
+
+const badHelper = (relations: ReadonlyArray<object>, extra = {}) =>
+  thrown(() =>
+    requirementDiagram(
+      // SAFETY: the test feeds deliberately wrong input.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
+      { nodes: { a: { stereotype: "R" }, b: { stereotype: "R" } }, relations } as never,
+      { ...options, ...extra },
+    ),
+  );
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
@@ -34,7 +58,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -65,8 +91,9 @@ describe("requirementDiagram", () => {
   test("draws stereotypes, fields and relationship labels without layout problems", () => {
     const markup = svg.emit(draw(make().node));
 
-    for (const text of ["«Requirement»", "«Element»", "Orders must be", "1.1", "«satisfies»"])
+    for (const text of ["«Requirement»", "«Element»", "Orders must be", "1.1", "«satisfies»"]) {
       expect(markup).toContain(text);
+    }
     expect(errorsOf(make().node)).toEqual([]);
   });
 
@@ -85,21 +112,8 @@ describe("requirementDiagram", () => {
   });
 
   test("contains is a solid line and the other relations are dashed", () => {
-    const only = (type: "contains" | "traces") =>
-      svg.emit(
-        draw(
-          requirementDiagram(
-            {
-              nodes: { a: { stereotype: "R" }, b: { stereotype: "R" } },
-              relations: [{ from: "a", to: "b", type }],
-            },
-            options,
-          ).node,
-        ),
-      );
-
-    expect(only("contains")).not.toContain("stroke-dasharray");
-    expect(only("traces")).toContain("stroke-dasharray");
+    expect(onlyHelper("contains")).not.toContain("stroke-dasharray");
+    expect(onlyHelper("traces")).toContain("stroke-dasharray");
   });
 
   test("nodes enter one beat each and relationships draw on with their later end", () => {
@@ -131,19 +145,13 @@ describe("requirementDiagram", () => {
   });
 
   test("reports bad input in one sentence with a fix", () => {
-    const bad = (relations: readonly object[], extra = {}) =>
-      thrown(() =>
-        requirementDiagram(
-          // SAFETY: the test feeds deliberately wrong input.
-          { nodes: { a: { stereotype: "R" }, b: { stereotype: "R" } }, relations } as never,
-          { ...options, ...extra },
-        ),
-      );
-
-    expect(bad([{ from: "a", to: "z", type: "traces" }]).problem).toContain('relation 1 names "z"');
-    expect(bad([{ from: "a", to: "b", type: "likes" }]).problem).toContain('"likes"');
+    expect(badHelper([{ from: "a", to: "z", type: "traces" }]).problem).toContain(
+      'relation 1 names "z"',
+    );
+    expect(badHelper([{ from: "a", to: "b", type: "likes" }]).problem).toContain('"likes"');
     // SAFETY: the test passes a direction the types would reject.
-    expect(bad([], { direction: "UP" as "TB" }).problem).toContain(
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
+    expect(badHelper([], { direction: "UP" as "TB" }).problem).toContain(
       'direction "TB", "LR", "BT" or "RL"',
     );
   });

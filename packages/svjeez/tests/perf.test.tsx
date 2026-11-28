@@ -18,9 +18,13 @@ const pulse = svg.emit(
 
 const browser = await measurePerf(pulse, { ms: 200, windows: 1 }).then(
   () => true,
-  (error: Error) => {
-    if (process.env.CI) throw error;
-    console.warn(`skipping perf tests: ${error.message.split("\n")[0]}`);
+  (error: unknown) => {
+    if (process.env.CI) {
+      throw error;
+    }
+    console.warn(
+      `skipping perf tests: ${(Error.isError(error) ? error.message : String(error)).split("\n")[0]}`,
+    );
 
     return false;
   },
@@ -55,14 +59,16 @@ describe.if(browser)("measurePerf", () => {
   test("keeps windows inside a scene that plays once", async () => {
     const report = await measurePerf(pulse, { ms: 500, windows: 2, duration: 2, loops: false });
 
-    for (const w of report.windows) expect(w.to).toBeLessThanOrEqual(2);
+    for (const w of report.windows) {
+      expect(w.to).toBeLessThanOrEqual(2);
+    }
   });
 
   test("svjeez perf prints a summary and --fail-under exits 1", () => {
     const file = join(mkdtempSync(join(tmpdir(), "svjeez-perf-")), "scene.svg");
     writeFileSync(file, pulse);
 
-    const cli = (...args: string[]) =>
+    const cli = (...args: Array<string>) =>
       Bun.spawnSync([
         process.execPath,
         join(import.meta.dir, "../src/cli.ts"),

@@ -1,9 +1,29 @@
 import type { Fields, Param, ScalarParam, Schema } from "svjeez";
-import type { JsonObject, JsonSchema } from "./types.ts";
+import type { Json, JsonObject, JsonSchema } from "./types.ts";
+
+const isJson = (value: unknown): value is Json =>
+  value === null ||
+  typeof value === "string" ||
+  typeof value === "boolean" ||
+  (typeof value === "number" && Number.isFinite(value)) ||
+  (Array.isArray(value) ? value.every(isJson) : isJsonObject(value));
+
+export const isJsonObject = (value: unknown): value is JsonObject =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every(isJson);
 
 /** Plain data out of anything JSON-shaped, as a library hands it over: what a facade or another language receives. */
-export const toJson = <Value extends {}>(value: Value): JsonObject =>
-  JSON.parse(JSON.stringify(value));
+export const toJson = (value: unknown): JsonObject => {
+  // JSON serialization deliberately removes undefined properties and honors toJSON.
+  const serialized = JSON.stringify(value);
+  const parsed: unknown = JSON.parse(serialized);
+  if (!isJsonObject(parsed)) {
+    throw new TypeError("Expected a JSON object.");
+  }
+  return parsed;
+};
 
 const scalar = (p: ScalarParam) => {
   const common = { ...(p.label !== undefined && { title: p.label }), default: p.value };

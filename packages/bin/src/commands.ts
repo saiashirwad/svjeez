@@ -52,7 +52,7 @@ const fail = (message: string): never => {
   process.exit(1);
 };
 
-export const initCommand = async (args: string[]): Promise<void> => {
+export const initCommand = async (args: Array<string>): Promise<void> => {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -63,7 +63,7 @@ export const initCommand = async (args: string[]): Promise<void> => {
   const given = await assets();
   const home = join(folder, ".svjeez");
   const types = join(home, "types");
-  const wrote: string[] = [];
+  const wrote: Array<string> = [];
 
   const files = [
     ...Object.entries(given.types).map(([path, text]) => [join(types, path), text] as const),
@@ -82,11 +82,11 @@ export const initCommand = async (args: string[]): Promise<void> => {
 
   const tsconfig = join(folder, "tsconfig.json");
 
-  if (existsSync(tsconfig) && !values.force)
+  if (existsSync(tsconfig) && !values.force) {
     console.warn(
       "tsconfig.json is already here, so it was left alone. Run with --force to replace it, or copy the paths from `svjeez init --force` in an empty folder.",
     );
-  else {
+  } else {
     await writeFile(tsconfig, `${JSON.stringify(tsconfigFor(given, folder, home), null, 2)}\n`);
     wrote.push("tsconfig.json");
   }
@@ -101,16 +101,19 @@ export const initCommand = async (args: string[]): Promise<void> => {
   const where = relative(process.cwd(), folder) || ".";
   console.log(`wrote ${wrote.join(", ")} in ${where}`);
 
-  if (scenes.length === 0)
+  if (scenes.length === 0) {
     console.log(
       `next: svjeez check ${join(where, "scene.tsx")}, then svjeez frames ${join(where, "scene.tsx")} --sheet`,
     );
+  }
 };
 
 const registry = async () => (await import("playwright-core/lib/coreBundle")).registry;
 
-export const browserCommand = async (args: string[]): Promise<void> => {
-  if (args[0] !== "install") fail(`usage:\n  svjeez browser install`);
+export const browserCommand = async (args: Array<string>): Promise<void> => {
+  if (args[0] !== "install") {
+    fail(`usage:\n  svjeez browser install`);
+  }
 
   await (await registry()).installBrowsersForNpmInstall(["chromium-headless-shell"]);
 };
@@ -119,8 +122,10 @@ export const browserCommand = async (args: string[]): Promise<void> => {
  * Playwright downloads a browser in a child process: it forks its oopBrowserDownload.js, which a compiled binary
  * runs as itself with that path as the first argument. Answer for it when that is the case.
  */
-export const downloadChild = async (argv: readonly string[]): Promise<boolean> => {
-  if (!argv[2]?.endsWith("oopBrowserDownload.js")) return false;
+export const downloadChild = async (argv: ReadonlyArray<string>): Promise<boolean> => {
+  if (!argv[2]?.endsWith("oopBrowserDownload.js")) {
+    return false;
+  }
 
   (await registry()).runOopDownloadBrowserMain();
 

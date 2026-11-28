@@ -1,22 +1,39 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Fragment,
-  Group,
-  Shape,
-  Text,
-  circle,
-  font as fonts,
-  h,
-  scene,
-  type SceneElement,
-} from "svjeez";
-import { svg, type Model } from "svjeez/tools";
+import { Fragment, Group, Shape, Text, circle, font as fonts, h, scene } from "svjeez";
+import type { SceneElement } from "svjeez";
+import { svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const made = (build: () => SceneElement): Model.Scene =>
   scene({ size: [100, 40], duration: 1, title: "h" }, build);
 
 const font = await fonts.load(fontFixture("SpaceMono-Regular"));
+
+const checkTypesPropsAndChildrenFromTheComponent = (): Array<SceneElement> => [
+  // @ts-expect-error: Shape has no `radius` prop
+  h(Shape, { geometry: circle(1), radius: 2 }),
+  // @ts-expect-error: a Group's children are scene elements, not text
+  h(Group, null, "text"),
+  // @ts-expect-error: Text needs a font
+  h(Text, { size: 10 }, "hi"),
+];
+
+const NeedsRequiresWhatTheComponentRequiresAsJSXDoes = (_props: {
+  readonly label: string;
+}): SceneElement => h(Fragment);
+
+const WantsRequiresWhatTheComponentRequiresAsJSXDoes = (_props: {
+  readonly children: SceneElement;
+}): SceneElement => h(Fragment);
+
+const ManyRequiresWhatTheComponentRequiresAsJSXDoes = (_props: {
+  readonly children: ReadonlyArray<SceneElement>;
+}): SceneElement => h(Fragment);
+
+const FreeRequiresWhatTheComponentRequiresAsJSXDoes = (_props: {
+  readonly tint?: string;
+}): SceneElement => h(Fragment);
 
 describe("h", () => {
   test("builds the same scene as JSX, keys and text children included", () => {
@@ -49,7 +66,7 @@ describe("h", () => {
   });
 
   test("hands a component the same props as JSX", () => {
-    const seen: unknown[] = [];
+    const seen: Array<unknown> = [];
 
     const Probe = (props: { readonly label: string }): SceneElement => {
       seen.push(props);
@@ -77,53 +94,37 @@ describe("h", () => {
   });
 
   test("types props and children from the component", () => {
-    const check = (): SceneElement[] => [
-      // @ts-expect-error: Shape has no `radius` prop
-      h(Shape, { geometry: circle(1), radius: 2 }),
-      // @ts-expect-error: a Group's children are scene elements, not text
-      h(Group, null, "text"),
-      // @ts-expect-error: Text needs a font
-      h(Text, { size: 10 }, "hi"),
-    ];
-
-    expect(check).toBeFunction();
+    expect(checkTypesPropsAndChildrenFromTheComponent).toBeFunction();
   });
 
   test("requires what the component requires, as JSX does", () => {
-    const Needs = (_props: { readonly label: string }): SceneElement => h(Fragment);
-    const Wants = (_props: { readonly children: SceneElement }): SceneElement => h(Fragment);
-
-    const Many = (_props: { readonly children: readonly SceneElement[] }): SceneElement =>
-      h(Fragment);
-
-    const Free = (_props: { readonly tint?: string }): SceneElement => h(Fragment);
     const dot = h(Shape, { geometry: circle(1), fill: "#000000" });
 
-    const check = (): SceneElement[] => [
+    const check = (): Array<SceneElement> => [
       // @ts-expect-error: Text's props are required
       h(Text),
       // @ts-expect-error: Shape's props cannot be null
       h(Shape, null),
       // @ts-expect-error: label is required
-      h(Needs),
+      h(NeedsRequiresWhatTheComponentRequiresAsJSXDoes),
       // @ts-expect-error: label is required
-      h(Needs, null),
+      h(NeedsRequiresWhatTheComponentRequiresAsJSXDoes, null),
       // @ts-expect-error: a child is required
-      h(Wants),
+      h(WantsRequiresWhatTheComponentRequiresAsJSXDoes),
       // @ts-expect-error: a child is required
-      h(Wants, null),
+      h(WantsRequiresWhatTheComponentRequiresAsJSXDoes, null),
       // @ts-expect-error: one child, not two
-      h(Wants, null, dot, dot),
+      h(WantsRequiresWhatTheComponentRequiresAsJSXDoes, null, dot, dot),
       // @ts-expect-error: at least one child
-      h(Many, null),
-      h(Needs, { label: "x" }),
-      h(Wants, null, dot),
-      h(Many, null, dot),
-      h(Many, null, dot, dot),
-      h(Many, null, [dot, dot]),
-      h(Free),
-      h(Free, null),
-      h(Free, { tint: "red" }),
+      h(ManyRequiresWhatTheComponentRequiresAsJSXDoes, null),
+      h(NeedsRequiresWhatTheComponentRequiresAsJSXDoes, { label: "x" }),
+      h(WantsRequiresWhatTheComponentRequiresAsJSXDoes, null, dot),
+      h(ManyRequiresWhatTheComponentRequiresAsJSXDoes, null, dot),
+      h(ManyRequiresWhatTheComponentRequiresAsJSXDoes, null, dot, dot),
+      h(ManyRequiresWhatTheComponentRequiresAsJSXDoes, null, [dot, dot]),
+      h(FreeRequiresWhatTheComponentRequiresAsJSXDoes),
+      h(FreeRequiresWhatTheComponentRequiresAsJSXDoes, null),
+      h(FreeRequiresWhatTheComponentRequiresAsJSXDoes, { tint: "red" }),
       h(Group),
       h(Group, null, dot, dot),
     ];

@@ -2,7 +2,8 @@ import { Chart, area, line } from "@svjeez/charts";
 import { Code, ts } from "@svjeez/code";
 import { tomorrow } from "@svjeez/code/palettes";
 import { google } from "@svjeez/fonts";
-import { Icon, type IconData } from "@svjeez/icons";
+import { Icon } from "@svjeez/icons";
+import type { IconData } from "@svjeez/icons";
 import { flask, gitCommit, hammer, rocket } from "@svjeez/icons/tabler";
 import {
   Align,
@@ -24,10 +25,8 @@ import {
   spread,
   tokens,
   track,
-  type Ref,
-  type SceneElement,
-  type Span,
 } from "svjeez";
+import type { Ref, SceneElement, Span } from "svjeez";
 
 const theme = tokens({
   light: {
@@ -96,7 +95,7 @@ const Card = ({
   readonly icon: IconData;
   readonly title: string;
   readonly aside: SceneElement;
-  readonly children: SceneElement | readonly SceneElement[];
+  readonly children: SceneElement | ReadonlyArray<SceneElement>;
 }): SceneElement => (
   <Stack
     ref={handle}
@@ -229,7 +228,7 @@ export default scene(
             >
               <Stack gap={12}>
                 {STAGES.map((stage, i) => (
-                  <Stage {...stage} run={runs[i]!} />
+                  <Stage {...stage} run={runs[i]} />
                 ))}
               </Stack>
               <Group>

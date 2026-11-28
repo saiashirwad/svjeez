@@ -1,10 +1,21 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, circle, font, scene, span, type Child } from "svjeez";
+import { Group, Shape, circle, font, scene, span } from "svjeez";
+import type { Child } from "svjeez";
 
 import { SceneError, check, svg } from "svjeez/tools";
 import { erDiagram } from "../src/er.tsx";
 import type { DiagramColors } from "../src/kit.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const marksHelper = (card: "one" | "zero-one" | "one-many" | "zero-many") =>
+  svg.emit(
+    draw(
+      erDiagram(
+        { entities: { A: {}, B: {} }, relations: [{ from: "A", to: "B", toCard: card }] },
+        options,
+      ).node,
+    ),
+  );
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
@@ -34,7 +45,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -66,8 +79,9 @@ describe("erDiagram", () => {
   test("draws entity names, attribute tables and relationship labels", () => {
     const markup = svg.emit(draw(shop().node));
 
-    for (const text of ["CUSTOMER", "string", "email", "PK,FK", "full name", "places", "Product"])
+    for (const text of ["CUSTOMER", "string", "email", "PK,FK", "full name", "places", "Product"]) {
       expect(markup).toContain(text);
+    }
     expect(errorsOf(shop().node)).toEqual([]);
   });
 
@@ -100,17 +114,7 @@ describe("erDiagram", () => {
   });
 
   test("every cardinality draws its marker at its own end", () => {
-    const marks = (card: "one" | "zero-one" | "one-many" | "zero-many") =>
-      svg.emit(
-        draw(
-          erDiagram(
-            { entities: { A: {}, B: {} }, relations: [{ from: "A", to: "B", toCard: card }] },
-            options,
-          ).node,
-        ),
-      );
-
-    const markups = (["one", "zero-one", "one-many", "zero-many"] as const).map(marks);
+    const markups = (["one", "zero-one", "one-many", "zero-many"] as const).map(marksHelper);
 
     expect(new Set(markups).size).toBe(4);
     const rings = markups.map((m) => m.split("<circle").length - 2);
@@ -150,10 +154,11 @@ describe("erDiagram", () => {
   });
 
   test("reports bad input in one sentence with a fix", () => {
-    const bad = (relations: readonly object[], extra = {}) =>
+    const bad = (relations: ReadonlyArray<object>, extra = {}) =>
       thrown(() =>
         erDiagram(
           // SAFETY: the test feeds deliberately wrong input.
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
           { entities: { A: {}, B: {} }, relations } as never,
           { ...options, ...extra },
         ),
@@ -164,10 +169,12 @@ describe("erDiagram", () => {
     );
     expect(bad([{ from: "A", to: "B", toCard: "many" }]).problem).toContain('cardinality "many"');
     // SAFETY: the test passes a direction the types would reject.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
     expect(bad([], { direction: "UP" as "TB" }).problem).toContain(
       'direction "TB", "LR", "BT" or "RL"',
     );
     // SAFETY: the test names a part or input the types would reject.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
     expect(thrown(() => shop().part("Nope" as "ORDER")).problem).toContain('has no part "Nope"');
   });
 });

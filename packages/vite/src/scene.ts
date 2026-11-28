@@ -1,14 +1,12 @@
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { isScene, svg as backend, type Scene } from "svjeez/tools";
+import { isScene, svg as backend } from "svjeez/tools";
+import type { Scene } from "svjeez/tools";
 import { register, ROUTE } from "./assets.ts";
-import {
-  imageName,
-  imageType,
-  renderOg,
-  type RenderOptions as StillOptions,
-} from "@svjeez/og/render";
-import { poster, type PosterOptions, type Scheme } from "./posters.ts";
+import { imageName, imageType, renderOg } from "@svjeez/og/render";
+import type { RenderOptions as StillOptions } from "@svjeez/og/render";
+import { poster } from "./posters.ts";
+import type { PosterOptions, Scheme } from "./posters.ts";
 
 /** A poster still of a scene: its URL and its width in pixels. */
 export interface Poster {
@@ -24,7 +22,7 @@ export interface SceneModule {
   readonly title: string;
   readonly desc: string;
   /** The scene's stills by scheme, narrowest first. */
-  readonly posters?: Readonly<Record<Scheme, readonly Poster[]>>;
+  readonly posters?: Readonly<Record<Scheme, ReadonlyArray<Poster>>>;
   /** The SVG's markup, in server code (SSR, an Astro page) and in an `?svjeez&inline` import: any other browser bundle gets the URL alone. */
   readonly svg?: string;
 }
@@ -41,18 +39,18 @@ export interface SceneImage {
   readonly svg: string;
   readonly gzip: number;
   /** The scene's stills by scheme, narrowest first. */
-  readonly posters?: Readonly<Record<Scheme, readonly Poster[]>>;
+  readonly posters?: Readonly<Record<Scheme, ReadonlyArray<Poster>>>;
 }
 
 const hash = (text: string) => createHash("sha256").update(text).digest("base64url").slice(0, 12);
 
 const unescape = (text: string) =>
   text
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replaceAll("&amp;", "&");
 
 const compiled = new WeakMap<Exclude<SceneSource, string>, string>();
 
@@ -62,24 +60,31 @@ const isModule = (scene: SceneSource): scene is SceneModule =>
   typeof scene === "object" && "src" in scene;
 
 const compile = (scene: SceneSource, prefix?: string) => {
-  if (isSvgText(scene)) return scene;
+  if (isSvgText(scene)) {
+    return scene;
+  }
 
   if (isModule(scene)) {
-    if (scene.svg === undefined)
+    if (scene.svg === undefined) {
       throw new Error(
         `getScene() got the ?svjeez import of ${scene.src} without its markup, which only server code (SSR, an Astro page) gets.`,
       );
+    }
 
     return scene.svg;
   }
 
   const known = prefix === undefined ? compiled.get(scene) : undefined;
 
-  if (known !== undefined) return known;
+  if (known !== undefined) {
+    return known;
+  }
   const made = isScene(scene) ? scene : scene();
   const svg = isSvgText(made) ? made : backend.emit(made, { prefix });
 
-  if (prefix === undefined) compiled.set(scene, svg);
+  if (prefix === undefined) {
+    compiled.set(scene, svg);
+  }
 
   return svg;
 };
@@ -87,7 +92,9 @@ const compile = (scene: SceneSource, prefix?: string) => {
 const describe = (caller: string, svg: string) => {
   const box = /viewBox="([\d.-]+) ([\d.-]+) ([\d.]+) ([\d.]+)"/.exec(svg);
 
-  if (!box) throw new Error(`${caller} needs a scene whose svg has a viewBox, found none.`);
+  if (!box) {
+    throw new Error(`${caller} needs a scene whose svg has a viewBox, found none.`);
+  }
 
   return {
     width: Number(box[3]),
@@ -110,7 +117,7 @@ export const getScene = (scene: SceneSource, options: GetSceneOptions = {}): Sce
 
   const { width, height, title, desc } = describe("getScene()", svg);
 
-  let posters: Record<Scheme, readonly Poster[]> | undefined;
+  let posters: Record<Scheme, ReadonlyArray<Poster>> | undefined;
 
   if (options.posters) {
     const settings = options.posters === true ? {} : options.posters;
@@ -121,7 +128,7 @@ export const getScene = (scene: SceneSource, options: GetSceneOptions = {}): Sce
 
     const variant = hash(JSON.stringify([widths, settings.quality, settings.background]));
 
-    const made = (scheme: Scheme): Poster[] =>
+    const made = (scheme: Scheme): Array<Poster> =>
       widths.map((wide) => {
         const file = `${name}-${variant}-${wide}-${scheme}.webp`;
 
@@ -162,7 +169,9 @@ export const getInlineScene = (
   if (!isSvgText(source) && !isModule(source)) {
     const made = isScene(source) ? source : source();
 
-    if (!isSvgText(made)) return getScene(made, options);
+    if (!isSvgText(made)) {
+      return getScene(made, options);
+    }
   }
 
   throw new Error(

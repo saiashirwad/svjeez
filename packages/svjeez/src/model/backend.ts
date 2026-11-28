@@ -67,11 +67,11 @@ export interface LaneReport {
   readonly source?: Source;
   readonly lane: string;
   readonly backend: "css" | "smil";
-  readonly spans: readonly { readonly start: number; readonly duration: number }[];
+  readonly spans: ReadonlyArray<{ readonly start: number; readonly duration: number }>;
   readonly period?: number;
 }
 
-export interface Backend<Out, Options = {}> {
+export interface Backend<Out, Options = unknown> {
   readonly name: string;
   readonly supports: Readonly<Record<Feature, Support>>;
   emit(
@@ -83,8 +83,10 @@ export interface Backend<Out, Options = {}> {
   ): Out;
 }
 
-const paints = (paint: Animated<Paint> | undefined): Paint[] => {
-  if (paint === undefined) return [];
+const paints = (paint: Animated<Paint> | undefined): Array<Paint> => {
+  if (paint === undefined) {
+    return [];
+  }
 
   return isLane(paint) ? paint.keys.map((key) => key.value) : [paint];
 };
@@ -97,10 +99,10 @@ const softens = (radius: Animated<number>): boolean => {
   return Math.min(...values) < SOFT && Math.max(...values) > 0;
 };
 
-const runsOf = (node: TextNode): TextRun[] => node.lines.flatMap((line) => line.runs);
+const runsOf = (node: TextNode): Array<TextRun> => node.lines.flatMap((line) => line.runs);
 
-const featuresOf = (node: SceneNode): Feature[] => {
-  const used: Feature[] = [];
+const featuresOf = (node: SceneNode): Array<Feature> => {
+  const used: Array<Feature> = [];
 
   const painted = [
     ...(node.kind === "shape" ? [...paints(node.fill), ...paints(node.stroke?.color)] : []),
@@ -110,14 +112,22 @@ const featuresOf = (node: SceneNode): Feature[] => {
   if (node.kind === "text") {
     used.push("text");
 
-    if (runsOf(node).some((run) => !run.outline)) used.push("unoutlinedText");
+    if (runsOf(node).some((run) => !run.outline)) {
+      used.push("unoutlinedText");
+    }
   }
 
-  if (node.kind === "picture") used.push("picture");
+  if (node.kind === "picture") {
+    used.push("picture");
+  }
 
-  if (node.clip) used.push("clip");
+  if (node.clip) {
+    used.push("clip");
+  }
 
-  if (node.mask) used.push("mask");
+  if (node.mask) {
+    used.push("mask");
+  }
 
   for (const effect of node.effects) {
     used.push(effect.kind);
@@ -125,19 +135,28 @@ const featuresOf = (node: SceneNode): Feature[] => {
     const soft =
       effect.kind === "blur" ? effect.radius : effect.kind === "shadow" ? effect.blur : undefined;
 
-    if (soft !== undefined && softens(soft)) used.push("softBlur");
+    if (soft !== undefined && softens(soft)) {
+      used.push("softBlur");
+    }
   }
 
   for (const paint of painted) {
-    if (!("kind" in paint)) continue;
+    if (!("kind" in paint)) {
+      continue;
+    }
 
-    if (paint.kind === "token") used.push("liveTokens");
-    else if (paint.kind === "pattern") used.push("pattern");
-    else used.push(`${paint.kind}Gradient`);
+    if (paint.kind === "token") {
+      used.push("liveTokens");
+    } else if (paint.kind === "pattern") {
+      used.push("pattern");
+    } else {
+      used.push(`${paint.kind}Gradient`);
+    }
   }
 
-  if ((node.kind === "shape" || node.kind === "text") && node.stroke?.fixedWidth)
+  if ((node.kind === "shape" || node.kind === "text") && node.stroke?.fixedWidth) {
     used.push("fixedWidthStroke");
+  }
 
   if (
     node.kind === "shape" &&
@@ -145,15 +164,17 @@ const featuresOf = (node: SceneNode): Feature[] => {
     node.stroke.cap !== "flat" &&
     node.trim !== undefined &&
     (isLane(node.trim) || isLane(node.geometry))
-  )
+  ) {
     used.push("movingDashedTrim");
+  }
 
   if (
     [node.at, ...node.layers.map((layer) => layer.offset)].some(
       (at) => isLane(at) && isCurved(at.keys),
     )
-  )
+  ) {
     used.push("curvedMotion");
+  }
 
   return [...new Set(used)];
 };
@@ -161,14 +182,16 @@ const featuresOf = (node: SceneNode): Feature[] => {
 export const diagnose = (
   scene: Scene,
   backend: Pick<Backend<never>, "name" | "supports">,
-): Diagnostic[] => {
-  const out: Diagnostic[] = [];
+): Array<Diagnostic> => {
+  const out: Array<Diagnostic> = [];
 
   walkScene(scene, (node) => {
     for (const feature of featuresOf(node)) {
       const support = backend.supports[feature];
 
-      if (support.level === "exact") continue;
+      if (support.level === "exact") {
+        continue;
+      }
 
       out.push({
         severity: support.level === "none" ? "error" : "warning",
@@ -193,11 +216,14 @@ export const admit = (
 
   const [first] = errors;
 
-  if (first)
+  if (first) {
     throw new SceneError(errors.map((entry) => entry.message).join("\n"), undefined, {
       key: first.key,
       ...(first.source && { source: first.source }),
     });
+  }
 
-  if (onWarning) found.forEach(onWarning);
+  if (onWarning) {
+    found.forEach(onWarning);
+  }
 };

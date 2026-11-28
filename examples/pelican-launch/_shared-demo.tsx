@@ -14,8 +14,8 @@ import {
   rect,
   scene,
   span,
-  type Paint,
 } from "svjeez";
+import type { Paint } from "svjeez";
 import { H, W, clay, horizon, ivory, oat, slate } from "./kit";
 
 const FADE = 1.2;

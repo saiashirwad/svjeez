@@ -1,9 +1,12 @@
-import { elementAt, locate, type Edit, type Json, type JsonObject, type State } from "@svjeez/live";
+import { elementAt, locate } from "@svjeez/live";
+import type { Edit, Json, JsonObject, State } from "@svjeez/live";
 
-import { Atom, AsyncResult, type AtomRegistry } from "effect/reactivity";
+import { Atom, AsyncResult } from "effect/reactivity";
+import type { AtomRegistry } from "effect/reactivity";
 
 import { Effect, Option, Stream, SubscriptionRef } from "effect";
-import { boot, freshId, type Engine, type Outcome, type Rendered } from "./engine.ts";
+import { boot, freshId } from "./engine.ts";
+import type { Engine, Outcome, Rendered } from "./engine.ts";
 
 import { isObject } from "./guards.ts";
 
@@ -60,10 +63,12 @@ export const stateAtom = Atom.make((get): State | undefined =>
 const defaultsOf = (schema: JsonObject): JsonObject => {
   const properties = schema["properties"];
 
-  if (!isObject(properties)) return {};
+  if (!isObject(properties)) {
+    return {};
+  }
 
   return Object.fromEntries(
-    Object.entries(properties).flatMap(([name, property]): [string, Json][] =>
+    Object.entries(properties).flatMap(([name, property]): Array<[string, Json]> =>
       isObject(property) && property["default"] !== undefined ? [[name, property["default"]]] : [],
     ),
   );
@@ -143,20 +148,26 @@ const commit = async (
 ) => {
   const engine = engineOf(registry);
 
-  if (!engine) return;
+  if (!engine) {
+    return;
+  }
 
   const out = await run(engine);
 
-  if (engineOf(registry) !== engine) return;
+  if (engineOf(registry) !== engine) {
+    return;
+  }
 
-  if (!out.ok) return registry.set(problemAtom, out.message);
+  if (!out.ok) {
+    return registry.set(problemAtom, out.message);
+  }
   registry.set(problemAtom, undefined);
   after?.(out.value);
 };
 
 export const apply = (
   registry: AtomRegistry.AtomRegistry,
-  edits: readonly Edit[],
+  edits: ReadonlyArray<Edit>,
   after?: (state: State) => void,
 ) => commit(registry, (engine) => engine.apply(edits), after);
 
@@ -182,7 +193,9 @@ export const pick = (registry: AtomRegistry.AtomRegistry, state: State, svgId: s
   const where = locate(state.parsed, svgId);
   const id = where && elementAt(state.parsed, where.file, where.from);
 
-  if (!where || !id) return registry.set(problemAtom, `Nothing in the source matches "${svgId}".`);
+  if (!where || !id) {
+    return registry.set(problemAtom, `Nothing in the source matches "${svgId}".`);
+  }
   registry.set(problemAtom, undefined);
   registry.set(selectionAtom, { id, svgId });
   registry.set(fileAtom, where.file);
@@ -197,7 +210,9 @@ export const select = (
   registry.set(selectionAtom, { id });
   const where = state?.describe.nodes[id]?.range;
 
-  if (where) registry.set(fileAtom, where.file);
+  if (where) {
+    registry.set(fileAtom, where.file);
+  }
 };
 
 export const insertNote = (registry: AtomRegistry.AtomRegistry, state: State) => {

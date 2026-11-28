@@ -2,27 +2,35 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type * as TS from "typescript";
+import type TS from "typescript";
+import type { Diagnostic, Program } from "typescript";
 import type { Problem } from "./inspect-context";
 
+type Compiler = typeof TS;
+
 /** Explains a diagnostic with a fix; returns undefined to fall back to the generic one. */
-export type Hint = (diagnostic: TS.Diagnostic, message: string) => string | undefined;
+export type Hint = (diagnostic: Diagnostic, message: string) => string | undefined;
 
 const COLORS =
   'Colors are hex literals: write "#RRGGBB" where it is used, mark the array or object that holds them `as const`, or type it as Color from svjeez.';
 
-const fixFor = (diagnostic: TS.Diagnostic, message: string, hint?: Hint): string => {
+const fixFor = (diagnostic: Diagnostic, message: string, hint?: Hint): string => {
   const given = hint?.(diagnostic, message);
 
-  if (given) return given;
+  if (given) {
+    return given;
+  }
 
   if (
     message.includes("`#${string}`") ||
     /Type 'string' is not assignable to type '[^']*\b(Paints?|Color)\b/.test(message)
-  )
+  ) {
     return COLORS;
+  }
 
-  if (diagnostic.code === 7006 || diagnostic.code === 7031) return "Give the parameter a type.";
+  if (diagnostic.code === 7006 || diagnostic.code === 7031) {
+    return "Give the parameter a type.";
+  }
 
   return "Change it to the type the message names.";
 };
@@ -32,11 +40,11 @@ const fixFor = (diagnostic: TS.Diagnostic, message: string, hint?: Hint): string
  * given), as check problems.
  */
 export const typeErrors = (
-  ts: typeof TS,
-  program: TS.Program,
+  ts: Compiler,
+  program: Program,
   hint?: Hint,
   within?: string,
-): readonly Problem[] => {
+): ReadonlyArray<Problem> => {
   const own = program
     .getSourceFiles()
     .filter(
@@ -91,17 +99,36 @@ const FALLBACK = {
   lib: ["ESNext", "DOM"],
 } as const;
 
-type Api = Partial<typeof TS>;
-
-const isCompiler = (value: Api): value is typeof TS =>
-  value.createProgram !== undefined && value.findConfigFile !== undefined;
+const isCompiler = (value: unknown): value is Compiler =>
+  typeof value === "object" &&
+  value !== null &&
+  "createProgram" in value &&
+  typeof value.createProgram === "function" &&
+  "findConfigFile" in value &&
+  typeof value.findConfigFile === "function" &&
+  "parseJsonConfigFileContent" in value &&
+  typeof value.parseJsonConfigFileContent === "function" &&
+  "readConfigFile" in value &&
+  typeof value.readConfigFile === "function" &&
+  "convertCompilerOptionsFromJson" in value &&
+  typeof value.convertCompilerOptionsFromJson === "function" &&
+  "flattenDiagnosticMessageText" in value &&
+  typeof value.flattenDiagnosticMessageText === "function" &&
+  "sys" in value &&
+  typeof value.sys === "object" &&
+  value.sys !== null &&
+  "readFile" in value.sys &&
+  typeof value.sys.readFile === "function";
 
 /** The TypeScript installed beside the scene, if any. */
-const typescriptFor = async (file: string): Promise<typeof TS | undefined> => {
+const typescriptFor = async (file: string): Promise<Compiler | undefined> => {
   try {
     const url = pathToFileURL(createRequire(file).resolve("typescript")).href;
-    const loaded: Api & { readonly default?: Api } = await import(/* @vite-ignore */ url);
-    const api = loaded.default ?? loaded;
+    const loaded: unknown = await import(/* @vite-ignore */ url);
+    const api =
+      typeof loaded === "object" && loaded !== null && "default" in loaded
+        ? (loaded.default ?? loaded)
+        : loaded;
 
     return isCompiler(api) ? api : undefined;
   } catch {
@@ -116,18 +143,20 @@ const typescriptFor = async (file: string): Promise<typeof TS | undefined> => {
  */
 export const projectTypeProblems = async (
   file: string,
-): Promise<readonly Problem[] | undefined> => {
+): Promise<ReadonlyArray<Problem> | undefined> => {
   const path = resolve(file);
   const ts = await typescriptFor(path);
 
-  if (!ts) return undefined;
+  if (!ts) {
+    return undefined;
+  }
 
   const config = ts.findConfigFile(dirname(path), (name) => existsSync(name));
   const folder = config ? dirname(config) : dirname(path);
 
   const project = config
     ? ts.parseJsonConfigFileContent(
-        ts.readConfigFile(config, ts.sys.readFile).config,
+        ts.readConfigFile(config, (name) => ts.sys.readFile(name)).config,
         ts.sys,
         folder,
         undefined,

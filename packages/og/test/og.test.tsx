@@ -65,7 +65,7 @@ test("invalid render options fail consistently before invoking any rasterizer", 
   for (const options of [
     { scale: Infinity },
     { scale: 0 },
-    { time: NaN },
+    { time: Number.NaN },
     { time: -1 },
     { quality: 2 },
   ]) {

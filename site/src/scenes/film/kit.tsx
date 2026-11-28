@@ -1,4 +1,5 @@
-import { Group, Text, ease, enter, exit, span, tokens, type SceneElement } from "svjeez";
+import { Group, Text, ease, enter, exit, span, tokens } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { google } from "@svjeez/fonts";
 import { geist } from "../../../../examples/fonts/faces";
 

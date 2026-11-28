@@ -2,13 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
-import { drawMindmap, parseMindmap, type MindmapDoc } from "../src/mindmap.ts";
+import { drawMindmap, parseMindmap } from "../src/mindmap.ts";
+import type { MindmapDoc } from "../src/mindmap.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
-const lines = (text: string): Line[] =>
-  text.split("\n").flatMap((raw, i): Line[] => {
+const lines = (text: string): Array<Line> =>
+  text.split("\n").flatMap((raw, i): Array<Line> => {
     const text = raw.trim();
 
     return text === ""
@@ -25,9 +26,11 @@ const parse = (text: string): MindmapDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parseMindmap() did not throw");

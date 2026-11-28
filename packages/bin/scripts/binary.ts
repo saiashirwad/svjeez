@@ -62,32 +62,31 @@ export const pack = Effect.fn("pack")(function* (version: string) {
 
   yield* fs.remove(stage, { recursive: true, force: true });
 
-  const types: Record<string, string> = Object.assign(
-    {},
-    ...(yield* Effect.forEach(
-      PACKAGES,
-      Effect.fn(function* (name) {
-        const out = path.join(stage, "types", name);
+  const declarations = yield* Effect.forEach(
+    PACKAGES,
+    Effect.fn(function* (name) {
+      const out = path.join(stage, "types", name);
 
-        const code = yield* spawner.exitCode(
-          ChildProcess.make({
-            cwd: path.join(root, "packages", name),
-            stdout: "inherit",
-            stderr: "inherit",
-          })`${path.join(root, "node_modules/.bin/tsc")} -p tsconfig.package.json --declaration --emitDeclarationOnly --noEmit false --outDir ${out}`,
-        );
+      const code = yield* spawner.exitCode(
+        ChildProcess.make({
+          cwd: path.join(root, "packages", name),
+          stdout: "inherit",
+          stderr: "inherit",
+        })`${path.join(root, "node_modules/.bin/tsc")} -p tsconfig.package.json --declaration --emitDeclarationOnly --noEmit false --outDir ${out}`,
+      );
 
-        if (code !== 0)
-          return yield* new ScriptError({ message: `tsc could not emit the types of "${name}".` });
+      if (code !== 0) {
+        return yield* new ScriptError({ message: `tsc could not emit the types of "${name}".` });
+      }
 
-        return Record.mapEntries(yield* read(out, "**/*.d.ts"), (text, file) => [
-          `${name}/${file}`,
-          text.replace(/(from\s+["']|import\(["'])(\.\.?\/[^"']+?)\.tsx?(["'])/g, "$1$2.js$3"),
-        ]);
-      }),
-      { concurrency: "unbounded" },
-    )),
+      return Record.mapEntries(yield* read(out, "**/*.d.ts"), (text, file) => [
+        `${name}/${file}`,
+        text.replaceAll(/(from\s+["']|import\(["'])(\.\.?\/[^"']+?)\.tsx?(["'])/g, "$1$2.js$3"),
+      ]);
+    }),
+    { concurrency: "unbounded" },
   );
+  const types = Object.fromEntries(declarations.flatMap((files) => Object.entries(files)));
 
   const specifiers = Record.fromEntries(
     yield* Effect.forEach(
@@ -121,10 +120,11 @@ export const pack = Effect.fn("pack")(function* (version: string) {
 
         const file = `${name}/${source.slice("./src/".length).replace(/\.tsx?$/, ".d.ts")}`;
 
-        if (!(file in types))
+        if (!(file in types)) {
           return yield* new ScriptError({
             message: `tsc emitted no "${file}" for "${specifier}".`,
           });
+        }
 
         return Tuple.make(specifier, file);
       }),
@@ -206,10 +206,11 @@ export const compile = Effect.fn("compile")(function* (
           const code = yield* fs.readFileString(file);
           const video = file.endsWith(path.join("video", "src", "index.ts"));
 
-          if (video && !MEDIABUNNY.test(code))
+          if (video && !MEDIABUNNY.test(code)) {
             return yield* new ScriptError({
               message: `"${file}" no longer finds mediabunny.min.cjs the way scripts/binary.ts expects.`,
             });
+          }
 
           const urls = yield* Effect.filter(
             Array.dedupe(
@@ -234,12 +235,14 @@ export const compile = Effect.fn("compile")(function* (
               ]
             : urls;
 
-          if (embeds.length === 0) return Option.none();
+          if (embeds.length === 0) {
+            return Option.none();
+          }
 
           return Option.some(
             Tuple.make(file, {
               contents: `${embeds.map((embed, i) => `import __svjeezFile${i} from ${JSON.stringify(embed)} with { type: "file" };\n`).join("")}import { pathToFileURL as __svjeezUrl } from "node:url";\n${code
-                .replace(URL_OF_FILE, (whole: string, _quote: string, url: string) => {
+                .replaceAll(URL_OF_FILE, (whole: string, _quote: string, url: string) => {
                   const i = urls.indexOf(path.resolve(path.dirname(file), url));
 
                   return i < 0 ? whole : `__svjeezUrl(__svjeezFile${i})`;
@@ -288,12 +291,13 @@ export const compile = Effect.fn("compile")(function* (
       }),
   });
 
-  if ((target ?? process.platform).includes("darwin"))
+  if ((target ?? process.platform).includes("darwin")) {
     yield* process.platform === "darwin"
       ? run(ChildProcess.make`codesign --force --sign - ${outfile}`)
       : Console.warn(
           `${path.basename(outfile)} must be signed on a Mac (codesign --force --sign -) before Apple silicon runs it.`,
         );
+  }
 
   return outfile;
 });

@@ -1,17 +1,5 @@
-import {
-  Group,
-  Shape,
-  circle,
-  ease,
-  moved,
-  path,
-  rect,
-  scene,
-  span,
-  tokens,
-  track,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, circle, ease, moved, path, rect, scene, span, tokens, track } from "svjeez";
+import type { Vec } from "svjeez";
 
 /**
  * The header's hover icons: small looping scenes the site inlines with `svg.emit`.

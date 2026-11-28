@@ -6,13 +6,14 @@ export const isNumber = (value: Json | undefined): value is number => typeof val
 
 export const isBoolean = (value: Json | undefined): value is boolean => typeof value === "boolean";
 
-export const isArray = (value: Json | undefined): value is readonly Json[] => Array.isArray(value);
+export const isArray = (value: Json | undefined): value is ReadonlyArray<Json> =>
+  Array.isArray(value);
 
 export const isObject = (value: Json | undefined): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The strings of a JSON Schema `enum`, or none. */
-export const optionsOf = (schema: JsonObject): readonly string[] => {
+export const optionsOf = (schema: JsonObject): ReadonlyArray<string> => {
   const options = schema["enum"];
 
   return isArray(options) ? options.filter(isString) : [];

@@ -12,10 +12,8 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Span,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Span, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const DURATION = 9;

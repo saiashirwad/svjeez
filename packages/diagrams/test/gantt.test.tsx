@@ -1,11 +1,15 @@
 /** @jsxImportSource svjeez */
 import { describe, expect, test } from "bun:test";
-import { Group, font, scene, span, type Child } from "svjeez";
+import { Group, font, scene, span } from "svjeez";
+import type { Child } from "svjeez";
 import type { DiagramColors } from "../src/kit.tsx";
 
 import { SceneError, check, svg } from "svjeez/tools";
-import { formatTime, gantt, type GanttSpec } from "../src/gantt.tsx";
+import { formatTime, gantt } from "../src/gantt.tsx";
+import type { GanttSpec } from "../src/gantt.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const hourHelper = (h: number): number => Date.UTC(2024, 0, 1, h);
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
@@ -33,7 +37,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -120,12 +126,13 @@ describe("gantt", () => {
   });
 
   test("a time span of hours gets hourly labels", () => {
-    const hour = (h: number): number => Date.UTC(2024, 0, 1, h);
-
     const chart = gantt(
       {
         sections: [
-          { label: "", tasks: [{ id: "x", label: "Deploy", start: hour(9), end: hour(15) }] },
+          {
+            label: "",
+            tasks: [{ id: "x", label: "Deploy", start: hourHelper(9), end: hourHelper(15) }],
+          },
         ],
       },
       options,

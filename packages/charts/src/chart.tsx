@@ -1,27 +1,15 @@
 /** @jsxImportSource svjeez */
 import { area as d3area, line as d3line } from "d3-shape";
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  enter,
-  linear,
-  path,
-  rect,
-  through,
-  within,
-  type Anim,
-  type SceneElement,
-  type Vec,
-  type PathBuilder,
-  type StrokeProps,
-} from "svjeez";
+import { Group, Shape, Text, circle, enter, linear, path, rect, through, within } from "svjeez";
+import type { Anim, SceneElement, Vec, PathBuilder, StrokeProps } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
 import { curve } from "./curve.ts";
-import { TICK, layoutOf, type Layout } from "./layout.ts";
+import { TICK, layoutOf } from "./layout.ts";
+import type { Layout } from "./layout.ts";
 import type { AreaOptions, BarsOptions, ChartProps, Datum, LineOptions, Series } from "./types.ts";
+
+const sharedHelper = (value: number) => value >= 0 && value < 1;
 
 const DOT_POP = 0.08;
 const LABEL_IN = 0.15;
@@ -39,7 +27,7 @@ const partOf = (
   to: number,
 ): Anim<number> | undefined => (draw === undefined ? undefined : within(draw, from, to));
 
-const strokes = (...rows: readonly (readonly [Vec, Vec])[]): PathBuilder =>
+const strokes = (...rows: ReadonlyArray<readonly [Vec, Vec]>): PathBuilder =>
   rows.reduce((p, [from, to]) => p.moveTo(from).lineTo(to), path());
 
 interface Look {
@@ -134,7 +122,7 @@ const Axes = ({ look: { chart, layout, size } }: { readonly look: Look }): Scene
 
 interface BarsProps {
   readonly look: Look;
-  readonly data: readonly Datum<string>[];
+  readonly data: ReadonlyArray<Datum<string>>;
   readonly options: BarsOptions;
   readonly slot: { readonly index: number; readonly count: number };
 }
@@ -145,25 +133,26 @@ const Bars = ({ look: { chart, layout, size }, data, options, slot }: BarsProps)
   const stagger = options.stagger ?? 0.3;
   const bands = layout.bands.length;
 
-  const shared = (value: number) => value >= 0 && value < 1;
-
-  if (!(stagger instanceof Function) && !shared(stagger))
+  if (typeof stagger !== "function" && !sharedHelper(stagger)) {
     throw new SceneError(
       `bars("${options.name}") has a stagger of ${stagger}.`,
       "Give a share of the draw from 0 up to, but not including, 1.",
     );
+  }
 
   const windowOf = (i: number): readonly [start: number, length: number] => {
-    if (!(stagger instanceof Function))
+    if (typeof stagger !== "function") {
       return [bands > 1 ? (stagger * i) / (bands - 1) : 0, 1 - stagger];
+    }
 
     const start = stagger(i, bands);
 
-    if (!(Number.isFinite(start) && shared(start)))
+    if (!(Number.isFinite(start) && sharedHelper(start))) {
       throw new SceneError(
         `bars("${options.name}") has a stagger function that gave ${start} for bar ${i} of ${bands}.`,
         "Return each bar's start as a share of the draw, from 0 up to, but not including, 1.",
       );
+    }
 
     return [start, 1 - start];
   };
@@ -178,7 +167,9 @@ const Bars = ({ look: { chart, layout, size }, data, options, slot }: BarsProps)
   const parts = layout.bands.flatMap(({ key, at }, i) => {
     const value = byKey.get(key);
 
-    if (value === undefined) return [];
+    if (value === undefined) {
+      return [];
+    }
     const up = value >= 0;
     const length = Math.abs(zero - plot.y(value));
     const x = at + slot.index * width + gap / 2;
@@ -198,7 +189,9 @@ const Bars = ({ look: { chart, layout, size }, data, options, slot }: BarsProps)
       />
     );
 
-    if (!format) return [bar];
+    if (!format) {
+      return [bar];
+    }
 
     const rest: Vec = [x + barWidth / 2, plot.y(value) + (up ? -4 : 4)];
     const lift = up ? 4 : -4;
@@ -223,23 +216,23 @@ const Bars = ({ look: { chart, layout, size }, data, options, slot }: BarsProps)
   return <Group key={options.name}>{parts}</Group>;
 };
 
-const reaches = (points: readonly Vec[]): readonly number[] => {
-  const sums = points.reduce<number[]>((acc, p, i) => {
-    const prev = points[i - 1];
-
-    acc.push((acc[i - 1] ?? 0) + (prev ? Math.hypot(p[0] - prev[0], p[1] - prev[1]) : 0));
-
-    return acc;
-  }, []);
-
-  const total = sums.at(-1) || 1;
-
-  return sums.map((length) => length / total);
+const reaches = (points: ReadonlyArray<Vec>): ReadonlyArray<{ at: Vec; fraction: number }> => {
+  let previous: Vec | undefined;
+  let length = 0;
+  const sums = points.map((at) => {
+    if (previous) {
+      length += Math.hypot(at[0] - previous[0], at[1] - previous[1]);
+    }
+    previous = at;
+    return { at, length };
+  });
+  const total = length || 1;
+  return sums.map(({ at, length: distance }) => ({ at, fraction: distance / total }));
 };
 
 interface LineProps {
   readonly look: Look;
-  readonly points: readonly Vec[];
+  readonly points: ReadonlyArray<Vec>;
   readonly options: LineOptions;
   readonly fill?: SceneElement;
   readonly stroked?: boolean;
@@ -262,8 +255,8 @@ const Line = ({
     ...options.stroke,
   };
 
-  // SAFETY: Number.isFinite is true only for a plain number.
-  const width = Number.isFinite(stroke.width) ? (stroke.width as number) : 2.5;
+  const width =
+    typeof stroke.width === "number" && Number.isFinite(stroke.width) ? stroke.width : 2.5;
   const drawn = drawing(draw);
 
   const d = d3line<Vec>()
@@ -273,7 +266,10 @@ const Line = ({
     .digits(1)(points);
 
   const radius = options.dots === true ? 4 : options.dots || 0;
-  const last = points.at(-1)!;
+  const last = points.at(-1);
+  if (!last || d === null) {
+    throw new SceneError("A chart line needs at least one point.");
+  }
   const along = reaches(points);
   const rest: Vec = [last[0] + (radius || width) + 8, last[1]];
   const shown = partOf(draw, 1 - LABEL_IN, 1);
@@ -284,20 +280,20 @@ const Line = ({
       {stroked && (
         <Shape
           key="line"
-          geometry={path.parse(d!)}
+          geometry={path.parse(d)}
           stroke={stroke}
           trim={drawn((progress): Vec => [0, progress])}
         />
       )}
       {radius > 0 &&
-        points.map((at, i) => (
+        along.map(({ at, fraction }, i) => (
           <Shape
             key={`dot:${i}`}
             geometry={circle(radius)}
             at={at}
             anchor="center"
             fill={color}
-            scale={partOf(draw, along[i]! * (1 - DOT_POP), along[i]! * (1 - DOT_POP) + DOT_POP)}
+            scale={partOf(draw, fraction * (1 - DOT_POP), fraction * (1 - DOT_POP) + DOT_POP)}
           />
         ))}
       {label ? (
@@ -319,11 +315,11 @@ const Line = ({
 
 interface AreaProps {
   readonly look: Look;
-  readonly data: readonly Datum[];
+  readonly data: ReadonlyArray<Datum>;
   readonly options: AreaOptions;
 }
 
-const pointsOn = (plot: Layout["plot"], data: readonly Datum[]): Vec[] =>
+const pointsOn = (plot: Layout["plot"], data: ReadonlyArray<Datum>): Array<Vec> =>
   data.map(([x, y]) => [plot.x(x), plot.y(y)]);
 
 const Area = ({ look, data, options }: AreaProps): SceneElement => {
@@ -332,11 +328,12 @@ const Area = ({ look, data, options }: AreaProps): SceneElement => {
   const { color, draw } = options;
   const baseline = options.baseline ?? 0;
 
-  if (!Number.isFinite(baseline))
+  if (!Number.isFinite(baseline)) {
     throw new SceneError(
       `area("${options.name}") has a baseline of ${baseline}.`,
       "Give a finite y value.",
     );
+  }
 
   const base = plot.y(Math.min(Math.max(baseline, low), high));
   const points = pointsOn(plot, data);
@@ -363,7 +360,10 @@ const Area = ({ look, data, options }: AreaProps): SceneElement => {
     />
   );
 
-  const fill = <Shape key="fill" geometry={path.parse(shape!)} fill={color} mask={fade} />;
+  if (shape === null) {
+    throw new SceneError("A chart area needs at least one point.");
+  }
+  const fill = <Shape key="fill" geometry={path.parse(shape)} fill={color} mask={fade} />;
 
   const wiped =
     draw === undefined ? (
@@ -395,7 +395,9 @@ const Area = ({ look, data, options }: AreaProps): SceneElement => {
 export const Chart = (props: ChartProps): SceneElement => {
   const { size: area, x, y = {}, series, at = [0, 0], textSize = 12 } = props;
 
-  if (!(textSize > 0)) throw new SceneError(`textSize is ${textSize}.`, "Give a positive size.");
+  if (!(textSize > 0)) {
+    throw new SceneError(`textSize is ${textSize}.`, "Give a positive size.");
+  }
   const layout = layoutOf(area, x, y, series);
   const look: Look = { chart: props, layout, size: textSize };
   const count = series.filter((s) => s.kind === "bars").length;
@@ -404,11 +406,13 @@ export const Chart = (props: ChartProps): SceneElement => {
   const drawn = series.map((s: Series) => {
     const options = { ...s.options, name: s.options.name };
 
-    if (s.kind === "bars")
+    if (s.kind === "bars") {
       return <Bars look={look} data={s.data} options={options} slot={{ index: placed++, count }} />;
+    }
 
-    if (s.kind === "line")
+    if (s.kind === "line") {
       return <Line look={look} points={pointsOn(layout.plot, s.data)} options={options} />;
+    }
 
     return <Area look={look} data={s.data} options={options} />;
   });

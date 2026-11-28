@@ -14,9 +14,8 @@ import {
   scene,
   span,
   track,
-  type Span,
-  type TextProps,
 } from "svjeez";
+import type { Span, TextProps } from "svjeez";
 
 import { geist } from "../fonts/faces";
 import { theme } from "../theme";
@@ -67,8 +66,8 @@ export default scene(
         h(
           Stack,
           { direction: "row", gap: 16 },
-          h(Stat, { label: "Revenue", at: span(0.2, 0.4) }, "$", count(climb(0, 1284500, 0.5))),
-          h(Stat, { label: "Signups", at: span(0.35, 0.4) }, count(climb(0, 48213, 0.65))),
+          h(Stat, { label: "Revenue", at: span(0.2, 0.4) }, "$", count(climb(0, 1_284_500, 0.5))),
+          h(Stat, { label: "Signups", at: span(0.35, 0.4) }, count(climb(0, 48_213, 0.65))),
           h(
             Stat,
             { label: "Uptime", at: span(0.5, 0.4) },

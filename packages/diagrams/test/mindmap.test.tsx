@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, circle, font, scene, span, type Child } from "svjeez";
+import { Group, Shape, circle, font, scene, span } from "svjeez";
+import type { Child } from "svjeez";
 
 import { SceneError, check, svg } from "svjeez/tools";
 import type { DiagramColors } from "../src/kit.tsx";
@@ -29,7 +30,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -53,8 +56,9 @@ describe("mindmap", () => {
 
     expect(check(draw(map.node)).problems.filter((p) => p.severity === "error")).toEqual([]);
 
-    for (const text of ["Plan", "Research", "Read", "Build", "Ship it", "Rest", "Review"])
+    for (const text of ["Plan", "Research", "Read", "Build", "Ship it", "Rest", "Review"]) {
       expect(out).toContain(`>${text}<`);
+    }
     expect(map.when("root->a")).toBeUndefined();
   });
 
@@ -115,6 +119,7 @@ describe("mindmap", () => {
     ).toContain("loop");
     // SAFETY: a value the types forbid, on purpose, to read the runtime error
     expect(
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
       thrown(() => mindmap({ nodes: { a: { label: "A", shape: "blob" as never } } }, options))
         .problem,
     ).toContain('"blob"');

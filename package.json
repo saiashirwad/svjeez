@@ -24,13 +24,15 @@
     "deploy": "bun run --filter svjeez-site deploy"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.2.0",
     "@effect/platform-bun": "^4.1.4",
-    "@oxlint/plugins": "1.90.0",
     "@types/bun": "latest",
+    "@types/node": "^26.6.11",
     "effect": "^4.1.4",
     "oxfmt": "0.75.0",
-    "oxlint": "1.90.0",
+    "oxlint": "^1.94.0",
     "pkg-pr-new": "^0.0.94",
+    "tsrs": "^7.1.0-beta.tsrs2",
     "typescript": "latest"
   }
 }

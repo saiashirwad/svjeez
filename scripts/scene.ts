@@ -4,7 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { Argument, Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Exited, ScriptError } from "./errors.ts";
-import * as Services from "./services.ts";
+import { layer as services } from "./services.ts";
 
 const svjeez = Effect.fn("svjeez")(function* (
   command: string,
@@ -61,7 +61,9 @@ const svjeez = Effect.fn("svjeez")(function* (
     })`bun --conditions @svjeez/source ${path.join(root, "packages/svjeez/src/cli.ts")} ${command} ${file} ${flags} ${out}`,
   );
 
-  if (code !== 0) return yield* new Exited({ code });
+  if (code !== 0) {
+    return yield* new Exited({ code });
+  }
 });
 
 Command.make("scene").pipe(
@@ -89,6 +91,6 @@ Command.make("scene").pipe(
     ),
   ),
   Command.run({ version: "internal" }),
-  Effect.provide(Services.layer),
+  Effect.provide(services),
   BunRuntime.runMain,
 );

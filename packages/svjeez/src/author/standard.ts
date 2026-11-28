@@ -3,9 +3,6 @@
  * Valibot or ArkType schema as a component's props.
  */
 
-/** What a schema is asked to validate: any value at all, which is what makes it validate. */
-export type Unparsed = {} | null | undefined;
-
 /** Any schema that validates: Standard Schema v1. */
 export interface StandardSchemaV1<Input = unknown, Output = Input> {
   readonly "~standard": StandardSchemaV1.Props<Input, Output>;
@@ -15,7 +12,7 @@ export namespace StandardSchemaV1 {
   export interface Props<Input = unknown, Output = Input> extends Types<Input, Output> {
     readonly version: 1;
     readonly vendor: string;
-    readonly validate: (value: Unparsed) => Result<Output> | Promise<Result<Output>>;
+    readonly validate: (value: unknown) => Result<Output> | Promise<Result<Output>>;
   }
 
   export interface Types<Input = unknown, Output = Input> {
@@ -30,12 +27,12 @@ export namespace StandardSchemaV1 {
   }
 
   export interface FailureResult {
-    readonly issues: readonly Issue[];
+    readonly issues: ReadonlyArray<Issue>;
   }
 
   export interface Issue {
     readonly message: string;
-    readonly path?: readonly (PropertyKey | PathSegment)[] | undefined;
+    readonly path?: ReadonlyArray<PropertyKey | PathSegment> | undefined;
   }
 
   export interface PathSegment {

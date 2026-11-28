@@ -13,13 +13,14 @@ assert.match(
   /^<svg[^>]*>[\s\S]*<title[^>]*>Hello<\/title>[\s\S]*@keyframes/,
 );
 
-for (const scheme of ["light", "dark"])
+for (const scheme of ["light", "dark"]) {
   assert.equal(
     readFileSync(`dist/assets/${find(new RegExp(`^scene-${scheme}-.*\\.webp$`))}`)
       .subarray(8, 12)
       .toString(),
     "WEBP",
   );
+}
 
 const bundle = readFileSync(`dist/assets/${find(/\.js$/)}`, "utf8");
 
@@ -27,4 +28,4 @@ assert.ok(bundle.includes(`/assets/${svg}`), "the bundle holds the SVG's URL");
 
 assert.ok(!bundle.includes("@keyframes"), "the bundle holds no svjeez output");
 
-console.log(`✓ built ${svg} and its posters`);
+process.stdout.write(`✓ built ${svg} and its posters\n`);

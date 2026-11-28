@@ -1,23 +1,15 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  circle,
-  ease,
-  path,
-  span,
-  track,
-  type Curve,
-  type SceneElement,
-  type Track,
-  type Vec,
-  type Token,
-} from "svjeez";
+import { Group, Shape, circle, ease, path, span, track } from "svjeez";
+import type { Curve, SceneElement, Track, Vec, Token } from "svjeez";
 
 /** One state's mouse in scene units, and when the scene moves into that state. */
 export interface Beat {
   /** Undefined while the mouse has not moved yet. */
-  readonly pointer?: { readonly at: Vec; readonly down: boolean; readonly presses: readonly Vec[] };
+  readonly pointer?: {
+    readonly at: Vec;
+    readonly down: boolean;
+    readonly presses: ReadonlyArray<Vec>;
+  };
   /** When the move into this state starts. */
   readonly start: number;
   /** How long it takes. */
@@ -62,25 +54,29 @@ const same = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5;
  * The mouse as its own layer over the page: an arrow whose `at` steps with the states' moves (on the morph's easing),
  * reaching each press just before the page reacts to it, dipping while a button is down, with a ring where it went down.
  */
-const cursor = (beats: readonly Beat[]): SceneElement | undefined => {
+const cursor = (beats: ReadonlyArray<Beat>): SceneElement | undefined => {
   const first = beats.find((beat) => beat.pointer)?.pointer;
 
-  if (!first) return undefined;
+  if (!first) {
+    return undefined;
+  }
 
-  const start = beats[0]!.pointer;
+  const start = beats[0]?.pointer;
   let at: Track<Vec> = track<Vec>(start?.at ?? first.at);
   let opacity = track(start ? 1 : 0);
   let scale = track(start?.down ? PRESSED : 1);
   let last = start?.at ?? first.at;
   let down = start?.down ?? false;
   let shown = !!start;
-  const rings: SceneElement[] = [];
+  const rings: Array<SceneElement> = [];
 
   beats.slice(1).forEach(({ pointer, start, duration, rest, end, curve = ease.inOut }, i) => {
     const move = Math.max(duration, FADE);
 
     if (!pointer) {
-      if (shown) opacity = opacity.to(0, span(start, move));
+      if (shown) {
+        opacity = opacity.to(0, span(start, move));
+      }
       shown = false;
 
       return;
@@ -91,7 +87,9 @@ const cursor = (beats: readonly Beat[]): SceneElement | undefined => {
     if (!shown) {
       const place = press ?? pointer.at;
 
-      if (!same(last, place)) at = at.set(place, span(start));
+      if (!same(last, place)) {
+        at = at.set(place, span(start));
+      }
       opacity = opacity.to(1, span(start, move));
       last = place;
       shown = true;
@@ -107,10 +105,11 @@ const cursor = (beats: readonly Beat[]): SceneElement | undefined => {
 
       scale = scale.to(PRESSED, span(start, DIP), { curve: ease.out });
 
-      if (!pointer.down)
+      if (!pointer.down) {
         scale = scale.to(1, span(start + DIP, Math.min(RELEASE, end - start - DIP)), {
           curve: ease.out,
         });
+      }
 
       rings.push(
         <Shape
@@ -126,14 +125,16 @@ const cursor = (beats: readonly Beat[]): SceneElement | undefined => {
             .to(0, span(start + 0.05, 0.4), { curve: ease.out })}
         />,
       );
-    } else if (down && !pointer.down)
+    } else if (down && !pointer.down) {
       scale = scale.to(1, span(start, RELEASE), { curve: ease.out });
+    }
 
-    if (!same(last, pointer.at))
+    if (!same(last, pointer.at)) {
       at =
         duration > 0
-          ? at.to(pointer.at, span(start, duration), { curve: curve })
+          ? at.to(pointer.at, span(start, duration), { curve })
           : at.set(pointer.at, span(start));
+    }
 
     last = pointer.at;
     down = pointer.down;
@@ -157,7 +158,7 @@ const cursor = (beats: readonly Beat[]): SceneElement | undefined => {
 };
 
 /** The page with the mouse drawn over it, or the page alone when no state recorded the mouse. */
-export const withCursor = (page: SceneElement, beats: readonly Beat[]): SceneElement => {
+export const withCursor = (page: SceneElement, beats: ReadonlyArray<Beat>): SceneElement => {
   const mouse = cursor(beats);
 
   return mouse ? (

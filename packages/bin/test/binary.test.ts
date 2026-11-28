@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compile, pack } from "../scripts/binary.ts";
-import * as Services from "../../../scripts/services.ts";
+import { layer as services } from "../../../scripts/services.ts";
 
 let bin = "";
 let dir = "";
@@ -14,14 +14,14 @@ beforeAll(async () => {
   bin = await Effect.runPromise(
     pack("0.0.0-test").pipe(
       Effect.andThen(compile("0.0.0-test", undefined, join(dir, "out"))),
-      Effect.provide(Services.layer),
+      Effect.provide(services),
     ),
   );
 }, 120_000);
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-const run = (...args: string[]) => {
+const run = (...args: Array<string>) => {
   const result = Bun.spawnSync([bin, ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
 
   return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };

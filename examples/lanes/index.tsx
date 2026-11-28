@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import { lanes } from "@svjeez/diagrams";
 import { Align, Group, Shape, exit, scene, span } from "svjeez";
 import { mono, theme } from "../theme";
@@ -60,7 +61,7 @@ const run = lanes(
   },
 );
 
-const LEAVE = run.span!.next(0.6, 1.2);
+const LEAVE = required(run.span).next(0.6, 1.2);
 
 export default scene(
   {

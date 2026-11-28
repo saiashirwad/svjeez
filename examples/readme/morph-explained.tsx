@@ -1,17 +1,6 @@
-import {
-  Group,
-  Shape,
-  Text,
-  ease,
-  line,
-  morph,
-  rect,
-  scene,
-  span,
-  type Paint,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { required } from "../required.ts";
+import { Group, Shape, Text, ease, line, morph, rect, scene, span } from "svjeez";
+import type { Paint, SceneElement, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const LEFT = 150;
@@ -26,21 +15,24 @@ interface Tile {
   readonly color: Paint;
 }
 
-const A: readonly Tile[] = [
+const A: ReadonlyArray<Tile> = [
   { key: "a", row: 0, size: [40, 40], color: theme.blue },
   { key: "b", row: 1, size: [40, 40], color: theme.cyan },
   { key: "c", row: 2, size: [40, 40], color: theme.magenta },
 ];
 
-const B: readonly Tile[] = [
+const B: ReadonlyArray<Tile> = [
   { key: "b", row: 0, size: [72, 40], color: theme.green },
   { key: "c", row: 1, size: [52, 52], color: theme.magenta },
   { key: "d", row: 2, size: [40, 40], color: theme.orange },
 ];
 
-const corner = (x: number, { row, size: [w, h] }: Tile): Vec => [x - w / 2, ROWS[row]! - h / 2];
+const corner = (x: number, { row, size: [w, h] }: Tile): Vec => [
+  x - w / 2,
+  required(ROWS[row]) - h / 2,
+];
 
-const tiles = (x: number, list: readonly Tile[]): SceneElement => (
+const tiles = (x: number, list: ReadonlyArray<Tile>): SceneElement => (
   <Group>
     {list.map((tile) => (
       <Shape
@@ -53,7 +45,7 @@ const tiles = (x: number, list: readonly Tile[]): SceneElement => (
   </Group>
 );
 
-const Slots = ({ x, list, side }: { x: number; list: readonly Tile[]; side: -1 | 1 }) => (
+const Slots = ({ x, list, side }: { x: number; list: ReadonlyArray<Tile>; side: -1 | 1 }) => (
   <Group>
     {list.map((tile) => (
       <Group>
@@ -65,7 +57,7 @@ const Slots = ({ x, list, side }: { x: number; list: readonly Tile[]; side: -1 |
         <Text
           font={mono}
           size={12}
-          at={[x + side * 58, ROWS[tile.row]!]}
+          at={[x + side * 58, required(ROWS[tile.row])]}
           anchor={side < 0 ? "right" : "left"}
           fill={theme.muted}
         >
@@ -78,13 +70,14 @@ const Slots = ({ x, list, side }: { x: number; list: readonly Tile[]; side: -1 |
 
 const edge = (x: number, side: -1 | 1, tile: Tile): Vec => [
   x + side * (tile.size[0] / 2 + 10),
-  ROWS[tile.row]!,
+  required(ROWS[tile.row]),
 ];
 
 const at = (from: Vec, to: Vec, x: number): number =>
   from[1] + ((x - from[0]) / (to[0] - from[0])) * (to[1] - from[1]);
 
-const find = (list: readonly Tile[], key: string): Tile => list.find((tile) => tile.key === key)!;
+const find = (list: ReadonlyArray<Tile>, key: string): Tile =>
+  required(list.find((tile) => tile.key === key));
 
 const matches = ["b", "c"].map((key) => {
   const from = edge(LEFT, 1, find(A, key));
@@ -168,11 +161,11 @@ export default scene(
         <Shape geometry={line(from, to)} stroke={hairline} />
       ))}
       <Shape
-        geometry={line(edge(LEFT, 1, A[0]!), [EXIT - PILL[0] / 2, ROWS[0]])}
+        geometry={line(edge(LEFT, 1, required(A[0])), [EXIT - PILL[0] / 2, ROWS[0]])}
         stroke={hairline}
       />
       <Shape
-        geometry={line([ENTER + PILL[0] / 2, ROWS[2]], edge(RIGHT, -1, B[2]!))}
+        geometry={line([ENTER + PILL[0] / 2, ROWS[2]], edge(RIGHT, -1, required(B[2])))}
         stroke={hairline}
       />
 

@@ -5,7 +5,7 @@ import { ChildProcess } from "effect/process";
 import { ScriptError } from "../../../scripts/errors.ts";
 import { read } from "../../../scripts/package-manifest.ts";
 import { run } from "../../../scripts/process.ts";
-import * as Services from "../../../scripts/services.ts";
+import { layer as services } from "../../../scripts/services.ts";
 import { TARGETS } from "./binary.ts";
 import { standIn } from "./release.ts";
 
@@ -78,11 +78,12 @@ Effect.gen(function* () {
           })`node_modules/.bin/svjeez check scene.tsx --sheet`,
         );
 
-        if ((yield* fs.readFileString(record)) !== "check\nscene.tsx\n--sheet\n")
+        if ((yield* fs.readFileString(record)) !== "check\nscene.tsx\n--sheet\n") {
           return yield* new ScriptError({
             message:
               "The installed launcher did not run the executable with its arguments on Node.",
           });
+        }
 
         yield* run(
           ChildProcess.make({
@@ -93,18 +94,20 @@ Effect.gen(function* () {
           })`${process.execPath} ${launcher} version`,
         );
 
-        if ((yield* fs.readFileString(record)) !== "version\n")
+        if ((yield* fs.readFileString(record)) !== "version\n") {
           return yield* new ScriptError({
             message: "The installed launcher did not run the executable on Bun.",
           });
+        }
 
         const asked = release.asked().filter((asked) => !asked.endsWith("svjeez-checksums.txt"));
 
-        if (asked.length !== 1 || !names.some((name) => asked[0] === `/v${self.version}/${name}`))
+        if (asked.length !== 1 || !names.some((name) => asked[0] === `/v${self.version}/${name}`)) {
           return yield* new ScriptError({
             message:
               "The installed launcher did not download its version's executable exactly once.",
           });
+        }
       });
     }),
   );
@@ -134,4 +137,4 @@ Effect.gen(function* () {
   );
 
   yield* Console.log(`${self.name} package checks passed on ${process.version}`);
-}).pipe(Effect.scoped, Effect.provide(Services.layer), BunRuntime.runMain);
+}).pipe(Effect.scoped, Effect.provide(services), BunRuntime.runMain);

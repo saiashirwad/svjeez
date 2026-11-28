@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import {
   Group,
   Shape,
@@ -31,7 +32,7 @@ const lengths = (() => {
     (_, i) => GRAVITY * (SECONDS / (2 * Math.PI * (FIRST + i))) ** 2,
   );
 
-  const scale = ROD_MAX / raw[0]!;
+  const scale = ROD_MAX / required(raw[0]);
 
   return raw.map((length) => length * scale);
 })();
@@ -42,10 +43,11 @@ const swing = (n: number) => {
   const half = SECONDS / (2 * n);
   let lane = track(AMPLITUDE);
 
-  for (let i = 1; i <= n * 2; i++)
+  for (let i = 1; i <= n * 2; i++) {
     lane = lane.to(i % 2 === 1 ? -AMPLITUDE : AMPLITUDE, span((i - 1) * half, half), {
       curve: sine,
     });
+  }
 
   return lane;
 };

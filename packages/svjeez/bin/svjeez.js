@@ -16,7 +16,9 @@ const fromSource = () => {
     { stdio: "inherit" },
   );
 
-  if (result.error?.code === "ENOENT") return;
+  if (result.error?.code === "ENOENT") {
+    return;
+  }
 
   if (result.error) {
     console.error(`svjeez: ${result.error.message}`);
@@ -26,7 +28,9 @@ const fromSource = () => {
   process.exit(result.status ?? 1);
 };
 
-if (existsSync(source)) fromSource();
+if (existsSync(source)) {
+  fromSource();
+}
 
 if (existsSync(built)) {
   await import(built.href);

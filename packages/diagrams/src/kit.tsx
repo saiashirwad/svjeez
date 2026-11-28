@@ -17,27 +17,31 @@ import {
   tokens,
   track,
   through,
-  type Anim,
-  type Geometry,
-  type Ref,
-  type SceneElement,
-  type Span,
-  type Track,
-  type Vec,
-  type Child,
-  type Color,
-  type Font,
-  type FontValue,
-  type Layer,
-  type Layers,
-  type PathBuilder,
-  type StrokeProps,
+} from "svjeez";
+import type {
+  Anim,
+  Geometry,
+  Ref,
+  SceneElement,
+  Span,
+  Track,
+  Vec,
+  Child,
+  Color,
+  Font,
+  FontValue,
+  Layer,
+  Layers,
+  PathBuilder,
+  StrokeProps,
 } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
 import { curve, vec } from "./curve.ts";
 import type { Box, Point, Size } from "./layout/box.ts";
 import type { ArrowHead, Labelled, NodeRole, NodeShape, NodeStyle } from "./types.ts";
+
+const pHelper = (x: number, y: number): Vec => vec({ x, y });
 
 export interface DiagramColors {
   readonly background: Color;
@@ -48,7 +52,7 @@ export interface DiagramColors {
   readonly highlight?: Color;
   readonly roles?: Readonly<Partial<Record<NodeRole, Color>>>;
   /** Colors for categories such as pie slices and git branches; by default the distinct role colors. */
-  readonly series?: readonly Color[];
+  readonly series?: ReadonlyArray<Color>;
 }
 
 export interface DiagramOptions {
@@ -105,7 +109,7 @@ const palette = tokens({
   },
 });
 
-const ROLES: readonly NodeRole[] = ["task", "input", "output", "tool", "decision", "store"];
+const ROLES: ReadonlyArray<NodeRole> = ["task", "input", "output", "tool", "decision", "store"];
 
 export const defaultColors: DiagramColors = {
   background: palette["diagram-background"],
@@ -135,25 +139,28 @@ export interface Look {
   readonly weight: number | undefined;
   readonly colors: Required<Omit<DiagramColors, "roles" | "series">>;
   /** Categorical colors, at least one. */
-  readonly series: readonly Color[];
+  readonly series: ReadonlyArray<Color>;
   measure(text: string, size: number, weight?: number): number;
   tint(role: NodeRole): Color;
   wash(role: NodeRole, share?: number): Color;
 }
 
 export const look = (options: DiagramOptions | undefined, what: string, edges = false): Look => {
-  if (!options || options.font === undefined)
+  if (!options || options.font === undefined) {
     throw new SceneError(
       `${what} needs a font to measure its labels with.`,
       `Pass one in its options, as in ${what.replace("()", "")}(spec, { font: sans }).`,
     );
+  }
 
-  if (!edges && "draw" in options && options.draw !== undefined)
+  if (!edges && "draw" in options && options.draw !== undefined) {
     throw new SceneError(`${what} does not support edge draw timelines. Use reveal to animate it.`);
+  }
   const { font, textSize: size = 14, weight, colors = defaultColors } = options;
 
-  if (!(size > 0 && Number.isFinite(size)))
+  if (!(size > 0 && Number.isFinite(size))) {
     throw new SceneError(`${what} needs a textSize above 0, got ${size}.`);
+  }
   const muted = colors.muted ?? colors.text;
   const washes = new Map<string, Color>();
   const tint = (role: NodeRole): Color => colors.roles?.[role] ?? colors.accent;
@@ -179,7 +186,9 @@ export const look = (options: DiagramOptions | undefined, what: string, edges = 
       const key = `${role} ${share}`;
       const known = washes.get(key);
 
-      if (known) return known;
+      if (known) {
+        return known;
+      }
       const made = mix(tint(role), colors.background, 1 - share);
       washes.set(key, made);
 
@@ -256,13 +265,14 @@ export const onOutline = (role: Form, b: Box, end: Point, toward: Point): Point 
 
   switch (role) {
     case "decision": {
-      if (vertical)
+      if (vertical) {
         return {
           x: end.x,
           y:
             cy +
             Math.sign(end.y - cy) * (b.h / 2) * (1 - Math.min(1, Math.abs(end.x - cx) / (b.w / 2))),
         };
+      }
 
       return {
         x:
@@ -273,14 +283,18 @@ export const onOutline = (role: Form, b: Box, end: Point, toward: Point): Point 
     }
 
     case "input": {
-      if (vertical) return end;
+      if (vertical) {
+        return end;
+      }
       const s = b.h * SKEW * (1 - (end.y - b.y) / b.h);
 
       return { x: end.x < cx ? b.x + s : b.x + b.w - b.h * SKEW + s, y: end.y };
     }
 
     case "slantBack": {
-      if (vertical) return end;
+      if (vertical) {
+        return end;
+      }
       const s = b.h * SKEW * ((end.y - b.y) / b.h);
 
       return { x: end.x < cx ? b.x + s : b.x + b.w - b.h * SKEW + s, y: end.y };
@@ -288,7 +302,9 @@ export const onOutline = (role: Form, b: Box, end: Point, toward: Point): Point 
 
     case "trapezoid":
     case "trapezoidBack": {
-      if (vertical) return end;
+      if (vertical) {
+        return end;
+      }
       const t = (end.y - b.y) / b.h;
       const s = b.h * CORNER * (role === "trapezoid" ? 1 - t : t);
 
@@ -296,14 +312,18 @@ export const onOutline = (role: Form, b: Box, end: Point, toward: Point): Point 
     }
 
     case "hexagon": {
-      if (vertical) return end;
+      if (vertical) {
+        return end;
+      }
       const s = b.h * CORNER * (Math.abs(end.y - cy) / (b.h / 2));
 
       return { x: end.x < cx ? b.x + s : b.x + b.w - s, y: end.y };
     }
 
     case "flag": {
-      if (vertical || end.x > cx) return end;
+      if (vertical || end.x > cx) {
+        return end;
+      }
 
       return { x: b.x + b.h * CORNER * (1 - Math.abs(end.y - cy) / (b.h / 2)), y: end.y };
     }
@@ -330,7 +350,9 @@ export const onOutline = (role: Form, b: Box, end: Point, toward: Point): Point 
     }
 
     case "store": {
-      if (!vertical) return end;
+      if (!vertical) {
+        return end;
+      }
       const bulge = LID * Math.sqrt(Math.max(0, 1 - ((end.x - cx) / (b.w / 2)) ** 2));
 
       return { x: end.x, y: end.y < cy ? b.y + LID - bulge : b.y + b.h - LID + bulge };
@@ -363,7 +385,7 @@ const halfEllipse = (
       [cx - from * rx, cy + down * b],
       [cx - from * rx, cy],
     ],
-  ] as const satisfies readonly (readonly [Vec, Vec, Vec])[];
+  ] as const satisfies ReadonlyArray<readonly [Vec, Vec, Vec]>;
 };
 
 export const outline = (role: Form, w: number, h: number): Geometry => {
@@ -427,16 +449,21 @@ export const outline = (role: Form, w: number, h: number): Geometry => {
 };
 
 export const detailOf = (role: Form, w: number, h: number): Geometry | undefined => {
-  if (role === "double") return rect(w - 2 * RING, h - 2 * RING, { radius: (h - 2 * RING) / 2 });
+  if (role === "double") {
+    return rect(w - 2 * RING, h - 2 * RING, { radius: (h - 2 * RING) / 2 });
+  }
 
-  if (role === "tool")
+  if (role === "tool") {
     return path()
       .moveTo([8, 0])
       .lineTo([8, h])
       .moveTo([w - 8, 0])
       .lineTo([w - 8, h]);
+  }
 
-  if (role !== "store") return undefined;
+  if (role !== "store") {
+    return undefined;
+  }
 
   return halfEllipse(w / 2, LID, w / 2, LID, -1, 1).reduce(
     (p, [c1, c2, to]) => p.curveTo(c1, c2, to),
@@ -499,7 +526,7 @@ const HEAD = 8;
 export interface EdgeProps {
   readonly key: string;
   readonly look: Look;
-  readonly points: readonly Point[];
+  readonly points: ReadonlyArray<Point>;
   readonly color?: Color;
   /** Changes to the default line: width 1.5, round cap and join. */
   readonly stroke?: Partial<StrokeProps>;
@@ -515,10 +542,9 @@ const headOf = (
   ux: number,
   uy: number,
 ): Geometry => {
-  const p = (x: number, y: number): Vec => vec({ x, y });
-  const tipAt = p(tip.x, tip.y);
-  const left = p(tip.x - ux * HEAD - uy * HEAD * 0.5, tip.y - uy * HEAD + ux * HEAD * 0.5);
-  const right = p(tip.x - ux * HEAD + uy * HEAD * 0.5, tip.y - uy * HEAD - ux * HEAD * 0.5);
+  const tipAt = pHelper(tip.x, tip.y);
+  const left = pHelper(tip.x - ux * HEAD - uy * HEAD * 0.5, tip.y - uy * HEAD + ux * HEAD * 0.5);
+  const right = pHelper(tip.x - ux * HEAD + uy * HEAD * 0.5, tip.y - uy * HEAD - ux * HEAD * 0.5);
 
   switch (head) {
     case "filled":
@@ -532,10 +558,10 @@ const headOf = (
       const [bx, by] = [(ux + uy) * s, (uy - ux) * s];
 
       return path()
-        .moveTo(p(cx - ax, cy - ay))
-        .lineTo(p(cx + ax, cy + ay))
-        .moveTo(p(cx - bx, cy - by))
-        .lineTo(p(cx + bx, cy + by));
+        .moveTo(pHelper(cx - ax, cy - ay))
+        .lineTo(pHelper(cx + ax, cy + ay))
+        .moveTo(pHelper(cx - bx, cy - by))
+        .lineTo(pHelper(cx + bx, cy + by));
     }
   }
 };
@@ -553,7 +579,7 @@ interface MarkProps {
 }
 
 const Mark = ({ look: l, ...m }: MarkProps): SceneElement => {
-  if (m.kind === "circle")
+  if (m.kind === "circle") {
     return (
       <Group
         key={m.key}
@@ -567,6 +593,7 @@ const Mark = ({ look: l, ...m }: MarkProps): SceneElement => {
         />
       </Group>
     );
+  }
 
   return (
     <Shape
@@ -583,19 +610,24 @@ export const Edge = ({ look: l, ...e }: EdgeProps): SceneElement => {
   const color = e.color ?? l.colors.line;
   const head = e.head ?? "filled";
   const tail = e.tail ?? "none";
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated part IDs and nonempty label/route construction establish these entries.
   const [a, b] = [e.points.at(-2)!, e.points.at(-1)!];
   const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length];
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated part IDs and nonempty label/route construction establish these entries.
   const [c, d] = [e.points[1]!, e.points[0]!];
   const back = Math.hypot(d.x - c.x, d.y - c.y) || 1;
   const [vx, vy] = [(d.x - c.x) / back, (d.y - c.y) / back];
 
   const points = [...e.points];
 
-  if (head === "filled")
+  if (head === "filled") {
     points[points.length - 1] = { x: b.x - ux * (HEAD - 1), y: b.y - uy * (HEAD - 1) };
+  }
 
-  if (tail === "filled") points[0] = { x: d.x - vx * (HEAD - 1), y: d.y - vy * (HEAD - 1) };
+  if (tail === "filled") {
+    points[0] = { x: d.x - vx * (HEAD - 1), y: d.y - vy * (HEAD - 1) };
+  }
 
   const stroke: StrokeProps = {
     paint: color,
@@ -695,21 +727,23 @@ const given = (value: Span | undefined): value is Span =>
   typeof value === "object" && value !== null && isSpan(value);
 
 export const spanOf = (value: Span | undefined, what: string): Span => {
-  if (!given(value))
+  if (!given(value)) {
     throw new SceneError(
       `${what} needs a span, got ${String(value)}.`,
       "Write span(start, duration).",
     );
+  }
 
-  if (!(value.start >= 0 && value.duration > 0 && Number.isFinite(value.start + value.duration)))
+  if (!(value.start >= 0 && value.duration > 0 && Number.isFinite(value.start + value.duration))) {
     throw new SceneError(
       `${what} needs a span that starts at 0 or later and lasts longer than 0, got span(${value.start}, ${value.duration}).`,
     );
+  }
 
   return span(value.start, value.duration);
 };
 
-const quoted = (ids: readonly string[]): string =>
+const quoted = (ids: ReadonlyArray<string>): string =>
   ids.length > 8
     ? `${ids
         .slice(0, 8)
@@ -722,12 +756,14 @@ export const beatOf = (beat: Span, i: number): Span =>
 
 export const schedule = (
   reveal: Reveal<string> | undefined,
-  order: readonly string[],
+  order: ReadonlyArray<string>,
   what: string,
 ): Map<string, Span | undefined> => {
   const shown = new Map<string, Span | undefined>(order.map((id) => [id, undefined]));
 
-  if (reveal === undefined) return shown;
+  if (reveal === undefined) {
+    return shown;
+  }
 
   if (isSpan(reveal)) {
     const beat = spanOf(reveal, `${what} reveal`);
@@ -737,13 +773,16 @@ export const schedule = (
   }
 
   for (const [id, when] of Object.entries(reveal)) {
-    if (!shown.has(id))
+    if (!shown.has(id)) {
       throw new SceneError(
         `${what} reveal names "${id}", which is not one of its nodes.`,
         `Its nodes are ${quoted(order)}.`,
       );
+    }
 
-    if (when !== undefined) shown.set(id, spanOf(when, `${what} reveal for "${id}"`));
+    if (when !== undefined) {
+      shown.set(id, spanOf(when, `${what} reveal for "${id}"`));
+    }
   }
 
   return shown;
@@ -758,64 +797,76 @@ export const drawnBy = (
 ): Anim<number> | undefined => {
   const own = draws?.[id];
 
-  if (own === undefined) return when && track(0).to(1, when);
+  if (own === undefined) {
+    return when && track(0).to(1, when);
+  }
 
-  if (when !== undefined)
+  if (when !== undefined) {
     throw new SceneError(
       `${what} draws "${id}" from a draw timeline, but its reveal already draws it.`,
       `Pick one: drop draw["${id}"], or leave the nodes it joins out of reveal.`,
     );
+  }
 
   return own;
 };
 
 export const checkDraws = (
   draws: Draws | undefined,
-  ids: readonly string[],
+  ids: ReadonlyArray<string>,
   what: string,
 ): void => {
-  for (const id of Object.keys(draws ?? {}))
-    if (!ids.includes(id))
+  for (const id of Object.keys(draws ?? {})) {
+    if (!ids.includes(id)) {
       throw new SceneError(
         `${what} draw names "${id}", which is not one of its edges.`,
         `Its edges are ${quoted(ids)}.`,
       );
+    }
+  }
 };
 
-export const extent = (spans: readonly (Span | undefined)[]): Span | undefined => {
+export const extent = (spans: ReadonlyArray<Span | undefined>): Span | undefined => {
   const known = spans.filter((s): s is Span => s !== undefined);
 
-  if (known.length === 0) return undefined;
+  if (known.length === 0) {
+    return undefined;
+  }
   const first = Math.min(...known.map((s) => s.start));
 
   return span(first, Math.max(...known.map((s) => s.start + s.duration)) - first);
 };
 
-export const checkIds = (ids: readonly string[], what: string, kind: string): void => {
-  if (ids.length === 0) throw new SceneError(`${what} needs at least one ${kind}, got none.`);
+export const checkIds = (ids: ReadonlyArray<string>, what: string, kind: string): void => {
+  if (ids.length === 0) {
+    throw new SceneError(`${what} needs at least one ${kind}, got none.`);
+  }
 
-  for (const id of ids)
-    if (id === "" || id.includes("/"))
+  for (const id of ids) {
+    if (id === "" || id.includes("/")) {
       throw new SceneError(
         `${what} has a ${kind} named "${id}".`,
         'Name it with no "/", so its part can be found.',
       );
+    }
+  }
 };
 
 export const known = (
   id: string,
-  ids: ReadonlySet<string> | readonly string[],
+  ids: ReadonlySet<string> | ReadonlyArray<string>,
   what: string,
   kind: string,
   where: string,
 ): string => {
   const all = [...ids];
 
-  if (!all.includes(id))
+  if (!all.includes(id)) {
     throw new SceneError(
       `${what} ${where} names "${id}", which is not one of its ${kind}s.`,
       `Its ${kind}s are ${quoted(all)}.`,
     );
+  }
 
   return id;
 };
@@ -825,12 +876,12 @@ export const edgeKey = (from: string, to: string): string => `${from}->${to}`;
 export type EdgeId<E> = E extends readonly [
   infer F extends string,
   infer T extends string,
-  ...unknown[],
+  ...Array<unknown>,
 ]
   ? `${F}->${T}`
   : never;
 
-export const keyed = (ids: readonly string[]): string[] => {
+export const keyed = (ids: ReadonlyArray<string>): Array<string> => {
   const seen = new Map<string, number>();
 
   return ids.map((id) => {
@@ -854,11 +905,12 @@ export const partsOf = <Id extends string>(
   const handle = ref();
 
   const find = (id: string): string => {
-    if (!parts.has(id))
+    if (!parts.has(id)) {
       throw new SceneError(
         `${what} has no part "${id}".`,
         `Its parts are ${quoted([...parts.keys()])}.`,
       );
+    }
 
     return id;
   };
@@ -871,38 +923,46 @@ export const partsOf = <Id extends string>(
 };
 
 export class Route {
-  readonly points: readonly Vec[];
+  readonly points: ReadonlyArray<Vec>;
   readonly geometry: Geometry;
   readonly length: number;
-  readonly #lengths: readonly number[];
-  constructor(hops: readonly (readonly Point[])[]) {
-    if (hops.length === 0 || hops.some((hop) => hop.length === 0))
+  readonly #lengths: ReadonlyArray<number>;
+  constructor(hops: ReadonlyArray<ReadonlyArray<Point>>) {
+    if (hops.length === 0 || hops.some((hop) => hop.length === 0)) {
       throw new SceneError("Route needs at least one hop, with at least one point per hop.");
+    }
     const curves = hops.map(curve);
     this.points = curves.flatMap((c) => c.samples);
     let geometry: PathBuilder = path();
 
-    for (const c of curves)
+    for (const c of curves) {
       for (const contour of c.geometry.contours) {
         geometry = geometry.moveTo(contour.start);
 
-        for (const [c1, c2, to] of contour.curves) geometry = geometry.curveTo(c1, c2, to);
+        for (const [c1, c2, to] of contour.curves) {
+          geometry = geometry.curveTo(c1, c2, to);
+        }
       }
+    }
 
     this.geometry = geometry;
     const lengths = [0];
 
     for (let i = 1; i < this.points.length; i++) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated part IDs and nonempty label/route construction establish these entries.
       const [a, b] = [this.points[i - 1]!, this.points[i]!];
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated part IDs and nonempty label/route construction establish these entries.
       lengths.push(lengths[i - 1]! + Math.hypot(b[0] - a[0], b[1] - a[1]));
     }
 
     this.#lengths = lengths;
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated part IDs and nonempty label/route construction establish these entries.
     this.length = lengths.at(-1)!;
   }
   at(fraction: number): Vec {
-    if (!Number.isFinite(fraction))
+    if (!Number.isFinite(fraction)) {
       throw new SceneError(`Route.at() needs finite progress, got ${fraction}.`);
+    }
     const goal = Math.min(1, Math.max(0, fraction)) * this.length;
 
     const i = Math.max(
@@ -910,9 +970,15 @@ export class Route {
       this.#lengths.findIndex((l) => l >= goal),
     );
 
-    if (this.points.length === 1) return this.points[0]!;
+    if (this.points.length === 1) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated part IDs and nonempty label/route construction establish these entries.
+      return this.points[0]!;
+    }
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated part IDs and nonempty label/route construction establish these entries.
     const [a, b] = [this.points[i - 1]!, this.points[i]!];
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated part IDs and nonempty label/route construction establish these entries.
     const piece = this.#lengths[i]! - this.#lengths[i - 1]!;
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated part IDs and nonempty label/route construction establish these entries.
     const share = piece > 0 ? (goal - this.#lengths[i - 1]!) / piece : 1;
 
     return [round(a[0] + (b[0] - a[0]) * share), round(a[1] + (b[1] - a[1]) * share)];

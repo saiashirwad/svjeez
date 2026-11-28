@@ -1,5 +1,7 @@
+import { required } from "../required.ts";
 import { useEffect, useMemo, useRef } from "react";
-import { mount, type Mounted } from "svjeez/page";
+import { mount } from "svjeez/page";
+import type { Mounted } from "svjeez/page";
 
 interface SceneProps {
   /** The scene's markup, from `import art from "./scene.tsx?svjeez&inline"`. */
@@ -25,10 +27,10 @@ export const Scene = ({ svg, onMount }: SceneProps) => {
 
   useEffect(() => {
     latest.current = onMount;
-  });
+  }, [onMount]);
 
   useEffect(() => {
-    const scene = mount(ref.current!.querySelector("svg")!);
+    const scene = mount(required(required(ref.current).querySelector("svg")));
     const stop = latest.current(scene);
 
     return () => {

@@ -1,5 +1,6 @@
 /** @jsxImportSource svjeez */
-import { Group, span, type SceneElement, type Span, type Child } from "svjeez";
+import { Group, span } from "svjeez";
+import type { SceneElement, Span, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
 import { tree as layout } from "./layout/tree.ts";
@@ -21,11 +22,11 @@ import {
   pop,
   schedule,
   sizeOf,
-  type Diagram,
-  type EdgeDiagramOptions,
-  type Reveal,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions, Reveal } from "./kit.tsx";
 import type { TreeSpec } from "./types.ts";
+
+const reversedHelper = (points: ReadonlyArray<Point>) => [...points].reverse();
 
 export interface TreeOptions<N extends string = string> extends EdgeDiagramOptions {
   readonly direction?: "TB" | "LR";
@@ -59,8 +60,9 @@ export function tree<const N extends Record<string, TreeSpec<string>>>(
   const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
-  if (direction !== "TB" && direction !== "LR")
+  if (direction !== "TB" && direction !== "LR") {
     throw new SceneError(`${WHAT} takes direction "TB" or "LR", got "${String(direction)}".`);
+  }
 
   const nodes = Object.entries<TreeSpec<string>>(spec.nodes).map(([id, s]) => ({
     id,
@@ -71,15 +73,19 @@ export function tree<const N extends Record<string, TreeSpec<string>>>(
   const ids = nodes.map((n) => n.id);
   checkIds(ids, WHAT, "node");
 
-  for (const n of nodes)
-    if (n.parent !== undefined) known(n.parent, ids, WHAT, "node", `node "${n.id}"'s parent`);
+  for (const n of nodes) {
+    if (n.parent !== undefined) {
+      known(n.parent, ids, WHAT, "node", `node "${n.id}"'s parent`);
+    }
+  }
   const roots = nodes.filter((n) => n.parent === undefined);
 
-  if (roots.length !== 1)
+  if (roots.length !== 1) {
     throw new SceneError(
       `${WHAT} needs exactly one node with no parent, got ${roots.length === 0 ? "none" : roots.map((n) => `"${n.id}"`).join(", ")}.`,
       "Give every other node a parent.",
     );
+  }
 
   const out = layout({
     direction,
@@ -101,8 +107,11 @@ export function tree<const N extends Record<string, TreeSpec<string>>>(
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const duration = Math.min(0.35, (b ?? a)!.duration);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.35, end.duration);
 
     return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
@@ -120,6 +129,7 @@ export function tree<const N extends Record<string, TreeSpec<string>>>(
 
   const handle = partsOf<Id | TreeEdges<N>>(WHAT, parts);
 
+  /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {out.edges.map((e) => (
@@ -147,14 +157,13 @@ export function tree<const N extends Record<string, TreeSpec<string>>>(
       })}
     </Group>
   );
+  /* oxlint-enable typescript/no-non-null-assertion */
 
-  const up = (id: string): string[] => {
+  const up = (id: string): Array<string> => {
     const parent = out.parent.get(id);
 
     return parent === undefined ? [id] : [id, ...up(parent)];
   };
-
-  const reversed = (points: readonly Point[]) => [...points].reverse();
 
   return {
     node: draw(),
@@ -167,19 +176,27 @@ export function tree<const N extends Record<string, TreeSpec<string>>>(
       known(to, ids, WHAT, "node", "route()");
 
       if (from === to) {
-        const b = boxes.get(from)!;
+        const b = boxes.get(from);
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
 
         return new Route([[{ x: b.x + b.w / 2, y: b.y + b.h / 2 }]]);
       }
 
       const [a, b] = [up(from), up(to)];
-      const meet = a.find((id) => b.includes(id))!;
+      const meet = a.find((id) => b.includes(id));
+      if (meet === undefined || meet === null) {
+        throw new Error("Expected meet to be present.");
+      }
 
       return new Route([
-        ...a.slice(0, a.indexOf(meet)).map((id) => reversed(lines.get(id)!)),
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+        ...a.slice(0, a.indexOf(meet)).map((id) => reversedHelper(lines.get(id)!)),
         ...b
           .slice(0, b.indexOf(meet))
           .reverse()
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
           .map((id) => lines.get(id)!),
       ]);
     },

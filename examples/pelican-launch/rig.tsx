@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import {
   Group,
   Shape,
@@ -16,13 +17,8 @@ import {
   span,
   spline,
   track,
-  type Geometry,
-  type Anim,
-  type Color,
-  type Paint,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Geometry, Anim, Color, Paint, SceneElement, Vec } from "svjeez";
 
 /**
  * One great white pelican on one small road bike, drawn once and dressed per medium. Units are roughly centimetres:
@@ -157,7 +153,9 @@ const kneeArcAt = (turn: number, radius = 11): Geometry => {
   const at = (u: number): Vec => round(add(knee, [radius * Math.cos(u), radius * Math.sin(u)]));
   let arc = path().moveTo(at(a));
 
-  for (let i = 1; i <= 12; i += 1) arc = arc.lineTo(at(a + (sweep * i) / 12));
+  for (let i = 1; i <= 12; i += 1) {
+    arc = arc.lineTo(at(a + (sweep * i) / 12));
+  }
 
   return arc;
 };
@@ -305,7 +303,7 @@ const Wheel = ({
   );
 };
 
-const tubes: readonly (readonly [Vec, Vec, number])[] = [
+const tubes: ReadonlyArray<readonly [Vec, Vec, number]> = [
   [BB, SEAT_TOP, 1.5],
   [SEAT_TOP, HEAD_TOP, 1.4],
   [BB, HEAD_BOTTOM, 1.7],
@@ -358,7 +356,7 @@ const Frame = ({ look }: { readonly look: Look }): SceneElement => {
             key={`glint-${i}`}
             geometry={line(add(a, [0, -w * 0.18]), add(b, [0, -w * 0.18]))}
             stroke={{
-              paint: alpha(look.finish!.light, 0.55),
+              paint: alpha(required(look.finish).light, 0.55),
               width: look.width * w * 0.28,
               cap: "round",
             }}
@@ -430,14 +428,14 @@ const Leg = ({ look, phase }: { readonly look: Look; readonly phase: number }): 
  * A closed outline around a centerline whose width changes along it, as a smooth spline. Line art can outline it
  * without seams where a neck swells into a head.
  */
-const tube = (points: readonly Vec[], widths: readonly number[]): Geometry => {
-  const side = (sign: number): Vec[] =>
+const tube = (points: ReadonlyArray<Vec>, widths: ReadonlyArray<number>): Geometry => {
+  const side = (sign: number): Array<Vec> =>
     points.map((p, i) => {
-      const a = points[Math.max(0, i - 1)]!;
-      const b = points[Math.min(points.length - 1, i + 1)]!;
+      const a = required(points[Math.max(0, i - 1)]);
+      const b = required(points[Math.min(points.length - 1, i + 1)]);
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const n: Vec = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
-      const w = (widths[i]! / 2) * sign;
+      const w = (required(widths[i]) / 2) * sign;
 
       return round([p[0] + n[0] * w, p[1] + n[1] * w]);
     });
@@ -476,7 +474,7 @@ const NECK = tube(
 );
 
 /** A few loose nape feathers: the white pelican's short, shaggy crest. */
-const CREST: readonly Geometry[] = [
+const CREST: ReadonlyArray<Geometry> = [
   path().moveTo([12, -165]).quadTo([7, -168], [2, -167]),
   path().moveTo([11, -164]).quadTo([6, -166], [1.5, -164.5]),
   path().moveTo([10, -163]).quadTo([6, -164], [3, -162]),
@@ -508,7 +506,7 @@ const POUCH = path()
 /** The thin lower mandible the pouch hangs from. */
 const LOWER = path().moveTo([27, -152.5]).lineTo([83, -136]);
 
-const WRINKLES: readonly Geometry[] = [
+const WRINKLES: ReadonlyArray<Geometry> = [
   path().moveTo([34, -149]).quadTo([35, -142], [35, -135]),
   path().moveTo([46, -145]).quadTo([47, -139], [47, -133]),
   path().moveTo([58, -142]).quadTo([59, -137], [59, -133]),
@@ -522,7 +520,7 @@ const WING = path()
   .curveTo([-36, -90], [-14, -100], [8, -101])
   .close();
 
-const PRIMARIES: readonly Geometry[] = [0, 1, 2, 3].map((i) =>
+const PRIMARIES: ReadonlyArray<Geometry> = [0, 1, 2, 3].map((i) =>
   path()
     .moveTo([-14 - i * 6, -86 + i * 0.6])
     .curveTo([-32 - i * 5, -88 + i], [-54 - i * 3, -88 + i * 1.4], [-70 - i * 2, -86 + i * 2.2])
@@ -553,7 +551,7 @@ const SECONDARIES = path()
   .close();
 
 /** Black primaries, fanned from the wrist and curled around the hoods like fingers. */
-const HAND: readonly Geometry[] = [0, 1, 2].map((i) =>
+const HAND: ReadonlyArray<Geometry> = [0, 1, 2].map((i) =>
   path()
     .moveTo([WRIST[0] - 2 + i, WRIST[1] - 2 + i * 1.5])
     .curveTo(
@@ -569,7 +567,7 @@ const HAND: readonly Geometry[] = [0, 1, 2].map((i) =>
     .close(),
 );
 
-const COVERTS: readonly Geometry[] = [
+const COVERTS: ReadonlyArray<Geometry> = [
   path().moveTo([0, -99]).quadTo([14, -96], [26, -84]),
   path().moveTo([-4, -95]).quadTo([10, -92], [22, -82]),
   path().moveTo([-4, -92]).quadTo([-14, -88], [-26, -86]),
@@ -603,7 +601,7 @@ interface Row {
  * Feathers laid in rows like roof tiles along an edge from `from` to `to`. Each row sits `inset` further toward the
  * trailing side and points at `angle`; leading rows are drawn last so their tips cover the bases behind them.
  */
-const rows = (from: Vec, to: Vec, angle: number, layout: readonly Row[]): Geometry[] => {
+const rows = (from: Vec, to: Vec, angle: number, layout: ReadonlyArray<Row>): Array<Geometry> => {
   const next = random(`${from}-${angle}`);
   const d: Vec = [to[0] - from[0], to[1] - from[1]];
   const len = Math.hypot(d[0], d[1]);
@@ -644,14 +642,14 @@ const WING_FEATHERS = rows([6, -100], [-42, -84], 168, [
 ]);
 
 /** The quill down the middle of each black primary. */
-const RACHIS: readonly Geometry[] = [0, 1, 2, 3].map((i) =>
+const RACHIS: ReadonlyArray<Geometry> = [0, 1, 2, 3].map((i) =>
   path()
     .moveTo([-14 - i * 6, -86 + i * 0.6])
     .curveTo([-32 - i * 5, -86 + i], [-54 - i * 3, -86 + i * 1.6], [-70 - i * 2, -86 + i * 2.2]),
 );
 
 /** Blood vessels branching through the pouch membrane. */
-const VEINS: readonly Geometry[] = [
+const VEINS: ReadonlyArray<Geometry> = [
   path().moveTo([30, -150]).curveTo([38, -143], [46, -140], [58, -138]),
   path().moveTo([40, -143]).curveTo([42, -138], [44, -135], [43, -132]),
   path().moveTo([52, -139]).curveTo([60, -137], [68, -137], [76, -136]),
@@ -737,7 +735,7 @@ const Feathers = ({
   prefix,
 }: {
   readonly finish: Finish;
-  readonly list: readonly Geometry[];
+  readonly list: ReadonlyArray<Geometry>;
   readonly part: Geometry;
   readonly prefix: string;
 }): SceneElement => (

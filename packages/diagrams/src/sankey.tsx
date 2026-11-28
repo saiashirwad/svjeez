@@ -1,31 +1,10 @@
 /** @jsxImportSource svjeez */
-import {
-  Center,
-  Group,
-  Shape,
-  Text,
-  linear,
-  path,
-  rect,
-  type SceneElement,
-  type Child,
-} from "svjeez";
+import { Center, Group, Shape, Text, linear, path, rect } from "svjeez";
+import type { SceneElement, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import {
-  checkIds,
-  edgeKey,
-  extent,
-  fade,
-  keyed,
-  look,
-  partsOf,
-  pop,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Reveal,
-} from "./kit.tsx";
+import { checkIds, edgeKey, extent, fade, keyed, look, partsOf, pop, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Reveal } from "./kit.tsx";
 import { sankey as layout } from "./layout/sankey.ts";
 import { series } from "./series.ts";
 
@@ -35,7 +14,7 @@ export type SankeyLink = readonly [from: string, to: string, value: number];
 export interface SankeySpec {
   /** Display names by node id. A node left out is labelled with its id. */
   readonly nodes?: Readonly<Record<string, string>>;
-  readonly links: readonly SankeyLink[];
+  readonly links: ReadonlyArray<SankeyLink>;
 }
 
 export interface SankeyOptions extends DiagramOptions {
@@ -56,29 +35,35 @@ const shown = (value: number): string => String(Math.round(value * 100) / 100);
 export function sankey(spec: SankeySpec, options: SankeyOptions): Sankey {
   const l = look(options, WHAT);
 
-  if (spec.links.length === 0) throw new SceneError(`${WHAT} needs at least one link, got none.`);
+  if (spec.links.length === 0) {
+    throw new SceneError(`${WHAT} needs at least one link, got none.`);
+  }
   const ids = [...new Set(spec.links.flatMap(([from, to]) => [from, to]))];
   checkIds(ids, WHAT, "node");
 
-  for (const id of Object.keys(spec.nodes ?? {}))
-    if (!ids.includes(id))
+  for (const id of Object.keys(spec.nodes ?? {})) {
+    if (!ids.includes(id)) {
       throw new SceneError(
         `${WHAT} labels "${id}", which no link touches.`,
         `Its nodes are ${ids.map((i) => `"${i}"`).join(", ")}.`,
       );
+    }
+  }
 
   spec.links.forEach(([from, to, value]) => {
-    if (from === to)
+    if (from === to) {
       throw new SceneError(
         `${WHAT} link "${from}" flows into itself.`,
         "Link two different nodes.",
       );
+    }
 
-    if (!(value > 0 && Number.isFinite(value)))
+    if (!(value > 0 && Number.isFinite(value))) {
       throw new SceneError(
         `${WHAT} link "${from}" to "${to}" needs a value above 0, got ${value}.`,
         "A flow has a size: write a positive number.",
       );
+    }
   });
 
   const keys = keyed(spec.links.map(([from, to]) => edgeKey(from, to)));
@@ -89,12 +74,15 @@ export function sankey(spec: SankeySpec, options: SankeyOptions): Sankey {
   const probe = layout({ nodes: ids, links, span: 100, height: 100, nodeWidth: BAR, gap });
   const crowd = new Map<number, number>();
 
-  for (const c of probe.column.values()) crowd.set(c, (crowd.get(c) ?? 0) + 1);
+  for (const c of probe.column.values()) {
+    crowd.set(c, (crowd.get(c) ?? 0) + 1);
+  }
   const height = Math.max(240, Math.round(Math.max(...crowd.values()) * gap * 2.6));
 
   const labels = new Map(
     ids.map((id) => {
       const name = nameOf(id);
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       const value = shown(probe.flow.get(id)!);
       const sp = l.measure(" ", l.size, l.weight);
       const [nw, vw] = [l.measure(name, l.size, l.weight), l.measure(value, l.small, l.weight)];
@@ -106,6 +94,7 @@ export function sankey(spec: SankeySpec, options: SankeyOptions): Sankey {
   const last = probe.columns - 1;
 
   const widest = (keep: (c: number) => boolean): number =>
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     Math.max(0, ...ids.flatMap((id) => (keep(probe.column.get(id)!) ? [labels.get(id)!.w] : [])));
 
   const step = Math.max(MIN_STEP, widest((c) => c > 0 && c < last) + BAR + 4 * LABEL_GAP);
@@ -124,8 +113,10 @@ export function sankey(spec: SankeySpec, options: SankeyOptions): Sankey {
   const order = Array.from({ length: probe.columns }, (_, c) => [
     ...ids
       .filter((id) => out.column.get(id) === c)
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       .sort((a, b) => out.nodes.get(a)!.y - out.nodes.get(b)!.y),
     ...out.links
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       .flatMap((link, k) => (out.column.get(link.from) === c ? [{ link, key: keys[k]! }] : []))
       .sort((a, b) => a.link.y0 - b.link.y0)
       .map(({ key }) => key),
@@ -136,15 +127,19 @@ export function sankey(spec: SankeySpec, options: SankeyOptions): Sankey {
   const tint = new Map(ids.map((id, i) => [id, series(l, i)] as const));
 
   const band = (k: number): SceneElement => {
-    const link = out.links[k]!;
+    const link = out.links[k];
+    if (link === undefined || link === null) {
+      throw new Error("Expected link to be present.");
+    }
     const h = Math.max(link.thickness, 1) / 2;
     const [y0, y1] = [link.y0 + oy, link.y1 + oy];
     const [x0, x1] = [link.x0 + ox, link.x1 + ox];
     const mid = (x0 + x1) / 2;
 
+    /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
     return (
       <Shape
-        key={keys[k]!}
+        key={keys[k]}
         geometry={path()
           .moveTo([x0, y0 - h])
           .curveTo([mid, y0 - h], [mid, y1 - h], [x1, y1 - h])
@@ -159,6 +154,7 @@ export function sankey(spec: SankeySpec, options: SankeyOptions): Sankey {
         opacity={beats.get(keys[k]!) ? fade(beats.get(keys[k]!)!) : 0.5}
       />
     );
+    /* oxlint-enable typescript/no-non-null-assertion */
   };
 
   const draw = (between?: Child): SceneElement => (
@@ -166,9 +162,18 @@ export function sankey(spec: SankeySpec, options: SankeyOptions): Sankey {
       {out.links.map((_, k) => band(k))}
       {between}
       {ids.map((id) => {
-        const box = out.nodes.get(id)!;
-        const c = out.column.get(id)!;
-        const text = labels.get(id)!;
+        const box = out.nodes.get(id);
+        if (box === undefined || box === null) {
+          throw new Error("Expected box to be present.");
+        }
+        const c = out.column.get(id);
+        if (c === undefined || c === null) {
+          throw new Error("Expected c to be present.");
+        }
+        const text = labels.get(id);
+        if (text === undefined || text === null) {
+          throw new Error("Expected text to be present.");
+        }
         const at = beats.get(id);
         const [x, y] = [box.x + ox, box.y + oy];
         const middle = y + Math.max(box.h, 1) / 2;
@@ -182,7 +187,7 @@ export function sankey(spec: SankeySpec, options: SankeyOptions): Sankey {
               key="bar"
               geometry={rect(BAR, Math.max(box.h, 1), { radius: 2 })}
               at={[x, y]}
-              fill={tint.get(id)!}
+              fill={tint.get(id)}
             />
             {c > 0 && c < last && (
               <Center

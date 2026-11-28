@@ -1,5 +1,6 @@
 import { SceneError } from "./scene-error";
-import { EPSILON, ease, isHold, type Ease } from "./time";
+import { EPSILON, ease, isHold } from "./time";
+import type { Ease } from "./time";
 import { splitCurveAtParameter } from "./curve";
 
 const cubic = (a: number, b: number, u: number) =>
@@ -21,8 +22,11 @@ export const easeAt = (curve: Ease, progress: number): number => {
       for (let i = 0; i < 40; i++) {
         const mid = (lo + hi) / 2;
 
-        if (cubic(x1, x2, mid) < x) lo = mid;
-        else hi = mid;
+        if (cubic(x1, x2, mid) < x) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
       }
 
       return cubic(y1, y2, (lo + hi) / 2);
@@ -37,14 +41,17 @@ export const splitEase = (curve: Ease, progress: number, where: string): readonl
     case "linear":
       return [curve, curve];
     case "steps": {
-      if (curve.count === 1 && progress > 0 && progress < 1) return [curve, curve];
+      if (curve.count === 1 && progress > 0 && progress < 1) {
+        return [curve, curve];
+      }
       const edge = progress * curve.count;
       const done = Math.round(edge);
 
-      if (Math.abs(edge - done) > 1e-6 || done < 1 || done >= curve.count)
+      if (Math.abs(edge - done) > 1e-6 || done < 1 || done >= curve.count) {
         throw new SceneError(
           `${where} cuts a steps(${curve.count}) transition between two of its steps. Cut it on a step edge, or use ease.out.`,
         );
+      }
 
       return [ease.steps(done), ease.steps(curve.count - done)];
     }
@@ -57,8 +64,11 @@ export const splitEase = (curve: Ease, progress: number, where: string): readonl
       for (let i = 0; i < 50; i++) {
         const mid = (lo + hi) / 2;
 
-        if (cubic(x1, x2, mid) < progress) lo = mid;
-        else hi = mid;
+        if (cubic(x1, x2, mid) < progress) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
       }
 
       const s = (lo + hi) / 2;
@@ -100,7 +110,9 @@ export const staysInside = (curve: Ease | undefined): boolean =>
   curve?.kind !== "bezier" || [curve.points[1], curve.points[3]].every((y) => y >= 0 && y <= 1);
 
 export const easeBetween = (curve: Ease, from: number, to: number, where: string): Ease => {
-  if (isHold(curve)) return to >= 1 - EPSILON ? curve : ease.linear;
+  if (isHold(curve)) {
+    return to >= 1 - EPSILON ? curve : ease.linear;
+  }
   const tail = from > EPSILON ? splitEase(curve, from, where)[1] : curve;
 
   return to < 1 - EPSILON ? splitEase(tail, (to - from) / (1 - from), where)[0] : tail;

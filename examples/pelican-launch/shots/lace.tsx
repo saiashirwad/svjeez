@@ -18,15 +18,11 @@ import {
   none,
   shadow,
   subtract,
-  type Color,
-  type Geometry,
-  type Paint,
-  type Paints,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Color, Geometry, Paint, Paints, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 
 export const LACE = 7;
 

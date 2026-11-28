@@ -1,20 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Group,
-  Shape,
-  font,
-  morph,
-  rect,
-  ref,
-  scene,
-  span,
-  track,
-  type Bounds,
-  type SceneElement,
-} from "svjeez";
+import { Group, Shape, font, morph, rect, ref, scene, span, track } from "svjeez";
+import type { Bounds, SceneElement } from "svjeez";
 import { jsxDEV } from "svjeez/jsx-dev-runtime";
 import { SceneError, describe as describeScene, check, svg } from "svjeez/tools";
-import { Code, codeLayout, codeTokens, lines, ts, type CodeProps } from "../src/index.ts";
+import { Code, codeLayout, codeTokens, lines, ts } from "../src/index.ts";
+import type { CodeProps } from "../src/index.ts";
 import { tomorrow } from "../src/palettes.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
@@ -38,7 +28,9 @@ const thrown = (build: () => SceneElement): SceneError => {
   try {
     made(build);
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -218,10 +210,20 @@ describe("<Code> misuse", () => {
   });
 });
 
-describe("<Code by={codeTokens}>", () => {
-  const texts = (built: ReturnType<typeof made>, t: number) =>
-    describeScene(built, [t]).frames[0]!.nodes.filter(({ kind }) => kind === "text");
+const texts = (built: ReturnType<typeof made>, t: number) =>
+  describeScene(built, [t]).frames[0]!.nodes.filter(({ kind }) => kind === "text");
+const keyed = (extra: Partial<CodeProps>) =>
+  texts(
+    made(() => snippet({ key: "code", ...extra })),
+    0,
+  ).map(({ key }) => key);
+const keysOf = (source: string, by: CodeProps["by"]) =>
+  texts(
+    made(() => snippet({ key: "code", by, children: source })),
+    0,
+  ).map(({ key }) => key);
 
+describe("<Code by={codeTokens}>", () => {
   test("draws one text per token, keyed by its text and occurrence, set at its measured column", () => {
     const nodes = texts(
       made(() => snippet({ key: "code", by: codeTokens })),
@@ -247,12 +249,6 @@ describe("<Code by={codeTokens}>", () => {
   });
 
   test("by={lines} is the default, and keys only name lines", () => {
-    const keyed = (extra: Partial<CodeProps>) =>
-      texts(
-        made(() => snippet({ key: "code", ...extra })),
-        0,
-      ).map(({ key }) => key);
-
     expect(keyed({ by: lines })).toEqual(keyed({}));
     expect(thrown(() => snippet({ by: codeTokens, keys: ["a", "b", "c"] })).problem).toBe(
       "keys names lines, but this <Code> is split another way.",
@@ -280,12 +276,6 @@ describe("<Code by={codeTokens}>", () => {
 
   test("codeTokens.across keys by a diff, so dropping a line keeps the next one whole", () => {
     const [before, after] = ["a = 1;\nb = 2;", "b = 2;"];
-
-    const keysOf = (source: string, by: CodeProps["by"]) =>
-      texts(
-        made(() => snippet({ key: "code", by, children: source })),
-        0,
-      ).map(({ key }) => key);
 
     const diffed = codeTokens.across(before, after);
 
@@ -331,17 +321,16 @@ describe("<Code by={codeTokens}>", () => {
   });
 });
 
+const dimmed = (extra: Partial<CodeProps> = {}) =>
+  made(() =>
+    snippet({
+      key: "code",
+      by: codeTokens,
+      part: (p) => (p.key === "return#0" ? {} : { opacity: 0.3 }),
+      ...extra,
+    }),
+  );
 describe("<Code part>", () => {
-  const dimmed = (extra: Partial<CodeProps> = {}) =>
-    made(() =>
-      snippet({
-        key: "code",
-        by: codeTokens,
-        part: (p) => (p.key === "return#0" ? {} : { opacity: 0.3 }),
-        ...extra,
-      }),
-    );
-
   test("styles the chosen parts only", () => {
     const nodes = describeScene(dimmed(), [0]).frames[0]!.nodes;
     const opacity = (key: string) => nodes.find((node) => node.key === `code/${key}`)!.opacity ?? 1;
@@ -391,12 +380,12 @@ describe("codeLayout()", () => {
   const lift = ((ascent + descent) * 16 - 32) / 2;
 
   test("layout validates the same size and leading as Code", () => {
-    for (const value of [0, -1, NaN, Infinity]) {
+    for (const value of [0, -1, Number.NaN, Infinity]) {
       expect(() => codeLayout(SOURCE, { ...style, size: value })).toThrow("positive size");
       expect(() => codeLayout(SOURCE, { ...style, lineHeight: value })).toThrow("lineHeight");
     }
 
-    expect(() => codeLayout(SOURCE, { ...style, at: [NaN, 0] })).toThrow("finite point");
+    expect(() => codeLayout(SOURCE, { ...style, at: [Number.NaN, 0] })).toThrow("finite point");
     expect(() => codeLayout(SOURCE, { ...style, anchor: [0, Infinity] })).toThrow("finite point");
   });
 

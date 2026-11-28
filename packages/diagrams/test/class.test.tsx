@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, circle, font, scene, span, type Child } from "svjeez";
+import { Group, Shape, circle, font, scene, span } from "svjeez";
+import type { Child } from "svjeez";
 
 import { SceneError, check, svg } from "svjeez/tools";
 import { classDiagram } from "../src/class.tsx";
@@ -34,7 +35,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -70,8 +73,9 @@ describe("classDiagram", () => {
   test("draws class names, members, annotations and labels", () => {
     const markup = svg.emit(draw(zoo().node));
 
-    for (const text of ["Animal", "+int age", "+mate()", "«interface»", "has", "*"])
+    for (const text of ["Animal", "+int age", "+mate()", "«interface»", "has", "*"]) {
       expect(markup).toContain(text);
+    }
     expect(errorsOf(zoo().node)).toEqual([]);
   });
 
@@ -109,8 +113,9 @@ describe("classDiagram", () => {
 
     expect(d.when("Animal")?.start).toBe(0.5);
 
-    for (const above of ["Animal", "Flyer", "Pond"] as const)
+    for (const above of ["Animal", "Flyer", "Pond"] as const) {
       expect(d.when(above)!.start).toBeLessThan(d.when("Duck")!.start);
+    }
     expect(d.when("Duck")!.start).toBe(1.7);
     expect(d.when("Animal->Duck")).toBeDefined();
     expect(d.span?.start).toBe(0.5);
@@ -146,6 +151,7 @@ describe("classDiagram", () => {
 
     expect(d.part("A->B")).toBeDefined();
     // SAFETY: the test names a part or input the types would reject.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Parallel-edge suffixes are generated at runtime and cannot be enumerated by the public key union.
     expect(() => d.part("A->B#2" as "A->B")).not.toThrow();
   });
 
@@ -178,8 +184,8 @@ describe("classDiagram", () => {
     expect(svg.emit(draw(d.node))).toContain("two");
     expect(
       thrown(() =>
-        // SAFETY: the test names a class the types would reject.
-        classDiagram({ classes: { A: {} }, notes: [{ text: "x", for: "Z" }] } as never, options),
+        // @ts-expect-error Exercise runtime validation of a nonexistent class.
+        classDiagram({ classes: { A: {} }, notes: [{ text: "x", for: "Z" }] }, options),
       ).problem,
     ).toContain('note 1 names "Z"');
   });
@@ -192,10 +198,11 @@ describe("classDiagram", () => {
   });
 
   test("reports bad input in one sentence with a fix", () => {
-    const bad = (relations: readonly object[], extra = {}) =>
+    const bad = (relations: ReadonlyArray<object>, extra = {}) =>
       thrown(() =>
         classDiagram(
           // SAFETY: the test feeds deliberately wrong input.
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
           { classes: { A: {}, B: {} }, relations } as never,
           { ...options, ...extra },
         ),
@@ -206,20 +213,19 @@ describe("classDiagram", () => {
     );
     expect(bad([{ from: "A", to: "B", end: "cross" }]).problem).toContain('the end "cross"');
     // SAFETY: the test passes a direction the types would reject.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
     expect(bad([], { direction: "UP" as "TB" }).problem).toContain(
       'direction "TB", "LR", "BT" or "RL"',
     );
     // SAFETY: the test names a part or input the types would reject.
     expect(
       thrown(() =>
-        classDiagram(
-          { classes: { A: {} }, namespaces: { A: { classes: ["A"] } } } as never,
-          options,
-        ),
+        classDiagram({ classes: { A: {} }, namespaces: { A: { classes: ["A"] } } }, options),
       ).problem,
     ).toContain("a namespace and a class both named");
     expect(zoo().part("Animal")).toBeDefined();
     // SAFETY: the test names a part or input the types would reject.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
     expect(thrown(() => zoo().part("Nope" as "Animal")).problem).toContain('has no part "Nope"');
   });
 });

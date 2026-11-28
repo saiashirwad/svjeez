@@ -1,20 +1,5 @@
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  ease,
-  enter,
-  exit,
-  rect,
-  scene,
-  span,
-  track,
-  type Curve,
-  type SceneElement,
-  type Span,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, Text, circle, ease, enter, exit, rect, scene, span, track } from "svjeez";
+import type { Curve, SceneElement, Span, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const wobble = ease.spring({ stiffness: 150, damping: 11 });
@@ -22,7 +7,7 @@ const pop = ease.spring({ stiffness: 260, damping: 14 });
 
 const HOME: Vec = [24, 60];
 
-const STOPS: readonly (readonly [point: Vec, move: Span])[] = [
+const STOPS: ReadonlyArray<readonly [point: Vec, move: Span]> = [
   [[130, 22], span(0.4, 0.6)],
   [[220, 92], span(1, 0.6)],
   [[296, 40], span(1.6, wobble.settle)],
@@ -33,9 +18,11 @@ const BACK = span(4.2, wobble.settle);
 const route = (curve: Curve) => {
   let at = track(HOME);
 
-  for (const [stop, move] of STOPS) at = at.to(stop, move, { curve: curve });
+  for (const [stop, move] of STOPS) {
+    at = at.to(stop, move, { curve });
+  }
 
-  return at.to(HOME, BACK, { curve: curve });
+  return at.to(HOME, BACK, { curve });
 };
 
 const Lane = ({

@@ -1,5 +1,6 @@
 import type { SceneElement } from "svjeez";
 import { BIG, outline } from "./geometry.ts";
+import { required } from "../required.ts";
 
 type Node = Extract<SceneElement, { type: "group" | "shape" | "text" | "picture" }>;
 
@@ -40,26 +41,27 @@ const NO_CLIP = outline({ x: -BIG, y: -BIG, width: BIG * 2, height: BIG * 2 });
  * kind, blend mode, stroke style, picture or effect kinds, they become two nodes (one leaves, one enters). A clip that some
  * states lack becomes a clip that cuts nothing, and effects that some states lack stay as they are: morph() blends those in.
  */
-export const normalize = (states: readonly SceneElement[]): SceneElement[] =>
-  align(states.map((state) => [state])).map((list) => list[0]!);
+export const normalize = (states: ReadonlyArray<SceneElement>): Array<SceneElement> =>
+  align(states.map((state) => [state])).map((list) => required(list[0], "normalized root"));
 
-const align = (lists: readonly (readonly SceneElement[])[]): SceneElement[][] => {
-  const found = new Map<string, (Node | undefined)[]>();
+const align = (lists: ReadonlyArray<ReadonlyArray<SceneElement>>): Array<Array<SceneElement>> => {
+  const found = new Map<string, Array<Node | undefined>>();
 
   lists.forEach((list, s) => {
-    for (const el of list)
+    for (const el of list) {
       if (isNode(el)) {
         const at = found.get(keyOf(el)) ?? lists.map(() => undefined);
 
         at[s] = el;
         found.set(keyOf(el), at);
       }
+    }
   });
 
   const made = new Map<SceneElement, SceneElement>();
 
   for (const [key, nodes] of found) {
-    const variants: { base: string; effects: string }[] = [];
+    const variants: Array<{ base: string; effects: string }> = [];
 
     const variantOf = (el: Node): number => {
       const { base, effects } = traits(el);
@@ -68,8 +70,11 @@ const align = (lists: readonly (readonly SceneElement[])[]): SceneElement[][] =>
         (one) => one.base === base && (!effects || !one.effects || one.effects === effects),
       );
 
-      if (at < 0) at = variants.push({ base, effects }) - 1;
-      else if (!variants[at]!.effects) variants[at] = { base, effects };
+      if (at < 0) {
+        at = variants.push({ base, effects }) - 1;
+      } else if (!required(variants[at], "matched variant").effects) {
+        variants[at] = { base, effects };
+      }
 
       return at;
     };
@@ -82,7 +87,9 @@ const align = (lists: readonly (readonly SceneElement[])[]): SceneElement[][] =>
       const kids = align(members.map((el) => (el?.type === "group" ? el.children : [])));
 
       members.forEach((el, s) => {
-        if (!el) return;
+        if (!el) {
+          return;
+        }
 
         const props = {
           ...el.props,
@@ -90,9 +97,14 @@ const align = (lists: readonly (readonly SceneElement[])[]): SceneElement[][] =>
           ...(clipped && el.props.clip === undefined && { clip: NO_CLIP }),
         };
 
-        const next = { ...el, props, ...(el.type === "group" && { children: kids[s]! }) };
+        const next = {
+          ...el,
+          props,
+          ...(el.type === "group" && { children: required(kids[s], "aligned children") }),
+        };
 
         // SAFETY: only key and clip change, and both are on every kind's props.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Spreading a discriminated union loses the correlation between type and props.
         made.set(el, next as SceneElement);
       });
     });

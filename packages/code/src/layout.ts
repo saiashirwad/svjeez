@@ -1,4 +1,4 @@
-import { type Vec, type Font, type FontFamily, type FontValue } from "svjeez";
+import type { Vec, Font, FontFamily, FontValue } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
 import { sourceLines } from "./highlight.ts";
@@ -29,7 +29,7 @@ export interface CodeBox {
 /** Where code's characters are, with lines and columns counted from 0 like string indices. */
 export interface CodeLayout {
   /** The source's lines, tabs expanded, as `<Code>` draws them. */
-  readonly lines: readonly string[];
+  readonly lines: ReadonlyArray<string>;
   /** The block's top-left corner once `anchor` is applied: give it to `<Code>` as `at`. */
   readonly origin: Vec;
   /** The whole block: its widest line by every line's cell, the box `anchor` is measured on. */
@@ -50,11 +50,13 @@ export const checkStyle = (
   { size, lineHeight = 1.5 }: Pick<CodeStyle, "size" | "lineHeight">,
   where: string,
 ): void => {
-  if (!(size > 0 && Number.isFinite(size)))
+  if (!(size > 0 && Number.isFinite(size))) {
     throw new SceneError(`${where} needs a positive size, got ${size}.`);
+  }
 
-  if (!(lineHeight > 0 && Number.isFinite(lineHeight)))
+  if (!(lineHeight > 0 && Number.isFinite(lineHeight))) {
     throw new SceneError(`${where} needs a positive lineHeight, got ${lineHeight}.`);
+  }
 };
 
 const boxOf = (x: number, y: number, width: number, height: number): CodeBox => ({
@@ -80,9 +82,11 @@ export const codeLayout = (
   for (const [name, point] of [
     ["at", at],
     ["anchor", anchor],
-  ] as const)
-    if (point !== undefined && !(point.length === 2 && point.every(Number.isFinite)))
+  ] as const) {
+    if (point !== undefined && !(point.length === 2 && point.every(Number.isFinite))) {
       throw new SceneError(`codeLayout() needs ${name} to be a finite point.`);
+    }
+  }
   const lines = sourceLines(source, tabSize);
   const face = faceOf(font);
   const { ascent, descent } = face.metrics;
@@ -97,17 +101,19 @@ export const codeLayout = (
   const checked = (line: number, col: number, where: string): string => {
     const text = lines[line];
 
-    if (text === undefined || !Number.isInteger(line))
+    if (text === undefined || !Number.isInteger(line)) {
       throw new SceneError(
         `${where} asks for line ${line}, but the code has lines 0 to ${lines.length - 1}.`,
         "Lines count from 0, like string indices.",
       );
+    }
 
-    if (!Number.isInteger(col) || col < 0 || col > text.length)
+    if (!Number.isInteger(col) || col < 0 || col > text.length) {
       throw new SceneError(
         `${where} asks for column ${col} of line ${line}, which has columns 0 to ${text.length}.`,
         "Columns count from 0, like string indices, after tabs become spaces.",
       );
+    }
 
     return text;
   };
@@ -124,38 +130,42 @@ export const codeLayout = (
     checked(line, from, "box()");
     const text = checked(line, end, "box()");
 
-    if (end < from)
+    if (end < from) {
       throw new SceneError(
         `box() asks for columns ${from} to ${end}; the end comes before the start.`,
       );
+    }
     const [x, y] = point(line, from);
 
     return boxOf(x, y, face.measure(text.slice(from, end), size), pitch);
   };
 
   const find = (text: string, occurrence = 0): CodeBox => {
-    if (text === "" || text.includes("\n"))
+    if (text === "" || text.includes("\n")) {
       throw new SceneError(
         `find() looks for text on one line, got ${JSON.stringify(text)}.`,
         "Find each line's part on its own, or use box() for a line.",
       );
+    }
 
     const hits = lines.flatMap((content, line) => {
-      const cols: [number, number][] = [];
+      const cols: Array<[number, number]> = [];
 
-      for (let col = content.indexOf(text); col !== -1; col = content.indexOf(text, col + 1))
+      for (let col = content.indexOf(text); col !== -1; col = content.indexOf(text, col + 1)) {
         cols.push([line, col]);
+      }
 
       return cols;
     });
 
     const hit = hits[occurrence];
 
-    if (hit === undefined)
+    if (hit === undefined) {
       throw new SceneError(
         `find() looks for ${JSON.stringify(text)} number ${occurrence}, but the code has it ${hits.length} time${hits.length === 1 ? "" : "s"}.`,
         "Occurrences count from 0.",
       );
+    }
 
     return box(hit[0], hit[1], hit[1] + text.length);
   };

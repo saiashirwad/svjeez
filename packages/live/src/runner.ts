@@ -1,4 +1,5 @@
-import { Context, type Effect } from "effect";
+import { Context } from "effect";
+import type { Effect } from "effect";
 
 import type { CompileError } from "./errors.ts";
 import type { Program } from "./program.ts";
@@ -14,7 +15,7 @@ export interface Modules {
   /** ES module source by canonical path. Includes the loop guard, see `GUARD`. */
   readonly files: Readonly<Record<string, string>>;
   /** The libraries the files import, as the specifiers a scene writes: `svjeez`, `@svjeez/charts`. */
-  readonly libraries: readonly string[];
+  readonly libraries: ReadonlyArray<string>;
 }
 
 export interface RunOptions {

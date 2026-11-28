@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright-core";
+import { chromium } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import {
   Group,
   Sequence,
@@ -20,8 +21,8 @@ import {
   scene,
   span,
   track,
-  type Vec,
 } from "svjeez";
+import type { Vec } from "svjeez";
 import { svg } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -102,7 +103,7 @@ const LOOK = `
     return numbers(one.localName === "stop" ? style.stopColor : style.opacity + " " + style.transform);
   });`;
 
-const looks = (page: Page) => run<string[]>(page, LOOK);
+const looks = (page: Page) => run<Array<string>>(page, LOOK);
 
 /** What the page's own seek() shows at `time`, with no clocks mounted. */
 const seeking = async (markup: string, time: number) => {
@@ -425,7 +426,9 @@ test("a playback rate divides scene seconds into playback seconds, for seek and 
   await page.close();
 });
 
-const moving = (options: {
+const gFixture = (x: number) => linear({ from: [0, 0], to: [x, 0], stops: ["#ff0000", "#000000"] });
+
+const movingundefined = (options: {
   loop?: boolean;
   playbackRate?: number;
   duration?: number;
@@ -433,7 +436,6 @@ const moving = (options: {
   clockDuration?: number;
 }) => {
   const { loop = true, playbackRate = 1, duration = 4, at = 1, clockDuration = 0.6 } = options;
-  const g = (x: number) => linear({ from: [0, 0], to: [x, 0], stops: ["#ff0000", "#000000"] });
 
   return svg.emit(
     scene({ size: [200, 100], duration, title: "SMIL on a clock", loop }, () => (
@@ -444,7 +446,9 @@ const moving = (options: {
             geometry={track(rect(20, 20)).to(circle(10), span(0, clockDuration), {
               curve: ease.out,
             })}
-            fill={track(g(10)).to(g(40), span(0, clockDuration), { curve: ease.inOut })}
+            fill={track(gFixture(10)).to(gFixture(40), span(0, clockDuration), {
+              curve: ease.inOut,
+            })}
           />
           <Text
             key="word"
@@ -498,7 +502,7 @@ test("a clock takes over the SMIL inside it, and shows what the browser's SMIL s
   ];
 
   for (const { name, options } of cases) {
-    const markup = moving(options);
+    const markup = movingundefined(options);
     const duration = options.clockDuration ?? 0.6;
     const at = options.at ?? 1;
     const expected = await page_(markup);
@@ -534,7 +538,7 @@ test("a mounted clock holds its SMIL endpoint at the scene's loop boundary", asy
     { duration: 1, at: 0, clockDuration: 1 },
     { duration: 1, at: 0.5, clockDuration: 0.5 },
   ]) {
-    const page = await page_(moving(options));
+    const page = await page_(movingundefined(options));
 
     await run(page, MOUNT);
     await run(page, "scene.clock('open').progress(1);");
@@ -548,7 +552,7 @@ test("a mounted clock holds its SMIL endpoint at the scene's loop boundary", asy
 });
 
 test("a clock's SMIL is replaced by attributes, and SMIL on the scene's own clock goes on", async () => {
-  const page = await page_(moving({}));
+  const page = await page_(movingundefined({}));
 
   const count = (selector: string) =>
     run<number>(page, `return document.querySelectorAll('${selector}').length;`);
@@ -571,7 +575,7 @@ test("a clock's SMIL is replaced by attributes, and SMIL on the scene's own cloc
 });
 
 test("mounting again after an unmount takes over the same clocks: a remount keeps morphs working", async () => {
-  const markup = moving({});
+  const markup = movingundefined({});
   const expected = await page_(markup);
   const page = await page_(markup);
 
@@ -632,8 +636,8 @@ const PLACES = `
   };`;
 
 interface Places {
-  readonly hosted: readonly number[] | null;
-  readonly fallback: readonly number[];
+  readonly hosted: ReadonlyArray<number> | null;
+  readonly fallback: ReadonlyArray<number>;
   readonly opacity: string;
   readonly style: string | null;
 }
@@ -800,7 +804,7 @@ test("the outer clock does not move the inner one", async () => {
 });
 
 test("remounting individual SVGs does not include clocks from their siblings", async () => {
-  const a = moving({}).replaceAll('data-clock="open"', 'data-clock="a"');
+  const a = movingundefined({}).replaceAll('data-clock="open"', 'data-clock="a"');
   const b = a.replaceAll('data-clock="a"', 'data-clock="b"');
   const page = await page_(`<div id="scenes">${a}${b}</div>`);
 

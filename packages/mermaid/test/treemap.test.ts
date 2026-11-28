@@ -3,13 +3,14 @@ import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
 import { parseMermaid } from "../src/parse.ts";
-import { drawTreemap, parseTreemap, type TreemapDoc } from "../src/treemap.ts";
+import { drawTreemap, parseTreemap } from "../src/treemap.ts";
+import type { TreemapDoc } from "../src/treemap.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
-const lines = (text: string): Line[] =>
-  text.split("\n").flatMap((raw, i): Line[] => {
+const lines = (text: string): Array<Line> =>
+  text.split("\n").flatMap((raw, i): Array<Line> => {
     const t = raw.trim();
 
     return t === ""
@@ -26,9 +27,11 @@ const parse = (text: string): TreemapDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parseTreemap() did not throw");
@@ -52,7 +55,7 @@ describe("parse treemap", () => {
     interface Shape {
       readonly 0: string;
       readonly 1: number | undefined;
-      readonly 2: readonly Shape[];
+      readonly 2: ReadonlyArray<Shape>;
     }
 
     const shape = (n: TreemapDoc["roots"][number]): Shape => [

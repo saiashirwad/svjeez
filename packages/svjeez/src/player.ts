@@ -52,12 +52,46 @@ export interface Player {
 /** What `<Scene poster>` writes into an img's `data-svjeez`. */
 interface Embedded {
   readonly live?: string;
-  readonly posters?: Readonly<Partial<Record<Scheme, readonly { src: string; width: number }[]>>>;
+  readonly posters?: Readonly<
+    Partial<Record<Scheme, ReadonlyArray<{ src: string; width: number }>>>
+  >;
 }
+
+const isPoster = (value: unknown): value is { src: string; width: number } =>
+  typeof value === "object" &&
+  value !== null &&
+  "src" in value &&
+  typeof value.src === "string" &&
+  "width" in value &&
+  typeof value.width === "number";
+
+const isPosterList = (value: unknown): value is ReadonlyArray<{ src: string; width: number }> =>
+  Array.isArray(value) && value.every(isPoster);
+
+const isEmbedded = (value: unknown): value is Embedded => {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if ("live" in value && value.live !== undefined && typeof value.live !== "string") {
+    return false;
+  }
+  if (!("posters" in value) || value.posters === undefined) {
+    return true;
+  }
+  const posters = value.posters;
+  if (typeof posters !== "object" || posters === null) {
+    return false;
+  }
+  return (
+    (!("light" in posters) || posters.light === undefined || isPosterList(posters.light)) &&
+    (!("dark" in posters) || posters.dark === undefined || isPosterList(posters.dark))
+  );
+};
 
 const embeddedIn = (img: HTMLImageElement): Embedded => {
   try {
-    return img.dataset.svjeez ? JSON.parse(img.dataset.svjeez) : {};
+    const value: unknown = img.dataset.svjeez ? JSON.parse(img.dataset.svjeez) : {};
+    return isEmbedded(value) ? value : {};
   } catch {
     return {};
   }
@@ -106,7 +140,9 @@ const FIT = new Map([
 ]);
 
 const crossfade = (img: HTMLImageElement, old: string, duration: number) => {
-  if (!img.offsetParent) return revoke(old);
+  if (!img.offsetParent) {
+    return revoke(old);
+  }
   const style = getComputedStyle(img);
   const veil = document.createElement("span");
   veil.setAttribute("aria-hidden", "true");
@@ -121,7 +157,7 @@ const crossfade = (img: HTMLImageElement, old: string, duration: number) => {
     pointerEvents: "none",
   });
   img.after(veil);
-  veil
+  void veil
     .animate({ opacity: [1, 0] }, { duration, easing: "ease-out" })
     .finished.catch(() => {})
     .then(() => {
@@ -156,23 +192,33 @@ const show = async (
   }
 
   if (turns.get(img) !== turn) {
-    if (frame.url !== img.getAttribute("src")) revoke(frame.url);
+    if (frame.url !== img.getAttribute("src")) {
+      revoke(frame.url);
+    }
 
     return false;
   }
 
-  if (frame.url === old) return true;
+  if (frame.url === old) {
+    return true;
+  }
 
-  if (frame.live)
+  if (frame.live) {
     clocks.set(img, { live: frame.live, at: frame.at ?? 0, started: performance.now() });
-  else clocks.delete(img);
+  } else {
+    clocks.delete(img);
+  }
   const fades = fade && old && !calm();
 
-  if (fades) crossfade(img, old, duration);
+  if (fades) {
+    crossfade(img, old, duration);
+  }
   img.src = frame.url;
   letGo(img);
 
-  if (!fades) revoke(old);
+  if (!fades) {
+    revoke(old);
+  }
 
   return true;
 };
@@ -204,7 +250,10 @@ const watch = (img: HTMLImageElement, margin: number, change: (near: boolean) =>
  */
 export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Player => {
   const embedded = embeddedIn(img);
-  const live = options.live ?? embedded.live ?? img.dataset.live ?? img.getAttribute("src")!;
+  const live = options.live ?? embedded.live ?? img.dataset.live ?? img.getAttribute("src");
+  if (live === null) {
+    throw new Error("player() needs a live URL or an img src");
+  }
 
   const look: (img: HTMLImageElement) => Look =
     options.look ?? (() => ({ scheme: systemScheme() }));
@@ -230,7 +279,9 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const paint = async (now: Look, { at = 0, still = false } = {}) => {
     const svg = await source(live);
 
-    if (!svg) return undefined;
+    if (!svg) {
+      return undefined;
+    }
     const out = restyle(svg, { theme: now.theme?.(svg), scheme: pinTo(now), at, still });
 
     return URL.createObjectURL(new Blob([out], { type: "image/svg+xml" }));
@@ -238,8 +289,9 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
 
   /** The scene playing from `at` seconds in, in the look it must have: the plain file when that needs nothing. */
   const playing = async (now: Look, at = 0): Promise<Frame> => {
-    if (!now.theme && !pinTo(now) && (!at || img.getAttribute("src") === live))
+    if (!now.theme && !pinTo(now) && (!at || img.getAttribute("src") === live)) {
       return { url: live, live, at: 0 };
+    }
     const url = await paint(now, { at });
 
     return url ? { url, live, at } : { url: live, live, at: 0 };
@@ -248,13 +300,17 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const frozen = async (now: Look, withPoster: boolean): Promise<Frame> => {
     const known = withPoster ? poster(now.scheme, img) : undefined;
 
-    if (!now.theme && (known || !pinTo(now))) return { url: known ?? live };
+    if (!now.theme && (known || !pinTo(now))) {
+      return { url: known ?? live };
+    }
 
     return { url: (await paint(now, { still: true })) ?? known ?? live };
   };
 
   const settle = (now: Look, ok: boolean) => {
-    if (ok) shown = now;
+    if (ok) {
+      shown = now;
+    }
 
     return ok;
   };
@@ -273,9 +329,13 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   };
 
   const play = async () => {
-    if (calm()) return state === "still" ? true : still();
+    if (calm()) {
+      return state === "still" ? true : still();
+    }
 
-    if (wanted === "live") return true;
+    if (wanted === "live") {
+      return true;
+    }
     wanted = "live";
     mark("loading");
     const now = look(img);
@@ -292,13 +352,17 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const replay = async () => {
     const clock = clocks.get(img);
 
-    if (!clock) return false;
+    if (!clock) {
+      return false;
+    }
     const asked = performance.now();
     const before = img.getAttribute("src");
     const now = look(img);
     const ok = await show(img, playing(now, elapsed(img) + lead), { fade: true, duration });
 
-    if (ok && img.getAttribute("src") !== before) lead = (performance.now() - asked) / 1000;
+    if (ok && img.getAttribute("src") !== before) {
+      lead = (performance.now() - asked) / 1000;
+    }
 
     return settle(now, ok);
   };
@@ -310,9 +374,13 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   };
 
   const refresh = async ({ fade = false }: ShowOptions = {}) => {
-    if (options.adopt) return follow(fade);
+    if (options.adopt) {
+      return follow(fade);
+    }
 
-    if (state === "live") return replay();
+    if (state === "live") {
+      return replay();
+    }
 
     if (wanted === "live") {
       wanted = undefined;
@@ -320,7 +388,9 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
       return play();
     }
 
-    if (stale() && near) return still({ fade });
+    if (stale() && near) {
+      return still({ fade });
+    }
 
     return false;
   };
@@ -328,10 +398,13 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const follow = async (fade: boolean) => {
     const now = look(img);
 
-    if (calm() && now.theme) return settle(now, await show(img, frozen(now, false), { duration }));
+    if (calm() && now.theme) {
+      return settle(now, await show(img, frozen(now, false), { duration }));
+    }
 
-    if (calm())
+    if (calm()) {
       return settle(now, await show(img, pinTo(now) ? playing(now) : { url: live }, { duration }));
+    }
 
     return clocks.has(img)
       ? replay()
@@ -343,28 +416,40 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   if (options.adopt) {
     const now = look(img);
 
-    if (calm() || now.theme || pinTo(now)) ready = follow(false);
-    else {
+    if (calm() || now.theme || pinTo(now)) {
+      ready = follow(false);
+    } else {
       const start = (started: number) => clocks.set(img, { live, at: 0, started });
 
-      if (!img.complete)
+      if (!img.complete) {
         img.addEventListener("load", () => start(performance.now()), { once: true });
-      else {
+      } else {
         const [entry] = performance.getEntriesByName(img.src);
-        start(entry instanceof PerformanceResourceTiming ? entry.responseEnd : performance.now());
+        start(
+          entry && "responseEnd" in entry && typeof entry.responseEnd === "number"
+            ? entry.responseEnd
+            : performance.now(),
+        );
       }
     }
-  } else
+  } else {
     watch(img, options.near ?? 400, (isNear) => {
       near = isNear;
 
-      if (!isNear) return;
+      if (!isNear) {
+        return;
+      }
 
-      if (wanted !== "live" && stale()) still();
+      if (wanted !== "live" && stale()) {
+        void still();
+      }
     });
+  }
 
   const stop = async ({ fade = true }: ShowOptions = {}) => {
-    if (wanted !== "live") return false;
+    if (wanted !== "live") {
+      return false;
+    }
     wanted = undefined;
 
     return still({ fade });
@@ -385,6 +470,17 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
 
 /** Something that plays and stops a player, and the way to undo it. */
 export type Trigger = (player: Player) => () => void;
+
+const listen = (target: EventTarget, type: string, run: (event: Event) => void) => {
+  target.addEventListener(type, run);
+  return () => target.removeEventListener(type, run);
+};
+
+const isNode = (value: unknown): value is Node =>
+  typeof value === "object" &&
+  value !== null &&
+  "nodeType" in value &&
+  typeof value.nodeType === "number";
 
 /**
  * Plays while the pointer rests on `on` for `delay` milliseconds, and stops when it leaves. Focus on `focus` does the same
@@ -408,26 +504,17 @@ export const hovered =
       void player.stop();
     };
 
-    const listen = <E extends Event>(
-      target: EventTarget,
-      type: string,
-      run: (event: E) => void,
-    ) => {
-      // SAFETY: the listener is only ever added for the event type it is given, which carries an E.
-      const handler = run as (event: Event) => void;
-      target.addEventListener(type, handler);
-
-      return () => target.removeEventListener(type, handler);
-    };
-
     const undo = [
       listen(on, "pointerenter", later),
       listen(on, "pointerleave", leave),
       ...(ignore
         ? [
             listen(ignore, "pointerenter", () => clearTimeout(timer)),
-            listen<PointerEvent>(ignore, "pointerleave", ({ relatedTarget: to }) => {
-              if (to instanceof Node && on.contains(to) && !ignore.contains(to)) later();
+            listen(ignore, "pointerleave", (event) => {
+              const to = "relatedTarget" in event ? event.relatedTarget : null;
+              if (isNode(to) && on.contains(to) && !ignore.contains(to)) {
+                later();
+              }
             }),
           ]
         : []),

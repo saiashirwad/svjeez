@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 import { google } from "@svjeez/fonts";
 import {
   Group,
@@ -12,9 +13,8 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { theme } from "../theme";
 
 const SIZE: Vec = [960, 540];
@@ -26,16 +26,16 @@ const HEIGHT = 360;
 
 const merriweather = await google("Merriweather", { italic: true });
 
-const outline = (d: string): Vec[] => {
-  const points: Vec[] = [];
+const outline = (d: string): Array<Vec> => {
+  const points: Array<Vec> = [];
   let pen: Vec = [0, 0];
 
   for (const [, command, body] of d.matchAll(/([MLQZ])([^MLQZ]*)/g)) {
-    const n = (body!.match(/-?[\d.]+/g) ?? []).map(Number);
+    const n = (required(body).match(/-?[\d.]+/g) ?? []).map(Number);
 
     if (command === "Q") {
-      const c: Vec = [n[0]!, n[1]!];
-      const to: Vec = [n[2]!, n[3]!];
+      const c: Vec = [required(n[0]), required(n[1])];
+      const to: Vec = [required(n[2]), required(n[3])];
 
       for (let i = 1; i <= 8; i++) {
         const u = i / 8;
@@ -48,7 +48,7 @@ const outline = (d: string): Vec[] => {
 
       pen = to;
     } else if (command !== "Z") {
-      pen = [n[0]!, n[1]!];
+      pen = [required(n[0]), required(n[1])];
       points.push(pen);
     }
   }
@@ -56,30 +56,36 @@ const outline = (d: string): Vec[] => {
   return points;
 };
 
-const lengths = (points: readonly Vec[]): number[] =>
-  points.reduce<number[]>(
-    (sum, p, i) =>
-      i === 0
-        ? [0]
-        : [...sum, sum[i - 1]! + Math.hypot(p[0] - points[i - 1]![0], p[1] - points[i - 1]![1])],
-    [],
-  );
+const lengths = (points: ReadonlyArray<Vec>): Array<number> => {
+  const sum: Array<number> = [];
+  for (const [i, point] of points.entries()) {
+    const previous = points[i - 1];
+    sum.push(
+      previous === undefined
+        ? 0
+        : required(sum[i - 1]) + Math.hypot(point[0] - previous[0], point[1] - previous[1]),
+    );
+  }
+  return sum;
+};
 
-const resample = (points: readonly Vec[], count: number): Vec[] => {
-  const loop = [...points, points[0]!];
+const resample = (points: ReadonlyArray<Vec>, count: number): Array<Vec> => {
+  const loop = [...points, required(points[0])];
   const along = lengths(loop);
-  const total = along.at(-1)!;
+  const total = required(along.at(-1));
   let j = 1;
 
   return Array.from({ length: count }, (_, i) => {
     const at = (total * i) / count;
 
-    while (along[j]! < at) j++;
-    const u = (at - along[j - 1]!) / (along[j]! - along[j - 1]! || 1);
+    while (required(along[j]) < at) {
+      j++;
+    }
+    const u = (at - required(along[j - 1])) / (required(along[j]) - required(along[j - 1]) || 1);
 
     return [
-      loop[j - 1]![0] + (loop[j]![0] - loop[j - 1]![0]) * u,
-      loop[j - 1]![1] + (loop[j]![1] - loop[j - 1]![1]) * u,
+      required(loop[j - 1])[0] + (required(loop[j])[0] - required(loop[j - 1])[0]) * u,
+      required(loop[j - 1])[1] + (required(loop[j])[1] - required(loop[j - 1])[1]) * u,
     ];
   });
 };
@@ -90,9 +96,9 @@ interface Term {
   readonly phase: number;
 }
 
-const spectrum = (points: readonly Vec[]) => {
+const spectrum = (points: ReadonlyArray<Vec>) => {
   const n = points.length;
-  const all: Term[] = [];
+  const all: Array<Term> = [];
   let mean: Vec = [0, 0];
 
   for (let k = -n / 2 + 1; k <= n / 2; k++) {
@@ -104,8 +110,11 @@ const spectrum = (points: readonly Vec[]) => {
       im += x * Math.sin(a) + y * Math.cos(a);
     });
 
-    if (k === 0) mean = [re / n, im / n];
-    else all.push({ k, r: Math.hypot(re, im) / n, phase: Math.atan2(im, re) });
+    if (k === 0) {
+      mean = [re / n, im / n];
+    } else {
+      all.push({ k, r: Math.hypot(re, im) / n, phase: Math.atan2(im, re) });
+    }
   }
 
   return { mean, terms: all.sort((a, b) => b.r - a.r).slice(0, TERMS) };
@@ -147,8 +156,8 @@ const trace = Array.from({ length: TRACE }, (_, j): Vec => {
   return [tenth(x), tenth(y)];
 });
 
-const along = lengths([...trace, trace[0]!]);
-const total = along.at(-1)!;
+const along = lengths([...trace, required(trace[0])]);
+const total = required(along.at(-1));
 
 const drawing = span(0.8, 10);
 const [shown, fill, gone] = [span(drawing.start, 0.5), drawing.next(0.6), drawing.next(0.6, 2)];
@@ -157,13 +166,13 @@ const drawn = (t: number): number => {
   const u = Math.min(1, t / drawing.duration) * TRACE;
   const j = Math.min(TRACE - 1, Math.floor(u));
 
-  return (along[j]! + (along[j + 1]! - along[j]!) * (u - j)) / total;
+  return (required(along[j]) + (required(along[j + 1]) - required(along[j])) * (u - j)) / total;
 };
 
 const ring = { paint: theme.blue, width: 1 };
 
 const Chain = ({ from }: { readonly from: number }): SceneElement => {
-  const { k, r, phase } = terms[from]!;
+  const { k, r, phase } = required(terms[from]);
   const before = terms[from - 1];
   const arm: Vec = [tenth(r * Math.cos(phase)), tenth(r * Math.sin(phase))];
 

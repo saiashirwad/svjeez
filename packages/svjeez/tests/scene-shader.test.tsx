@@ -15,11 +15,11 @@ import {
   scene,
   span,
   tokens,
-  type SceneElement,
-  type ShaderInputs,
 } from "svjeez";
+import type { SceneElement, ShaderInputs } from "svjeez";
 import { d } from "typegpu";
-import { loadTypeGpu, svg, type Model } from "svjeez/tools";
+import { loadTypeGpu, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 
 expect(await loadTypeGpu(import.meta.dir)).toBe(true);
 
@@ -29,7 +29,7 @@ const made = (build: () => SceneElement): Model.Scene =>
   scene({ size: [300, 200], duration: 2, title: "Test" }, build);
 
 /** The SVG on one line, without the indents. */
-const flat = (out: string): string => out.replace(/\n\s*/g, "");
+const flat = (out: string): string => out.replaceAll(/\n\s*/g, "");
 
 const emitted = (build: () => SceneElement): string => flat(svg.emit(made(build)));
 
@@ -41,7 +41,10 @@ const fallback = <Shape geometry={rect(20, 20)} fill="#00ff00" />;
 const fieldsOf = (out: string): Omit<Model.ShaderMark, "wgsl"> => {
   const attribute = /data-shader-inputs="([^"]*)"/.exec(out)?.[1];
 
-  return JSON.parse((attribute ?? "").replaceAll("&quot;", '"'));
+  const fields: Omit<Model.ShaderMark, "wgsl"> = JSON.parse(
+    (attribute ?? "").replaceAll("&quot;", '"'),
+  );
+  return fields;
 };
 
 const sky = (inputs: ShaderInputs = {}) => (
@@ -49,6 +52,14 @@ const sky = (inputs: ShaderInputs = {}) => (
     {fallback}
   </Shader>
 );
+
+const unfedAFunctionThatReadsAnInputItWasNot = () => (
+  // @ts-expect-error The fragment reads inputs that this shader was not given.
+  <Shader name="sky" width={80} height={60} fragment={everything} />
+);
+
+const capturingAFunctionThatReachesForAPlainFunctionOutside = () =>
+  emitted(() => <Shader name="sky" width={80} height={60} fragment={captured} />);
 
 describe("Shader", () => {
   test("is a slot that carries its WGSL in a script and its fallback after it", () => {
@@ -223,12 +234,7 @@ describe("Shader", () => {
   });
 
   test("a function that reads an input it was not given fails by the node's name", () => {
-    const unfed = () => (
-      // @ts-expect-error The fragment reads inputs that this shader was not given.
-      <Shader name="sky" width={80} height={60} fragment={everything} />
-    );
-
-    expect(() => emitted(unfed)).toThrow(
+    expect(() => emitted(unfedAFunctionThatReadsAnInputItWasNot)).toThrow(
       "<Shader name=\"sky\">'s fragment function can't be turned into WGSL: Property 'focus' not found on 'input'",
     );
   });
@@ -252,15 +258,17 @@ describe("Shader", () => {
   });
 
   test("inputs are named apart from the two every shader has", () => {
-    for (const name of ["time", "resolution"])
+    for (const name of ["time", "resolution"]) {
       expect(() => emitted(() => sky({ [name]: 1 }))).toThrow(
         `<Shader name="sky"> has an input named "${name}", which every shader already has.`,
       );
+    }
 
-    for (const name of ["1st", "a b", "", "_x"])
+    for (const name of ["1st", "a b", "", "_x"]) {
       expect(() => emitted(() => sky({ [name]: 1 }))).toThrow(
         "but a name is letters, digits and _",
       );
+    }
   });
 
   test("an input is a clock, an anchor, a color, a number or a point, and nothing else", () => {
@@ -269,8 +277,10 @@ describe("Shader", () => {
     );
 
     // SAFETY: a scene in plain JavaScript can hand over anything.
-    for (const wrong of ["red", [1, 2, 3], { x: 1 }, null] as never[])
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
+    for (const wrong of ["red", [1, 2, 3], { x: 1 }, null] as Array<never>) {
       expect(() => emitted(() => sky({ gain: wrong }))).toThrow('input "gain" is');
+    }
 
     expect(() => emitted(() => sky({ gain: "#12" }))).toThrow(
       "needs #rgb or #rrggbb colors, got #12.",
@@ -287,6 +297,7 @@ describe("Shader", () => {
     ).toThrow("needs a width and a height above 0, got 0 by 10.");
 
     // SAFETY: a scene in plain JavaScript can hand over anything.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
     const none = undefined as never;
 
     expect(() =>
@@ -295,17 +306,17 @@ describe("Shader", () => {
   });
 
   test("a function that reaches for a plain function outside fails by the node's name and place", () => {
-    const capturing = () =>
-      emitted(() => <Shader name="sky" width={80} height={60} fragment={captured} />);
-
-    expect(capturing).toThrow(
+    expect(capturingAFunctionThatReachesForAPlainFunctionOutside).toThrow(
       "<Shader name=\"sky\">'s fragment function can't be turned into WGSL:",
     );
-    expect(capturing).toThrow("Function 'helper' is not marked with the 'use gpu' directive");
+    expect(capturingAFunctionThatReachesForAPlainFunctionOutside).toThrow(
+      "Function 'helper' is not marked with the 'use gpu' directive",
+    );
   });
 
   test("a function the transform did not compile says to use the CLI or @svjeez/vite", () => {
     // SAFETY: the source is a "use gpu" function from `d.v2f` to `d.v4f`.
+    // oxlint-disable-next-line typescript/no-unsafe-call -- Deliberately create an untransformed shader to exercise the runtime's compiler error.
     const plain: (uv: d.v2f) => d.v4f = new Function(
       "d",
       "return (uv) => { 'use gpu'; return d.vec4f(uv, 0, 1); };",
@@ -321,6 +332,7 @@ describe("Shader", () => {
 
   test("on a runtime that can't compile, it says why instead of TypeGPU's error", () => {
     // SAFETY: the source is a "use gpu" function from `d.v2f` to `d.v4f`.
+    // oxlint-disable-next-line typescript/no-unsafe-call -- Deliberately create an untransformed shader to exercise the runtime's compiler error.
     const plain: (uv: d.v2f) => d.v4f = new Function(
       "d",
       "return (uv) => { 'use gpu'; return d.vec4f(uv, 0, 1); };",

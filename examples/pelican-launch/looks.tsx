@@ -1,17 +1,5 @@
-import {
-  Group,
-  Shape,
-  alpha,
-  circle,
-  line,
-  linear,
-  none,
-  pattern,
-  radial,
-  rect,
-  type Color,
-  type Paint,
-} from "svjeez";
+import { Group, Shape, alpha, circle, line, linear, none, pattern, radial, rect } from "svjeez";
+import type { Color, Paint } from "svjeez";
 import { slate } from "./kit";
 import type { Look } from "./rig";
 import { featherGrain } from "./textures";

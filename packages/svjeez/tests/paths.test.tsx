@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { Shape, ease, path, sampled, scene, span, track, type SceneElement } from "svjeez";
+import { Shape, ease, path, sampled, scene, span, track } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { svg } from "svjeez/tools";
 import { contoursOf } from "../src/model/geometry";
-import { blendPaths, matchRings, ringsOf, type Ring } from "../src/model/paths";
+import { blendPaths, matchRings, ringsOf } from "../src/model/paths";
+import type { Ring } from "../src/model/paths";
 import { segments } from "../src/model/pathTokens";
 
 const emit = (build: () => SceneElement, still?: number | false) =>
@@ -18,12 +20,13 @@ const emit = (build: () => SceneElement, still?: number | false) =>
     ),
   );
 
-const commands = (d: string) => d.replace(/[^A-Za-z]/g, "");
+const commands = (d: string) => d.replaceAll(/[^A-Za-z]/g, "");
 
-const morphs = (out: string): string[] =>
+const morphs = (out: string): Array<string> =>
   /attributeName="d" values="([^"]*)"/.exec(out)?.[1]?.split(";") ?? [];
 
-const shape = (rings: readonly Ring[]) => rings.map((ring) => [ring.curves.length, ring.closed]);
+const shape = (rings: ReadonlyArray<Ring>) =>
+  rings.map((ring) => [ring.curves.length, ring.closed]);
 
 const ends = (ring: Ring) => ring.curves.map(([, , to]) => to.join(" "));
 
@@ -65,7 +68,9 @@ describe("matchRings", () => {
       ["M0 0H10V10H0Z", "M0 0L1 0L2 0L3 0L4 0L5 0L6 0L7 0L8 0Z"].map(ringsOf),
     );
 
-    for (const corner of ["10 0", "10 10", "0 10"]) expect(ends(square![0]!)).toContain(corner);
+    for (const corner of ["10 0", "10 10", "0 10"]) {
+      expect(ends(square![0]!)).toContain(corner);
+    }
   });
 });
 

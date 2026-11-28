@@ -2,12 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { font, scene } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
-import { drawKanban, parseKanban, type KanbanDoc } from "../src/kanban.ts";
+import { drawKanban, parseKanban } from "../src/kanban.ts";
+import type { KanbanDoc } from "../src/kanban.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
-const lines = (text: string): Line[] =>
+const lines = (text: string): Array<Line> =>
   text
     .split("\n")
     .map((raw, i) => ({
@@ -27,10 +28,12 @@ const parse = (text: string): KanbanDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
 
-    throw e;
+    throw error;
   }
 
   throw new Error("parseKanban() did not throw");
@@ -137,6 +140,8 @@ describe("drawKanban", () => {
     expect(() => diagram.part("todo")).not.toThrow();
     expect(() => diagram.part("a")).not.toThrow();
 
-    for (const text of ["Todo", "Write docs", "DOC-1", "mia"]) expect(markup).toContain(text);
+    for (const text of ["Todo", "Write docs", "DOC-1", "mia"]) {
+      expect(markup).toContain(text);
+    }
   });
 });

@@ -12,12 +12,8 @@ import {
   scene,
   span,
   track,
-  type Paint,
-  type Ref,
-  type SceneElement,
-  type Span,
-  type Vec,
 } from "svjeez";
+import type { Paint, Ref, SceneElement, Span, Vec } from "svjeez";
 import { geist } from "../fonts/faces";
 import { mono, theme } from "../theme";
 

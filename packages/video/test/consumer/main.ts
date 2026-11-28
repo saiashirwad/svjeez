@@ -1,4 +1,5 @@
-import { video, type Video, type VideoOptions } from "@svjeez/video";
+import { video } from "@svjeez/video";
+import type { Video, VideoOptions } from "@svjeez/video";
 
 const options: VideoOptions = { format: "webm", codec: "vp8", fps: 24, background: "transparent" };
 

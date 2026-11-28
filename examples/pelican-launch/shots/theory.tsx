@@ -15,15 +15,11 @@ import {
   ref,
   span,
   track,
-  type Ref,
-  type Span,
-  type Anim,
-  type Color,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Ref, Span, Anim, Color, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon, slate } from "../kit";
-import { Pelican, joints, type Look } from "../rig";
+import { Pelican, joints } from "../rig";
+import type { Look } from "../rig";
 
 export const THEORY = 7;
 
@@ -122,7 +118,7 @@ const steps = [
   String.raw`${g("knee")} = \arccos\frac{${numer}}{2${a()}${b()}}`,
 ];
 
-const Equation = ({ mark, spans }: { readonly mark: Ref; readonly spans: readonly Span[] }) => (
+const Equation = ({ mark, spans }: { readonly mark: Ref; readonly spans: ReadonlyArray<Span> }) => (
   <Group ref={mark}>
     {morph.between(
       steps.map((src) => (

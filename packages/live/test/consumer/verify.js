@@ -15,6 +15,8 @@ const { files } = Effect.runSync(
 
 assert.equal(files["scene.tsx"], scene.replace("width={30}", "width={40}"));
 
-for (const value of [BrowserRunner, Session, compile]) assert.ok(value);
+for (const value of [BrowserRunner, Session, compile]) {
+  assert.ok(value);
+}
 
-console.log("parsed a scene and edited it with a minimal diff");
+process.stdout.write("parsed a scene and edited it with a minimal diff\n");

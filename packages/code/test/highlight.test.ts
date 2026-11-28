@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { type LanguageRegistration } from "shiki/core";
+import type { LanguageRegistration } from "shiki/core";
 import ruby from "shiki/langs/ruby.mjs";
 import toml from "shiki/langs/toml.mjs";
+// eslint-disable-next-line import/no-namespace -- Enumerating exports verifies that every public grammar has a sample.
 import * as code from "../src/index.ts";
-import { highlight, html, js, md, ts, tsx, type CodeRole, type Lang } from "../src/index.ts";
+import { highlight, html, js, md, ts, tsx } from "../src/index.ts";
+import type { CodeRole, Lang } from "../src/index.ts";
 
 const spelled = (lines: ReturnType<typeof highlight>) =>
   lines.map((line) => line.map(([, text]) => text).join(""));
@@ -11,7 +13,7 @@ const spelled = (lines: ReturnType<typeof highlight>) =>
 const isRegistration = (value: unknown): value is LanguageRegistration =>
   typeof value === "object" && value !== null && "name" in value;
 
-const isGrammar = (entry: [string, unknown]): entry is [string, LanguageRegistration[]] =>
+const isGrammar = (entry: [string, unknown]): entry is [string, Array<LanguageRegistration>] =>
   Array.isArray(entry[1]) && entry[1].every(isRegistration);
 
 const rolesOf = (lang: Lang, source: string) =>
@@ -83,8 +85,9 @@ describe("highlight", () => {
 
     expect([...grammars.keys()].toSorted()).toEqual(Object.keys(samples).toSorted());
 
-    for (const [name, [source, role]] of Object.entries(samples))
+    for (const [name, [source, role]] of Object.entries(samples)) {
       expect(rolesOf(grammars.get(name)!, source), name).toContain(role);
+    }
   });
 
   test("the root exports the authoring API alongside the grammars", () => {

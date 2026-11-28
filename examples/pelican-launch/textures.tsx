@@ -1,19 +1,5 @@
-import {
-  Group,
-  Shape,
-  alpha,
-  emboss,
-  linear,
-  noise,
-  pattern,
-  radial,
-  rect,
-  type Paint,
-  type PaintLayer,
-  type SceneElement,
-  type Stops,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, alpha, emboss, linear, noise, pattern, radial, rect } from "svjeez";
+import type { Paint, PaintLayer, SceneElement, Stops, Vec } from "svjeez";
 import { H, W } from "./kit";
 
 /**

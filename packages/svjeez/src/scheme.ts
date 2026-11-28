@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import type { Scheme } from "./frames";
 
-const read = (command: string, args: readonly string[]): string =>
+const read = (command: string, args: ReadonlyArray<string>): string =>
   execFileSync(command, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
@@ -19,7 +19,7 @@ export const systemColorScheme = (): Scheme => {
         return /AppsUseLightTheme\s+REG_DWORD\s+0x0\b/.test(
           read("reg", [
             "query",
-            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`,
             "/v",
             "AppsUseLightTheme",
           ]),

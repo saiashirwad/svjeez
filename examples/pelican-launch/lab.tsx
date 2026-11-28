@@ -1,16 +1,6 @@
 /** The same pelican rig in four surface treatments, side by side, for choosing textures. */
-import {
-  Group,
-  Shape,
-  Text,
-  blur,
-  displace,
-  ellipse,
-  rect,
-  scene,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, Text, blur, displace, ellipse, rect, scene } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { H, W, mono } from "./kit";
 import { engraving, risoBlue, risoPink, studio, watercolor } from "./looks";
 import { Pelican } from "./rig";
@@ -33,7 +23,7 @@ const Panel = ({
   readonly paper: SceneElement;
   readonly label: string;
   readonly ink: `#${string}`;
-  readonly children: SceneElement | readonly SceneElement[];
+  readonly children: SceneElement | ReadonlyArray<SceneElement>;
 }): SceneElement => (
   <Group offset={at} clip={rect(PW, PH)}>
     {paper}

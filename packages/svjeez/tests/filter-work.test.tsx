@@ -1,20 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Group,
-  Shape,
-  blur,
-  circle,
-  ease,
-  emboss,
-  noise,
-  rect,
-  scene,
-  span,
-  track,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
-import { check, type Problem } from "svjeez/tools";
+import { Group, Shape, blur, circle, ease, emboss, noise, rect, scene, span, track } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
+import { check } from "svjeez/tools";
+import type { Problem } from "svjeez/tools";
 import { BUDGET, TURNED, workOf } from "../src/check/inspect-cost";
 import { entriesOf, framesOf, hiddenOf, momentsOf, sourcesOf } from "../src/check/survey";
 import type { Scene } from "../src/model/ir";
@@ -34,7 +22,7 @@ const make = (build: () => SceneElement, duration = 4): Scene => {
   }
 };
 
-const filters = (model: Scene): Problem[] =>
+const filters = (model: Scene): Array<Problem> =>
   check(model).problems.filter((problem) => problem.code === "moving-filter");
 
 const work = (model: Scene) => {
@@ -72,6 +60,30 @@ const Grain = ({ seed = 1 }: { readonly seed?: number }) => (
 );
 
 const grains = (count: number) => Array.from({ length: count }, (_, i) => <Grain seed={i + 1} />);
+
+const overMotionInsideAFilterCostsTheFilteredLayersUnder = (filtered: boolean) =>
+  work(
+    make(() => (
+      <Group>
+        <Grain />
+        <Group effects={filtered ? [blur(2)] : []}>
+          <Shape geometry={rect(100, 100)} fill="#FFFFFF40" at={[200, 150]} />
+          <Shape geometry={rect(4, 4)} fill="#FFFFFF" at={slide([180, 150], [220, 150])} />
+        </Group>
+      </Group>
+    )),
+  ).sustained;
+
+const turnedAFilterTurnedOnTheCanvasCostsMoreThan = (rotate: number) =>
+  work(
+    make(() => (
+      <Group scale={swing(1.04)} origin="own">
+        <Group rotate={rotate} origin={{ frame: [W / 2, H / 2] }}>
+          <Grain />
+        </Group>
+      </Group>
+    )),
+  ).sustained;
 
 describe("moving-filter causes", () => {
   test("content moving inside a filter re-runs it, named with where it was written", () => {
@@ -152,20 +164,9 @@ describe("moving-filter causes", () => {
   });
 
   test("motion inside a filter costs the filtered layers under it far more than plain motion", () => {
-    const over = (filtered: boolean) =>
-      work(
-        make(() => (
-          <Group>
-            <Grain />
-            <Group effects={filtered ? [blur(2)] : []}>
-              <Shape geometry={rect(100, 100)} fill="#FFFFFF40" at={[200, 150]} />
-              <Shape geometry={rect(4, 4)} fill="#FFFFFF" at={slide([180, 150], [220, 150])} />
-            </Group>
-          </Group>
-        )),
-      ).sustained;
-
-    expect(over(true)).toBeGreaterThan(over(false) * 5);
+    expect(overMotionInsideAFilterCostsTheFilteredLayersUnder(true)).toBeGreaterThan(
+      overMotionInsideAFilterCostsTheFilteredLayersUnder(false) * 5,
+    );
   });
 
   test("a full-frame layer moving under a filtered one leaves it alone", () => {
@@ -182,20 +183,15 @@ describe("moving-filter causes", () => {
   });
 
   test("a filter turned on the canvas costs more than a square one", () => {
-    const turned = (rotate: number) =>
-      work(
-        make(() => (
-          <Group scale={swing(1.04)} origin="own">
-            <Group rotate={rotate} origin={{ frame: [W / 2, H / 2] }}>
-              <Grain />
-            </Group>
-          </Group>
-        )),
-      ).sustained;
-
-    expect(turned(30) / turned(0)).toBeGreaterThan(TURNED * 0.8);
+    expect(
+      turnedAFilterTurnedOnTheCanvasCostsMoreThan(30) /
+        turnedAFilterTurnedOnTheCanvasCostsMoreThan(0),
+    ).toBeGreaterThan(TURNED * 0.8);
     // A quarter turn stays square to the canvas: it costs only for the 1500×1500 it still covers.
-    expect(turned(90) / turned(0)).toBeCloseTo(0.75, 1);
+    expect(
+      turnedAFilterTurnedOnTheCanvasCostsMoreThan(90) /
+        turnedAFilterTurnedOnTheCanvasCostsMoreThan(0),
+    ).toBeCloseTo(0.75, 1);
   });
 
   test("a filter is not counted while a faded group around it is culled", () => {
@@ -219,26 +215,28 @@ describe("moving-filter causes", () => {
   });
 });
 
-describe("moving-filter budget", () => {
-  const stack = (count: number) =>
-    make(() => (
-      <Group scale={swing(1.04)} origin="own">
-        {grains(count)}
-      </Group>
-    ));
+const stackMovingFilterBudget = (count: number) =>
+  make(() => (
+    <Group scale={swing(1.04)} origin="own">
+      {grains(count)}
+    </Group>
+  ));
 
-  const one = work(stack(1)).sustained;
+describe("moving-filter budget", () => {
+  const one = work(stackMovingFilterBudget(1)).sustained;
   const fits = Math.floor(BUDGET / one);
 
   test("work adds up over the filters a frame re-runs", () => {
-    expect(work(stack(3)).sustained).toBeCloseTo(3 * one, -3);
+    expect(work(stackMovingFilterBudget(3)).sustained).toBeCloseTo(3 * one, -3);
   });
 
   test("under the budget is info, past it a warning naming the work", () => {
     expect(fits).toBeGreaterThan(1);
-    expect(filters(stack(fits)).map((problem) => problem.severity)).toEqual(["info"]);
+    expect(filters(stackMovingFilterBudget(fits)).map((problem) => problem.severity)).toEqual([
+      "info",
+    ]);
 
-    const over = filters(stack(fits + 1));
+    const over = filters(stackMovingFilterBudget(fits + 1));
 
     expect(over.map((problem) => problem.severity)).toEqual(["warning"]);
     expect(over[0]!.message).toMatch(

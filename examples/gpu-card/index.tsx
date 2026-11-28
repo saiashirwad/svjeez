@@ -19,11 +19,8 @@ import {
   span,
   spread,
   track,
-  type Anim,
-  type Color,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Anim, Color, SceneElement, Vec } from "svjeez";
 import { d, std } from "typegpu";
 import { geist } from "../fonts/faces";
 import { mono, theme } from "../theme";
@@ -39,7 +36,7 @@ const field = ref();
 
 const ground = mix(theme.blue, theme.background, 0.9);
 
-const glow = (colors: readonly Color[], share: number) =>
+const glow = (colors: ReadonlyArray<Color>, share: number) =>
   colors.map((one) => mix(one, ground, 1 - share));
 
 const turning = (): Anim<number> => track(0).to(1, span(0, storm.duration), { curve: ease.linear });
@@ -51,7 +48,7 @@ const Sky = ({
   colors,
   opacity,
 }: {
-  readonly colors: readonly Color[];
+  readonly colors: ReadonlyArray<Color>;
   readonly opacity?: Anim<number>;
 }) => (
   <Shape
@@ -64,7 +61,7 @@ const Sky = ({
 const hash = (p: d.v2f): number => {
   "use gpu";
 
-  return std.fract(std.sin(std.dot(p, d.vec2f(127.1, 311.7))) * 43758.5453);
+  return std.fract(std.sin(std.dot(p, d.vec2f(127.1, 311.7))) * 43_758.5453);
 };
 
 const noise = (p: d.v2f): number => {

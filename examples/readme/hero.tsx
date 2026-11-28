@@ -19,11 +19,8 @@ import {
   span,
   spread,
   track,
-  type Paint,
-  type Ref,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Paint, Ref, SceneElement, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const spring = ease.spring({ stiffness: 185, damping: 15 });

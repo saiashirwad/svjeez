@@ -1,6 +1,8 @@
-import { gitGraph, type DiagramOptions, type GitGraph } from "@svjeez/diagrams";
+import { gitGraph } from "@svjeez/diagrams";
+import type { DiagramOptions, GitGraph } from "@svjeez/diagrams";
 import type { Span } from "svjeez";
-import { clean, fail, sourceOf, type Line } from "./errors.ts";
+import { clean, fail, sourceOf } from "./errors.ts";
+import type { Line } from "./errors.ts";
 import type { Place } from "./types.ts";
 
 export type GitCommitKind = "normal" | "reverse" | "highlight" | "merge" | "cherry-pick";
@@ -12,9 +14,9 @@ export interface GitCommitDoc {
   readonly named: boolean;
   readonly branch: string;
   readonly kind: GitCommitKind;
-  readonly tags: readonly string[];
+  readonly tags: ReadonlyArray<string>;
   /** Commit ids: the previous commit on the branch, then the merged or cherry-picked one. */
-  readonly parents: readonly string[];
+  readonly parents: ReadonlyArray<string>;
   readonly source: Place;
 }
 
@@ -25,9 +27,9 @@ export interface GitDoc {
   readonly direction: "LR" | "TB" | "BT";
   readonly title?: string;
   /** Branch names in lane order: top to bottom for LR, left to right for TB and BT. */
-  readonly branches: readonly string[];
+  readonly branches: ReadonlyArray<string>;
   /** Oldest first. */
-  readonly commits: readonly GitCommitDoc[];
+  readonly commits: ReadonlyArray<GitCommitDoc>;
 }
 
 const SUPPORTED =
@@ -43,32 +45,37 @@ const TYPES = new Map<string, GitCommitKind>([
   ["HIGHLIGHT", "highlight"],
 ]);
 
-type Options = Map<string, string[]>;
+type Options = Map<string, Array<string>>;
 
 const hash = (text: string): string => {
-  let h = 0x811c9dc5;
+  let h = 0x81_1c_9d_c5;
 
-  for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
+  for (const ch of text) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+    h = Math.imul(h ^ ch.codePointAt(0)!, 0x01_00_01_93) >>> 0;
+  }
 
   return h.toString(16).padStart(8, "0").slice(0, 7);
 };
 
-const options = (l: Line, rest: string, allowed: readonly string[]): Options => {
+const options = (l: Line, rest: string, allowed: ReadonlyArray<string>): Options => {
   const found: Options = new Map();
 
-  const left = rest.replace(OPTION, (_, key: string, a?: string, b?: string, c?: string) => {
-    if (!allowed.includes(key))
+  const left = rest.replaceAll(OPTION, (_, key: string, a?: string, b?: string, c?: string) => {
+    if (!allowed.includes(key)) {
       return fail(
         l,
         `${JSON.stringify(key)} is not an option here. This line takes ${allowed.map((k) => `\`${k}:\``).join(", ")}.`,
       );
+    }
     found.set(key, [...(found.get(key) ?? []), a ?? b ?? c ?? ""]);
 
     return "";
   });
 
-  if (left.trim() !== "")
+  if (left.trim() !== "") {
     return fail(l, `cannot read ${JSON.stringify(left.trim())}. ${SUPPORTED}`);
+  }
 
   return found;
 };
@@ -76,7 +83,9 @@ const options = (l: Line, rest: string, allowed: readonly string[]): Options => 
 const single = (l: Line, found: Options, key: string): string | undefined => {
   const values = found.get(key);
 
-  if (values && values.length > 1) return fail(l, `\`${key}:\` is given twice. Write it once.`);
+  if (values && values.length > 1) {
+    return fail(l, `\`${key}:\` is given twice. Write it once.`);
+  }
 
   return values?.[0];
 };
@@ -84,7 +93,9 @@ const single = (l: Line, found: Options, key: string): string | undefined => {
 const kindOf = (l: Line, found: Options): GitCommitKind | undefined => {
   const given = single(l, found, "type");
 
-  if (given === undefined) return undefined;
+  if (given === undefined) {
+    return undefined;
+  }
 
   return (
     TYPES.get(given.toUpperCase()) ??
@@ -97,24 +108,28 @@ const NAME = /^("[^"]+"|'[^']+'|[^\s":]+)\s*(.*)$/;
 const nameOf = (l: Line, rest: string, what: string): [string, string] => {
   const m = NAME.exec(rest.trim());
 
-  if (!m) return fail(l, `${what} needs a branch name. ${SUPPORTED}`);
+  if (!m) {
+    return fail(l, `${what} needs a branch name. ${SUPPORTED}`);
+  }
 
-  return [m[1]!.replace(/^["']|["']$/g, ""), m[2]!];
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+  return [m[1]!.replaceAll(/^["']|["']$/g, ""), m[2]!];
 };
 
-export const parseGit = (header: Line, body: readonly Line[]): GitDoc => {
+export const parseGit = (header: Line, body: ReadonlyArray<Line>): GitDoc => {
   const head = HEADER.exec(header.text);
 
-  if (!head)
+  if (!head) {
     return fail(
       header,
       "cannot read the gitGraph header. Write `gitGraph`, or `gitGraph LR:`, `TB:` or `BT:`.",
     );
+  }
 
   let title: string | undefined;
   const order = new Map<string, number>([["main", 0]]);
   const heads = new Map<string, string | undefined>([["main", undefined]]);
-  const made: GitCommitDoc[] = [];
+  const made: Array<GitCommitDoc> = [];
   const names = new Set<string>();
   let current = "main";
 
@@ -122,19 +137,20 @@ export const parseGit = (header: Line, body: readonly Line[]): GitDoc => {
     l: Line,
     kind: GitCommitKind,
     given: string | undefined,
-    tags: readonly string[],
-    parents: readonly string[],
+    tags: ReadonlyArray<string>,
+    parents: ReadonlyArray<string>,
   ) => {
     const seq = made.length;
 
     const id =
       given ?? `${seq}-${hash(`${seq} ${current} ${parents.join(" ")} ${kind} ${tags.join(" ")}`)}`;
 
-    if (names.has(id) || heads.has(id))
+    if (names.has(id) || heads.has(id)) {
       return fail(
         l,
         `the id ${JSON.stringify(id)} is already used. Give each commit and branch its own name.`,
       );
+    }
     names.add(id);
     made.push({
       id,
@@ -149,11 +165,12 @@ export const parseGit = (header: Line, body: readonly Line[]): GitDoc => {
   };
 
   const branchNamed = (l: Line, name: string): string => {
-    if (!heads.has(name))
+    if (!heads.has(name)) {
       return fail(
         l,
         `there is no branch ${JSON.stringify(name)}. Branches so far: ${[...heads.keys()].join(", ")}. Make it first with \`branch ${name}\`.`,
       );
+    }
 
     return name;
   };
@@ -162,11 +179,14 @@ export const parseGit = (header: Line, body: readonly Line[]): GitDoc => {
     const word = /^[A-Za-z][\w-]*/.exec(l.text)?.[0];
     const rest = l.text.slice(word?.length ?? 0);
 
-    if (word && UNSUPPORTED.test(word))
+    if (word && UNSUPPORTED.test(word)) {
       return fail(l, `${word} is not supported in a gitGraph. ${SUPPORTED}`);
+    }
 
     if (word === "title") {
-      if (!rest.trim()) return fail(l, "a title needs text after it.");
+      if (!rest.trim()) {
+        return fail(l, "a title needs text after it.");
+      }
       title = clean(rest);
     } else if (word === "commit") {
       const bare = /^\s*"([^"]*)"/.exec(rest);
@@ -184,28 +204,33 @@ export const parseGit = (header: Line, body: readonly Line[]): GitDoc => {
         kindOf(l, found) ?? "normal",
         id,
         found.get("tag") ?? [],
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
         heads.get(current) ? [heads.get(current)!] : [],
       );
     } else if (word === "branch") {
       const [name, tail] = nameOf(l, rest, "branch");
       const found = options(l, tail, ["order"]);
 
-      if (heads.has(name))
+      if (heads.has(name)) {
         return fail(
           l,
           `the branch ${JSON.stringify(name)} already exists. Use \`checkout ${name}\` to return to it.`,
         );
+      }
       const n = single(l, found, "order");
 
-      if (n !== undefined && !/^-?\d+$/.test(n))
+      if (n !== undefined && !/^-?\d+$/.test(n)) {
         return fail(l, `order must be a whole number, got ${JSON.stringify(n)}.`);
+      }
       heads.set(name, heads.get(current));
       order.set(name, n === undefined ? order.size : Number(n));
       current = name;
     } else if (word === "checkout" || word === "switch") {
       const [name, tail] = nameOf(l, rest, word);
 
-      if (tail.trim() !== "") return fail(l, `${word} takes only a branch name.`);
+      if (tail.trim() !== "") {
+        return fail(l, `${word} takes only a branch name.`);
+      }
       current = branchNamed(l, name);
     } else if (word === "merge") {
       const [name, tail] = nameOf(l, rest, "merge");
@@ -213,29 +238,33 @@ export const parseGit = (header: Line, body: readonly Line[]): GitDoc => {
       const other = branchNamed(l, name);
       const [mine, theirs] = [heads.get(current), heads.get(other)];
 
-      if (other === current)
+      if (other === current) {
         return fail(
           l,
           `cannot merge ${JSON.stringify(name)} into itself. Check out another branch first.`,
         );
+      }
 
-      if (!mine)
+      if (!mine) {
         return fail(
           l,
           `the current branch ${JSON.stringify(current)} has no commits to merge into. Commit first.`,
         );
+      }
 
-      if (!theirs)
+      if (!theirs) {
         return fail(
           l,
           `the branch ${JSON.stringify(name)} has no commits to merge. Commit on it first.`,
         );
+      }
 
-      if (mine === theirs)
+      if (mine === theirs) {
         return fail(
           l,
           `the branches ${JSON.stringify(current)} and ${JSON.stringify(name)} are at the same commit, so there is nothing to merge.`,
         );
+      }
       add(l, kindOf(l, found) ?? "merge", single(l, found, "id"), found.get("tag") ?? [], [
         mine,
         theirs,
@@ -245,44 +274,51 @@ export const parseGit = (header: Line, body: readonly Line[]): GitDoc => {
       const id = single(l, found, "id");
       const via = single(l, found, "parent");
 
-      if (id === undefined)
+      if (id === undefined) {
         return fail(l, 'cherry-pick needs the commit to copy, as in `cherry-pick id: "A"`.');
+      }
       const source = made.find((c) => c.id === id);
 
-      if (!source)
+      if (!source) {
         return fail(
           l,
           `there is no commit ${JSON.stringify(id)} to cherry-pick. Commits so far: ${made.map((c) => c.id).join(", ") || "none"}.`,
         );
+      }
 
-      if (source.branch === current)
+      if (source.branch === current) {
         return fail(
           l,
           `the commit ${JSON.stringify(id)} is already on ${JSON.stringify(current)}. Check out another branch to cherry-pick it there.`,
         );
+      }
 
-      if (!heads.get(current))
+      if (!heads.get(current)) {
         return fail(
           l,
           `the branch ${JSON.stringify(current)} has no commits yet, so it cannot take a cherry-pick. Commit first.`,
         );
+      }
 
-      if (source.parents.length > 1 && via === undefined)
+      if (source.parents.length > 1 && via === undefined) {
         return fail(
           l,
           `${JSON.stringify(id)} is a merge, so say which side to copy: \`parent: "${source.parents[0]}"\`.`,
         );
+      }
 
-      if (via !== undefined && !source.parents.includes(via))
+      if (via !== undefined && !source.parents.includes(via)) {
         return fail(
           l,
           `${JSON.stringify(via)} is not a parent of ${JSON.stringify(id)}. Its parents are ${source.parents.map((p) => JSON.stringify(p)).join(", ") || "none"}.`,
         );
+      }
 
       const tags = found.get("tag") ?? [
         `cherry-pick:${id}${via === undefined ? "" : `|parent:${via}`}`,
       ];
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       add(l, "cherry-pick", undefined, tags, [heads.get(current)!, id]);
     } else {
       return fail(l, `cannot read this line (${clean(word ?? l.text)}). ${SUPPORTED}`);
@@ -291,6 +327,7 @@ export const parseGit = (header: Line, body: readonly Line[]): GitDoc => {
 
   const branches = [...heads.keys()]
     .map((name, i) => ({ name, i }))
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
     .sort((a, b) => order.get(a.name)! - order.get(b.name)! || a.i - b.i)
     .map((b) => b.name);
 
@@ -317,9 +354,11 @@ export const drawGit = (
 
   return gitGraph(
     {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       branches: Object.fromEntries(doc.branches.map((b) => [keys.get(b)!, b])),
       commits: doc.commits.map((c) => ({
         id: safe(c.id),
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
         branch: keys.get(c.branch)!,
         kind: c.kind,
         parents: c.parents.map(safe),

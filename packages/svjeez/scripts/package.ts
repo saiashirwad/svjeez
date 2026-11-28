@@ -2,7 +2,7 @@ import { BunRuntime } from "@effect/platform-bun";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Exited, ScriptError } from "../../../scripts/errors";
-import * as Services from "../../../scripts/services";
+import { layer as services } from "../../../scripts/services";
 
 Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -41,7 +41,9 @@ Effect.gen(function* () {
     })`./node_modules/.bin/tsc -p tsconfig.package.json`,
   );
 
-  if (code !== 0) return yield* new Exited({ code });
+  if (code !== 0) {
+    return yield* new Exited({ code });
+  }
 
   yield* Effect.forEach(
     (yield* fs.glob("**/*.d.ts", { root: "package-dist" })).map((file) =>
@@ -55,11 +57,11 @@ Effect.gen(function* () {
             fs.writeFileString(
               file,
               contents
-                .replace(
+                .replaceAll(
                   /^(import\s[^\n]*\sfrom\s+"typegpu";)$/gm,
                   "// @ts-ignore typegpu is an optional peer\n$1",
                 )
-                .replace(/(from\s+["'])(\.\.?\/[^"']+)(["'])/g, "$1$2.js$3"),
+                .replaceAll(/(from\s+["'])(\.\.?\/[^"']+)(["'])/g, "$1$2.js$3"),
             ),
           ),
         ),
@@ -73,4 +75,4 @@ Effect.gen(function* () {
       concurrency: "unbounded",
     },
   );
-}).pipe(Effect.provide(Services.layer), BunRuntime.runMain);
+}).pipe(Effect.provide(services), BunRuntime.runMain);

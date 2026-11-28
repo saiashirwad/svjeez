@@ -20,14 +20,13 @@ import {
   scene,
   span,
   track,
-  type Paint,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Paint, SceneElement, Vec } from "svjeez";
 import { renderFrames } from "svjeez/frames";
 import { jsx } from "svjeez/jsx-runtime";
 import { restyle } from "svjeez/page";
-import { boxesOf, hitTest, isLane, placements, svg, type Model } from "svjeez/tools";
+import { boxesOf, hitTest, isLane, placements, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { blendVec, valueAt } from "../src/model/sample";
 import { startTrace, stopTrace } from "../src/svg/traced";
 import { differing } from "./fixtures/png";
@@ -39,13 +38,15 @@ const mono = await font.load(fontFixture("SpaceMono-Regular"));
 const made = (build: () => SceneElement, duration = 4): Model.Scene =>
   scene({ size: [200, 100], duration, title: "Test" }, build);
 
-const all = (model: Model.Scene): Model.SceneNode[] => {
-  const out: Model.SceneNode[] = [];
+const all = (model: Model.Scene): Array<Model.SceneNode> => {
+  const out: Array<Model.SceneNode> = [];
 
   const visit = (node: Model.SceneNode): void => {
     out.push(node);
 
-    if (node.kind === "group") node.children.forEach(visit);
+    if (node.kind === "group") {
+      node.children.forEach(visit);
+    }
   };
 
   visit(model.root);
@@ -56,7 +57,9 @@ const all = (model: Model.Scene): Model.SceneNode[] => {
 const find = (model: Model.Scene, key: string): Model.SceneNode => {
   const found = all(model).find((node) => node.key === key);
 
-  if (!found) throw new Error(`no node "${key}"`);
+  if (!found) {
+    throw new Error(`no node "${key}"`);
+  }
 
   return found;
 };
@@ -142,6 +145,40 @@ describe("timelines reach a node wherever it sits", () => {
   });
 });
 
+const stateANodeAnchoredInOneStateAndPlacedAt = (at: Vec | "anchor") =>
+  made(() => {
+    const a = ref();
+
+    const dot = (where: Vec | "anchor") => (
+      <Shape
+        key="d"
+        geometry={circle(2)}
+        anchor="center"
+        at={where === "anchor" ? a.right : where}
+        fill={blue}
+      />
+    );
+
+    return (
+      <Group>
+        <Shape key="a" ref={a} geometry={rect(10, 10)} at={[100, 50]} fill={red} />
+        {morph(dot(at), dot(at === "anchor" ? [10, 10] : "anchor"), span(1, 1))}
+      </Group>
+    );
+  });
+
+const xAtAContainerAroundAMorphReflowsItsOtherChildren = (
+  model: Model.Scene,
+  key: string,
+  t: number,
+): number => placements(model, t).find((placed) => placed.key === key)!.matrix[4];
+
+const yAtAMorphDeepInsideAContainerOrOneWhose = (
+  model: Model.Scene,
+  key: string,
+  t: number,
+): number => placements(model, t).find((placed) => placed.key === key)!.matrix[5];
+
 describe("morph between states that hold layout, text, connectors, images", () => {
   test("a Stack reflows: each child moves from its slot in one state to its slot in the next", () => {
     const model = made(() =>
@@ -226,40 +263,15 @@ describe("morph between states that hold layout, text, connectors, images", () =
   });
 
   test("a node anchored in one state and placed at a point in another says how to write it", () => {
-    const state = (at: Vec | "anchor") =>
-      made(() => {
-        const a = ref();
-
-        const dot = (where: Vec | "anchor") => (
-          <Shape
-            key="d"
-            geometry={circle(2)}
-            anchor="center"
-            at={where === "anchor" ? a.right : where}
-            fill={blue}
-          />
-        );
-
-        return (
-          <Group>
-            <Shape key="a" ref={a} geometry={rect(10, 10)} at={[100, 50]} fill={red} />
-            {morph(dot(at), dot(at === "anchor" ? [10, 10] : "anchor"), span(1, 1))}
-          </Group>
-        );
-      });
-
-    expect(() => state("anchor")).toThrow(
+    expect(() => stateANodeAnchoredInOneStateAndPlacedAt("anchor")).toThrow(
       '"d" is placed at <Shape> "a".right in one morph() state and at a point in another. A morph blends points, not anchors',
     );
-    expect(() => state([10, 10])).toThrow(
+    expect(() => stateANodeAnchoredInOneStateAndPlacedAt([10, 10])).toThrow(
       '"d" is placed at a point in one morph() state and at <Shape> "a".right',
     );
   });
 
   test("a container around a morph reflows: its other children make room as the morph resizes", () => {
-    const xAt = (model: Model.Scene, key: string, t: number): number =>
-      placements(model, t).find((placed) => placed.key === key)!.matrix[4];
-
     const model = made(() => (
       <Stack key="row" direction="row" gap={2} fill={red}>
         {morph(
@@ -272,9 +284,12 @@ describe("morph between states that hold layout, text, connectors, images", () =
       </Stack>
     ));
 
-    expect(xAt(model, "row/b", 0)).toBeCloseTo(12, 6);
-    expect(xAt(model, "row/b", 1.5)).toBeCloseTo(27, 6);
-    expect(xAt(model, "row/b", 3)).toBeCloseTo(42, 6);
+    expect(xAtAContainerAroundAMorphReflowsItsOtherChildren(model, "row/b", 0)).toBeCloseTo(12, 6);
+    expect(xAtAContainerAroundAMorphReflowsItsOtherChildren(model, "row/b", 1.5)).toBeCloseTo(
+      27,
+      6,
+    );
+    expect(xAtAContainerAroundAMorphReflowsItsOtherChildren(model, "row/b", 3)).toBeCloseTo(42, 6);
 
     const row = model.root.children[0]!;
     const background = row.kind === "group" ? row.children[0] : undefined;
@@ -284,9 +299,6 @@ describe("morph between states that hold layout, text, connectors, images", () =
   });
 
   test("a morph deep inside a container, or one whose nodes enter, reflows the container too", () => {
-    const yAt = (model: Model.Scene, key: string, t: number): number =>
-      placements(model, t).find((placed) => placed.key === key)!.matrix[5];
-
     const model = made(() => (
       <Align key="middle">
         <Stack key="col" gap={2}>
@@ -305,8 +317,14 @@ describe("morph between states that hold layout, text, connectors, images", () =
       </Align>
     ));
 
-    expect(yAt(model, "middle/col/g/a", 3) - yAt(model, "middle/col/g/a", 0)).toBeCloseTo(-10, 6);
-    expect(yAt(model, "middle/col/b", 3) - yAt(model, "middle/col/b", 0)).toBeCloseTo(10, 6);
+    expect(
+      yAtAMorphDeepInsideAContainerOrOneWhose(model, "middle/col/g/a", 3) -
+        yAtAMorphDeepInsideAContainerOrOneWhose(model, "middle/col/g/a", 0),
+    ).toBeCloseTo(-10, 6);
+    expect(
+      yAtAMorphDeepInsideAContainerOrOneWhose(model, "middle/col/b", 3) -
+        yAtAMorphDeepInsideAContainerOrOneWhose(model, "middle/col/b", 0),
+    ).toBeCloseTo(10, 6);
   });
 
   test("a container that can't reflow, around a morph inside a Sequence, is an error that names it", () => {
@@ -350,6 +368,7 @@ describe("morph between states that hold layout, text, connectors, images", () =
   test("a Line or Arrow end given a track is an error that names the connector", () => {
     const moving = track<Vec>([0, 0]).to([50, 0], span(0, 1));
     // SAFETY: what a scene written without types hands over: a track where TypeScript would refuse it.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
     const untyped = moving as never;
 
     expect(() =>
@@ -461,28 +480,31 @@ describe("morph between states that hold layout, text, connectors, images", () =
   });
 });
 
+const followsAnchorsFollowWhateverMovesTheirNode = (
+  target: (box: SceneElement) => SceneElement,
+  moved: string,
+) => {
+  const model = made(() => {
+    const a = ref();
+
+    return (
+      <Group>
+        {target(<Shape key="a" ref={a} geometry={rect(10, 10)} fill={red} />)}
+        <Shape key="dot" geometry={circle(1)} anchor="center" at={a.right} fill={blue} />
+      </Group>
+    );
+  }, 3);
+
+  for (const t of [0, 0.3, 0.7, 1.2, 2.5]) {
+    const box = boxesOf(model, t)[moved]!;
+
+    near(center(boxesOf(model, t).dot!), [box.x + box.width, box.y + box.height / 2]);
+  }
+
+  return model;
+};
+
 describe("anchors follow whatever moves their node", () => {
-  const follows = (target: (box: SceneElement) => SceneElement, moved: string) => {
-    const model = made(() => {
-      const a = ref();
-
-      return (
-        <Group>
-          {target(<Shape key="a" ref={a} geometry={rect(10, 10)} fill={red} />)}
-          <Shape key="dot" geometry={circle(1)} anchor="center" at={a.right} fill={blue} />
-        </Group>
-      );
-    }, 3);
-
-    for (const t of [0, 0.3, 0.7, 1.2, 2.5]) {
-      const box = boxesOf(model, t)[moved]!;
-
-      near(center(boxesOf(model, t).dot!), [box.x + box.width, box.y + box.height / 2]);
-    }
-
-    return model;
-  };
-
   test("tracks", () => {
     const model = made(() => {
       const a = ref();
@@ -503,7 +525,7 @@ describe("anchors follow whatever moves their node", () => {
   });
 
   test("a spring", () => {
-    follows(
+    followsAnchorsFollowWhateverMovesTheirNode(
       (node) => (
         <Group
           offset={track<Vec>([0, 0]).to([80, 40], span(0, 2), {
@@ -518,7 +540,7 @@ describe("anchors follow whatever moves their node", () => {
   });
 
   test("a morph", () => {
-    follows(
+    followsAnchorsFollowWhateverMovesTheirNode(
       (node) =>
         morph(
           <Group key="m">{node}</Group>,
@@ -534,7 +556,7 @@ describe("anchors follow whatever moves their node", () => {
   test("a derived track", () => {
     const angle = track(0).to(180, span(0, 2), { curve: ease.inOut });
 
-    follows(
+    followsAnchorsFollowWhateverMovesTheirNode(
       (node) => (
         <Group offset={angle.map((a): Vec => [50 + 30 * Math.cos((a * Math.PI) / 180), 50])}>
           {node}
@@ -784,6 +806,7 @@ const everyKind = (options: { readonly loop?: boolean } = {}): Model.Scene => {
 describe("identity and output for every node kind", () => {
   startTrace({ within: import.meta.dir });
   const model = everyKind();
+  const hitHitTestFindsEachKindAtRestAndAtA = (point: Vec, t = 0) => hitTest(model, point, t)?.key;
 
   stopTrace();
 
@@ -815,10 +838,11 @@ describe("identity and output for every node kind", () => {
       "stack/cell",
       "morph",
       "morph/m",
-    ])
+    ]) {
       expect(out).toMatch(
         new RegExp(`data-key="${key}"[^>]*data-source="[^"]*scene-integration\\.test\\.tsx:\\d+`),
       );
+    }
 
     expect(out).toContain('data-playback-rate="2"');
     expect(out).not.toMatch(/\bclass="a\b/);
@@ -826,18 +850,16 @@ describe("identity and output for every node kind", () => {
   });
 
   test("hitTest finds each kind at rest and at a time, under rotate and scale", () => {
-    const hit = (point: Vec, t = 0) => hitTest(model, point, t)?.key;
-
-    expect(hit([20, 15])).toBe("shape");
-    expect(hit([10.5, 10.5])).toBeUndefined();
-    expect(hit([45, 15])).toBe("text");
-    expect(hit([95, 20])).toBe("image");
-    expect(hit([137, 15])).toBe("star");
-    expect(hit([15, 65])).toBe("stack/cell");
-    expect(hit([65, 65], 0)).toBe("morph/m");
-    expect(hit([65, 65], 3)).toBeUndefined();
-    expect(hit([125, 65], 3)).toBeUndefined();
-    expect(hit([105, 65], 3)).toBe("morph/m");
+    expect(hitHitTestFindsEachKindAtRestAndAtA([20, 15])).toBe("shape");
+    expect(hitHitTestFindsEachKindAtRestAndAtA([10.5, 10.5])).toBeUndefined();
+    expect(hitHitTestFindsEachKindAtRestAndAtA([45, 15])).toBe("text");
+    expect(hitHitTestFindsEachKindAtRestAndAtA([95, 20])).toBe("image");
+    expect(hitHitTestFindsEachKindAtRestAndAtA([137, 15])).toBe("star");
+    expect(hitHitTestFindsEachKindAtRestAndAtA([15, 65])).toBe("stack/cell");
+    expect(hitHitTestFindsEachKindAtRestAndAtA([65, 65], 0)).toBe("morph/m");
+    expect(hitHitTestFindsEachKindAtRestAndAtA([65, 65], 3)).toBeUndefined();
+    expect(hitHitTestFindsEachKindAtRestAndAtA([125, 65], 3)).toBeUndefined();
+    expect(hitHitTestFindsEachKindAtRestAndAtA([105, 65], 3)).toBe("morph/m");
   });
 
   test("boxesOf turns and scales each kind's box", () => {
@@ -884,11 +906,13 @@ describe("the SVG backend", () => {
 describe("errors a newcomer meets first", () => {
   test("a lowercase tag, or JSX another runtime built, says what to write", () => {
     // SAFETY: what an untyped file hands the runtime for a lowercase tag.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
     expect(() => jsx("rect" as never, { width: 4, height: 4 })).toThrow(
       "JSX holds <rect>, an SVG tag, which a scene doesn't draw",
     );
 
     // SAFETY: what scene() is handed when a file's JSX is another library's, such as React's.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
     expect(() => made(() => ({ $$typeof: "react.element", props: {} }) as never)).toThrow(
       "scene()'s callback holds JSX that another runtime built, not a scene node. Put `/** @jsxImportSource svjeez */` at the top of the file",
     );
@@ -896,11 +920,13 @@ describe("errors a newcomer meets first", () => {
 
   test("bare text and a shape with no geometry say what to write", () => {
     // SAFETY: what JSX hands over for text written straight inside a group.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
     expect(() => made(() => <Group>{"hello" as never}</Group>)).toThrow(
       'The scene holds the bare text "hello". Write text in a <Text font={…} size={…} fill={…}>.',
     );
 
     // SAFETY: what a scene written without types hands over.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
     expect(() => made(() => <Shape geometry={undefined as never} fill={red} />)).toThrow(
       "<Shape> has no geometry. Give it one, such as geometry={rect(40, 20)}.",
     );
@@ -988,9 +1014,13 @@ const browser = await renderFrames(
   },
 ).then(
   () => true,
-  (error: Error) => {
-    if (process.env.CI) throw error;
-    console.warn(`skipping frame tests: ${error.message.split("\n")[0]}`);
+  (error: unknown) => {
+    if (process.env.CI) {
+      throw error;
+    }
+    console.warn(
+      `skipping frame tests: ${(Error.isError(error) ? error.message : String(error)).split("\n")[0]}`,
+    );
 
     return false;
   },

@@ -6,7 +6,7 @@ import type { Bag, Fn, Prop, Wire } from "./props.ts";
 
 export interface ComponentOptions {
   /** Global stylesheets to load into the page, as the bundler gives them to you: `import theme from "./theme.css?url"` with Vite, `import theme from "./theme.css" with { type: "file" }` with Bun. */
-  readonly css?: readonly string[];
+  readonly css?: ReadonlyArray<string>;
   /** The framework, when detection (file extension or component shape) guesses wrong or yours is not built in. */
   readonly framework?: Framework;
   /** The selector `film` captures. Default: the mount point, `#svjeez-root`. */
@@ -14,7 +14,7 @@ export interface ComponentOptions {
 }
 
 /** The frameworks `component()` tries, in order. */
-export const frameworks: readonly Framework[] = [svelte, react];
+export const frameworks: ReadonlyArray<Framework> = [svelte, react];
 
 /** Where a component lives: the module's file, and the name it is exported under (`"default"` or a named export). */
 export interface Located {
@@ -30,7 +30,7 @@ export interface Registered {
 
 declare global {
   /** Where modules register themselves; `component()` from `@svjeez/dom/bun` reads it. */
-  var svjeezDomRegistry: Registered[] | undefined;
+  var svjeezDomRegistry: Array<Registered> | undefined;
 }
 
 export const SELECTOR = "#svjeez-root";
@@ -44,10 +44,11 @@ export const pickFramework = (
 ): Framework => {
   const found = given ?? frameworks.find((framework) => framework.detect(file, component));
 
-  if (!found)
+  if (!found) {
     throw new Error(
       `component: no framework recognises ${file}. Built in: ${frameworks.map((f) => f.name).join(", ")}. Pass { framework } to use another.`,
     );
+  }
 
   return found;
 };
@@ -63,7 +64,7 @@ export const entryModule = ({ file, name }: Located, framework: Framework, wire:
     `boot(adapter, Component, ${JSON.stringify(wire)});`,
   ].join("\n");
 
-export const pageHtml = (css: readonly string[], script: string): string =>
+export const pageHtml = (css: ReadonlyArray<string>, script: string): string =>
   `<!doctype html>
 <html>
   <head>
@@ -83,11 +84,21 @@ export const nameOf = (component: Prop): string =>
 const isFunction = (value: Prop): value is Fn => typeof value === "function";
 
 /** The export of `exports` that is `value`, if any. Reading an export can throw (TDZ, getters), which just means "not this one". */
-export const exportNameOf = (exports: Bag, value: Prop): string | undefined => {
-  for (const key of Object.keys(exports))
+export const exportNameOf = (exports: unknown, value: Prop): string | undefined => {
+  if (typeof exports !== "object" || exports === null) {
+    return undefined;
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, quality/no-unsafe-dictionary-type -- Arbitrary module exports have no shared schema; values stay unknown and are only compared by identity.
+  const fields = exports as Record<string, unknown>;
+  for (const key of Object.keys(exports)) {
     try {
-      if (exports[key] === value) return key;
-    } catch {}
+      if (fields[key] === value) {
+        return key;
+      }
+    } catch {
+      // An uninitialized binding or throwing getter cannot identify this component.
+    }
+  }
 };
 
 /** The file of the first stack frame that is not in this package: the film file calling `component()`. */
@@ -98,7 +109,9 @@ export const callerFile = (): string | undefined => {
     const match = /\(?((?:file:\/\/)?\/[^():]+?):\d+:\d+\)?$/.exec(line.trim());
     const file = match?.[1]?.replace(/^file:\/\//, "");
 
-    if (file && !file.startsWith(here)) return file;
+    if (file && !file.startsWith(here)) {
+      return file;
+    }
   }
 };
 

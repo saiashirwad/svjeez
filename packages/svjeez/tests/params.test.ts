@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { param, ease, defaults, type Handles } from "svjeez";
+import { param, ease, defaults } from "svjeez";
+import type { Handles } from "svjeez";
 
 const params = {
   flowers: param.count(5, { min: 1, max: 12, label: "how many" }),
@@ -8,6 +9,19 @@ const params = {
   rise: param.easing(ease.bezier(0.2, 0.8, 0.2, 1)),
   fur: param.choice("ginger", ["ginger", "grey"]),
 };
+
+const handleSchema = {
+  length: param.number(100, { min: 50, max: 200 }),
+  fur: param.choice("ginger", ["ginger", "grey"]),
+};
+const handlesHandlesAreTypedByTheSchemaOnlyNumberParams: Handles<typeof handleSchema> = (p) => ({
+  length: { x: 0, y: p.length },
+});
+
+// @ts-expect-error a choice has no handle
+const wrongHandlesAreTypedByTheSchemaOnlyNumberParams: Handles<typeof handleSchema> = () => ({
+  fur: { x: 0, y: 0 },
+});
 
 describe("params", () => {
   test("defaults are every declared value, typed by kind", () => {
@@ -42,17 +56,9 @@ describe("params", () => {
   });
 
   test("handles are typed by the schema: only number params, read from every value", () => {
-    const schema = {
-      length: param.number(100, { min: 50, max: 200 }),
-      fur: param.choice("ginger", ["ginger", "grey"]),
-    };
-
-    const handles: Handles<typeof schema> = (p) => ({ length: { x: 0, y: p.length } });
-
-    // @ts-expect-error a choice has no handle
-    const wrong: Handles<typeof schema> = () => ({ fur: { x: 0, y: 0 } });
-
-    expect(handles(defaults(schema)).length).toEqual({ x: 0, y: 100 });
-    expect(wrong).toBeFunction();
+    expect(
+      handlesHandlesAreTypedByTheSchemaOnlyNumberParams(defaults(handleSchema)).length,
+    ).toEqual({ x: 0, y: 100 });
+    expect(wrongHandlesAreTypedByTheSchemaOnlyNumberParams).toBeFunction();
   });
 });

@@ -31,28 +31,36 @@ export function mirror(value: Box | Point, axis: "x" | "y"): Box | Point {
   return axis === "x" ? { ...value, x: -value.x - w } : { ...value, y: -value.y - h };
 }
 
-export const DIRECTIONS: readonly Direction[] = ["TB", "LR", "BT", "RL"];
+export const DIRECTIONS: ReadonlyArray<Direction> = ["TB", "LR", "BT", "RL"];
 
 export const isVertical = (direction: Direction): boolean =>
   direction === "TB" || direction === "BT";
 
-export const maxOf = (values: readonly number[]): number => {
+export const maxOf = (values: ReadonlyArray<number>): number => {
   let max = -Infinity;
 
-  for (const v of values) if (v > max) max = v;
+  for (const v of values) {
+    if (v > max) {
+      max = v;
+    }
+  }
 
   return max;
 };
 
-export const minOf = (values: readonly number[]): number => {
+export const minOf = (values: ReadonlyArray<number>): number => {
   let min = Infinity;
 
-  for (const v of values) if (v < min) min = v;
+  for (const v of values) {
+    if (v < min) {
+      min = v;
+    }
+  }
 
   return min;
 };
 
-export const union = (boxes: readonly Box[]): Box => {
+export const union = (boxes: ReadonlyArray<Box>): Box => {
   const [left, top] = [minOf(boxes.map((b) => b.x)), minOf(boxes.map((b) => b.y))];
 
   return {
@@ -63,23 +71,27 @@ export const union = (boxes: readonly Box[]): Box => {
   };
 };
 
-export const around = (points: readonly Point[]): Box =>
+export const around = (points: ReadonlyArray<Point>): Box =>
   union(points.map((p) => ({ ...p, w: 0, h: 0 })));
 
-export const simplify = (points: readonly Point[]): Point[] =>
-  points.reduce<Point[]>((out, p) => {
+export const simplify = (points: ReadonlyArray<Point>): Array<Point> =>
+  points.reduce<Array<Point>>((out, p) => {
     const [a, b] = [out.at(-2), out.at(-1)];
 
-    if (b && b.x === p.x && b.y === p.y) return out;
+    if (b && b.x === p.x && b.y === p.y) {
+      return out;
+    }
 
-    if (a && b && ((a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y)))
+    if (a && b && ((a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y))) {
       out[out.length - 1] = p;
-    else out.push(p);
+    } else {
+      out.push(p);
+    }
 
     return out;
   }, []);
 
-export const indexing = (ids: readonly string[], missing: (id: string) => string) => {
+export const indexing = (ids: ReadonlyArray<string>, missing: (id: string) => string) => {
   const index = new Map(ids.map((id, i) => [id, i]));
 
   return {
@@ -87,7 +99,9 @@ export const indexing = (ids: readonly string[], missing: (id: string) => string
     at: (id: string): number => {
       const i = index.get(id);
 
-      if (i === undefined) throw new SceneError(missing(id));
+      if (i === undefined) {
+        throw new SceneError(missing(id));
+      }
 
       return i;
     },

@@ -3,7 +3,7 @@ import { Console, Effect, FileSystem, Path, Predicate } from "effect";
 import { ChildProcess } from "effect/process";
 import { packageDirs, read } from "./package-manifest.ts";
 import { run } from "./process.ts";
-import * as Services from "./services.ts";
+import { layer as services } from "./services.ts";
 
 Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -51,9 +51,9 @@ Effect.gen(function* () {
   );
 
   const workspaces = (name: string): ReadonlyArray<string> =>
-    Object.keys(manifests.get(name)?.manifest.dependencies ?? {})
-      .filter((dependency) => dependency.startsWith("@svjeez/"))
-      .flatMap((dependency) => [dependency, ...workspaces(dependency)]);
+    Object.keys(manifests.get(name)?.manifest.dependencies ?? {}).flatMap((dependency) =>
+      dependency.startsWith("@svjeez/") ? [dependency, ...workspaces(dependency)] : [],
+    );
 
   const tarballs = [
     yield* pack(path.join(root, "packages/svjeez")),
@@ -86,4 +86,4 @@ Effect.gen(function* () {
   yield* Console.log(
     `${self.name} package checks passed on Node ${yield* run(ChildProcess.make`node --version`)}`,
   );
-}).pipe(Effect.scoped, Effect.provide(Services.layer), BunRuntime.runMain);
+}).pipe(Effect.scoped, Effect.provide(services), BunRuntime.runMain);

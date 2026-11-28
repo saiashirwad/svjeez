@@ -12,10 +12,8 @@ import {
   shadow,
   span,
   track,
-  type Paint,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Paint, SceneElement, Vec } from "svjeez";
 import { OG_SIZE } from "@svjeez/og";
 import { geist, mono } from "@examples/fonts/faces";
 import { theme } from "@examples/theme";
@@ -24,7 +22,7 @@ import { BLIP, Blip, GROUND, Pivot } from "../scenes/blip";
 export const SIZE: Vec = [...OG_SIZE];
 export const MARGIN = 80;
 
-type Kids = SceneElement | readonly SceneElement[];
+type Kids = SceneElement | ReadonlyArray<SceneElement>;
 
 /** The card's plain background. */
 export const Backdrop = (): SceneElement => (

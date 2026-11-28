@@ -1,12 +1,13 @@
+import { required } from "../required.ts";
 import { mount } from "svjeez/page";
 import svg from "../dist/gpu-card.svg" with { type: "text" };
 
-const card = document.querySelector<HTMLElement>("#card")!;
-const toggle = document.querySelector<HTMLButtonElement>("#toggle")!;
+const card = required(document.querySelector<HTMLElement>("#card"));
+const toggle = required(document.querySelector<HTMLButtonElement>("#toggle"));
 
 card.innerHTML = svg;
 
-const storm = mount(card.querySelector("svg")!).clock("storm");
+const storm = mount(required(card.querySelector("svg"))).clock("storm");
 
 toggle.addEventListener("click", () => {
   const stormy = toggle.getAttribute("aria-pressed") !== "true";

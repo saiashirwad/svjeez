@@ -1,4 +1,5 @@
-import { clean, fail, isDirection, sourceOf, unquote, type Line } from "./errors.ts";
+import { clean, fail, isDirection, sourceOf, unquote } from "./errors.ts";
+import type { Line } from "./errors.ts";
 import type {
   MermaidStateTransition,
   StateDoc,
@@ -23,19 +24,20 @@ interface Mutable {
   label: string;
   final: boolean;
   shape?: StateShape;
-  readonly detail: string[];
+  readonly detail: Array<string>;
   direction?: "TB" | "LR";
-  regions?: Scope[];
+  regions?: Array<Scope>;
 }
 
 interface Scope {
-  readonly states: Mutable[];
+  readonly states: Array<Mutable>;
   initial?: string;
   readonly line: Line;
   readonly owner?: Mutable;
 }
 
 const region = (s: Scope): StateRegion => ({
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
   initial: s.initial!,
   states: s.states.map(freeze),
 });
@@ -59,12 +61,12 @@ const freeze = (s: Mutable): StateNode => {
   };
 };
 
-export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
+export const parseState = (header: Line, body: ReadonlyArray<Line>): StateDoc => {
   const root: Scope = { states: [], line: header };
   const stack = [root];
   const seen = new Map<string, Mutable>();
-  const transitions: MermaidStateTransition[] = [];
-  const notes: (StateNote & { readonly line: Line })[] = [];
+  const transitions: Array<MermaidStateTransition> = [];
+  const notes: Array<StateNote & { readonly line: Line }> = [];
   let direction: StateDoc["direction"];
 
   const state = (id: string): Mutable => {
@@ -73,6 +75,7 @@ export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
     if (!s) {
       s = { id, label: id, final: false, detail: [] };
       seen.set(id, s);
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       stack.at(-1)!.states.push(s);
     }
 
@@ -80,44 +83,58 @@ export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
   };
 
   const close = (scope: Scope) => {
-    if (scope.initial !== undefined && !scope.states.some((s) => s.id === scope.initial))
+    if (scope.initial !== undefined && !scope.states.some((s) => s.id === scope.initial)) {
       fail(
         scope.line,
         `the start state ${JSON.stringify(scope.initial)} belongs to another scope. Start at a state first mentioned inside this one.`,
       );
+    }
 
-    if (scope.initial === undefined)
+    if (scope.initial === undefined) {
       fail(
         scope.line,
         scope === root
           ? "the diagram has no start. Add `[*] --> FirstState`."
           : "this composite state has no start. Add `[*] --> FirstState` inside it.",
       );
+    }
   };
 
   for (let i = 0; i < body.length; i++) {
-    const l = body[i]!;
+    const l = body[i];
+    if (l === undefined || l === null) {
+      throw new Error("Expected l to be present.");
+    }
 
     if (l.text === "}") {
-      if (stack.length === 1) fail(l, "`}` closes a composite state, and none is open.");
+      if (stack.length === 1) {
+        fail(l, "`}` closes a composite state, and none is open.");
+      }
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       close(stack.pop()!);
       continue;
     }
 
     if (l.text === "--") {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       const owner = stack.at(-1)!.owner;
 
-      if (!owner)
+      if (!owner) {
         fail(l, "`--` separates concurrent regions, so it belongs inside a composite state.");
+      }
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       close(stack.pop()!);
 
       const next: Scope = { states: [], line: l, owner };
-      owner!.regions!.push(next);
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+      owner.regions!.push(next);
       stack.push(next);
       continue;
     }
 
-    if (STYLE.test(l.text)) continue;
+    if (STYLE.test(l.text)) {
+      continue;
+    }
 
     const note = NOTE.exec(l.text);
 
@@ -125,20 +142,27 @@ export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
       const lines = note[3] === undefined ? [] : [note[3]];
 
       if (note[3] === undefined) {
-        while (i + 1 < body.length && !/^end\s+note$/i.test(body[i + 1]!.text))
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+        while (i + 1 < body.length && !/^end\s+note$/i.test(body[i + 1]!.text)) {
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
           lines.push(body[++i]!.text);
+        }
 
-        if (i + 1 >= body.length) fail(l, "this note is never closed. Add `end note`.");
+        if (i + 1 >= body.length) {
+          fail(l, "this note is never closed. Add `end note`.");
+        }
         i++;
       }
 
       const text = lines.map(clean).filter(Boolean).join("\n");
 
-      if (!text) fail(l, "this note has no text.");
-      // SAFETY: NOTE only matches left or right, in any case
-      const side = note[1]!.toLowerCase() as StateNote["side"];
+      if (!text) {
+        fail(l, "this note has no text.");
+      }
+      const side = note[1]?.toLowerCase() === "left" ? "left" : "right";
 
       notes.push({
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
         of: note[2]!,
         side,
         text,
@@ -147,24 +171,30 @@ export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
       continue;
     }
 
-    const text = l.text.replace(/(\w):::[\w-]+/g, "$1");
+    const text = l.text.replaceAll(/(\w):::[\w-]+/g, "$1");
     const dir = /^direction\s+(\w+)$/.exec(text)?.[1];
 
     if (dir) {
-      if (!isDirection(dir)) fail(l, `direction ${dir} is not one of TB, LR, BT or RL.`);
+      if (!isDirection(dir)) {
+        fail(l, `direction ${dir} is not one of TB, LR, BT or RL.`);
+      }
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       const owner = stack.at(-1)!.owner;
 
       if (owner) {
-        if (dir !== "TB" && dir !== "LR")
+        if (dir !== "TB" && dir !== "LR") {
           fail(
             l,
             `direction ${dir} is drawn only for the whole diagram; inside a composite write TB or LR.`,
           );
+        }
 
         owner.direction = dir;
       } else {
-        if (direction) fail(l, "direction is read once at the top of the diagram.");
+        if (direction) {
+          fail(l, "direction is read once at the top of the diagram.");
+        }
         direction = dir;
       }
 
@@ -174,9 +204,13 @@ export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
     const shaped = SHAPED.exec(text);
 
     if (shaped) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       const s = state(shaped[1]!);
-      // SAFETY: SHAPED only matches choice, fork or join
-      s.shape = shaped[2] as StateShape;
+      const shape = shaped[2];
+      if (shape !== "choice" && shape !== "fork" && shape !== "join") {
+        return fail(l, "unknown state shape.");
+      }
+      s.shape = shape;
       s.label = "";
       continue;
     }
@@ -184,13 +218,18 @@ export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
     const declared = DECLARE.exec(text);
 
     if (declared) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       const id = declared[2] ?? declared[3]!;
       const s = state(id);
 
-      if (declared[1] !== undefined) s.label = clean(declared[1]) || id;
+      if (declared[1] !== undefined) {
+        s.label = clean(declared[1]) || id;
+      }
 
       if (declared[4]) {
-        if (s.regions) fail(l, `state ${id} already has a body.`);
+        if (s.regions) {
+          fail(l, `state ${id} already has a body.`);
+        }
         const inner: Scope = { states: [], line: l, owner: s };
         s.regions = [inner];
         stack.push(inner);
@@ -205,6 +244,7 @@ export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
       const described = DESCRIBE.exec(text);
 
       if (described) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
         state(described[1]!).detail.push(clean(described[2]!));
         continue;
       }
@@ -212,22 +252,30 @@ export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
       return fail(l, `cannot read this line. ${SUPPORTED}`);
     }
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
     const [from, to] = [t[1]!, t[2]!];
     const label = clean(unquote(t[3] ?? "")) || undefined;
-    const scope = stack.at(-1)!;
+    const scope = stack.at(-1);
+    if (scope === undefined || scope === null) {
+      throw new Error("Expected scope to be present.");
+    }
 
-    if (from === "[*]" && to === "[*]") fail(l, "a transition from [*] to [*] has no state.");
+    if (from === "[*]" && to === "[*]") {
+      fail(l, "a transition from [*] to [*] has no state.");
+    }
 
     if (from === "[*]" || to === "[*]") {
-      if (label)
+      if (label) {
         fail(
           l,
           "a transition to or from [*] cannot carry a label; svjeez draws it as a plain line.",
         );
+      }
 
       if (from === "[*]") {
-        if (scope.initial !== undefined)
+        if (scope.initial !== undefined) {
           fail(l, "this scope already has a start; `[*] -->` can appear once.");
+        }
         scope.initial = state(to).id;
       } else {
         state(from).final = true;
@@ -241,19 +289,27 @@ export const parseState = (header: Line, body: readonly Line[]): StateDoc => {
     transitions.push({ from, to, ...(label && { label }) });
   }
 
-  if (stack.length > 1) fail(stack.at(-1)!.line, "this composite state is never closed. Add `}`.");
+  if (stack.length > 1) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+    fail(stack.at(-1)!.line, "this composite state is never closed. Add `}`.");
+  }
 
-  if (root.states.length === 0) fail(header, "the state diagram has no states.");
+  if (root.states.length === 0) {
+    fail(header, "the state diagram has no states.");
+  }
   close(root);
 
-  for (const n of notes)
-    if (!seen.has(n.of))
+  for (const n of notes) {
+    if (!seen.has(n.of)) {
       fail(n.line, `this note is attached to ${n.of}, which is not a state. Name a state.`);
+    }
+  }
 
   return {
     kind: "state",
     source: sourceOf(header),
     ...(direction && { direction }),
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
     initial: root.initial!,
     states: root.states.map(freeze),
     transitions,

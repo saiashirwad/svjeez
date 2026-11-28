@@ -26,21 +26,23 @@ export function parseTransform(list: string | undefined, quoted: string): Matrix
   let m = identity;
 
   for (const [, name, args] of (list ?? "").matchAll(/(\w+)\(([^)]*)\)/g)) {
-    const n = args!
+    if (args === undefined) {
+      throw new SceneError(`<Tex> can't place a symbol in ${quoted}.`);
+    }
+    const n = args
       .trim()
       .split(/[\s,]+/)
       .map(Number);
 
-    if (n.some(Number.isNaN) || (name !== "translate" && name !== "scale"))
+    const [x, y] = n;
+    if (x === undefined || n.some(Number.isNaN) || (name !== "translate" && name !== "scale")) {
       throw new SceneError(
         `<Tex> can't place a symbol in ${quoted}.`,
         "Write it without that command.",
       );
+    }
 
-    m = multiply(
-      m,
-      name === "translate" ? translate(n[0]!, n[1] ?? 0) : scale(n[0]!, n[1] ?? n[0]!),
-    );
+    m = multiply(m, name === "translate" ? translate(x, y ?? 0) : scale(x, y ?? x));
   }
 
   return m;

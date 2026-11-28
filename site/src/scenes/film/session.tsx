@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import {
   Group,
   Run,
@@ -14,9 +15,8 @@ import {
   track,
   typed,
   words,
-  type SceneElement,
-  type Span,
 } from "svjeez";
+import type { SceneElement, Span } from "svjeez";
 import { mono, theme } from "./kit";
 
 export interface Call {
@@ -31,12 +31,12 @@ interface SessionProps {
   readonly size: readonly [number, number];
   readonly title: string;
   readonly prompt: string;
-  readonly calls: readonly Call[];
+  readonly calls: ReadonlyArray<Call>;
   /** What the agent says when it is done. */
   readonly reply: string;
   readonly typing: Span;
   /** When each call, then the reply, shows up. */
-  readonly steps: readonly Span[];
+  readonly steps: ReadonlyArray<Span>;
   /** Where the sent message sits, below anything drawn above it; the calls follow. */
   readonly top?: number;
   /** The hint the empty prompt shows, after Try. */
@@ -83,7 +83,7 @@ export const Session = ({
   const sent = typing.start + typing.duration + 0.25;
   const input = h - 86;
   const row = (i: number) => top + 46 + i * 40;
-  const done = steps.at(-1)!.start;
+  const done = required(steps.at(-1)).start;
 
   return (
     <Group offset={[at[0], at[1]]}>
@@ -111,13 +111,13 @@ export const Session = ({
       </Text>
 
       {calls.map(({ tool, input, result }, i) => (
-        <Group offset={[18, row(i)]} motion={appear(steps[i]!)}>
+        <Group offset={[18, row(i)]} motion={appear(required(steps[i]))}>
           <Shape geometry={circle(4)} at={[4, -5]} anchor="center" fill={theme.green} />
           <Text font={mono} size={SIZE} at={[18, 0]} anchor="baseline-left" fill={theme.text}>
             <Run>{tool}</Run>
             <Run fill={theme.muted}>{`(${input})`}</Run>
           </Text>
-          <Group offset={[22, 20]} motion={appear(span(steps[i]!.start + 0.3, 0.2))}>
+          <Group offset={[22, 20]} motion={appear(span(required(steps[i]).start + 0.3, 0.2))}>
             <Shape
               geometry={hook}
               stroke={{ paint: theme.faint, width: 1.4, cap: "round", join: "round" }}
@@ -134,7 +134,7 @@ export const Session = ({
           </Group>
         </Group>
       ))}
-      <Group offset={[18, row(calls.length)]} motion={appear(steps.at(-1)!)}>
+      <Group offset={[18, row(calls.length)]} motion={appear(required(steps.at(-1)))}>
         <Shape geometry={circle(4)} at={[4, -5]} anchor="center" fill={theme.text} />
         <Text font={mono} size={SIZE} at={[18, 0]} anchor="baseline-left" fill={theme.text}>
           {reply}

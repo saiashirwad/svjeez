@@ -14,11 +14,8 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
-  type Hex,
-  type SceneOptions,
 } from "svjeez";
+import type { SceneElement, Vec, Hex, SceneOptions } from "svjeez";
 
 import { check, svg } from "svjeez/tools";
 
@@ -65,6 +62,24 @@ const film = () => (
 
 const out = emit(film);
 
+const stillNothingHiddenNothingMovingAShortGapOrA = () => (
+  <Group motion={[enter(span(0, 0.5)), exit(span(8, 0.5))]}>
+    <Shape geometry={rect(10, 10)} fill="#FF0000" />
+  </Group>
+);
+
+const shownNothingHiddenNothingMovingAShortGapOrA = () => (
+  <Group>
+    <Shape geometry={rect(10, 10)} fill="#FF0000" at={track<Vec>([0, 0]).to([9, 0], span(0, 12))} />
+  </Group>
+);
+
+const briefNothingHiddenNothingMovingAShortGapOrA = () => (
+  <Group motion={[exit(span(9, 0.5))]}>
+    <Shape geometry={rect(10, 10)} fill="#FF0000" at={track<Vec>([0, 0]).to([9, 0], span(0, 12))} />
+  </Group>
+);
+
 describe("culling what holds at opacity 0", () => {
   test("a shot is scaled to 0 outside its window, half a second clear of each fade", () => {
     expect(toggles(out)).toEqual([
@@ -101,34 +116,13 @@ describe("culling what holds at opacity 0", () => {
   });
 
   test("nothing hidden, nothing moving, a short gap or a page clock leave the SVG as it was", () => {
-    const still = () => (
-      <Group motion={[enter(span(0, 0.5)), exit(span(8, 0.5))]}>
-        <Shape geometry={rect(10, 10)} fill="#FF0000" />
-      </Group>
-    );
-
-    const shown = () => (
-      <Group>
-        <Shape
-          geometry={rect(10, 10)}
-          fill="#FF0000"
-          at={track<Vec>([0, 0]).to([9, 0], span(0, 12))}
-        />
-      </Group>
-    );
-
-    const brief = () => (
-      <Group motion={[exit(span(9, 0.5))]}>
-        <Shape
-          geometry={rect(10, 10)}
-          fill="#FF0000"
-          at={track<Vec>([0, 0]).to([9, 0], span(0, 12))}
-        />
-      </Group>
-    );
-
-    for (const build of [still, shown, brief])
+    for (const build of [
+      stillNothingHiddenNothingMovingAShortGapOrA,
+      shownNothingHiddenNothingMovingAShortGapOrA,
+      briefNothingHiddenNothingMovingAShortGapOrA,
+    ]) {
       expect(toggles(emit(build, { still: 1 }))).toEqual([]);
+    }
 
     expect(
       toggles(
@@ -160,7 +154,7 @@ describe("culling what holds at opacity 0", () => {
   });
 
   test("the cost estimate counts what a cull stops only while it is drawn", () => {
-    const plain = costOf(out.replace(/<animateTransform\b[^>]*\/>/g, ""));
+    const plain = costOf(out.replaceAll(/<animateTransform\b[^>]*\/>/g, ""));
     const culled = costOf(out);
 
     expect(culled.animations).toBeLessThan(plain.animations);
@@ -184,9 +178,13 @@ describe("culling what holds at opacity 0", () => {
 
 const browser = await renderFrames(out, { times: [0] }).then(
   () => true,
-  (error: Error) => {
-    if (process.env.CI) throw error;
-    console.warn(`skipping frame tests: ${error.message.split("\n")[0]}`);
+  (error: unknown) => {
+    if (process.env.CI) {
+      throw error;
+    }
+    console.warn(
+      `skipping frame tests: ${(Error.isError(error) ? error.message : String(error)).split("\n")[0]}`,
+    );
 
     return false;
   },
@@ -195,7 +193,7 @@ const browser = await renderFrames(out, { times: [0] }).then(
 describe.if(browser)("culled frames", () => {
   test("look the same as without the toggles, crossfades included", async () => {
     const times = [0.2, 3.75, 4.6, 7.25, 9, 11.9];
-    const plain = out.replace(/<animateTransform\b[^>]*\/>/g, "");
+    const plain = out.replaceAll(/<animateTransform\b[^>]*\/>/g, "");
 
     const [culled, reference] = await Promise.all([
       renderFrames(out, { times }),

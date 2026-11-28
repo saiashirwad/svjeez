@@ -6,7 +6,7 @@ import { slotOf } from "./slots";
 
 interface Table {
   readonly size: number;
-  readonly fields: readonly ShaderField[];
+  readonly fields: ReadonlyArray<ShaderField>;
 }
 
 type Scene = Pick<Mounted, "clocks">;
@@ -30,7 +30,9 @@ let shared: Shared | undefined;
 const opened = async (): Promise<GPUDevice | undefined> => {
   const adapter = await navigator.gpu.requestAdapter();
 
-  if (!adapter) return undefined;
+  if (!adapter) {
+    return undefined;
+  }
   const device = await adapter.requestDevice();
 
   device.addEventListener("uncapturederror", (event) => event.preventDefault());
@@ -49,7 +51,9 @@ const borrow = (stop: () => void): Loan => {
   const held: Shared = shared ?? { device: opened(), users: new Set() };
 
   const forget = () => {
-    if (shared === held) shared = undefined;
+    if (shared === held) {
+      shared = undefined;
+    }
   };
 
   if (!shared) {
@@ -67,7 +71,9 @@ const borrow = (stop: () => void): Loan => {
   return {
     device: held.device,
     back: () => {
-      if (!held.users.delete(stop) || held.users.size > 0) return;
+      if (!held.users.delete(stop) || held.users.size > 0) {
+        return;
+      }
       forget();
       held.device.then((device) => device?.destroy(), forget);
     },
@@ -83,22 +89,29 @@ let ticking = 0;
 
 const tick = () => {
   ticking = drawing.size > 0 ? requestAnimationFrame(tick) : 0;
-  const queues = new Map<GPUQueue, GPUCommandBuffer[]>();
+  const queues = new Map<GPUQueue, Array<GPUCommandBuffer>>();
 
   for (const draw of drawing) {
     const drawn = draw();
 
-    if (drawn) queues.set(drawn.queue, [...(queues.get(drawn.queue) ?? []), drawn.commands]);
+    if (drawn) {
+      queues.set(drawn.queue, [...(queues.get(drawn.queue) ?? []), drawn.commands]);
+    }
   }
 
   queues.forEach((commands, queue) => queue.submit(commands));
 };
 
 const draws = (draw: Draw, on: boolean) => {
-  if (on) drawing.add(draw);
-  else drawing.delete(draw);
+  if (on) {
+    drawing.add(draw);
+  } else {
+    drawing.delete(draw);
+  }
 
-  if (on && ticking === 0) ticking = requestAnimationFrame(tick);
+  if (on && ticking === 0) {
+    ticking = requestAnimationFrame(tick);
+  }
 };
 
 const isRgb = (value: unknown): value is Rgb =>
@@ -113,14 +126,19 @@ const isKind = (kind: unknown): kind is keyof typeof FLOATS => isString(kind) &&
 const isField =
   (size: number) =>
   (field: unknown): field is ShaderField => {
-    if (!isObject(field) || !("name" in field) || !("at" in field) || !("kind" in field))
+    if (!isObject(field) || !("name" in field) || !("at" in field) || !("kind" in field)) {
       return false;
+    }
 
     const { name, at, kind } = field;
 
-    if (!isString(name) || !isNumber(at) || !isKind(kind) || at < 0 || at % 4 !== 0) return false;
+    if (!isString(name) || !isNumber(at) || !isKind(kind) || at < 0 || at % 4 !== 0) {
+      return false;
+    }
 
-    if (at + FLOATS[kind] * 4 > size) return false;
+    if (at + FLOATS[kind] * 4 > size) {
+      return false;
+    }
 
     const value = "value" in field ? field.value : undefined;
 
@@ -172,7 +190,9 @@ const run = (group: Element, scene: Scene): (() => void) => {
   const source = parsed(group);
   const name = group.getAttribute("data-slot");
 
-  if (!source || name === null || !navigator.gpu) return () => undefined;
+  if (!source || name === null || !navigator.gpu) {
+    return () => undefined;
+  }
 
   const { table, code } = source;
   const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -186,10 +206,14 @@ const run = (group: Element, scene: Scene): (() => void) => {
   let uniform: GPUBuffer | undefined;
 
   const stop = () => {
-    if (gone) return;
+    if (gone) {
+      return;
+    }
     gone = true;
 
-    if (draw) draws(draw, false);
+    if (draw) {
+      draws(draw, false);
+    }
     watcher?.disconnect();
     release?.();
     configured?.unconfigure();
@@ -199,15 +223,25 @@ const run = (group: Element, scene: Scene): (() => void) => {
 
   const lent = borrow(stop);
 
+  const clockProgress = (clock: string): number => {
+    const found = scene.clocks.get(clock);
+
+    return found ? found.time / found.duration : 0;
+  };
+
   const start = async () => {
     const made = await lent.device;
 
-    if (!made || gone) return stop();
+    if (!made || gone) {
+      return stop();
+    }
 
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("webgpu");
 
-    if (!context) return stop();
+    if (!context) {
+      return stop();
+    }
     const format = navigator.gpu.getPreferredCanvasFormat();
 
     context.configure({ device: made, format, alphaMode: "premultiplied" });
@@ -233,7 +267,9 @@ const run = (group: Element, scene: Scene): (() => void) => {
       entries: [{ binding: 0, resource: { buffer } }],
     });
 
-    if ((await made.popErrorScope()) || gone) return stop();
+    if ((await made.popErrorScope()) || gone) {
+      return stop();
+    }
 
     Object.assign(canvas, { ariaHidden: "true" });
     Object.assign(canvas.style, CANVAS);
@@ -241,16 +277,10 @@ const run = (group: Element, scene: Scene): (() => void) => {
 
     release = slot.host(canvas);
 
-    const clockProgress = (clock: string): number => {
-      const found = scene.clocks.get(clock);
-
-      return found ? found.time / found.duration : 0;
-    };
-
     const begun = performance.now();
     let last = "";
 
-    const valueOf = (field: ShaderField, w: number, h: number): readonly number[] => {
+    const valueOf = (field: ShaderField, w: number, h: number): ReadonlyArray<number> => {
       switch (field.kind) {
         case "time":
           return [calm.matches ? 0 : (performance.now() - begun) / 1000];
@@ -282,13 +312,19 @@ const run = (group: Element, scene: Scene): (() => void) => {
       const w = Math.max(1, Math.floor(width * density));
       const h = Math.max(1, Math.floor(height * density));
 
-      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+      if (canvas.width !== w || canvas.height !== h) {
+        Object.assign(canvas, { width: w, height: h });
+      }
 
-      for (const field of table.fields) data.set(valueOf(field, w, h), field.at / 4);
+      for (const field of table.fields) {
+        data.set(valueOf(field, w, h), field.at / 4);
+      }
 
       const now = data.join();
 
-      if (calm.matches && now === last) return undefined;
+      if (calm.matches && now === last) {
+        return undefined;
+      }
       last = now;
 
       made.queue.writeBuffer(buffer, 0, data);
@@ -316,7 +352,9 @@ const run = (group: Element, scene: Scene): (() => void) => {
     draw = frame;
 
     watcher = new IntersectionObserver((entries) => {
-      if (!gone) draws(frame, entries.at(-1)?.isIntersecting ?? true);
+      if (!gone) {
+        draws(frame, entries.at(-1)?.isIntersecting ?? true);
+      }
     });
 
     watcher.observe(canvas);

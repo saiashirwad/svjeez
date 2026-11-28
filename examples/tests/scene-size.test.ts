@@ -12,33 +12,33 @@ interface Budget {
 }
 
 const budgets = {
-  "readme/hero": { bytes: 32500, elements: 80, stops: 240, smil: 8, cost: 34 },
+  "readme/hero": { bytes: 32_500, elements: 80, stops: 240, smil: 8, cost: 34 },
   "readme/basic": { bytes: 1600, elements: 7, stops: 4, smil: 0, cost: 2 },
   "readme/loops": { bytes: 2200, elements: 7, stops: 20, smil: 0, cost: 3 },
   "readme/motion": { bytes: 1600, elements: 6, stops: 5, smil: 0, cost: 2 },
   clocks: { bytes: 4700, elements: 33, stops: 20, smil: 0, cost: 10 },
-  "gpu-card": { bytes: 13550, elements: 86, stops: 6, smil: 0, cost: 9 },
+  "gpu-card": { bytes: 13_550, elements: 86, stops: 6, smil: 0, cost: 9 },
   clips: { bytes: 4300, elements: 30, stops: 16, smil: 0, cost: 6 },
   geometry: { bytes: 6850, elements: 19, stops: 10, smil: 5, cost: 8.8 },
   springs: { bytes: 7500, elements: 28, stops: 54, smil: 0, cost: 4 },
   layout: { bytes: 9850, elements: 37, stops: 71, smil: 0, cost: 13 },
   morph: { bytes: 7750, elements: 29, stops: 38, smil: 6, cost: 31.7 },
   derived: { bytes: 8800, elements: 19, stops: 43, smil: 1, cost: 4 },
-  count: { bytes: 15350, elements: 49, stops: 170, smil: 0, cost: 26 },
+  count: { bytes: 15_350, elements: 49, stops: 170, smil: 0, cost: 26 },
   type: { bytes: 6400, elements: 34, stops: 100, smil: 0, cost: 9 },
   icons: { bytes: 9300, elements: 32, stops: 36, smil: 0, cost: 18 },
-  charts: { bytes: 15050, elements: 98, stops: 70, smil: 0, cost: 35 },
+  charts: { bytes: 15_050, elements: 98, stops: 70, smil: 0, cost: 35 },
   paint: { bytes: 8400, elements: 50, stops: 15, smil: 14, cost: 17.4 },
-  epicycles: { bytes: 44550, elements: 145, stops: 119, smil: 0, cost: 84 },
-  escapement: { bytes: 50850, elements: 140, stops: 122, smil: 0, cost: 48 },
+  epicycles: { bytes: 44_550, elements: 145, stops: 119, smil: 0, cost: 84 },
+  escapement: { bytes: 50_850, elements: 140, stops: 122, smil: 0, cost: 48 },
   code: { bytes: 8100, elements: 98, stops: 25, smil: 1, cost: 12 },
   "code-focus": { bytes: 4750, elements: 38, stops: 14, smil: 0, cost: 10 },
-  globe: { bytes: 556300, elements: 79, stops: 207, smil: 14, cost: 42.5 },
-  math: { bytes: 22600, elements: 48, stops: 18, smil: 0, cost: 12 },
-  flowchart: { bytes: 15000, elements: 74, stops: 105, smil: 0, cost: 39 },
-  sequence: { bytes: 11300, elements: 79, stops: 52, smil: 0, cost: 30 },
-  state: { bytes: 14400, elements: 86, stops: 95, smil: 0, cost: 9 },
-  lanes: { bytes: 19050, elements: 97, stops: 76, smil: 28, cost: 47.2 },
+  globe: { bytes: 556_300, elements: 79, stops: 207, smil: 14, cost: 42.5 },
+  math: { bytes: 22_600, elements: 48, stops: 18, smil: 0, cost: 12 },
+  flowchart: { bytes: 15_000, elements: 74, stops: 105, smil: 0, cost: 39 },
+  sequence: { bytes: 11_300, elements: 79, stops: 52, smil: 0, cost: 30 },
+  state: { bytes: 14_400, elements: 86, stops: 95, smil: 0, cost: 9 },
+  lanes: { bytes: 19_050, elements: 97, stops: 76, smil: 28, cost: 47.2 },
 } satisfies Record<string, Budget>;
 
 const SLACK = 1.25;
@@ -49,7 +49,7 @@ const measure = (svg: string): Budget => {
   const smil = tags.filter((tag) => tag === "animate" || tag === "set").length;
 
   return {
-    bytes: svg.replace(/@font-face\{[^}]*\}/g, "").length,
+    bytes: svg.replaceAll(/@font-face\{[^}]*\}/g, "").length,
     elements: tags.length - smil,
     stops: [...svg.matchAll(/@keyframes [\w-]+\{((?:[^{}]*\{[^}]*\})*)\}/g)].reduce(
       (sum, match) => sum + (match[1]!.match(/\{/g) ?? []).length,
@@ -61,13 +61,16 @@ const measure = (svg: string): Budget => {
 };
 
 describe("scene examples stay small", () => {
-  for (const [name, budget] of Object.entries(budgets))
+  for (const [name, budget] of Object.entries(budgets)) {
     test(`${name} fits its budget`, () => {
       const svg = readFileSync(join(import.meta.dir, "..", "dist", `${name}.svg`), "utf8");
       const found = measure(svg);
 
       // SAFETY: every budget is a Budget literal, so its keys are exactly Budget's.
-      for (const key of Object.keys(budget) as (keyof Budget)[])
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys widens the keys of these exact local budget literals.
+      for (const key of Object.keys(budget) as Array<keyof Budget>) {
         expect(found[key], key).toBeLessThanOrEqual(budget[key] * SLACK);
+      }
     });
+  }
 });

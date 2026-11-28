@@ -1,4 +1,5 @@
-import { Group, Sequence, Shape, ease, rect, scene, span, track, type Vec } from "svjeez";
+import { Group, Sequence, Shape, ease, rect, scene, span, track } from "svjeez";
+import type { Vec } from "svjeez";
 import { Close, PILL } from "./close";
 import { D, H, SHOTS, STAGE, W, theme } from "./kit";
 import { Host } from "./host";

@@ -1,8 +1,11 @@
-import { formatValue, valueOf, type Channel, type ChannelValues } from "./channels";
+import { channelsOf, formatValue, valueOf } from "./channels";
+import type { ChannelValues } from "./channels";
 import type { Canvas } from "./compile";
 import { num } from "../model/format";
-import { foldKeys, moving, type Key } from "./keys";
-import { DEFAULT_EASE, ease, isHold, type Ease, type Seconds } from "../model/time";
+import { foldKeys, moving } from "./keys";
+import type { Key } from "./keys";
+import { DEFAULT_EASE, ease, isHold } from "../model/time";
+import type { Ease, Seconds } from "../model/time";
 
 export type Emit = "value" | "visibility" | "dash";
 
@@ -25,13 +28,13 @@ const BASE_TIMING = timing(DEFAULT_EASE);
 
 interface Stops {
   /** The percent of each key. */
-  readonly at: readonly string[];
+  readonly at: ReadonlyArray<string>;
   /** For each key, the stop just before the next one when that segment is a hold, else undefined. */
-  readonly before: readonly (string | undefined)[];
+  readonly before: ReadonlyArray<string | undefined>;
 }
 
 /** `down` rounds each stop to the tick at or before its time, so a step that lands at t is already in force at t. */
-const percents = (lane: string, keys: readonly Key[], period: Seconds, down = false): Stops => {
+const percents = (lane: string, keys: ReadonlyArray<Key>, period: Seconds, down = false): Stops => {
   for (const places of [3, 4]) {
     const at = keys.map((key) => (key.t / period) * 100);
 
@@ -40,16 +43,28 @@ const percents = (lane: string, keys: readonly Key[], period: Seconds, down = fa
         `${num(down ? Math.floor(value * 10 ** places + 1e-6) / 10 ** places : value, places)}%`,
     );
 
-    if (new Set(out).size !== out.length) continue;
+    if (new Set(out).size !== out.length) {
+      continue;
+    }
     const taken = new Set(out);
     const step = 10 ** -places;
 
-    const before = keys.map((_, index) => {
-      if (!moving(keys, index) || !isHold(keys[index]!.ease)) return undefined;
-      const stop = `${num(Number(num(at[index + 1]!, places)) - step, places)}%`;
-
-      if (taken.has(stop) || Number.parseFloat(stop) <= Number.parseFloat(out[index]!))
+    const before = keys.map((key, index) => {
+      const next = at[index + 1];
+      const current = out[index];
+      if (
+        next === undefined ||
+        current === undefined ||
+        !moving(keys, index) ||
+        !isHold(key.ease)
+      ) {
         return undefined;
+      }
+      const stop = `${num(Number(num(next, places)) - step, places)}%`;
+
+      if (taken.has(stop) || Number.parseFloat(stop) <= Number.parseFloat(current)) {
+        return undefined;
+      }
       taken.add(stop);
 
       return stop;
@@ -65,18 +80,18 @@ const percents = (lane: string, keys: readonly Key[], period: Seconds, down = fa
 
 interface Frames {
   /** Each stop group: its selectors, the timing it says for itself, and what it sets. */
-  readonly blocks: readonly {
+  readonly blocks: ReadonlyArray<{
     readonly selectors: string;
     readonly suffix: string;
     readonly set: string;
-  }[];
+  }>;
   readonly timing: string;
 }
 
 const frames = (
   lane: string,
   emit: Emit,
-  all: readonly Key[],
+  all: ReadonlyArray<Key>,
   period: Seconds,
   holds: boolean,
   joins: boolean,
@@ -85,8 +100,9 @@ const frames = (
   const keys = joins ? joinedKeys(folded, period) : folded;
   const counts = new Map<string, number>();
   keys.forEach((key, index) => {
-    if (moving(keys, index) && !(holds && isHold(key.ease)))
+    if (moving(keys, index) && !(holds && isHold(key.ease))) {
       counts.set(timing(key.ease), (counts.get(timing(key.ease)) ?? 0) + 1);
+    }
   });
 
   const [laneTiming] = [...counts].reduce<[string, number]>(
@@ -94,13 +110,14 @@ const frames = (
     [BASE_TIMING, counts.get(BASE_TIMING) ?? 0],
   );
 
-  const blocks = new Map<string, { selectors: string[]; suffix: string; set: string }>();
+  const blocks = new Map<string, { selectors: Array<string>; suffix: string; set: string }>();
   const stops = percents(lane, keys, period, emit === "visibility");
   const { at } = stops;
   const before = holds ? stops.before : stops.before.map(() => undefined);
   keys.forEach((key, index) => {
     const own = timing(key.ease);
-    const held = before[index] !== undefined;
+    const beforeStop = before[index];
+    const held = beforeStop !== undefined;
 
     const suffix =
       moving(keys, index) && !held && own !== laneTiming ? `animation-timing-function:${own}` : "";
@@ -109,7 +126,11 @@ const frames = (
     const id = `${set};${suffix}`;
     const block = blocks.get(id) ?? { selectors: [], suffix, set };
 
-    block.selectors.push(at[index]!, ...(held ? [before[index]!] : []));
+    const stop = at[index];
+    if (stop === undefined) {
+      throw new Error(`Missing CSS stop for key ${index} of ${lane}.`);
+    }
+    block.selectors.push(stop, ...(beforeStop === undefined ? [] : [beforeStop]));
     blocks.set(id, block);
   });
 
@@ -127,7 +148,7 @@ const frames = (
 const cssFrames = (
   lane: string,
   emit: Emit,
-  all: readonly Key[],
+  all: ReadonlyArray<Key>,
   period: Seconds,
   joins = false,
 ): Frames => {
@@ -138,7 +159,9 @@ const cssFrames = (
       ? `animation-timing-function:${classic.timing};`.length
       : 0;
 
-  if (emit === "visibility") return classic;
+  if (emit === "visibility") {
+    return classic;
+  }
   const exact = frames(lane, emit, all, period, true, joins);
 
   return bodyOf(exact).length <= bodyOf(classic).length + said ? exact : classic;
@@ -166,16 +189,16 @@ export interface Group {
 
 /** An element's lanes with the same stops and clock become one @keyframes. */
 export const cssGroups = (
-  lanes: readonly {
+  lanes: ReadonlyArray<{
     readonly key: string;
     readonly emit: Emit;
-    readonly keys: readonly Key[];
+    readonly keys: ReadonlyArray<Key>;
     readonly period: Seconds;
     readonly snapped: Seconds;
     readonly joins?: boolean;
-  }[],
-): Group[] => {
-  const groups = new Map<string, { frames: Frames[]; snapped: Seconds }>();
+  }>,
+): Array<Group> => {
+  const groups = new Map<string, { frames: Array<Frames>; snapped: Seconds }>();
 
   for (const lane of lanes) {
     const frames = cssFrames(lane.key, lane.emit, lane.keys, lane.period, lane.joins);
@@ -186,17 +209,31 @@ export const cssGroups = (
     groups.set(id, group);
   }
 
-  return [...groups.values()].map(({ frames, snapped }) => ({
-    body: bodyOf({
-      timing: frames[0]!.timing,
-      blocks: frames[0]!.blocks.map((block, index) => ({
-        ...block,
-        set: frames.map((each) => each.blocks[index]!.set).join(";"),
-      })),
-    }),
-    timing: frames[0]!.timing,
-    snapped,
-  }));
+  return [...groups.values()].map(({ frames, snapped }) => {
+    const [first] = frames;
+    if (!first) {
+      throw new Error("An animation group must contain frames.");
+    }
+    return {
+      body: bodyOf({
+        timing: first.timing,
+        blocks: first.blocks.map((block, index) => ({
+          ...block,
+          set: frames
+            .map((each) => {
+              const matching = each.blocks[index];
+              if (!matching) {
+                throw new Error("Grouped animations must have matching stops.");
+              }
+              return matching.set;
+            })
+            .join(";"),
+        })),
+      }),
+      timing: first.timing,
+      snapped,
+    };
+  });
 };
 
 /** A length in px, with no unit on zero. */
@@ -214,11 +251,13 @@ const isWhole = (values: ChannelValues): boolean =>
  * dropped. A dash list only flips between two stops (halfway), so each flip gets a stop a hair before or after the key, holding the dashes.
  * Only lanes of closed shapes ask for this: an open stroke has no join to lose, so it keeps its stops.
  */
-const joinedKeys = (keys: readonly Key[], period: Seconds): readonly Key[] => {
-  const step = period / 50000;
+const joinedKeys = (keys: ReadonlyArray<Key>, period: Seconds): ReadonlyArray<Key> => {
+  const step = period / 50_000;
 
-  return keys.flatMap((key, index): Key[] => {
-    if (!isWhole(key.values)) return [key];
+  return keys.flatMap((key, index): Array<Key> => {
+    if (!isWhole(key.values)) {
+      return [key];
+    }
     const whole = { ...key, values: { ...key.values, whole: 1 } };
     const [previous, next] = [keys[index - 1], keys[index + 1]];
     const before = previous && !isWhole(previous.values);
@@ -237,7 +276,9 @@ const dashed = (values: ChannelValues): string =>
   values.whole === undefined ? "" : `;stroke-dasharray:${values.whole === 1 ? "none" : "1 2"}`;
 
 export const cssDeclarations = (lane: string, emit: Emit, values: ChannelValues): string => {
-  if (emit === "visibility") return `visibility:${values.opacity === 0 ? "hidden" : "visible"}`;
+  if (emit === "visibility") {
+    return `visibility:${values.opacity === 0 ? "hidden" : "visible"}`;
+  }
 
   if (values.drawStart !== undefined) {
     const from = values.drawStart;
@@ -247,7 +288,9 @@ export const cssDeclarations = (lane: string, emit: Emit, values: ChannelValues)
     return emit === "dash" ? dash : `${dash};visibility:${length > 0 ? "visible" : "hidden"}`;
   }
 
-  if (emit === "dash") return `stroke-dashoffset:${num(1 - (values.draw ?? 0))}${dashed(values)}`;
+  if (emit === "dash") {
+    return `stroke-dashoffset:${num(1 - (values.draw ?? 0))}${dashed(values)}`;
+  }
 
   switch (lane) {
     case "translate":
@@ -259,7 +302,9 @@ export const cssDeclarations = (lane: string, emit: Emit, values: ChannelValues)
     case "offset-distance":
       return `offset-distance:${formatValue(values.offsetDistance)}%`;
     case "scale":
-      if (values.scaleY === undefined) return `scale:${formatValue(values.scale)}`;
+      if (values.scaleY === undefined) {
+        return `scale:${formatValue(values.scale)}`;
+      }
 
       return `scale:${formatValue(values.scale ?? 1)} ${formatValue(values.scaleY)}`;
     case "draw": {
@@ -269,11 +314,12 @@ export const cssDeclarations = (lane: string, emit: Emit, values: ChannelValues)
     }
 
     default: {
-      // SAFETY: values is a ChannelValues, keyed by Channel names, so its first key is a Channel.
-      const [target] = Object.keys(values) as Channel[];
+      const [target] = channelsOf(values);
 
-      if (!target) throw new Error(`Lane ${lane} has no value.`);
-      const value = valueOf(values, target)!;
+      if (!target) {
+        throw new Error(`Lane ${lane} has no value.`);
+      }
+      const value = valueOf(values, target);
 
       return `${lane}:${formatValue(value)}`;
     }
@@ -282,9 +328,9 @@ export const cssDeclarations = (lane: string, emit: Emit, values: ChannelValues)
 
 export const classBody = (
   canvas: Canvas,
-  lanes: readonly { readonly snapped: Seconds }[],
-  names: readonly string[],
-  timings: readonly string[],
+  lanes: ReadonlyArray<{ readonly snapped: Seconds }>,
+  names: ReadonlyArray<string>,
+  timings: ReadonlyArray<string>,
 ): string => {
   const off = lanes.some((lane) => lane.snapped !== canvas.duration);
 
@@ -306,7 +352,11 @@ export const baseRule = (canvas: Canvas): string =>
 
 export const REDUCED_MOTION = "@media (prefers-reduced-motion:reduce){";
 
-export const freezeRule = (canvas: Canvas, hasRules: boolean, stills: readonly string[]): string =>
+export const freezeRule = (
+  canvas: Canvas,
+  hasRules: boolean,
+  stills: ReadonlyArray<string>,
+): string =>
   canvas.stillAt === undefined || (!hasRules && stills.length === 0)
     ? ""
     : `${REDUCED_MOTION}${hasRules ? `.${canvas.prefix}a{animation-delay:-${seconds(canvas, canvas.stillAt)}!important;animation-play-state:paused!important}` : ""}${stills.join("")}}`;

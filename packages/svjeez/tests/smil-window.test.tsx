@@ -1,20 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { renderFrames } from "svjeez/frames";
 import { restyle } from "svjeez/page";
-import {
-  Shape,
-  blur,
-  ease,
-  path,
-  rect,
-  scene,
-  span,
-  track,
-  type SceneElement,
-  type SceneOptions,
-} from "svjeez";
+import { Shape, blur, ease, path, rect, scene, span, track } from "svjeez";
+import type { SceneElement, SceneOptions } from "svjeez";
 
-import { svg, type SvgOptions } from "svjeez/tools";
+import { svg } from "svjeez/tools";
+import type { SvgOptions } from "svjeez/tools";
 
 const emit = (
   build: () => SceneElement,
@@ -28,9 +19,13 @@ const browser = await renderFrames(
   { times: [0] },
 ).then(
   () => true,
-  (error: Error) => {
-    if (process.env.CI) throw error;
-    console.warn(`skipping frame tests: ${error.message.split("\n")[0]}`);
+  (error: unknown) => {
+    if (process.env.CI) {
+      throw error;
+    }
+    console.warn(
+      `skipping frame tests: ${(Error.isError(error) ? error.message : String(error)).split("\n")[0]}`,
+    );
 
     return false;
   },

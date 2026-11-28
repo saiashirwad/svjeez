@@ -1,5 +1,6 @@
 import type { Look } from "svjeez/page";
-import { DEFAULT_PALETTE, themeOf, type PaletteId } from "../palettes";
+import { DEFAULT_PALETTE, themeOf } from "../palettes";
+import type { PaletteId } from "../palettes";
 import { palette } from "./palette";
 import { scheme } from "./scheme";
 
@@ -8,7 +9,9 @@ const themers = new Map<PaletteId, NonNullable<Look["theme"]>>();
 const themer = (id: PaletteId) => {
   const known = themers.get(id);
 
-  if (known) return known;
+  if (known) {
+    return known;
+  }
   const made = (svg: string) => themeOf(id, svg);
   themers.set(id, made);
 

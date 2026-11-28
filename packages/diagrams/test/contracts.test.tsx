@@ -23,8 +23,9 @@ test("routes reject empty hops and non-finite progress", () => {
     ],
   ]);
 
-  for (const progress of [NaN, Infinity, -Infinity])
+  for (const progress of [Number.NaN, Infinity, -Infinity]) {
     expect(() => route.at(progress)).toThrow("finite progress");
+  }
   expect(route.at(-1)).toEqual([0, 0]);
   expect(route.at(2)).toEqual([10, 0]);
 });

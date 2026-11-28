@@ -1,10 +1,13 @@
-import { apply, inverse, layerMatrix, times, type Matrix } from "../check/boxes";
+import { apply, inverse, layerMatrix, times } from "../check/boxes";
+import type { Matrix } from "../check/boxes";
 import type { Animated, Layer, Lane, SceneNode, Vec } from "../model/ir";
 import { isLane, mapLane } from "../model/lane";
 import { valueAt } from "../model/sample";
 import { isSceneError, SceneError } from "../model/scene-error";
-import { Passage, laneOf, mixNumber, mixVec, type Timing } from "../model/steps";
-import { DEFAULT_EASE, EPSILON, ease, type Seconds } from "../model/time";
+import { Passage, laneOf, mixNumber, mixVec } from "../model/steps";
+import type { Timing } from "../model/steps";
+import { DEFAULT_EASE, EPSILON, ease } from "../model/time";
+import type { Seconds } from "../model/time";
 import { num } from "../model/format";
 import { merge } from "./morph";
 import type { Names } from "./names";
@@ -20,19 +23,27 @@ export interface Played {
 
 interface Copy {
   /** The nodes above it inside its child, outermost first. */
-  readonly chain: readonly SceneNode[];
+  readonly chain: ReadonlyArray<SceneNode>;
   readonly node: SceneNode;
 }
 
-const ownKey = (key: string): string => key.slice(key.lastIndexOf("/") + 1).split("~")[0]!;
+const ownKey = (key: string): string => {
+  const own = key.slice(key.lastIndexOf("/") + 1);
+  const suffix = own.indexOf("~");
+  return suffix < 0 ? own : own.slice(0, suffix);
+};
 
-const copiesIn = (list: readonly SceneNode[], key: string, chain: SceneNode[] = []): Copy[] =>
+const copiesIn = (
+  list: ReadonlyArray<SceneNode>,
+  key: string,
+  chain: Array<SceneNode> = [],
+): Array<Copy> =>
   list.flatMap((node) => [
     ...(ownKey(node.key) === key ? [{ chain, node }] : []),
     ...(node.kind === "group" ? copiesIn(node.children, key, [...chain, node]) : []),
   ]);
 
-const frameAt = (chain: readonly SceneNode[], t: Seconds): Matrix =>
+const frameAt = (chain: ReadonlyArray<SceneNode>, t: Seconds): Matrix =>
   chain.reduce<Matrix>(
     (matrix, node) =>
       node.layers.reduce(
@@ -45,7 +56,10 @@ const frameAt = (chain: readonly SceneNode[], t: Seconds): Matrix =>
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
 const sameFrame = (a: Matrix, b: Matrix): boolean =>
-  a.every((value, i) => Math.abs(value - b[i]!) < 1e-6);
+  a.every((value, i) => {
+    const other = b[i];
+    return other !== undefined && Math.abs(value - other) < 1e-6;
+  });
 
 /** A matrix as a layer's parts: its move, then the turn, scale and skew `layerMatrix` builds. */
 interface Parts {
@@ -118,7 +132,9 @@ const mapAt = (at: Animated<Vec>, frame: Matrix): Animated<Vec> =>
 const reframed = (node: SceneNode, frame: Matrix, turns: boolean): SceneNode => {
   const linear: Matrix = [frame[0], frame[1], frame[2], frame[3], 0, 0];
 
-  if (!turns) return { ...node, at: mapAt(node.at, frame) };
+  if (!turns) {
+    return { ...node, at: mapAt(node.at, frame) };
+  }
   const { rotate, scale, skew } = partsOf(linear);
   const [ox, oy] = node.origin;
   const [mx, my] = apply(linear, node.origin);
@@ -136,14 +152,17 @@ const turnsOf = (frame: Matrix): boolean =>
 /** Seconds between the samples of a correction for parents that move during a tween. */
 const STEP = 1 / 30;
 
-const lane = <T>(keys: readonly (readonly [Seconds, T])[]): Lane<T> => {
+const lane = <T>(keys: ReadonlyArray<readonly [Seconds, T]>): Lane<T> => {
   const [first, second, ...rest] = keys.map(([t, value], i) => ({
     t,
     value,
     ...(i > 0 && { ease: ease.linear }),
   }));
 
-  return { kind: "lane", keys: [first!, second!, ...rest] };
+  if (first === undefined || second === undefined) {
+    throw new Error("A shared-node correction needs at least two samples.");
+  }
+  return { kind: "lane", keys: [first, second, ...rest] };
 };
 
 const rekeyed = (node: SceneNode, from: string, to: string): SceneNode => {
@@ -158,7 +177,7 @@ const rekeyed = (node: SceneNode, from: string, to: string): SceneNode => {
     ...(node.kind === "group" && {
       children: node.children.map((child) => rekeyed(child, from, to)),
     }),
-  } as SceneNode;
+  };
 };
 
 const unturnable = (key: string, own: string, names: Names): never => {
@@ -174,11 +193,17 @@ const withIds = (node: SceneNode, own: SceneNode): SceneNode => {
   const ids = new Map<string, string>();
 
   const collect = (each: SceneNode): void => {
-    if (each.id !== undefined) ids.set(each.key, each.id);
+    if (each.id !== undefined) {
+      ids.set(each.key, each.id);
+    }
 
-    if (each.mask) collect(each.mask);
+    if (each.mask) {
+      collect(each.mask);
+    }
 
-    if (each.kind === "group") each.children.forEach(collect);
+    if (each.kind === "group") {
+      each.children.forEach(collect);
+    }
   };
 
   collect(own);
@@ -193,13 +218,17 @@ const withIds = (node: SceneNode, own: SceneNode): SceneNode => {
       ...(id !== undefined && { id }),
       ...(each.mask && { mask: put(each.mask) }),
       ...(each.kind === "group" && { children: each.children.map(put) }),
-    } as SceneNode;
+    };
   };
 
   return put(node);
 };
 
-const replaced = (list: readonly SceneNode[], target: SceneNode, by: SceneNode): SceneNode[] =>
+const replaced = (
+  list: ReadonlyArray<SceneNode>,
+  target: SceneNode,
+  by: SceneNode,
+): Array<SceneNode> =>
   list.map((node) =>
     node === target
       ? by
@@ -219,7 +248,7 @@ const progressOf = (seam: Seam, curve: Curve, timing: Timing): ((t: Seconds) => 
   const passage = new Passage<{ readonly value: number }>({ initial: { value: 0 }, steps: [] }).to(
     { value: 1 },
     span(seam.start, seam.duration),
-    { curve: curve },
+    { curve },
   );
 
   const progress = laneOf(passage.data, 0, timing, mixNumber, "<Series share>");
@@ -230,6 +259,8 @@ const progressOf = (seam: Seam, curve: Curve, timing: Timing): ((t: Seconds) => 
 /** One neighbour of a copy, in the copy's parent's frame: where it is at the seam's middle, and how that frame drifts. */
 interface Neighbour {
   readonly seam: Seam;
+  readonly other: Copy;
+  readonly earlier: boolean;
   /** From the neighbour's parent to the copy's, at time t. */
   readonly frame: (t: Seconds) => Matrix;
   readonly reference: Matrix;
@@ -242,14 +273,16 @@ interface Neighbour {
  * middle) is off by how far the frames drift from there: a first layer, sampled over the seam, makes up the
  * difference, in as much as the tween shows the neighbour.
  */
-const drifted = (node: SceneNode, neighbours: readonly Neighbour[]): SceneNode => {
+const drifted = (node: SceneNode, neighbours: ReadonlyArray<Neighbour>): SceneNode => {
   const moving = neighbours.filter(({ seam, frame, reference }) =>
     Array.from({ length: 9 }, (_, k) => seam.start + (seam.duration * k) / 8).some(
       (t) => !sameFrame(frame(t), reference),
     ),
   );
 
-  if (moving.length === 0) return node;
+  if (moving.length === 0) {
+    return node;
+  }
 
   const moments = [
     ...new Set(
@@ -266,7 +299,10 @@ const drifted = (node: SceneNode, neighbours: readonly Neighbour[]): SceneNode =
 
   const layers = moments.map((t) => {
     const outer = moving.reduce<Matrix>((matrix, { frame, reference, weight }) => {
-      const back = inverse(reference)!;
+      const back = inverse(reference);
+      if (back === undefined) {
+        throw new Error("A shared-node correction needs an invertible reference frame.");
+      }
 
       return times(matrix, matrixOf(partly(partsOf(times(frame(t), back)), weight(t))));
     }, IDENTITY);
@@ -294,80 +330,101 @@ const drifted = (node: SceneNode, neighbours: readonly Neighbour[]): SceneNode =
  * at a seam then draw the same shape at every moment, so the crossfade between the children shows one node changing.
  */
 export const shareAcross = (
-  children: readonly (readonly SceneNode[])[],
-  played: readonly Played[],
+  children: ReadonlyArray<ReadonlyArray<SceneNode>>,
+  played: ReadonlyArray<Played>,
   seams: Seams,
   timing: Timing,
   names: Names,
-): SceneNode[][] => {
+): Array<Array<SceneNode>> => {
   const out = children.map((list) => [...list]);
 
   for (const key of seams.keys) {
     const copies = out.map((list, i): Copy | undefined => {
       const found = copiesIn(list, key);
 
-      if (found.length > 1)
+      const duplicate = found[1];
+      if (duplicate !== undefined) {
         throw new SceneError(
           `<Series share="${key}"> finds ${found.length} nodes keyed "${key}" in child ${i + 1}, and tweens one per child.`,
           "Key the node that carries over apart from the rest.",
-          names.whereOf(found[1]!.node.key),
+          names.whereOf(duplicate.node.key),
         );
+      }
 
       return found[0];
     });
 
-    if (copies.filter(Boolean).length < 2)
+    if (copies.filter(Boolean).length < 2) {
       throw new SceneError(
         `<Series share="${key}"> finds a node keyed "${key}" in ${copies.some(Boolean) ? "only one child" : "no child"}, so nothing carries over.`,
         `Give the node each child draws key="${key}".`,
       );
+    }
 
-    const tweens: Seam[] = [];
+    const tweens: Array<Seam> = [];
 
     copies.forEach((copy, i) => {
       const next = copies[i + 1];
 
-      if (!copy || !next) return;
-      const [leaving, into] = [played[i]!, played[i + 1]!];
+      if (!copy || !next) {
+        return;
+      }
+      const [leaving, into] = [played[i], played[i + 1]];
+      if (leaving === undefined || into === undefined) {
+        throw new Error("Every shared child must have a playback interval.");
+      }
       const middle = (leaving.end + into.start) / 2;
       const duration = seams.duration ?? Math.max(0, leaving.end - into.start);
 
-      if (duration <= EPSILON) return;
+      if (duration <= EPSILON) {
+        return;
+      }
       const start = middle - duration / 2;
 
-      if (start < leaving.start - EPSILON || start + duration > into.end + EPSILON)
+      if (start < leaving.start - EPSILON || start + duration > into.end + EPSILON) {
         throw new SceneError(
           `<Series share="${key}"> tweens over ${num(duration)}s at the seam after child ${i + 1}, from ${num(start)}s to ${num(start + duration)}s, past the two children it joins.`,
           "Give share a shorter over.",
         );
+      }
 
       const earlier = tweens.at(-1);
 
-      if (earlier && start < earlier.start + earlier.duration - EPSILON)
+      if (earlier && start < earlier.start + earlier.duration - EPSILON) {
         throw new SceneError(
           `<Series share="${key}">'s tween into child ${i + 2} starts at ${num(start)}s, before the one into child ${i + 1} ends at ${num(earlier.start + earlier.duration)}s.`,
           "Give share a shorter over, or the child between them a longer length.",
         );
+      }
 
       tweens.push({ from: i, start: Math.max(0, start), duration });
     });
 
     copies.forEach((copy, i) => {
-      if (!copy) return;
+      if (!copy) {
+        return;
+      }
       const before = tweens.find((seam) => seam.from === i - 1);
       const after = tweens.find((seam) => seam.from === i);
 
-      if (!before && !after) return;
+      if (!before && !after) {
+        return;
+      }
       const own = copy.node.key;
 
       const curve = seams.curve ?? DEFAULT_EASE;
 
       const neighbours = [
-        before && ([before, copies[i - 1]!, true] as const),
-        after && ([after, copies[i + 1]!, false] as const),
-      ].flatMap((each): Neighbour[] => {
-        if (!each) return [];
+        before && ([before, copies[i - 1], true] as const),
+        after && ([after, copies[i + 1], false] as const),
+      ].flatMap((each): Array<Neighbour> => {
+        if (!each) {
+          return [];
+        }
         const [seam, other, earlier] = each;
+        if (other === undefined) {
+          throw new Error("A shared seam must join two copies.");
+        }
 
         const frame = (t: Seconds): Matrix =>
           times(
@@ -380,6 +437,8 @@ export const shareAcross = (
         return [
           {
             seam,
+            other,
+            earlier,
             frame,
             reference: frame(seam.start + seam.duration / 2),
             weight: (t) => (earlier ? 1 - progress(t) : progress(t)),
@@ -389,14 +448,16 @@ export const shareAcross = (
 
       const turns = neighbours.some(({ reference }) => turnsOf(reference));
 
-      const placed = (node: SceneNode, frame: Matrix): SceneNode[] => [
+      const placed = (node: SceneNode, frame: Matrix): Array<SceneNode> => [
         rekeyed(reframed(node, frame, turns), node.key, own),
       ];
 
+      const preceding = neighbours.find((neighbour) => neighbour.earlier);
+      const following = neighbours.find((neighbour) => !neighbour.earlier);
       const states = [
-        ...(before ? [placed(copies[i - 1]!.node, neighbours[0]!.reference)] : []),
+        ...(preceding ? [placed(preceding.other.node, preceding.reference)] : []),
         turns ? [rekeyed(reframed(copy.node, IDENTITY, true), own, own)] : [copy.node],
-        ...(after ? [placed(copies[i + 1]!.node, neighbours.at(-1)!.reference)] : []),
+        ...(following ? [placed(following.other.node, following.reference)] : []),
       ];
 
       const spans = [before, after].flatMap((seam) =>
@@ -409,7 +470,9 @@ export const shareAcross = (
             ...(seams.curve !== undefined && { curve: seams.curve }),
           });
         } catch (error) {
-          if (!isSceneError(error)) throw error;
+          if (!isSceneError(error)) {
+            throw error;
+          }
           const into = before ? i : i + 1;
 
           throw new SceneError(
@@ -421,7 +484,12 @@ export const shareAcross = (
         }
       })();
 
-      out[i] = replaced(out[i]!, copy.node, withIds(drifted(merged[0]!, neighbours), copy.node));
+      const list = out[i];
+      const mergedNode = merged[0];
+      if (list === undefined || mergedNode === undefined) {
+        throw new Error("A shared-node merge must produce a node for its child.");
+      }
+      out[i] = replaced(list, copy.node, withIds(drifted(mergedNode, neighbours), copy.node));
     });
   }
 

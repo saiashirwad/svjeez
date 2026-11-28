@@ -1,3 +1,4 @@
+import { required } from "./required.ts";
 import { createHash } from "node:crypto";
 import type { SceneSource } from "@svjeez/astro/scene";
 import { isScene, svg as backend } from "svjeez/tools";
@@ -11,13 +12,18 @@ const isModule = (source: SceneSource): source is SceneModule =>
   typeof source === "object" && "src" in source;
 
 const markup = (source: SceneSource): string => {
-  if (isText(source)) return source;
+  if (isText(source)) {
+    return source;
+  }
 
-  if (isScene(source)) return backend.emit(source);
+  if (isScene(source)) {
+    return backend.emit(source);
+  }
 
   if (isModule(source)) {
-    if (source.svg === undefined)
+    if (source.svg === undefined) {
       throw new Error(`windowed() got ${source.src} without its markup.`);
+    }
 
     return source.svg;
   }
@@ -25,7 +31,7 @@ const markup = (source: SceneSource): string => {
   return markup(source());
 };
 
-const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
 const declared = (scheme: "light" | "dark") =>
   Object.values(theme)
@@ -70,7 +76,7 @@ export const windowed = (
     .replace(/<title[^>]*>[^<]*<\/title>\s*/, "")
     .replace(/<desc[^>]*>[^<]*<\/desc>\s*/, "")
     .replace(/<svg\b([^>]*)>/, (_, attributes: string) => {
-      const kept = attributes.replace(/\s(width|height|role|aria-labelledby)="[^"]*"/g, "");
+      const kept = attributes.replaceAll(/\s(width|height|role|aria-labelledby)="[^"]*"/g, "");
 
       return `<svg${kept} y="${top}" width="${w}" height="${h - top}">`;
     });
@@ -78,7 +84,9 @@ export const windowed = (
   const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-labelledby="${id}t${desc === undefined ? "" : ` ${id}d`}">
   <title id="${id}t">${name}</title>${desc === undefined ? "" : `\n  <desc id="${id}d">${desc}</desc>`}`;
 
-  if (bare) return `${head}\n  ${nested}\n</svg>`;
+  if (bare) {
+    return `${head}\n  ${nested}\n</svg>`;
+  }
 
   const middle = (text: string) =>
     `<text x="${w / 2}" y="${bar / 2 + 4.5}" font-size="12" text-anchor="middle" font-family="${SANS}" fill="var(--muted)">${escape(text)}</text>`;
@@ -96,6 +104,6 @@ export const windowed = (
   <rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="12" fill="var(--background)"/>
   <g clip-path="url(#${id}c)">${nested}</g>
   <rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="12" fill="none" stroke="var(--raised)"/>
-  ${top ? `<path d="M0.5 ${bar + 0.5}h${w - 1}" stroke="var(--surface)"/>${lights}${middle(title!)}` : ""}
+  ${top ? `<path d="M0.5 ${bar + 0.5}h${w - 1}" stroke="var(--surface)"/>${lights}${middle(required(title))}` : ""}
 </svg>`;
 };

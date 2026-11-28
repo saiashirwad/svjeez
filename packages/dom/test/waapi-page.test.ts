@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chromium, type Browser, type Page } from "playwright-core";
+import { chromium } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { scene } from "svjeez";
 import { placements } from "svjeez/tools";
-import { captureScript, compile, record, type Snapshot } from "../src/index.ts";
+import { captureScript, compile, record } from "../src/index.ts";
+import type { Snapshot } from "../src/index.ts";
 import { backgroundAt } from "./fixtures.ts";
 
 const HTML = `<!doctype html>

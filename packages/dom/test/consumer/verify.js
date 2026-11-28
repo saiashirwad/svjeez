@@ -5,16 +5,16 @@ import { chromium } from "playwright-core";
 import { captureScript, compile } from "@svjeez/dom";
 import { react } from "@svjeez/dom/react";
 import { svelte } from "@svjeez/dom/svelte";
-import * as vite from "@svjeez/dom/vite";
+import { runFilm, component } from "@svjeez/dom/vite";
 
 for (const framework of [react, svelte]) {
   assert.ok(existsSync(framework.client), `${framework.name} client missing: ${framework.client}`);
   assert.match(framework.client, /\.js$/);
 }
 
-assert.ok(vite.runFilm instanceof Function);
+assert.equal(typeof runFilm, "function");
 
-assert.ok(vite.component instanceof Function);
+assert.equal(typeof component, "function");
 
 assert.match(captureScript, /^\(.*\)$/s);
 
@@ -33,7 +33,7 @@ try {
 
   const snapshot = await page.evaluate(`(${captureScript})(document.getElementById("root"))`);
 
-  assert.ok(snapshot instanceof Object);
+  assert.ok(typeof snapshot === "object" && snapshot !== null);
   assert.ok(compile(snapshot), "a captured snapshot compiles");
   console.log("captureScript ran in Chromium and compiled");
 } finally {

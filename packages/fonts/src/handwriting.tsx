@@ -1,6 +1,8 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, ease, path, span, track, type Paint, type SceneElement } from "svjeez";
-import { strokeFont, type StrokeFont } from "./stroke-font.ts";
+import { Group, Shape, ease, path, span, track } from "svjeez";
+import type { Paint, SceneElement } from "svjeez";
+import { strokeFont } from "./stroke-font.ts";
+import type { StrokeFont } from "./stroke-font.ts";
 
 export { strokeFont, type StrokeFont };
 
@@ -25,11 +27,11 @@ export interface HandwriteOptions {
 
 export interface Pen {
   /** Where each stroke starts, how long it takes, and its path data. */
-  readonly strokes: readonly {
+  readonly strokes: ReadonlyArray<{
     readonly d: string;
     readonly at: number;
     readonly duration: number;
-  }[];
+  }>;
   /** When the last stroke is done. */
   readonly end: number;
 }
@@ -39,8 +41,15 @@ const lengthOf = (d: string) => {
   const xy = (d.match(/-?[\d.]+/g) ?? []).map(Number);
   let sum = 0;
 
-  for (let i = 2; i + 1 < xy.length; i += 2)
-    sum += Math.hypot(xy[i]! - xy[i - 2]!, xy[i + 1]! - xy[i - 1]!);
+  for (let i = 2; i + 1 < xy.length; i += 2) {
+    const x = xy[i];
+    const y = xy[i + 1];
+    const previousX = xy[i - 2];
+    const previousY = xy[i - 1];
+    if (x !== undefined && y !== undefined && previousX !== undefined && previousY !== undefined) {
+      sum += Math.hypot(x - previousX, y - previousY);
+    }
+  }
 
   return sum;
 };

@@ -1,6 +1,8 @@
+import { required } from "../required.ts";
 import { Code, ts } from "@svjeez/code";
 import { tomorrow } from "@svjeez/code/palettes";
-import { Group, Shape, ease, linear, rect, scene, span, track, type Vec } from "svjeez";
+import { Group, Shape, ease, linear, rect, scene, span, track } from "svjeez";
+import type { Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const SIZE = 18;
@@ -8,7 +10,7 @@ const LINE = SIZE * 1.4;
 const LEFT = 28;
 const TOP = 21;
 
-const blocks: readonly (readonly [number, number])[] = [
+const blocks: ReadonlyArray<readonly [number, number]> = [
   [1, 1],
   [2, 6],
   [4, 5],
@@ -28,7 +30,7 @@ const walk = <T extends Vec>(of: (block: readonly [number, number]) => T) =>
     .reduce(
       (path, block, i) =>
         path.to(of(block), span(START + (HOLD + MOVE) * i + HOLD, MOVE), { curve: ease.inOut }),
-      track<Vec>(of(blocks[0]!)),
+      track<Vec>(of(required(blocks[0]))),
     );
 
 export default scene(

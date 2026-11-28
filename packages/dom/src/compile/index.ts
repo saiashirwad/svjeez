@@ -1,26 +1,23 @@
-import {
-  ease,
-  morph,
-  span,
-  type Curve,
-  type SceneElement,
-  type Span,
-  type Vec,
-  type Theme,
-} from "svjeez";
+import { ease, morph, span } from "svjeez";
+import type { Curve, SceneElement, Span, Vec, Theme } from "svjeez";
 
 import { expand } from "svjeez/tools";
 import type { Run, Snapshot } from "../schema.ts";
 import type { State } from "../record.ts";
 import { checkTiming } from "../timing.ts";
 import { element } from "./box.tsx";
-import { context, withTheme, type Diagnostic } from "./context.ts";
-import { withCursor, type Beat } from "./cursor.tsx";
+import { context, withTheme } from "./context.ts";
+import type { Diagnostic } from "./context.ts";
+import { withCursor } from "./cursor.tsx";
+import type { Beat } from "./cursor.tsx";
 import { normalize } from "./normalize.ts";
-import { pair, type PairBy, type Paired } from "./pair.ts";
+import { pair } from "./pair.ts";
+import type { PairBy, Paired } from "./pair.ts";
 import { face } from "./text.tsx";
-import { typeInFields, typings, type TextPolicy } from "./typing.ts";
-import { animate, watchFor, type Slot } from "./waapi.ts";
+import { typeInFields, typings } from "./typing.ts";
+import type { TextPolicy } from "./typing.ts";
+import { animate, watchFor } from "./waapi.ts";
+import type { Slot } from "./waapi.ts";
 
 const DEFAULT_HOLD = 0.8;
 
@@ -71,14 +68,18 @@ export interface Compiled {
   /** Seconds the states take: every hold, and every move between them. Use it as the scene's duration. */
   readonly duration: number;
   /** Everything that was approximated or left out. */
-  readonly diagnostics: readonly Diagnostic[];
+  readonly diagnostics: ReadonlyArray<Diagnostic>;
 }
 
 /** The paths of the elements that clip. */
 const pathsOf = ({ node, children }: Paired, path: string, into: Set<string>): void => {
-  if (node.type === "element" && node.clip) into.add(path);
+  if (node.type === "element" && node.clip) {
+    into.add(path);
+  }
 
-  for (const child of children) pathsOf(child, `${path}/${child.key}`, into);
+  for (const child of children) {
+    pathsOf(child, `${path}/${child.key}`, into);
+  }
 };
 
 /**
@@ -91,12 +92,12 @@ const pathsOf = ({ node, children }: Paired, path: string, into: Set<string>): v
  *     const { element, size, duration } = compile(await inlineAssets(await record(page, "#app", run)));
  */
 export const compile = (
-  input: Snapshot | readonly State[],
+  input: Snapshot | ReadonlyArray<State>,
   options: CompileOptions = {},
 ): Compiled => withTheme(options.theme, () => compileStates(input, options));
 
 const compileStates = (
-  input: Snapshot | readonly State[],
+  input: Snapshot | ReadonlyArray<State>,
   {
     duration: transitionDuration = 0.6,
     hold,
@@ -105,9 +106,11 @@ const compileStates = (
     text: policy = typeInFields,
   }: CompileOptions,
 ): Compiled => {
-  const states: readonly State[] = "root" in input ? [{ name: "", snapshot: input }] : input;
+  const states: ReadonlyArray<State> = "root" in input ? [{ name: "", snapshot: input }] : input;
 
-  if (states.length === 0) throw new Error("compile needs a Snapshot, or at least one state.");
+  if (states.length === 0) {
+    throw new Error("compile needs a Snapshot, or at least one state.");
+  }
   checkTiming({ duration: transitionDuration, hold }, "compile()");
   states.forEach((state, i) =>
     checkTiming(
@@ -121,7 +124,9 @@ const compileStates = (
 
   const clips = new Set<string>();
 
-  for (const root of roots) pathsOf(root, root.key, clips);
+  for (const root of roots) {
+    pathsOf(root, root.key, clips);
+  }
 
   const single = states.length === 1;
 
@@ -134,12 +139,14 @@ const compileStates = (
     single ? new Set() : clips,
   );
 
-  for (const { path, what } of moves) ctx.note(path, what);
+  for (const { path, what } of moves) {
+    ctx.note(path, what);
+  }
 
-  const spans: Span[] = [];
-  const curves: Curve[] = [];
-  const slots: Slot[] = [];
-  const eases: (Curve | undefined)[] = [];
+  const spans: Array<Span> = [];
+  const curves: Array<Curve> = [];
+  const slots: Array<Slot> = [];
+  const eases: Array<Curve | undefined> = [];
   let duration = 0;
 
   states.forEach((state, i) => {
@@ -159,10 +166,13 @@ const compileStates = (
 
   const measurable = (run: Run) => face(ctx, run.font).measurable;
 
-  for (const [path, typing] of typings(roots, states, spans, policy, measurable))
+  for (const [path, typing] of typings(roots, states, spans, policy, measurable)) {
     ctx.typings.set(path, typing);
+  }
 
-  for (const [path, motion] of animate(roots, slots, eases, ctx)) ctx.motions.set(path, motion);
+  for (const [path, motion] of animate(roots, slots, eases, ctx)) {
+    ctx.motions.set(path, motion);
+  }
 
   const trees = roots.map((root) =>
     expand(element(root, [root.node.rect.x, root.node.rect.y], root.key, ctx)),
@@ -171,11 +181,13 @@ const compileStates = (
   const sizes = roots.map(({ node }) => node.rect);
 
   const page =
-    trees.length === 1 ? trees[0]! : morph.between(normalize(trees), spans, { curve: curves });
+    trees.length === 1
+      ? required(trees[0], "single scene tree")
+      : morph.between(normalize(trees), spans, { curve: curves });
 
   const beats = states.map(({ pointer, snapshot: { root } }, i): Beat => {
     const local = ([x, y]: readonly [number, number]): Vec => [x - root.rect.x, y - root.rect.y];
-    const { start, duration, end } = slots[i]!;
+    const { start, duration, end } = required(slots[i], "state slot");
     const before = slots[i - 1];
 
     return {
@@ -204,3 +216,4 @@ const compileStates = (
     diagnostics: ctx.diagnostics,
   };
 };
+import { required } from "../required.ts";

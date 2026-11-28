@@ -1,17 +1,7 @@
+import { required } from "../required.ts";
 import { Lettering } from "@svjeez/fonts/handwriting";
-import {
-  Group,
-  Shape,
-  circle,
-  ease,
-  path,
-  rect,
-  scene,
-  span,
-  track,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, circle, ease, path, rect, scene, span, track } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { theme } from "../../../examples/theme";
 import { BLIP, Blip, GROUND, Pivot, jumps } from "./blip";
 import { S, hand } from "./cue";
@@ -33,7 +23,7 @@ const bar = (x: number, y: number, height: number) => (
 );
 
 /** What each card shows, drawn about the middle of its bottom edge. */
-const PICTURES: readonly SceneElement[] = [
+const PICTURES: ReadonlyArray<SceneElement> = [
   <Group>
     <Shape geometry={circle(8)} offset={[0, -26]} fill={BLIP.yellow} />
     <Shape
@@ -77,10 +67,10 @@ export default scene(
           around={DECK}
           motion={{
             rotate: track(0)
-              .to(FANS[i]!, dealt[i]!, { curve: ease.pop })
+              .to(required(FANS[i]), required(dealt[i]), { curve: ease.pop })
               .to(0, gather, { curve: ease.inOut }),
             offset: track<Vec>([0, 0])
-              .to([(i - 1) * 26, 0], dealt[i]!, { curve: ease.pop })
+              .to([(i - 1) * 26, 0], required(dealt[i]), { curve: ease.pop })
               .to([0, 0], gather, { curve: ease.inOut }),
           }}
         >

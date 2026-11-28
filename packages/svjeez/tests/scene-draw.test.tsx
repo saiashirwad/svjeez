@@ -1,19 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Arrow,
-  Group,
-  Shape,
-  circle,
-  ease,
-  line,
-  rect,
-  ref,
-  scene,
-  span,
-  track,
-  type SceneElement,
-} from "svjeez";
-import { svg, type Model } from "svjeez/tools";
+import { Arrow, Group, Shape, circle, ease, line, rect, ref, scene, span, track } from "svjeez";
+import type { SceneElement } from "svjeez";
+import { svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { blendNumber, valueAt } from "../src/model/sample";
 
 const emit = (shape: () => SceneElement): string =>
@@ -181,40 +170,42 @@ describe("Arrow head", () => {
   });
 });
 
+const growsThrowsSinceTheAnchorWouldDriftAsTheBox = () =>
+  emit(() => (
+    <Shape
+      geometry={track(rect(10, 10)).to(rect(80, 40), span(0, 1))}
+      at={[50, 50]}
+      anchor="center"
+      fill="#FF0000"
+    />
+  ));
+
+const stillAFixedGeometryKeepsItsAnchor = () =>
+  emit(() => <Shape geometry={rect(10, 10)} at={[50, 50]} anchor="center" fill="#FF0000" />);
+
+const swellsAGeometryWhoseBoxKeepsTheAnchorPointLike = () =>
+  emit(() => (
+    <Shape
+      geometry={track(circle(10)).to(circle(30), span(0, 1))}
+      at={[50, 50]}
+      anchor="center"
+      fill="#FF0000"
+    />
+  ));
+
 describe("anchor on a shape whose geometry animates", () => {
   test("throws, since the anchor would drift as the box changes", () => {
-    const grows = () =>
-      emit(() => (
-        <Shape
-          geometry={track(rect(10, 10)).to(rect(80, 40), span(0, 1))}
-          at={[50, 50]}
-          anchor="center"
-          fill="#FF0000"
-        />
-      ));
-
-    expect(grows).toThrow(/anchor="center" and a geometry whose box moves/);
+    expect(growsThrowsSinceTheAnchorWouldDriftAsTheBox).toThrow(
+      /anchor="center" and a geometry whose box moves/,
+    );
   });
 
   test("a fixed geometry keeps its anchor", () => {
-    const still = () =>
-      emit(() => <Shape geometry={rect(10, 10)} at={[50, 50]} anchor="center" fill="#FF0000" />);
-
-    expect(still).not.toThrow();
+    expect(stillAFixedGeometryKeepsItsAnchor).not.toThrow();
   });
 
   test("a geometry whose box keeps the anchor point, like a swelling circle, keeps its anchor", () => {
-    const swells = () =>
-      emit(() => (
-        <Shape
-          geometry={track(circle(10)).to(circle(30), span(0, 1))}
-          at={[50, 50]}
-          anchor="center"
-          fill="#FF0000"
-        />
-      ));
-
-    expect(swells).not.toThrow();
+    expect(swellsAGeometryWhoseBoxKeepsTheAnchorPointLike).not.toThrow();
   });
 });
 

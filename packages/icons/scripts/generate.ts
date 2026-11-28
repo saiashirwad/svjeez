@@ -2,7 +2,7 @@ import { BunRuntime } from "@effect/platform-bun";
 import { Array, Console, Effect, FileSystem, Order, Path } from "effect";
 import { exportName, parse } from "./svg.ts";
 import { ScriptError } from "../../../scripts/errors.ts";
-import * as Services from "../../../scripts/services.ts";
+import { layer } from "../../../scripts/services.ts";
 
 Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -39,10 +39,11 @@ Effect.gen(function* () {
 
       const license = (yield* fs.readFileString(path.join(base, "LICENSE"))).trimEnd();
 
-      if (license.includes("*/"))
+      if (license.includes("*/")) {
         return yield* new ScriptError({
           message: `The LICENSE of "${pkg}" contains a comment terminator.`,
         });
+      }
 
       const files = (yield* Effect.forEach(
         folders,
@@ -70,12 +71,13 @@ Effect.gen(function* () {
         files,
         ({ file, id, name, kind }) =>
           Effect.gen(function* () {
-            const taken = files.find((other) => other.name === name)!.file;
+            const taken = files.find((other) => other.name === name)?.file;
 
-            if (taken !== file)
+            if (taken !== file) {
               return yield* new ScriptError({
                 message: `"${file}" in "${pkg}" can't be an icon: its name ${name} is also ${taken}.`,
               });
+            }
 
             const svg = yield* fs.readFileString(path.join(base, file));
 
@@ -92,8 +94,9 @@ Effect.gen(function* () {
         { concurrency: 32 },
       );
 
-      if (failed.length > 0)
+      if (failed.length > 0) {
         return yield* new ScriptError({ message: `${failed.length} icons from "${pkg}" failed.` });
+      }
 
       yield* fs.writeFileString(
         path.join(root, "src", out),
@@ -116,4 +119,4 @@ Effect.gen(function* () {
     }),
     { concurrency: 1 },
   );
-}).pipe(Effect.provide(Services.layer), BunRuntime.runMain);
+}).pipe(Effect.provide(layer), BunRuntime.runMain);

@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { validateSvg } from "svjeez/frames";
 
+const ringsWarnsWhenAFilterSitsOverManyAnimatedElements = (count: number) =>
+  Array.from({ length: count }, () => '<circle class="a m1" r="5"/>').join("");
+
+const sceneWarnsWhenAFilterSitsOverManyAnimatedElements = (count: number) =>
+  `<svg viewBox="0 0 10 10"><defs><filter id="f"/></defs><g filter="url(#f)"><g>${ringsWarnsWhenAFilterSitsOverManyAnimatedElements(count)}</g></g></svg>`;
+
 describe("validation", () => {
   test("accepts a minimal valid scene", () => {
     const source = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"><style>@keyframes x{0%{opacity:0}100%{opacity:1}}.a-x{animation-name:x}.a{animation:x 1s infinite}</style><rect width="10" height="10" fill="url(#p)"/><defs><pattern id="p"/></defs></svg>`;
@@ -24,17 +30,11 @@ describe("validation", () => {
   });
 
   test("warns when a filter sits over many animated elements, and only then", () => {
-    const rings = (count: number) =>
-      Array.from({ length: count }, () => '<circle class="a m1" r="5"/>').join("");
-
-    const scene = (count: number) =>
-      `<svg viewBox="0 0 10 10"><defs><filter id="f"/></defs><g filter="url(#f)"><g>${rings(count)}</g></g></svg>`;
-
     expect(
-      validateSvg(scene(60)).warnings.some((warning) =>
+      validateSvg(sceneWarnsWhenAFilterSitsOverManyAnimatedElements(60)).warnings.some((warning) =>
         warning.includes("sits over 60 animated elements"),
       ),
     ).toBe(true);
-    expect(validateSvg(scene(20)).warnings).toEqual([]);
+    expect(validateSvg(sceneWarnsWhenAFilterSitsOverManyAnimatedElements(20)).warnings).toEqual([]);
   });
 });

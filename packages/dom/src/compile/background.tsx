@@ -1,17 +1,6 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Picture,
-  Shape,
-  linear,
-  pattern,
-  picture,
-  radial,
-  rect,
-  type SceneElement,
-  type PictureData,
-  type Stops,
-} from "svjeez";
+import { Group, Picture, Shape, linear, pattern, picture, radial, rect } from "svjeez";
+import type { SceneElement, PictureData, Stops } from "svjeez";
 
 import type {
   Background,
@@ -25,8 +14,10 @@ import type {
   Repeat,
   Stop,
 } from "../schema.ts";
-import { painted, type Solid } from "./context.ts";
-import { innerRadii, outline, rounded, type Radii, type Vec } from "./geometry.ts";
+import { painted } from "./context.ts";
+import type { Solid } from "./context.ts";
+import { innerRadii, outline, rounded } from "./geometry.ts";
+import type { Radii, Vec } from "./geometry.ts";
 import { bytesOf } from "./image.tsx";
 import type { Where } from "./paint.tsx";
 import { bleed, unroll } from "./stops.ts";
@@ -55,7 +46,7 @@ const intersect = (a: Rect, b: Rect): Rect => {
 };
 
 /** Stops as core takes them, never decreasing; undefined when fewer than two draw. */
-const solid = (stops: readonly Stop[]): Stops | undefined => {
+const solid = (stops: ReadonlyArray<Stop>): Stops | undefined => {
   let last = 0;
 
   const out = bleed(stops).map(({ offset, color }): [number, Solid] => {
@@ -76,7 +67,9 @@ const tileSize = (
   const whole: Vec = [origin.width, origin.height];
 
   if (size === "cover" || size === "contain") {
-    if (!intrinsic) return whole;
+    if (!intrinsic) {
+      return whole;
+    }
 
     const fit = (size === "cover" ? Math.max : Math.min)(
       origin.width / intrinsic[0],
@@ -95,7 +88,7 @@ const tileSize = (
         ? whole[axis]
         : other === "auto"
           ? intrinsic[axis]
-          : (other * intrinsic[axis]) / intrinsic[1 - axis]!;
+          : (other * intrinsic[axis]) / intrinsic[axis === 0 ? 1 : 0];
 
   return [side(w, h, 0), side(h, w, 1)];
 };
@@ -128,7 +121,9 @@ const axisOf = (
   const wanted = repeat !== "no-repeat" && (repeat !== "space" || spaced);
   const reaches = start <= c0 + EPS && start + size >= c0 + span - EPS;
 
-  if (wanted && !reaches) return { start, size, period: every, repeats: true };
+  if (wanted && !reaches) {
+    return { start, size, period: every, repeats: true };
+  }
 
   return {
     start,
@@ -163,16 +158,17 @@ const imageOf = (
   } catch (error) {
     const markup = new TextDecoder().decode(bytes);
 
-    if (/^\s*(<\?xml[^>]*\?>\s*)?<svg\b/i.test(markup))
+    if (/^\s*(<\?xml[^>]*\?>\s*)?<svg\b/i.test(markup)) {
       return {
         read: (width, height) => {
           const data =
-            `data:image/svg+xml,${markup.trim().replace(/[%#<>"\r\n\t]/g, encodeURIComponent)}` as const;
+            `data:image/svg+xml,${markup.trim().replaceAll(/[%#<>"\r\n\t]/g, encodeURIComponent)}` as const;
 
           return { href: data, width, height, format: "svg", bytes: data.length, mode: "embed" };
         },
         intrinsic: undefined,
       };
+    }
 
     where.ctx.note(
       where.path,
@@ -189,13 +185,16 @@ const repeated = (
   lo: number,
   hi: number,
   { path, ctx }: Where,
-): readonly Stop[] => {
-  if (!layer.repeating) return layer.stops;
+): ReadonlyArray<Stop> => {
+  if (!layer.repeating) {
+    return layer.stops;
+  }
 
   const stops = unroll(layer.stops, lo, hi);
 
-  if (!stops)
+  if (!stops) {
     ctx.note(path, "a repeating gradient with no period, or too many repeats, is drawn once");
+  }
 
   return stops ?? layer.stops;
 };
@@ -232,22 +231,25 @@ const tile = (
   src: PictureData | undefined,
   where: Where,
 ): SceneElement | undefined => {
-  if (layer.kind === "image")
+  if (layer.kind === "image") {
     return (
       <Picture
         key={key}
-        src={src!}
+        src={required(src, "background image source")}
         fit="fill"
         width={box.width}
         height={box.height}
         at={[box.x, box.y]}
       />
     );
+  }
 
   if (layer.kind === "linear") {
     const drawn = solid(repeated(layer, 0, 1, where));
 
-    if (!drawn) return undefined;
+    if (!drawn) {
+      return undefined;
+    }
 
     return (
       <Shape
@@ -261,7 +263,9 @@ const tile = (
   const [rx, ry] = layer.radius;
   const found = radialStops(layer, { ...box, x: 0, y: 0 }, where);
 
-  if (!found) return undefined;
+  if (!found) {
+    return undefined;
+  }
 
   const r = Math.max(rx, ry, 1e-3);
   const [sx, sy] = [Math.max(rx, 1e-3) / r, Math.max(ry, 1e-3) / r];
@@ -326,7 +330,9 @@ export const layer = (
   const origin = shift(place.origin);
   const cut = visible ? intersect(shift(place.clip), visible) : shift(place.clip);
 
-  if (cut.width <= 0 || cut.height <= 0) return undefined;
+  if (cut.width <= 0 || cut.height <= 0) {
+    return undefined;
+  }
 
   const cutRadii = innerRadii(radii, [
     cut.y - box.y,
@@ -337,11 +343,15 @@ export const layer = (
 
   const image = layer.kind === "image" ? imageOf(layer, where) : undefined;
 
-  if (layer.kind === "image" && !image) return undefined;
+  if (layer.kind === "image" && !image) {
+    return undefined;
+  }
 
   const [tw, th] = tileSize(place.size, origin, image?.intrinsic);
 
-  if (!(tw > 0 && th > 0 && origin.width > 0 && origin.height > 0)) return undefined;
+  if (!(tw > 0 && th > 0 && origin.width > 0 && origin.height > 0)) {
+    return undefined;
+  }
 
   const x = axisOf(
     place.repeat[0],
@@ -371,7 +381,9 @@ export const layer = (
       where,
     );
 
-    if (!cell) return undefined;
+    if (!cell) {
+      return undefined;
+    }
     const placed = rounded(cut, cutRadii);
     const [ax, ay] = placed.at ?? [0, 0];
 
@@ -402,12 +414,16 @@ export const layer = (
     );
   }
 
-  if (intersect(one, cut).width <= 0 || intersect(one, cut).height <= 0) return undefined;
+  if (intersect(one, cut).width <= 0 || intersect(one, cut).height <= 0) {
+    return undefined;
+  }
 
   const inside = covers(cut, one) && !cutRadii;
   const drawn = tile(layer, inside ? key : "tile", one, undefined, src, where);
 
-  if (!drawn || inside) return drawn;
+  if (!drawn || inside) {
+    return drawn;
+  }
 
   return (
     <Group key={key} clip={outline(cut, cutRadii)}>
@@ -415,3 +431,4 @@ export const layer = (
     </Group>
   );
 };
+import { required } from "../required.ts";

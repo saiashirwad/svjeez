@@ -2,11 +2,12 @@
 /// <reference types="@svjeez/vite/client" />
 
 declare module "virtual:svjeez/routes" {
-  const routes: string[];
+  const routes: Array<string>;
   export default routes;
 }
 
 declare module "virtual:svjeez/og" {
-  const cards: Record<string, () => Promise<{ default: import("@svjeez/astro/og").OgCard }>>;
+  import type { OgCard } from "@svjeez/astro/og";
+  const cards: Record<string, () => Promise<{ default: OgCard }>>;
   export default cards;
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { foldKeys, type Key } from "../src/svg/keys";
+import { foldKeys } from "../src/svg/keys";
+import type { Key } from "../src/svg/keys";
 import { ease } from "../src/model/time";
 import { cssGroups } from "../src/svg/css";
 

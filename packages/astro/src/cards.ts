@@ -3,7 +3,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 
 const EXTENSIONS = ["tsx", "ts", "jsx", "js"];
 
-const first = (candidates: string[]) => candidates.find((candidate) => existsSync(candidate));
+const first = (candidates: Array<string>) => candidates.find((candidate) => existsSync(candidate));
 
 /**
  * A page's card: the file beside it (`_<page>.og.tsx`), else the nearest `_default.og.tsx` in its folder or a parent
@@ -20,16 +20,22 @@ export const cardBeside = (file: string, pages: string): string | undefined => {
     ),
   );
 
-  if (own) return own;
+  if (own) {
+    return own;
+  }
 
   const inside = relative(top, dir);
 
-  if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return undefined;
+  if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+    return undefined;
+  }
 
   for (;;) {
     const fallback = first(EXTENSIONS.map((extension) => join(dir, `_default.og.${extension}`)));
 
-    if (fallback || dir === top) return fallback;
+    if (fallback || dir === top) {
+      return fallback;
+    }
     dir = dirname(dir);
   }
 };

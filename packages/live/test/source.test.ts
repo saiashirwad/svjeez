@@ -13,11 +13,8 @@ import {
   ParseError,
   StaleSource,
   UnknownId,
-  type Edit,
-  type Files,
-  type Parsed,
-  type Program,
 } from "../src/index.ts";
+import type { Edit, Files, Parsed, Program } from "../src/index.ts";
 
 const scene = `import { Layer, Rect, Text, scene, ref, ease } from "svjeez";
 
@@ -43,12 +40,58 @@ export default scene({ size: [420, 560] }, ({ guest }) => (
 const files: Files = { "scene.tsx": scene };
 
 const read = (f: Files = files): Parsed => Effect.runSync(parse(f));
-const run = (edits: readonly Edit[], f: Files = files) => Effect.runSync(edit(read(f), edits));
+const run = (edits: ReadonlyArray<Edit>, f: Files = files) => Effect.runSync(edit(read(f), edits));
 
-const fail = (edits: readonly Edit[], f: Files = files) =>
+const fail = (edits: ReadonlyArray<Edit>, f: Files = files) =>
   Effect.runSync(Effect.flip(edit(read(f), edits)));
 
-const text = (edits: readonly Edit[], f: Files = files) => run(edits, f).files["scene.tsx"]!;
+const text = (edits: ReadonlyArray<Edit>, f: Files = files) => run(edits, f).files["scene.tsx"]!;
+
+const written = (value: string) => text([{ op: "set", target: "bg", prop: "label", value }]);
+
+const roundTrip = (value: string) => {
+  const out = written(value);
+  const prop = elementOf(read({ "scene.tsx": out }), "bg")?.props["label"];
+
+  expect(prop?.kind === "literal" && prop.value).toBe(value);
+
+  return out;
+};
+
+const insertCircle = (id: string): Edit => ({
+  op: "insert",
+  parent: "card",
+  at: 0,
+  element: { component: "Circle", id },
+});
+
+const insert = (component: string, id: string, from: string, parent = "card"): Edit => ({
+  op: "insert",
+  parent,
+  at: 0,
+  element: { component, id, from },
+});
+
+const sourceOf = (change: { readonly files: Files }, file: string) => change.files[file]!;
+
+const define = (file: string) => `import { Text, component } from "svjeez";
+
+export const Card = component({
+  name: "Card",
+  render: () => <Text id="title" content="${file}" />,
+});
+`;
+
+const one = (attrs: string): Files => ({
+  "scene.tsx": `import { Group, Shape, scene } from "svjeez";
+
+export default scene({ size: [10, 10] }, () => (
+  <Group id="all">
+    <Shape id="s" ${attrs} />
+  </Group>
+));
+`,
+});
 
 describe("parse", () => {
   test("lists elements, ids and their tree", () => {
@@ -157,17 +200,6 @@ describe("edit", () => {
   });
 
   describe("escaping", () => {
-    const written = (value: string) => text([{ op: "set", target: "bg", prop: "label", value }]);
-
-    const roundTrip = (value: string) => {
-      const out = written(value);
-      const prop = elementOf(read({ "scene.tsx": out }), "bg")?.props["label"];
-
-      expect(prop?.kind === "literal" && prop.value).toBe(value);
-
-      return out;
-    };
-
     test("plain text stays a JSX string", () => {
       expect(written("Save drafts")).toContain('label="Save drafts" />');
     });
@@ -178,7 +210,7 @@ describe("edit", () => {
       ["a { b } c", "braces"],
       ["<script>alert(1)</script>", "script tags"],
       ["Tom & Jerry &amp; co", "ampersands"],
-      ["back\\slash \\n", "backslashes"],
+      [String.raw`back\slash \n`, "backslashes"],
       ["tab\tand \u2028 sep", "control characters"],
     ])("%s (%s) reads back as written", (value) => {
       const out = roundTrip(value);
@@ -188,7 +220,7 @@ describe("edit", () => {
     });
 
     test("falls back to an expression only when it must", () => {
-      expect(written("a & b")).toContain('label={"a \\u0026 b"}');
+      expect(written("a & b")).toContain(String.raw`label={"a \u0026 b"}`);
       expect(written("it's")).toContain(`label="it's"`);
     });
   });
@@ -238,17 +270,10 @@ describe("edit", () => {
     });
 
     test("refuses an id already used, a bad name and prototype props", () => {
-      const insert = (id: string): Edit => ({
-        op: "insert",
-        parent: "card",
-        at: 0,
-        element: { component: "Circle", id },
-      });
-
       const props = JSON.parse('{"__proto__":1}');
 
-      expect(fail([insert("bg")])).toBeInstanceOf(DuplicateId);
-      expect(fail([insert("a b")])).toBeInstanceOf(InvalidValue);
+      expect(fail([insertCircle("bg")])).toBeInstanceOf(DuplicateId);
+      expect(fail([insertCircle("a b")])).toBeInstanceOf(InvalidValue);
       expect(
         fail([
           { op: "insert", parent: "card", at: 0, element: { component: "Circle", id: "z", props } },
@@ -258,13 +283,6 @@ describe("edit", () => {
   });
 
   describe("insert with from", () => {
-    const insert = (component: string, id: string, from: string, parent = "card"): Edit => ({
-      op: "insert",
-      parent,
-      at: 0,
-      element: { component, id, from },
-    });
-
     test("adds the import at the top, once", () => {
       const out = text([
         insert("Circle", "dot", "svjeez-shapes"),
@@ -293,7 +311,7 @@ describe("edit", () => {
   test("remove drops the element and its lines", () => {
     const out = text([{ op: "remove", target: "box" }]);
 
-    expect(out).toBe(scene.replace(/    <Group id="box">[\s\S]*?<\/Group>\n/, ""));
+    expect(out).toBe(scene.replace(/ {4}<Group id="box">[\s\S]*?<\/Group>\n/, ""));
     expect(fail([{ op: "remove", target: "card" }])).toBeInstanceOf(InvalidValue);
   });
 
@@ -379,8 +397,9 @@ describe("edit", () => {
     });
 
     test("prototype keys are refused as props and inside values", () => {
-      for (const prop of ["__proto__", "constructor", "prototype"])
+      for (const prop of ["__proto__", "constructor", "prototype"]) {
         expect(fail([{ op: "set", target: "bg", prop, value: 1 }])).toBeInstanceOf(InvalidValue);
+      }
       const value = JSON.parse('{"a":{"__proto__":{"x":1}}}');
 
       expect(fail([{ op: "set", target: "bg", prop: "p", value }])).toBeInstanceOf(InvalidValue);
@@ -466,7 +485,6 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
 `;
 
   const both: Files = { "scene.tsx": main, "card.tsx": card };
-  const sourceOf = (change: { readonly files: Files }, file: string) => change.files[file]!;
 
   test("locate resolves an instance path through the instance's component, not a scene element of the same name", () => {
     const parsed = read(both);
@@ -542,7 +560,7 @@ export default scene({ size: [10, 10], duration: 1, title: "T" }, () => (
 
     expect(error).toBeInstanceOf(DuplicateId);
 
-    if (error instanceof DuplicateId) {
+    if (error._tag === "DuplicateId") {
       expect(error.id).toBe("dup");
       expect(error.ranges).toHaveLength(2);
     }
@@ -642,14 +660,6 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
 });
 
 describe("two components with one name", () => {
-  const define = (file: string) => `import { Text, component } from "svjeez";
-
-export const Card = component({
-  name: "Card",
-  render: () => <Text id="title" content="${file}" />,
-});
-`;
-
   const parsed = read({
     "a.tsx": define("a"),
     "b.tsx": define("b"),
@@ -733,7 +743,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
 
     expect(error).toBeInstanceOf(InvalidValue);
 
-    if (error instanceof InvalidValue) {
+    if (error._tag === "InvalidValue") {
       expect(error.prop).toBe("id");
       expect(error.issue).toContain('ref("note")');
       expect(error.issue).toContain('"body"');
@@ -855,17 +865,6 @@ export default scene({ size: [10, 10] }, () => (
 });
 
 describe("attributes in effective order", () => {
-  const one = (attrs: string): Files => ({
-    "scene.tsx": `import { Group, Shape, scene } from "svjeez";
-
-export default scene({ size: [10, 10] }, () => (
-  <Group id="all">
-    <Shape id="s" ${attrs} />
-  </Group>
-));
-`,
-  });
-
   test("the last of two ids is the one JSX takes", () => {
     const parsed = read({
       "scene.tsx": `export default <Shape id="a" id={computed} />;\n`,

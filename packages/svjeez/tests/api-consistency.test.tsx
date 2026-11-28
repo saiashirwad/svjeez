@@ -19,21 +19,23 @@ import {
   tokens,
   track,
   wiggle,
-  type SceneOptions,
-  type StackProps,
-  type CenterProps,
-  type PictureProps,
-  type EnterOptions,
-  type MorphOptions,
-  type SpringOptions,
-  type RideOptions,
-  type SystemFontOptions,
-  type PathOptions,
-  type TextPath,
-  type TextStrokeProps,
-  type TransitionOptions,
-  type When,
-  type SceneElement,
+} from "svjeez";
+import type {
+  SceneOptions,
+  StackProps,
+  CenterProps,
+  PictureProps,
+  EnterOptions,
+  MorphOptions,
+  SpringOptions,
+  RideOptions,
+  SystemFontOptions,
+  PathOptions,
+  TextPath,
+  TextStrokeProps,
+  TransitionOptions,
+  When,
+  SceneElement,
 } from "svjeez";
 import { isLane, svg } from "svjeez/tools";
 import type { CaptureSession, CaptureOptions } from "svjeez/frames";
@@ -110,19 +112,33 @@ test("token palettes reject missing entries in either scheme", () => {
   expect(tokens({ light: {}, dark: {} })).toEqual({});
 });
 
+const shapeAllTransitionsInferSpringDurationAndAgreeWithExplicit = (
+  motion: ReturnType<typeof enter>,
+) => <Shape geometry={rect(20, 20)} fill="#000" motion={motion} />;
+
 test("all transitions infer spring duration and agree with explicit timing", () => {
   const spring = ease.spring();
   const implicit = span(0.5);
   const explicit = span(0.5, spring.settle);
   expect(track(0).to(1, implicit, { curve: spring }).span.duration).toBe(spring.settle);
 
-  const shape = (motion: ReturnType<typeof enter>) => (
-    <Shape geometry={rect(20, 20)} fill="#000" motion={motion} />
-  );
-
   for (const recipe of [enter, exit]) {
-    expect(svg.emit(made(() => shape(recipe(implicit, { curve: spring }))))).toBe(
-      svg.emit(made(() => shape(recipe(explicit, { curve: spring })))),
+    expect(
+      svg.emit(
+        made(() =>
+          shapeAllTransitionsInferSpringDurationAndAgreeWithExplicit(
+            recipe(implicit, { curve: spring }),
+          ),
+        ),
+      ),
+    ).toBe(
+      svg.emit(
+        made(() =>
+          shapeAllTransitionsInferSpringDurationAndAgreeWithExplicit(
+            recipe(explicit, { curve: spring }),
+          ),
+        ),
+      ),
     );
   }
 
@@ -152,32 +168,34 @@ test("transitions reject missing non-spring durations and invalid intervals at a
   for (const transition of transitions) {
     expect(() => transition(span(0))).toThrow("needs a spring");
     expect(() => transition(span(0, 0))).toThrow("positive duration");
-    expect(() => transition({ start: NaN, duration: 1 })).toThrow();
+    expect(() => transition({ start: Number.NaN, duration: 1 })).toThrow();
   }
 });
 
-test("wiggle animates skew deterministically and returns to its start", () => {
-  const build = () =>
-    made(() => (
-      <Shape
-        geometry={rect(20, 20)}
-        fill="#000"
-        motion={wiggle({ skew: 10 }, { seed: 1, period: 2 })}
-      />
-    ));
+const buildWiggleAnimatesSkewDeterministicallyAndReturnsToItsStart = () =>
+  made(() => (
+    <Shape
+      geometry={rect(20, 20)}
+      fill="#000"
+      motion={wiggle({ skew: 10 }, { seed: 1, period: 2 })}
+    />
+  ));
 
-  const model = build();
+test("wiggle animates skew deterministically and returns to its start", () => {
+  const model = buildWiggleAnimatesSkewDeterministicallyAndReturnsToItsStart();
   const layer = model.root.children[0]!.layers.find((layer) => layer.skew !== undefined);
   expect(layer).toBeDefined();
-  expect(isLane(layer!.skew!)).toBe(true);
+  expect(isLane(layer!.skew)).toBe(true);
 
-  if (isLane(layer!.skew!)) {
+  if (isLane(layer!.skew)) {
     const values = layer!.skew.keys.map((key) => key.value);
     expect(new Set(values).size).toBeGreaterThan(1);
     expect(values.at(-1)).toBe(values[0]);
   }
 
-  expect(svg.emit(model)).toBe(svg.emit(build()));
+  expect(svg.emit(model)).toBe(
+    svg.emit(buildWiggleAnimatesSkewDeterministicallyAndReturnsToItsStart()),
+  );
 });
 
 test("mapping rejects unsupported sources, but derived outputs stay composable", () => {
@@ -203,7 +221,7 @@ test("mapping rejects unsupported sources, but derived outputs stay composable",
 });
 
 test("point constructors reject non-finite coordinates consistently", () => {
-  for (const coordinate of [NaN, Infinity, -Infinity]) {
+  for (const coordinate of [Number.NaN, Infinity, -Infinity]) {
     for (const build of [
       () => line([0, 0], [coordinate, 0]),
       () => polygon([0, 0], [1, 1], [coordinate, 0]),
@@ -211,8 +229,9 @@ test("point constructors reject non-finite coordinates consistently", () => {
       () => path().moveTo([0, 0]).lineTo([coordinate, 0]),
       () => path().moveTo([0, 0]).curveTo([0, 0], [coordinate, 0], [1, 1]),
       () => path().moveTo([0, 0]).quadTo([coordinate, 0], [1, 1]),
-    ])
+    ]) {
       expect(build).toThrow("finite point");
+    }
   }
 });
 

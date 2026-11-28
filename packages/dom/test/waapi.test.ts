@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { scene } from "svjeez";
-import { isLane, placements, type Model } from "svjeez/tools";
-import { compile, type Animation, type ElementNode } from "../src/index.ts";
+import { isLane, placements } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
+import { compile } from "../src/index.ts";
+import type { Animation, ElementNode } from "../src/index.ts";
 import { easedAt, parseEasing } from "../src/compile/easing.ts";
 import { backgroundAt, box, snapshot } from "./fixtures.ts";
 
@@ -31,7 +33,7 @@ const slide = (props: Partial<Animation> = {}) =>
   anim({ keyframes: frames("transform", "translateX(0px)", "translateX(100px)"), ...props });
 
 /** Compiles one animated 20x20 box, and samples it: its `@track` group's matrix, opacity and its background's fill. */
-const sampled = (animations: Animation[], el: Partial<ElementNode> = {}, hold = 4) => {
+const sampled = (animations: Array<Animation>, el: Partial<ElementNode> = {}, hold = 4) => {
   const root = box({
     id: "app",
     rect: { x: 0, y: 0, width: 300, height: 100 },
@@ -244,7 +246,7 @@ describe("a running animation continues from the captured moment", () => {
     expect(out.opacity(2)).toBeCloseTo(0.2, 3);
 
     const background = out.model.root.children
-      .flatMap(function walk(node: Model.SceneNode): Model.SceneNode[] {
+      .flatMap(function walk(node: Model.SceneNode): Array<Model.SceneNode> {
         return [node, ...("children" in node ? node.children.flatMap(walk) : [])];
       })
       .find((node) => node.key === "app/@track/b/@track/background");
@@ -350,8 +352,9 @@ describe("a running animation continues from the captured moment", () => {
 
     const curve = parseEasing(easing)!;
 
-    for (const t of [0, 0.2, 0.5, 0.7])
+    for (const t of [0, 0.2, 0.5, 0.7]) {
       expect(eased.x(t)).toBeCloseTo(100 * easedAt(curve, 0.3 + t), 1);
+    }
 
     const stepped = sampled([
       anim({
@@ -419,14 +422,6 @@ describe("a running animation continues from the captured moment", () => {
   });
 
   test("the scene rests long enough to see them unless told", () => {
-    const root = (animations: Animation[]) =>
-      snapshot(
-        box({
-          id: "app",
-          children: [box({ key: "b", rect: { x: 0, y: 0, width: 20, height: 20 }, animations })],
-        }),
-      );
-
     expect(compile(root([slide({ duration: 3000, currentTime: 1000 })])).duration).toBeCloseTo(2);
     expect(compile(root([slide({ iterations: "infinite", duration: 5000 })])).duration).toBeCloseTo(
       5,
@@ -436,71 +431,81 @@ describe("a running animation continues from the captured moment", () => {
   });
 });
 
+const root = (animations: Array<Animation>) =>
+  snapshot(
+    box({
+      id: "app",
+      children: [box({ key: "b", rect: { x: 0, y: 0, width: 20, height: 20 }, animations })],
+    }),
+  );
+
+const spin = (currentTime = 0) =>
+  anim({
+    name: "spin",
+    keyframes: frames("transform", "rotate(0deg)", "rotate(360deg)"),
+    iterations: "infinite",
+    currentTime,
+  });
+
+/** One 20x20 box per state, moving right by 100 in each; its animations per state, or undefined where it is not there. */
+const film = (per: Array<Array<Animation> | undefined>, duration = 1, hold = 1) => {
+  const states = per.map((animations, i) => ({
+    name: `s${i}`,
+    snapshot: snapshot(
+      box({
+        id: "app",
+        rect: { x: 0, y: 0, width: 400, height: 100 },
+        children: animations
+          ? [
+              box({
+                key: "b",
+                rect: { x: i * 100, y: 0, width: 20, height: 20 },
+                background: "rgb(255, 0, 0)",
+                animations,
+              }),
+            ]
+          : [],
+      }),
+    ),
+  }));
+
+  const compiled = compile(states, { duration, hold });
+
+  const model = scene(
+    { size: compiled.size, duration: compiled.duration, title: "t" },
+    () => compiled.element,
+  );
+
+  const at = (t: number) => placements(model, t).find((p) => p.key === "app/@track/b/@track")!;
+
+  return {
+    ...compiled,
+    angle: (t: number) => {
+      const [a, b] = at(t).matrix;
+
+      return (Math.atan2(b, a) * 180) / Math.PI;
+    },
+    opacity: (t: number) => at(t).opacity,
+  };
+};
+
+/** Two angles are the same turn, to a degree. */
+const turned = (angle: number, expected: number) => {
+  const gap = ((((angle - expected) % 360) + 540) % 360) - 180;
+
+  expect(Math.abs(gap)).toBeLessThan(1);
+};
+
 describe("animations across several states", () => {
-  const spin = (currentTime = 0) =>
-    anim({
-      name: "spin",
-      keyframes: frames("transform", "rotate(0deg)", "rotate(360deg)"),
-      iterations: "infinite",
-      currentTime,
-    });
-
-  /** One 20x20 box per state, moving right by 100 in each; its animations per state, or undefined where it is not there. */
-  const film = (per: (Animation[] | undefined)[], duration = 1, hold = 1) => {
-    const states = per.map((animations, i) => ({
-      name: `s${i}`,
-      snapshot: snapshot(
-        box({
-          id: "app",
-          rect: { x: 0, y: 0, width: 400, height: 100 },
-          children: animations
-            ? [
-                box({
-                  key: "b",
-                  rect: { x: i * 100, y: 0, width: 20, height: 20 },
-                  background: "rgb(255, 0, 0)",
-                  animations,
-                }),
-              ]
-            : [],
-        }),
-      ),
-    }));
-
-    const compiled = compile(states, { duration, hold });
-
-    const model = scene(
-      { size: compiled.size, duration: compiled.duration, title: "t" },
-      () => compiled.element,
-    );
-
-    const at = (t: number) => placements(model, t).find((p) => p.key === "app/@track/b/@track")!;
-
-    return {
-      ...compiled,
-      angle: (t: number) => {
-        const [a, b] = at(t).matrix;
-
-        return (Math.atan2(b, a) * 180) / Math.PI;
-      },
-      opacity: (t: number) => at(t).opacity,
-    };
-  };
-
-  /** Two angles are the same turn, to a degree. */
-  const turned = (angle: number, expected: number) => {
-    const gap = ((((angle - expected) % 360) + 540) % 360) - 180;
-
-    expect(Math.abs(gap)).toBeLessThan(1);
-  };
-
   test("a spinner present in every state keeps spinning through the moves, from the first capture's phase", () => {
     const out = film([[spin(250)], [spin(700)], [spin(100)]]);
 
     expect(out.diagnostics).toEqual([]);
     expect(out.duration).toBe(5);
 
-    for (const t of [0, 0.5, 1.5, 2.25, 3.5, 4.75]) turned(out.angle(t), 90 + 360 * t);
+    for (const t of [0, 0.5, 1.5, 2.25, 3.5, 4.75]) {
+      turned(out.angle(t), 90 + 360 * t);
+    }
   });
 
   test("an animation in one state plays from where that state's hold starts, and holds still outside", () => {

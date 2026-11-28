@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderFrames } from "svjeez/frames";
-import { Group, Shape, polygon, scene, span, track, type SceneElement } from "svjeez";
+import { Group, Shape, polygon, scene, span, track } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { svg } from "svjeez/tools";
 
 const ring = (n: number, r: number, k = 0) =>
@@ -21,6 +22,11 @@ const layers = [
   { paint: "#FF0000", opacity: 0.5 },
   { paint: "#00FF00", blend: "multiply" },
 ] as const;
+
+const shotRendersTheSameAsTheLayersDrawnApart = async (build: () => SceneElement) =>
+  Buffer.from(
+    (await renderFrames(emit(build), { times: [1], background: "#ffffff" })).frames[0]!.png,
+  );
 
 describe("layered paints share their geometry", () => {
   const big = ring(50, 70);
@@ -81,14 +87,11 @@ describe("layered paints share their geometry", () => {
   });
 
   test("renders the same as the layers drawn apart", async () => {
-    const shot = async (build: () => SceneElement) =>
-      Buffer.from(
-        (await renderFrames(emit(build), { times: [1], background: "#ffffff" })).frames[0]!.png,
-      );
+    const shared = await shotRendersTheSameAsTheLayersDrawnApart(() => (
+      <Shape key="a" geometry={big} fill={[...layers]} />
+    ));
 
-    const shared = await shot(() => <Shape key="a" geometry={big} fill={[...layers]} />);
-
-    const apart = await shot(() => (
+    const apart = await shotRendersTheSameAsTheLayersDrawnApart(() => (
       <Group>
         <Shape key="a1" geometry={ring(50, 70)} fill="#C08040" />
         <Shape key="a2" geometry={ring(50, 70)} fill="#FF0000" opacity={0.5} />

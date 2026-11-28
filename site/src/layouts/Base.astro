@@ -61,13 +61,14 @@ const picked = PALETTES.map(({ id }) => id).filter((id) => id !== DEFAULT_PALETT
     <meta name="twitter:description" content={share.description} />
     <script is:inline define:vars={{ picked }}>
       try {
-        var t = localStorage.getItem("theme");
+        const t = localStorage.getItem("theme");
 
-        if (t) document.documentElement.dataset.theme = t;
-        var p = localStorage.getItem("palette");
+        if (t) {document.documentElement.dataset.theme = t;}
+        const p = localStorage.getItem("palette");
 
-        if (picked.indexOf(p) >= 0) document.documentElement.dataset.palette = p;
-      } catch (e) {}
+        // oxlint-disable-next-line no-undef -- Astro injects this variable through define:vars.
+        if (picked.indexOf(p) >= 0) {document.documentElement.dataset.palette = p;}
+      } catch { /* Storage may be unavailable; retain the system defaults. */ }
     </script>
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <Font cssVariable="--font-mono" preload />

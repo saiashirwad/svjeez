@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Align, Group, Shape, Stack, ease, morph, rect, ref, span, track } from "svjeez";
-import { SceneError, svg, type Model } from "svjeez/tools";
+import { SceneError, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { Tex } from "../src/index.ts";
 import { all, find, made } from "./helpers.ts";
 
@@ -36,7 +37,7 @@ describe("<Tex>", () => {
     ]);
   });
 
-  test("paints \\textcolor names from colors and the rest with fill", () => {
+  test(String.raw`paints \textcolor names from colors and the rest with fill`, () => {
     const model = made(() => (
       <Tex key="eq" size={40} fill="#000000" colors={{ a: "#2F6FEB" }}>
         {formula}
@@ -49,7 +50,7 @@ describe("<Tex>", () => {
     expect(fill("eq/b")).toEqual(fill("eq/+"));
   });
 
-  test("a hex color in \\color needs no colors entry", () => {
+  test(String.raw`a hex color in \color needs no colors entry`, () => {
     const model = made(() => (
       <Tex key="eq" size={40} fill="#000000">
         {String.raw`\textcolor{#FF0000}{x}`}
@@ -78,8 +79,10 @@ describe("<Tex>", () => {
           {String.raw`\frac{1}`}
         </Tex>
       ));
-    } catch (thrown) {
-      if (thrown instanceof Error) error = thrown;
+    } catch (error_) {
+      if (error_ instanceof Error) {
+        error = error_;
+      }
     }
 
     expect(error).toBeInstanceOf(SceneError);
@@ -104,7 +107,7 @@ describe("<Tex>", () => {
     expect(() => measured.part("nope")).toThrow('Its parts are "cross".');
   });
 
-  test("two \\cssId parts with one name are refused", () => {
+  test(String.raw`two \cssId parts with one name are refused`, () => {
     expect(() =>
       made(() => (
         <Tex size={40} fill="#000000">

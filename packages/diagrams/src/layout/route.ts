@@ -14,9 +14,13 @@ const overlaps = (c: Crossing, d: Crossing) =>
   Math.min(d.xa, d.xb) - CLEAR < Math.max(c.xa, c.xb) + CLEAR;
 
 const over = (c: Crossing, d: Crossing): boolean => {
-  if (Math.abs(d.xa - c.xb) <= SAME) return true;
+  if (Math.abs(d.xa - c.xb) <= SAME) {
+    return true;
+  }
 
-  if (Math.abs(c.xa - d.xb) <= SAME || !overlaps(c, d)) return false;
+  if (Math.abs(c.xa - d.xb) <= SAME || !overlaps(c, d)) {
+    return false;
+  }
   const [cr, dr] = [c.xb > c.xa, d.xb > d.xa];
 
   return cr === dr && (cr ? d.xa > c.xa : d.xa < c.xa);
@@ -27,27 +31,33 @@ interface Tracks {
   readonly count: number;
 }
 
-export const tracks = (crossings: readonly Crossing[]): Tracks => {
+export const tracks = (crossings: ReadonlyArray<Crossing>): Tracks => {
   const track = new Map<number, number>();
-  const used: Crossing[][] = [];
+  const used: Array<Array<Crossing>> = [];
 
-  const colour = (list: readonly Crossing[], floor: number) => {
+  const colour = (list: ReadonlyArray<Crossing>, floor: number) => {
     const pending = [...list].sort((a, b) => Math.min(a.xa, a.xb) - Math.min(b.xa, b.xb));
     const above = (c: Crossing) => list.filter((d) => d !== c && over(c, d));
 
     while (pending.length > 0) {
       const ready = pending.findIndex((c) => above(c).every((d) => track.has(d.id)));
-      const c = pending.splice(Math.max(0, ready), 1)[0]!;
+      const c = pending.splice(Math.max(0, ready), 1)[0];
+      if (c === undefined || c === null) {
+        throw new Error("Expected c to be present.");
+      }
 
       let k = Math.max(
         floor,
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Routes contain their endpoints; segment and candidate indices come from bounded scans.
         ...above(c).flatMap((d) => (track.has(d.id) ? [track.get(d.id)! + 1] : [])),
       );
 
       const clash = (d: Crossing) =>
         overlaps(c, d) && !(Math.abs(c.xb - d.xb) <= SAME && (c.xa - c.xb) * (d.xa - d.xb) < 0);
 
-      while (used[k]?.some(clash)) k++;
+      while (used[k]?.some(clash)) {
+        k++;
+      }
       (used[k] ??= []).push(c);
       track.set(c.id, k);
     }
@@ -69,20 +79,27 @@ const crosses = (p: Point, q: Point, b: Box): boolean =>
   Math.min(p.y, q.y) < b.y + b.h;
 
 export const placeLabels = (
-  edges: readonly { readonly points: readonly Point[]; readonly label?: Size }[],
-  obstacles: readonly Box[],
+  edges: ReadonlyArray<{ readonly points: ReadonlyArray<Point>; readonly label?: Size }>,
+  obstacles: ReadonlyArray<Box>,
   bend: number,
-): (Box | undefined)[] => {
+): Array<Box | undefined> => {
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Routes contain their endpoints; segment and candidate indices come from bounded scans.
   const runs = edges.map((e) => e.points.slice(1).map((q, k) => [e.points[k]!, q] as const));
-  const placed: Box[] = [];
+  const placed: Array<Box> = [];
 
   return edges.map((e, i) => {
     const label = e.label;
 
-    if (!label) return undefined;
-    const own = runs[i]!;
+    if (!label) {
+      return undefined;
+    }
+    const own = runs[i];
+    if (own === undefined || own === null) {
+      throw new Error("Expected own to be present.");
+    }
 
     const heading = (k: number) => {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Routes contain their endpoints; segment and candidate indices come from bounded scans.
       const [p, q] = own[k]!;
 
       return `${Math.sign(q.x - p.x)},${Math.sign(q.y - p.y)}`;
@@ -93,6 +110,7 @@ export const placeLabels = (
 
     const candidates = (straight.length > 0 ? straight : own.map((_, k) => k))
       .map((k) => {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Routes contain their endpoints; segment and candidate indices come from bounded scans.
         const [p, q] = own[k]!;
 
         return { p, q, k, vertical: p.x === q.x, length: Math.hypot(q.x - p.x, q.y - p.y) };
@@ -137,15 +155,20 @@ export const placeLabels = (
         2 +
       (short ? 1 : 0);
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Routes contain their endpoints; segment and candidate indices come from bounded scans.
     let best = candidates[0]!;
     let least = Infinity;
 
     for (const c of candidates) {
       const n = cost(c);
 
-      if (n < least) [best, least] = [c, n];
+      if (n < least) {
+        [best, least] = [c, n];
+      }
 
-      if (n === 0) break;
+      if (n === 0) {
+        break;
+      }
     }
 
     placed.push(best.box);

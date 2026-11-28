@@ -1,7 +1,9 @@
 import { SceneError } from "./model/scene-error";
-import { hexOf, type Hex } from "./model/color";
-import { ease, type Ease } from "./model/time";
-import { isNumber, isString } from "./model/guards";
+import { hexOf } from "./model/color";
+import type { Hex } from "./model/color";
+import { ease } from "./model/time";
+import type { Ease } from "./model/time";
+import { isArray, isNumber, isString } from "./model/guards";
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -32,7 +34,7 @@ export interface EasingParam extends Labelled {
 export interface ChoiceParam<T extends string = string> extends Labelled {
   readonly kind: "choice";
   readonly value: T;
-  readonly options: readonly T[];
+  readonly options: ReadonlyArray<T>;
 }
 
 export interface TextParam extends Labelled {
@@ -52,7 +54,7 @@ export type ItemValue<I extends ScalarParam | Fields> = I extends ScalarParam
 export interface ListParam<I extends ScalarParam | Fields = ScalarParam | Fields> extends Labelled {
   readonly kind: "list";
   readonly item: I;
-  readonly value: readonly ItemValue<I>[];
+  readonly value: ReadonlyArray<ItemValue<I>>;
   readonly min: number;
   readonly max?: number;
 }
@@ -70,17 +72,21 @@ export type Extras = Partial<Pick<NumberParam, "step" | "unit" | "scale" | "labe
 const check = (name: string, p: NumberParam): NumberParam => {
   const at = `${name}(${p.value})`;
 
-  if (!(Number.isFinite(p.min) && Number.isFinite(p.max) && p.min < p.max))
+  if (!(Number.isFinite(p.min) && Number.isFinite(p.max) && p.min < p.max)) {
     throw new SceneError(`${at} needs min below max, both finite, got ${p.min} and ${p.max}.`);
+  }
 
-  if (!(p.step > 0 && Number.isFinite(p.step)))
+  if (!(p.step > 0 && Number.isFinite(p.step))) {
     throw new SceneError(`${at} needs a positive finite step, got ${p.step}.`);
+  }
 
-  if (!(Number.isFinite(p.value) && p.value >= p.min && p.value <= p.max))
+  if (!(Number.isFinite(p.value) && p.value >= p.min && p.value <= p.max)) {
     throw new SceneError(`${at} is outside its range ${p.min} to ${p.max}.`);
+  }
 
-  if (p.scale === "log" && p.min <= 0)
+  if (p.scale === "log" && p.min <= 0) {
     throw new SceneError(`${at} has a log scale, so its min must be positive, got ${p.min}.`);
+  }
 
   return p;
 };
@@ -92,12 +98,15 @@ const count = (
   value: number,
   options: Partial<Range> & Pick<Range, "max"> & Omit<Extras, "step">,
 ): NumberParam => {
-  if (!Number.isInteger(value)) throw new SceneError(`count(${value}) needs a whole number.`);
+  if (!Number.isInteger(value)) {
+    throw new SceneError(`count(${value}) needs a whole number.`);
+  }
 
   const { min = 0, max } = options;
 
-  if (!(Number.isInteger(min) && Number.isInteger(max)))
+  if (!(Number.isInteger(min) && Number.isInteger(max))) {
     throw new SceneError(`count(${value}) needs whole-number bounds, got ${min} and ${max}.`);
+  }
 
   return check("count", { kind: "number", value, min: 0, ...options, step: 1 });
 };
@@ -122,18 +131,20 @@ const easing = (value: Ease, options: Labelled = {}): EasingParam => ({
 
 const choice = <const T extends string>(
   value: NoInfer<T>,
-  options: readonly T[],
+  options: ReadonlyArray<T>,
   extras: Labelled = {},
 ): ChoiceParam<T> => {
-  if (new Set(options).size !== options.length)
+  if (new Set(options).size !== options.length) {
     throw new SceneError(
       `choice("${value}") needs distinct options, got ${options.map((o) => `"${o}"`).join(", ")}.`,
     );
+  }
 
-  if (!options.includes(value))
+  if (!options.includes(value)) {
     throw new SceneError(
       `choice("${value}") is not one of ${options.map((o) => `"${o}"`).join(", ")}.`,
     );
+  }
 
   return { kind: "choice", value, options, ...extras };
 };
@@ -141,10 +152,11 @@ const choice = <const T extends string>(
 const text = (value: string, options: Labelled & Pick<TextParam, "maxLength"> = {}): TextParam => {
   const { maxLength } = options;
 
-  if (maxLength !== undefined && !(Number.isInteger(maxLength) && maxLength > 0))
+  if (maxLength !== undefined && !(Number.isInteger(maxLength) && maxLength > 0)) {
     throw new SceneError(
       `text(${show(value)}) needs a whole maxLength of 1 or more, got ${maxLength}.`,
     );
+  }
 
   valueOf({ kind: "text", value, maxLength }, value, "text()");
 
@@ -153,7 +165,7 @@ const text = (value: string, options: Labelled & Pick<TextParam, "maxLength"> = 
 
 const list = <const I extends ScalarParam | Fields>(
   item: I,
-  value: readonly NoInfer<ItemValue<I>>[],
+  value: ReadonlyArray<NoInfer<ItemValue<I>>>,
   options: Labelled & { readonly min?: number; readonly max?: number } = {},
 ): ListParam<I> => {
   const { min = 0, max } = options;
@@ -161,21 +173,26 @@ const list = <const I extends ScalarParam | Fields>(
   if (
     !(Number.isInteger(min) && min >= 0) ||
     (max !== undefined && !(Number.isInteger(max) && max >= min))
-  )
+  ) {
     throw new SceneError(
       `list() needs a whole min of 0 or more and a whole max no smaller, got ${min} and ${max}.`,
     );
+  }
 
-  if (!isScalar(item))
-    for (const [key, field] of Object.entries(item))
-      if (!isScalar(field))
+  if (!isScalar(item)) {
+    for (const [key, field] of Object.entries(item)) {
+      if (!isScalar(field)) {
         throw new SceneError(
           `list() items are scalars or records of scalars, so field "${key}" cannot be a list. Make it a list param of its own.`,
         );
+      }
+    }
+  }
 
   const declared: ListParam<I> = { kind: "list", item, value, min, ...options };
 
-  // SAFETY: valueOf returns a list param's value with each item checked against `item`, which is ItemValue<I>[].
+  // valueOf validates every item against I; TypeScript cannot retain that generic relationship through its switch.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return { ...declared, value: valueOf(declared, value, "list()") as ListParam<I>["value"] };
 };
 
@@ -183,7 +200,8 @@ const list = <const I extends ScalarParam | Fields>(
 export const param = { number, count, seconds, color, easing, choice, text, list };
 
 export const defaults = <S extends Schema>(schema: S): Values<S> =>
-  // SAFETY: the entries are exactly the schema's keys, each mapped to that param's own value.
+  // Object.fromEntries loses the mapped keys, although every schema key is paired with its own value.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   Object.fromEntries(Object.entries(schema).map(([key, p]) => [key, p.value])) as Values<S>;
 
 type NumberKeys<S extends Schema> = {
@@ -194,12 +212,14 @@ export type Handles<S extends Schema> = (values: Values<S>) => {
   readonly [K in NumberKeys<S>]?: Point;
 };
 
-export type Json = null | boolean | number | string | readonly Json[] | JsonObject;
+export type Json = null | boolean | number | string | ReadonlyArray<Json> | JsonObject;
 
 export type JsonObject = { readonly [key: string]: Json | undefined };
 
 const show = (v: Json | undefined): string => {
-  if (v === undefined) return "nothing";
+  if (v === undefined) {
+    return "nothing";
+  }
   const json = JSON.stringify(v);
 
   return json.length > 40 ? `${json.slice(0, 37)}...` : json;
@@ -216,20 +236,27 @@ const NAMED_EASES = ["linear", "in", "out", "inOut", "pop", "hold"] as const;
 const easeOf = (v: Json | undefined, path: string): Ease => {
   const named = NAMED_EASES.find((name) => name === v);
 
-  if (named) return ease[named];
+  if (named) {
+    return ease[named];
+  }
 
   if (isRecord(v)) {
-    if (v.kind === "linear") return ease.linear;
+    if (v.kind === "linear") {
+      return ease.linear;
+    }
 
-    if (v.kind === "bezier" && Array.isArray(v.points) && v.points.length === 4)
+    if (v.kind === "bezier" && Array.isArray(v.points) && v.points.length === 4) {
       return ease.bezier(
         Number(v.points[0]),
         Number(v.points[1]),
         Number(v.points[2]),
         Number(v.points[3]),
       );
+    }
 
-    if (v.kind === "steps") return ease.steps(Number(v.count));
+    if (v.kind === "steps") {
+      return ease.steps(Number(v.count));
+    }
   }
 
   throw new SceneError(
@@ -237,77 +264,96 @@ const easeOf = (v: Json | undefined, path: string): Ease => {
   );
 };
 
-const valueOf = (p: Param, v: Json | undefined, path: string): Param["value"] => {
+const isHex = (value: string): value is Hex => value.startsWith("#");
+
+function valueOf(p: ScalarParam, v: Json | undefined, path: string): ScalarParam["value"];
+function valueOf(p: Param, v: Json | undefined, path: string): Param["value"];
+function valueOf(p: Param, v: Json | undefined, path: string): Param["value"] {
   switch (p.kind) {
     case "number": {
-      if (!isNumber(v) || !Number.isFinite(v) || v < p.min || v > p.max)
+      if (!isNumber(v) || !Number.isFinite(v) || v < p.min || v > p.max) {
         throw new SceneError(`${path} needs a number from ${p.min} to ${p.max}, got ${show(v)}.`);
+      }
 
-      if (p.step === 1 && Number.isInteger(p.min) && !Number.isInteger(v))
+      if (p.step === 1 && Number.isInteger(p.min) && !Number.isInteger(v)) {
         throw new SceneError(`${path} needs a whole number, got ${show(v)}.`);
+      }
 
       return v;
     }
 
     case "color":
-      if (!isString(v))
+      if (!isString(v)) {
         throw new SceneError(`${path} needs a hex color such as "#FF5D8F", got ${show(v)}.`);
+      }
 
-      // SAFETY: hexOf throws unless the string is a hex color, so what it returns is one.
-      return hexOf(v as Hex, path);
+      if (!isHex(v)) {
+        throw new SceneError(`${path} needs #rgb or #rrggbb colors, got ${v}.`);
+      }
+
+      return hexOf(v, path);
     case "easing":
       return easeOf(v, path);
     case "choice": {
       const option = p.options.find((o) => o === v);
 
-      if (option === undefined)
+      if (option === undefined) {
         throw new SceneError(
           `${path} is one of ${p.options.map((o) => `"${o}"`).join(", ")}, got ${show(v)}.`,
         );
+      }
 
       return option;
     }
 
     case "text":
-      if (!isString(v)) throw new SceneError(`${path} needs text, got ${show(v)}.`);
+      if (!isString(v)) {
+        throw new SceneError(`${path} needs text, got ${show(v)}.`);
+      }
 
-      if (p.maxLength !== undefined && v.length > p.maxLength)
+      if (p.maxLength !== undefined && v.length > p.maxLength) {
         throw new SceneError(
           `${path} is ${v.length} characters, over its maxLength of ${p.maxLength}. Shorten it to fit.`,
         );
+      }
 
       return v;
     case "list": {
-      if (!Array.isArray(v)) throw new SceneError(`${path} needs a list, got ${show(v)}.`);
+      if (!isArray(v)) {
+        throw new SceneError(`${path} needs a list, got ${show(v)}.`);
+      }
 
-      if (v.length < p.min || (p.max !== undefined && v.length > p.max))
+      if (v.length < p.min || (p.max !== undefined && v.length > p.max)) {
         throw new SceneError(
           `${path} has ${v.length} items, and needs ${p.max === undefined ? `at least ${p.min}` : `${p.min} to ${p.max}`}.`,
         );
+      }
 
       const { item } = p;
 
-      // SAFETY: each entry is read through the item's schema, so the list holds ItemValues of it.
       return v.map((entry, i) =>
         isScalar(item)
           ? valueOf(item, entry, `${path}[${i}]`)
           : fieldsOf(item, entry, `${path}[${i}]`),
-      ) as ListParam["value"];
+      );
     }
   }
-};
+}
 
 const fieldsOf = (fields: Fields, v: Json | undefined, path: string) => {
-  if (!isRecord(v))
+  if (!isRecord(v)) {
     throw new SceneError(
       `${path} needs an object with ${Object.keys(fields).join(", ")}, got ${show(v)}.`,
     );
+  }
 
-  for (const key of Object.keys(v))
-    if (!Object.hasOwn(fields, key))
+  for (const key of Object.keys(v)) {
+    if (!Object.hasOwn(fields, key)) {
       throw new SceneError(
         `${path}.${key} is not a field. An item has ${Object.keys(fields).join(", ")}.`,
       );
+    }
+  }
 
   return Object.fromEntries(
     Object.entries(fields).map(([key, field]) => [
@@ -320,26 +366,33 @@ const fieldsOf = (fields: Fields, v: Json | undefined, path: string) => {
 export const parse = <S extends Schema>(schema: S, json: Json): Values<S> => {
   let input = json;
 
-  if (isString(json))
+  if (isString(json)) {
     try {
+      // JSON.parse can only produce JSON values, but the standard library declares its result as any.
+      // oxlint-disable-next-line typescript/no-unsafe-assignment
       input = JSON.parse(json);
     } catch (error) {
       throw new SceneError(
         `The params are not JSON: ${error instanceof Error ? error.message : error}`,
       );
     }
+  }
 
-  if (!isRecord(input))
+  if (!isRecord(input)) {
     throw new SceneError(`The params need a JSON object keyed by param name, got ${show(input)}.`);
+  }
   const keys = Object.keys(schema);
 
-  for (const key of Object.keys(input))
-    if (!Object.hasOwn(schema, key))
+  for (const key of Object.keys(input)) {
+    if (!Object.hasOwn(schema, key)) {
       throw new SceneError(
         `"${key}" is not a param of this scene. It declares ${keys.length ? keys.join(", ") : "none"}.`,
       );
+    }
+  }
 
-  // SAFETY: the entries are exactly the schema's keys, each read through that param.
+  // Every schema key is validated by its own param; Object.fromEntries loses that mapped-type relationship.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return Object.fromEntries(
     Object.entries(schema).map(([key, p]) => [
       key,

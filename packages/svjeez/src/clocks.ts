@@ -1,6 +1,7 @@
 import type { Seconds } from "./model/time";
 import { runShaders } from "./shader";
-import { slotOf, type SlotControl } from "./slots";
+import { slotOf } from "./slots";
+import type { SlotControl } from "./slots";
 import { RATE_ATTR } from "./svg/rate";
 
 /** Calls `progress` with 0 to 1 whenever it likes, and returns the function that stops it. */
@@ -46,13 +47,14 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const clamp = (amount: number, duration: number) => Math.min(duration, Math.max(0, amount));
 
-const numberOf = (element: Element, name: string) => parseFloat(element.getAttribute(name) ?? "");
+const numberOf = (element: Element, name: string) =>
+  Number.parseFloat(element.getAttribute(name) ?? "");
 
 const NUMBER = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
 
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
-const dropped = (text: string) => text.replace(/[\s,]+/g, "");
+const dropped = (text: string) => text.replaceAll(/[\s,]+/g, "");
 
 const shown = (value: number) => String(Number(value.toFixed(4)));
 
@@ -63,10 +65,10 @@ const split = (value: string) => ({
 });
 
 const channelsOf = (hex: string) => {
-  const digits = hex.length < 6 ? hex.slice(1).replace(/./g, "$&$&") : hex.slice(1);
+  const digits = hex.length < 6 ? hex.slice(1).replaceAll(/./g, "$&$&") : hex.slice(1);
 
   return [0, 2, 4, 6].map((at) =>
-    at < digits.length ? parseInt(digits.slice(at, at + 2), 16) : 255,
+    at < digits.length ? Number.parseInt(digits.slice(at, at + 2), 16) : 255,
   );
 };
 
@@ -78,7 +80,11 @@ const mixed = (from: string, to: string, amount: number) => {
   const hex = a
     .slice(0, transparent(from) || transparent(to) ? 4 : 3)
     .map((channel, at) => {
-      const value = Math.round(Math.min(255, Math.max(0, channel + (b[at]! - channel) * amount)));
+      const other = b[at];
+      if (other === undefined) {
+        throw new Error("Missing color channel");
+      }
+      const value = Math.round(Math.min(255, Math.max(0, channel + (other - channel) * amount)));
 
       return value.toString(16).padStart(2, "0");
     })
@@ -92,15 +98,20 @@ const mixed = (from: string, to: string, amount: number) => {
  * same commands blend; any other pair switches at the end.
  */
 const blend = (from: string, to: string, amount: number): string => {
-  if (HEX.test(from) && HEX.test(to)) return mixed(from, to, amount);
+  if (HEX.test(from) && HEX.test(to)) {
+    return mixed(from, to, amount);
+  }
   const [a, b] = [split(from), split(to)];
 
-  if (!a.numbers.length || a.around.join("|") !== b.around.join("|")) return amount < 1 ? from : to;
+  if (!a.numbers.length || a.around.join("|") !== b.around.join("|")) {
+    return amount < 1 ? from : to;
+  }
 
   return a.around.reduce((text, between, at) => {
-    const number = at
-      ? shown(a.numbers[at - 1]! + (b.numbers[at - 1]! - a.numbers[at - 1]!) * amount)
-      : "";
+    const start = a.numbers[at - 1];
+    const end = b.numbers[at - 1];
+    const number =
+      start === undefined || end === undefined ? "" : shown(start + (end - start) * amount);
 
     const apart = at > 1 && !a.around[at - 1] && !number.startsWith("-") ? " " : "";
 
@@ -108,21 +119,27 @@ const blend = (from: string, to: string, amount: number): string => {
   }, "");
 };
 
-/** The y of a CSS cubic-bezier through (0,0) and (1,1) where the curve is at x. */
-const bezier = ([x1, y1, x2, y2]: readonly number[], x: number) => {
-  const at = (a: number, b: number, u: number) =>
-    3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+const bezierAt = (a: number, b: number, u: number) =>
+  3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
 
+/** The y of a CSS cubic-bezier through (0,0) and (1,1) where the curve is at x. */
+const bezier = ([x1, y1, x2, y2]: ReadonlyArray<number>, x: number) => {
+  if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) {
+    throw new Error("A clock spline needs four control coordinates");
+  }
   let [lo, hi] = [0, 1];
 
   for (let step = 0; step < 40; step++) {
     const mid = (lo + hi) / 2;
 
-    if (at(x1!, x2!, mid) < x) lo = mid;
-    else hi = mid;
+    if (bezierAt(x1, x2, mid) < x) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
   }
 
-  return at(y1!, y2!, (lo + hi) / 2);
+  return bezierAt(y1, y2, (lo + hi) / 2);
 };
 
 /** An attribute's value at a time in playback seconds. */
@@ -156,7 +173,11 @@ const sampled = (animate: Element): Sample => {
       : numberOf(animate, "repeatCount");
 
   const mode = animate.getAttribute("calcMode");
-  const last = values[values.length - 1]!;
+  const first = values[0];
+  const last = values.at(-1);
+  if (first === undefined || last === undefined) {
+    throw new Error("A clock animation needs values");
+  }
 
   const cycle = (share: number) => {
     const at = Math.min(
@@ -167,28 +188,49 @@ const sampled = (animate: Element): Sample => {
       ),
     );
 
-    if (mode === "discrete") return values[at]!;
-    const span = times[at + 1]! - times[at]!;
-    const along = span > 0 ? (share - times[at]!) / span : 1;
+    const from = values[at];
+    if (from === undefined) {
+      throw new Error("Missing clock animation value");
+    }
+    if (mode === "discrete") {
+      return from;
+    }
+    const start = times[at];
+    const end = times[at + 1];
+    const to = values[at + 1];
+    if (start === undefined || end === undefined || to === undefined) {
+      throw new Error("Missing clock animation interval");
+    }
+    const span = end - start;
+    const along = span > 0 ? (share - start) / span : 1;
+    const spline = splines[at];
+    if (mode === "spline" && spline === undefined) {
+      throw new Error("Missing clock animation spline");
+    }
 
     return blend(
-      values[at]!,
-      values[at + 1]!,
-      mode === "spline" ? bezier(splines[at]!, along) : along,
+      from,
+      to,
+      mode === "spline" && spline !== undefined ? bezier(spline, along) : along,
     );
   };
 
-  if (loop > 0)
+  if (loop > 0) {
     return (playback, end) => {
-      if (end && wholeCycles(playback, loop)) return last;
+      if (end && wholeCycles(playback, loop)) {
+        return last;
+      }
 
       const inside = playback % loop;
       const start = begin || 0;
 
-      if (inside < start) return values[0]!;
+      if (inside < start) {
+        return first;
+      }
 
       return inside >= start + duration ? last : cycle((inside - start) / duration);
     };
+  }
 
   return (playback, end) =>
     playback >= repeats * duration || (end && wholeCycles(playback, duration))
@@ -214,11 +256,13 @@ interface Group {
   readonly duration: Seconds;
   /** Scene seconds per second of playback. */
   readonly rate: number;
-  readonly parts: Part[];
-  readonly tweens: Tween[];
+  readonly parts: Array<Part>;
+  readonly tweens: Array<Tween>;
 }
 
-const taken = new WeakMap<Element, Tween[]>();
+const taken = new WeakMap<Element, Array<Tween>>();
+
+const isKeyframeEffect = (effect: AnimationEffect): effect is KeyframeEffect => "target" in effect;
 
 /**
  * The animations under `root`, by the clock of the nearest marked element above their target. SMIL has one clock per
@@ -228,7 +272,10 @@ const grouped = (root: Element): Map<string, Group> => {
   const groups = new Map<string, Group>();
 
   const groupOf = (marked: Element) => {
-    const name = marked.getAttribute("data-clock")!;
+    const name = marked.getAttribute("data-clock");
+    if (name === null) {
+      throw new Error("A clock group needs a data-clock name");
+    }
     let group = groups.get(name);
 
     if (!group) {
@@ -241,10 +288,13 @@ const grouped = (root: Element): Map<string, Group> => {
   };
 
   for (const animation of root.getAnimations({ subtree: true })) {
-    const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+    const effect = animation.effect;
+    const target = effect && isKeyframeEffect(effect) ? effect.target : null;
     const marked = target?.closest("[data-clock]");
 
-    if (!(animation instanceof CSSAnimation) || !marked) continue;
+    if (!("animationName" in animation) || !marked) {
+      continue;
+    }
     groupOf(marked).parts.push({ animation, at: numberOf(marked, "data-clock-at") });
   }
 
@@ -253,7 +303,9 @@ const grouped = (root: Element): Map<string, Group> => {
     const target = smil.parentElement;
     const attribute = smil.getAttribute("attributeName");
 
-    if (!marked || !target) continue;
+    if (!marked || !target) {
+      continue;
+    }
 
     if (smil.localName === "animate" && attribute) {
       const tweens = taken.get(marked) ?? [];
@@ -272,9 +324,13 @@ const grouped = (root: Element): Map<string, Group> => {
 
   const marked = [...root.querySelectorAll("[data-clock]")];
 
-  if (root.matches("[data-clock]")) marked.unshift(root);
+  if (root.matches("[data-clock]")) {
+    marked.unshift(root);
+  }
 
-  for (const element of marked) groupOf(element).tweens.push(...(taken.get(element) ?? []));
+  for (const element of marked) {
+    groupOf(element).tweens.push(...(taken.get(element) ?? []));
+  }
 
   return groups;
 };
@@ -288,12 +344,14 @@ const control = (name: string, { duration, rate, parts, tweens }: Group) => {
   const show = (at: Seconds) => {
     time = at;
 
-    for (const { animation, at: start } of parts)
+    for (const { animation, at: start } of parts) {
       animation.currentTime =
         ((start + at) / rate) * 1000 + Number(animation.effect?.getTiming().delay ?? 0);
+    }
 
-    for (const { target, attribute, sample, at: start } of tweens)
+    for (const { target, attribute, sample, at: start } of tweens) {
       target.setAttribute(attribute, sample((start + at) / rate, at === duration));
+    }
   };
 
   const halt = () => {
@@ -323,8 +381,9 @@ const control = (name: string, { duration, rate, parts, tweens }: Group) => {
         const done = Math.min(1, (performance.now() - started) / length);
         show(from + (to - from) * done);
 
-        if (done < 1) frame = requestAnimationFrame(tick);
-        else {
+        if (done < 1) {
+          frame = requestAnimationFrame(tick);
+        } else {
           ending = undefined;
           resolve(true);
         }
@@ -346,7 +405,9 @@ const control = (name: string, { duration, rate, parts, tweens }: Group) => {
     const stop = driver(progress);
 
     const drop = () => {
-      if (drivers.delete(drop)) stop();
+      if (drivers.delete(drop)) {
+        stop();
+      }
     };
 
     drivers.add(drop);
@@ -359,7 +420,9 @@ const control = (name: string, { duration, rate, parts, tweens }: Group) => {
     const timing = effect?.getComputedTiming();
     const count = wholeCycles(((start + duration) / rate) * 1000, Number(timing?.duration));
 
-    if (timing?.iterations === Infinity && count) effect?.updateTiming({ iterations: count });
+    if (timing?.iterations === Infinity && count) {
+      effect?.updateTiming({ iterations: count });
+    }
     animation.pause();
   }
 
@@ -405,10 +468,11 @@ export const mount = (root: Element): Mounted => {
     clock: (name) => {
       const found = clocks.get(name);
 
-      if (!found)
+      if (!found) {
         throw new Error(
           `This SVG has no clock "${name}"; it has ${clocks.size ? [...clocks.keys()].map((one) => `"${one}"`).join(", ") : "none"}`,
         );
+      }
 
       return found;
     },
@@ -453,8 +517,11 @@ export const pointer =
     const move = (event: PointerEvent) => {
       const { left, top, width, height } = target.getBoundingClientRect();
 
-      if (axis === "x") progress(width ? (event.clientX - left) / width : 0);
-      else progress(height ? (event.clientY - top) / height : 0);
+      if (axis === "x") {
+        progress(width ? (event.clientX - left) / width : 0);
+      } else {
+        progress(height ? (event.clientY - top) / height : 0);
+      }
     };
 
     addEventListener("pointermove", move);

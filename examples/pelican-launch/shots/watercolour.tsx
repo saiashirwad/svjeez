@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import {
   Group,
   Shape,
@@ -16,12 +17,8 @@ import {
   rect,
   span,
   track,
-  type Color,
-  type Paint,
-  type PaintLayer,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Color, Paint, PaintLayer, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon } from "../kit";
 import { Pelican } from "../rig";
 import { watercolor } from "../looks";
@@ -110,7 +107,7 @@ const Sky = (): SceneElement => (
   </Group>
 );
 
-function linear90(colors: readonly Color[]): Paint {
+function linear90(colors: ReadonlyArray<Color>): Paint {
   return radial({
     center: [W / 2, 220],
     radius: [W * 0.8, 520],
@@ -120,8 +117,8 @@ function linear90(colors: readonly Color[]): Paint {
 
 /** Brush marks on the hill: short flat strokes in greens and ochre that turn with it. */
 const dabs = (() => {
-  const out: SceneElement[] = [];
-  const tones: Color[] = ["#5F8338", "#7FA044", "#C9A24A", "#456B2E", "#B98A3C", "#8FAE55"];
+  const out: Array<SceneElement> = [];
+  const tones: Array<Color> = ["#5F8338", "#7FA044", "#C9A24A", "#456B2E", "#B98A3C", "#8FAE55"];
 
   for (let i = 0; i < 90; i += 1) {
     const deg = -36 + rnd() * 72;
@@ -137,7 +134,7 @@ const dabs = (() => {
         offset={p}
         rotate={deg + (rnd() - 0.5) * 24}
         origin="own"
-        fill={alpha(tones[i % tones.length]!, 0.2 + rnd() * 0.3)}
+        fill={alpha(required(tones[i % tones.length]), 0.2 + rnd() * 0.3)}
       />,
     );
   }
@@ -188,7 +185,7 @@ const Hill = (): SceneElement => (
 
 /** One tile of slanted streaks that wrap in x, so the rain can slide down one tile height per loop without a seam. */
 const rainTile = (w: number, h: number, count: number, tone: Color, width: number): Paint => {
-  const streaks: SceneElement[] = [];
+  const streaks: Array<SceneElement> = [];
   const slant = 0.2;
 
   for (let i = 0; i < count; i += 1) {

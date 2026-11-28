@@ -17,10 +17,10 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
-import { isLane, svg, type Model } from "svjeez/tools";
+import type { SceneElement, Vec } from "svjeez";
+import { isLane, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { diagnose } from "../src/model/backend";
 
 const made = (build: () => SceneElement, duration = 4): Model.Scene =>
@@ -31,7 +31,9 @@ const only = (model: Model.Scene): Model.SceneNode => model.root.children[0]!;
 const shapeOf = (model: Model.Scene): Model.ShapeNode => {
   const node = only(model);
 
-  if (node.kind !== "shape") throw new Error(`expected a shape, got a ${node.kind}`);
+  if (node.kind !== "shape") {
+    throw new Error(`expected a shape, got a ${node.kind}`);
+  }
 
   return node;
 };
@@ -39,7 +41,9 @@ const shapeOf = (model: Model.Scene): Model.ShapeNode => {
 const geometryLane = (model: Model.Scene): Model.Lane<Model.Geometry> => {
   const { geometry } = shapeOf(model);
 
-  if (!isLane(geometry)) throw new Error("expected a geometry lane");
+  if (!isLane(geometry)) {
+    throw new Error("expected a geometry lane");
+  }
 
   return geometry;
 };
@@ -54,10 +58,10 @@ const body = (build: () => SceneElement, duration = 4): string =>
 
 const css = (build: () => SceneElement): string => svg.emit(made(build)).split("</style>")[0]!;
 
-const morphs = (out: string): string[] =>
+const morphs = (out: string): Array<string> =>
   /attributeName="d" values="([^"]*)"/.exec(out)?.[1]?.split(";") ?? [];
 
-const commands = (d: string): string => d.replace(/[^A-Za-z]/g, "");
+const commands = (d: string): string => d.replaceAll(/[^A-Za-z]/g, "");
 
 const ends = (d: string): [number, number] => {
   const at: [number, number] = [0, 0];
@@ -65,9 +69,11 @@ const ends = (d: string): [number, number] => {
   for (const [, command, list] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
     const numbers = (list!.match(/-?[\d.]+/g) ?? []).map(Number);
 
-    if (command === "M") [at[0], at[1]] = [numbers[0]!, numbers[1]!];
-    else if (command === "c" || command === "l")
+    if (command === "M") {
+      [at[0], at[1]] = [numbers[0]!, numbers[1]!];
+    } else if (command === "c" || command === "l") {
       [at[0], at[1]] = [at[0] + numbers.at(-2)!, at[1] + numbers.at(-1)!];
+    }
   }
 
   return at;
@@ -85,7 +91,7 @@ describe("animated geometry", () => {
     const lane = geometryLane(model);
 
     expect(lane.keys.map((key) => key.value.kind)).toEqual(["rect", "rect", "rect"]);
-    expect(lane.keys[1]!.value).toEqual({ kind: "rect", size: [40, 20], radius: [4, 4, 4, 4] });
+    expect(lane.keys[1].value).toEqual({ kind: "rect", size: [40, 20], radius: [4, 4, 4, 4] });
     expect(shapeOf(model).box).toEqual({ x: 0, y: 0, width: 10, height: 10 });
     expect(shapeOf(model).origin).toEqual([5, 5]);
   });
@@ -129,8 +135,8 @@ describe("animated geometry", () => {
       )),
     );
 
-    expect(same.keys[0]!.value.kind).toBe("points");
-    expect(other.keys[0]!.value.kind).toBe("path");
+    expect(same.keys[0].value.kind).toBe("points");
+    expect(other.keys[0].value.kind).toBe("path");
   });
 
   test("a contour closed in one key and open in another is open in all", () => {
@@ -212,7 +218,7 @@ describe("animated geometry", () => {
       )),
     );
 
-    expect(lane.keys[0]!.value).toEqual({ kind: "rect", size: [20, 10], radius: [0, 0, 0, 0] });
+    expect(lane.keys[0].value).toEqual({ kind: "rect", size: [20, 10], radius: [0, 0, 0, 0] });
   });
 
   test("SVG draws a moving geometry as one path whose d animates through SMIL, with the same commands in every key", () => {
@@ -590,6 +596,9 @@ describe("images", () => {
   });
 });
 
+const usesRepeatedDrawingsAreShared = (out: string): Array<string> =>
+  out.match(/<use href="#[^"]+"[^>]*>/g) ?? [];
+
 describe("repeated drawings are shared", () => {
   const wing = polygon(
     ...Array.from(
@@ -597,8 +606,6 @@ describe("repeated drawings are shared", () => {
       (_, i) => [Math.cos(i) * 30 + 40, Math.sin(i * 2) * 30 + 40] as const,
     ),
   );
-
-  const uses = (out: string): string[] => out.match(/<use href="#[^"]+"[^>]*>/g) ?? [];
 
   test("the same still drawing at several places is written once and used at each", () => {
     const out = svg.emit(
@@ -616,7 +623,7 @@ describe("repeated drawings are shared", () => {
     expect(defs).toContain("<defs>");
     expect(defs!.match(/<polygon/g)).toHaveLength(1);
     expect(body).not.toContain("<polygon");
-    expect(uses(body!)).toHaveLength(3);
+    expect(usesRepeatedDrawingsAreShared(body!)).toHaveLength(3);
     expect(out).toMatch(/<use href="#u\d+"/);
   });
 
@@ -661,8 +668,10 @@ describe("repeated drawings are shared", () => {
     );
 
     expect(out.match(/<polygon/g)).toHaveLength(1);
-    expect(uses(out)).toHaveLength(3);
-    expect(uses(out).every((use) => use.includes('class="a m1"'))).toBe(true);
+    expect(usesRepeatedDrawingsAreShared(out)).toHaveLength(3);
+    expect(usesRepeatedDrawingsAreShared(out).every((use) => use.includes('class="a m1"'))).toBe(
+      true,
+    );
   });
 
   test("a tiny drawing is not shared: it has to save at least 64 bytes", () => {
@@ -676,7 +685,7 @@ describe("repeated drawings are shared", () => {
     );
 
     expect(out.match(/<circle/g)).toHaveLength(2);
-    expect(uses(out)).toHaveLength(0);
+    expect(usesRepeatedDrawingsAreShared(out)).toHaveLength(0);
   });
 
   test("sources: true shares nothing, so every node keeps its own element", () => {
@@ -691,7 +700,7 @@ describe("repeated drawings are shared", () => {
     const out = svg.emit(model, { sources: true });
 
     expect(out.match(/<polygon/g)).toHaveLength(3);
-    expect(uses(out)).toHaveLength(0);
+    expect(usesRepeatedDrawingsAreShared(out)).toHaveLength(0);
   });
 });
 
@@ -760,8 +769,8 @@ describe("sampled", () => {
 
     const [layer] = node.layers;
 
-    expect(isLane(layer!.offset) && layer!.offset.keys[1]!.value).toEqual([10, 0]);
-    expect(isLane(layer!.opacity) && layer!.opacity.keys[1]!.value).toBe(0.5);
+    expect(isLane(layer!.offset) && layer!.offset.keys[1].value).toEqual([10, 0]);
+    expect(isLane(layer!.opacity) && layer!.opacity.keys[1].value).toBe(0.5);
   });
 
   test("sampled throws on a geometry that changes its structure", () => {
@@ -771,27 +780,29 @@ describe("sampled", () => {
   });
 });
 
+const caughtRectCircleAndEllipseTakeNumbersAndPointAt = (
+  attempt: () => ReturnType<typeof rect>,
+): string => {
+  try {
+    attempt();
+  } catch (error) {
+    return String(error instanceof Error ? error.stack : error);
+  }
+
+  return "";
+};
+
 describe("animated sizes", () => {
   test("rect, circle and ellipse take numbers and point at track(rect(...)) for animation", () => {
     const wide = track(10).to(50, span(0, 1));
 
-    const caught = (attempt: () => ReturnType<typeof rect>): string => {
-      try {
-        attempt();
-      } catch (error) {
-        return String(error instanceof Error ? error.stack : error);
-      }
-
-      return "";
-    };
-
     const messages = [
       // @ts-expect-error a track is not a number
-      caught(() => rect(wide, 10)),
+      caughtRectCircleAndEllipseTakeNumbersAndPointAt(() => rect(wide, 10)),
       // @ts-expect-error a track is not a number
-      caught(() => circle(wide)),
+      caughtRectCircleAndEllipseTakeNumbersAndPointAt(() => circle(wide)),
       // @ts-expect-error a track is not a number
-      caught(() => ellipse(5, wide)),
+      caughtRectCircleAndEllipseTakeNumbersAndPointAt(() => ellipse(5, wide)),
     ];
 
     for (const message of messages) {

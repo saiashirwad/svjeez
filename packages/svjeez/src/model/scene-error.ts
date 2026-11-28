@@ -30,7 +30,9 @@ export class SceneError extends Error {
   }
 
   at(where: Where): SceneError {
-    if (this.source && this.node) return this;
+    if (this.source && this.node) {
+      return this;
+    }
 
     const made = new SceneError(
       this.problem,
@@ -56,9 +58,13 @@ export const isSceneError = (error: unknown): error is SceneError =>
 const isPlain = (error: Error): boolean => Object.getPrototypeOf(error) === Error.prototype;
 
 export const located = (error: Error, where: Where): Error => {
-  if (error instanceof SceneError) return error.at(where);
+  if (error instanceof SceneError) {
+    return error.at(where);
+  }
 
-  if (!isPlain(error)) return error;
+  if (!isPlain(error)) {
+    return error;
+  }
   const made = new SceneError(error.message, undefined, where, { cause: error });
 
   made.stack = error.stack?.replace(error.message, made.message);

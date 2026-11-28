@@ -1,8 +1,10 @@
 import { createRequire } from "node:module";
-import { GlobeShape, globe, sun, type LonLat, type Topology } from "@svjeez/geo";
+import { GlobeShape, globe, sun } from "@svjeez/geo";
+import type { LonLat, Topology } from "@svjeez/geo";
 import { Group, Shape, Text, blur, circle, scene, span } from "svjeez";
 import { mono, theme } from "../theme";
 
+// oxlint-disable-next-line typescript/no-unsafe-assignment -- world-atlas ships this TopoJSON asset without TypeScript declarations.
 const world: Topology = createRequire(import.meta.url)("world-atlas/countries-110m.json");
 
 const DAY = 24;
@@ -17,7 +19,7 @@ const earth = globe(world, {
   simplify: 0.8,
 });
 
-const CITIES: readonly { readonly name: string; readonly at: LonLat }[] = [
+const CITIES: ReadonlyArray<{ readonly name: string; readonly at: LonLat }> = [
   { name: "London", at: [-0.13, 51.51] },
   { name: "Cairo", at: [31.24, 30.04] },
   { name: "Delhi", at: [77.21, 28.61] },

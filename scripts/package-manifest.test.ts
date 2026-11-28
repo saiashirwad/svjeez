@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Effect } from "effect";
 import { nextVersion, packageDirs, publishedRanges, sharedVersion } from "./package-manifest.ts";
-import * as Services from "./services.ts";
+import { layer as services } from "./services.ts";
 
 const versions = new Map([["svjeez", "1.2.3"]]);
 
@@ -42,20 +42,20 @@ test("a field the package does not have is not added, and a workspace range to n
 test("every package shares one version", async () => {
   expect(
     await Effect.runPromise(
-      packageDirs.pipe(Effect.flatMap(sharedVersion), Effect.provide(Services.layer)),
+      packageDirs.pipe(Effect.flatMap(sharedVersion), Effect.provide(services)),
     ),
   ).toBeString();
 });
 
-test("next, minor and major bump to a prerelease, stable drops it, and anything else is an exact version", async () => {
-  const bump = (current: string, to: string) => Effect.runPromise(nextVersion(current, to));
+const bump = (current: string, to: string) => Effect.runPromise(nextVersion(current, to));
 
+test("next, minor and major bump to a prerelease, stable drops it, and anything else is an exact version", async () => {
   expect(await bump("0.8.0-next.1", "next")).toBe("0.8.0-next.2");
   expect(await bump("0.7.1", "next")).toBe("0.7.2-next.0");
   expect(await bump("0.8.0-next.1", "minor")).toBe("0.9.0-next.0");
   expect(await bump("0.8.0-next.1", "major")).toBe("1.0.0-next.0");
   expect(await bump("0.8.0-next.1", "stable")).toBe("0.8.0");
   expect(await bump("0.8.0-next.1", "0.8.3")).toBe("0.8.3");
-  expect(bump("0.8.0", "stable")).rejects.toThrow("already stable");
-  expect(bump("0.8.0", "huge")).rejects.toThrow("huge");
+  await expect(bump("0.8.0", "stable")).rejects.toThrow("already stable");
+  await expect(bump("0.8.0", "huge")).rejects.toThrow("huge");
 });

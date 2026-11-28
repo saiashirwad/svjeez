@@ -1,4 +1,5 @@
-import { path, rect, type Geometry } from "svjeez";
+import { path, rect } from "svjeez";
+import type { Geometry } from "svjeez";
 import type { Corner, Rect } from "../schema.ts";
 
 export type Vec = readonly [x: number, y: number];
@@ -61,7 +62,9 @@ export const innerRadii = (
   radii: Radii | undefined,
   [top, right, bottom, left]: Sides,
 ): Radii | undefined => {
-  if (!radii) return undefined;
+  if (!radii) {
+    return undefined;
+  }
 
   const [tl, tr, br, bl] = radii;
 
@@ -76,9 +79,9 @@ export const innerRadii = (
 const circular = (radii: Radii): boolean => radii.every(([x, y]) => Math.abs(x - y) < 0.01);
 
 /** The box as a rounded rect, with its corners clamped so they never overlap. */
-const clamped = (box: Rect, radii: Radii): Radii => {
-  const side = (a: number, b: number, length: number) => (a + b > length ? length / (a + b) : 1);
+const side = (a: number, b: number, length: number) => (a + b > length ? length / (a + b) : 1);
 
+const clamped = (box: Rect, radii: Radii): Radii => {
   const f = Math.min(
     1,
     side(radii[0][0], radii[1][0], box.width),
@@ -124,7 +127,9 @@ export interface Placed {
  * `stroke` is the width of a centered stroke: `at` puts the painted box, so it backs off by half of it.
  */
 export const rounded = (box: Rect, radii: Radii | undefined, stroke = 0): Placed => {
-  if (radii && !circular(radii)) return { geometry: outline(box, radii) };
+  if (radii && !circular(radii)) {
+    return { geometry: outline(box, radii) };
+  }
 
   return {
     geometry: rect(Math.max(0, box.width), Math.max(0, box.height), {

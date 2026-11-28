@@ -1,22 +1,6 @@
-import {
-  Group,
-  Shape,
-  circle,
-  ease,
-  ellipse,
-  path,
-  span,
-  track,
-  type Curve,
-  type Paint,
-  type SceneElement,
-  type Span,
-  type Track,
-  type Vec,
-  type Child,
-  type Layer,
-  type Layers,
-} from "svjeez";
+import { required } from "../required.ts";
+import { Group, Shape, circle, ease, ellipse, path, span, track } from "svjeez";
+import type { Curve, Paint, SceneElement, Span, Track, Vec, Child, Layer, Layers } from "svjeez";
 
 /** Blip's own colors, the same in light and dark. */
 export const BLIP = {
@@ -71,7 +55,7 @@ export const Pivot = ({ around, at = around, motion, children }: PivotProps): Sc
 );
 
 /** An opacity that goes from `from` to `to` for each blink, a quarter of a second each. */
-const blinking = (blinks: readonly number[], from: number, to: number): Track<number> =>
+const blinking = (blinks: ReadonlyArray<number>, from: number, to: number): Track<number> =>
   blinks.reduce((t, at) => {
     const shut = span(at, 0.04);
 
@@ -80,7 +64,7 @@ const blinking = (blinks: readonly number[], from: number, to: number): Track<nu
 
 export interface BlipProps {
   /** Times each blink starts. A blink takes a quarter of a second. */
-  readonly blinks?: readonly number[];
+  readonly blinks?: ReadonlyArray<number>;
   /** Moves the whole blip about its middle: hops, bobs and rocks. */
   readonly body?: Layers;
   /** Squashes and stretches about the feet: width and height scales. */
@@ -117,7 +101,7 @@ export const Blip = ({
               <Shape
                 key={`foot${i}`}
                 geometry={ellipse(12, 6)}
-                offset={[EYES[i]!, 162]}
+                offset={[required(EYES[i]), 162]}
                 fill={BLIP.foot}
                 motion={motion}
               />
@@ -190,7 +174,7 @@ export const flight = ({ land, height }: Hop): Span =>
   span(land - 0.4 * lift(height), 0.4 * lift(height));
 
 /** The bulb lighting up for a moment at each of `times`, for Blip's `glow`. */
-export const flashes = (times: readonly number[], lit: Paint = "#FFF3B0"): Track<Paint> =>
+export const flashes = (times: ReadonlyArray<number>, lit: Paint = "#FFF3B0"): Track<Paint> =>
   times.reduce((t, at) => {
     const on = span(at, 0.05);
 
@@ -201,7 +185,7 @@ export const flashes = (times: readonly number[], lit: Paint = "#FFF3B0"): Track
  * Hops, each landing at its own time: a crouch, a launch, a little air and a squashy landing with a rebound. A hop
  * starts and ends at rest, and hops must be at least a second apart.
  */
-export const jumps = (hops: readonly Hop[]): Jumps => {
+export const jumps = (hops: ReadonlyArray<Hop>): Jumps => {
   let body = track(rest);
   let stretch = track<Vec>([1, 1]);
   let bulb = track(0);
@@ -236,7 +220,7 @@ export const jumps = (hops: readonly Hop[]): Jumps => {
 
     bulb = wobble.reduce(
       (t, beat, i) =>
-        t.to([-2, 6, -4, 2.5, -1, 0][i]!, beat, { curve: i < 2 ? ease.out : ease.inOut }),
+        t.to(required([-2, 6, -4, 2.5, -1, 0][i]), beat, { curve: i < 2 ? ease.out : ease.inOut }),
       bulb.to(5, lag).to(-5, lag.next(air), { curve: ease.inOut }),
     );
   }
@@ -246,7 +230,7 @@ export const jumps = (hops: readonly Hop[]): Jumps => {
 
 export interface Walk {
   /** A bob and a rock on each step, for Blip's `body`. */
-  readonly body: readonly Layer[];
+  readonly body: ReadonlyArray<Layer>;
   /** The feet taking turns, for Blip's `feet`. */
   readonly feet: { readonly left: Layer; readonly right: Layer };
 }
@@ -259,18 +243,16 @@ export const waddle = (when: Span, steps: number): Walk => {
   const strides = each.map((i) => span(when.start + i * step, step));
 
   /** A rise and fall of `height` over each stride in `of`. */
-  const bounce = (of: readonly number[], height: number, curve: Curve): Track<Vec> =>
+  const bounce = (of: ReadonlyArray<number>, height: number, curve: Curve): Track<Vec> =>
     of.reduce((t, i) => {
-      const rising = span(strides[i]!.start, half);
+      const rising = span(required(strides[i]).start, half);
 
-      return t
-        .to(up(height), rising, { curve: curve })
-        .to(rest, rising.next(half), { curve: ease.in });
+      return t.to(up(height), rising, { curve }).to(rest, rising.next(half), { curve: ease.in });
     }, track(rest));
 
   const rock = strides
     .reduce((t, stride, i) => t.to(i % 2 ? 5 : -5, stride, { curve: ease.inOut }), track(0))
-    .to(0, strides.at(-1)!.next(0.15));
+    .to(0, required(strides.at(-1)).next(0.15));
 
   const foot = (side: number) => ({
     offset: bounce(

@@ -9,12 +9,12 @@ const key = (t: number, opacity: number, e = ease.hold): Key => ({
   ease: e,
 });
 
-test("a visibility step lands at or before its time and steps exactly", () => {
-  const alone = (keys: Key[]) =>
-    cssGroups([{ key: "opacity", emit: "visibility", keys, period: 6, snapped: 6 }])[0]!;
+const aloneAVisibilityStepLandsAtOrBeforeItsTime = (keys: Array<Key>) =>
+  cssGroups([{ key: "opacity", emit: "visibility", keys, period: 6, snapped: 6 }])[0]!;
 
-  const old = alone([key(0, 1), key(4, 0)]);
-  const next = alone([key(0, 0), key(4, 1)]);
+test("a visibility step lands at or before its time and steps exactly", () => {
+  const old = aloneAVisibilityStepLandsAtOrBeforeItsTime([key(0, 1), key(4, 0)]);
+  const next = aloneAVisibilityStepLandsAtOrBeforeItsTime([key(0, 0), key(4, 1)]);
 
   expect(old.body).toBe("0%{visibility:visible}66.666%{visibility:hidden}");
   expect(next.body).toBe("0%{visibility:hidden}66.666%{visibility:visible}");

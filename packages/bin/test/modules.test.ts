@@ -13,7 +13,7 @@ interface Manifest {
 
 const isPath = (target: Target): target is string => typeof target === "string";
 
-const exportsOf = (name: string): string[] => {
+const exportsOf = (name: string): Array<string> => {
   const manifest: Manifest = JSON.parse(
     readFileSync(join(ROOT, "packages", name, "package.json"), "utf8"),
   );

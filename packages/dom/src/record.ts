@@ -2,7 +2,8 @@ import type { Page } from "playwright-core";
 import type { Curve } from "svjeez";
 import { captureScript } from "./capture.ts";
 import { mergeSchemes } from "./scheme.ts";
-import { checkVersion, type Snapshot } from "./schema.ts";
+import { checkVersion } from "./schema.ts";
+import type { Snapshot } from "./schema.ts";
 import type { TextPolicy } from "./compile/typing.ts";
 import { checkTiming } from "./timing.ts";
 
@@ -38,7 +39,7 @@ export interface Pointer {
   /** Whether a button is held. */
   readonly down: boolean;
   /** Where a button went down since the previous snap, in order. */
-  readonly presses: readonly Point[];
+  readonly presses: ReadonlyArray<Point>;
 }
 
 /** One named moment of the page, as `snap` saw it. */
@@ -89,7 +90,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const watchPointer = async (page: Page): Promise<{ take: () => Pointer | undefined }> => {
   let at: Point | undefined;
   let down = false;
-  let presses: Point[] = [];
+  let presses: Array<Point> = [];
 
   await page.exposeBinding(BINDING, (_, kind: "move" | "down" | "up", x: number, y: number) => {
     at = [round(x), round(y)];
@@ -99,7 +100,9 @@ const watchPointer = async (page: Page): Promise<{ take: () => Pointer | undefin
       presses.push(at);
     }
 
-    if (kind === "up") down = false;
+    if (kind === "up") {
+      down = false;
+    }
   });
   await page.addInitScript(WATCH);
   await page.evaluate(WATCH);
@@ -164,13 +167,17 @@ export const record = async (
   selector: string,
   run: (snap: Snap) => Promise<void>,
   { scheme, identify, cursor }: RecordOptions = {},
-): Promise<State[]> => {
-  const states: State[] = [];
+): Promise<Array<State>> => {
+  const states: Array<State> = [];
   const mouse = cursor ? await watchPointer(page) : undefined;
 
-  if (scheme === "light" || scheme === "dark") await page.emulateMedia({ colorScheme: scheme });
+  if (scheme === "light" || scheme === "dark") {
+    await page.emulateMedia({ colorScheme: scheme });
+  }
 
-  if (scheme === "both") await emulate(page, "light");
+  if (scheme === "both") {
+    await emulate(page, "light");
+  }
 
   await run(async (name, timing = {}) => {
     checkTiming(
@@ -178,10 +185,11 @@ export const record = async (
       `snap("${name}")`,
     );
 
-    if (states.some((state) => state.name === name))
+    if (states.some((state) => state.name === name)) {
       throw new Error(
         `record: there is already a state named "${name}". Name each snap differently.`,
       );
+    }
 
     let snapshot: Snapshot;
 
@@ -195,7 +203,9 @@ export const record = async (
       await emulate(page, "light");
 
       snapshot = mergeSchemes(light, dark);
-    } else snapshot = await grab(page, selector, identify);
+    } else {
+      snapshot = await grab(page, selector, identify);
+    }
 
     const pointer = mouse?.take();
     const state: State = { name, snapshot, ...timing, ...(pointer && { pointer }) };
@@ -239,11 +249,14 @@ export const openPage = async ({
   try {
     browser = await chromium.launch({ executablePath });
   } catch (error) {
-    if (executablePath) throw error;
+    if (executablePath) {
+      throw error;
+    }
 
     browser = await chromium.launch({ channel: "chrome" }).catch(() => {
       throw new Error(
         `No Chromium to open the page with. Run \`npx playwright-core install chromium-headless-shell\`, or pass executablePath.\n${error instanceof Error ? error.message : error}`,
+        { cause: error },
       );
     });
   }
@@ -253,11 +266,15 @@ export const openPage = async ({
   if (onError) {
     page.on("pageerror", (error) => onError(error.message));
     page.on("console", (message) => {
-      if (message.type() !== "error") return;
+      if (message.type() !== "error") {
+        return;
+      }
 
       const { url: failed } = message.location();
 
-      if (failed && new URL(failed).pathname === "/favicon.ico") return;
+      if (failed && new URL(failed).pathname === "/favicon.ico") {
+        return;
+      }
 
       onError(
         failed && message.text().startsWith("Failed to load resource")
@@ -269,19 +286,21 @@ export const openPage = async ({
       const kind = response.request().resourceType();
       const type = response.headers()["content-type"] ?? "";
 
-      if (ASSETS.has(kind) && type.includes("text/html"))
+      if (ASSETS.has(kind) && type.includes("text/html")) {
         onError(
           `${kind} ${response.url()} came back as ${type.split(";")[0]} instead of a ${kind}: the server has no such file (or does not serve it from there).`,
         );
+      }
     });
   }
 
-  if (css)
+  if (css) {
     await page.addInitScript((text) => {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(text);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     }, css);
+  }
 
   try {
     await page.goto(url);

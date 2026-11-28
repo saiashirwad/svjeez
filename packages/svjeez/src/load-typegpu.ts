@@ -1,7 +1,6 @@
-import * as nodeModule from "node:module";
+import nodeModule from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type * as TypeGpu from "typegpu";
 import { cantCompile, provideTypeGpu } from "./author/typegpu";
 
 export interface LoadTypeGpuOptions {
@@ -23,9 +22,7 @@ type TypeGpuPlugin = (options?: { readonly include?: RegExp }) => object;
 
 const SOURCE = /^(?!.*\/node_modules\/).*\.[cm]?[jt]sx?$/;
 
-const isPlugin = (
-  loaded: TypeGpuPlugin | { readonly default: TypeGpuPlugin },
-): loaded is TypeGpuPlugin => typeof loaded === "function";
+const isPlugin = (loaded: unknown): loaded is TypeGpuPlugin => typeof loaded === "function";
 
 interface Runtime {
   readonly Symbol: SymbolConstructor;
@@ -52,33 +49,52 @@ const typegpuPlugin = async (
 ): Promise<TypeGpuPlugin | undefined> => {
   const entry = found(`unplugin-typegpu/${kind}`, from);
 
-  if (!entry) return undefined;
+  if (!entry) {
+    return undefined;
+  }
 
-  const { default: loaded }: { default: TypeGpuPlugin | { default: TypeGpuPlugin } } = await import(
-    /* @vite-ignore */ pathToFileURL(entry).href
-  );
+  const module: unknown = await import(/* @vite-ignore */ pathToFileURL(entry).href);
 
-  return isPlugin(loaded) ? loaded : loaded.default;
+  if (typeof module !== "object" || module === null || !("default" in module)) {
+    throw new Error("unplugin-typegpu has no default export.");
+  }
+  const loaded = module.default;
+
+  if (isPlugin(loaded)) {
+    return loaded;
+  }
+  if (
+    typeof loaded === "object" &&
+    loaded !== null &&
+    "default" in loaded &&
+    isPlugin(loaded.default)
+  ) {
+    return loaded.default;
+  }
+  throw new Error("unplugin-typegpu does not export a plugin factory.");
 };
 
 const install = async (from: string, include: RegExp): Promise<void> => {
   const { Bun: bun } = runtime;
   const kind = bun ? "bun" : "node";
 
-  if (!bun && !("registerHooks" in nodeModule))
+  if (!bun && !("registerHooks" in nodeModule)) {
     return cantCompile({
       why: `Node ${process.version} can't compile "use gpu" functions: unplugin-typegpu needs module.registerHooks, from Node 22.15.`,
       fix: "Run the scene on Node 22.15 or later, or under Bun.",
     });
+  }
 
-  const make = await typegpuPlugin(kind, from).catch((error: Error) => {
+  const make = await typegpuPlugin(kind, from).catch((error: unknown) => {
     cantCompile({
-      why: `unplugin-typegpu did not load, so "use gpu" functions are not compiled: ${error.message.split("\n")[0]}`,
+      why: `unplugin-typegpu did not load, so "use gpu" functions are not compiled: ${(error instanceof Error ? error.message : String(error)).split("\n")[0]}`,
       fix: "Run the scene with the svjeez package from npm (npx svjeez), or with @svjeez/vite, where unplugin-typegpu loads from node_modules.",
     });
   });
 
-  if (!make || installed.has(kind)) return;
+  if (!make || installed.has(kind)) {
+    return;
+  }
   installed.add(kind);
 
   if (!bun) {
@@ -104,12 +120,16 @@ export const loadTypeGpu = async (
 ): Promise<boolean> => {
   const entry = found("typegpu", from);
 
-  if (!entry) return false;
+  if (!entry) {
+    return false;
+  }
 
-  if (transform) await install(from, include);
+  if (transform) {
+    await install(from, include);
+  }
 
   return import(/* @vite-ignore */ pathToFileURL(entry).href).then(
-    (module: typeof TypeGpu) => (provideTypeGpu(module), true),
+    (module: Parameters<typeof provideTypeGpu>[0]) => (provideTypeGpu(module), true),
     () => false,
   );
 };

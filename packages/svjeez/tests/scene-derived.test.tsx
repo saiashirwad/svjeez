@@ -11,12 +11,11 @@ import {
   span,
   tokens,
   track,
-  type Paint,
-  type SceneElement,
-  type Vec,
   within,
 } from "svjeez";
-import { isLane, svg, type Model } from "svjeez/tools";
+import type { Paint, SceneElement, Vec } from "svjeez";
+import { isLane, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { easeAt } from "../src/model/ease-at";
 import { blendNumber, blendVec, valueAt } from "../src/model/sample";
 
@@ -27,7 +26,7 @@ const only = (model: Model.Scene): Model.SceneNode => model.root.children[0]!;
 
 const own = (node: Model.SceneNode): Model.Layer => node.layers.at(-1)!;
 
-const keysOf = <T,>(value: Model.Animated<T>): readonly Model.Key<T>[] =>
+const keysOf = <T,>(value: Model.Animated<T>): ReadonlyArray<Model.Key<T>> =>
   isLane(value) ? value.keys : [];
 
 const progress = track(0).to(1, span(0.5, 2), { curve: ease.inOut }).to(0.25, span(3, 0.5));
@@ -87,7 +86,7 @@ describe("affine mappings", () => {
 
     expect(keysOf(own(node).opacity).length).toBeGreaterThan(5);
 
-    for (let t = 0; t <= 4; t += 0.05)
+    for (let t = 0; t <= 4; t += 0.05) {
       expect(valueAt(own(node).opacity, t, blendNumber)).toBeCloseTo(
         Math.min(
           0.5,
@@ -97,6 +96,7 @@ describe("affine mappings", () => {
         ),
         2,
       );
+    }
   });
 
   test("two sources moving on the same keys map key for key", () => {
@@ -183,18 +183,23 @@ describe("windows", () => {
   });
 });
 
-describe("sampled mappings", () => {
-  const around = (t: number): Vec => [
-    100 + 40 * Math.cos((t * Math.PI) / 180),
-    50 + 40 * Math.sin((t * Math.PI) / 180),
-  ];
+const aroundSampledMappings = (t: number): Vec => [
+  100 + 40 * Math.cos((t * Math.PI) / 180),
+  50 + 40 * Math.sin((t * Math.PI) / 180),
+];
 
+describe("sampled mappings", () => {
   const angle = track(0).to(360, span(0, 4), { curve: ease.inOut });
 
   test("are fitted to few keys that stay within the tolerance", () => {
     const node = only(
       made(() => (
-        <Shape fill="#000000" geometry={circle(2)} anchor="center" at={angle.map(around)} />
+        <Shape
+          fill="#000000"
+          geometry={circle(2)}
+          anchor="center"
+          at={angle.map(aroundSampledMappings)}
+        />
       )),
     );
 
@@ -205,7 +210,7 @@ describe("sampled mappings", () => {
 
     for (let t = 0; t <= 4; t += 0.01) {
       const [x, y] = valueAt(node.at, t, blendVec);
-      const [ex, ey] = around(360 * easeAt(ease.inOut, t / 4));
+      const [ex, ey] = aroundSampledMappings(360 * easeAt(ease.inOut, t / 4));
 
       expect(Math.hypot(x - ex, y - ey)).toBeLessThan(0.08);
     }
@@ -218,7 +223,10 @@ describe("sampled mappings", () => {
           fill="#000000"
           geometry={circle(2)}
           anchor="center"
-          at={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2).map(around)}
+          at={track(0)
+            .to(360, span(0, 2), { curve: ease.linear })
+            .loop(2)
+            .map(aroundSampledMappings)}
         />
       )),
     );
@@ -231,7 +239,12 @@ describe("sampled mappings", () => {
     const tight = keysOf(
       only(
         made(() => (
-          <Shape fill="#000000" geometry={circle(2)} anchor="center" at={angle.map(around)} />
+          <Shape
+            fill="#000000"
+            geometry={circle(2)}
+            anchor="center"
+            at={angle.map(aroundSampledMappings)}
+          />
         )),
       ).at,
     ).length;
@@ -243,7 +256,7 @@ describe("sampled mappings", () => {
             fill="#000000"
             geometry={circle(2)}
             anchor="center"
-            at={angle.map(around, { tolerance: 1 })}
+            at={angle.map(aroundSampledMappings, { tolerance: 1 })}
           />
         )),
       ).at,
@@ -266,11 +279,12 @@ describe("sampled mappings", () => {
       )),
     );
 
-    for (const t of [0.5, 1.5, 2.5])
+    for (const t of [0.5, 1.5, 2.5]) {
       expect(valueAt(own(node).opacity, t, blendNumber)).toBeCloseTo(
         (Math.min(t / 2, 1) * 10 + Math.max(0, Math.min((t - 1) / 2, 1)) * 10) / 20,
         3,
       );
+    }
   });
 });
 
@@ -360,22 +374,25 @@ describe("derived tracks", () => {
   });
 });
 
+const switchedADerivedValueThatSwitches = (
+  on: Paint,
+  off: Paint,
+): ReadonlyArray<Model.Key<Model.Paint>> => {
+  const node = only(
+    made(() => <Shape geometry={circle(4)} fill={progress.map((p) => (p > 0.5 ? on : off))} />),
+  );
+
+  return node.kind === "shape" && node.fill ? keysOf(node.fill) : [];
+};
+
 describe("a derived value that switches", () => {
   const theme = tokens({
     light: { on: "#FF0000", off: "#0000FF" },
     dark: { on: "#00FF00", off: "#000000" },
   });
 
-  const switched = (on: Paint, off: Paint): readonly Model.Key<Model.Paint>[] => {
-    const node = only(
-      made(() => <Shape geometry={circle(4)} fill={progress.map((p) => (p > 0.5 ? on : off))} />),
-    );
-
-    return node.kind === "shape" && node.fill ? keysOf(node.fill) : [];
-  };
-
   test("holds each color and cuts at the moment it switches", () => {
-    const keys = switched("#FF0000", "#0000FF");
+    const keys = switchedADerivedValueThatSwitches("#FF0000", "#0000FF");
 
     expect(keys.map((key) => key.value)).toEqual([
       [0, 0, 1, 1],
@@ -393,7 +410,7 @@ describe("a derived value that switches", () => {
   });
 
   test("switches between tokens the same way, and draws", () => {
-    const keys = switched(theme.on, theme.off);
+    const keys = switchedADerivedValueThatSwitches(theme.on, theme.off);
 
     expect(keys.map((key) => key.value)).toEqual([
       { kind: "token", name: "off" },
@@ -428,13 +445,13 @@ test("a step function of a track that goes up and comes back compiles", () => {
   expect(out).not.toContain("rotate:360deg");
 });
 
+const hexManyColorsRoundedToHexAndManyLongSawtooth = (u: number) =>
+  Math.round(255 * u)
+    .toString(16)
+    .padStart(2, "0");
+
 test("many colors rounded to hex and many long sawtooth moves compile in seconds", () => {
   const clock = track(0).to(1, span(0, 20), { curve: ease.linear });
-
-  const hex = (u: number) =>
-    Math.round(255 * u)
-      .toString(16)
-      .padStart(2, "0");
 
   const model = made(
     () => (
@@ -444,7 +461,8 @@ test("many colors rounded to hex and many long sawtooth moves compile in seconds
             key={`c${i}`}
             geometry={rect(8, 8)}
             fill={clock.map(
-              (k) => `#${hex(0.2 + 0.5 * Math.sin(Math.PI * k) ** 2)}40${hex(k)}` as const,
+              (k) =>
+                `#${hexManyColorsRoundedToHexAndManyLongSawtooth(0.2 + 0.5 * Math.sin(Math.PI * k) ** 2)}40${hexManyColorsRoundedToHexAndManyLongSawtooth(k)}` as const,
             )}
           />
         ))}

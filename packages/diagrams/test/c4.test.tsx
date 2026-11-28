@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, circle, font, scene, span, type Child } from "svjeez";
+import { Group, Shape, circle, font, scene, span } from "svjeez";
+import type { Child } from "svjeez";
 
 import { SceneError, check, svg } from "svjeez/tools";
 import { c4 } from "../src/c4.tsx";
 import type { DiagramColors } from "../src/kit.tsx";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const badHelper = (input: Wrong, extra = {}) =>
+  // SAFETY: the test feeds deliberately wrong input.
+  thrown(() =>
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
+    c4({ elements: { a: { label: "A" } }, ...input } as never, { ...options, ...extra }),
+  );
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
@@ -34,7 +42,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -81,8 +91,9 @@ describe("c4", () => {
       "[System]",
       "Uses",
       "[HTTPS]",
-    ])
+    ]) {
       expect(markup).toContain(text);
+    }
     expect(errorsOf(make().node)).toEqual([]);
   });
 
@@ -124,26 +135,31 @@ describe("c4", () => {
   });
 
   test("reports bad input in one sentence with a fix", () => {
-    const bad = (input: Wrong, extra = {}) =>
-      // SAFETY: the test feeds deliberately wrong input.
-      thrown(() =>
-        c4({ elements: { a: { label: "A" } }, ...input } as never, { ...options, ...extra }),
-      );
-
-    expect(bad({ relations: [{ from: "a", to: "z" }] }).problem).toContain('relation 1 names "z"');
-    expect(bad({ elements: { a: { label: "A", kind: "wizard" } } }).problem).toContain('"wizard"');
-    expect(bad({ elements: { a: { label: "A", shape: "blob" } } }).problem).toContain('"blob"');
-    expect(bad({ elements: { a: { label: "A", boundary: "nope" } } }).problem).toContain('"nope"');
-    expect(bad({ boundaries: { b: { label: "B" } } }).problem).toContain('boundary "b" holds no');
-    expect(bad({ boundaries: { a: { label: "B" } } }).problem).toContain("same name");
+    expect(badHelper({ relations: [{ from: "a", to: "z" }] }).problem).toContain(
+      'relation 1 names "z"',
+    );
+    expect(badHelper({ elements: { a: { label: "A", kind: "wizard" } } }).problem).toContain(
+      '"wizard"',
+    );
+    expect(badHelper({ elements: { a: { label: "A", shape: "blob" } } }).problem).toContain(
+      '"blob"',
+    );
+    expect(badHelper({ elements: { a: { label: "A", boundary: "nope" } } }).problem).toContain(
+      '"nope"',
+    );
+    expect(badHelper({ boundaries: { b: { label: "B" } } }).problem).toContain(
+      'boundary "b" holds no',
+    );
+    expect(badHelper({ boundaries: { a: { label: "B" } } }).problem).toContain("same name");
     expect(
-      bad({
+      badHelper({
         elements: { a: { label: "A", boundary: "x" } },
         boundaries: { x: { label: "X", boundary: "y" }, y: { label: "Y", boundary: "x" } },
       }).problem,
     ).toContain("inside itself");
     // SAFETY: the test passes a direction the types would reject.
-    expect(bad({}, { direction: "UP" as "TB" }).problem).toContain(
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
+    expect(badHelper({}, { direction: "UP" as "TB" }).problem).toContain(
       'direction "TB", "LR", "BT" or "RL"',
     );
   });

@@ -7,8 +7,10 @@ import type { Anchor, Ref } from "./refs";
 import type { AnchorPlace, TextAnchorPlace } from "./pin";
 import type { Origin, Settle } from "./settle";
 import type { MorphElement } from "./morph";
-import { isClock, type Clock } from "./clock";
-import { isWhen, type When } from "./span";
+import { isClock } from "./clock";
+import type { Clock } from "./clock";
+import { isWhen } from "./span";
+import type { When } from "./span";
 import type { Anim, Layers } from "./track";
 import type { Effect } from "./effects";
 import type { TextContent } from "./count";
@@ -17,7 +19,8 @@ import type { Geometry, Paint } from "./values";
 import type { Paints } from "./paint";
 import { isArray, isNumber, isObject, isString } from "../model/guards";
 import { inList } from "./identity";
-import { seamsOf, type Seams, type Share } from "./series-share";
+import { seamsOf } from "./series-share";
+import type { Seams, Share } from "./series-share";
 
 export { ref } from "./refs";
 
@@ -54,7 +57,7 @@ export interface Common {
    */
   readonly clip?: Anim<Geometry> | ((own: Bounds) => Anim<Geometry>);
   readonly mask?: Child | ((own: Bounds) => Child);
-  readonly effects?: readonly Effect[];
+  readonly effects?: ReadonlyArray<Effect>;
   /** How it composites onto its earlier siblings. A group whose children blend is isolated, so they blend only with each other; a lone blending child (as under a `clip`) passes its blend to the group, so it blends with what is behind. */
   readonly blend?: "normal" | Blend;
   /**
@@ -72,7 +75,7 @@ export interface StrokeProps {
   readonly cap?: "flat" | "round" | "square";
   /** How a corner is finished: a sharp point, rounded, or cut flat. */
   readonly join?: "sharp" | "round" | "flat";
-  readonly dash?: readonly number[];
+  readonly dash?: ReadonlyArray<number>;
   /** Slides the dash pattern along the stroke. Needs `dash`. Works with `draw` and `trim`, which reveal the dashed stroke through a mask. */
   readonly dashOffset?: Anim<number>;
   /** Keep the stroke's width when the node is scaled. */
@@ -132,11 +135,11 @@ export type TextChild =
   | false
   | null
   | undefined
-  | readonly TextChild[];
+  | ReadonlyArray<TextChild>;
 
 export interface RunProps extends RunStyle {
   /** One advance per character, in scene units and including any letter spacing, as a browser measured them. The font is then never read, so it can be a WOFF2 or a `font.system()` family. */
-  readonly advances?: readonly number[];
+  readonly advances?: ReadonlyArray<number>;
   readonly children?: TextChild;
 }
 
@@ -205,7 +208,7 @@ export type SceneElement =
   | {
       readonly type: "group";
       readonly props: GroupProps & Backdrop;
-      readonly children: readonly SceneElement[];
+      readonly children: ReadonlyArray<SceneElement>;
       readonly settle?: Settle;
       readonly layout?: Authored["layout"];
       readonly paints?: true;
@@ -225,11 +228,11 @@ export type SceneElement =
       readonly start: Seconds;
       readonly duration?: Seconds;
       readonly clock?: Clock;
-      readonly children: readonly SceneElement[];
+      readonly children: ReadonlyArray<SceneElement>;
     }
   | {
       readonly type: "fragment";
-      readonly children: readonly SceneElement[];
+      readonly children: ReadonlyArray<SceneElement>;
       /** Set on what a `<Series share>` expands to: each child is a `<Sequence>`, and the keyed nodes carry over. */
       readonly seams?: Seams;
     }
@@ -239,19 +242,19 @@ export type SceneElement =
       readonly component: (props: never) => SceneElement;
       readonly props: object;
       readonly key?: string;
-      readonly scope: readonly string[];
+      readonly scope: ReadonlyArray<string>;
     }
   | {
       readonly type: "provide";
       readonly context: object;
-      readonly value: {} | null | undefined;
-      readonly children: readonly SceneElement[];
+      readonly value: unknown;
+      readonly children: ReadonlyArray<SceneElement>;
     }
   | {
       readonly type: "series";
       readonly gap: Seconds;
       readonly share?: Seams;
-      readonly children: readonly SceneElement[];
+      readonly children: ReadonlyArray<SceneElement>;
     };
 
 /** What JSX writes and expansion removes before a scene is lowered. */
@@ -262,7 +265,7 @@ export type NodeElement = Exclude<
   { readonly type: "fragment" | "sequence" | "morph" | "run" | Authoring["type"] }
 >;
 
-export type Child = SceneElement | boolean | "" | null | undefined | readonly Child[];
+export type Child = SceneElement | boolean | "" | null | undefined | ReadonlyArray<Child>;
 
 const TYPES: ReadonlySet<string> = new Set([
   "group",
@@ -283,12 +286,15 @@ export const sceneElement = (
   value: SceneElement,
   where: string,
 ): Exclude<SceneElement, { readonly type: "run" | Authoring["type"] }> => {
-  if (isObject(value) && value.type === "run")
+  if (isObject(value) && value.type === "run") {
     throw new SceneError(
       `${where} holds a <Run>, which draws only inside a <Text>. Put it in one, as in <Text font={…} size={…} fill={…}>a <Run weight={600}>bold</Run> word</Text>.`,
     );
+  }
 
-  if (isPlaceable(value)) return value;
+  if (isPlaceable(value)) {
+    return value;
+  }
 
   throw new SceneError(
     isString(value) || isNumber(value)
@@ -302,24 +308,28 @@ export const sceneElement = (
  * list's place among its siblings. Keys stay as written, so `part(key)` finds them; the place only tells apart two
  * lists that both key from 0.
  */
-export const flat = (child: Child, list?: string): SceneElement[] => {
-  if (!child || child === true) return [];
+export const flat = (child: Child, list?: string): Array<SceneElement> => {
+  if (!child || child === true) {
+    return [];
+  }
 
-  if (isArray(child))
+  if (isArray(child)) {
     return child.flatMap((each, index) =>
       isArray(each)
         ? flat(each, list === undefined ? `${index}` : `${list}.${index}`)
         : flat(each, list),
     );
+  }
 
   return list === undefined ? [child] : [inList(child, list)];
 };
 
 export const Group = ({ children, ...props }: GroupProps): SceneElement => {
-  if ("fill" in props || "stroke" in props || "radius" in props)
+  if ("fill" in props || "stroke" in props || "radius" in props) {
     throw new SceneError(
       "<Group> does not paint a backdrop. Put a <Shape> behind its children, or use a layout such as <Stack>.",
     );
+  }
 
   return { type: "group", props, children: flat(children) };
 };
@@ -333,17 +343,19 @@ export const Run = (props: RunProps): SceneElement => ({ type: "run", props });
 export const Picture = (props: PictureProps): SceneElement => ({ type: "picture", props });
 
 export const Sequence = ({ when, clock, children }: SequenceProps): SceneElement => {
-  if (when !== undefined && clock !== undefined)
+  if (when !== undefined && clock !== undefined) {
     throw new SceneError(
       "<Sequence> takes when or clock, not both.",
       "Use when={span(start, duration)} to play on the scene's clock, or clock={c} for a clock from clock().",
     );
+  }
 
   if (clock !== undefined) {
-    if (!isClock(clock))
+    if (!isClock(clock)) {
       throw new SceneError(
         `<Sequence> takes clock={c} with a c from clock(name, span(start, duration)), got ${String(clock)}.`,
       );
+    }
 
     return {
       type: "sequence",
@@ -354,10 +366,11 @@ export const Sequence = ({ when, clock, children }: SequenceProps): SceneElement
     };
   }
 
-  if (!isWhen(when))
+  if (!isWhen(when)) {
     throw new SceneError(
       `<Sequence> takes when={span(start, duration)}, or when={span(start)} to run to the end, got ${String(when)}.`,
     );
+  }
 
   return {
     type: "sequence",
@@ -389,7 +402,9 @@ export interface SeriesProps {
 
 /** Plays its children one after another: each starts `gap` (default 0) after the one before it ends. Each needs a length, as a root of `<Sequence when={span(0, n)}>` gives it. */
 export const Series = ({ gap = 0, share, children }: SeriesProps): SceneElement => {
-  if (!Number.isFinite(gap)) throw new SceneError(`<Series> needs a finite gap, got ${gap}.`);
+  if (!Number.isFinite(gap)) {
+    throw new SceneError(`<Series> needs a finite gap, got ${gap}.`);
+  }
 
   return {
     type: "series",

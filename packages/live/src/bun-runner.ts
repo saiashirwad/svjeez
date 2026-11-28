@@ -1,14 +1,17 @@
 import vm from "node:vm";
 import { Effect, Layer } from "effect";
-import { asError, compileFailure, load, type Body, type Define } from "./commonjs.ts";
+import { asError, compileFailure, load } from "./commonjs.ts";
+import type { Body, Define } from "./commonjs.ts";
 
 import type { Namespace } from "./program.ts";
-import { Runner, type Modules } from "./runner.ts";
+import { Runner } from "./runner.ts";
+import type { Modules } from "./runner.ts";
 
 const engine: Define = {
   name: "vm",
   define: (code, path) => {
     // SAFETY: the function is compiled with those two parameters.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- compileFunction cannot infer the signature from the supplied parameter names.
     return vm.compileFunction(code, ["require", "exports"], { filename: path }) as Body;
   },
 };

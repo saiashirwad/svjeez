@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Shape, circle, ease, path, ride, scene, span, track, type Vec } from "svjeez";
+import { Shape, circle, ease, path, ride, scene, span, track } from "svjeez";
+import type { Vec } from "svjeez";
 import { isLane } from "svjeez/tools";
 import { alongOutline, lengthOf } from "../src/model/geometry";
 import { outlineOf } from "../src/author/values";
@@ -10,26 +11,28 @@ const outline = outlineOf(route);
 const red = "#FF0000";
 const size = { size: [200, 200], duration: 2, title: "Test" } as const;
 
+const atAStillProgressSitsOnThePathWithIts = (p: number) => {
+  const { offset, rotate } = ride(route, p, { turn: true });
+
+  if (!Array.isArray(offset)) {
+    throw new Error("a still progress gives a still offset");
+  }
+
+  return { offset, rotate: rotate! };
+};
+
 describe("ride", () => {
   test("a still progress sits on the path with its heading", () => {
-    const at = (p: number) => {
-      const { offset, rotate } = ride(route, p, { turn: true });
-
-      if (!Array.isArray(offset)) throw new Error("a still progress gives a still offset");
-
-      return { offset, rotate: rotate! };
-    };
-
-    expect(at(0).offset).toEqual([0, 0]);
-    expect(at(0).rotate).toBeCloseTo(0);
-    expect(at(0.25).offset).toEqual([50, 0]);
-    expect(at(0.5).offset).toEqual([100, 0]);
-    expect(at(0.75).offset[0]).toBeCloseTo(100);
-    expect(at(0.75).offset[1]).toBeCloseTo(50);
-    expect(at(0.75).rotate).toBeCloseTo(90);
-    expect(at(1).offset).toEqual([100, 100]);
-    expect(at(1).rotate).toBeCloseTo(90);
-    expect(at(2).offset).toEqual([100, 100]);
+    expect(atAStillProgressSitsOnThePathWithIts(0).offset).toEqual([0, 0]);
+    expect(atAStillProgressSitsOnThePathWithIts(0).rotate).toBeCloseTo(0);
+    expect(atAStillProgressSitsOnThePathWithIts(0.25).offset).toEqual([50, 0]);
+    expect(atAStillProgressSitsOnThePathWithIts(0.5).offset).toEqual([100, 0]);
+    expect(atAStillProgressSitsOnThePathWithIts(0.75).offset[0]).toBeCloseTo(100);
+    expect(atAStillProgressSitsOnThePathWithIts(0.75).offset[1]).toBeCloseTo(50);
+    expect(atAStillProgressSitsOnThePathWithIts(0.75).rotate).toBeCloseTo(90);
+    expect(atAStillProgressSitsOnThePathWithIts(1).offset).toEqual([100, 100]);
+    expect(atAStillProgressSitsOnThePathWithIts(1).rotate).toBeCloseTo(90);
+    expect(atAStillProgressSitsOnThePathWithIts(2).offset).toEqual([100, 100]);
   });
 
   test("turn is off unless asked", () => {
@@ -65,7 +68,9 @@ describe("ride", () => {
       </>
     )).root.children;
 
-    if (line?.kind !== "shape" || !line.trim) throw new Error("the line has no trim");
+    if (line?.kind !== "shape" || !line.trim) {
+      throw new Error("the line has no trim");
+    }
 
     const { trim } = line;
     const place = marker!.layers[0]!.offset;

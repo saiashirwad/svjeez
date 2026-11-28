@@ -1,18 +1,9 @@
 import { Lettering, casual, handwrite } from "@svjeez/fonts/handwriting";
-import { Icon, type IconData } from "@svjeez/icons";
+import { Icon } from "@svjeez/icons";
+import type { IconData } from "@svjeez/icons";
 import { brandReact, brandSvelte } from "@svjeez/icons/tabler";
-import {
-  Group,
-  Stack,
-  Text,
-  ease,
-  enter,
-  span,
-  track,
-  type SceneElement,
-  type Track,
-  type Vec,
-} from "svjeez";
+import { Group, Stack, Text, ease, enter, span, track } from "svjeez";
+import type { SceneElement, Track, Vec } from "svjeez";
 import { SHOTS, STAGE, W, geist, mono, shown, theme } from "./kit";
 
 const hand = await casual();
@@ -49,7 +40,7 @@ const LOGOS = {
 type Piece = string | keyof typeof LOGOS;
 
 /** The sentence, a line at a time: words, and the logos that sit after the frameworks they name. */
-const LINES: readonly (readonly Piece[])[] = [
+const LINES: ReadonlyArray<ReadonlyArray<Piece>> = [
   ["RECORD REAL REACT", "react"],
   ["AND SVELTE", "svelte", "COMPONENTS"],
   ["AS ANIMATED SVG"],
@@ -84,7 +75,7 @@ const soonEnd = handwrite(hand, SOON.text, {
 export const SOON_END: Vec = [W / 2 + 200, TOP + LINES.length * PITCH - GAP + SOON_BELOW + 6];
 
 export const FilmCard = (): SceneElement => (
-  <Group motion={shown(SHOTS.card.duration!, 0)}>
+  <Group motion={shown(SHOTS.card.duration, 0)}>
     <Stack gap={GAP} align="center" at={[W / 2, TOP]} anchor="top">
       {LINES.map((pieces, i) => (
         <Stack
@@ -97,12 +88,13 @@ export const FilmCard = (): SceneElement => (
           })}
         >
           {pieces.map((piece) => {
-            if (!isLogo(piece))
+            if (!isLogo(piece)) {
               return (
                 <Text font={geist} weight={600} size={SIZE} letterSpacing={-2.4} fill={theme.text}>
                   {piece}
                 </Text>
               );
+            }
 
             const { icon, color, turn } = LOGOS[piece];
             const drawn = lineAt(i) + 0.3;

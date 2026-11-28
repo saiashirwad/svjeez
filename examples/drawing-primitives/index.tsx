@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 /** A potted plant sways while a robot arm waters it, drawn with brush, blob, scatter and <Limb>. */
 import {
   Group,
@@ -15,10 +16,10 @@ import {
   span,
   spline,
   track,
-  type Vec,
 } from "svjeez";
+import type { Vec } from "svjeez";
 
-const STEM: Vec[] = [
+const STEM: Array<Vec> = [
   [320, 300],
   [312, 240],
   [330, 180],
@@ -62,7 +63,7 @@ export default scene(
         rotate={track(0)
           .to(3, span(0, 2), { curve: ease.inOut })
           .to(0, span(2, 2), { curve: ease.inOut })}
-        origin={{ frame: STEM[0]! }}
+        origin={{ frame: required(STEM[0]) }}
       >
         <Shape geometry={brush(STEM, [9, 3])} fill="#4F772D" />
         <Shape
@@ -78,10 +79,10 @@ export default scene(
         />
         <Shape
           geometry={scatter(PETAL, { along: circle(9), count: 7, angle: -90 })}
-          offset={STEM.at(-1)!}
+          offset={STEM.at(-1)}
           fill="#F2C14E"
         />
-        <Shape geometry={circle(6)} offset={STEM.at(-1)!} fill="#E07A5F" />
+        <Shape geometry={circle(6)} offset={STEM.at(-1)} fill="#E07A5F" />
       </Group>
       <Shape
         geometry={blob(

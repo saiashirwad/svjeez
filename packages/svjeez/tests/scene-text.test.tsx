@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
   circle,
   ease,
@@ -13,11 +14,11 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type TextStrokeProps,
 } from "svjeez";
+import type { SceneElement, TextStrokeProps } from "svjeez";
 
-import { boxesOf, isLane, svg, type Model } from "svjeez/tools";
+import { boxesOf, isLane, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { diagnose } from "../src/model/backend";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -41,7 +42,9 @@ const textOf = (model: Model.Scene, key = "t"): Model.TextNode => {
 
   const found = visit(model.root);
 
-  if (found?.kind !== "text") throw new Error(`no text "${key}"`);
+  if (found?.kind !== "text") {
+    throw new Error(`no text "${key}"`);
+  }
 
   return found;
 };
@@ -49,7 +52,7 @@ const textOf = (model: Model.Scene, key = "t"): Model.TextNode => {
 const runs = (node: Model.TextNode) =>
   node.lines.map((line) => line.runs.map((run) => [run.text, run.face.weight, run.face.italic]));
 
-const emit = (model: Model.Scene): string => svg.emit(model).replace(/@font-face\{[^}]*\}/g, "");
+const emit = (model: Model.Scene): string => svg.emit(model).replaceAll(/@font-face\{[^}]*\}/g, "");
 
 const embeds = (out: string) =>
   new Map(
@@ -172,7 +175,7 @@ describe("faces", () => {
             a
           </Text>
           <Text
-            font={font(Buffer.from(require("node:fs").readFileSync(fontFixture("JetBrainsMono"))), {
+            font={font(readFileSync(fontFixture("JetBrainsMono")), {
               family: "Space Mono",
             })}
             size={10}
@@ -534,15 +537,17 @@ describe("SVG", () => {
   });
 });
 
-describe("morph", () => {
-  const label = (color: `#${string}`, words = "b") => (
-    <Text key="t" font={space} size={10} fill="#000000">
-      a <Run fill={color}>{words}</Run>
-    </Text>
-  );
+const labelMorph = (color: `#${string}`, words = "b") => (
+  <Text key="t" font={space} size={10} fill="#000000">
+    a <Run fill={color}>{words}</Run>
+  </Text>
+);
 
+describe("morph", () => {
   test("a run that changes color between states recolors", () => {
-    const node = textOf(made(() => morph(label("#0000ff"), label("#ff0000"), span(0, 1))));
+    const node = textOf(
+      made(() => morph(labelMorph("#0000ff"), labelMorph("#ff0000"), span(0, 1))),
+    );
     const [a, b] = node.lines[0]!.runs;
 
     expect(a!.fill).toEqual([0, 0, 0, 1]);
@@ -553,7 +558,7 @@ describe("morph", () => {
   });
 
   test("runs whose words or faces change crossfade", () => {
-    const model = made(() => morph(label("#0000ff"), label("#0000ff", "c"), span(0, 1)));
+    const model = made(() => morph(labelMorph("#0000ff"), labelMorph("#0000ff", "c"), span(0, 1)));
     const group = model.root.children[0]!;
 
     expect(group.kind === "group" && group.children.map((child) => child.kind)).toEqual([
@@ -563,27 +568,27 @@ describe("morph", () => {
   });
 });
 
-describe("text strokes", () => {
-  const stroked = (stroke: Partial<TextStrokeProps>, props: { scale?: number } = {}) => (
-    <Text
-      key="t"
-      font={space}
-      size={20}
-      fill="#000000"
-      at={[50, 50]}
-      stroke={{ paint: "#ff0000", ...stroke }}
-      {...props}
-    >
-      Hi
-    </Text>
-  );
+const strokedTextStrokes = (stroke: Partial<TextStrokeProps>, props: { scale?: number } = {}) => (
+  <Text
+    key="t"
+    font={space}
+    size={20}
+    fill="#000000"
+    at={[50, 50]}
+    stroke={{ paint: "#ff0000", ...stroke }}
+    {...props}
+  >
+    Hi
+  </Text>
+);
 
+describe("text strokes", () => {
   test("a track can change a text's stroke, and nothing is drawn under the fill unless asked", () => {
     const model = made(() => {
       const color = track<`#${string}`>("#ffffff").to("#ff0000", span(1, 1));
       const width = track(2).to(3, span(1, 1));
 
-      return stroked({ paint: color, width });
+      return strokedTextStrokes({ paint: color, width });
     });
 
     const node = textOf(model);
@@ -599,7 +604,7 @@ describe("text strokes", () => {
   });
 
   test("under draws the stroke below the fill, on text and shapes alike", () => {
-    const text = emit(made(() => stroked({ under: true })));
+    const text = emit(made(() => strokedTextStrokes({ under: true })));
 
     const shape = emit(
       made(() => <Shape geometry={rect(10, 10)} stroke={{ paint: "#ff0000", under: true }} />),
@@ -611,24 +616,30 @@ describe("text strokes", () => {
 
   test("under is the same in every state of a morph", () => {
     expect(() =>
-      made(() => morph(stroked({ under: true }), stroked({ under: false }), span(1, 1))),
+      made(() =>
+        morph(
+          strokedTextStrokes({ under: true }),
+          strokedTextStrokes({ under: false }),
+          span(1, 1),
+        ),
+      ),
     ).toThrow("cap, join, dash, fixedWidth or under differs");
   });
 
   test("a fixedWidth stroke on scaled text keeps its width", () => {
-    const out = emit(made(() => stroked({ fixedWidth: true }, { scale: 2 })));
+    const out = emit(made(() => strokedTextStrokes({ fixedWidth: true }, { scale: 2 })));
 
     expect(out).toContain('vector-effect="non-scaling-stroke"');
   });
 
   test("the stroke is part of the text's box", () => {
     const bare = boxesOf(
-      made(() => stroked({ width: 0 })),
+      made(() => strokedTextStrokes({ width: 0 })),
       0,
     )["t"]!;
 
     const box = boxesOf(
-      made(() => stroked({ width: 4 })),
+      made(() => strokedTextStrokes({ width: 4 })),
       0,
     )["t"]!;
 
@@ -637,23 +648,16 @@ describe("text strokes", () => {
   });
 });
 
-describe("text along an outline", () => {
-  const along = (extra: Partial<Parameters<typeof Text>[0]> = {}, text = "Hi") =>
-    made(() => (
-      <Text
-        key="t"
-        font={space}
-        size={10}
-        fill="#000000"
-        along={line([0, 50], [180, 50])}
-        {...extra}
-      >
-        {text}
-      </Text>
-    ));
+const alongTextAlongAnOutline = (extra: Partial<Parameters<typeof Text>[0]> = {}, text = "Hi") =>
+  made(() => (
+    <Text key="t" font={space} size={10} fill="#000000" along={line([0, 50], [180, 50])} {...extra}>
+      {text}
+    </Text>
+  ));
 
+describe("text along an outline", () => {
   test("lowers to glyph positions along the path and a box around them", () => {
-    const node = textOf(along());
+    const node = textOf(alongTextAlongAnOutline());
 
     expect(node.along?.align).toBe("start");
     expect(node.lines[0]!.runs[0]!.at).toEqual([0, 50]);
@@ -663,13 +667,13 @@ describe("text along an outline", () => {
   });
 
   test("start and align place the text relative to a fraction of the path", () => {
-    const node = textOf(along({ start: 0.5, align: "center" }));
+    const node = textOf(alongTextAlongAnOutline({ start: 0.5, align: "center" }));
 
     expect(node.lines[0]!.runs[0]!.at[0]).toBeCloseTo(83.88, 3);
   });
 
   test("emits a textPath on a path in defs, with startOffset and text-anchor", () => {
-    const out = emit(along({ start: 0.5, align: "center" }));
+    const out = emit(alongTextAlongAnOutline({ start: 0.5, align: "center" }));
 
     expect(out).toMatch(/<defs>\s*<path d="M0 50L180 50" id="\w+"\/>\s*<\/defs>/);
     expect(out).toMatch(/<text[^>]*text-anchor="middle"/);
@@ -677,13 +681,15 @@ describe("text along an outline", () => {
   });
 
   test("writes the node's placement into the path, which a textPath reads untransformed", () => {
-    const out = emit(along({ offset: [30, 20] }));
+    const out = emit(alongTextAlongAnOutline({ offset: [30, 20] }));
 
     expect(out).toMatch(/<defs>\s*<path d="M30 70L210 70" id="\w+"\/>\s*<\/defs>/);
   });
 
   test("a start track animates startOffset", () => {
-    const out = emit(along({ start: track(0).to(1, span(0, 1), { curve: ease.linear }) }));
+    const out = emit(
+      alongTextAlongAnOutline({ start: track(0).to(1, span(0, 1), { curve: ease.linear }) }),
+    );
 
     expect(out).toContain('attributeName="startOffset"');
     expect(out).toContain('values="0;180"');
@@ -702,12 +708,12 @@ describe("text along an outline", () => {
   });
 
   test("errors name what to change", () => {
-    expect(() => along({ along: line([0, 0], [0, 0]) })).toThrow("has no length");
-    expect(() => along({}, "x".repeat(40))).toThrow(
+    expect(() => alongTextAlongAnOutline({ along: line([0, 0], [0, 0]) })).toThrow("has no length");
+    expect(() => alongTextAlongAnOutline({}, "x".repeat(40))).toThrow(
       /is 64\.8 longer than the outline it is set along \(.*\)\./,
     );
-    expect(() => along({ width: 50 })).toThrow("takes no width");
-    expect(() => along({}, "a\nb")).toThrow("takes one line, but its text has 2");
+    expect(() => alongTextAlongAnOutline({ width: 50 })).toThrow("takes no width");
+    expect(() => alongTextAlongAnOutline({}, "a\nb")).toThrow("takes one line, but its text has 2");
   });
 });
 
@@ -718,7 +724,7 @@ describe("pre-measured runs", () => {
 
   const system = font.system("Helvetica Neue", { weight: 500, fallback: ["Arial", "sans-serif"] });
 
-  const set = (face: typeof packed, advances: number[] | undefined, extra = {}) =>
+  const set = (face: typeof packed, advances: Array<number> | undefined, extra = {}) =>
     made(() => (
       <Text key="t" font={face} size={10} fill="#000000">
         <Run advances={advances} {...extra}>
@@ -769,7 +775,7 @@ describe("pre-measured runs", () => {
   });
 
   test("missing advances in a font that can't be measured say so", () => {
-    for (const face of [packed, system])
+    for (const face of [packed, system]) {
       expect(() =>
         made(() => (
           <Text key="t" font={face} size={10} fill="#000000">
@@ -777,6 +783,7 @@ describe("pre-measured runs", () => {
           </Text>
         )),
       ).toThrow(/a font svjeez can't measure, and gave no advances for it/);
+    }
   });
 
   test("advances must match the characters", () => {

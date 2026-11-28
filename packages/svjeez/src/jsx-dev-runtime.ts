@@ -1,7 +1,8 @@
 import type { JsxSource } from "./author/sources";
 import { caller } from "./svg/traced";
 import { remember } from "./author/identity";
-import { Fragment, build, componentName, jsx, type JSX, type Key } from "./jsx-runtime";
+import { Fragment, build, componentName, jsx } from "./jsx-runtime";
+import type { JSX, Key } from "./jsx-runtime";
 import type { Child, SceneElement } from "./author/nodes";
 
 export { Fragment, jsx, jsx as jsxs, type JSX };

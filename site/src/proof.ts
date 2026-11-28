@@ -1,3 +1,4 @@
+import { required } from "./required.ts";
 export interface FileFacts {
   readonly src: string;
   readonly width: number;
@@ -14,10 +15,10 @@ export interface SceneFile {
   readonly tag: string;
 }
 
-export const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
+export const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`;
 
 const attr = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
 export const facts = (scene: {
   src: string;
@@ -31,7 +32,7 @@ export const facts = (scene: {
   height: scene.height,
   gzip: scene.gzip,
   script: [...scene.svg.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].reduce(
-    (sum, m) => sum + m[1]!.length,
+    (sum, m) => sum + required(m[1]).length,
     0,
   ),
 });

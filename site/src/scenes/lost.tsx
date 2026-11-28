@@ -12,8 +12,8 @@ import {
   scene,
   span,
   track,
-  type Vec,
 } from "svjeez";
+import type { Vec } from "svjeez";
 import { geist, mono } from "../../../examples/fonts/faces";
 import { theme } from "../../../examples/theme";
 import { Bulb } from "./bulb";

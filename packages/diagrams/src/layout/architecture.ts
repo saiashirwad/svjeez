@@ -3,14 +3,14 @@ import { SceneError } from "svjeez/tools";
 export type Side = "L" | "R" | "T" | "B";
 
 export interface ArchitectureInput {
-  readonly nodes: readonly { readonly id: string; readonly in?: string }[];
-  readonly groups: readonly { readonly id: string; readonly in?: string }[];
-  readonly edges: readonly {
+  readonly nodes: ReadonlyArray<{ readonly id: string; readonly in?: string }>;
+  readonly groups: ReadonlyArray<{ readonly id: string; readonly in?: string }>;
+  readonly edges: ReadonlyArray<{
     readonly from: string;
     readonly to: string;
     readonly fromSide: Side;
     readonly toSide: Side;
-  }[];
+  }>;
 }
 
 export interface Cell {
@@ -63,30 +63,35 @@ const overlaps = (a: Item, x: number, y: number, w: number, h: number): boolean 
  */
 export function architecture(input: ArchitectureInput): ArchitectureLayout {
   const items = new Map<string, Item>();
-  const kids = new Map<string | undefined, string[]>();
+  const kids = new Map<string | undefined, Array<string>>();
   const isGroup = new Set(input.groups.map((g) => g.id));
 
   for (const entry of [...input.groups, ...input.nodes]) {
-    if (items.has(entry.id))
+    if (items.has(entry.id)) {
       throw new SceneError(`architecture() has two cells named ${JSON.stringify(entry.id)}.`);
+    }
 
-    if (entry.in !== undefined && !isGroup.has(entry.in))
+    if (entry.in !== undefined && !isGroup.has(entry.in)) {
       throw new SceneError(
         `architecture() puts ${JSON.stringify(entry.id)} in ${JSON.stringify(entry.in)}, which is not a group.`,
       );
+    }
 
-    if (entry.in === entry.id)
+    if (entry.in === entry.id) {
       throw new SceneError(`architecture() puts ${JSON.stringify(entry.id)} in itself.`);
+    }
     items.set(entry.id, { id: entry.id, parent: entry.in, x: 0, y: 0, w: 1, h: 1, placed: false });
     kids.set(entry.in, [...(kids.get(entry.in) ?? []), entry.id]);
   }
 
-  const chain = (id: string): string[] => {
+  const chain = (id: string): Array<string> => {
     const up = [id];
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated service/group IDs index the corresponding layout tables; grid scans stay in bounds.
     for (let at = items.get(id)!.parent; at !== undefined; at = items.get(at)!.parent) {
-      if (up.includes(at))
+      if (up.includes(at)) {
         throw new SceneError(`architecture() groups nest in a loop through ${JSON.stringify(at)}.`);
+      }
       up.push(at);
     }
 
@@ -95,20 +100,30 @@ export function architecture(input: ArchitectureInput): ArchitectureLayout {
 
   const depth = new Map(input.groups.map((g) => [g.id, chain(g.id).length] as const));
 
-  const links = new Map<string | undefined, (Link & { ia: string; ib: string })[]>();
+  const links = new Map<string | undefined, Array<Link & { ia: string; ib: string }>>();
 
   for (const e of input.edges) {
-    for (const id of [e.from, e.to])
-      if (!items.has(id) || isGroup.has(id))
+    for (const id of [e.from, e.to]) {
+      if (!items.has(id) || isGroup.has(id)) {
         throw new SceneError(
           `architecture() edge names ${JSON.stringify(id)}, which is not a service or junction.`,
         );
+      }
+    }
     const [up, other] = [chain(e.from), chain(e.to)];
     const common = up.slice(1).find((id) => other.includes(id));
-    const ia = up[common === undefined ? up.length - 1 : up.indexOf(common) - 1]!;
-    const ib = other[common === undefined ? other.length - 1 : other.indexOf(common) - 1]!;
+    const ia = up[common === undefined ? up.length - 1 : up.indexOf(common) - 1];
+    if (ia === undefined || ia === null) {
+      throw new Error("Expected ia to be present.");
+    }
+    const ib = other[common === undefined ? other.length - 1 : other.indexOf(common) - 1];
+    if (ib === undefined || ib === null) {
+      throw new Error("Expected ib to be present.");
+    }
 
-    if (ia === ib) continue;
+    if (ia === ib) {
+      continue;
+    }
     const link = { a: e.from, b: e.to, sa: e.fromSide, sb: e.toSide, ia, ib };
     links.set(common, [...(links.get(common) ?? []), link]);
   }
@@ -116,11 +131,15 @@ export function architecture(input: ArchitectureInput): ArchitectureLayout {
   const offset = (node: string, within: string | undefined): readonly [number, number] => {
     let [x, y] = [0, 0];
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated service/group IDs index the corresponding layout tables; grid scans stay in bounds.
     for (let item = items.get(node)!; item.id !== within;) {
       x += item.x;
       y += item.y;
 
-      if (item.parent === undefined) break;
+      if (item.parent === undefined) {
+        break;
+      }
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated service/group IDs index the corresponding layout tables; grid scans stay in bounds.
       item = items.get(item.parent)!;
     }
 
@@ -130,27 +149,40 @@ export function architecture(input: ArchitectureInput): ArchitectureLayout {
   const root = { w: 0, h: 0 };
 
   const arrange = (container: string | undefined): void => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated service/group IDs index the corresponding layout tables; grid scans stay in bounds.
     const members = (kids.get(container) ?? []).map((id) => items.get(id)!);
     const own = links.get(container) ?? [];
     const ordered = [...own.filter((k) => k.sa !== k.sb), ...own.filter((k) => k.sa === k.sb)];
-    const parts: Item[][] = [];
+    const parts: Array<Array<Item>> = [];
 
     for (const start of members) {
-      if (start.placed) continue;
+      if (start.placed) {
+        continue;
+      }
       const part = [start];
       parts.push(part);
       [start.x, start.y, start.placed] = [0, 0, true];
 
       for (let i = 0; i < part.length; i++) {
-        const from = part[i]!;
+        const from = part[i];
+        if (from === undefined || from === null) {
+          throw new Error("Expected from to be present.");
+        }
 
         for (const link of ordered) {
           const forward = link.ia === from.id;
 
-          if (!forward && link.ib !== from.id) continue;
-          const to = items.get(forward ? link.ib : link.ia)!;
+          if (!forward && link.ib !== from.id) {
+            continue;
+          }
+          const to = items.get(forward ? link.ib : link.ia);
+          if (to === undefined || to === null) {
+            throw new Error("Expected to to be present.");
+          }
 
-          if (to.placed) continue;
+          if (to.placed) {
+            continue;
+          }
           const [mine, theirs] = forward ? [link.a, link.b] : [link.b, link.a];
           const [sp, sq] = forward ? [link.sa, link.sb] : [link.sb, link.sa];
           const [pax, pay] = offset(mine, from.id);
@@ -178,10 +210,14 @@ export function architecture(input: ArchitectureInput): ArchitectureLayout {
             const [px, py] = [sx === 0 ? 1 : 0, sx === 0 ? 0 : 1];
             let k = 0;
 
-            while (taken(bx + px * k, by + py * k)) k = k > 0 ? -k : 1 - k;
+            while (taken(bx + px * k, by + py * k)) {
+              k = k > 0 ? -k : 1 - k;
+            }
             [bx, by] = [bx + px * k, by + py * k];
           } else {
-            while (taken(bx, by)) [bx, by] = [bx + sx, by + sy];
+            while (taken(bx, by)) {
+              [bx, by] = [bx + sx, by + sy];
+            }
           }
 
           [to.x, to.y, to.placed] = [bx, by, true];
@@ -208,23 +244,35 @@ export function architecture(input: ArchitectureInput): ArchitectureLayout {
     let [cx, cy, shelf, width] = [0, 0, 0, 0];
 
     for (const b of boxes) {
-      if (cx > 0 && cx + b.w > limit) [cx, cy, shelf] = [0, cy + shelf, 0];
+      if (cx > 0 && cx + b.w > limit) {
+        [cx, cy, shelf] = [0, cy + shelf, 0];
+      }
 
-      for (const p of b.part) [p.x, p.y] = [p.x + cx - b.x0, p.y + cy - b.y0];
+      for (const p of b.part) {
+        [p.x, p.y] = [p.x + cx - b.x0, p.y + cy - b.y0];
+      }
       cx += b.w;
       shelf = Math.max(shelf, b.h);
       width = Math.max(width, cx);
     }
 
     if (container !== undefined) {
-      const group = items.get(container)!;
+      const group = items.get(container);
+      if (group === undefined || group === null) {
+        throw new Error("Expected group to be present.");
+      }
       [group.w, group.h] = [Math.max(1, width), Math.max(1, cy + shelf)];
-    } else [root.w, root.h] = [width, cy + shelf];
+    } else {
+      [root.w, root.h] = [width, cy + shelf];
+    }
   };
 
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated service/group IDs index the corresponding layout tables; grid scans stay in bounds.
   const order = [...input.groups].sort((a, b) => depth.get(b.id)! - depth.get(a.id)!);
 
-  for (const g of order) arrange(g.id);
+  for (const g of order) {
+    arrange(g.id);
+  }
   arrange(undefined);
 
   return {
@@ -238,7 +286,10 @@ export function architecture(input: ArchitectureInput): ArchitectureLayout {
     groups: new Map(
       input.groups.map((g) => {
         const [col, row] = offset(g.id, undefined);
-        const item = items.get(g.id)!;
+        const item = items.get(g.id);
+        if (item === undefined || item === null) {
+          throw new Error("Expected item to be present.");
+        }
 
         return [g.id, { col, row, cols: item.w, rows: item.h }] as const;
       }),

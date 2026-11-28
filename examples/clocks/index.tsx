@@ -10,9 +10,8 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { geist } from "../fonts/faces";
 import { mono, theme } from "../theme";
 

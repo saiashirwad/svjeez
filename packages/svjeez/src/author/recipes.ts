@@ -1,22 +1,18 @@
 import { SceneError } from "../model/scene-error";
-import { DEFAULT_EASE, NUDGE, ease, type Seconds } from "../model/time";
+import { DEFAULT_EASE, NUDGE, ease } from "../model/time";
+import type { Seconds } from "../model/time";
 import { random } from "./random";
-import { checkWindow, span, transitionInterval, type Interval, type When } from "./span";
+import { checkWindow, span, transitionInterval } from "./span";
+import type { Interval, When } from "./span";
 import { alongOutline, contoursOf, lengthOf } from "../model/geometry";
 import { through } from "./derived";
 import type { Vec } from "../model/ir";
 import { pair } from "../model/lane";
 import type { Curve } from "./spring";
-import {
-  track,
-  type Anim,
-  type Goal,
-  type Layer,
-  type LayerValues,
-  type Track,
-  type TransitionOptions,
-} from "./track";
-import { outlineOf, type Geometry } from "./values";
+import { track } from "./track";
+import type { Anim, Goal, Layer, LayerValues, Track, TransitionOptions } from "./track";
+import { outlineOf } from "./values";
+import type { Geometry } from "./values";
 import { isNumber, isArray } from "../model/guards";
 
 const REST = { offset: [0, 0], rotate: 0, scale: 1, skew: 0, opacity: 1 } as const;
@@ -27,9 +23,8 @@ const closed = ({ start, duration }: Interval, what: string): Interval => {
   return { start, duration };
 };
 
-// SAFETY: values is a LayerValues, so its own keys are layer value names.
-const named = (values: LayerValues): (keyof LayerValues)[] =>
-  Object.keys(values) as (keyof LayerValues)[];
+const named = (values: LayerValues): Array<keyof LayerValues> =>
+  Object.keys(values).filter((key): key is keyof LayerValues => Object.hasOwn(REST, key));
 
 const rest = (values: LayerValues): LayerValues =>
   Object.fromEntries(named(values).map((name) => [name, REST[name]]));
@@ -37,20 +32,20 @@ const rest = (values: LayerValues): LayerValues =>
 /** A layer with one track per key that both ends give, from one end to the other. */
 const between = (from: LayerValues, to: LayerValues, when: Interval, curve: Curve): Layer => ({
   ...(from.offset &&
-    to.offset && { offset: track<Vec>(from.offset).to(to.offset, when, { curve: curve }) }),
+    to.offset && { offset: track<Vec>(from.offset).to(to.offset, when, { curve }) }),
   ...(from.rotate !== undefined &&
     to.rotate !== undefined && {
-      rotate: track(from.rotate).to(to.rotate, when, { curve: curve }),
+      rotate: track(from.rotate).to(to.rotate, when, { curve }),
     }),
   ...(from.scale !== undefined &&
     to.scale !== undefined && {
-      scale: track<Vec>(pair(from.scale)).to(pair(to.scale), when, { curve: curve }),
+      scale: track<Vec>(pair(from.scale)).to(pair(to.scale), when, { curve }),
     }),
   ...(from.skew !== undefined &&
-    to.skew !== undefined && { skew: track(from.skew).to(to.skew, when, { curve: curve }) }),
+    to.skew !== undefined && { skew: track(from.skew).to(to.skew, when, { curve }) }),
   ...(from.opacity !== undefined &&
     to.opacity !== undefined && {
-      opacity: track(from.opacity).to(to.opacity, when, { curve: curve }),
+      opacity: track(from.opacity).to(to.opacity, when, { curve }),
     }),
 });
 
@@ -89,48 +84,75 @@ export const wiggle = (amplitude: LayerValues, options: WiggleOptions): Layer =>
   const period = options.period ?? 2;
   const rate = options.rate ?? 8;
 
-  if (!Number.isFinite(period) || period <= 0)
+  if (!Number.isFinite(period) || period <= 0) {
     throw new SceneError(`wiggle() needs a positive period, got ${period}.`);
+  }
 
-  if (!(rate > 0 && Number.isFinite(rate)))
+  if (!(rate > 0 && Number.isFinite(rate))) {
     throw new SceneError(`wiggle() needs a positive rate, got ${rate}.`);
+  }
   const count = Math.max(2, Math.round(rate * period));
   const next = random(String(options.seed));
   const curve = options.curve ?? DEFAULT_EASE;
 
-  const noise = (amp: number): number[] =>
-    Array.from({ length: count }, () => amp * (next() * 2 - 1));
+  const noise = (amp: number): ((i: number) => number) => {
+    const values = Array.from({ length: count }, () => amp * (next() * 2 - 1));
+    return (i) => {
+      const value = values[i];
+      if (value === undefined) {
+        throw new SceneError(`wiggle() has no noise sample at ${i}.`);
+      }
+      return value;
+    };
+  };
+  const vectorNoise = ([x, y]: Vec): ((i: number) => Vec) => {
+    const nx = noise(x);
+    const ny = noise(y);
+    return (i) => [nx(i), ny(i)];
+  };
 
   /** One looped track through `at(i)` for i = 0..count, each step a `period / count` long. */
   const looped = <T>(from: Track<T>, at: (i: number) => Goal<T>): Track<T> => {
     let out = from;
 
-    for (let i = 1; i <= count; i++)
+    for (let i = 1; i <= count; i++) {
       out = out.to(at(i % count), span(((i - 1) * period) / count, period / count), {
-        curve: curve,
+        curve,
       });
+    }
 
     return out.loop(period);
   };
 
-  const opacity = amplitude.opacity === undefined ? undefined : noise(amplitude.opacity);
+  const opacity =
+    amplitude.opacity === undefined
+      ? undefined
+      : (() => {
+          const at = noise(amplitude.opacity);
+          return (i: number) => Math.min(1, Math.max(0, 1 + at(i)));
+        })();
   const rotate = amplitude.rotate === undefined ? undefined : noise(amplitude.rotate);
-  const scale = amplitude.scale === undefined ? undefined : pair(amplitude.scale).map(noise);
-  const offset = amplitude.offset === undefined ? undefined : amplitude.offset.map(noise);
+  const scale =
+    amplitude.scale === undefined
+      ? undefined
+      : (() => {
+          const at = vectorNoise(pair(amplitude.scale));
+          return (i: number): Vec => {
+            const [x, y] = at(i);
+            return [1 + x, 1 + y];
+          };
+        })();
+  const offset = amplitude.offset === undefined ? undefined : vectorNoise(amplitude.offset);
   const skew = amplitude.skew === undefined ? undefined : noise(amplitude.skew);
-
-  const bounded = (i: number): number => Math.min(1, Math.max(0, 1 + opacity![i]!));
-  const grown = (i: number): Vec => [1 + scale![0]![i]!, 1 + scale![1]![i]!];
-  const shifted = (i: number): Vec => [offset![0]![i]!, offset![1]![i]!];
 
   return {
     ...(opacity && {
-      opacity: looped(track(bounded(0)), (i) => bounded(i)),
+      opacity: looped(track(opacity(0)), opacity),
     }),
-    ...(rotate && { rotate: looped(track(rotate[0]!), (i) => rotate[i]!) }),
-    ...(scale && { scale: looped(track(grown(0)), grown) }),
-    ...(offset && { offset: looped(track(shifted(0)), shifted) }),
-    ...(skew && { skew: looped(track(skew[0]!), (i) => skew[i]!) }),
+    ...(rotate && { rotate: looped(track(rotate(0)), rotate) }),
+    ...(scale && { scale: looped(track(scale(0)), scale) }),
+    ...(offset && { offset: looped(track(offset(0)), offset) }),
+    ...(skew && { skew: looped(track(skew(0)), skew) }),
   };
 };
 
@@ -176,22 +198,41 @@ interface Kept<T> {
 
 interface Simplified<T> {
   readonly first: T;
-  readonly kept: readonly Kept<T>[];
+  readonly kept: ReadonlyArray<Kept<T>>;
 }
 
 interface Sample<T> {
   readonly t: Seconds;
   readonly value: T;
-  readonly points: readonly (readonly number[])[];
+  readonly points: ReadonlyArray<ReadonlyArray<number>>;
 }
+
+const coordinate = (sample: Sample<unknown>, point: number, axis: number): number => {
+  const value = sample.points[point]?.[axis];
+  if (value === undefined) {
+    throw new SceneError("sampled() needs samples with matching point coordinates.");
+  }
+  return value;
+};
+
+const sampleAt = <T>(samples: ReadonlyArray<Sample<T>>, index: number): Sample<T> => {
+  const sample = samples[index];
+  if (!sample) {
+    throw new SceneError(`sampled() has no sample at index ${index}.`);
+  }
+  return sample;
+};
 
 const apart = (a: Sample<unknown>, b: Sample<unknown>): number =>
   Math.max(
     0,
-    ...a.points.map((point, i) => Math.hypot(...point.map((v, c) => v - b.points[i]![c]!))),
+    ...a.points.map((point, i) => Math.hypot(...point.map((v, c) => v - coordinate(b, i, c)))),
   );
 
-const ramerDouglasPeucker = <T>(run: readonly Sample<T>[], tolerance: number): number[] => {
+const ramerDouglasPeucker = <T>(
+  run: ReadonlyArray<Sample<T>>,
+  tolerance: number,
+): Array<number> => {
   const kept = [0, run.length - 1];
 
   const split = (a: number, b: number): void => {
@@ -200,22 +241,27 @@ const ramerDouglasPeucker = <T>(run: readonly Sample<T>[], tolerance: number): n
 
     for (let i = a + 1; i < b; i++) {
       const u = (i - a) / (b - a);
-      const [from, to, here] = [run[a]!, run[b]!, run[i]!];
+      const [from, to, here] = [sampleAt(run, a), sampleAt(run, b), sampleAt(run, i)];
 
       const miss = Math.max(
         ...here.points.map((point, p) =>
           Math.hypot(
-            ...point.map(
-              (v, c) => v - (from.points[p]![c]! + (to.points[p]![c]! - from.points[p]![c]!) * u),
-            ),
+            ...point.map((v, c) => {
+              const start = coordinate(from, p, c);
+              return v - (start + (coordinate(to, p, c) - start) * u);
+            }),
           ),
         ),
       );
 
-      if (miss > error) [worst, error] = [i, miss];
+      if (miss > error) {
+        [worst, error] = [i, miss];
+      }
     }
 
-    if (worst < 0) return;
+    if (worst < 0) {
+      return;
+    }
     kept.push(worst);
     split(a, worst);
     split(worst, b);
@@ -239,7 +285,9 @@ const jump = <T>(
     const mid = at((lo.t + hi.t) / 2);
     [lo, hi] = apart(lo, mid) > apart(mid, hi) ? [lo, mid] : [mid, hi];
 
-    if (apart(lo, hi) <= floor) return undefined;
+    if (apart(lo, hi) <= floor) {
+      return undefined;
+    }
   }
 
   return [lo, hi];
@@ -248,18 +296,20 @@ const jump = <T>(
 const simplified = <T>(
   window: Interval,
   read: (t: Seconds) => T,
-  points: (value: T, t: Seconds) => readonly (readonly number[])[],
+  points: (value: T, t: Seconds) => ReadonlyArray<ReadonlyArray<number>>,
   options: { readonly step?: Seconds; readonly tolerance?: number },
   what: string,
 ): Simplified<T> => {
   const { step = 0.05, tolerance = 0.25 } = options;
   const { start: from, duration } = closed(window, what);
 
-  if (!Number.isFinite(step) || step <= 0)
+  if (!Number.isFinite(step) || step <= 0) {
     throw new SceneError(`${what} needs a positive step, got ${step}.`);
+  }
 
-  if (!(tolerance >= 0 && Number.isFinite(tolerance)))
+  if (!(tolerance >= 0 && Number.isFinite(tolerance))) {
     throw new SceneError(`${what} needs a finite tolerance of 0 or more, got ${tolerance}.`);
+  }
   const edge = duration * NUDGE;
 
   const times = Array.from(
@@ -274,40 +324,56 @@ const simplified = <T>(
   };
 
   const samples = times.map(at);
-  const runs: Sample<T>[][] = [[samples[0]!]];
+  const first = sampleAt(samples, 0);
+  let run = [first];
+  let last = first;
+  const runs: Array<Array<Sample<T>>> = [run];
 
   for (const next of samples.slice(1)) {
-    const run = runs.at(-1)!;
-    const last = run.at(-1)!;
     const cut = apart(last, next) > tolerance ? jump(last, next, at, tolerance) : undefined;
 
     if (cut) {
-      if (cut[0].t > last.t) run.push(cut[0]);
-      runs.push(cut[1].t < next.t ? [cut[1], next] : [next]);
-    } else run.push(next);
+      if (cut[0].t > last.t) {
+        run.push(cut[0]);
+      }
+      run = cut[1].t < next.t ? [cut[1], next] : [next];
+      runs.push(run);
+    } else {
+      run.push(next);
+    }
+    last = next;
   }
 
-  const kept: Kept<T>[] = [];
+  const kept: Array<Kept<T>> = [];
 
   runs.forEach((run, r) => {
-    if (r > 0) kept.push({ start: from + run[0]!.t, duration: 0, value: run[0]!.value });
+    const head = sampleAt(run, 0);
+    if (r > 0) {
+      kept.push({ start: from + head.t, duration: 0, value: head.value });
+    }
     const keep = run.length > 1 ? ramerDouglasPeucker(run, tolerance) : [];
 
-    for (let j = 1; j < keep.length; j++) {
-      const [a, b] = [run[keep[j - 1]!]!, run[keep[j]!]!];
-
-      kept.push({ start: from + a.t, duration: b.t - a.t, value: b.value });
+    let previous: Sample<T> | undefined;
+    for (const index of keep) {
+      const next = sampleAt(run, index);
+      if (previous) {
+        kept.push({ start: from + previous.t, duration: next.t - previous.t, value: next.value });
+      }
+      previous = next;
     }
   });
 
-  return { first: samples[0]!.value, kept };
+  return { first: first.value, kept };
 };
 
 const roundTo = (precision: number | undefined, what: string): ((value: number) => number) => {
-  if (precision === undefined) return (value) => value;
+  if (precision === undefined) {
+    return (value) => value;
+  }
 
-  if (!(Number.isInteger(precision) && precision >= 0))
+  if (!(Number.isInteger(precision) && precision >= 0)) {
     throw new SceneError(`${what} needs a whole, non-negative precision, got ${precision}.`);
+  }
   const factor = 10 ** precision;
 
   return (value) => Math.round(value * factor) / factor;
@@ -335,19 +401,22 @@ const sampledTrack = <T extends number | Vec | Geometry>(
   const read = (t: Seconds): number | Vec | Geometry => {
     const value = sample(t);
 
-    if (isNumber(value)) return round(value);
+    if (isNumber(value)) {
+      return round(value);
+    }
 
     return isArray(value) ? [round(value[0]), round(value[1])] : value;
   };
 
-  const points = (value: number | Vec | Geometry, t: Seconds): number[][] => {
+  const points = (value: number | Vec | Geometry, t: Seconds): Array<Array<number>> => {
     if (isNumber(value) || isArray(value)) {
       const each = isNumber(value) ? [value] : [...value];
 
-      if (!each.every(Number.isFinite))
+      if (!each.every(Number.isFinite)) {
         throw new SceneError(
           `sampled() returned ${JSON.stringify(value)} at t=${t}; every sample needs finite numbers.`,
         );
+      }
 
       return [each];
     }
@@ -357,10 +426,11 @@ const sampledTrack = <T extends number | Vec | Geometry>(
 
     shape ??= own;
 
-    if (own !== shape)
+    if (own !== shape) {
       throw new SceneError(
         `sampled() returned geometry at t=${t} that doesn't match the first sample (${own} against ${shape}). Return one kind with the same number of points every time.`,
       );
+    }
 
     return measured(outline).flatMap((contour) => [
       [...contour.start],
@@ -371,13 +441,15 @@ const sampledTrack = <T extends number | Vec | Geometry>(
   const { first, kept } = simplified(window, read, points, options, "sampled()");
   let out = track<number | Vec | Geometry>(first);
 
-  for (const { start, duration, value } of kept)
+  for (const { start, duration, value } of kept) {
     out =
       duration > 0
         ? out.to(value, span(start, duration), { curve: ease.linear })
         : out.set(value, span(start));
+  }
 
   // SAFETY: every sample is a T, so every value of the track is a Sampled<T>.
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Conditional generic return types cannot be narrowed from runtime sample checks.
   return out as Track<Sampled<T>>;
 };
 
@@ -411,7 +483,9 @@ export const sampled = Object.assign(sampledTrack, {
     const at = (t: Seconds): R => {
       let record = cache.get(t);
 
-      if (!record) cache.set(t, (record = sample(t)));
+      if (!record) {
+        cache.set(t, (record = sample(t)));
+      }
 
       return record;
     };
@@ -425,10 +499,11 @@ export const sampled = Object.assign(sampledTrack, {
         (t) => {
           const value = at(t)[key];
 
-          if (value === undefined)
+          if (value === undefined) {
             throw new SceneError(
               `sampled.all() returned no "${key}" at t=${t}; every sample needs every key.`,
             );
+          }
 
           return value;
         },
@@ -438,6 +513,7 @@ export const sampled = Object.assign(sampledTrack, {
     }
 
     // SAFETY: `tracks` has exactly the keys of R, each built from that key's values, which are R[K].
+    // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Iterating record keys loses their correlation with the mapped generic return type.
     return tracks as SampledAll<R>;
   },
 });

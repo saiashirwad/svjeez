@@ -1,6 +1,7 @@
 import type { Code } from "astro:components";
 import type { ComponentProps } from "astro/types";
-import { CODE, DEFAULT_PALETTE, PALETTES, type Name, type Palette } from "../palettes";
+import { CODE, DEFAULT_PALETTE, PALETTES } from "../palettes";
+import type { Name, Palette } from "../palettes";
 
 const pair = ({ light, dark }: { light: string; dark: string }) => `light-dark(${light}, ${dark})`;
 
@@ -46,7 +47,7 @@ export const codeVars = [
   ),
 ].join("\n");
 
-const scope = (scopes: string[], role: Role) => ({
+const scope = (scopes: Array<string>, role: Role) => ({
   scope: scopes,
   settings: { foreground: `var(--code-${role})` },
 });

@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import {
   Group,
   Shape,
@@ -16,13 +17,11 @@ import {
   span,
   spline,
   track,
-  type Geometry,
-  type SceneElement,
-  type Stops,
-  type Vec,
 } from "svjeez";
+import type { Geometry, SceneElement, Stops, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 
 export const POTTERY = 7;
 
@@ -73,7 +72,7 @@ const polar = (deg: number, r: number): Vec => [
 ];
 
 /** One meander unit, 10 by 10: up from the baseline, over, and spiralling in. x runs along the band, y inward. */
-const KEY_UNIT: readonly Vec[] = [
+const KEY_UNIT: ReadonlyArray<Vec> = [
   [0, 10],
   [0, 1],
   [8.5, 1],
@@ -99,9 +98,11 @@ const meander = (): Geometry => {
   for (let deg = -62; deg < 62; deg += unitDeg) {
     const [first, ...rest] = KEY_UNIT;
 
-    p = p.moveTo(at(deg, first![0], first![1]));
+    p = p.moveTo(at(deg, required(first)[0], required(first)[1]));
 
-    for (const [x, y] of rest) p = p.lineTo(at(deg, x, y));
+    for (const [x, y] of rest) {
+      p = p.lineTo(at(deg, x, y));
+    }
 
     p = p
       .moveTo(at(deg, 0, 10))
@@ -113,9 +114,9 @@ const meander = (): Geometry => {
 };
 
 /** A hairline crack: a random walk inward from `deg` at radius `r`, wandering a little side to side. */
-const crack = (seed: number, deg: number, r: number, steps: number, reach: number): Vec[] => {
+const crack = (seed: number, deg: number, r: number, steps: number, reach: number): Array<Vec> => {
   const next = random(seed);
-  const points: Vec[] = [polar(deg, r)];
+  const points: Array<Vec> = [polar(deg, r)];
   let d = deg;
   let rr = r;
   let drift = 0;
@@ -130,7 +131,7 @@ const crack = (seed: number, deg: number, r: number, steps: number, reach: numbe
   return points;
 };
 
-const CRACKS: readonly Vec[][] = [
+const CRACKS: ReadonlyArray<Array<Vec>> = [
   crack(3, -20.5, R - 2, 14, 16),
   crack(8, 9.5, R - 1, 22, 15),
   crack(14, 24, R - 140, 9, 14),
@@ -139,7 +140,7 @@ const CRACKS: readonly Vec[][] = [
 ];
 
 /** Small flakes where the glaze has chipped off the lip, showing the paler fired clay. */
-const CHIPS: readonly Geometry[] = Array.from({ length: 9 }, (_, i) => {
+const CHIPS: ReadonlyArray<Geometry> = Array.from({ length: 9 }, (_, i) => {
   const next = random(100 + i);
   const deg = -40 + i * 9.5 + (next() - 0.5) * 5;
   const r = R - 4 - next() * 26;
@@ -309,13 +310,17 @@ const Rules = (): SceneElement => (
       [GROUND - 12, 2],
       [GROUND - 20, 2],
     ].map(([r, w]) => (
-      <Shape key={r} geometry={circle(r!)} stroke={{ paint: alpha(glaze, 0.92), width: w! }} />
+      <Shape
+        key={r}
+        geometry={circle(required(r))}
+        stroke={{ paint: alpha(glaze, 0.92), width: required(w) }}
+      />
     ))}
   </Group>
 );
 
 /** The lead rider sits near 0.45 W at the top of the curve; followers trail behind, lower on the shoulder. */
-const RIDERS: readonly { readonly deg: number; readonly scale: number }[] = [
+const RIDERS: ReadonlyArray<{ readonly deg: number; readonly scale: number }> = [
   { deg: -8.3, scale: 1.08 },
   { deg: -21, scale: 0.94 },
   { deg: -32.5, scale: 0.94 },

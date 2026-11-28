@@ -29,11 +29,12 @@ export const Slot = ({
 }: SlotProps): Extract<SceneElement, { readonly type: "group" }> => {
   checkName(name, "<Slot>", '<Slot name="field" width={240} height={160}>');
 
-  if (!isLength(width) || !isLength(height))
+  if (!isLength(width) || !isLength(height)) {
     throw new SceneError(
       `<Slot name="${name}"> needs a width and a height above 0, got ${width} by ${height}.`,
       "Give it the size of the box the page fills.",
     );
+  }
 
   return { ...centered("<Slot>", { ...props, width, height, children }), slot: name };
 };

@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import { Tex } from "@svjeez/math";
 import {
   Arrow,
@@ -16,11 +17,8 @@ import {
   shadow,
   span,
   track,
-  type Child,
-  type Span,
-  type Color,
-  type Vec,
 } from "svjeez";
+import type { Child, Span, Color, Vec } from "svjeez";
 import { CHARGES, FARTHEST, LONGEST, STEP } from "./field";
 import { COOL, MUTED, TEXT, WARM, mono } from "./style";
 
@@ -59,10 +57,12 @@ const PARTS = CHARGES.map(({ name, q }) => ({
 type Part = (typeof PARTS)[number];
 
 /** The parts tip to tail, as faint dashes: each one turns from the last and starts where the last ends, so the chain ends at the total. */
-const Chain = ({ parts }: { parts: readonly Part[] }) => {
+const Chain = ({ parts }: { parts: ReadonlyArray<Part> }) => {
   const [first, ...rest] = parts;
 
-  if (!first) return <Group />;
+  if (!first) {
+    return <Group />;
+  }
 
   return (
     <Sequence clock={first.turn}>
@@ -211,7 +211,7 @@ const GROUND = [0.039, 0.055, 0.078] as const;
 const WARM_TINT = [1, 0.54, 0.36] as const;
 const COOL_TINT = [0.36, 0.78, 1] as const;
 
-const hex = (rgb: readonly number[]): Color => {
+const hex = (rgb: ReadonlyArray<number>): Color => {
   const digits = rgb
     .map((channel) =>
       Math.round(Math.min(1, Math.max(0, channel)) * 255)
@@ -229,7 +229,7 @@ const band = (phi: number): Color => {
   const tint = phi >= 0 ? WARM_TINT : COOL_TINT;
   const depth = Math.tanh(Math.floor(Math.abs(phi) / STEP) * STEP * 0.3) * 0.6;
 
-  return hex(GROUND.map((ground, index) => ground + (tint[index]! - ground) * depth));
+  return hex(GROUND.map((ground, index) => ground + (required(tint[index]) - ground) * depth));
 };
 
 /** The potential the legend spans, and where it stands on the canvas. */

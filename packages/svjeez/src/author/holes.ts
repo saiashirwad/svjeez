@@ -1,12 +1,13 @@
 import { SceneError } from "../model/scene-error";
 import { contoursOf } from "../model/geometry";
 import type { Contour, Geometry as Outline, Vec } from "../model/ir";
-import { outlineOf, type Geometry } from "./values";
+import { outlineOf } from "./values";
+import type { Geometry } from "./values";
 
 const PIECES = 24;
 
-const flatten = (contour: Contour): Vec[] => {
-  const points: Vec[] = [contour.start];
+const flatten = (contour: Contour): [Vec, ...Array<Vec>] => {
+  const points: Array<Vec> = [contour.start];
   let from = contour.start;
 
   for (const [c1, c2, to] of contour.curves) {
@@ -24,15 +25,24 @@ const flatten = (contour: Contour): Vec[] => {
     from = to;
   }
 
-  return points.filter(
-    (point, i) =>
-      i === 0 || Math.hypot(point[0] - points[i - 1]![0], point[1] - points[i - 1]![1]) > 1e-9,
-  );
+  return [
+    contour.start,
+    ...points.slice(1).filter((point, i) => {
+      const previous = points[i];
+      if (previous === undefined) {
+        throw new Error("Missing preceding contour point.");
+      }
+      return Math.hypot(point[0] - previous[0], point[1] - previous[1]) > 1e-9;
+    }),
+  ];
 };
 
-const edgesOf = (ring: readonly Vec[]): [Vec, Vec][] =>
-  ring.flatMap((a, i): [Vec, Vec][] => {
-    const b = ring[(i + 1) % ring.length]!;
+const edgesOf = (ring: ReadonlyArray<Vec>): Array<[Vec, Vec]> =>
+  ring.flatMap((a, i): Array<[Vec, Vec]> => {
+    const b = ring[(i + 1) % ring.length];
+    if (b === undefined) {
+      throw new Error("Missing closing contour point.");
+    }
 
     return Math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-9 ? [[a, b]] : [];
   });
@@ -54,8 +64,9 @@ const meet = ([a, b]: [Vec, Vec], [c, d]: [Vec, Vec]): boolean => {
   if (
     ((d1 > tiny && d2 < -tiny) || (d1 < -tiny && d2 > tiny)) &&
     ((d3 > tiny && d4 < -tiny) || (d3 < -tiny && d4 > tiny))
-  )
+  ) {
     return true;
+  }
 
   return (
     (Math.abs(d1) <= tiny && within(c, d, a)) ||
@@ -65,13 +76,13 @@ const meet = ([a, b]: [Vec, Vec], [c, d]: [Vec, Vec]): boolean => {
   );
 };
 
-const crosses = (a: readonly Vec[], b: readonly Vec[]): boolean => {
+const crosses = (a: ReadonlyArray<Vec>, b: ReadonlyArray<Vec>): boolean => {
   const others = edgesOf(b);
 
   return edgesOf(a).some((edge) => others.some((other) => meet(edge, other)));
 };
 
-const tangled = (ring: readonly Vec[]): boolean => {
+const tangled = (ring: ReadonlyArray<Vec>): boolean => {
   const edges = edgesOf(ring);
 
   return edges.some((edge, i) =>
@@ -81,11 +92,14 @@ const tangled = (ring: readonly Vec[]): boolean => {
   );
 };
 
-const inside = (ring: readonly Vec[], [x, y]: Vec): boolean => {
+const inside = (ring: ReadonlyArray<Vec>, [x, y]: Vec): boolean => {
   let odd = false;
 
-  for (const [[ax, ay], [bx, by]] of edgesOf(ring))
-    if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) odd = !odd;
+  for (const [[ax, ay], [bx, by]] of edgesOf(ring)) {
+    if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) {
+      odd = !odd;
+    }
+  }
 
   return odd;
 };
@@ -106,80 +120,93 @@ const tidy = (contour: Contour): Contour => {
   return { ...contour, curves };
 };
 
-const closed = (outline: Outline, what: string): Contour[] => {
+const closed = (outline: Outline, what: string): [Contour, ...Array<Contour>] => {
   const contours = contoursOf(outline);
+  const [first, ...rest] = contours;
 
-  if (contours.length === 0 || contours.some((contour) => !contour.closed))
+  if (first === undefined || contours.some((contour) => !contour.closed)) {
     throw new SceneError(
       `subtract() needs closed shapes, and ${what} is open. Close it, or use a rect, circle, ellipse or polygon.`,
     );
+  }
 
-  return contours;
+  return [first, ...rest];
 };
 
-export const subtract = (base: Geometry, ...cuts: readonly Geometry[]): Outline => {
+export const subtract = (base: Geometry, ...cuts: ReadonlyArray<Geometry>): Outline => {
   const outline = outlineOf(base);
   const [outer, ...holes] = closed(outline, "the base");
 
-  if (holes.length > 0 && !(outline.kind === "path" && outline.rule === "evenodd"))
+  if (holes.length > 0 && !(outline.kind === "path" && outline.rule === "evenodd")) {
     throw new SceneError(
       "subtract() takes a base of one outline, or one subtract() already made. A shape made of several outlines has no one edge to cut holes inside.",
     );
-  const ring = flatten(outer!);
+  }
+  const ring = flatten(outer);
 
-  if (tangled(ring))
+  if (tangled(ring)) {
     throw new SceneError("subtract() needs a base whose edge never crosses itself.");
-  const kept: { readonly contour: Contour; readonly ring: Vec[]; readonly what: string }[] = [];
+  }
+  const kept: Array<{
+    readonly contour: Contour;
+    readonly ring: [Vec, ...Array<Vec>];
+    readonly what: string;
+  }> = [];
 
   const given = [
     ...holes.map((contour, i) => ({ contour, what: `the base's hole ${i + 1}` })),
     ...cuts.flatMap((cut, i) => {
       const contours = closed(outlineOf(cut), `cut ${i + 1}`);
 
-      if (contours.length > 1)
+      if (contours.length > 1) {
         throw new SceneError(
           `subtract() cuts one outline at a time, and cut ${i + 1} has ${contours.length}. Pass each as a cut of its own.`,
         );
+      }
 
-      return [{ contour: contours[0]!, what: `cut ${i + 1}` }];
+      return [{ contour: contours[0], what: `cut ${i + 1}` }];
     }),
   ];
 
   for (const { contour, what } of given) {
     const own = flatten(contour);
 
-    if (tangled(own))
+    if (tangled(own)) {
       throw new SceneError(
         `subtract() needs cuts whose edges never cross themselves, and ${what}'s does.`,
       );
+    }
 
-    if (crosses(own, ring))
+    if (crosses(own, ring)) {
       throw new SceneError(
         `subtract() cuts holes that lie wholly inside the base or wholly outside it, and ${what} crosses or touches the base's edge. Draw that outline with path() instead.`,
       );
+    }
 
-    if (!inside(ring, own[0]!)) {
-      if (inside(own, ring[0]!))
+    if (!inside(ring, own[0])) {
+      if (inside(own, ring[0])) {
         throw new SceneError(
           `subtract()'s ${what} covers the whole base, so nothing would be left.`,
         );
+      }
       continue;
     }
 
     const other = kept.find(
-      (each) => crosses(own, each.ring) || inside(each.ring, own[0]!) || inside(own, each.ring[0]!),
+      (each) => crosses(own, each.ring) || inside(each.ring, own[0]) || inside(own, each.ring[0]),
     );
 
-    if (other)
+    if (other) {
       throw new SceneError(
         `subtract()'s ${what} overlaps or touches ${other.what}, and holes that overlap don't cut cleanly. Draw them as one hole.`,
       );
+    }
     kept.push({ contour, ring: own, what });
   }
 
   return {
     kind: "path",
-    contours: [outer!, ...kept.map((each) => each.contour)].map(tidy),
+    contours: [outer, ...kept.map((each) => each.contour)].map(tidy),
     rule: "evenodd",
   };
 };

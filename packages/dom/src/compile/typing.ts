@@ -1,17 +1,10 @@
-import {
-  chars,
-  span,
-  track,
-  typed,
-  type Anim,
-  type Span,
-  type Split,
-  type Track,
-  type Typed,
-} from "svjeez";
+import { chars, span, track, typed } from "svjeez";
+import type { Anim, Span, Split, Track, Typed } from "svjeez";
 import type { ElementNode, Run, TextNode } from "../schema.ts";
 import type { State } from "../record.ts";
-import { isElement, type Paired } from "./pair.ts";
+import { required } from "../required.ts";
+import { isElement } from "./pair.ts";
+import type { Paired } from "./pair.ts";
 
 /** A text that changes from one state to the next, and what the compiler knows of the element it is in. */
 export interface TextChange {
@@ -79,10 +72,13 @@ const textsOf = (root: Paired<ElementNode>): Map<string, Seen> => {
   const out = new Map<string, Seen>();
 
   const visit = ({ node, children }: Paired<ElementNode>, path: string): void => {
-    for (const kid of children)
-      if (kid.node.type === "text")
+    for (const kid of children) {
+      if (kid.node.type === "text") {
         out.set(`${path}/${kid.key}`, { node: kid.node, element: node });
-      else if (isElement(kid)) visit(kid, `${path}/${kid.key}`);
+      } else if (isElement(kid)) {
+        visit(kid, `${path}/${kid.key}`);
+      }
+    }
   };
 
   visit(root, root.key);
@@ -109,9 +105,9 @@ const sameLook = (a: Run, b: Run): boolean =>
  * Its placeholder is not part of what it types. It types every change by the split of the first one typed.
  */
 export const typings = (
-  roots: readonly Paired<ElementNode>[],
-  states: readonly State[],
-  spans: readonly Span[],
+  roots: ReadonlyArray<Paired<ElementNode>>,
+  states: ReadonlyArray<State>,
+  spans: ReadonlyArray<Span>,
   policy: TextPolicy,
   measurable: (run: Run) => boolean,
 ): Map<string, Typing> => {
@@ -124,69 +120,90 @@ export const typings = (
     const runs = seen.flatMap((one) => (one && !one.node.placeholder ? [plain(one.node)] : []));
     const look = runs[0];
 
-    if (!look || runs.some((run) => !run || !sameLook(run, look)) || !measurable(look)) continue;
+    if (!look || runs.some((run) => !run || !sameLook(run, look)) || !measurable(look)) {
+      continue;
+    }
 
     const shown = seen.map((one) =>
-      one ? (one.node.placeholder ? "" : one.node.runs[0]!.text) : undefined,
+      one
+        ? one.node.placeholder
+          ? ""
+          : required(one.node.runs[0], "plain text run").text
+        : undefined,
     );
 
     const texts = shown.map(
       (one, i) =>
         one ??
         shown.slice(0, i).findLast((each) => each !== undefined) ??
-        shown.find((each) => each !== undefined)!,
+        required(
+          shown.find((each) => each !== undefined),
+          "shown text",
+        ),
     );
 
     const moves = texts.map((to, i): TextTransition | undefined => {
       const from = texts[i - 1];
 
-      if (from === undefined || from === to) return undefined;
+      if (from === undefined || from === to) {
+        return undefined;
+      }
       const [before, after] = [seen[i - 1], seen[i]];
-      const { tag, part } = (after ?? before)!.element;
+      const { tag, part } = required(after ?? before, "text change element").element;
+      const state = required(states[i], "text change state");
 
       const change: TextChange = {
         from,
         to,
-        state: states[i]!.name,
+        state: state.name,
         tag,
         ...(part !== undefined && { part }),
         field: FIELDS.has(tag),
         focused: !!(before?.element.focused || after?.element.focused),
       };
 
-      return (states[i]!.text ?? policy)(change) ?? fade;
+      return (state.text ?? policy)(change) ?? fade;
     });
 
     const by = moves.find((move) => move?.kind === "typing");
 
-    if (by?.kind !== "typing") continue;
+    if (by?.kind !== "typing") {
+      continue;
+    }
 
-    let value: Track<string> = track(texts[0]!);
+    let value: Track<string> = track(required(texts[0], "initial text"));
     let hint: Track<number> = track(1);
 
     moves.forEach((move, i) => {
-      if (!move) return;
-      const { start, duration } = spans[i - 1]!;
+      if (!move) {
+        return;
+      }
+      const { start, duration } = required(spans[i - 1], "text transition span");
+      const text = required(texts[i], "transition text");
 
       value =
-        move.kind === "fade"
-          ? value.set(texts[i]!, span(start))
-          : value.to(texts[i]!, span(start, duration));
+        move.kind === "fade" ? value.set(text, span(start)) : value.to(text, span(start, duration));
 
       const quick = Math.min(0.1, duration);
       const [from, to] = [seen[i - 1]?.node.placeholder, seen[i]?.node.placeholder];
 
-      if (from && !to) hint = hint.to(0, span(start, quick));
+      if (from && !to) {
+        hint = hint.to(0, span(start, quick));
+      }
 
-      if (!from && to) hint = hint.to(1, span(start + duration - quick, quick));
+      if (!from && to) {
+        hint = hint.to(1, span(start + duration - quick, quick));
+      }
     });
 
     const focus = seen.map((one) => (one?.element.focused ? 1 : 0));
 
     const opacity = focus.reduce<Track<number>>(
       (made, on, i) =>
-        i > 0 && on !== focus[i - 1] ? made.set(on, span(spans[i - 1]!.start)) : made,
-      track(focus[0]!),
+        i > 0 && on !== focus[i - 1]
+          ? made.set(on, span(required(spans[i - 1], "focus span").start))
+          : made,
+      track(required(focus[0], "initial focus")),
     );
 
     const steady = seen.every((one) => !one || one.element.focused);

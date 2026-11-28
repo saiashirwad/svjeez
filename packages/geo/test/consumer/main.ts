@@ -1,5 +1,7 @@
-import { globe, project, type GeoData, type GeoMap, type Globe, type Turning } from "@svjeez/geo";
-import { span, type Geometry, type Vec } from "svjeez";
+import { globe, project } from "@svjeez/geo";
+import type { GeoData, GeoMap, Globe, Turning } from "@svjeez/geo";
+import { span } from "svjeez";
+import type { Geometry, Vec } from "svjeez";
 
 const land: GeoData = { type: "FeatureCollection", features: [] };
 

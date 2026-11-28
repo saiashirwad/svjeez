@@ -1,21 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Run,
-  Text,
-  chars,
-  ease,
-  font,
-  scene,
-  span,
-  track,
-  typed,
-  words,
-  type SceneElement,
-  type Split,
-  type TextProps,
-} from "svjeez";
+import { Run, Text, chars, ease, font, scene, span, track, typed, words } from "svjeez";
+import type { SceneElement, Split, TextProps } from "svjeez";
 
-import { check, isLane, svg, valueAt, type Model } from "svjeez/tools";
+import { check, isLane, svg, valueAt } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { editOf, typing } from "../src/author/typed";
 import { blendNumber } from "../src/model/sample";
 import { mixVec } from "../src/model/steps";
@@ -41,7 +29,9 @@ const typedText = (content: TextProps["children"], duration = 4) =>
 const groupOf = (model: Model.Scene) => {
   const node = model.root.kind === "group" ? model.root.children[0] : undefined;
 
-  if (node?.kind !== "group" || !node.authored?.count) throw new Error("expected typed text");
+  if (node?.kind !== "group" || !node.authored?.count) {
+    throw new Error("expected typed text");
+  }
 
   return node;
 };
@@ -53,7 +43,9 @@ const textsOf = (model: Model.Scene) => ticksOf(model).map((tick) => tick.text);
 const partsOf = (model: Model.Scene) => {
   const [inner] = groupOf(model).children;
 
-  if (inner?.kind !== "group") throw new Error("expected the typed group");
+  if (inner?.kind !== "group") {
+    throw new Error("expected the typed group");
+  }
   const words = inner.children.filter((child) => child.kind === "text");
   const caret = inner.children.find((child) => child.kind === "shape");
 
@@ -68,12 +60,14 @@ const drawnAt = (model: Model.Scene, t: number): string =>
     .words.map((node) => {
       const clip = valueAt(node.clip!, t, held);
 
-      if (clip.kind !== "points") throw new Error("expected a clip");
+      if (clip.kind !== "points") {
+        throw new Error("expected a clip");
+      }
       const right = clip.points[1]![0];
       const [run] = node.lines[0]!.runs;
       let x = run!.at[0];
 
-      return [...run!.text]
+      return Array.from(run!.text)
         .filter((_, i) => {
           x += run!.advances[i]!;
 
@@ -122,6 +116,10 @@ describe("edits", () => {
   });
 });
 
+const pairsASplitOfItsOwnTypesInItsOwn: Split = (text) => text.match(/[^]{1,2}/gu) ?? [];
+
+const lossyWhatItCanTDoItSays: Split = (text) => text.split(" ");
+
 describe("typed()", () => {
   test("types one character at a time, evenly by default, done at the end of its span", () => {
     const model = typedText(typed(track("").to("abcd", span(1, 2))));
@@ -169,8 +167,9 @@ describe("typed()", () => {
   });
 
   test("a split of its own types in its own units", () => {
-    const pairs: Split = (text) => text.match(/[^]{1,2}/gu) ?? [];
-    const model = typedText(typed(track("").to("abcde", span(0, 1.5)), { by: pairs }));
+    const model = typedText(
+      typed(track("").to("abcde", span(0, 1.5)), { by: pairsASplitOfItsOwnTypesInItsOwn }),
+    );
 
     expect(textsOf(model)).toEqual(["", "ab", "abcd", "abcde"]);
   });
@@ -203,7 +202,9 @@ describe("typed()", () => {
     const model = typedText(typed(track("").to("abc", span(1, 1.5)), { caret: true }));
     const { caret } = partsOf(model);
 
-    if (caret?.kind !== "shape") throw new Error("expected a caret");
+    if (caret?.kind !== "shape") {
+      throw new Error("expected a caret");
+    }
     expect(valueAt(caret.at, 0.5, mixVec)[0]).toBe(0);
     expect(valueAt(caret.at, 3, mixVec)[0]).toBe(3 * CHAR);
 
@@ -249,6 +250,7 @@ describe("typed()", () => {
     const t = typed(track("").to("ab", span(0, 1)));
 
     // SAFETY: a <Run> takes no typed() by its types, but a caller without types can pass one.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
     expect(() => typedText(<Run>{t as never}</Run>)).toThrow("typed() goes straight in its <Text>");
     expect(() => typedText([t, t])).toThrow("holds 2 typed()s");
     expect(() => typedText([t, "!"])).toThrow("has words after its typed()");
@@ -263,12 +265,11 @@ describe("typed()", () => {
       "typed text is one line",
     );
     // SAFETY: a caller without types can pass anything.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
     expect(() => typed("a", { by: "word" as never })).toThrow("takes a split for by");
 
-    const lossy: Split = (text) => text.split(" ");
-
-    expect(() => typedText(typed(track("").to("a b", span(0, 1)), { by: lossy }))).toThrow(
-      "which isn't the text in pieces",
-    );
+    expect(() =>
+      typedText(typed(track("").to("a b", span(0, 1)), { by: lossyWhatItCanTDoItSays })),
+    ).toThrow("which isn't the text in pieces");
   });
 });

@@ -30,11 +30,13 @@ const server = Bun.serve({
   fetch: ({ url }) => {
     const { pathname } = new URL(url);
 
-    if (pathname === "/space.ttf")
+    if (pathname === "/space.ttf") {
       return new Response(FONT, { headers: { "content-type": "font/ttf" } });
+    }
 
-    if (pathname === "/dot.png")
+    if (pathname === "/dot.png") {
       return new Response(IMAGE, { headers: { "content-type": "image/png" } });
+    }
 
     return new Response(html, { headers: { "content-type": "text/html" } });
   },

@@ -1,3 +1,4 @@
+import { required } from "../required.ts";
 /**
  * The same scene as ../drawing-primitives/index.tsx, written with only the geometry API that existed before brush, blob, scatter and limb:
  * Bézier handles, a placement loop and hand-written inverse kinematics. Kept for comparison.
@@ -23,11 +24,10 @@ import {
   span,
   spline,
   track,
-  type Geometry,
-  type Vec,
 } from "svjeez";
+import type { Geometry, Vec } from "svjeez";
 
-const STEM: Vec[] = [
+const STEM: Array<Vec> = [
   [320, 300],
   [312, 240],
   [330, 180],
@@ -61,7 +61,7 @@ const PETAL = path()
 /** Seven leaves up the stem, alternating sides, each turned to the stem and nudged a little at random. */
 const next = random(2);
 const stemLine = spline(STEM);
-const leaves: Geometry[] = [];
+const leaves: Array<Geometry> = [];
 
 for (let i = 0; i < 7; i++) {
   const wobble = () => (next() * 2 - 1) * 0.3;
@@ -119,7 +119,7 @@ export default scene(
         rotate={track(0)
           .to(3, span(0, 2), { curve: ease.inOut })
           .to(0, span(2, 2), { curve: ease.inOut })}
-        origin={{ frame: STEM[0]! }}
+        origin={{ frame: required(STEM[0]) }}
       >
         <Shape geometry={STEM_OUTLINE} fill="#4F772D" />
         {leaves.map((leaf, i) => (
@@ -127,10 +127,10 @@ export default scene(
         ))}
         <Shape
           geometry={around(7, (deg) => rotated(moved(PETAL, [9, 0]), deg))}
-          offset={STEM.at(-1)!}
+          offset={STEM.at(-1)}
           fill="#F2C14E"
         />
-        <Shape geometry={circle(6)} offset={STEM.at(-1)!} fill="#E07A5F" />
+        <Shape geometry={circle(6)} offset={STEM.at(-1)} fill="#E07A5F" />
       </Group>
       <Shape geometry={POT} fill="#C1663E" />
       <Shape geometry={rect(150, 18, { radius: 6 })} at={[245, 290]} fill="#A9512F" />

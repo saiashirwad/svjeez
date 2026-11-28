@@ -1,7 +1,8 @@
 ---
 import type { HTMLAttributes } from "astro/types";
 import type { Poster, SceneModule } from "@svjeez/vite";
-import { getScene, type SceneSource } from "@svjeez/vite/scene";
+import { getScene } from '@svjeez/vite/scene';
+import type { SceneSource } from '@svjeez/vite/scene';
 
 type Props = Omit<HTMLAttributes<"img">, "src" | "srcset" | "sizes" | "width" | "height"> & {
   /** A `?svjeez` import, or a scene file's default export. */
@@ -23,9 +24,9 @@ const image = isModule(scene) ? scene : getScene(scene);
 const posters = image.posters;
 const text = alt ?? (image.desc || image.title);
 
-const set = (list: readonly Poster[]) => list.map((one) => `${one.src} ${one.width}w`).join(", ");
+const set = (list: ReadonlyArray<Poster>) => list.map((one) => `${one.src} ${one.width}w`).join(", ");
 const sizes = poster && poster !== true ? poster.sizes : undefined;
-const widest = (list: readonly Poster[]) => list.at(-1)!.src;
+const widest = (list: ReadonlyArray<Poster>) => list.at(-1)?.src;
 ---
 
 {
@@ -33,7 +34,7 @@ const widest = (list: readonly Poster[]) => list.at(-1)!.src;
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset={set(posters.dark)} sizes={sizes} />
       <img
-        src={posters.light[0]!.src}
+        src={posters.light[0]?.src}
         srcset={set(posters.light)}
         sizes={sizes}
         width={image.width}

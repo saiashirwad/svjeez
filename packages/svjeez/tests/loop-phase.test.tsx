@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
-import { ease, span, track, type Track } from "svjeez";
+import { ease, span, track } from "svjeez";
+import type { Track } from "svjeez";
 import { valueAt } from "svjeez/tools";
-import { laneOf, mixNumber, type Timing } from "../src/model/steps";
+import { laneOf, mixNumber } from "../src/model/steps";
+import type { Timing } from "../src/model/steps";
 import { passageOf } from "../src/author/track";
 
 const DURATION = 4;

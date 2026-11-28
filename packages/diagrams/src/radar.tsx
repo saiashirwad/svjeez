@@ -1,44 +1,22 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  ease,
-  enter,
-  path,
-  polygon,
-  rect,
-  type Geometry,
-  type SceneElement,
-  type Span,
-  type Vec,
-  type Child,
-} from "svjeez";
+import { Group, Shape, Text, circle, ease, enter, path, polygon, rect } from "svjeez";
+import type { Geometry, SceneElement, Span, Vec, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import {
-  checkIds,
-  extent,
-  look,
-  partsOf,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Reveal,
-} from "./kit.tsx";
+import { checkIds, extent, look, partsOf, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Reveal } from "./kit.tsx";
 import { series } from "./series.ts";
 
 export interface RadarCurve {
   readonly label?: string;
   /** One value per axis, in axis order. */
-  readonly values: readonly number[];
+  readonly values: ReadonlyArray<number>;
 }
 
-export interface RadarSpec<C extends Record<string, readonly number[] | RadarCurve>> {
+export interface RadarSpec<C extends Record<string, ReadonlyArray<number> | RadarCurve>> {
   readonly title?: string;
   /** The label of each axis, at least three, clockwise from the top. */
-  readonly axes: readonly string[];
+  readonly axes: ReadonlyArray<string>;
   readonly curves: C;
   /** The value at the rim. Defaults to the largest value. */
   readonly max?: number;
@@ -63,13 +41,16 @@ const PAD = 12;
 const TENSION = 0.17;
 const MAX_TICKS = 32;
 
-const isValues = (c: readonly number[] | RadarCurve): c is readonly number[] => Array.isArray(c);
+const isValues = (c: ReadonlyArray<number> | RadarCurve): c is ReadonlyArray<number> =>
+  Array.isArray(c);
 
 const round = (n: number): number => Math.round(n * 100) / 100;
 
-const smooth = (points: readonly Vec[]): Geometry => {
+const smooth = (points: ReadonlyArray<Vec>): Geometry => {
   const n = points.length;
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const at = (k: number): Vec => points[(k + n) % n]!;
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   let shape = path().moveTo(points[0]!);
 
   for (let i = 0; i < n; i++) {
@@ -85,7 +66,7 @@ const smooth = (points: readonly Vec[]): Geometry => {
   return shape.close();
 };
 
-export function radar<const C extends Record<string, readonly number[] | RadarCurve>>(
+export function radar<const C extends Record<string, ReadonlyArray<number> | RadarCurve>>(
   spec: RadarSpec<C>,
   options: RadarOptions<NoInfer<keyof C & string>>,
 ): Radar<keyof C & string> {
@@ -97,7 +78,7 @@ export function radar<const C extends Record<string, readonly number[] | RadarCu
   const min = spec.min ?? 0;
   const graticule = spec.graticule ?? "circle";
 
-  const items = Object.entries<readonly number[] | RadarCurve>(spec.curves).map(([id, c]) => ({
+  const items = Object.entries<ReadonlyArray<number> | RadarCurve>(spec.curves).map(([id, c]) => ({
     id,
     label: isValues(c) ? id : (c.label ?? id),
     values: isValues(c) ? c : c.values,
@@ -106,41 +87,47 @@ export function radar<const C extends Record<string, readonly number[] | RadarCu
   const ids = items.map((c) => c.id);
   checkIds(ids, WHAT, "curve");
 
-  if (n < 3)
+  if (n < 3) {
     throw new SceneError(
       `${WHAT} has ${n} axes, and a radar needs at least 3.`,
       "Add axes so the curves enclose an area.",
     );
+  }
 
-  if (!(Number.isInteger(ticks) && ticks >= 1 && ticks <= MAX_TICKS))
+  if (!(Number.isInteger(ticks) && ticks >= 1 && ticks <= MAX_TICKS)) {
     throw new SceneError(
       `${WHAT} needs ticks to be a whole number from 1 to ${MAX_TICKS}, got ${ticks}.`,
       "Leave it out for 5 rings.",
     );
+  }
 
-  if (graticule !== "circle" && graticule !== "polygon")
+  if (graticule !== "circle" && graticule !== "polygon") {
     throw new SceneError(
       `${WHAT} graticule must be "circle" or "polygon", got ${JSON.stringify(graticule)}.`,
     );
+  }
 
   for (const c of items) {
-    if (c.values.length !== n)
+    if (c.values.length !== n) {
       throw new SceneError(
         `${WHAT} curve "${c.id}" has ${c.values.length} values for ${n} axes.`,
         "Give each curve one value per axis.",
       );
+    }
 
-    if (!c.values.every(Number.isFinite))
+    if (!c.values.every(Number.isFinite)) {
       throw new SceneError(`${WHAT} curve "${c.id}" has a value that is not a finite number.`);
+    }
   }
 
   const max = spec.max ?? Math.max(...items.flatMap((c) => c.values));
 
-  if (!(Number.isFinite(max) && max > min))
+  if (!(Number.isFinite(max) && max > min)) {
     throw new SceneError(
       `${WHAT} needs max above min, got max ${max} and min ${min}.`,
       "Set max higher than min, or give a curve a value above min.",
     );
+  }
   const shown = schedule(options.reveal, ids, WHAT);
   const R = Math.round(l.size * 11);
   const at = R * 1.05 + 8;
@@ -152,6 +139,7 @@ export function radar<const C extends Record<string, readonly number[] | RadarCu
   });
 
   const labels = spec.axes.map((label, i) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const [ux, uy] = unit[i]!;
     const w = l.measure(label, l.small, l.weight);
     const h = l.small * 1.4;
@@ -198,10 +186,11 @@ export function radar<const C extends Record<string, readonly number[] | RadarCu
     path(),
   );
 
-  const outline = (values: readonly number[]): Geometry => {
+  const outline = (values: ReadonlyArray<number>): Geometry => {
     const points = values.map((v, i): Vec => {
       const r = (R * (Math.min(Math.max(v, min), max) - min)) / (max - min);
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return [round(unit[i]![0] * r), round(unit[i]![1] * r)];
     });
 

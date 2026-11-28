@@ -1,18 +1,6 @@
 import { Chart, area, bars, curve } from "@svjeez/charts";
-import {
-  Group,
-  Shape,
-  Text,
-  ease,
-  enter,
-  exit,
-  line,
-  rect,
-  scene,
-  span,
-  track,
-  type Paint,
-} from "svjeez";
+import { Group, Shape, Text, ease, enter, exit, line, rect, scene, span, track } from "svjeez";
+import type { Paint } from "svjeez";
 import { geist } from "../fonts/faces";
 import { mono, theme } from "../theme";
 
@@ -123,6 +111,8 @@ export default scene(
             ),
           ]}
         >
+          {/* Scale accessors are closure-backed functions; neither reads `this`. */}
+          {/* oxlint-disable-next-line typescript/unbound-method */}
           {({ x, y }) => (
             <Group key="ships" motion={rise(2.8)}>
               <Shape

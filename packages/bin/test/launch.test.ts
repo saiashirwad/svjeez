@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { TARGETS } from "../scripts/binary.ts";
-import { standIn, type StandIn } from "../scripts/release.ts";
+import { standIn } from "../scripts/release.ts";
+import type { StandIn } from "../scripts/release.ts";
 import { assetFor, launch } from "../src/launch";
 
 type Files = Readonly<Record<string, Uint8Array>>;

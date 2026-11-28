@@ -3,7 +3,15 @@ import { Array, Console, Effect, FileSystem, Function, Option, Path } from "effe
 import { ChildProcess } from "effect/process";
 import { ScriptError } from "../../../scripts/errors";
 import { run } from "../../../scripts/process";
-import * as Services from "../../../scripts/services";
+import { layer as services } from "../../../scripts/services";
+
+const check = <A, E, R>(name: string, effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.andThen(Console.log(`✓ ${name}`)),
+    Effect.mapError((cause) => new ScriptError({ message: `The "${name}" check failed.`, cause })),
+    Effect.tapCause(Effect.logError),
+    Effect.mapError(() => name),
+  );
 
 Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -13,16 +21,6 @@ Effect.gen(function* () {
   const dir = yield* fs.makeTempDirectoryScoped({ prefix: "svjeez-package-" });
   const consumer = path.join(dir, "consumer");
   const quickstart = path.join(dir, "quickstart");
-
-  const check = <A, E, R>(name: string, effect: Effect.Effect<A, E, R>) =>
-    effect.pipe(
-      Effect.andThen(Console.log(`✓ ${name}`)),
-      Effect.mapError(
-        (cause) => new ScriptError({ message: `The "${name}" check failed.`, cause }),
-      ),
-      Effect.tapCause(Effect.logError),
-      Effect.mapError(() => name),
-    );
 
   const tarball = path.join(
     dir,
@@ -200,10 +198,11 @@ export { renderFrames };
             !(yield* fs.readFileString(path.join(quickstart, "hello.svg"))).includes(
               `>${title}</title>`,
             )
-          )
+          ) {
             return yield* new ScriptError({
               message: "The README quickstart did not render its scene.",
             });
+          }
         }),
       ),
       ...[
@@ -240,8 +239,9 @@ export { renderFrames };
     `package checks ${failed.length === 0 ? "passed" : "failed"} on ${process.version}`,
   );
 
-  if (failed.length > 0)
+  if (failed.length > 0) {
     return yield* new ScriptError({
       message: `Package checks ${failed.join(", ")} failed on ${process.version}.`,
     });
-}).pipe(Effect.scoped, Effect.provide(Services.layer), BunRuntime.runMain);
+  }
+}).pipe(Effect.scoped, Effect.provide(services), BunRuntime.runMain);

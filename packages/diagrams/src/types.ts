@@ -13,7 +13,7 @@ export interface NodeStyle {
   readonly stroke?: Color;
   readonly color?: Color;
   readonly width?: number;
-  readonly dash?: readonly number[];
+  readonly dash?: ReadonlyArray<number>;
 }
 
 export type Labelled =
@@ -43,13 +43,13 @@ export type FlowchartEdge<N extends string> =
 
 export interface FlowchartGroup<N extends string> {
   readonly label: string;
-  readonly nodes: readonly N[];
+  readonly nodes: ReadonlyArray<N>;
 }
 
 export interface FlowchartSpec<N extends string = string> {
   readonly nodes: Readonly<Record<N, Labelled>>;
   readonly groups?: Readonly<Record<string, FlowchartGroup<N>>>;
-  readonly edges: readonly FlowchartEdge<N>[];
+  readonly edges: ReadonlyArray<FlowchartEdge<N>>;
 }
 
 export type SequenceBlockKind = "loop" | "alt" | "opt" | "par" | "critical" | "break" | "rect";
@@ -57,7 +57,7 @@ export type SequenceBlockKind = "loop" | "alt" | "opt" | "par" | "critical" | "b
 /** Messages inside one section of a block: `else` for alt, `and` for par, `option` for critical. */
 export interface SequenceSection<A extends string> {
   readonly label?: string;
-  readonly messages: readonly SequenceMessage<A>[];
+  readonly messages: ReadonlyArray<SequenceMessage<A>>;
 }
 
 /** A labelled frame around the messages it holds; `rect` is a plain coloured background. */
@@ -67,9 +67,9 @@ export interface SequenceBlock<A extends string> {
   /** For `rect`: `#rrggbb`, blended into the background by `opacity` (default 1). */
   readonly color?: Hex;
   readonly opacity?: number;
-  readonly messages: readonly SequenceMessage<A>[];
+  readonly messages: ReadonlyArray<SequenceMessage<A>>;
   /** Further sections after the first, each behind a dashed divider. */
-  readonly sections?: readonly SequenceSection<A>[];
+  readonly sections?: ReadonlyArray<SequenceSection<A>>;
 }
 
 export type SequenceMessage<A extends string> =
@@ -104,14 +104,14 @@ export interface SequenceBox<A extends string> {
   readonly color?: Hex;
   readonly opacity?: number;
   /** Consecutive actors, in actor order. */
-  readonly actors: readonly A[];
+  readonly actors: ReadonlyArray<A>;
 }
 
 export interface SequenceSpec<A extends string = string> {
   readonly actors: Readonly<Record<A, Labelled>>;
-  readonly messages: readonly SequenceMessage<A>[];
+  readonly messages: ReadonlyArray<SequenceMessage<A>>;
   readonly title?: string;
-  readonly boxes?: readonly SequenceBox<A>[];
+  readonly boxes?: ReadonlyArray<SequenceBox<A>>;
 }
 
 export interface StateRegion {
@@ -126,7 +126,7 @@ export type StateSpec =
       readonly final?: boolean;
       readonly role?: NodeRole;
       /** Description lines drawn under the name. */
-      readonly detail?: readonly string[];
+      readonly detail?: ReadonlyArray<string>;
     }
   /** A small diamond ("choice") or a thick bar ("bar", for a fork or join). */
   | { readonly kind: "choice" | "bar" }
@@ -138,7 +138,7 @@ export type StateSpec =
       readonly initial: string;
       readonly direction?: Direction;
       /** Concurrent regions drawn after this one, each with its own states and start. */
-      readonly parallel?: readonly StateRegion[];
+      readonly parallel?: ReadonlyArray<StateRegion>;
     };
 
 export interface StateNote<S extends string = string> {
@@ -155,8 +155,8 @@ export type StateTransition<S extends string> =
 export interface StateMachineSpec {
   readonly states: Readonly<Record<string, StateSpec>>;
   readonly initial: string;
-  readonly transitions: readonly StateTransition<string>[];
-  readonly notes?: readonly StateNote[];
+  readonly transitions: ReadonlyArray<StateTransition<string>>;
+  readonly notes?: ReadonlyArray<StateNote>;
 }
 
 export type TreeSpec<N extends string> =
@@ -186,7 +186,7 @@ export interface LaneLink<L extends string> {
 
 export interface LanesSpec<L extends string = string> {
   readonly lanes: Readonly<Record<L, Labelled>>;
-  readonly spans?: readonly LaneBar<L>[];
-  readonly events?: readonly LaneEvent<L>[];
-  readonly links?: readonly LaneLink<L>[];
+  readonly spans?: ReadonlyArray<LaneBar<L>>;
+  readonly events?: ReadonlyArray<LaneEvent<L>>;
+  readonly links?: ReadonlyArray<LaneLink<L>>;
 }

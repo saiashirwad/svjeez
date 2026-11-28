@@ -23,8 +23,8 @@ import {
   scene,
   spline,
   tokens,
-  type Vec,
 } from "svjeez";
+import type { Vec } from "svjeez";
 import { svg } from "svjeez/tools";
 
 describe("geometry transforms and queries", () => {
@@ -72,8 +72,8 @@ describe("geometry transforms and queries", () => {
     expect(box.width).toBeCloseTo(40, 3);
     expect(box.height).toBeCloseTo(40, 3);
 
-    const angles: number[] = [];
-    const indices: number[] = [];
+    const angles: Array<number> = [];
+    const indices: Array<number> = [];
 
     const custom = around(
       3,
@@ -112,7 +112,7 @@ describe("geometry transforms and queries", () => {
       Math.hypot(ringPts[0]![0] - ringPts[2]![0], ringPts[0]![1] - ringPts[2]![1]),
     ).toBeCloseTo(20, 1);
 
-    const knots: readonly Vec[] = [
+    const knots: ReadonlyArray<Vec> = [
       [0, 0],
       [20, 30],
       [60, 10],

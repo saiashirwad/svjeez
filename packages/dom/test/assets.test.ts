@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { inlineAssets, type ElementNode } from "../src/index.ts";
+import { inlineAssets } from "../src/index.ts";
+import type { ElementNode } from "../src/index.ts";
 import { box, snapshot } from "./fixtures.ts";
 
 const image = (src: string) =>
@@ -29,11 +30,11 @@ const word = (family: string) => ({
   ],
 });
 
-const elements = (node: ElementNode): ElementNode[] =>
+const elements = (node: ElementNode): Array<ElementNode> =>
   node.children.filter((child): child is ElementNode => child.type === "element");
 
 const fake = () => {
-  const asked: string[] = [];
+  const asked: Array<string> = [];
 
   const fetch = async (url: string) => {
     asked.push(url);

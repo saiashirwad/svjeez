@@ -1,16 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chromium, type Browser } from "playwright-core";
+import { chromium } from "playwright-core";
+import type { Browser } from "playwright-core";
 import { scene } from "svjeez";
 import { svg } from "svjeez/tools";
-import {
-  captureScript,
-  compile,
-  type Corner,
-  type ElementNode,
-  type Side,
-  type Snapshot,
-  type SvgNode,
-} from "../src/index.ts";
+import { captureScript, compile } from "../src/index.ts";
+import type { Corner, ElementNode, Side, Snapshot, SvgNode } from "../src/index.ts";
 import type { Background, Matrix, Placement, Run as Captured } from "../src/schema.ts";
 import { words } from "./fixtures.ts";
 import { decompose } from "../src/compile/transform.ts";
@@ -179,6 +173,18 @@ describe("boxes", () => {
   });
 });
 
+const four = (style: Side["style"]) =>
+  draw(
+    box({
+      border: [
+        side(3, "rgb(0, 0, 0)", style),
+        side(3, "rgb(0, 0, 0)", style),
+        side(3, "rgb(0, 0, 0)", style),
+        side(3, "rgb(0, 0, 0)", style),
+      ],
+    }),
+  );
+
 describe("borders and outlines", () => {
   test("a uniform border is a stroke pulled in to sit inside the border box", () => {
     const out = draw(
@@ -194,18 +200,6 @@ describe("borders and outlines", () => {
   });
 
   test("dashed, dotted and double borders", () => {
-    const four = (style: Side["style"]) =>
-      draw(
-        box({
-          border: [
-            side(3, "rgb(0, 0, 0)", style),
-            side(3, "rgb(0, 0, 0)", style),
-            side(3, "rgb(0, 0, 0)", style),
-            side(3, "rgb(0, 0, 0)", style),
-          ],
-        }),
-      );
-
     expect(four("dashed").svg).toContain('stroke-dasharray="9 9"');
     expect(four("dotted").svg).toContain('stroke-linecap="round"');
     expect(four("double").svg).toContain('<rect x="0.5" y="0.5" width="99" height="59"');
@@ -251,17 +245,17 @@ describe("borders and outlines", () => {
   });
 });
 
-describe("shadows", () => {
-  const shadow = (props: Partial<NonNullable<ElementNode["shadows"]>[number]>) => ({
-    x: 2,
-    y: 3,
-    blur: 6,
-    spread: 0,
-    color: "rgba(0, 0, 0, 0.5)",
-    inset: false,
-    ...props,
-  });
+const shadow = (props: Partial<NonNullable<ElementNode["shadows"]>[number]>) => ({
+  x: 2,
+  y: 3,
+  blur: 6,
+  spread: 0,
+  color: "rgba(0, 0, 0, 0.5)",
+  inset: false,
+  ...props,
+});
 
+describe("shadows", () => {
   test("a plain outer shadow is core's shadow effect, cast only outside the box", () => {
     const out = draw(box({ shadows: [shadow({})] }));
 
@@ -370,15 +364,15 @@ describe("text", () => {
   });
 });
 
-describe("inline svg", () => {
-  const icon = (children: SvgNode[], attrs: Record<string, string> = {}): ElementNode =>
-    box({
-      tag: "svg",
-      rect: { x: 0, y: 0, width: 48, height: 48 },
-      clip: { x: true, y: true },
-      svg: { tag: "svg", attrs: { viewBox: "0 0 24 24", ...attrs }, style: {}, children },
-    });
+const icon = (children: Array<SvgNode>, attrs: Record<string, string> = {}): ElementNode =>
+  box({
+    tag: "svg",
+    rect: { x: 0, y: 0, width: 48, height: 48 },
+    clip: { x: true, y: true },
+    svg: { tag: "svg", attrs: { viewBox: "0 0 24 24", ...attrs }, style: {}, children },
+  });
 
+describe("inline svg", () => {
   test("the primitives become core shapes in a group scaled by the viewBox", () => {
     const out = draw(
       icon([
@@ -450,16 +444,16 @@ describe("inline svg", () => {
   });
 });
 
+const img = (src: string, objectFit = "fill") =>
+  box({
+    tag: "img",
+    rect: { x: 0, y: 0, width: 40, height: 40 },
+    image: { src, width: 2, height: 1, objectFit, objectPosition: "50% 50%" },
+  });
+
 describe("images", () => {
   const png =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEklEQVR4nGP4z8Dwn4GBgQEAFAMDAV5q6YwAAAAASUVORK5CYII=";
-
-  const img = (src: string, objectFit = "fill") =>
-    box({
-      tag: "img",
-      rect: { x: 0, y: 0, width: 40, height: 40 },
-      image: { src, width: 2, height: 1, objectFit, objectPosition: "50% 50%" },
-    });
 
   test("a data URL becomes a Picture, placed by object-fit", () => {
     const fill = draw(img(png));
@@ -479,17 +473,24 @@ describe("images", () => {
   });
 });
 
+const control = (props: Partial<ElementNode>): ElementNode =>
+  box({ tag: "input", rect: { x: 0, y: 0, width: 13, height: 13 }, ...props });
+
+const checkbox = (checked: boolean, indeterminate = false) =>
+  draw(
+    control({
+      control: { kind: "checkbox", checked, indeterminate, accent: "rgb(0, 117, 255)" },
+    }),
+  );
+
+const radio = (checked: boolean) =>
+  draw(
+    control({
+      control: { kind: "radio", checked, indeterminate: false, accent: "rgb(255, 0, 0)" },
+    }),
+  ).svg;
+
 describe("form controls", () => {
-  const control = (props: Partial<ElementNode>): ElementNode =>
-    box({ tag: "input", rect: { x: 0, y: 0, width: 13, height: 13 }, ...props });
-
-  const checkbox = (checked: boolean, indeterminate = false) =>
-    draw(
-      control({
-        control: { kind: "checkbox", checked, indeterminate, accent: "rgb(0, 117, 255)" },
-      }),
-    );
-
   test("a checked checkbox is an accent box with a tick; an unchecked one is a white box", () => {
     const on = checkbox(true);
     const off = checkbox(false);
@@ -510,13 +511,6 @@ describe("form controls", () => {
   });
 
   test("a radio is a circle, with a dot when checked", () => {
-    const radio = (checked: boolean) =>
-      draw(
-        control({
-          control: { kind: "radio", checked, indeterminate: false, accent: "rgb(255, 0, 0)" },
-        }),
-      ).svg;
-
     expect(radio(false)).toContain("<circle");
     expect(radio(false).match(/<circle/g)).toHaveLength(1);
     expect(radio(true).match(/<circle/g)).toHaveLength(2);
@@ -584,7 +578,7 @@ describe("keys", () => {
       ),
     );
 
-    const keys = (el: typeof element): string[] =>
+    const keys = (el: typeof element): Array<string> =>
       el.type === "group"
         ? [
             ...(String(el.props.key).startsWith("@") ? [] : [String(el.props.key)]),
@@ -697,41 +691,47 @@ describe("notes from capture", () => {
   });
 });
 
+/** A PNG's signature and header: all `picture()` reads of it. */
+const png = (width: number, height: number): string => {
+  const head = Buffer.alloc(24);
+
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head);
+  head.write("IHDR", 12);
+  head.writeUInt32BE(width, 16);
+  head.writeUInt32BE(height, 20);
+
+  return `data:image/png;base64,${head.toString("base64")}`;
+};
+
+const whole = (w: number, h: number) => ({ x: 0, y: 0, width: w, height: h });
+
+const place = (over: Partial<Placement>): Placement => ({
+  size: ["auto", "auto"],
+  position: [
+    { percent: 0, px: 0 },
+    { percent: 0, px: 0 },
+  ],
+  repeat: ["repeat", "repeat"],
+  origin: whole(100, 60),
+  clip: whole(100, 60),
+  ...over,
+});
+
+const image = (src: string, over: Parameters<typeof place>[0]): Background => ({
+  kind: "image",
+  src,
+  place: place(over),
+});
+
+const image$ = (out: { svg: string }) => out.svg.match(/<image[^>]*>/g) ?? [];
+
+const stops = (...colors: Array<string>) =>
+  colors.map((color, i) => ({
+    offset: i / (colors.length - 1),
+    color: { red: "rgb(255, 0, 0)", blue: "rgb(0, 0, 255)", lime: "rgb(0, 255, 0)" }[color]!,
+  }));
+
 describe("background images and gradient tiles", () => {
-  /** A PNG's signature and header: all `picture()` reads of it. */
-  const png = (width: number, height: number): string => {
-    const head = Buffer.alloc(24);
-
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head);
-    head.write("IHDR", 12);
-    head.writeUInt32BE(width, 16);
-    head.writeUInt32BE(height, 20);
-
-    return `data:image/png;base64,${head.toString("base64")}`;
-  };
-
-  const whole = (w: number, h: number) => ({ x: 0, y: 0, width: w, height: h });
-
-  const place = (over: Partial<Placement>): Placement => ({
-    size: ["auto", "auto"],
-    position: [
-      { percent: 0, px: 0 },
-      { percent: 0, px: 0 },
-    ],
-    repeat: ["repeat", "repeat"],
-    origin: whole(100, 60),
-    clip: whole(100, 60),
-    ...over,
-  });
-
-  const image = (src: string, over: Parameters<typeof place>[0]): Background => ({
-    kind: "image",
-    src,
-    place: place(over),
-  });
-
-  const image$ = (out: { svg: string }) => out.svg.match(/<image[^>]*>/g) ?? [];
-
   test("cover scales the image to fill the box, centered, and cuts it to the box", () => {
     const out = draw(
       box({
@@ -929,12 +929,6 @@ describe("background images and gradient tiles", () => {
     expect(draw(box({ border: faint, backgrounds: [layer] })).svg).toContain("<pattern");
   });
 
-  const stops = (...colors: string[]) =>
-    colors.map((color, i) => ({
-      offset: i / (colors.length - 1),
-      color: { red: "rgb(255, 0, 0)", blue: "rgb(0, 0, 255)", lime: "rgb(0, 255, 0)" }[color]!,
-    }));
-
   test("an elliptical radial gradient is a circular one scaled in a clipped group", () => {
     const out = draw(
       box({
@@ -1038,10 +1032,10 @@ describe("background images and gradient tiles", () => {
   });
 });
 
-describe("filter", () => {
-  const filtered = (filter: NonNullable<ElementNode["filter"]>) =>
-    draw(box({ background: "rgb(255, 0, 0)", filter }));
+const filtered = (filter: NonNullable<ElementNode["filter"]>) =>
+  draw(box({ background: "rgb(255, 0, 0)", filter }));
 
+describe("filter", () => {
   test("blur() is core's blur, with the same deviation", () => {
     const out = filtered([{ fn: "blur", radius: 4 }]);
 
@@ -1096,19 +1090,19 @@ describe("filter", () => {
   });
 });
 
-describe("text-shadow", () => {
-  const run = (shadows: NonNullable<Captured["shadows"]>) =>
-    draw(
-      box({
-        children: [
-          {
-            type: "text",
-            runs: [{ ...words("Hi").runs[0]!, shadows }],
-          },
-        ],
-      }),
-    );
+const run = (shadows: NonNullable<Captured["shadows"]>) =>
+  draw(
+    box({
+      children: [
+        {
+          type: "text",
+          runs: [{ ...words("Hi").runs[0]!, shadows }],
+        },
+      ],
+    }),
+  );
 
+describe("text-shadow", () => {
   test("one shadow is core's shadow on the text", () => {
     const out = run([{ x: 2, y: 3, blur: 6, color: "rgba(0, 0, 0, 0.5)" }]);
 
@@ -1132,10 +1126,10 @@ describe("text-shadow", () => {
   });
 });
 
-describe("clip-path", () => {
-  const clipped = (clipPath: NonNullable<ElementNode["clipPath"]>, at = { x: 5, y: 7 }) =>
-    draw(box({ rect: { ...at, width: 100, height: 60 }, background: "rgb(255, 0, 0)", clipPath }));
+const clipped = (clipPath: NonNullable<ElementNode["clipPath"]>, at = { x: 5, y: 7 }) =>
+  draw(box({ rect: { ...at, width: 100, height: 60 }, background: "rgb(255, 0, 0)", clipPath }));
 
+describe("clip-path", () => {
   test("a circle is an ellipse about its center", () => {
     const out = clipped({ kind: "ellipse", center: [50, 30], radius: [30, 30] });
 

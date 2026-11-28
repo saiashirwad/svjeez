@@ -1,3 +1,4 @@
+import { required } from "./required.ts";
 import { renderFrames } from "svjeez/frames";
 import mark from "../public/favicon.svg?raw";
 
@@ -8,7 +9,7 @@ export async function iconPng(size: number): Promise<Uint8Array> {
     scale: size / 208,
   });
 
-  return new Uint8Array(frames[0]!.png);
+  return new Uint8Array(required(frames[0]).png);
 }
 
 export const png = (bytes: Uint8Array) =>

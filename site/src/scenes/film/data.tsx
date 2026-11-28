@@ -1,9 +1,13 @@
+import { required } from "../../required.ts";
 import { createRequire } from "node:module";
 import { Chart, bars, curve, line as plotted } from "@svjeez/charts";
-import { project, type LonLat, type Topology } from "@svjeez/geo";
-import { Group, Shape, circle, ease, path, span, track, type SceneElement, type Vec } from "svjeez";
+import { project } from "@svjeez/geo";
+import type { LonLat, Topology } from "@svjeez/geo";
+import { Group, Shape, circle, ease, path, span, track } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { mono, theme } from "./kit";
 
+// oxlint-disable-next-line typescript/no-unsafe-assignment -- world-atlas ships this TopoJSON asset without TypeScript declarations.
 const world: Topology = createRequire(import.meta.url)("world-atlas/countries-110m.json");
 
 const SIZE: Vec = [400, 200];
@@ -21,14 +25,14 @@ const land = new Set(
 /** Every dot as a round cap on a stroke too short to see, all in one path. */
 const dots = [...land].reduce((drawn, cell) => {
   const [i, j] = cell.split(",").map(Number);
-  const [x, y] = [(i! + 0.5) * CELL, (j! + 0.5) * CELL];
+  const [x, y] = [(required(i) + 0.5) * CELL, (required(j) + 0.5) * CELL];
 
   return drawn.moveTo([x, y]).lineTo([x + 0.01, y]);
 }, path());
 
 const HUB: LonLat = [8.68, 50.11];
 
-const routes: LonLat[] = [
+const routes: Array<LonLat> = [
   [-122.42, 37.77],
   [139.69, 35.69],
   [-46.63, -23.55],
@@ -83,12 +87,12 @@ export const DotMap = ({ start }: { readonly start: number }): SceneElement => {
         <Shape
           geometry={map.route(HUB, to)}
           stroke={{ paint: theme.blue, width: 1.5, cap: "round" }}
-          draw={track(0).to(1, flights[i]!, { curve: ease.inOut })}
+          draw={track(0).to(1, required(flights[i]), { curve: ease.inOut })}
         />
       ))}
       <Pin at={HUB} when={start + 0.1} />
       {routes.map((to, i) => (
-        <Pin at={to} when={flights[i]!.end} />
+        <Pin at={to} when={required(flights[i]).end} />
       ))}
     </Group>
   );

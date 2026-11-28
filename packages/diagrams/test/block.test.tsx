@@ -1,11 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, circle, font, scene, span, type Child } from "svjeez";
+import { Group, Shape, circle, font, scene, span } from "svjeez";
+import type { Child } from "svjeez";
 
 import { SceneError, check, svg } from "svjeez/tools";
-import { blockDiagram, type BlockSpec } from "../src/block.tsx";
+import { blockDiagram } from "../src/block.tsx";
+import type { BlockSpec } from "../src/block.tsx";
 import type { DiagramColors } from "../src/kit.tsx";
 import type { Box } from "../src/layout/box.ts";
-import { block as place, type BlockCell } from "../src/layout/block.ts";
+import { block as place } from "../src/layout/block.ts";
+import type { BlockCell } from "../src/layout/block.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -31,7 +34,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -52,9 +57,18 @@ describe("block layout", () => {
       gap: 20,
     });
 
-    const a = out.boxes.get("a")!;
-    const b = out.boxes.get("b")!;
-    const c = out.boxes.get("c")!;
+    const a = out.boxes.get("a");
+    if (a === undefined || a === null) {
+      throw new Error("Expected a to be present.");
+    }
+    const b = out.boxes.get("b");
+    if (b === undefined || b === null) {
+      throw new Error("Expected b to be present.");
+    }
+    const c = out.boxes.get("c");
+    if (c === undefined || c === null) {
+      throw new Error("Expected c to be present.");
+    }
 
     expect(b.x).toBeGreaterThan(a.x + a.w);
     expect(b.y).toBe(a.y);
@@ -76,10 +90,22 @@ describe("block layout", () => {
       gap: 20,
     });
 
-    const a = out.boxes.get("a")!;
-    const b = out.boxes.get("b")!;
-    const c = out.boxes.get("c")!;
-    const d = out.boxes.get("d")!;
+    const a = out.boxes.get("a");
+    if (a === undefined || a === null) {
+      throw new Error("Expected a to be present.");
+    }
+    const b = out.boxes.get("b");
+    if (b === undefined || b === null) {
+      throw new Error("Expected b to be present.");
+    }
+    const c = out.boxes.get("c");
+    if (c === undefined || c === null) {
+      throw new Error("Expected c to be present.");
+    }
+    const d = out.boxes.get("d");
+    if (d === undefined || d === null) {
+      throw new Error("Expected d to be present.");
+    }
 
     expect(b.w).toBeCloseTo(2 * a.w + 20);
     expect(c.x).toBe(a.x);
@@ -98,9 +124,18 @@ describe("block layout", () => {
       gap: 20,
     });
 
-    const g = out.boxes.get("g")!;
-    const x = out.boxes.get("x")!;
-    const y = out.boxes.get("y")!;
+    const g = out.boxes.get("g");
+    if (g === undefined || g === null) {
+      throw new Error("Expected g to be present.");
+    }
+    const x = out.boxes.get("x");
+    if (x === undefined || x === null) {
+      throw new Error("Expected x to be present.");
+    }
+    const y = out.boxes.get("y");
+    if (y === undefined || y === null) {
+      throw new Error("Expected y to be present.");
+    }
 
     for (const inner of [x, y]) {
       expect(inner.x).toBeGreaterThanOrEqual(g.x);
@@ -129,7 +164,7 @@ describe("block layout", () => {
     for (const p of out.edges[1]!) {
       const dot = { x: p.x, y: p.y, w: 0, h: 0 };
 
-      expect(others!.some((b) => overlap(dot, b))).toBe(false);
+      expect(others.some((b) => overlap(dot, b))).toBe(false);
     }
 
     const [first, last] = [out.edges[1]![0]!, out.edges[1]!.at(-1)!];
@@ -166,7 +201,9 @@ describe("block layout", () => {
           h: Math.abs(p.y - q.y),
         };
 
-        for (const box of out.boxes.values()) expect(overlap(run, box)).toBe(false);
+        for (const box of out.boxes.values()) {
+          expect(overlap(run, box)).toBe(false);
+        }
       }
     });
   });

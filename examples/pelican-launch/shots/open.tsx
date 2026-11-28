@@ -16,12 +16,11 @@ import {
   spline,
   span,
   track,
-  type Paint,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Paint, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon, ivory, slate } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 
 export const OPEN = 5;
 
@@ -126,7 +125,7 @@ const Paper = (): SceneElement => (
   </Group>
 );
 
-const points: readonly Vec[] = [
+const points: ReadonlyArray<Vec> = [
   [-60, GROUND_Y + 2],
   [180, GROUND_Y - 1.5],
   [420, GROUND_Y + 2.5],
@@ -138,7 +137,7 @@ const points: readonly Vec[] = [
 const wavering = spline(points);
 
 /** The shared horizon: a near-flat arc on the pencil line's base, so it can morph into the next shot's curve. */
-const world = horizon(GROUND_Y, 40000);
+const world = horizon(GROUND_Y, 40_000);
 
 const pencil = [displace({ scale: 1.6, frequency: 0.9, seed: 12, octaves: 2 })];
 const LINE_SPAN = span(0.3, 1.5);

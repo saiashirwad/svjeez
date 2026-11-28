@@ -2,7 +2,7 @@ import { BunRuntime } from "@effect/platform-bun";
 import { Effect, FileSystem, Path } from "effect";
 import { ScriptError } from "../../../scripts/errors.ts";
 import { read, writeManifest } from "../../../scripts/package-manifest.ts";
-import * as Services from "../../../scripts/services.ts";
+import { layer as services } from "../../../scripts/services.ts";
 
 Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -35,4 +35,4 @@ Effect.gen(function* () {
     (name) => fs.chmod(path.join(out, name), 0o644),
     { concurrency: "unbounded" },
   );
-}).pipe(Effect.provide(Services.layer), BunRuntime.runMain);
+}).pipe(Effect.provide(services), BunRuntime.runMain);

@@ -1,19 +1,11 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  rect,
-  span,
-  type SceneElement,
-  type Span,
-  type Child,
-  type StrokeProps,
-} from "svjeez";
+import { Group, Shape, Text, rect, span } from "svjeez";
+import type { SceneElement, Span, Child, StrokeProps } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
-import { DIRECTIONS, isVertical, type Box, type Point } from "./layout/box.ts";
+import { DIRECTIONS, isVertical } from "./layout/box.ts";
+import type { Box, Point } from "./layout/box.ts";
 import {
   Route,
   checkIds,
@@ -35,11 +27,8 @@ import {
   pop,
   schedule,
   sizeOf,
-  type Diagram,
-  type EdgeDiagramOptions,
-  type EdgeId,
-  type Reveal,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions, EdgeId, Reveal } from "./kit.tsx";
 import type {
   Direction,
   FlowchartEdge,
@@ -68,17 +57,21 @@ const strokeOf = (style: FlowchartEdgeOptions | undefined): Partial<StrokeProps>
   const stroke: { -readonly [K in keyof StrokeProps]?: StrokeProps[K] } = {};
   const width = style?.width ?? (style?.line === "thick" ? 3 : undefined);
 
-  if (style?.line === "dotted") stroke.dash = [2, 4];
+  if (style?.line === "dotted") {
+    stroke.dash = [2, 4];
+  }
 
-  if (width !== undefined) stroke.width = width;
+  if (width !== undefined) {
+    stroke.width = width;
+  }
 
   return stroke;
 };
 
 export function flowchart<
   const N extends Record<string, Labelled>,
-  const E extends readonly FlowchartEdge<NoInfer<keyof N & string>>[],
-  const G extends Record<string, FlowchartGroup<NoInfer<keyof N & string>>> = {},
+  const E extends ReadonlyArray<FlowchartEdge<NoInfer<keyof N & string>>>,
+  const G extends Record<string, FlowchartGroup<NoInfer<keyof N & string>>> = Record<never, never>,
 >(
   spec: {
     readonly nodes: N;
@@ -92,10 +85,11 @@ export function flowchart<
   const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
-  if (!DIRECTIONS.includes(direction))
+  if (!DIRECTIONS.includes(direction)) {
     throw new SceneError(
       `${WHAT} takes direction "TB", "LR", "BT" or "RL", got "${String(direction)}".`,
     );
+  }
   const nodes = Object.entries<Labelled>(spec.nodes).map(([id, s]) => ({ id, ...labelOf(s) }));
   const ids = nodes.map((n) => n.id);
   checkIds(ids, WHAT, "node");
@@ -113,27 +107,30 @@ export function flowchart<
   const member = new Map<string, string>();
 
   for (const [id, g] of groups) {
-    if (ids.includes(id))
+    if (ids.includes(id)) {
       throw new SceneError(
         `${WHAT} has a group and a node both named "${id}".`,
         "Give the group another name.",
       );
+    }
 
-    if (g.nodes.length === 0)
+    if (g.nodes.length === 0) {
       throw new SceneError(
         `${WHAT} group "${id}" holds no nodes.`,
         "List its nodes, or leave the group out.",
       );
+    }
 
     for (const n of g.nodes) {
       known(n, ids, WHAT, "node", `group "${id}"`);
       const other = member.get(n);
 
-      if (other)
+      if (other) {
         throw new SceneError(
           `${WHAT} puts node "${n}" in two groups, "${other}" and "${id}".`,
           "A node sits in one group at most.",
         );
+      }
       member.set(n, id);
     }
   }
@@ -158,21 +155,28 @@ export function flowchart<
   const boxes = new Map([...out.nodes].map(([id, b]) => [id, move(b)]));
 
   const lines = out.edges.map((e, i) => {
-    const points: Point[] = e.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    const points: Array<Point> = e.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     points[0] = onOutline(forms.get(e.from)!, boxes.get(e.from)!, points[0]!, points[1]!);
     points[points.length - 1] = onOutline(
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       forms.get(e.to)!,
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       boxes.get(e.to)!,
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       points.at(-1)!,
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       points.at(-2)!,
     );
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     return { ...edges[i]!, points, box: e.label && move(e.label) };
   });
 
   const cross = (b: Box) => (isVertical(direction) ? b.x : b.y);
 
   const order = [...ids].sort(
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     (a, b) => out.rank.get(a)! - out.rank.get(b)! || cross(boxes.get(a)!) - cross(boxes.get(b)!),
   );
 
@@ -182,8 +186,11 @@ export function flowchart<
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const duration = Math.min(0.4, (b ?? a)!.duration);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.4, end.duration);
 
     return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
@@ -191,9 +198,11 @@ export function flowchart<
   const groupAt = (g: FlowchartGroup<string>): Span | undefined => {
     const spans = g.nodes.map((n) => shown.get(n));
 
-    if (spans.some((s) => !s)) return undefined;
+    if (!spans.every((s) => s !== undefined)) {
+      return undefined;
+    }
 
-    return span(Math.min(...spans.map((s) => s!.start)), 0.4);
+    return span(Math.min(...spans.map((s) => s.start)), 0.4);
   };
 
   const edgeKeys = keyed(lines.map((e) => edgeKey(e.from, e.to)));
@@ -206,12 +215,14 @@ export function flowchart<
     ...lines.map((e, i) => {
       const t = timed[i];
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return [edgeKeys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
 
   const handle = partsOf<Id | (keyof G & string) | EdgeId<E[number]>>(WHAT, parts);
 
+  /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {groups.map(([id, g]) => {
@@ -288,11 +299,14 @@ export function flowchart<
       })}
     </Group>
   );
+  /* oxlint-enable typescript/no-non-null-assertion */
 
   const find = (from: string, to: string) => {
     const line = lines.find((e) => e.from === from && e.to === to);
 
-    if (!line) throw new SceneError(`${WHAT} has no edge from "${from}" to "${to}".`);
+    if (!line) {
+      throw new SceneError(`${WHAT} has no edge from "${from}" to "${to}".`);
+    }
 
     return line;
   };
@@ -313,31 +327,44 @@ export function flowchart<
       known(to, ids, WHAT, "node", "route()");
 
       if (from === to) {
-        const b = boxes.get(from)!;
+        const b = boxes.get(from);
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
 
         return new Route([[{ x: b.x + b.w / 2, y: b.y + b.h / 2 }]]);
       }
 
       const via = new Map<string, (typeof lines)[number]>();
 
-      for (const queue: string[] = [from]; queue.length > 0 && !via.has(to);) {
-        const here = queue.shift()!;
+      for (const queue: Array<string> = [from]; queue.length > 0 && !via.has(to);) {
+        const here = queue.shift();
+        if (here === undefined || here === null) {
+          throw new Error("Expected here to be present.");
+        }
 
         for (const line of lines) {
-          if (line.from !== here || line.to === from || via.has(line.to)) continue;
+          if (line.from !== here || line.to === from || via.has(line.to)) {
+            continue;
+          }
           via.set(line.to, line);
           queue.push(line.to);
         }
       }
 
-      if (!via.has(to))
+      if (!via.has(to)) {
         throw new SceneError(
           `${WHAT} has no way from "${from}" to "${to}" along its edges.`,
           "Route between nodes an edge path joins.",
         );
-      const hops: (typeof lines)[number][] = [];
+      }
+      const hops: Array<(typeof lines)[number]> = [];
 
-      for (let at: string = to; at !== from; at = hops[0]!.from) hops.unshift(via.get(at)!);
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+      for (let at: string = to; at !== from; at = hops[0]!.from) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+        hops.unshift(via.get(at)!);
+      }
 
       return new Route(hops.map((h) => h.points));
     },

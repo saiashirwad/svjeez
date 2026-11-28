@@ -14,8 +14,8 @@ import {
   scene,
   span,
   track,
-  type Vec,
 } from "svjeez";
+import type { Vec } from "svjeez";
 import { d, std } from "typegpu";
 import { BOTTOM, CHARGES, HEIGHT, LEFT, RIGHT, STEP, TOP, UNIT, WIDTH } from "./field";
 import { Distance, Equations, Legend, Reveal, Superposition } from "./annotations";

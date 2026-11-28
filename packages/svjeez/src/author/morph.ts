@@ -1,8 +1,10 @@
 import { SceneError } from "../model/scene-error";
 import type { Names } from "./names";
 import { num } from "../model/format";
-import { DEFAULT_EASE, EPSILON, type Seconds } from "../model/time";
-import { span, transitionInterval, type Interval, type When } from "./span";
+import { DEFAULT_EASE, EPSILON } from "../model/time";
+import type { Seconds } from "../model/time";
+import { span, transitionInterval } from "./span";
+import type { Interval, When } from "./span";
 import { matched, mixGeometry } from "../model/geometry";
 import { isPlaced, placedLike } from "./identity";
 import type {
@@ -22,26 +24,29 @@ import type {
   Vec,
 } from "../model/ir";
 import { isLane, pair } from "../model/lane";
-import { flat, type Child, type SceneElement } from "./nodes";
-import { isSpring, type Curve } from "./spring";
-import {
-  Passage,
-  laneOf,
-  mixNumber,
-  mixVec,
-  noMix,
-  same,
-  type Mix,
-  type Timing,
-} from "../model/steps";
+import { flat } from "./nodes";
+import type { Child, SceneElement } from "./nodes";
+import { isSpring } from "./spring";
+import type { Curve } from "./spring";
+import { Passage, laneOf, mixNumber, mixVec, noMix, same } from "../model/steps";
+import type { Mix, Timing } from "../model/steps";
 import { blendable, isGradient, mixPaint } from "./paint";
 import type { LayerValues } from "./track";
 import { isArray } from "../model/guards";
 import { shifted, travelling } from "./travel";
 
+/** Parallel state tables must have an entry for every state or transition they describe. */
+const stateAt = <T>(values: ReadonlyArray<T>, index: number): T => {
+  const value = values[index];
+  if (value === undefined) {
+    throw new SceneError(`Morph state table has no value at index ${index}.`);
+  }
+  return value;
+};
+
 export interface MorphOptions {
   /** One curve for every transition, or one per transition. */
-  readonly curve?: Curve | readonly Curve[];
+  readonly curve?: Curve | ReadonlyArray<Curve>;
   readonly enter?: LayerValues;
   readonly exit?: LayerValues;
   readonly stagger?: Seconds | ((index: number, count: number) => Seconds);
@@ -54,53 +59,63 @@ export interface MorphOptions {
 
 export interface MorphElement {
   readonly type: "morph";
-  readonly states: readonly (readonly SceneElement[])[];
-  readonly spans: readonly Interval[];
+  readonly states: ReadonlyArray<ReadonlyArray<SceneElement>>;
+  readonly spans: ReadonlyArray<Interval>;
   readonly options: MorphOptions;
   readonly only?: number;
 }
 
 const between = (
-  states: readonly Child[],
-  timings: readonly When[],
+  states: ReadonlyArray<Child>,
+  timings: ReadonlyArray<When>,
   options: MorphOptions = {},
 ): SceneElement => {
-  if (states.length < 2)
+  if (states.length < 2) {
     throw new SceneError(`morph.between() needs two states or more, got ${states.length}.`);
+  }
 
-  if (timings.length !== states.length - 1)
+  if (timings.length !== states.length - 1) {
     throw new SceneError(
       `morph.between() takes one span per transition: ${states.length} states need ${states.length - 1} spans, got ${timings.length}.`,
     );
+  }
 
   const curve = options.curve;
   const curves = isArray(curve) ? curve : undefined;
 
-  if (curves && curves.length !== timings.length)
+  if (curves && curves.length !== timings.length) {
     throw new SceneError("morph.between() takes one curve per transition.");
+  }
 
   const spans = timings.map((when, i) =>
-    transitionInterval(when, isArray(curve) ? curve[i]! : (curve ?? DEFAULT_EASE), "morph()"),
+    transitionInterval(
+      when,
+      isArray(curve) ? stateAt(curve, i) : (curve ?? DEFAULT_EASE),
+      "morph()",
+    ),
   );
 
   spans.forEach(({ start }, i) => {
     const before = spans[i - 1];
 
-    if (before && start < before.start + before.duration - EPSILON)
+    if (before && start < before.start + before.duration - EPSILON) {
       throw new SceneError(
         `morph.between()'s spans must follow one another: span ${i + 1} starts at ${num(start)}s, before span ${i} ends at ${num(before.start + before.duration)}s.`,
       );
+    }
   });
 
   const { stagger = 0 } = options;
 
-  if (!(stagger instanceof Function) && !(stagger >= 0 && Number.isFinite(stagger)))
+  if (typeof stagger !== "function" && !(stagger >= 0 && Number.isFinite(stagger))) {
     throw new SceneError(`morph() needs a stagger of 0 or more seconds, got ${stagger}.`);
+  }
 
   const { each } = options;
 
-  if (each !== undefined && !(each > 0 && Number.isFinite(each)))
+  if (each !== undefined && !(each > 0 && Number.isFinite(each))) {
     throw new SceneError(`morph() needs an each of more than 0 seconds, got ${each}.`);
+  }
 
   return { type: "morph", states: states.map((state) => flat(state)), spans, options };
 };
@@ -113,33 +128,37 @@ export const morph = Object.assign(
 
 interface Entry {
   readonly key: string;
-  readonly present: readonly boolean[];
-  readonly filled: readonly SceneNode[];
-  readonly children: readonly Entry[];
+  readonly present: ReadonlyArray<boolean>;
+  readonly filled: ReadonlyArray<SceneNode>;
+  readonly children: ReadonlyArray<Entry>;
 }
 
-const keysOf = (nodes: readonly SceneNode[]): string[] => nodes.map((node) => node.key);
+const keysOf = (nodes: ReadonlyArray<SceneNode>): Array<string> => nodes.map((node) => node.key);
 
-const ordered = (before: readonly string[], after: readonly string[]): string[] => {
+const ordered = (before: ReadonlyArray<string>, after: ReadonlyArray<string>): Array<string> => {
   const out = [...after];
   const kept = new Set(after);
   let anchor = -1;
 
-  for (const key of before)
-    if (kept.has(key)) anchor = out.indexOf(key);
-    else out.splice(++anchor, 0, key);
+  for (const key of before) {
+    if (kept.has(key)) {
+      anchor = out.indexOf(key);
+    } else {
+      out.splice(++anchor, 0, key);
+    }
+  }
 
   return out;
 };
 
 const parentOf = (key: string): string => key.slice(0, Math.max(0, key.lastIndexOf("/")));
 
-const placeNote = (nodes: readonly SceneNode[]): string =>
+const placeNote = (nodes: ReadonlyArray<SceneNode>): string =>
   nodes.some(isPlaced)
     ? ` It has no key, so it is matched by its place among its siblings: give each version a key, as in <Shape key="…" />.`
     : ` Give the two versions different keys, so one exits as the other enters.`;
 
-const entries = (names: Names, lists: readonly (readonly SceneNode[])[]): Entry[] => {
+const entries = (names: Names, lists: ReadonlyArray<ReadonlyArray<SceneNode>>): Array<Entry> => {
   const counts = lists.map((list) => list.filter(isPlaced).length);
   const where = lists.flat()[0];
 
@@ -158,16 +177,23 @@ const entries = (names: Names, lists: readonly (readonly SceneNode[])[]): Entry[
     const nodes = found.filter((node): node is SceneNode => node !== undefined);
     const kinds = [...new Set(nodes.map((node) => node.kind))];
 
-    if (kinds.length > 1)
+    if (kinds.length > 1) {
       throw new SceneError(
         `morph() can't turn the node keyed "${key.split("/").at(-1)}" from a ${kinds[0]} into a ${kinds[1]}: a node keeps its kind across states.${placeNote(nodes)}`,
       );
+    }
 
     const filled = found.map((node, s) => {
-      if (node) return node;
+      if (node) {
+        return node;
+      }
       const before = found.slice(0, s).findLast((other) => other !== undefined);
 
-      return before ?? found.slice(s).find((other) => other !== undefined)!;
+      const replacement = before ?? found.slice(s).find((other) => other !== undefined);
+      if (!replacement) {
+        throw new SceneError(`Morph has no state for "${key}".`);
+      }
+      return replacement;
     });
 
     return {
@@ -185,7 +211,7 @@ const entries = (names: Names, lists: readonly (readonly SceneNode[])[]): Entry[
   });
 };
 
-const childrenOf = (node: SceneNode): readonly SceneNode[] =>
+const childrenOf = (node: SceneNode): ReadonlyArray<SceneNode> =>
   node.kind === "group" ? node.children : [];
 
 const drawing = (node: SceneNode): string => {
@@ -196,19 +222,19 @@ const drawing = (node: SceneNode): string => {
 
 const changes = (entry: Entry, i: number): boolean =>
   entry.present[i] !== entry.present[i + 1] ||
-  drawing(entry.filled[i]!) !== drawing(entry.filled[i + 1]!);
+  drawing(stateAt(entry.filled, i)) !== drawing(stateAt(entry.filled, i + 1));
 
 const changesWithin = (entry: Entry, i: number): boolean =>
   changes(entry, i) || entry.children.some((child) => changesWithin(child, i));
 
-const units = (list: readonly Entry[], i: number): Entry[] => {
+const units = (list: ReadonlyArray<Entry>, i: number): Array<Entry> => {
   const moving = list.filter((entry) => changesWithin(entry, i));
   const [only] = moving;
 
   return moving.length === 1 && only && !changes(only, i) ? units(only.children, i) : moving;
 };
 
-const preorder = (list: readonly Entry[]): Entry[] =>
+const preorder = (list: ReadonlyArray<Entry>): Array<Entry> =>
   list.flatMap((entry) => [entry, ...preorder(entry.children)]);
 
 interface Window {
@@ -219,12 +245,20 @@ interface Window {
 interface Plan {
   readonly timing: Timing;
   /** One curve per transition. */
-  readonly curves: readonly Curve[];
+  readonly curves: ReadonlyArray<Curve>;
   readonly enter: Fixed;
   readonly exit: Fixed;
-  readonly windows: ReadonlyMap<Entry, readonly Window[]>;
+  readonly windows: ReadonlyMap<Entry, ReadonlyArray<Window>>;
   readonly names: Names;
 }
+
+const windowsOf = (plan: Plan, entry: Entry): ReadonlyArray<Window> => {
+  const windows = plan.windows.get(entry);
+  if (!windows) {
+    throw new SceneError(`Morph has no transition windows for "${entry.key}".`);
+  }
+  return windows;
+};
 
 interface Fixed {
   readonly offset: Vec;
@@ -246,10 +280,10 @@ const layerOf = (values: LayerValues): Fixed => ({
 
 const travel = <T>(
   plan: Plan,
-  windows: readonly Window[],
+  windows: ReadonlyArray<Window>,
   initial: T,
-  from: readonly T[],
-  to: readonly T[],
+  from: ReadonlyArray<T>,
+  to: ReadonlyArray<T>,
   mix: Mix<T>,
   where: string,
   adapt: (curve: Curve) => Curve = (curve) => curve,
@@ -258,13 +292,18 @@ const travel = <T>(
   let current = initial;
 
   windows.forEach(({ start, duration }, i) => {
-    if (!same(current, from[i]!)) passage = passage.set({ value: from[i]! }, { start });
+    const before = stateAt(from, i);
+    const after = stateAt(to, i);
+    if (!same(current, before)) {
+      passage = passage.set({ value: before }, { start });
+    }
 
-    if (!same(from[i]!, to[i]!))
-      passage = passage.to({ value: to[i]! }, span(start, duration), {
-        curve: adapt(plan.curves[i]!),
+    if (!same(before, after)) {
+      passage = passage.to({ value: after }, span(start, duration), {
+        curve: adapt(stateAt(plan.curves, i)),
       });
-    current = to[i]!;
+    }
+    current = after;
   });
 
   return laneOf(passage.data, initial, plan.timing, mix, where);
@@ -273,27 +312,30 @@ const travel = <T>(
 const blend = <T>(
   plan: Plan,
   entry: Entry,
-  values: readonly Animated<T>[],
+  values: ReadonlyArray<Animated<T>>,
   mix: Mix<T>,
   what: string,
   adapt?: (curve: Curve) => Curve,
 ): Animated<T> => {
-  const [first] = values;
+  const first = stateAt(values, 0);
 
-  if (values.every((value) => same(value, first))) return first!;
+  if (values.every((value) => same(value, first))) {
+    return first;
+  }
 
-  if (values.some(isLane))
-    throw new SceneError(
-      `morph() can't blend the ${what} of ${plan.names.named(entry.key)}: it moves in a state (a track or a recipe) and also differs between states. Write it the same in every state, or let the morph move it.`,
-    );
-
-  // SAFETY: no value is a lane, so each is a T.
-  const fixed = values as readonly T[];
+  const fixed = values.map((value) => {
+    if (isLane(value)) {
+      throw new SceneError(
+        `morph() can't blend the ${what} of ${plan.names.named(entry.key)}: it moves in a state (a track or a recipe) and also differs between states. Write it the same in every state, or let the morph move it.`,
+      );
+    }
+    return value;
+  });
 
   return travel(
     plan,
-    plan.windows.get(entry)!,
-    fixed[0]!,
+    windowsOf(plan, entry),
+    stateAt(fixed, 0),
     fixed.slice(0, -1),
     fixed.slice(1),
     mix,
@@ -306,12 +348,13 @@ const agreed = <T>(plan: Plan, entry: Entry, read: (node: SceneNode) => T, what:
   const values = entry.filled.filter((_, s) => entry.present[s]).map(read);
   const other = values.find((value) => !same(value, values[0]));
 
-  if (other !== undefined)
+  if (other !== undefined) {
     throw new SceneError(
       `morph() can't blend ${plan.names.named(entry.key)}: its ${what} differs between states, and ${what} doesn't animate.${placeNote(entry.filled)}`,
     );
+  }
 
-  return values[0]!;
+  return read(firstPresent(entry));
 };
 
 const rotateScale = (rotate: number, [sx, sy]: Vec, skew: number, [x, y]: Vec): Vec => {
@@ -322,16 +365,19 @@ const rotateScale = (rotate: number, [sx, sy]: Vec, skew: number, [x, y]: Vec): 
   return [cos * sx * leaned - sin * sy * y, sin * sx * leaned + cos * sy * y];
 };
 
-const rebased = (plan: Plan, entry: Entry, node: SceneNode, origin: Vec): readonly Layer[] => {
+const rebased = (plan: Plan, entry: Entry, node: SceneNode, origin: Vec): ReadonlyArray<Layer> => {
   const [dx, dy] = [node.origin[0] - origin[0], node.origin[1] - origin[1]];
 
-  if (Math.abs(dx) < EPSILON && Math.abs(dy) < EPSILON) return node.layers;
+  if (Math.abs(dx) < EPSILON && Math.abs(dy) < EPSILON) {
+    return node.layers;
+  }
 
   return node.layers.map((layer) => {
-    if (isLane(layer.rotate) || isLane(layer.scale) || isLane(layer.skew))
+    if (isLane(layer.rotate) || isLane(layer.scale) || isLane(layer.skew)) {
       throw new SceneError(
         `morph() can't blend ${plan.names.named(entry.key)}: it turns, scales or skews in a state, and its origin moves between states. Give it the same origin in every state, as in origin={[x, y]}.`,
       );
+    }
     const [mx, my] = rotateScale(layer.rotate, layer.scale, layer.skew, [dx, dy]);
     const shift: Vec = [dx - mx, dy - my];
     const move = (offset: Vec): Vec => [offset[0] + shift[0], offset[1] + shift[1]];
@@ -346,14 +392,16 @@ const rebased = (plan: Plan, entry: Entry, node: SceneNode, origin: Vec): readon
 const presence = (plan: Plan, entry: Entry, enter: Fixed, exit: Fixed): Layer | undefined => {
   const { present } = entry;
 
-  if (present.every(Boolean)) return undefined;
-  const windows = plan.windows.get(entry)!;
-  const from: Fixed[] = [];
-  const to: Fixed[] = [];
+  if (present.every(Boolean)) {
+    return undefined;
+  }
+  const windows = windowsOf(plan, entry);
+  const from: Array<Fixed> = [];
+  const to: Array<Fixed> = [];
   let current = present[0] ? IDLE : enter;
 
   windows.forEach((_, i) => {
-    const [now, next] = [present[i]!, present[i + 1]!];
+    const [now, next] = [stateAt(present, i), stateAt(present, i + 1)];
     const start = now ? IDLE : next ? enter : current;
     const end = next ? IDLE : now ? exit : start;
 
@@ -377,17 +425,12 @@ const presence = (plan: Plan, entry: Entry, enter: Fixed, exit: Fixed): Layer | 
   };
 };
 
-const layersOf = (plan: Plan, entry: Entry, origin: Vec): Layer[] => {
+const layersOf = (plan: Plan, entry: Entry, origin: Vec): Array<Layer> => {
   const stacks = entry.filled.map((node) => rebased(plan, entry, node, origin));
   const depth = Math.max(...stacks.map((stack) => stack.length));
 
-  const padded = stacks.map((stack) => [
-    ...stack,
-    ...Array<Layer>(depth - stack.length).fill(IDLE),
-  ]);
-
   return Array.from({ length: depth }, (_, i): Layer => {
-    const at = padded.map((stack) => stack[i]!);
+    const at = stacks.map((stack) => stack[i] ?? IDLE);
 
     return {
       offset: blend(
@@ -429,7 +472,8 @@ const layersOf = (plan: Plan, entry: Entry, origin: Vec): Layer[] => {
   }).filter((layer) => !same(layer, IDLE));
 };
 
-const firstPresent = (entry: Entry): SceneNode => entry.filled[entry.present.indexOf(true)]!;
+const firstPresent = (entry: Entry): SceneNode =>
+  stateAt(entry.filled, entry.present.indexOf(true));
 
 /** The id the states of a node give it, which every state that has one agrees on. */
 const idOf = (plan: Plan, entry: Entry): string | undefined => {
@@ -441,11 +485,12 @@ const idOf = (plan: Plan, entry: Entry): string | undefined => {
     ),
   ];
 
-  if (ids.length > 1)
+  if (ids.length > 1) {
     throw new SceneError(
       `morph() can't merge ${plan.names.named(entry.key)}: its states have different ids (${ids.map((id) => `"${id}"`).join(", ")}), and a node has one.`,
       "Give the node the same id in every state, or leave it off all but one.",
     );
+  }
 
   return ids[0];
 };
@@ -490,14 +535,17 @@ const placed = (plan: Plan, entry: Entry, enter: Fixed = plan.enter, exit: Fixed
 const clipOf = (plan: Plan, entry: Entry): Animated<Geometry> | undefined => {
   const clips = entry.filled.map((node) => node.clip);
 
-  if (clips.every((clip) => clip === undefined)) return undefined;
+  if (clips.every((clip) => clip === undefined)) {
+    return undefined;
+  }
 
   const given = clips.flatMap((clip) => (clip === undefined ? [] : [clip]));
 
-  if (given.length < clips.length)
+  if (given.length < clips.length) {
     throw new SceneError(
       `morph() can't blend ${plan.names.named(entry.key)}: it has a clip in one state and none in another, and no outline blends into drawing everything. Give it a clip in every state, as large as the node where it should show all of it.`,
     );
+  }
 
   return outlinesOf(plan, entry, given, "clip");
 };
@@ -518,28 +566,29 @@ const absent = (effect: Effect): Effect => {
   }
 };
 
-const kinds = (effects: readonly Effect[]): string =>
+const kinds = (effects: ReadonlyArray<Effect>): string =>
   effects.map((effect) => effect.kind).join(", ");
 
-const ofKind = <K extends Effect["kind"]>(states: readonly Effect[], kind: K) =>
+const ofKind = <K extends Effect["kind"]>(states: ReadonlyArray<Effect>, kind: K) =>
   states.filter((each): each is Extract<Effect, { kind: K }> => each.kind === kind);
 
-const effectsOf = (plan: Plan, entry: Entry): Effect[] => {
+const effectsOf = (plan: Plan, entry: Entry): Array<Effect> => {
   const lists = entry.filled.map((node) => node.effects);
   const template = lists.reduce((most, list) => (list.length > most.length ? list : most));
   const odd = lists.find((list) => list.length > 0 && kinds(list) !== kinds(template));
 
-  if (odd)
+  if (odd) {
     throw new SceneError(
       `morph() can't blend the effects of ${plan.names.named(entry.key)}: one state has ${kinds(odd)} and another ${kinds(template)}. List the same effects in the same order in every state, or none.`,
     );
+  }
   const filled = lists.map((list) => (list.length === 0 ? template.map(absent) : list));
 
-  const number = (name: string, values: readonly Animated<number>[]) =>
+  const number = (name: string, values: ReadonlyArray<Animated<number>>) =>
     blend(plan, entry, values, mixNumber, `${name} of an effect`);
 
   return template.map((effect, i): Effect => {
-    const states = filled.map((list) => list[i]!);
+    const states = filled.map((list) => stateAt(list, i));
 
     switch (effect.kind) {
       case "blur":
@@ -577,10 +626,13 @@ const effectsOf = (plan: Plan, entry: Entry): Effect[] => {
       case "displace": {
         const displaces = ofKind(states, "displace");
 
-        if (displaces.some((each) => each.seed !== effect.seed || each.octaves !== effect.octaves))
+        if (
+          displaces.some((each) => each.seed !== effect.seed || each.octaves !== effect.octaves)
+        ) {
           throw new SceneError(
             `morph() can't blend the displace of ${plan.names.named(entry.key)}: its seed or octaves differ between states. Give every state the same seed and octaves, and blend scale and frequency.`,
           );
+        }
 
         return {
           kind: "displace",
@@ -599,10 +651,11 @@ const effectsOf = (plan: Plan, entry: Entry): Effect[] => {
 
       case "noise":
       case "emboss": {
-        if (states.some((each) => !same(each, effect)))
+        if (states.some((each) => !same(each, effect))) {
           throw new SceneError(
             `morph() can't blend the ${effect.kind === "noise" ? "noise paint" : "emboss"} of ${plan.names.named(entry.key)}: it differs between states. Give every state the same one, or crossfade two nodes.`,
           );
+        }
 
         return effect;
       }
@@ -638,6 +691,7 @@ const effectsOf = (plan: Plan, entry: Entry): Effect[] => {
         };
       }
     }
+    throw new SceneError("Morph encountered an unsupported effect.");
   });
 };
 
@@ -654,10 +708,12 @@ const paintCurve = (curve: Curve): Curve => (isSpring(curve) ? DEFAULT_EASE : cu
 const paints = (
   plan: Plan,
   entry: Entry,
-  values: readonly (Animated<Paint> | undefined)[],
+  values: ReadonlyArray<Animated<Paint> | undefined>,
   what: string,
 ): Animated<Paint> | undefined => {
-  if (values.every((value) => value === undefined)) return undefined;
+  if (values.every((value) => value === undefined)) {
+    return undefined;
+  }
   const none = clear(values.find((value) => value !== undefined));
 
   return blendable(
@@ -673,7 +729,7 @@ const paints = (
   );
 };
 
-const numbersOf = (geometry: Geometry): number[] => {
+const numbersOf = (geometry: Geometry): Array<number> => {
   switch (geometry.kind) {
     case "rect":
       return [...geometry.size, ...geometry.radius];
@@ -686,13 +742,16 @@ const numbersOf = (geometry: Geometry): number[] => {
     case "points":
       return geometry.points.flat();
     case "path":
-      return geometry.contours.flatMap((contour) => [...contour.start, ...contour.curves.flat(2)]);
+      return geometry.contours.flatMap((contour) => [
+        ...contour.start,
+        ...contour.curves.flatMap((curve) => curve.flat()),
+      ]);
   }
 };
 
-const rebuilt = (template: Geometry, values: readonly number[]): Geometry => {
+const rebuilt = (template: Geometry, values: ReadonlyArray<number>): Geometry => {
   let next = 0;
-  const take = (): number => values[next++]!;
+  const take = (): number => stateAt(values, next++);
   const point = (): Vec => [take(), take()];
 
   switch (template.kind) {
@@ -723,11 +782,18 @@ const geometryMix = (template: Geometry): Mix<Geometry> =>
   Object.assign(
     (a: Geometry, b: Geometry, amount: number, where: string) => mixGeometry(a, b, amount, where),
     {
-      parts: { split: numbersOf, join: (values: readonly number[]) => rebuilt(template, values) },
+      parts: {
+        split: numbersOf,
+        join: (values: ReadonlyArray<number>) => rebuilt(template, values),
+      },
     },
   );
 
-const geometryOf = (plan: Plan, entry: Entry, shapes: readonly ShapeNode[]): Animated<Geometry> =>
+const geometryOf = (
+  plan: Plan,
+  entry: Entry,
+  shapes: ReadonlyArray<ShapeNode>,
+): Animated<Geometry> =>
   outlinesOf(
     plan,
     entry,
@@ -738,36 +804,40 @@ const geometryOf = (plan: Plan, entry: Entry, shapes: readonly ShapeNode[]): Ani
 const outlinesOf = (
   plan: Plan,
   entry: Entry,
-  values: readonly Animated<Geometry>[],
+  values: ReadonlyArray<Animated<Geometry>>,
   what: string,
 ): Animated<Geometry> => {
-  const [first] = values;
+  const first = stateAt(values, 0);
 
-  if (values.every((value) => same(value, first))) return first!;
+  if (values.every((value) => same(value, first))) {
+    return first;
+  }
 
-  if (values.some(isLane))
-    throw new SceneError(
-      `morph() can't blend the ${what} of ${plan.names.named(entry.key)}: it moves in a state (a track) and also differs between states. Write it the same in every state, or let the morph reshape it.`,
-    );
+  const fixed = values.map((value) => {
+    if (isLane(value)) {
+      throw new SceneError(
+        `morph() can't blend the ${what} of ${plan.names.named(entry.key)}: it moves in a state (a track) and also differs between states. Write it the same in every state, or let the morph reshape it.`,
+      );
+    }
+    return value;
+  });
 
-  // SAFETY: no value is a lane, so each is a geometry.
-  const outlines = matched(
-    values as readonly Geometry[],
-    `${what} on ${plan.names.named(entry.key)} in morph()`,
-  );
+  const outlines = matched(fixed, `${what} on ${plan.names.named(entry.key)} in morph()`);
 
-  return blend(plan, entry, outlines, geometryMix(outlines[0]!), what);
+  return blend(plan, entry, outlines, geometryMix(stateAt(outlines, 0)), what);
 };
 
 const strokeOf = (
   plan: Plan,
   entry: Entry,
-  nodes: readonly (ShapeNode | TextNode)[],
+  nodes: ReadonlyArray<ShapeNode | TextNode>,
 ): Stroke | undefined => {
   const strokes = nodes.map((node) => node.stroke);
   const given = strokes.find((stroke) => stroke !== undefined);
 
-  if (!given) return undefined;
+  if (!given) {
+    return undefined;
+  }
 
   const styles = strokes.flatMap((stroke) =>
     stroke
@@ -783,10 +853,11 @@ const strokeOf = (
       : [],
   );
 
-  if (styles.some((each) => !same(each, styles[0])))
+  if (styles.some((each) => !same(each, styles[0]))) {
     throw new SceneError(
       `morph() can't blend ${plan.names.named(entry.key)}: its stroke's cap, join, dash, fixedWidth or under differs between states, and those don't animate. Give the stroke the same style in every state.`,
     );
+  }
 
   return {
     ...given,
@@ -862,11 +933,11 @@ const wording = (node: TextNode): string =>
     ]),
   ]);
 
-const blendedLines = (plan: Plan, entry: Entry, states: readonly TextNode[]): TextLine[] =>
-  states[0]!.lines.map((line, l) => ({
+const blendedLines = (plan: Plan, entry: Entry, states: ReadonlyArray<TextNode>): Array<TextLine> =>
+  stateAt(states, 0).lines.map((line, l) => ({
     at: line.at,
     runs: line.runs.map((run, r): TextRun => {
-      const runs = states.map((node) => node.lines[l]!.runs[r]!);
+      const runs = states.map((node) => stateAt(stateAt(node.lines, l).runs, r));
       const { opacity: _, ...rest } = run;
 
       const opacity = runs.every((each) => each.opacity === undefined)
@@ -901,9 +972,9 @@ const FADE: Fixed = { ...IDLE, opacity: 0 };
 
 const textOf = (plan: Plan, entry: Entry): TextNode | GroupNode => {
   const texts = entry.filled.filter((node): node is TextNode => node.kind === "text");
+  const rest = stateAt(texts, 0);
 
-  if (texts.every((node) => wording(node) === wording(texts[0]!))) {
-    const rest = texts[0]!;
+  if (texts.every((node) => wording(node) === wording(rest))) {
     const stroke = strokeOf(plan, entry, texts);
 
     return {
@@ -918,7 +989,7 @@ const textOf = (plan: Plan, entry: Entry): TextNode | GroupNode => {
   const runs = texts.map((node) => texts.findIndex((other) => wording(other) === wording(node)));
 
   const children = [...new Set(runs)].map((run): TextNode => {
-    const own = texts[run]!;
+    const own = stateAt(texts, run);
     const inRun = texts.map((node, s) => (runs[s] === run ? node : undefined));
 
     const filled = inRun.map(
@@ -932,7 +1003,7 @@ const textOf = (plan: Plan, entry: Entry): TextNode | GroupNode => {
       children: [],
     };
 
-    const windows = plan.windows.get(entry)!;
+    const windows = windowsOf(plan, entry);
     const local: Plan = { ...plan, windows: new Map([[part, windows]]) };
     const shown = presence(local, part, FADE, FADE);
 
@@ -960,14 +1031,17 @@ const countIn = (plan: Plan, entry: Entry): Authored["count"] => {
     .filter((_, s) => entry.present[s])
     .map((node) => (node.kind === "group" ? node.authored?.count : undefined));
 
-  if (counts.every((count) => count === undefined)) return undefined;
+  if (counts.every((count) => count === undefined)) {
+    return undefined;
+  }
 
-  if (counts.some((count) => !same(count, counts[0])))
+  if (counts.some((count) => !same(count, counts[0]))) {
     throw new SceneError(
       `morph() can't blend ${plan.names.named(entry.key)}: it counts, and what it counts differs between states.`,
       "Give its count() the same track in every state, or key the <Text> differently in each state so they crossfade.",
       plan.names.whereOf(entry.key),
     );
+  }
 
   return counts[0];
 };
@@ -1017,26 +1091,27 @@ const build = (plan: Plan, entry: Entry): SceneNode => {
 };
 
 export const merge = (
-  states: readonly (readonly SceneNode[])[],
-  spans: readonly Interval[],
+  states: ReadonlyArray<ReadonlyArray<SceneNode>>,
+  spans: ReadonlyArray<Interval>,
   timing: Timing,
   names: Names,
   options: MorphOptions = {},
-): SceneNode[] => {
+): Array<SceneNode> => {
   const top = entries(names, travelling(states, names));
   const { stagger = 0, each } = options;
 
-  const delay = stagger instanceof Function ? stagger : (index: number) => index * stagger;
-  const windows = new Map<Entry, Window[]>();
+  const delay = typeof stagger === "function" ? stagger : (index: number) => index * stagger;
+  const windows = new Map<Entry, Array<Window>>();
   const all = preorder(top);
 
   spans.forEach(({ start, duration }, i) => {
     const moving = units(top, i);
 
-    if (each !== undefined && each > duration + EPSILON)
+    if (each !== undefined && each > duration + EPSILON) {
       throw new SceneError(
         `morph() transition ${i + 1} has each of ${num(each)}s, longer than its ${num(duration)}s span.`,
       );
+    }
 
     const spread = each !== undefined && options.stagger === undefined;
 
@@ -1048,10 +1123,11 @@ export const merge = (
             : 0
           : delay(r, moving.length);
 
-      if (!(wait >= 0 && Number.isFinite(wait)))
+      if (!(wait >= 0 && Number.isFinite(wait))) {
         throw new SceneError(
           `morph()'s stagger needs a delay of 0 or more seconds for each piece, got ${wait} for piece ${r + 1} of ${moving.length}.`,
         );
+      }
 
       return wait;
     });
@@ -1059,15 +1135,17 @@ export const merge = (
     const latest = Math.max(0, ...waits);
     const length = each ?? duration - latest;
 
-    if (each !== undefined && latest + each > duration + EPSILON)
+    if (each !== undefined && latest + each > duration + EPSILON) {
       throw new SceneError(
         `morph()'s stagger delays the last of the ${moving.length} things that change in transition ${i + 1} by ${num(latest)}s, and each of ${num(each)}s then ends after the ${num(duration)}s span. Give it a longer span or a shorter stagger or each.`,
       );
+    }
 
-    if (each === undefined && moving.length > 1 && !(length > EPSILON))
+    if (each === undefined && moving.length > 1 && !(length > EPSILON)) {
       throw new SceneError(
         `morph()'s stagger delays the last of the ${moving.length} things that change in transition ${i + 1} by ${num(latest)}s, which takes the whole ${num(duration)}s span. Give it a longer span or a shorter stagger.`,
       );
+    }
 
     const rank = new Map(
       moving.flatMap((unit, r) => preorder([unit]).map((entry) => [entry, r] as const)),
@@ -1110,15 +1188,19 @@ export const morphed = (
   timing: Timing,
   taken: Taken,
   names: Names,
-  lower: (state: readonly SceneElement[], used: Taken) => SceneNode[],
-): SceneNode[] => {
+  lower: (state: ReadonlyArray<SceneElement>, used: Taken) => Array<SceneNode>,
+): Array<SceneNode> => {
   const states = element.states.map((state) => {
     const used: Taken = new Map(taken);
 
     return { nodes: lower(state, used), used };
   });
 
-  for (const { used } of states) for (const [name, list] of used) taken.set(name, list);
+  for (const { used } of states) {
+    for (const [name, list] of used) {
+      taken.set(name, list);
+    }
+  }
 
   return merge(
     states.map((state) => state.nodes),

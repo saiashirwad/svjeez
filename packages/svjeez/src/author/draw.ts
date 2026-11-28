@@ -2,11 +2,13 @@ import type { Cubic, Geometry as Outline, Vec } from "../model/ir";
 import { SceneError } from "../model/scene-error";
 import { isArray } from "../model/guards";
 import { merge, moved, pointAt, reversed, rotated, scaled, spline } from "./geometry";
-import { Group, type Child, type SceneElement } from "./nodes";
+import { Group } from "./nodes";
+import type { Child, SceneElement } from "./nodes";
 import { sampled } from "./recipes";
 import type { Interval } from "./span";
 import { random } from "./random";
-import { finitePoint, type Geometry } from "./values";
+import { finitePoint } from "./values";
+import type { Geometry } from "./values";
 
 /**
  * Drawing primitives that take what a describer knows (a few points, some widths, a target) instead of Bézier
@@ -19,29 +21,45 @@ const ARC = 0.5523;
 const round = (n: number): number => Math.round(n * 100) / 100;
 const point = ([x, y]: Vec): Vec => [round(x), round(y)];
 
-const finitePoints = (points: readonly Vec[], what: string): void => {
-  for (const point of points) finitePoint(point, what);
+const finitePoints = (points: ReadonlyArray<Vec>, what: string): void => {
+  for (const point of points) {
+    finitePoint(point, what);
+  }
+};
+
+/** Width, joint and sampling tables are dense and indexed within their validated dimensions. */
+const sampleAt = <T>(values: ReadonlyArray<T>, index: number): T => {
+  const value = values[index];
+  if (value === undefined) {
+    throw new SceneError(`Drawing has no sample at index ${index}.`);
+  }
+  return value;
 };
 
 /** The width `share` (0..1) of the way along a list spread evenly from start to end. */
-const widthAt = (widths: readonly number[], share: number): number => {
-  if (widths.length === 1) return widths[0]!;
+const widthAt = (widths: ReadonlyArray<number>, share: number): number => {
+  if (widths.length === 1) {
+    return sampleAt(widths, 0);
+  }
   const at = share * (widths.length - 1);
   const i = Math.min(widths.length - 2, Math.floor(at));
 
-  return widths[i]! + (widths[i + 1]! - widths[i]!) * (at - i);
+  const before = sampleAt(widths, i);
+  return before + (sampleAt(widths, i + 1) - before) * (at - i);
 };
 
-const brushed = (points: readonly Vec[], width: number | readonly number[]) => {
-  if (points.length < 2)
+const brushed = (points: ReadonlyArray<Vec>, width: number | ReadonlyArray<number>) => {
+  if (points.length < 2) {
     throw new SceneError(`brush() needs two points or more, got ${points.length}.`);
+  }
   finitePoints(points, "brush()");
   const widths = isArray(width) ? width : [width];
 
-  if (widths.length === 0 || !widths.every((w) => w >= 0 && Number.isFinite(w)))
+  if (widths.length === 0 || !widths.every((w) => w >= 0 && Number.isFinite(w))) {
     throw new SceneError(
       `brush() needs widths of 0 or more, got ${JSON.stringify(width)}. Write [start, end] to taper.`,
     );
+  }
 
   return { center: spline(points), widths };
 };
@@ -66,22 +84,29 @@ export interface BrushPlace {
 
 /** How many centerline samples a brush uses: `wanted`, or the default for these points and widths. */
 const sampleCount = (
-  points: readonly Vec[],
-  widths: readonly number[],
+  points: ReadonlyArray<Vec>,
+  widths: ReadonlyArray<number>,
   wanted: number | undefined,
   what: string,
 ): number => {
-  if (wanted !== undefined && !(Number.isInteger(wanted) && wanted >= 1))
+  if (wanted !== undefined && !(Number.isInteger(wanted) && wanted >= 1)) {
     throw new SceneError(`${what} needs a whole number of samples of 1 or more, got ${wanted}.`);
+  }
   // A straight brush with a linear taper is exact from its two ends; curves and swells need samples between.
   const straight = points.length === 2 && widths.length <= 2;
 
   return wanted ?? (straight ? 1 : Math.min(48, Math.max(12, points.length * 6)));
 };
 
+/** The curves of an open spline through `points`: exactly a line for two points. */
+const curvesThrough = (points: ReadonlyArray<Vec>): Array<Cubic> => {
+  const outline = spline(points);
+  return outline.kind === "path" ? [...sampleAt(outline.contours, 0).curves] : [];
+};
+
 const brushOutline = (
-  points: readonly Vec[],
-  width: number | readonly number[],
+  points: ReadonlyArray<Vec>,
+  width: number | ReadonlyArray<number>,
   { samples: wanted }: BrushOptions = {},
 ): Outline => {
   const { center, widths } = brushed(points, width);
@@ -105,19 +130,12 @@ const brushOutline = (
       point([at[0] - dir[1] * half * sign, at[1] + dir[0] * half * sign]),
     );
 
-  /** The curves of an open spline through `points`: exactly a line for two points. */
-  const curvesThrough = (points: readonly Vec[]): Cubic[] => {
-    const outline = spline(points);
-
-    return outline.kind === "path" ? [...outline.contours[0]!.curves] : [];
-  };
-
   /**
    * A round end: two quarter-circle cubics past sample `index`, from the side at `from` around to the other side.
    * `outward` is 1 at the end of the stroke and -1 at its start.
    */
-  const cap = (index: number, outward: number, from: Vec): Cubic[] => {
-    const { at, dir, half } = rows[index]!;
+  const cap = (index: number, outward: number, from: Vec): Array<Cubic> => {
+    const { at, dir, half } = sampleAt(rows, index);
     const d: Vec = [dir[0] * outward, dir[1] * outward];
     const n: Vec = [from[0] - at[0], from[1] - at[1]];
     const h = Math.hypot(n[0], n[1]) || 1;
@@ -147,12 +165,12 @@ const brushOutline = (
     kind: "path",
     contours: [
       {
-        start: left[0]!,
+        start: sampleAt(left, 0),
         curves: [
           ...curvesThrough(left),
-          ...cap(count, 1, left.at(-1)!),
+          ...cap(count, 1, sampleAt(left, left.length - 1)),
           ...curvesThrough(right),
-          ...cap(0, -1, right.at(-1)!),
+          ...cap(0, -1, sampleAt(right, right.length - 1)),
         ],
         closed: true,
       },
@@ -171,15 +189,16 @@ const brushOutline = (
  */
 export const brush = Object.assign(brushOutline, {
   at: (
-    points: readonly Vec[],
-    width: number | readonly number[],
+    points: ReadonlyArray<Vec>,
+    width: number | ReadonlyArray<number>,
     share: number,
     { samples: wanted }: BrushOptions = {},
   ): BrushPlace => {
     const { center, widths } = brushed(points, width);
 
-    if (!(share >= 0 && share <= 1))
+    if (!(share >= 0 && share <= 1)) {
       throw new SceneError(`brush.at() needs a share from 0 to 1, got ${share}.`);
+    }
     const count = sampleCount(points, widths, wanted, "brush.at()");
 
     // The outline follows a spline through its samples, so read that, not the exact curve between them.
@@ -200,11 +219,12 @@ export interface BlobOptions {
 
 /** A smooth closed shape through `points`, for bodies, heads, leaves, clouds, pots and stones. */
 export const blob = (
-  points: readonly Vec[],
+  points: ReadonlyArray<Vec>,
   { round: tension = 0.5 }: BlobOptions = {},
 ): Outline => {
-  if (points.length < 3)
+  if (points.length < 3) {
     throw new SceneError(`blob() needs three points or more, got ${points.length}.`);
+  }
   finitePoints(points, "blob()");
 
   return spline(points, { closed: true, tension });
@@ -236,16 +256,17 @@ const keep = (from: Vec, to: Vec, length: number): Vec => {
  */
 const solveLimb = (
   root: Vec,
-  lengths: readonly number[],
+  lengths: ReadonlyArray<number>,
   aimed: Vec,
   { bend = 1 }: LimbOptions = {},
-): Vec[] => {
+): Array<Vec> => {
   let target = aimed;
 
-  if (lengths.length === 0 || !lengths.every((l) => l > 0 && Number.isFinite(l)))
+  if (lengths.length === 0 || !lengths.every((l) => l > 0 && Number.isFinite(l))) {
     throw new SceneError(
       `limb() needs one or more positive bone lengths, got ${JSON.stringify(lengths)}.`,
     );
+  }
   finitePoints([root, target], "limb()");
 
   const toward = sub(target, root);
@@ -254,7 +275,7 @@ const solveLimb = (
   const heading = Math.atan2(toward[1], toward[0]);
 
   if (reach >= total) {
-    const out: Vec[] = [root];
+    const out: Array<Vec> = [root];
     let run = 0;
 
     for (const l of lengths) {
@@ -266,7 +287,7 @@ const solveLimb = (
   }
 
   if (lengths.length === 2) {
-    const [a, b] = [lengths[0]!, lengths[1]!];
+    const [a, b] = [sampleAt(lengths, 0), sampleAt(lengths, 1)];
 
     // Too close to reach (or on the root): fold the second bone back along the heading, keeping both lengths.
     if (reach < Math.abs(a - b) || reach === 0) {
@@ -294,10 +315,12 @@ const solveLimb = (
   }
 
   // On the root the passes would collapse every joint onto it; a hair off keeps them apart and the tip as good as there.
-  if (reach === 0) target = [root[0] + 0.001, root[1]];
+  if (reach === 0) {
+    target = [root[0] + 0.001, root[1]];
+  }
 
   // Start bowed toward `bend` so FABRIK settles on that side, then alternate passes until the tip lands.
-  const joints: Vec[] = [root];
+  const joints: Array<Vec> = [root];
   let run = 0;
 
   for (const l of lengths) {
@@ -314,14 +337,18 @@ const solveLimb = (
   for (let pass = 0; pass < 40; pass++) {
     joints[joints.length - 1] = target;
 
-    for (let i = joints.length - 2; i >= 0; i--)
-      joints[i] = keep(joints[i]!, joints[i + 1]!, lengths[i]!);
+    for (let i = joints.length - 2; i >= 0; i--) {
+      joints[i] = keep(sampleAt(joints, i), sampleAt(joints, i + 1), sampleAt(lengths, i));
+    }
     joints[0] = root;
 
-    for (let i = 1; i < joints.length; i++)
-      joints[i] = keep(joints[i]!, joints[i - 1]!, lengths[i - 1]!);
+    for (let i = 1; i < joints.length; i++) {
+      joints[i] = keep(sampleAt(joints, i), sampleAt(joints, i - 1), sampleAt(lengths, i - 1));
+    }
 
-    if (hypot(sub(joints.at(-1)!, target)) < 0.01) break;
+    if (hypot(sub(sampleAt(joints, joints.length - 1), target)) < 0.01) {
+      break;
+    }
   }
 
   return joints.map(point);
@@ -334,7 +361,7 @@ export interface LimbPoseProps extends LimbOptions {
    */
   readonly root: Vec | ((t: number) => Vec);
   /** Bone lengths, root first. */
-  readonly bones: readonly number[];
+  readonly bones: ReadonlyArray<number>;
   /** Where the tip should be at time `t`, in the same frame as `root`. */
   readonly reach: (t: number) => Vec;
 }
@@ -362,9 +389,9 @@ export interface LimbProps extends LimbPoseProps {
 
 export interface LimbPose {
   /** `bones.length + 1` points, root first, in the parent's frame. */
-  readonly joints: Vec[];
+  readonly joints: Array<Vec>;
   /** Each bone's angle in the parent's frame, in degrees. */
-  readonly angles: number[];
+  readonly angles: Array<number>;
 }
 
 const DEG = 180 / Math.PI;
@@ -388,7 +415,7 @@ const pose =
     let target = reach(t);
 
     // A target exactly on the root has no direction: borrow the one the target is moving in, so the angles don't flick.
-    if (target[0] === from[0] && target[1] === from[1])
+    if (target[0] === from[0] && target[1] === from[1]) {
       for (const dt of [1e-3, -1e-3]) {
         const near = sub(reach(t + dt), rootAt(root, t + dt));
         const n = hypot(near);
@@ -398,11 +425,12 @@ const pose =
           break;
         }
       }
+    }
 
     const joints = solveLimb(from, bones, target, bend === undefined ? {} : { bend });
 
     const angles = bones.map((_, i) => {
-      const [a, b] = [joints[i]!, joints[i + 1]!];
+      const [a, b] = [sampleAt(joints, i), sampleAt(joints, i + 1)];
 
       return Math.atan2(b[1] - a[1], b[0] - a[0]) * DEG;
     });
@@ -423,14 +451,16 @@ export const Limb = (props: LimbProps): SceneElement => {
   const sampling = { tolerance, ...(step !== undefined && { step }) };
 
   // Local joint angles, then (with `aim`) the tip content's turn relative to the last bone.
-  const rowAt = (t: number): number[] => {
+  const rowAt = (t: number): Array<number> => {
     const { joints, angles } = solve(t);
     const row = angles.map((world, i) => world - (angles[i - 1] ?? 0));
 
     if (aim) {
-      const tip = joints.at(-1)!;
+      const tip = sampleAt(joints, joints.length - 1);
       const to = aim(t);
-      row.push(Math.atan2(to[1] - tip[1], to[0] - tip[0]) * DEG - angles.at(-1)!);
+      row.push(
+        Math.atan2(to[1] - tip[1], to[0] - tip[0]) * DEG - sampleAt(angles, angles.length - 1),
+      );
     }
 
     return row;
@@ -438,30 +468,36 @@ export const Limb = (props: LimbProps): SceneElement => {
 
   // Angles are unwrapped against a fine table walked from the start, so no two samples jump by a turn.
   const rows = 512;
-  const table: number[][] = [];
+  const table: Array<Array<number>> = [];
 
   for (let r = 0; r <= rows; r++) {
     const row = rowAt(when.start + (when.duration * r) / rows);
     const before = table.at(-1);
-    table.push(before ? row.map((a, i) => nearest(a, before[i]!)) : row);
+    table.push(before ? row.map((a, i) => nearest(a, sampleAt(before, i))) : row);
   }
 
   // `sampled` counts t from the start of its window; `reach`, `root` and `aim` read scene time, as `limb.pose` does.
   const angle = (index: number) => (local: number) => {
     const at = Math.min(rows, Math.max(0, Math.round((local / when.duration) * rows)));
 
-    return nearest(rowAt(when.start + local)[index]!, table[at]![index]!);
+    return nearest(
+      sampleAt(rowAt(when.start + local), index),
+      sampleAt(sampleAt(table, at), index),
+    );
   };
 
   const tip = (): Child => {
     const content = joint?.(bones.length);
 
-    if (!aim) return content;
+    if (!aim) {
+      return content;
+    }
 
-    if (!content)
+    if (!content) {
       throw new SceneError(
         `<Limb> has an aim and nothing to turn: aim turns the tip joint's content, so return something from joint(${bones.length}) or drop aim.`,
       );
+    }
 
     return Group({
       rotate: sampled(angle(bones.length), when, sampling),
@@ -475,10 +511,10 @@ export const Limb = (props: LimbProps): SceneElement => {
       rotate: sampled(angle(index), when, sampling),
       origin: { frame: [0, 0] },
       children: [
-        bone(bones[index]!, index),
+        bone(sampleAt(bones, index), index),
         joint?.(index),
         Group({
-          offset: [bones[index]!, 0],
+          offset: [sampleAt(bones, index), 0],
           children: [index + 1 < bones.length ? chain(index + 1) : tip()],
         }),
       ],
@@ -507,12 +543,14 @@ export interface ScatterOptions {
 const copies = (
   shape: Geometry,
   { along, count, angle = 0, alternate = false, jitter = 0, seed = 0 }: ScatterOptions,
-): Outline[] => {
-  if (!Number.isInteger(count) || count < 1)
+): Array<Outline> => {
+  if (!Number.isInteger(count) || count < 1) {
     throw new SceneError(`scatter() needs a whole count of 1 or more, got ${count}.`);
+  }
 
-  if (!(jitter >= 0 && jitter <= 1))
+  if (!(jitter >= 0 && jitter <= 1)) {
     throw new SceneError(`scatter() needs a jitter from 0 to 1, got ${jitter}.`);
+  }
   const next = random(seed);
   const wobble = () => (next() * 2 - 1) * jitter;
 

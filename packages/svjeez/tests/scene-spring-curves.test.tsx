@@ -12,12 +12,10 @@ import {
   scene,
   span,
   track,
-  type Curve,
-  type SceneElement,
-  type Span,
-  type Vec,
 } from "svjeez";
-import { boxesOf, isLane, placements, svg, type Model } from "svjeez/tools";
+import type { Curve, SceneElement, Span, Vec } from "svjeez";
+import { boxesOf, isLane, placements, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { alongCurve, curveLength, splitCurve } from "../src/model/curve";
 import { blendVec, valueAt } from "../src/model/sample";
 
@@ -29,18 +27,22 @@ const swing = ease.spring({ stiffness: 150, damping: 11 });
 const loose = ease.spring({ stiffness: 120, damping: 6 });
 
 const laneOf = <T,>(value: Model.Animated<T>): Model.Lane<T> => {
-  if (!isLane(value)) throw new Error("expected a lane");
+  if (!isLane(value)) {
+    throw new Error("expected a lane");
+  }
 
   return value;
 };
 
-const all = (model: Model.Scene): Model.SceneNode[] => {
-  const out: Model.SceneNode[] = [];
+const all = (model: Model.Scene): Array<Model.SceneNode> => {
+  const out: Array<Model.SceneNode> = [];
 
   const visit = (node: Model.SceneNode): void => {
     out.push(node);
 
-    if (node.kind === "group") node.children.forEach(visit);
+    if (node.kind === "group") {
+      node.children.forEach(visit);
+    }
   };
 
   visit(model.root);
@@ -51,7 +53,9 @@ const all = (model: Model.Scene): Model.SceneNode[] => {
 const find = (model: Model.Scene, key: string): Model.SceneNode => {
   const node = all(model).find((one) => one.key === key || one.key.endsWith(`/${key}`));
 
-  if (!node) throw new Error(`no node "${key}"`);
+  if (!node) {
+    throw new Error(`no node "${key}"`);
+  }
 
   return node;
 };
@@ -70,7 +74,7 @@ type Leg = readonly [to: Vec, when: Span, curve: Curve];
 
 interface Route {
   readonly start: Vec;
-  readonly legs: readonly Leg[];
+  readonly legs: ReadonlyArray<Leg>;
   readonly finish?: {
     readonly repeat?: { readonly until: number };
     readonly rewind?: number;
@@ -85,19 +89,24 @@ const both = ({ start, legs, finish = {}, inside, duration = 4 }: Route) => {
   let layer = track<Vec>(start);
 
   for (const [to, when, curve] of legs) {
-    at = at.to(to, when, { curve: curve });
-    layer = layer.to(to, when, { curve: curve });
+    at = at.to(to, when, { curve });
+    layer = layer.to(to, when, { curve });
   }
 
-  if (finish.repeat) [at, layer] = [at.repeat(finish.repeat), layer.repeat(finish.repeat)];
+  if (finish.repeat) {
+    [at, layer] = [at.repeat(finish.repeat), layer.repeat(finish.repeat)];
+  }
 
-  if (finish.rewind !== undefined)
+  if (finish.rewind !== undefined) {
     [at, layer] = [
       at.rewind(finish.rewind, { curve: swing }),
       layer.rewind(finish.rewind, { curve: swing }),
     ];
+  }
 
-  if (finish.loop !== undefined) [at, layer] = [at.loop(finish.loop), layer.loop(finish.loop)];
+  if (finish.loop !== undefined) {
+    [at, layer] = [at.loop(finish.loop), layer.loop(finish.loop)];
+  }
 
   const placed = (dot: SceneElement): SceneElement =>
     inside === undefined ? dot : <Sequence when={span(inside)}>{dot}</Sequence>;
@@ -175,6 +184,15 @@ describe("splitCurve", () => {
   });
 });
 
+const truthATurningHandoffTakesFarFewerKeysKeepsTo = (t: number): Vec => {
+  if (t <= 0.5) {
+    return [400 * t, 0];
+  }
+  const s = t - 0.5;
+
+  return [200 + swing.state(0, 400, s)[0], 100 + swing.state(-100, 0, s)[0]];
+};
+
 describe("springs that turn write curved keys", () => {
   test("a turning handoff takes far fewer keys, keeps to the simulated path, and overshoots in geometry", () => {
     const { curved, straight } = both(thrown);
@@ -183,18 +201,11 @@ describe("springs that turn write curved keys", () => {
     expect(cost(curved)).toBeLessThan(cost(straight) / 2);
     expect(within(curved)).toBe(true);
 
-    const truth = (t: number): Vec => {
-      if (t <= 0.5) return [400 * t, 0];
-      const s = t - 0.5;
-
-      return [200 + swing.state(0, 400, s)[0], 100 + swing.state(-100, 0, s)[0]];
-    };
-
     let [worst, deepest] = [0, 0];
 
     for (let t = 0; t <= 3.5; t += 0.001) {
       const [x, y] = valueAt(curved, t, blendVec);
-      const [tx, ty] = truth(t);
+      const [tx, ty] = truthATurningHandoffTakesFarFewerKeysKeepsTo(t);
 
       worst = Math.max(worst, Math.hypot(x - tx, y - ty));
       deepest = Math.max(deepest, y);
@@ -274,7 +285,7 @@ describe("springs that turn write curved keys", () => {
     },
   } satisfies Record<string, Route>;
 
-  for (const [name, route] of Object.entries<Route>(cases))
+  for (const [name, route] of Object.entries<Route>(cases)) {
     test(`${name} draws the same motion with curves as without`, () => {
       const { curved, straight, duration } = both(route);
 
@@ -284,8 +295,11 @@ describe("springs that turn write curved keys", () => {
       expect(curved.period).toBe(straight.period);
       expect(apart(curved, straight, duration * 2)).toBeLessThan(0.5);
 
-      if (route.inside !== undefined) expect(curved.keys[1].via).toBeDefined();
+      if (route.inside !== undefined) {
+        expect(curved.keys[1].via).toBeDefined();
+      }
     });
+  }
 
   test("the SVG backend draws a curved spring on a motion path", () => {
     const out = svg.emit(both(thrown).model);
@@ -294,6 +308,11 @@ describe("springs that turn write curved keys", () => {
     expect(out).toContain("offset-distance");
   });
 });
+
+const routeANodeWithACurvedSpringInsideAGroup = () =>
+  track<Vec>([0, 0])
+    .to([200, 0], span(0, 0.5), { curve: ease.linear })
+    .to([200, 100], span(0.5, 3), { curve: swing });
 
 describe("readers of a curved spring agree with it", () => {
   test("boxesOf puts the node where the lane is", () => {
@@ -341,20 +360,27 @@ describe("readers of a curved spring agree with it", () => {
   });
 
   test("a node with a curved spring inside a group that a spring morph moves is at both", () => {
-    const route = () =>
-      track<Vec>([0, 0])
-        .to([200, 0], span(0, 0.5), { curve: ease.linear })
-        .to([200, 100], span(0.5, 3), { curve: swing });
-
     const pop = ease.spring({ stiffness: 170, damping: 14 });
 
     const model = made(() =>
       morph(
         <Group key="g">
-          <Shape key="dot" geometry={circle(4)} anchor="center" at={route()} fill={red} />
+          <Shape
+            key="dot"
+            geometry={circle(4)}
+            anchor="center"
+            at={routeANodeWithACurvedSpringInsideAGroup()}
+            fill={red}
+          />
         </Group>,
         <Group key="g" offset={[30, 20]}>
-          <Shape key="dot" geometry={circle(4)} anchor="center" at={route()} fill={red} />
+          <Shape
+            key="dot"
+            geometry={circle(4)}
+            anchor="center"
+            at={routeANodeWithACurvedSpringInsideAGroup()}
+            fill={red}
+          />
         </Group>,
         span(1, 2),
         { curve: pop },

@@ -1,21 +1,25 @@
 /** @jsxImportSource svjeez */
-import { Group, type SceneElement, type Common } from "svjeez";
+import { Group } from "svjeez";
+import type { SceneElement, Common } from "svjeez";
 
 import type { ElementNode, Rect } from "../schema.ts";
 import type { Context } from "./context.ts";
-import { BIG, add, innerRadii, inset, outline, sub, type Radii, type Vec } from "./geometry.ts";
+import { BIG, add, innerRadii, inset, outline, sub } from "./geometry.ts";
+import type { Radii, Vec } from "./geometry.ts";
 import { control } from "./control.tsx";
 import { clipOf, filters, maskOf } from "./effects.tsx";
 import { image } from "./image.tsx";
-import { backgrounds, border, hides, outlineOf, shadows, widthsOf, type Where } from "./paint.tsx";
-import { isElement, type Paired } from "./pair.ts";
+import { backgrounds, border, hides, outlineOf, shadows, widthsOf } from "./paint.tsx";
+import type { Where } from "./paint.tsx";
+import { isElement } from "./pair.ts";
+import type { Paired } from "./pair.ts";
 import { text } from "./text.tsx";
 import { decompose } from "./transform.ts";
 import { vector } from "./vector.tsx";
 
 type Blend = Exclude<Common["blend"], "normal" | undefined>;
 
-const BLENDS: readonly Blend[] = [
+const BLENDS: ReadonlyArray<Blend> = [
   "multiply",
   "screen",
   "overlay",
@@ -40,33 +44,40 @@ const blendOf = (mode: string | undefined): Blend | undefined =>
  * What `filter`, `clip-path` and `mask-image` do to everything the element draws, in CSS order: the filter first, the clip-path over it, then the mask.
  * Each is a group of its own, so the order is not up to a backend.
  */
-const dressed = (el: ElementNode, drawn: SceneElement[], where: Where): SceneElement[] => {
+const dressed = (
+  el: ElementNode,
+  drawn: Array<SceneElement>,
+  where: Where,
+): Array<SceneElement> => {
   let out = drawn;
 
   if (el.filter) {
     const { effects, opacity } = filters(el.filter, where);
 
-    if (effects.length > 0 || opacity !== 1)
+    if (effects.length > 0 || opacity !== 1) {
       out = [
         <Group key="@filter" effects={effects} {...(opacity !== 1 && { opacity })}>
           {out}
         </Group>,
       ];
+    }
   }
 
-  if (el.clipPath)
+  if (el.clipPath) {
     out = [
       <Group key="@clip-path" clip={clipOf(el.clipPath, [where.box.x, where.box.y])}>
         {out}
       </Group>,
     ];
+  }
 
-  if (el.masks)
+  if (el.masks) {
     out = [
       <Group key="@mask" mask={maskOf(el.masks, where)}>
         {out}
       </Group>,
     ];
+  }
 
   return out;
 };
@@ -91,7 +102,9 @@ export const element = (
     height: rect.height,
   };
 
-  for (const note of el.notes ?? []) ctx.note(path, note);
+  for (const note of el.notes ?? []) {
+    ctx.note(path, note);
+  }
 
   const radii: Radii | undefined = el.radii;
   const where: Where = { box, radii, path, ctx };
@@ -105,8 +118,9 @@ export const element = (
 
   const blend = blendOf(el.blendMode);
 
-  if (el.blendMode && el.blendMode !== "normal" && !blend)
+  if (el.blendMode && el.blendMode !== "normal" && !blend) {
     ctx.note(path, `mix-blend-mode ${el.blendMode} is drawn as normal`);
+  }
 
   const cast = el.shadows
     ? shadows(
@@ -124,20 +138,27 @@ export const element = (
       )
     : undefined;
 
-  const content: SceneElement[] = [];
+  const content: Array<SceneElement> = [];
 
-  for (const kid of kids)
-    if (kid.node.type === "text")
+  for (const kid of kids) {
+    if (kid.node.type === "text") {
       content.push(...text(kid.node, origin, kid.key, `${path}/${kid.key}`, ctx));
-    else if (isElement(kid)) content.push(element(kid, origin, `${path}/${kid.key}`, ctx));
+    } else if (isElement(kid)) {
+      content.push(element(kid, origin, `${path}/${kid.key}`, ctx));
+    }
+  }
 
   if (el.image) {
     const drawn = image(el.image, padding.box, "@image", `${path}/image`, ctx);
 
-    if (drawn) content.unshift(drawn);
+    if (drawn) {
+      content.unshift(drawn);
+    }
   }
 
-  if (el.svg) content.unshift(vector(el.svg, padding.box, "@svg", `${path}/svg`, ctx));
+  if (el.svg) {
+    content.unshift(vector(el.svg, padding.box, "@svg", `${path}/svg`, ctx));
+  }
 
   const cut = el.clip && padding.box.width > 0 && padding.box.height > 0;
   const forced = !cut && ctx.clips.has(path);
@@ -145,16 +166,16 @@ export const element = (
 
   const clipBox: Rect = cut
     ? {
-        x: el.clip!.x ? padding.box.x : -BIG,
-        y: el.clip!.y ? padding.box.y : -BIG,
-        width: el.clip!.x ? padding.box.width : BIG * 2,
-        height: el.clip!.y ? padding.box.height : BIG * 2,
+        x: el.clip.x ? padding.box.x : -BIG,
+        y: el.clip.y ? padding.box.y : -BIG,
+        width: el.clip.x ? padding.box.width : BIG * 2,
+        height: el.clip.y ? padding.box.height : BIG * 2,
       }
     : forced
       ? open
       : padding.box;
 
-  const drawn: SceneElement[] = [
+  const drawn: Array<SceneElement> = [
     ...(cast?.below ?? []),
     ...backgrounds(
       el.background,

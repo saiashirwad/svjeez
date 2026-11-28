@@ -32,7 +32,9 @@ export const publishable = Effect.fn("publishable")(function* (dir: string) {
   const path = yield* Path.Path;
   const manifest = yield* read(dir);
 
-  if (manifest.private) return Option.none();
+  if (manifest.private) {
+    return Option.none();
+  }
 
   const directory = manifest.publishConfig?.directory;
 
@@ -60,10 +62,11 @@ export const sharedVersion = Effect.fn("sharedVersion")(function* (dirs: Readonl
 
   const [version] = versions;
 
-  if (versions.size !== 1 || version === undefined)
+  if (versions.size !== 1 || version === undefined) {
     return yield* new ScriptError({
       message: `The packages should share one version, but they have ${[...versions].join(", ")}.`,
     });
+  }
 
   return version;
 });
@@ -77,10 +80,11 @@ export const nextVersion = Effect.fn("nextVersion")(function* (current: string, 
 
   const [tag, next, ...rest] = prerelease;
 
-  if (prerelease.length > 0 && (tag !== "next" || !Predicate.isNumber(next) || rest.length > 0))
+  if (prerelease.length > 0 && (tag !== "next" || !Predicate.isNumber(next) || rest.length > 0)) {
     return yield* new ScriptError({
       message: `${current} isn't a version like 0.8.0 or 0.8.0-next.1.`,
     });
+  }
 
   switch (bump) {
     case "next":
@@ -92,8 +96,9 @@ export const nextVersion = Effect.fn("nextVersion")(function* (current: string, 
     case "major":
       return `${major + 1}.0.0-next.0`;
     case "stable":
-      if (next === undefined)
+      if (next === undefined) {
         return yield* new ScriptError({ message: `${current} is already stable.` });
+      }
 
       return `${major}.${minor}.${patch}`;
     default:

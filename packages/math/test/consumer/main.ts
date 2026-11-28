@@ -1,13 +1,5 @@
-import {
-  Axes,
-  Tex,
-  brace,
-  compass,
-  crossings,
-  plane,
-  type Plane,
-  type TexProps,
-} from "@svjeez/math";
+import { Axes, Tex, brace, compass, crossings, plane } from "@svjeez/math";
+import type { Plane, TexProps } from "@svjeez/math";
 import { Group, Shape, scene, span, track } from "svjeez";
 import { jsx } from "svjeez/jsx-runtime";
 

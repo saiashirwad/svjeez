@@ -1,4 +1,5 @@
-import { Shape, circle, scene, span, track, type Vec } from "svjeez";
+import { Shape, circle, scene, span, track } from "svjeez";
+import type { Vec } from "svjeez";
 
 export default scene({ size: [100, 60], duration: 4, title: "Overlap" }, () => {
   const dot = track<Vec>([10, 30]).to([60, 30], span(0, 1)).set([10, 10], span(0.5));

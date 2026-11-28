@@ -35,7 +35,7 @@ interface Pending {
 
 interface Clipped {
   shape?: ClipShape;
-  notes: string[];
+  notes: Array<string>;
 }
 
 type Pseudo = "::before" | "::after";
@@ -43,13 +43,24 @@ type Pseudo = "::before" | "::after";
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 export const capture = (root: Element): Snapshot => {
+  /* oxlint-disable unicorn/consistent-function-scoping -- capture.toString() is sent to the browser; every runtime helper must remain in this closure. */
+  /* oxlint-disable @nkzw/no-instanceof -- Native DOM/CSS/animation classes discriminate browser objects and narrow their platform-specific APIs. */
+  const required = <T>(value: T | null | undefined, context: string): T => {
+    if (value === undefined || value === null) {
+      throw new Error(`capture: missing ${context}`);
+    }
+    return value;
+  };
   const scrollX = window.scrollX;
   const scrollY = window.scrollY;
   const scratch = document.createElement("canvas");
-  const paint = scratch.getContext("2d", { willReadFrequently: true })!;
+  const paint = required(
+    scratch.getContext("2d", { willReadFrequently: true }),
+    "2D canvas context",
+  );
 
   const round = (value: number) => Math.round(value * 1000) / 1000;
-  const px = (value: string) => parseFloat(value) || 0;
+  const px = (value: string) => Number.parseFloat(value) || 0;
 
   /** Any CSS color, as `rgb(r, g, b)` or `rgba(r, g, b, a)`. */
   const color = (value: string): string => {
@@ -77,16 +88,18 @@ export const capture = (root: Element): Snapshot => {
 
   /** Splits on `separator` outside parentheses. */
   const split = (value: string, separator: string) => {
-    const out: string[] = [];
+    const out: Array<string> = [];
     let depth = 0;
     let start = 0;
 
     for (let i = 0; i < value.length; i++) {
       const char = value[i];
 
-      if (char === "(") depth++;
-      else if (char === ")") depth--;
-      else if (depth === 0 && char === separator) {
+      if (char === "(") {
+        depth++;
+      } else if (char === ")") {
+        depth--;
+      } else if (depth === 0 && char === separator) {
         out.push(value.slice(start, i).trim());
         start = i + 1;
       }
@@ -98,22 +111,32 @@ export const capture = (root: Element): Snapshot => {
   };
 
   const words = (value: string) => {
-    const out: string[] = [];
+    const out: Array<string> = [];
     let depth = 0;
     let current = "";
 
     for (const char of value) {
-      if (char === "(") depth++;
+      if (char === "(") {
+        depth++;
+      }
 
-      if (char === ")") depth--;
+      if (char === ")") {
+        depth--;
+      }
 
       if (depth === 0 && /\s/.test(char)) {
-        if (current) out.push(current);
+        if (current) {
+          out.push(current);
+        }
         current = "";
-      } else current += char;
+      } else {
+        current += char;
+      }
     }
 
-    if (current) out.push(current);
+    if (current) {
+      out.push(current);
+    }
 
     return out;
   };
@@ -124,19 +147,23 @@ export const capture = (root: Element): Snapshot => {
     const [tx = "0", ty = "0"] = style.translate === "none" ? [] : style.translate.split(" ");
 
     const length = (value: string, of: number) =>
-      value.endsWith("%") ? (parseFloat(value) / 100) * of : px(value);
+      value.endsWith("%") ? (Number.parseFloat(value) / 100) * of : px(value);
 
     matrix.translateSelf(length(tx, width), length(ty, height));
 
-    if (style.rotate !== "none") matrix.rotateSelf(parseFloat(style.rotate.split(" ").pop()!) || 0);
+    if (style.rotate !== "none") {
+      matrix.rotateSelf(Number.parseFloat(style.rotate.split(" ").pop() ?? "") || 0);
+    }
 
     if (style.scale !== "none") {
       const [sx = "1", sy = sx] = style.scale.split(" ");
 
-      matrix.scaleSelf(parseFloat(sx), parseFloat(sy));
+      matrix.scaleSelf(Number.parseFloat(sx), Number.parseFloat(sy));
     }
 
-    if (style.transform !== "none") matrix.multiplySelf(new DOMMatrix(style.transform));
+    if (style.transform !== "none") {
+      matrix.multiplySelf(new DOMMatrix(style.transform));
+    }
 
     return matrix;
   };
@@ -162,8 +189,8 @@ export const capture = (root: Element): Snapshot => {
       const [x = "0", y = x] = value.split(" ");
 
       return [
-        x.endsWith("%") ? (parseFloat(x) / 100) * width : px(x),
-        y.endsWith("%") ? (parseFloat(y) / 100) * height : px(y),
+        x.endsWith("%") ? (Number.parseFloat(x) / 100) * width : px(x),
+        y.endsWith("%") ? (Number.parseFloat(y) / 100) * height : px(y),
       ];
     };
 
@@ -187,44 +214,60 @@ export const capture = (root: Element): Snapshot => {
     return [fit(tl), fit(tr), fit(br), fit(bl)] as const;
   };
 
-  const fixStops = (parts: Pending[]): Stop[] => {
+  const fixStops = (parts: Array<Pending>): Array<Stop> => {
     const offsets = parts.map((part) => part.at);
 
-    if (offsets[0] === undefined) offsets[0] = 0;
+    if (offsets[0] === undefined) {
+      offsets[0] = 0;
+    }
 
-    if (offsets[offsets.length - 1] === undefined) offsets[offsets.length - 1] = 1;
+    if (offsets.at(-1) === undefined) {
+      offsets[offsets.length - 1] = 1;
+    }
     let high = 0;
 
     for (let i = 0; i < offsets.length; i++) {
       const at = offsets[i];
 
-      if (at === undefined) continue;
+      if (at === undefined) {
+        continue;
+      }
       offsets[i] = high = Math.max(high, at);
     }
 
     for (let i = 0; i < offsets.length; i++) {
-      if (offsets[i] !== undefined) continue;
+      if (offsets[i] !== undefined) {
+        continue;
+      }
       let next = i;
 
-      while (offsets[next] === undefined) next++;
-      const from = offsets[i - 1]!;
-      const to = offsets[next]!;
+      while (offsets[next] === undefined) {
+        next++;
+      }
+      const from = required(offsets[i - 1], "previous gradient offset");
+      const to = required(offsets[next], "next gradient offset");
 
-      for (let j = i; j < next; j++)
+      for (let j = i; j < next; j++) {
         offsets[j] = from + ((to - from) * (j - i + 1)) / (next - i + 1);
+      }
     }
 
-    return parts.map((part, i) => ({ offset: round(offsets[i]!), color: part.color }));
+    return parts.map((part, i) => ({
+      offset: round(required(offsets[i], "gradient offset")),
+      color: part.color,
+    }));
   };
 
   /** `red 10%, blue 20px 30px` as stops, with px resolved against `length`. */
-  const stopsOf = (args: string[], length: number) => {
-    const parts: Pending[] = [];
+  const stopsOf = (args: Array<string>, length: number) => {
+    const parts: Array<Pending> = [];
 
     for (const arg of args) {
       const [first = "", ...positions] = words(arg);
 
-      if (/^[-\d.]/.test(first)) continue;
+      if (/^[-\d.]/.test(first)) {
+        continue;
+      }
 
       const offsets = positions.length === 0 ? [undefined] : positions;
 
@@ -233,14 +276,16 @@ export const capture = (root: Element): Snapshot => {
           position === undefined
             ? undefined
             : position.endsWith("%")
-              ? parseFloat(position) / 100
+              ? Number.parseFloat(position) / 100
               : length > 0
                 ? px(position) / length
                 : 0;
 
         const part: Pending = { color: color(first) };
 
-        if (at !== undefined) part.at = at;
+        if (at !== undefined) {
+          part.at = at;
+        }
         parts.push(part);
       }
     }
@@ -269,19 +314,25 @@ export const capture = (root: Element): Snapshot => {
       return named.get(key) ?? 180;
     }
 
-    const n = parseFloat(value);
+    const n = Number.parseFloat(value);
 
-    if (value.endsWith("grad")) return (n * 360) / 400;
+    if (value.endsWith("grad")) {
+      return (n * 360) / 400;
+    }
 
-    if (value.endsWith("rad")) return n * (180 / Math.PI);
+    if (value.endsWith("rad")) {
+      return n * (180 / Math.PI);
+    }
 
-    if (value.endsWith("turn")) return n * 360;
+    if (value.endsWith("turn")) {
+      return n * 360;
+    }
 
     return n;
   };
 
   /** A center word pair (`left`, `25%`, `10px top`, ...) as px from the top-left of a `width` by `height` box. */
-  const placeOf = (given: string[], width: number, height: number): [number, number] => {
+  const placeOf = (given: Array<string>, width: number, height: number): [number, number] => {
     const [first = "center", second = "center"] =
       given[0] === "top" || given[0] === "bottom" ? [given[1], given[0]] : given;
 
@@ -293,7 +344,7 @@ export const capture = (root: Element): Snapshot => {
           : word === "center"
             ? of / 2
             : word.endsWith("%")
-              ? (parseFloat(word) / 100) * of
+              ? (Number.parseFloat(word) / 100) * of
               : px(word);
 
     return [along(first, width, "left", "right"), along(second, height, "top", "bottom")];
@@ -303,8 +354,10 @@ export const capture = (root: Element): Snapshot => {
   const gradient = (value: string, width: number, height: number): Background | undefined => {
     const call = /^(repeating-)?(linear|radial)-gradient\((.*)\)$/s.exec(value);
 
-    if (!call) return undefined;
-    const args = split(call[3]!, ",");
+    if (!call) {
+      return undefined;
+    }
+    const args = split(required(call[3], "gradient arguments"), ",");
     const repeating = call[1] ? { repeating: true as const } : {};
 
     const config = /^(to\s|[-\d.]+(deg|grad|rad|turn)$)/.test(args[0] ?? "")
@@ -332,16 +385,19 @@ export const capture = (root: Element): Snapshot => {
     const closest = keyword?.startsWith("closest") === true;
     const corner = keyword?.endsWith("corner") !== false;
     const [x, y] = closest ? [nearX, nearY] : [farX, farY];
+    const [firstLength, secondLength] = lengths;
 
     const [rx, ry] =
-      lengths.length > 0
+      firstLength !== undefined
         ? circle
-          ? [px(lengths[0]!), px(lengths[0]!)]
+          ? [px(firstLength), px(firstLength)]
           : [
-              lengths[0]!.endsWith("%") ? (parseFloat(lengths[0]!) / 100) * width : px(lengths[0]!),
-              lengths[1]?.endsWith("%")
-                ? (parseFloat(lengths[1]) / 100) * height
-                : px(lengths[1] ?? lengths[0]!),
+              firstLength.endsWith("%")
+                ? (Number.parseFloat(firstLength) / 100) * width
+                : px(firstLength),
+              secondLength?.endsWith("%")
+                ? (Number.parseFloat(secondLength) / 100) * height
+                : px(secondLength ?? firstLength),
             ]
         : circle
           ? corner
@@ -372,15 +428,20 @@ export const capture = (root: Element): Snapshot => {
   const lengthOf = (word: string): Offset => {
     const keyword = KEYWORD_PERCENT.get(word);
 
-    if (keyword !== undefined) return { percent: keyword, px: 0 };
+    if (keyword !== undefined) {
+      return { percent: keyword, px: 0 };
+    }
     let percent = 0;
     let pixels = 0;
 
     for (const [, sign, number, unit] of word.matchAll(/([+-])?\s*(\d*\.?\d+)(%|px)?/g)) {
-      const n = (sign === "-" ? -1 : 1) * parseFloat(number!);
+      const n = (sign === "-" ? -1 : 1) * Number.parseFloat(required(number, "CSS length"));
 
-      if (unit === "%") percent += n;
-      else pixels += n;
+      if (unit === "%") {
+        percent += n;
+      } else {
+        pixels += n;
+      }
     }
 
     return { percent: round(percent), px: round(pixels) };
@@ -414,8 +475,8 @@ export const capture = (root: Element): Snapshot => {
     rect: Rect,
     prefix: "background" | "mask" = "background",
   ) => {
-    const layers: Background[] = [];
-    const notes: string[] = [];
+    const layers: Array<Background> = [];
+    const notes: Array<string> = [];
     const get = (name: string) => style.getPropertyValue(`${prefix}-${name}`).trim();
     const list = (name: string) => split(get(name), ",");
 
@@ -428,13 +489,15 @@ export const capture = (root: Element): Snapshot => {
       list("attachment"),
     ];
 
-    const nth = (values: string[], i: number, none: string) =>
-      values.length > 0 ? values[i % values.length]! : none;
+    const nth = (values: Array<string>, i: number, none: string) =>
+      values[i % values.length] ?? none;
 
     const boxName = (name: string) => (/^(padding|content)-box$/.test(name) ? name : "border-box");
 
     split(get("image"), ",").forEach((one, i) => {
-      if (one === "none") return;
+      if (one === "none") {
+        return;
+      }
 
       const origin = boxOf(
         style,
@@ -474,13 +537,14 @@ export const capture = (root: Element): Snapshot => {
         clip,
       };
 
-      if (prefix === "background" && nth(attachments, i, "scroll") === "fixed")
+      if (prefix === "background" && nth(attachments, i, "scroll") === "fixed") {
         notes.push("background-attachment: fixed is drawn as scroll");
+      }
 
       const url = /^url\((.*)\)$/s.exec(one)?.[1];
 
       if (url !== undefined) {
-        const src = url.replace(/^["']|["']$/g, "").replace(/\\(["'])/g, "$1");
+        const src = url.replaceAll(/^["']|["']$/g, "").replaceAll(/\\(["'])/g, "$1");
 
         if (prefix === "mask" && src.startsWith("#")) {
           notes.push("mask-image: url(#...) is not drawn");
@@ -511,9 +575,11 @@ export const capture = (root: Element): Snapshot => {
 
       const drawn = tile[0] > 0 && tile[1] > 0 ? gradient(one, tile[0], tile[1]) : undefined;
 
-      if (drawn) layers.push({ ...drawn, place: { size: tile, ...common } });
-      else if (tile[0] > 0 && tile[1] > 0)
+      if (drawn) {
+        layers.push({ ...drawn, place: { size: tile, ...common } });
+      } else if (tile[0] > 0 && tile[1] > 0) {
         notes.push(`${/^[\w-]+/.exec(one)?.[0] ?? `${prefix}-image`}() is not drawn`);
+      }
     });
 
     return { layers, notes };
@@ -523,6 +589,7 @@ export const capture = (root: Element): Snapshot => {
     const side = (name: "Top" | "Right" | "Bottom" | "Left"): Side => ({
       width: px(style[`border${name}Width`]),
       // SAFETY: a computed border-style is always one of the BorderStyle keywords.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- lib.dom types computed CSS keywords as string.
       style: style[`border${name}Style`] as Side["style"],
       color: color(style[`border${name}Color`]),
     });
@@ -534,7 +601,7 @@ export const capture = (root: Element): Snapshot => {
       : undefined;
   };
 
-  const shadowsOf = (value: string): Shadow[] =>
+  const shadowsOf = (value: string): Array<Shadow> =>
     value === "none"
       ? []
       : split(value, ",").map((one) => {
@@ -560,17 +627,18 @@ export const capture = (root: Element): Snapshot => {
 
   /** A computed `filter` as its functions, in order, and the ones that cannot be drawn. */
   const filterOf = (value: string) => {
-    const list: FilterFn[] = [];
-    const notes: string[] = [];
+    const list: Array<FilterFn> = [];
+    const notes: Array<string> = [];
 
     for (const one of value === "none" ? [] : words(value)) {
       const [, name = "", args = ""] = /^([\w-]+)\((.*)\)$/s.exec(one) ?? [];
-      const n = parseFloat(args);
+      const n = Number.parseFloat(args);
 
-      if (name === "blur") list.push({ fn: "blur", radius: px(args) });
-      else if (name === "hue-rotate")
+      if (name === "blur") {
+        list.push({ fn: "blur", radius: px(args) });
+      } else if (name === "hue-rotate") {
         list.push({ fn: "hue-rotate", amount: round(angleOf(args, 0, 0)) });
-      else if (name === "drop-shadow") {
+      } else if (name === "drop-shadow") {
         const tokens = words(args);
         const lengths = tokens.filter((t) => /^[-\d.]/.test(t)).map(px);
         const paint = tokens.find((t) => !/^[-\d.]/.test(t));
@@ -583,22 +651,29 @@ export const capture = (root: Element): Snapshot => {
           color: color(paint ?? "black"),
         });
       } else if (
-        ["brightness", "contrast", "saturate", "grayscale", "opacity"].includes(name) &&
+        (name === "brightness" ||
+          name === "contrast" ||
+          name === "saturate" ||
+          name === "grayscale" ||
+          name === "opacity") &&
         !Number.isNaN(n)
       )
-        // SAFETY: the name is one of the five amounts just listed.
+      // SAFETY: the name is one of the five amounts just listed.
+      {
         list.push({
-          fn: name as "brightness",
+          fn: name,
           amount: round(args.endsWith("%") ? n / 100 : n),
         });
-      else notes.push(`filter: ${name || one}() is not drawn`);
+      } else {
+        notes.push(`filter: ${name || one}() is not drawn`);
+      }
     }
 
     return { list, notes };
   };
 
   /** A computed `text-shadow`, topmost first. */
-  const textShadowsOf = (style: CSSStyleDeclaration): TextShadow[] =>
+  const textShadowsOf = (style: CSSStyleDeclaration): Array<TextShadow> =>
     shadowsOf(style.textShadow).map(({ x, y, blur, color }) => ({ x, y, blur, color }));
 
   /** The `mask-image` layers that draw as an alpha mask, and what of the mask cannot be drawn. */
@@ -606,14 +681,19 @@ export const capture = (root: Element): Snapshot => {
     const { layers, notes } = layersOf(style, rect, "mask");
     const get = (name: string) => style.getPropertyValue(name).trim();
 
-    if (layers.length === 0) return { layers, notes };
+    if (layers.length === 0) {
+      return { layers, notes };
+    }
 
-    if (split(get("mask-mode"), ",").includes("luminance"))
+    if (split(get("mask-mode"), ",").includes("luminance")) {
       return { layers: [], notes: [...notes, "mask-mode: luminance is not drawn"] };
+    }
 
     const composite = split(get("mask-composite"), ",").find((one) => one !== "add");
 
-    if (composite && layers.length > 1) notes.push(`mask-composite: ${composite} is drawn as add`);
+    if (composite && layers.length > 1) {
+      notes.push(`mask-composite: ${composite} is drawn as add`);
+    }
 
     return { layers, notes };
   };
@@ -622,17 +702,22 @@ export const capture = (root: Element): Snapshot => {
   const clipPathOf = (style: CSSStyleDeclaration, rect: Rect): Clipped => {
     const value = style.clipPath;
 
-    if (value === "none") return { notes: [] };
+    if (value === "none") {
+      return { notes: [] };
+    }
 
     const call = /^(inset|circle|ellipse|polygon|path)\((.*?)\)\s*([\w-]+-box)?$/s.exec(value);
 
-    if (!call) return { notes: [`clip-path: ${/^[\w-]+/.exec(value)?.[0] ?? value} is not drawn`] };
+    if (!call) {
+      return { notes: [`clip-path: ${/^[\w-]+/.exec(value)?.[0] ?? value} is not drawn`] };
+    }
 
     const [, name, args = "", named = "border-box"] = call;
-    const notes: string[] = [];
+    const notes: Array<string> = [];
 
-    if (!/^(border|padding|content)-box$/.test(named))
+    if (!/^(border|padding|content)-box$/.test(named)) {
       notes.push(`clip-path: ${named} is drawn as border-box`);
+    }
 
     const ref = boxOf(style, rect, /^(padding|content)-box$/.test(named) ? named : "border-box");
     const rule = args.startsWith("evenodd") ? ("evenodd" as const) : ("nonzero" as const);
@@ -690,22 +775,22 @@ export const capture = (root: Element): Snapshot => {
             ? sides[axis]
             : lengthIn(word, of);
 
-      const [rx, ry] =
+      const circleRadius =
+        given[0] === "farthest-side"
+          ? Math.max(...far)
+          : given[0] === undefined || given[0] === "closest-side"
+            ? Math.min(...sides)
+            : lengthIn(given[0], diagonal);
+      const [rx, ry]: [number, number] =
         name === "circle"
-          ? [
-              given[0] === "farthest-side"
-                ? Math.max(...far)
-                : given[0] === undefined || given[0] === "closest-side"
-                  ? Math.min(...sides)
-                  : lengthIn(given[0], diagonal),
-            ].flatMap((r) => [r, r])
+          ? [circleRadius, circleRadius]
           : [radius(given[0], 0, ref.width), radius(given[1], 1, ref.height)];
 
       return {
         shape: {
           kind: "ellipse",
           center: [round(ref.x + cx), round(ref.y + cy)],
-          radius: [round(Math.max(0, rx!)), round(Math.max(0, ry!))],
+          radius: [round(Math.max(0, rx)), round(Math.max(0, ry))],
         },
         notes,
       };
@@ -730,9 +815,9 @@ export const capture = (root: Element): Snapshot => {
 
   const fontOf = (style: CSSStyleDeclaration): Font => ({
     family: style.fontFamily,
-    weight: parseInt(style.fontWeight, 10) || 400,
+    weight: Number.parseInt(style.fontWeight, 10) || 400,
     italic: style.fontStyle !== "normal",
-    stretch: parseFloat(style.fontStretch) || 100,
+    stretch: Number.parseFloat(style.fontStretch) || 100,
     size: px(style.fontSize),
   });
 
@@ -756,7 +841,9 @@ export const capture = (root: Element): Snapshot => {
         };
       }
 
-      if (!style.display.startsWith("inline")) break;
+      if (!style.display.startsWith("inline")) {
+        break;
+      }
     }
 
     return undefined;
@@ -772,6 +859,7 @@ export const capture = (root: Element): Snapshot => {
             ? char.toUpperCase()
             : char;
 
+    // oxlint-disable-next-line typescript/no-misused-spread -- The layout walker measures code points; casing must preserve their count, not grapheme count.
     return [...cased].length === 1 ? cased : char;
   };
 
@@ -798,18 +886,23 @@ export const capture = (root: Element): Snapshot => {
     const inverse = invertible(a) ? a.inverse() : new DOMMatrix();
     const range = document.createRange();
 
-    const lines: { x: number; top: number; chars: { char: string; x: number; width: number }[] }[] =
-      [];
+    const lines: Array<{
+      x: number;
+      top: number;
+      chars: Array<{ char: string; x: number; width: number }>;
+    }> = [];
 
     for (let i = 0; i < text.length;) {
-      const char = String.fromCodePoint(text.codePointAt(i)!);
+      const char = String.fromCodePoint(required(text.codePointAt(i), "text code point"));
 
       range.setStart(node, i);
       range.setEnd(node, i + char.length);
       i += char.length;
       const box = range.getClientRects()[0];
 
-      if (!box || (box.width === 0 && /\s/.test(char))) continue;
+      if (!box || (box.width === 0 && /\s/.test(char))) {
+        continue;
+      }
 
       let x: number;
       let top: number;
@@ -833,7 +926,7 @@ export const capture = (root: Element): Snapshot => {
       }
 
       const before = text.slice(0, i - char.length).slice(-1);
-      let line = lines[lines.length - 1];
+      let line = lines.at(-1);
 
       if (!line || Math.abs(top - line.top) > height / 2) {
         line = { x, top, chars: [] };
@@ -846,17 +939,19 @@ export const capture = (root: Element): Snapshot => {
     const decoration = decorationOf(parent);
     const shadows = textShadowsOf(style);
     const paragraphRtl = style.direction === "rtl";
-    const runs: Run[] = [];
+    const runs: Array<Run> = [];
 
     for (const line of lines) {
       const chars = [...line.chars];
 
-      while (chars.length > 0 && /\s/.test(chars[chars.length - 1]!.char)) chars.pop();
+      while (/\s/.test(chars.at(-1)?.char ?? "")) {
+        chars.pop();
+      }
 
-      const pieces: { chars: typeof chars; rtl: boolean; strong: "" | "rtl" | "ltr" }[] = [];
+      const pieces: Array<{ chars: typeof chars; rtl: boolean; strong: "" | "rtl" | "ltr" }> = [];
 
       for (const [i, c] of chars.entries()) {
-        const last = pieces[pieces.length - 1];
+        const last = pieces.at(-1);
         const prev = chars[i - 1];
         const strong = strongOf(c.char);
 
@@ -884,14 +979,18 @@ export const capture = (root: Element): Snapshot => {
         pieces.push({ chars: [c], rtl: false, strong });
       }
 
-      for (const piece of pieces) piece.rtl = piece.strong ? piece.strong === "rtl" : paragraphRtl;
+      for (const piece of pieces) {
+        piece.rtl = piece.strong ? piece.strong === "rtl" : paragraphRtl;
+      }
 
-      if (pieces.length > 1)
-        for (const piece of pieces)
+      if (pieces.length > 1) {
+        for (const piece of pieces) {
           piece.chars = piece.chars.slice(
             piece.chars.findIndex((c) => !/\s/.test(c.char)) >>> 0,
             piece.chars.findLastIndex((c) => !/\s/.test(c.char)) + 1,
           );
+        }
+      }
 
       const placed = pieces
         .flatMap((piece) =>
@@ -912,11 +1011,17 @@ export const capture = (root: Element): Snapshot => {
           color: color(style.color),
         };
 
-        if (rtl) run.rtl = true;
+        if (rtl) {
+          run.rtl = true;
+        }
 
-        if (decoration) run.decoration = decoration;
+        if (decoration) {
+          run.decoration = decoration;
+        }
 
-        if (shadows.length > 0) run.shadows = shadows;
+        if (shadows.length > 0) {
+          run.shadows = shadows;
+        }
         runs.push(run);
       }
     }
@@ -943,7 +1048,9 @@ export const capture = (root: Element): Snapshot => {
     const tag = el.localName;
     const style = getComputedStyle(el);
 
-    if (style.display === "none" || ["title", "desc", "metadata"].includes(tag)) return undefined;
+    if (style.display === "none" || ["title", "desc", "metadata"].includes(tag)) {
+      return undefined;
+    }
 
     const paints: Record<string, string> = {};
 
@@ -963,7 +1070,9 @@ export const capture = (root: Element): Snapshot => {
       children,
     };
 
-    if (text) node.text = text;
+    if (text) {
+      node.text = text;
+    }
 
     return node;
   };
@@ -981,8 +1090,8 @@ export const capture = (root: Element): Snapshot => {
   const underlying = (
     el: Element,
     pseudo: Pseudo | undefined,
-    animations: readonly globalThis.Animation[],
-    names: readonly string[],
+    animations: ReadonlyArray<globalThis.Animation>,
+    names: ReadonlyArray<string>,
   ) => {
     const effects = animations.flatMap((animation) =>
       animation.playState === "finished" || !animation.effect ? [] : [animation.effect],
@@ -997,17 +1106,21 @@ export const capture = (root: Element): Snapshot => {
     const out: Record<string, string> = {};
 
     try {
-      for (const effect of effects) effect.updateTiming({ fill: "none", delay: LATER });
+      for (const effect of effects) {
+        effect.updateTiming({ fill: "none", delay: LATER });
+      }
 
       const style = getComputedStyle(el, pseudo);
 
       for (const name of names) {
         const css =
-          name === "cssFloat" ? "float" : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+          name === "cssFloat" ? "float" : name.replaceAll(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
         const value = style.getPropertyValue(css);
 
-        if (value !== "") out[name] = value;
+        if (value !== "") {
+          out[name] = value;
+        }
       }
     } finally {
       effects.forEach((effect, i) => effect.updateTiming(timings[i]));
@@ -1018,7 +1131,7 @@ export const capture = (root: Element): Snapshot => {
 
   /** An element's animations, and what their properties are without them. */
   interface Found {
-    animations: Animation[];
+    animations: Array<Animation>;
     base?: Record<string, string>;
   }
 
@@ -1035,8 +1148,11 @@ export const capture = (root: Element): Snapshot => {
     });
 
     const animations = live.map((animation): Animation => {
-      // SAFETY: `live` holds only animations of a KeyframeEffect.
-      const effect = animation.effect as KeyframeEffect;
+      const effect = animation.effect;
+      const playState = animation.playState;
+      if (!(effect instanceof KeyframeEffect) || playState === "idle") {
+        throw new Error("capture: animation changed during capture");
+      }
       const timing = effect.getComputedTiming();
 
       const kind =
@@ -1075,17 +1191,23 @@ export const capture = (root: Element): Snapshot => {
         currentTime: Number(animation.currentTime) || 0,
         playbackRate: animation.playbackRate,
         // SAFETY: idle animations are filtered out above, which leaves these three.
-        playState: animation.playState as Animation["playState"],
+        playState,
       };
     });
 
-    if (animations.length === 0) return { animations };
+    if (animations.length === 0) {
+      return { animations };
+    }
 
     const names = new Set(
       animations.flatMap(({ keyframes }) => keyframes.flatMap(({ props }) => Object.keys(props))),
     );
 
-    if (TRANSFORMS.some((name) => names.has(name))) for (const name of TRANSFORMS) names.add(name);
+    if (TRANSFORMS.some((name) => names.has(name))) {
+      for (const name of TRANSFORMS) {
+        names.add(name);
+      }
+    }
 
     return { animations, base: underlying(el, pseudo, live, [...names]) };
   };
@@ -1128,7 +1250,9 @@ export const capture = (root: Element): Snapshot => {
     shown: string,
     tint?: string,
   ): TextNode | undefined => {
-    if (shown === "") return undefined;
+    if (shown === "") {
+      return undefined;
+    }
 
     const [pt, pr, pb, pl] = [
       px(style.paddingTop),
@@ -1142,10 +1266,13 @@ export const capture = (root: Element): Snapshot => {
     mirror.style.cssText =
       "position:fixed;left:0;top:0;visibility:hidden;margin:0;padding:0;border:0;box-sizing:content-box;overflow:visible;transform:none;";
 
-    for (const name of MIRRORED) mirror.style.setProperty(name, style.getPropertyValue(name));
-
-    for (const name of ["color", "-webkit-text-fill-color", "text-shadow"])
+    for (const name of MIRRORED) {
       mirror.style.setProperty(name, style.getPropertyValue(name));
+    }
+
+    for (const name of ["color", "-webkit-text-fill-color", "text-shadow"]) {
+      mirror.style.setProperty(name, style.getPropertyValue(name));
+    }
 
     mirror.style.whiteSpace = el instanceof HTMLTextAreaElement ? style.whiteSpace : "pre";
     mirror.style.width = `${Math.max(0, el.clientWidth - pl - pr)}px`;
@@ -1153,10 +1280,15 @@ export const capture = (root: Element): Snapshot => {
     document.documentElement.append(mirror);
 
     try {
-      // SAFETY: the mirror's only child is the text node `textContent` just made (`shown` is not empty).
-      const node = textOf(mirror.firstChild as Text, mirror, new DOMMatrix());
+      const child = mirror.firstChild;
+      if (!(child instanceof Text)) {
+        throw new Error("capture: mirror has no text");
+      }
+      const node = textOf(child, mirror, new DOMMatrix());
 
-      if (!node) return undefined;
+      if (!node) {
+        return undefined;
+      }
 
       const content = Math.max(0, el.clientHeight - pt - pb);
       const lines = mirror.getBoundingClientRect().height;
@@ -1189,11 +1321,13 @@ export const capture = (root: Element): Snapshot => {
     el: Element,
     style: CSSStyleDeclaration,
     rect: { x: number; y: number },
-  ): { kids: TextNode[]; control?: Control; native?: boolean; clip?: boolean } | undefined => {
+  ): { kids: Array<TextNode>; control?: Control; native?: boolean; clip?: boolean } | undefined => {
     const native = style.appearance !== "none";
 
     if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
-      if (!native) return { kids: [] };
+      if (!native) {
+        return { kids: [] };
+      }
 
       const accent = style.accentColor;
 
@@ -1213,7 +1347,9 @@ export const capture = (root: Element): Snapshot => {
     let tint: string | undefined;
 
     if (el instanceof HTMLSelectElement) {
-      if (el.multiple || el.size > 1) return { kids: [] };
+      if (el.multiple || el.size > 1) {
+        return { kids: [] };
+      }
 
       shown = el.selectedOptions[0]?.textContent?.trim() ?? "";
     } else if (
@@ -1222,17 +1358,19 @@ export const capture = (root: Element): Snapshot => {
     ) {
       const value = el.value;
 
-      if (value !== "")
+      if (value !== "") {
         shown =
           el instanceof HTMLInputElement && el.type === "password"
-            ? "\u2022".repeat([...value].length)
+            ? // oxlint-disable-next-line typescript/no-misused-spread -- Password bullets mirror the browser's code-point count.
+              "\u2022".repeat([...value].length)
             : value;
-      else if (el instanceof HTMLInputElement && BUTTON_INPUTS.has(el.type)) shown = "";
-      else if (el.placeholder) {
+      } else if (el instanceof HTMLInputElement && BUTTON_INPUTS.has(el.type)) {
+        shown = "";
+      } else if (el.placeholder) {
         const hint = getComputedStyle(el, "::placeholder");
 
         const [r, g, b, a] = color(hint.color)
-          .replace(/^rgba?\(|\)$/g, "")
+          .replaceAll(/^rgba?\(|\)$/g, "")
           .split(",")
           .map(Number);
 
@@ -1241,7 +1379,9 @@ export const capture = (root: Element): Snapshot => {
         shown = el.placeholder;
         tint = `rgba(${r}, ${g}, ${b}, ${alpha})`;
       }
-    } else return undefined;
+    } else {
+      return undefined;
+    }
 
     // SAFETY: only inputs, textareas and selects get here, and all three are HTMLElements.
     const text = mirrored(el as HTMLElement, style, rect, shown ?? "", tint);
@@ -1260,12 +1400,12 @@ export const capture = (root: Element): Snapshot => {
     rect: { x: number; y: number; width: number; height: number };
     own: DOMMatrix;
     origin: readonly [number, number];
-    kids: (ElementNode | TextNode)[];
-    animations: Animation[];
+    kids: Array<ElementNode | TextNode>;
+    animations: Array<Animation>;
     /** What the animated properties compute to without the animations. */
     base?: Record<string, string>;
     /** What the caller could not represent, besides what the style says. */
-    notes?: string[];
+    notes?: Array<string>;
     bare?: boolean;
     clip?: boolean;
     image?: ElementNode["image"];
@@ -1277,8 +1417,8 @@ export const capture = (root: Element): Snapshot => {
   }
 
   /** The CSS an element has that the Snapshot cannot represent, as short phrases, for `notes`. */
-  const unsupported = (style: CSSStyleDeclaration, d: Draw): string[] => {
-    const out: string[] = [];
+  const unsupported = (style: CSSStyleDeclaration, d: Draw): Array<string> => {
+    const out: Array<string> = [];
     const get = (name: string) => style.getPropertyValue(name).trim();
     const set = (name: string) => !["", "none", "normal"].includes(get(name));
     const hasText = d.kids.some((kid) => kid.type === "text");
@@ -1286,7 +1426,9 @@ export const capture = (root: Element): Snapshot => {
     if (d.bare !== true) {
       out.push(...layersOf(style, d.rect).notes);
 
-      if (/\btext\b/.test(get("background-clip"))) out.push("background-clip: text is not drawn");
+      if (/\btext\b/.test(get("background-clip"))) {
+        out.push("background-clip: text is not drawn");
+      }
     }
 
     if (
@@ -1294,26 +1436,33 @@ export const capture = (root: Element): Snapshot => {
       style.rotate.split(" ").length > 1 ||
       style.translate.split(" ").length > 2 ||
       style.scale.split(" ").length > 2
-    )
+    ) {
       out.push("a 3D transform is flattened to 2D");
+    }
 
-    if (set("perspective")) out.push("perspective is not drawn");
+    if (set("perspective")) {
+      out.push("perspective is not drawn");
+    }
 
-    if (get("transform-style") === "preserve-3d")
+    if (get("transform-style") === "preserve-3d") {
       out.push("transform-style: preserve-3d is not drawn");
+    }
 
     out.push(...filterOf(get("filter")).notes);
 
-    if (set("backdrop-filter")) out.push("backdrop-filter is not drawn");
+    if (set("backdrop-filter")) {
+      out.push("backdrop-filter is not drawn");
+    }
 
-    out.push(...clipPathOf(style, d.rect).notes);
-    out.push(...masksOf(style, d.rect).notes);
+    out.push(...clipPathOf(style, d.rect).notes, ...masksOf(style, d.rect).notes);
 
-    if (hasText && !get("writing-mode").startsWith("horizontal"))
+    if (hasText && !get("writing-mode").startsWith("horizontal")) {
       out.push("a vertical writing-mode is not drawn");
+    }
 
-    if (d.el?.localName === "canvas" || d.el?.localName === "video")
+    if (d.el?.localName === "canvas" || d.el?.localName === "video") {
       out.push(`<${d.el.localName}> is not drawn`);
+    }
 
     return out;
   };
@@ -1345,19 +1494,32 @@ export const capture = (root: Element): Snapshot => {
     const key = d.el?.getAttribute("data-key");
     const part = d.el?.getAttribute("data-part");
 
-    if (d.el?.id) node.id = d.el.id;
+    if (d.el?.id) {
+      node.id = d.el.id;
+    }
 
-    if (key) node.key = key;
+    if (key) {
+      node.key = key;
+    }
 
     const identity = d.el?.getAttribute("data-svjeez-id");
 
-    if (identity) node.identity = identity;
+    if (identity) {
+      node.identity = identity;
+    }
 
-    if (d.el && d.el === document.activeElement) node.focused = true;
+    if (d.el && d.el === document.activeElement) {
+      node.focused = true;
+    }
 
-    if (part ?? d.part) node.part = (part ?? d.part)!;
+    const namedPart = part ?? d.part;
+    if (namedPart) {
+      node.part = namedPart;
+    }
 
-    if (!bare && radii.some(([x, y]) => x > 0 || y > 0)) node.radii = radii;
+    if (!bare && radii.some(([x, y]) => x > 0 || y > 0)) {
+      node.radii = radii;
+    }
 
     const turns = animations.some(({ keyframes }) =>
       keyframes.some(({ props }) =>
@@ -1365,7 +1527,7 @@ export const capture = (root: Element): Snapshot => {
       ),
     );
 
-    if (!isPlain(own) || turns)
+    if (!isPlain(own) || turns) {
       node.transform = {
         matrix: [
           round(own.a),
@@ -1377,53 +1539,88 @@ export const capture = (root: Element): Snapshot => {
         ],
         origin,
       };
+    }
 
-    if (Number(style.opacity) !== 1) node.opacity = round(Number(style.opacity));
+    if (Number(style.opacity) !== 1) {
+      node.opacity = round(Number(style.opacity));
+    }
 
-    if (style.mixBlendMode !== "normal") node.blendMode = style.mixBlendMode;
+    if (style.mixBlendMode !== "normal") {
+      node.blendMode = style.mixBlendMode;
+    }
 
-    if (clip.x || clip.y) node.clip = clip;
+    if (clip.x || clip.y) {
+      node.clip = clip;
+    }
 
-    if (background !== "rgba(0, 0, 0, 0)") node.background = background;
+    if (background !== "rgba(0, 0, 0, 0)") {
+      node.background = background;
+    }
 
-    if (backgrounds.length > 0) node.backgrounds = backgrounds;
+    if (backgrounds.length > 0) {
+      node.backgrounds = backgrounds;
+    }
 
-    if (border) node.border = border;
+    if (border) {
+      node.border = border;
+    }
 
-    if (outlineWidth > 0 && style.outlineStyle !== "none")
+    if (outlineWidth > 0 && style.outlineStyle !== "none") {
       node.outline = {
         width: outlineWidth,
         offset: px(style.outlineOffset),
         color: color(style.outlineColor),
         // SAFETY: a computed outline-style is always one of the BorderStyle keywords.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- lib.dom types computed CSS keywords as string.
         style: style.outlineStyle as Side["style"],
       };
+    }
 
-    if (shadows.length > 0) node.shadows = shadows;
+    if (shadows.length > 0) {
+      node.shadows = shadows;
+    }
 
     const filter = filterOf(style.filter).list;
     const clipPath = clipPathOf(style, rect).shape;
     const masks = masksOf(style, rect).layers;
 
-    if (filter.length > 0) node.filter = filter;
+    if (filter.length > 0) {
+      node.filter = filter;
+    }
 
-    if (clipPath) node.clipPath = clipPath;
+    if (clipPath) {
+      node.clipPath = clipPath;
+    }
 
-    if (masks.length > 0) node.masks = masks;
+    if (masks.length > 0) {
+      node.masks = masks;
+    }
 
-    if (d.image) node.image = d.image;
+    if (d.image) {
+      node.image = d.image;
+    }
 
-    if (d.svg) node.svg = d.svg;
+    if (d.svg) {
+      node.svg = d.svg;
+    }
 
-    if (d.control) node.control = d.control;
+    if (d.control) {
+      node.control = d.control;
+    }
 
-    if (animations.length > 0) node.animations = animations;
+    if (animations.length > 0) {
+      node.animations = animations;
+    }
 
-    if (d.base && Object.keys(d.base).length > 0) node.base = d.base;
+    if (d.base && Object.keys(d.base).length > 0) {
+      node.base = d.base;
+    }
 
     const notes = [...new Set([...(d.notes ?? []), ...unsupported(style, d)])];
 
-    if (notes.length > 0) node.notes = notes;
+    if (notes.length > 0) {
+      node.notes = notes;
+    }
 
     return node;
   };
@@ -1461,8 +1658,10 @@ export const capture = (root: Element): Snapshot => {
   const unquote = (value: string) =>
     value
       .slice(1, -1)
-      .replace(/\\([0-9a-fA-F]{1,6}) ?|\\(.)/gs, (_, hex?: string, char?: string) =>
-        hex ? String.fromCodePoint(parseInt(hex, 16)) : char!,
+      .replaceAll(/\\([0-9a-fA-F]{1,6}) ?|\\(.)/gs, (_, hex?: string, char?: string) =>
+        hex
+          ? String.fromCodePoint(Number.parseInt(hex, 16))
+          : required(char, "CSS escaped character"),
       );
 
   /**
@@ -1474,27 +1673,37 @@ export const capture = (root: Element): Snapshot => {
     const pairs = [...style.quotes.matchAll(quotes)].map((m) => unquote(m[0]));
     const none = style.quotes === "none";
     const [open = none ? "" : "“", close = none ? "" : "”"] = pairs;
-    const notes: string[] = [];
+    const notes: Array<string> = [];
     let text = "";
     let url: string | undefined;
 
     for (const [token = ""] of style.content.matchAll(
       /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+\((?:[^()"']|"[^"]*"|'[^']*')*\)|[\w-]+/gs,
     )) {
-      if (token.startsWith('"')) text += unquote(token);
-      else if (token.startsWith("'")) text += unquote(`"${token.slice(1, -1)}"`);
-      else if (token.startsWith("attr(")) text += el.getAttribute(token.slice(5, -1).trim()) ?? "";
-      else if (token.startsWith("url("))
+      if (token.startsWith('"')) {
+        text += unquote(token);
+      } else if (token.startsWith("'")) {
+        text += unquote(`"${token.slice(1, -1)}"`);
+      } else if (token.startsWith("attr(")) {
+        text += el.getAttribute(token.slice(5, -1).trim()) ?? "";
+      } else if (token.startsWith("url(")) {
         url = token
           .slice(4, -1)
           .trim()
-          .replace(/^["']|["']$/g, "");
-      else if (token === "open-quote" || token === "close-quote") {
+          .replaceAll(/^["']|["']$/g, "");
+      } else if (token === "open-quote" || token === "close-quote") {
         text += token === "open-quote" ? open : close;
 
-        if (pairs.length === 0 && !none) notes.push("quotes: auto is drawn as “ ”");
-      } else if (/^[\w-]+\(/.test(token) && !token.startsWith("attr(") && !token.startsWith("url("))
-        notes.push(`${/^[\w-]+/.exec(token)![0]}() content is not drawn`);
+        if (pairs.length === 0 && !none) {
+          notes.push("quotes: auto is drawn as “ ”");
+        }
+      } else if (
+        /^[\w-]+\(/.test(token) &&
+        !token.startsWith("attr(") &&
+        !token.startsWith("url(")
+      ) {
+        notes.push(`${token.slice(0, token.indexOf("("))}() content is not drawn`);
+      }
     }
 
     return { text, url, notes };
@@ -1520,10 +1729,12 @@ export const capture = (root: Element): Snapshot => {
     which: Pseudo,
     a: DOMMatrix,
     /** Where to say what the content cannot draw: the host's notes. */
-    sink: string[],
+    sink: Array<string>,
     host?: { rect: Draw["rect"]; style: CSSStyleDeclaration },
-  ): (ElementNode | TextNode)[] => {
-    if (el instanceof SVGElement || REPLACED.has(el.localName)) return [];
+  ): Array<ElementNode | TextNode> => {
+    if (el instanceof SVGElement || REPLACED.has(el.localName)) {
+      return [];
+    }
 
     const style = getComputedStyle(el, which);
 
@@ -1533,8 +1744,9 @@ export const capture = (root: Element): Snapshot => {
       style.display === "none" ||
       style.visibility === "hidden" ||
       style.visibility === "collapse"
-    )
+    ) {
       return [];
+    }
 
     const { animations, base } = animationsOf(el, which);
     const stand: Stand = { tag: which, animations, base };
@@ -1555,7 +1767,7 @@ export const capture = (root: Element): Snapshot => {
         /\b(layout|paint|strict|content)\b/.test(host.style.contain));
 
     if (fast) {
-      const sized = (value: string, edges: string[]) =>
+      const sized = (value: string, edges: Array<string>) =>
         px(value) +
         (style.boxSizing === "border-box"
           ? 0
@@ -1594,7 +1806,9 @@ export const capture = (root: Element): Snapshot => {
         height: round(height),
       };
 
-      if (rect.width === 0 || rect.height === 0) return [];
+      if (rect.width === 0 || rect.height === 0) {
+        return [];
+      }
 
       const own = ownMatrix(style, width, height);
       const [ox = 0, oy = 0] = style.transformOrigin.split(" ").map(px);
@@ -1609,19 +1823,27 @@ export const capture = (root: Element): Snapshot => {
 
     sink.push(...notes.map((note) => `${which} ${note}`));
 
-    const worn: [string, string][] = [];
+    const worn: Array<[string, string]> = [];
 
-    for (const name of Array.from(style))
-      if (!INERT.test(name)) worn.push([name, style.getPropertyValue(name)]);
+    for (const name of Array.from(style)) {
+      if (!INERT.test(name)) {
+        worn.push([name, style.getPropertyValue(name)]);
+      }
+    }
 
     const standIn = document.createElement(url === undefined ? "span" : "img");
 
     standIn.style.cssText = "all:initial;animation:none;transition:none;";
 
-    for (const [name, value] of worn) standIn.style.setProperty(name, value);
+    for (const [name, value] of worn) {
+      standIn.style.setProperty(name, value);
+    }
 
-    if (standIn instanceof HTMLImageElement) standIn.src = url!;
-    else standIn.textContent = text;
+    if (standIn instanceof HTMLImageElement) {
+      standIn.src = required(url, "pseudo image URL");
+    } else {
+      standIn.textContent = text;
+    }
 
     const root = el.getRootNode();
     const scope = root instanceof ShadowRoot ? root : document;
@@ -1637,8 +1859,11 @@ export const capture = (root: Element): Snapshot => {
     try {
       const parent: Element | ShadowRoot = el.shadowRoot ?? el;
 
-      if (which === "::before") parent.insertBefore(standIn, parent.firstChild);
-      else parent.append(standIn);
+      if (which === "::before") {
+        parent.insertBefore(standIn, parent.firstChild);
+      } else {
+        parent.append(standIn);
+      }
 
       return element(standIn, a, stand);
     } finally {
@@ -1649,8 +1874,8 @@ export const capture = (root: Element): Snapshot => {
   };
 
   /** `a` carries the transforms of every ancestor, from layout space to the page. */
-  const children = (el: Element, a: DOMMatrix): (ElementNode | TextNode)[] => {
-    const out: (ElementNode | TextNode)[] = [];
+  const children = (el: Element, a: DOMMatrix): Array<ElementNode | TextNode> => {
+    const out: Array<ElementNode | TextNode> = [];
 
     const assigned = el instanceof HTMLSlotElement ? el.assignedNodes({ flatten: true }) : [];
     const nodes = assigned.length > 0 ? assigned : (el.shadowRoot ?? el).childNodes;
@@ -1659,8 +1884,12 @@ export const capture = (root: Element): Snapshot => {
       if (child instanceof Text) {
         const text = textOf(child, el, a);
 
-        if (text) out.push(text);
-      } else if (child instanceof Element) out.push(...element(child, a));
+        if (text) {
+          out.push(text);
+        }
+      } else if (child instanceof Element) {
+        out.push(...element(child, a));
+      }
     }
 
     return out;
@@ -1669,34 +1898,38 @@ export const capture = (root: Element): Snapshot => {
   /** What `element` draws a pseudo-element's stand-in as: its pseudo-element's tag and animations. */
   interface Stand {
     tag: Pseudo;
-    animations: Animation[];
+    animations: Array<Animation>;
     base?: Record<string, string>;
   }
 
-  const element = (el: Element, a: DOMMatrix, stand?: Stand): (ElementNode | TextNode)[] => {
+  const element = (el: Element, a: DOMMatrix, stand?: Stand): Array<ElementNode | TextNode> => {
     const style = getComputedStyle(el);
 
     if (
       style.display === "none" ||
       style.visibility === "hidden" ||
       style.visibility === "collapse"
-    )
+    ) {
       return [];
+    }
 
-    if (style.display === "contents")
+    if (style.display === "contents") {
       return [
         ...pseudo(el, "::before", a, []),
         ...children(el, a),
         ...pseudo(el, "::after", a, []),
       ];
+    }
 
     const box = pageRect(el);
     const inline = style.display === "inline" && !(el instanceof HTMLImageElement);
 
-    const sized = (value: string, fallback: number, edges: string[]) => {
-      const n = parseFloat(value);
+    const sized = (value: string, fallback: number, edges: Array<string>) => {
+      const n = Number.parseFloat(value);
 
-      if (Number.isNaN(n)) return fallback;
+      if (Number.isNaN(n)) {
+        return fallback;
+      }
 
       return style.boxSizing === "border-box"
         ? n
@@ -1752,7 +1985,7 @@ export const capture = (root: Element): Snapshot => {
     const real = form?.kids ?? (leaf ? [] : children(el, inner));
     const host = { rect, style };
 
-    const notes: string[] = [];
+    const notes: Array<string> = [];
 
     const kids =
       form || leaf || stand
@@ -1763,7 +1996,9 @@ export const capture = (root: Element): Snapshot => {
             ...pseudo(el, "::after", inner, notes, host),
           ];
 
-    if ((box.width === 0 || box.height === 0) && kids.length === 0) return [];
+    if ((box.width === 0 || box.height === 0) && kids.length === 0) {
+      return [];
+    }
 
     const image =
       el instanceof HTMLImageElement
@@ -1791,7 +2026,7 @@ export const capture = (root: Element): Snapshot => {
       bare: form?.native === true,
       ...(form?.clip && { clip: true }),
       ...(image && { image }),
-      ...(el instanceof SVGSVGElement && { svg: svgOf(el)! }),
+      ...(el instanceof SVGSVGElement && { svg: required(svgOf(el), "rendered SVG") }),
       ...(form?.control && { control: form.control }),
     });
 
@@ -1800,23 +2035,28 @@ export const capture = (root: Element): Snapshot => {
 
   const [top] = element(root, new DOMMatrix());
 
-  if (top?.type !== "element")
+  if (top?.type !== "element") {
     throw new Error("capture(root): the root is not rendered (display: none, hidden or empty).");
+  }
 
-  const fonts: WebFont[] = [];
+  const fonts: Array<WebFont> = [];
 
   const seen = new Set<CSSStyleSheet>();
 
   const collect = (rules: CSSRuleList, base: string) => {
     for (const rule of Array.from(rules)) {
       if (rule instanceof CSSImportRule) {
-        if (rule.styleSheet) walk(rule.styleSheet);
+        if (rule.styleSheet) {
+          walk(rule.styleSheet);
+        }
 
         continue;
       }
 
       if (!(rule instanceof CSSFontFaceRule)) {
-        if (rule instanceof CSSGroupingRule) collect(rule.cssRules, base);
+        if (rule instanceof CSSGroupingRule) {
+          collect(rule.cssRules, base);
+        }
 
         continue;
       }
@@ -1828,14 +2068,16 @@ export const capture = (root: Element): Snapshot => {
       const src = url && (url[1] ?? url[2] ?? url[3]);
       const weight = rule.style.getPropertyValue("font-weight").trim();
 
-      if (!src) continue;
+      if (!src) {
+        continue;
+      }
 
       fonts.push({
         family: rule.style
           .getPropertyValue("font-family")
           .trim()
-          .replace(/^["']|["']$/g, ""),
-        weight: weight === "bold" ? 700 : parseFloat(weight) || 400,
+          .replaceAll(/^["']|["']$/g, ""),
+        weight: weight === "bold" ? 700 : Number.parseFloat(weight) || 400,
         italic: /^(italic|oblique)/.test(rule.style.getPropertyValue("font-style").trim()),
         src: new URL(src, base).href,
       });
@@ -1843,7 +2085,9 @@ export const capture = (root: Element): Snapshot => {
   };
 
   const walk = (sheet: CSSStyleSheet) => {
-    if (seen.has(sheet)) return;
+    if (seen.has(sheet)) {
+      return;
+    }
 
     seen.add(sheet);
 
@@ -1858,7 +2102,9 @@ export const capture = (root: Element): Snapshot => {
     collect(rules, sheet.href ?? document.baseURI);
   };
 
-  for (const sheet of Array.from(document.styleSheets)) walk(sheet);
+  for (const sheet of Array.from(document.styleSheets)) {
+    walk(sheet);
+  }
 
   return {
     version: 1,
@@ -1867,6 +2113,7 @@ export const capture = (root: Element): Snapshot => {
     root: top,
   };
 };
+/* oxlint-enable unicorn/consistent-function-scoping, @nkzw/no-instanceof */
 
 /**
  * `capture`'s source, as a JavaScript expression that evaluates to the function.

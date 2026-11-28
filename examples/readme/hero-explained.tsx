@@ -15,10 +15,8 @@ import {
   scene,
   span,
   track,
-  type Paint,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Paint, SceneElement, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 // The same track as the hero: spring up to 1, hold, spring back to 0.
@@ -34,13 +32,21 @@ const signal = track(0)
 const valueAt = (t: number): number => {
   const settle = spring.settle;
 
-  if (t < UP) return 0;
+  if (t < UP) {
+    return 0;
+  }
 
-  if (t < UP + settle) return ease.at(spring, (t - UP) / settle);
+  if (t < UP + settle) {
+    return ease.at(spring, (t - UP) / settle);
+  }
 
-  if (t < DOWN) return 1;
+  if (t < DOWN) {
+    return 1;
+  }
 
-  if (t < DOWN + settle) return 1 - ease.at(spring, (t - DOWN) / settle);
+  if (t < DOWN + settle) {
+    return 1 - ease.at(spring, (t - DOWN) / settle);
+  }
 
   return 0;
 };

@@ -1,8 +1,67 @@
 import { describe, expect, test } from "bun:test";
-import { Group, font, morph, scene, span, tokens, track, type SceneElement } from "svjeez";
-import { SceneError, boxesOf, check, svg, type Scene } from "svjeez/tools";
-import { Chart, area, bars, line, type Plot } from "../src/index.ts";
+import { Group, font, morph, scene, span, tokens, track } from "svjeez";
+import type { SceneElement } from "svjeez";
+import { SceneError, boxesOf, check, svg } from "svjeez/tools";
+import type { Scene } from "svjeez/tools";
+import { Chart, area, bars, line } from "../src/index.ts";
+import type { Plot } from "../src/index.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const sampleHelper = (): Scene =>
+  sceneOf(() => (
+    <Chart
+      {...look}
+      size={[300, 200]}
+      x={band}
+      series={[
+        bars(
+          { Jan: 10, Feb: 40, Mar: 25 },
+          { name: "a", color: theme.blue, draw: track(0).to(1, span(0.2, 1)), values: true },
+        ),
+        bars(
+          { Jan: 20, Feb: 10, Mar: 5 },
+          { name: "b", color: theme.red, draw: track(0).to(1, span(0.4, 1)) },
+        ),
+      ]}
+    />
+  ));
+
+const chartHelper =
+  (series: Parameters<typeof Chart>[0]["series"], extra = {}) =>
+  () => <Chart {...look} size={[300, 200]} x={band} series={series} {...extra} />;
+
+const chartOfHelper = (
+  extra: { readonly grid?: Parameters<typeof Chart>[0]["grid"] },
+  stroke?: { width: number },
+) =>
+  svg.emit(
+    sceneOf(() => (
+      <Chart
+        {...look}
+        {...extra}
+        size={[300, 200]}
+        x={band}
+        series={[
+          line(
+            [
+              ["Jan", 10],
+              ["Feb", 40],
+              ["Mar", 25],
+            ],
+            { color: theme.blue, ...(stroke && { stroke }) },
+          ),
+        ]}
+      />
+    )),
+  );
+
+const makeHelper = (stagger: number | ((band: number, bands: number) => number)) =>
+  chartHelper([
+    bars(
+      { Jan: 10, Feb: 40, Mar: 25 },
+      { name: "a", color: theme.blue, draw: track(0).to(1, span(0, 2)), stagger },
+    ),
+  ]);
 
 const theme = tokens({
   light: { bg: "#FFFFFF", ink: "#111111", soft: "#888888", blue: "#0A6CFF", red: "#E5453B" },
@@ -14,7 +73,7 @@ const mono = await font.load(fontFixture("JetBrainsMono"));
 const look = { font: mono, axis: theme.soft, label: theme.ink, at: [50, 20] } as const;
 
 test("area baselines must be finite before fitting the chart domain", () => {
-  for (const baseline of [NaN, Infinity, -Infinity])
+  for (const baseline of [Number.NaN, Infinity, -Infinity]) {
     expect(() =>
       sceneOf(() => (
         <Chart
@@ -33,6 +92,7 @@ test("area baselines must be finite before fitting the chart domain", () => {
         />
       )),
     ).toThrow("finite baseline");
+  }
 });
 
 const months = ["Jan", "Feb", "Mar"];
@@ -68,7 +128,9 @@ const errorOf = (make: () => SceneElement): SceneError => {
   try {
     svg.emit(sceneOf(make));
   } catch (error) {
-    if (!(error instanceof SceneError)) throw error;
+    if (!(error instanceof SceneError)) {
+      throw error;
+    }
 
     return error;
   }
@@ -128,27 +190,8 @@ describe("scales", () => {
 });
 
 describe("drawing", () => {
-  const sample = (): Scene =>
-    sceneOf(() => (
-      <Chart
-        {...look}
-        size={[300, 200]}
-        x={band}
-        series={[
-          bars(
-            { Jan: 10, Feb: 40, Mar: 25 },
-            { name: "a", color: theme.blue, draw: track(0).to(1, span(0.2, 1)), values: true },
-          ),
-          bars(
-            { Jan: 20, Feb: 10, Mar: 5 },
-            { name: "b", color: theme.red, draw: track(0).to(1, span(0.4, 1)) },
-          ),
-        ]}
-      />
-    ));
-
   test("bars side by side share a band, and stay on the canvas", () => {
-    const view = sample();
+    const view = sampleHelper();
     const boxes = Object.entries(boxesOf(view, 4));
     const a = boxes.find(([key]) => key.endsWith("a/Jan"))![1];
     const b = boxes.find(([key]) => key.endsWith("b/Jan"))![1];
@@ -192,7 +235,7 @@ describe("drawing", () => {
   });
 
   test("a changed dataset morphs between states", () => {
-    const datasets: Record<string, number>[] = [
+    const datasets: Array<Record<string, number>> = [
       { Jan: 10, Feb: 40 },
       { Jan: 30, Feb: 20, Mar: 35 },
     ];
@@ -216,101 +259,72 @@ describe("drawing", () => {
 });
 
 describe("errors", () => {
-  const chart =
-    (series: Parameters<typeof Chart>[0]["series"], extra = {}) =>
-    () => <Chart {...look} size={[300, 200]} x={band} series={series} {...extra} />;
-
   test("a category outside x.domain names the series and the fix", () => {
-    expect(errorOf(chart([bars({ Apr: 1 }, { name: "sales", color: theme.blue })])).message).toBe(
+    expect(
+      errorOf(chartHelper([bars({ Apr: 1 }, { name: "sales", color: theme.blue })])).message,
+    ).toBe(
       'bars("sales") has "Apr", which is not in x.domain (Jan, Feb, Mar). Add it to x.domain, or drop it from the data.',
     );
   });
 
   test("bars need categories", () => {
     expect(
-      errorOf(chart([bars({ a: 1 }, { color: theme.blue })], { x: { kind: "linear" } })).problem,
+      errorOf(chartHelper([bars({ a: 1 }, { color: theme.blue })], { x: { kind: "linear" } }))
+        .problem,
     ).toBe("bars() needs categories on the x axis, and x is linear.");
   });
 
   test("a lone point, a value outside y.domain and a repeated name", () => {
-    expect(errorOf(chart([line([["Jan", 1]], { color: theme.blue })])).problem).toBe(
+    expect(errorOf(chartHelper([line([["Jan", 1]], { color: theme.blue })])).problem).toBe(
       "line() has 1 point.",
     );
 
     expect(
-      errorOf(chart([bars({ Jan: 99 }, { color: theme.blue })], { y: { domain: [0, 10] } }))
+      errorOf(chartHelper([bars({ Jan: 99 }, { color: theme.blue })], { y: { domain: [0, 10] } }))
         .problem,
     ).toBe("bars() has 99 at Jan, outside y.domain [0, 10].");
 
     expect(
       errorOf(
-        chart([bars({ Jan: 1 }, { color: theme.blue }), bars({ Jan: 2 }, { color: theme.red })]),
+        chartHelper([
+          bars({ Jan: 1 }, { color: theme.blue }),
+          bars({ Jan: 2 }, { color: theme.red }),
+        ]),
       ).problem,
     ).toBe('Two series are both named "bars".');
   });
 
   test("a stagger function returns each bar's start, from 0 up to 1", () => {
-    const make = (stagger: number | ((band: number, bands: number) => number)) =>
-      chart([
-        bars(
-          { Jan: 10, Feb: 40, Mar: 25 },
-          { name: "a", color: theme.blue, draw: track(0).to(1, span(0, 2)), stagger },
-        ),
-      ]);
+    expect(svg.emit(sceneOf(makeHelper(() => 0)))).toBe(svg.emit(sceneOf(makeHelper(0))));
+    expect(svg.emit(sceneOf(makeHelper((i, n) => (0.5 * i) / n)))).not.toBe(
+      svg.emit(sceneOf(makeHelper(0.3))),
+    );
 
-    expect(svg.emit(sceneOf(make(() => 0)))).toBe(svg.emit(sceneOf(make(0))));
-    expect(svg.emit(sceneOf(make((i, n) => (0.5 * i) / n)))).not.toBe(svg.emit(sceneOf(make(0.3))));
-
-    expect(errorOf(make((i) => i)).message).toContain(
+    expect(errorOf(makeHelper((i) => i)).message).toContain(
       "stagger function that gave 1 for bar 1 of 3",
     );
-    expect(errorOf(make(() => Number.NaN)).message).toContain("gave NaN");
+    expect(errorOf(makeHelper(() => Number.NaN)).message).toContain("gave NaN");
   });
 
   test("a plot area with no size", () => {
-    expect(errorOf(chart([], { size: [0, 200] })).problem).toBe("size is [0, 200].");
+    expect(errorOf(chartHelper([], { size: [0, 200] })).problem).toBe("size is [0, 200].");
   });
 });
 
 describe("stroke and grid", () => {
-  const chartOf = (
-    extra: { readonly grid?: Parameters<typeof Chart>[0]["grid"] },
-    stroke?: { width: number },
-  ) =>
-    svg.emit(
-      sceneOf(() => (
-        <Chart
-          {...look}
-          {...extra}
-          size={[300, 200]}
-          x={band}
-          series={[
-            line(
-              [
-                ["Jan", 10],
-                ["Feb", 40],
-                ["Mar", 25],
-              ],
-              { color: theme.blue, ...(stroke && { stroke }) },
-            ),
-          ]}
-        />
-      )),
-    );
-
   test("the grid is off by default, and {} turns it on", () => {
-    const off = chartOf({});
-    const on = chartOf({ grid: {} });
+    const off = chartOfHelper({});
+    const on = chartOfHelper({ grid: {} });
 
-    expect(chartOf({ grid: false })).toBe(off);
+    expect(chartOfHelper({ grid: false })).toBe(off);
     expect(on.length).toBeGreaterThan(off.length);
   });
 
   test("a grid stroke restyles the guide lines", () => {
-    expect(chartOf({ grid: { width: 3 } })).not.toBe(chartOf({ grid: {} }));
+    expect(chartOfHelper({ grid: { width: 3 } })).not.toBe(chartOfHelper({ grid: {} }));
   });
 
   test("a line stroke restyles the line", () => {
-    expect(chartOf({}, { width: 6 })).not.toBe(chartOf({}));
+    expect(chartOfHelper({}, { width: 6 })).not.toBe(chartOfHelper({}));
   });
 });

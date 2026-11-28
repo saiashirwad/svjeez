@@ -1,8 +1,10 @@
 import { SceneError } from "../model/scene-error";
 import type { Box, Vec } from "../model/ir";
-import { flat, type Backdrop, type Child, type Common, type SceneElement } from "./nodes";
+import { flat } from "./nodes";
+import type { Backdrop, Child, Common, SceneElement } from "./nodes";
 import { restOf } from "./derived";
-import { Anchor, canvasAnchor, fractionOf, placeIn, Ref, type Place } from "./refs";
+import { Anchor, canvasAnchor, fractionOf, placeIn, Ref } from "./refs";
+import type { Place } from "./refs";
 import type { Arrange, Size } from "./settle";
 import { isArray } from "../model/guards";
 
@@ -13,7 +15,7 @@ export type Alignment = "start" | "center" | "end" | number;
 export type StackAlignment = Alignment | "baseline";
 
 /** Each child's extra offset along the stack, given the free length and the child count; added to its packed position. */
-export type Distribute = (free: number, count: number) => readonly number[];
+export type Distribute = (free: number, count: number) => ReadonlyArray<number>;
 
 /** Where children sit along the stack: an Alignment shifts them together, a function places each. */
 export type Justify = Alignment | Distribute;
@@ -27,13 +29,13 @@ const together =
 const NAMED = { start: 0, center: 0.5, end: 1 } as const;
 
 const share = (value: Alignment, what: string): number => {
-  // SAFETY: an unknown key just misses NAMED and falls through to the validation below.
-  const found: unknown = NAMED[value as keyof typeof NAMED] ?? value;
+  const found = typeof value === "string" ? NAMED[value] : value;
 
-  if (!(found === Number(found) && Number(found) >= 0 && Number(found) <= 1))
+  if (!(found === Number(found) && Number(found) >= 0 && Number(found) <= 1)) {
     throw new SceneError(
       `${what} takes "start", "center", "end" or a number from 0 to 1, got ${JSON.stringify(value)}.`,
     );
+  }
 
   return Number(found);
 };
@@ -45,13 +47,14 @@ export const spread: Distribute = (free, count) =>
 const room = (value: number | Vec, what: string): Vec => {
   const [x, y] = isArray(value) ? value : [value, value];
 
-  if (!(x >= 0 && y >= 0 && Number.isFinite(x + y)))
+  if (!(x >= 0 && y >= 0 && Number.isFinite(x + y))) {
     throw new SceneError(`${what} needs finite lengths of 0 or more, got ${x} and ${y}.`);
+  }
 
   return [x, y];
 };
 
-const run = (sizes: readonly number[], from: number, space: number) => {
+const run = (sizes: ReadonlyArray<number>, from: number, space: number) => {
   let at = from;
 
   const starts = sizes.map((size) => {
@@ -66,8 +69,9 @@ const run = (sizes: readonly number[], from: number, space: number) => {
 };
 
 const size = (value: number | undefined, what: string): number | undefined => {
-  if (value !== undefined && !(value >= 0 && Number.isFinite(value)))
+  if (value !== undefined && !(value >= 0 && Number.isFinite(value))) {
     throw new SceneError(`${what} needs a finite length of 0 or more, got ${value}.`);
+  }
 
   return value;
 };
@@ -76,8 +80,9 @@ const paint = (label: string, { fill, stroke, radius }: Backdrop, padding: numbe
   const [px, py] = room(padding, `${label} padding`);
   const line = stroke === undefined ? 0 : restOf(stroke.width ?? 1);
 
-  if (!(line >= 0 && Number.isFinite(line)))
+  if (!(line >= 0 && Number.isFinite(line))) {
     throw new SceneError(`${label} needs a stroke width of 0 or more, got ${line}.`);
+  }
 
   return {
     backdrop: {
@@ -91,6 +96,15 @@ const paint = (label: string, { fill, stroke, radius }: Backdrop, padding: numbe
 
 const SUBPIXEL = 1;
 
+/** Parallel layout arrays must contain a measurement for every child or grid track. */
+const measureAt = (values: ReadonlyArray<number>, index: number): number => {
+  const value = values[index];
+  if (value === undefined) {
+    throw new Error(`Missing layout measurement at index ${index}.`);
+  }
+  return value;
+};
+
 const fits = (
   label: string,
   where: string,
@@ -99,13 +113,16 @@ const fits = (
   need: number,
   culprit?: string,
 ): number => {
-  if (given === undefined) return need;
+  if (given === undefined) {
+    return need;
+  }
 
-  if (given <= need - SUBPIXEL)
+  if (given <= need - SUBPIXEL) {
     throw new SceneError(
       `${where} is ${given} ${side}, but its children${label === "<Stack>" ? ", gaps" : ""} and padding need ${Math.ceil(need * 100) / 100}.`,
       `Make it ${side === "wide" ? "wider" : "taller"}, or leave out ${side === "wide" ? "width" : "height"} so it fits them.${culprit ? ` (${culprit})` : ""}`,
     );
+  }
 
   return given;
 };
@@ -140,21 +157,25 @@ export const Stack = ({
 }: StackProps): SceneElement => {
   const label = "<Stack>";
 
-  if (direction !== "row" && direction !== "column")
+  if (direction !== "row" && direction !== "column") {
     throw new SceneError(`<Stack> takes direction "row" or "column", got "${String(direction)}".`);
+  }
 
-  if (!Number.isFinite(gap)) throw new SceneError(`<Stack> gap needs a finite length, got ${gap}.`);
+  if (!Number.isFinite(gap)) {
+    throw new SceneError(`<Stack> gap needs a finite length, got ${gap}.`);
+  }
   const space = gap;
   const { backdrop, inset } = paint(label, { fill, stroke, radius }, padding);
   const row = direction === "row";
 
-  if (align === "baseline" && !row)
+  if (align === "baseline" && !row) {
     throw new SceneError('<Stack> align="baseline" only applies when direction="row".');
+  }
   const baseline = align === "baseline";
   const cross = baseline ? 0 : share(align, "<Stack> align");
 
   const distribute =
-    justify instanceof Function ? justify : together(share(justify, "<Stack> justify"));
+    typeof justify === "function" ? justify : together(share(justify, "<Stack> justify"));
 
   const [wide, tall] = [size(width, "<Stack> width"), size(height, "<Stack> height")];
 
@@ -171,20 +192,31 @@ export const Stack = ({
 
       const maxAbove = baseline ? Math.max(0, ...above) : 0;
 
-      const maxBelow = baseline ? Math.max(0, ...sides.map((height, i) => height - above[i]!)) : 0;
+      const maxBelow = baseline
+        ? Math.max(0, ...sides.map((height, i) => height - measureAt(above, i)))
+        : 0;
 
       const widest = baseline ? maxAbove + maxBelow : Math.max(0, ...sides);
       const [mainSide, crossSide] = row ? (["wide", "tall"] as const) : (["tall", "wide"] as const);
 
-      const largest = (list: readonly number[], unit: "wide" | "tall"): string | undefined => {
-        if (!meta || list.length === 0) return undefined;
+      const largest = (list: ReadonlyArray<number>, unit: "wide" | "tall"): string | undefined => {
+        const first = list[0];
+        if (!meta || first === undefined) {
+          return undefined;
+        }
         let best = 0;
+        let largestSize = first;
 
-        for (let i = 1; i < list.length; i++) if (list[i]! > list[best]!) best = i;
+        list.forEach((value, i) => {
+          if (value > largestSize) {
+            best = i;
+            largestSize = value;
+          }
+        });
         const name = meta[best]?.name;
 
         return name
-          ? `widest child is ${name} at ${Math.ceil(list[best]! * 100) / 100} ${unit}`
+          ? `widest child is ${name} at ${Math.ceil(largestSize * 100) / 100} ${unit}`
           : undefined;
       };
 
@@ -210,18 +242,19 @@ export const Stack = ({
       const across = breadth - edge * 2;
       const shifts = distribute(free, boxes.length);
 
-      if (shifts.length !== boxes.length || !shifts.every(Number.isFinite))
+      if (shifts.length !== boxes.length || !shifts.every(Number.isFinite)) {
         throw new SceneError(
           `<Stack> justify gave ${shifts.length} offsets for ${boxes.length} children; it needs one finite number for each.`,
         );
+      }
       const { starts } = run(mains, lead, space);
 
       const slots = starts.map((packed, i): Vec => {
         const side = baseline
-          ? edge + (across - widest) / 2 + (maxAbove - above[i]!)
-          : edge + (across - sides[i]!) * cross;
+          ? edge + (across - widest) / 2 + (maxAbove - measureAt(above, i))
+          : edge + (across - measureAt(sides, i)) * cross;
 
-        const start = packed + shifts[i]!;
+        const start = packed + measureAt(shifts, i);
 
         return row ? [start, side] : [side, start];
       });
@@ -275,8 +308,9 @@ export const Grid = ({
   children,
   ...props
 }: GridProps): SceneElement => {
-  if (!(Number.isInteger(columns) && columns >= 1))
+  if (!(Number.isInteger(columns) && columns >= 1)) {
     throw new SceneError(`<Grid> needs a whole number of columns, 1 or more, got ${columns}.`);
+  }
   const [gx, gy] = room(gap, "<Grid> gap");
   const { backdrop, inset } = paint("<Grid>", { fill, stroke, radius }, padding);
   const [px, py] = inset;
@@ -289,8 +323,8 @@ export const Grid = ({
     boxes.forEach((box, i) => {
       const [column, line] = [i % columns, Math.floor(i / columns)];
 
-      widths[column] = Math.max(widths[column]!, box.width);
-      heights[line] = Math.max(heights[line]!, box.height);
+      widths[column] = Math.max(measureAt(widths, column), box.width);
+      heights[line] = Math.max(measureAt(heights, line), box.height);
     });
 
     const across = run(widths, px, gx);
@@ -301,8 +335,8 @@ export const Grid = ({
         const [column, line] = [i % columns, Math.floor(i / columns)];
 
         return [
-          across.starts[column]! + (widths[column]! - box.width) * u,
-          down.starts[line]! + (heights[line]! - box.height) * v,
+          measureAt(across.starts, column) + (measureAt(widths, column) - box.width) * u,
+          measureAt(down.starts, line) + (measureAt(heights, line) - box.height) * v,
         ];
       }),
       box: { x: 0, y: 0, width: across.end + px, height: down.end + py },
@@ -396,10 +430,11 @@ export const Align = ({
 }: AlignProps): SceneElement => {
   const given = (["at", "offset", "anchor"] as const).find((name) => name in props);
 
-  if (given)
+  if (given) {
     throw new SceneError(
       `<Align> places itself against its to, so it takes no ${given}. Move it in with inset, and say which point lands where with place.`,
     );
+  }
   const [u, v] = fractionOf(place, "<Align>");
   const gap = room(inset, "<Align> inset");
   const label = `<Align place="${place}">`;
@@ -407,16 +442,20 @@ export const Align = ({
   const at =
     to === "canvas"
       ? canvasAnchor(`the canvas's ${place}`, (box) => placeIn(box, place, gap, label))
-      : to instanceof Ref
+      : // Ref identity distinguishes references from plain boxes; structural lookalikes are not references.
+        // oxlint-disable-next-line @nkzw/no-instanceof
+        to instanceof Ref
         ? new Anchor(to, `${to.label} (${place})`, (box) => placeIn(box, place, gap, label))
         : placeIn(to, place, gap, label);
 
   const arrange: Arrange = (boxes) => {
     const slots = boxes.map((box): Vec => [-box.width * u, -box.height * v]);
-    const xs = boxes.flatMap((box, i) => [slots[i]![0], slots[i]![0] + box.width]);
-    const ys = boxes.flatMap((box, i) => [slots[i]![1], slots[i]![1] + box.height]);
+    const xs = boxes.flatMap((box) => [-box.width * u, -box.width * u + box.width]);
+    const ys = boxes.flatMap((box) => [-box.height * v, -box.height * v + box.height]);
 
-    if (boxes.length === 0) return { slots, box: { x: 0, y: 0, width: 0, height: 0 } };
+    if (boxes.length === 0) {
+      return { slots, box: { x: 0, y: 0, width: 0, height: 0 } };
+    }
     const [x, y] = [Math.min(...xs), Math.min(...ys)];
 
     return { slots, box: { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y } };

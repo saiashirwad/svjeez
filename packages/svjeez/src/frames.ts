@@ -22,7 +22,7 @@ export { checkPixels, type CheckOptions, type PixelReport } from "./check/check"
 export type { Scheme };
 
 export type FrameTimes =
-  | { readonly times: readonly Seconds[]; readonly count?: never }
+  | { readonly times: ReadonlyArray<Seconds>; readonly count?: never }
   | { readonly count: number; readonly times?: never };
 
 export interface CaptureOptions {
@@ -71,18 +71,18 @@ export interface Frames {
   readonly scheme: Scheme;
   readonly duration: Seconds;
   readonly loops: boolean;
-  readonly frames: readonly Frame[];
+  readonly frames: ReadonlyArray<Frame>;
   readonly sheet?: Uint8Array;
 }
 
-const MAX_CAPTURE = 16000;
+const MAX_CAPTURE = 16_000;
 const GAP = 12;
 const CAPTION = 20;
 
 const label = (time: Seconds): string => `${Number(time.toFixed(3))}s`;
 
 const sheetHtml = (
-  frames: readonly Frame[],
+  frames: ReadonlyArray<Frame>,
   width: number,
   columns: number,
 ): string => `<!doctype html>
@@ -107,14 +107,16 @@ const resolve = (caller: string, svg: string, options: CaptureOptions): Stage =>
   const { width, height } = size(caller, svg);
   const scale = options.scale ?? 1;
 
-  if (!(scale > 0 && Number.isFinite(scale)))
+  if (!(scale > 0 && Number.isFinite(scale))) {
     throw new Error(`${caller} needs a positive, finite scale, got ${scale}.`);
+  }
 
   const scheme =
     !options.scheme || options.scheme === "system" ? systemColorScheme() : options.scheme;
 
-  if (scheme !== "light" && scheme !== "dark")
+  if (scheme !== "light" && scheme !== "dark") {
     throw new Error(`${caller} needs a scheme of system, light or dark, got ${scheme}.`);
+  }
 
   return {
     width,
@@ -167,7 +169,11 @@ const stage = async (
   });
 
   const box = await page.evaluate(() => {
-    const { x, y, width, height } = document.getElementById("stage")!.getBoundingClientRect();
+    const element = document.getElementById("stage");
+    if (!element) {
+      throw new Error("Capture stage is missing");
+    }
+    const { x, y, width, height } = element.getBoundingClientRect();
 
     return { x, y, width, height };
   });
@@ -199,6 +205,7 @@ const stage = async (
     },
     // SAFETY: Playwright types the argument as Unboxed<A>, which is A itself for the plain data a CaptureSession passes.
     evaluate: <A, R>(fn: (arg: A) => R | Promise<R>, arg: A) =>
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureSession passes plain serializable data; Playwright's generic Unboxed<A> cannot express this identity.
       page.evaluate<R, A>(fn as Parameters<typeof page.evaluate<R, A>>[0], arg),
     addScript: async (path) => {
       await page.addScriptTag({ path });
@@ -208,19 +215,25 @@ const stage = async (
 
 const pooled = (
   first: Omit<CaptureSession, "close">,
-  ...rest: Omit<CaptureSession, "close">[]
+  ...rest: Array<Omit<CaptureSession, "close">>
 ): Omit<CaptureSession, "close"> => {
   const idle = [first, ...rest];
-  const waiting: ((page: Omit<CaptureSession, "close">) => void)[] = [];
+  const waiting: Array<(page: Omit<CaptureSession, "close">) => void> = [];
 
   const take = () =>
-    idle.pop() ?? new Promise<Omit<CaptureSession, "close">>((resolve) => waiting.push(resolve));
+    idle.pop() ??
+    new Promise<Omit<CaptureSession, "close">>((resolve) => {
+      waiting.push(resolve);
+    });
 
   const give = (page: Omit<CaptureSession, "close">) => {
     const next = waiting.shift();
 
-    if (next) next(page);
-    else idle.push(page);
+    if (next) {
+      next(page);
+    } else {
+      idle.push(page);
+    }
   };
 
   return {
@@ -245,8 +258,9 @@ export const openScene = async (
   const settings = resolve(caller, svg, options);
   const pages = options.pages ?? 1;
 
-  if (!(Number.isInteger(pages) && pages > 0))
+  if (!(Number.isInteger(pages) && pages > 0)) {
     throw new Error(`${caller} needs a positive whole number of pages, got ${pages}.`);
+  }
   const browser = await launch(caller, options.executablePath);
 
   try {
@@ -254,7 +268,10 @@ export const openScene = async (
       Array.from({ length: pages }, () => stage(browser, svg, settings)),
     );
 
-    return { ...pooled(first!, ...rest), close: () => browser.close() };
+    if (!first) {
+      throw new Error("Capture needs at least one page");
+    }
+    return { ...pooled(first, ...rest), close: () => browser.close() };
   } catch (error) {
     await browser.close();
     throw error;
@@ -265,22 +282,26 @@ export const renderFrames = async (svg: string, options: FrameOptions): Promise<
   const settings = resolve("renderFrames()", svg, options);
 
   if (options.times !== undefined) {
-    if (options.times.length === 0)
+    if (options.times.length === 0) {
       throw new Error("renderFrames() needs at least one time, got an empty list.");
+    }
 
-    for (const time of options.times)
-      if (!(Number.isFinite(time) && time >= 0))
+    for (const time of options.times) {
+      if (!(Number.isFinite(time) && time >= 0)) {
         throw new Error(`renderFrames() needs finite, non-negative times, got ${time}.`);
+      }
+    }
   } else if (!(Number.isInteger(options.count) && options.count > 0)) {
     throw new Error(`renderFrames() needs a positive whole count, got ${options.count}.`);
   }
 
   const columns = isSheetOptions(options.sheet) ? options.sheet.columns : undefined;
 
-  if (columns !== undefined && !(Number.isInteger(columns) && columns > 0))
+  if (columns !== undefined && !(Number.isInteger(columns) && columns > 0)) {
     throw new Error(
       `renderFrames() needs a positive whole number of sheet columns, got ${columns}.`,
     );
+  }
   const browser = await launch("renderFrames()", options.executablePath);
 
   try {
@@ -295,11 +316,15 @@ export const renderFrames = async (svg: string, options: FrameOptions): Promise<
         spread === undefined ? (i * duration) / options.count : (i * duration) / spread,
       );
 
-    const frames: Frame[] = [];
+    const frames: Array<Frame> = [];
 
-    for (const time of times) frames.push({ time, png: await capture(time) });
+    for (const time of times) {
+      frames.push({ time, png: await capture(time) });
+    }
 
-    if (!options.sheet) return { duration, loops, scheme, frames };
+    if (!options.sheet) {
+      return { duration, loops, scheme, frames };
+    }
     const across = Math.min(columns ?? 4, frames.length);
     const { width, height, scale } = settings;
 

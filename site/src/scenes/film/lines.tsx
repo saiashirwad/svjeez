@@ -1,5 +1,6 @@
 import { Lettering, casual } from "@svjeez/fonts/handwriting";
-import { Group, Run, Text, ease, enter, exit, span, type SceneElement } from "svjeez";
+import { Group, Run, Text, ease, enter, exit, span } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { FILM_SIZE } from "./size";
 import { SHOTS, STAGE, W, geist, theme } from "./kit";
 
@@ -7,7 +8,7 @@ const hand = await casual();
 
 /** The handwritten line, across the whole stage. */
 export const Anything = (): SceneElement => (
-  <Group motion={exit(span(SHOTS.anything.duration! - 0.35, 0.3))}>
+  <Group motion={exit(span(SHOTS.anything.duration - 0.35, 0.3))}>
     <Group offset={[STAGE.x, STAGE.y + STAGE.h / 2 + 30]}>
       <Lettering
         font={hand}
@@ -31,7 +32,7 @@ const FACTS = [
 
 /** Three plain facts, each a beat after the last. */
 export const Facts = (): SceneElement => (
-  <Group motion={exit(span(SHOTS.facts.duration! - 0.35, 0.3))}>
+  <Group motion={exit(span(SHOTS.facts.duration - 0.35, 0.3))}>
     {FACTS.map(({ lead, rest }, i) => (
       <Text
         font={geist}

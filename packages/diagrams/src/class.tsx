@@ -1,19 +1,11 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  line,
-  rect,
-  span,
-  type SceneElement,
-  type Span,
-  type Child,
-} from "svjeez";
+import { Group, Shape, Text, line, rect, span } from "svjeez";
+import type { SceneElement, Span, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
-import { DIRECTIONS, isVertical, type Box, type Point } from "./layout/box.ts";
+import { DIRECTIONS, isVertical } from "./layout/box.ts";
+import type { Box, Point } from "./layout/box.ts";
 import {
   Chip,
   Route,
@@ -30,13 +22,16 @@ import {
   partsOf,
   pop,
   schedule,
-  type Diagram,
-  type EdgeDiagramOptions,
-  type Look,
-  type Reveal,
 } from "./kit.tsx";
-import { Link, type ClassEnd } from "./link.tsx";
+import type { Diagram, EdgeDiagramOptions, Look, Reveal } from "./kit.tsx";
+import { Link } from "./link.tsx";
+import type { ClassEnd } from "./link.tsx";
 import type { Direction } from "./types.ts";
+
+const asMembersHelper = (items: ReadonlyArray<string | ClassMember> | undefined) =>
+  (items ?? []).map((m): ClassMember => (isBare(m) ? { text: m } : m));
+
+const stickyIdHelper = (i: number) => `#note-${i + 1}`;
 
 export type { ClassEnd } from "./link.tsx";
 
@@ -58,8 +53,8 @@ export interface ClassSpec {
   readonly label?: string;
   /** Drawn as «annotation» above the name, as in «interface». */
   readonly annotation?: string;
-  readonly attributes?: readonly (string | ClassMember)[];
-  readonly methods?: readonly (string | ClassMember)[];
+  readonly attributes?: ReadonlyArray<string | ClassMember>;
+  readonly methods?: ReadonlyArray<string | ClassMember>;
 }
 
 export interface ClassRelation<N extends string = string> {
@@ -78,7 +73,7 @@ export interface ClassRelation<N extends string = string> {
 
 export interface ClassNamespace<N extends string = string> {
   readonly label?: string;
-  readonly classes: readonly N[];
+  readonly classes: ReadonlyArray<N>;
 }
 
 export interface ClassDiagramOptions<N extends string = string> extends EdgeDiagramOptions {
@@ -102,8 +97,8 @@ export interface ClassDiagram<
 }
 
 const WHAT = "classDiagram()";
-const ENDS: readonly ClassEnd[] = ["none", "triangle", "diamond", "diamond-filled", "arrow"];
-const HOLLOW: readonly ClassEnd[] = ["triangle", "diamond", "diamond-filled"];
+const ENDS: ReadonlyArray<ClassEnd> = ["none", "triangle", "diamond", "diamond-filled", "arrow"];
+const HOLLOW: ReadonlySet<ClassEnd> = new Set(["triangle", "diamond", "diamond-filled"]);
 const LABEL = 0.25;
 
 const round = (value: number): number => Math.round(value * 100) / 100;
@@ -132,8 +127,8 @@ interface Built {
   readonly id: string;
   readonly label: string;
   readonly annotation: string | undefined;
-  readonly attributes: readonly ClassMember[];
-  readonly methods: readonly ClassMember[];
+  readonly attributes: ReadonlyArray<ClassMember>;
+  readonly methods: ReadonlyArray<ClassMember>;
   readonly w: number;
   readonly h: number;
   readonly head: number;
@@ -145,10 +140,7 @@ const build = (l: Look, s: Sizes, id: string, spec: string | ClassSpec): Built =
   const label = own.label ?? id;
   const annotation = own.annotation === undefined ? undefined : `«${own.annotation}»`;
 
-  const asMembers = (items: readonly (string | ClassMember)[] | undefined) =>
-    (items ?? []).map((m): ClassMember => (isBare(m) ? { text: m } : m));
-
-  const [attributes, methods] = [asMembers(own.attributes), asMembers(own.methods)];
+  const [attributes, methods] = [asMembersHelper(own.attributes), asMembersHelper(own.methods)];
   const part = (n: number) => (n === 0 ? s.empty : 2 * s.section + n * s.line);
   const head = 2 * s.pad + (annotation ? s.note : 0) + s.name;
   const members = attributes.length + methods.length > 0;
@@ -173,18 +165,19 @@ const build = (l: Look, s: Sizes, id: string, spec: string | ClassSpec): Built =
   };
 };
 
-const named = (id: string, ids: readonly string[], where: string): string => {
-  if (!ids.includes(id))
+const named = (id: string, ids: ReadonlyArray<string>, where: string): string => {
+  if (!ids.includes(id)) {
     throw new SceneError(
       `${WHAT} ${where} names "${id}", which is not one of its classes.`,
       `Its classes are ${ids.map((c) => `"${c}"`).join(", ")}.`,
     );
+  }
 
   return id;
 };
 
 interface Sticky {
-  readonly lines: readonly string[];
+  readonly lines: ReadonlyArray<string>;
   readonly target: string | undefined;
   readonly w: number;
   readonly h: number;
@@ -203,20 +196,20 @@ const stickyOf = (l: Look, note: ClassNote): Sticky => {
 
 interface RelationLine {
   readonly relation: ClassRelation;
-  readonly points: readonly Point[];
+  readonly points: ReadonlyArray<Point>;
   readonly box: Box | undefined;
 }
 
 export function classDiagram<
   const C extends Record<string, string | ClassSpec>,
-  const R extends readonly ClassRelation<NoInfer<keyof C & string>>[],
-  const G extends Record<string, ClassNamespace<NoInfer<keyof C & string>>> = {},
+  const R extends ReadonlyArray<ClassRelation<NoInfer<keyof C & string>>>,
+  const G extends Record<string, ClassNamespace<NoInfer<keyof C & string>>> = Record<never, never>,
 >(
   spec: {
     readonly classes: C;
     readonly relations?: R;
     readonly namespaces?: G;
-    readonly notes?: readonly ClassNote<NoInfer<keyof C & string>>[];
+    readonly notes?: ReadonlyArray<ClassNote<NoInfer<keyof C & string>>>;
   },
   options: ClassDiagramOptions<NoInfer<keyof C & string>>,
 ): ClassDiagram<keyof C & string, keyof G & string, RelationId<R[number]>> {
@@ -225,10 +218,11 @@ export function classDiagram<
   const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
-  if (!DIRECTIONS.includes(direction))
+  if (!DIRECTIONS.includes(direction)) {
     throw new SceneError(
       `${WHAT} takes direction "TB", "LR", "BT" or "RL", got "${String(direction)}".`,
     );
+  }
   const s = sizesOf(l);
 
   const built = Object.entries<string | ClassSpec>(spec.classes).map(([id, c]) =>
@@ -241,12 +235,14 @@ export function classDiagram<
   const relations = (spec.relations ?? []).map((r, i): ClassRelation => {
     const where = `relation ${i + 1}`;
 
-    for (const end of [r.start, r.end])
-      if (end !== undefined && !ENDS.includes(end))
+    for (const end of [r.start, r.end]) {
+      if (end !== undefined && !ENDS.includes(end)) {
         throw new SceneError(
           `${WHAT} ${where} has the end "${String(end)}".`,
           `An end is one of ${ENDS.map((e) => `"${e}"`).join(", ")}.`,
         );
+      }
+    }
 
     return {
       ...r,
@@ -260,42 +256,46 @@ export function classDiagram<
   const member = new Map<string, string>();
 
   for (const [id, g] of spaces) {
-    if (ids.includes(id))
+    if (ids.includes(id)) {
       throw new SceneError(
         `${WHAT} has a namespace and a class both named "${id}".`,
         "Give the namespace another name.",
       );
+    }
 
-    if (g.classes.length === 0)
+    if (g.classes.length === 0) {
       throw new SceneError(
         `${WHAT} namespace "${id}" holds no classes.`,
         "List its classes, or leave the namespace out.",
       );
+    }
 
     for (const c of g.classes) {
       named(c, ids, `namespace "${id}"`);
       const other = member.get(c);
 
-      if (other)
+      if (other) {
         throw new SceneError(
           `${WHAT} puts class "${c}" in two namespaces, "${other}" and "${id}".`,
           "A class sits in one namespace at most.",
         );
+      }
       member.set(c, id);
     }
   }
 
   const stickies = (spec.notes ?? []).map((n, i) => {
-    if (n.for !== undefined) named(n.for, ids, `note ${i + 1}`);
+    if (n.for !== undefined) {
+      named(n.for, ids, `note ${i + 1}`);
+    }
 
     return stickyOf(l, n);
   });
 
-  const stickyId = (i: number) => `#note-${i + 1}`;
   const tied = stickies.flatMap((n, i) => (n.target === undefined ? [] : [i]));
 
   const flipped = relations.map(
-    (r) => HOLLOW.includes(r.end ?? "arrow") && !HOLLOW.includes(r.start ?? "none"),
+    (r) => HOLLOW.has(r.end ?? "arrow") && !HOLLOW.has(r.start ?? "none"),
   );
 
   const labelled = relations.some((r) => r.fromLabel !== undefined || r.toLabel !== undefined);
@@ -306,7 +306,7 @@ export function classDiagram<
     nodeGap: 40,
     nodes: [
       ...built.map((c) => ({ id: c.id, w: c.w, h: c.h })),
-      ...stickies.map((n, i) => ({ id: stickyId(i), w: n.w, h: n.h })),
+      ...stickies.map((n, i) => ({ id: stickyIdHelper(i), w: n.w, h: n.h })),
     ],
     edges: [
       ...relations.map((r, i) => ({
@@ -314,7 +314,8 @@ export function classDiagram<
         to: flipped[i] ? r.from : r.to,
         label: r.label === undefined ? undefined : labelSize(l, r.label),
       })),
-      ...tied.map((i) => ({ from: stickies[i]!.target!, to: stickyId(i), label: undefined })),
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+      ...tied.map((i) => ({ from: stickies[i]!.target!, to: stickyIdHelper(i), label: undefined })),
     ],
     groups: spaces.map(([id, g]) => ({
       id,
@@ -331,6 +332,7 @@ export function classDiagram<
     const points = e.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
 
     return {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       relation: relations[i]!,
       points: flipped[i] ? points.reverse() : points,
       box: e.label && move(e.label),
@@ -345,12 +347,14 @@ export function classDiagram<
   const cross = (b: Box) => (isVertical(direction) ? b.x : b.y);
 
   const order = [...ids].sort(
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     (a, b) => out.rank.get(a)! - out.rank.get(b)! || cross(boxes.get(a)!) - cross(boxes.get(b)!),
   );
 
   const shown = schedule(options.reveal, order, WHAT);
 
   const noteAt = (i: number): Span | undefined => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const t = shown.get(stickies[i]!.target ?? order[0]!);
 
     return t && span(t.start + t.duration, LABEL);
@@ -359,8 +363,11 @@ export function classDiagram<
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const duration = Math.min(0.4, (b ?? a)!.duration);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.4, end.duration);
 
     return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
@@ -368,9 +375,11 @@ export function classDiagram<
   const spaceAt = (g: ClassNamespace<string>): Span | undefined => {
     const spans = g.classes.map((c) => shown.get(c));
 
-    if (spans.some((t) => !t)) return undefined;
+    if (!spans.every((t) => t !== undefined)) {
+      return undefined;
+    }
 
-    return span(Math.min(...spans.map((t) => t!.start)), 0.4);
+    return span(Math.min(...spans.map((t) => t.start)), 0.4);
   };
 
   const keys = keyed(lines.map((e) => edgeKey(e.relation.from, e.relation.to)));
@@ -383,6 +392,7 @@ export function classDiagram<
     ...lines.map((e, i) => {
       const t = timed[i];
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
@@ -410,6 +420,7 @@ export function classDiagram<
         })),
       );
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return spots.find((b) => !overlaps(b)) ?? spots[0]!;
     }
 
@@ -424,9 +435,12 @@ export function classDiagram<
   };
 
   const ends = lines.flatMap((e, i) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const [first, second] = [e.points[0]!, e.points[1]!];
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const [last, before] = [e.points.at(-1)!, e.points.at(-2)!];
 
+    /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
     return [
       e.relation.fromLabel !== undefined && {
         key: `${keys[i]!}:from`,
@@ -441,8 +455,10 @@ export function classDiagram<
         at: timed[i],
       },
     ].flatMap((c) => (c === false ? [] : [c]));
+    /* oxlint-enable typescript/no-non-null-assertion */
   });
 
+  /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {spaces.map(([id, g]) => {
@@ -496,10 +512,13 @@ export function classDiagram<
       {between}
       {built.map((c) => {
         const at = shown.get(c.id);
-        const b = boxes.get(c.id)!;
+        const b = boxes.get(c.id);
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
         const tint = l.tint("task");
 
-        const rows = (items: readonly ClassMember[], top: number) =>
+        const rows = (items: ReadonlyArray<ClassMember>, top: number) =>
           items.map((m, k) => {
             const y = round(top + s.section + s.line * (k + 0.5));
 
@@ -585,7 +604,7 @@ export function classDiagram<
         );
       })}
       {stickies.map((n, i) => {
-        const b = move(out.nodes.get(stickyId(i))!);
+        const b = move(out.nodes.get(stickyIdHelper(i))!);
 
         return (
           <Group
@@ -641,6 +660,7 @@ export function classDiagram<
       ))}
     </Group>
   );
+  /* oxlint-enable typescript/no-non-null-assertion */
 
   return {
     node: draw(),
@@ -653,7 +673,9 @@ export function classDiagram<
       named(to, ids, "edge()");
       const found = lines.find((e) => e.relation.from === from && e.relation.to === to);
 
-      if (!found) throw new SceneError(`${WHAT} has no relation from "${from}" to "${to}".`);
+      if (!found) {
+        throw new SceneError(`${WHAT} has no relation from "${from}" to "${to}".`);
+      }
 
       return new Route([found.points]);
     },

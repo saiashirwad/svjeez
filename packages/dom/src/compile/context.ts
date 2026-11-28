@@ -1,5 +1,6 @@
 import type { Font, Hex, Theme, Token } from "svjeez";
-import { isThemed, type Color, type WebFont } from "../schema.ts";
+import { isThemed } from "../schema.ts";
+import type { Color, WebFont } from "../schema.ts";
 import { fromTheme } from "./theme.ts";
 import type { Typing } from "./typing.ts";
 import type { Motion } from "./waapi.ts";
@@ -12,10 +13,10 @@ export interface Diagnostic {
 }
 
 export interface Context {
-  readonly diagnostics: Diagnostic[];
+  readonly diagnostics: Array<Diagnostic>;
   readonly fonts: Map<string, Font>;
   /** The page's web fonts, with their files embedded. */
-  readonly faces: readonly WebFont[];
+  readonly faces: ReadonlyArray<WebFont>;
   /** The paths of elements that clip in some state: in every state they get a clip, a no-op one where the page has none, so a clip is never added or removed mid-morph. */
   readonly clips: ReadonlySet<string>;
   /** What the animations on each element drive, by the element's path. */
@@ -26,10 +27,10 @@ export interface Context {
 }
 
 export const context = (
-  faces: readonly WebFont[] = [],
+  faces: ReadonlyArray<WebFont> = [],
   clips: ReadonlySet<string> = new Set(),
 ): Context => {
-  const diagnostics: Diagnostic[] = [];
+  const diagnostics: Array<Diagnostic> = [];
   const seen = new Set<string>();
 
   return {
@@ -42,7 +43,9 @@ export const context = (
     note: (path, what) => {
       const id = `${path}\0${what}`;
 
-      if (seen.has(id)) return;
+      if (seen.has(id)) {
+        return;
+      }
 
       seen.add(id);
       diagnostics.push({ path, what });
@@ -57,7 +60,9 @@ export const keyer = () => {
   return (name: string): string => {
     let key = name;
 
-    for (let n = 2; taken.has(key); n++) key = `${name}~${n}`;
+    for (let n = 2; taken.has(key); n++) {
+      key = `${name}~${n}`;
+    }
 
     taken.add(key);
 
@@ -136,8 +141,9 @@ const plain = (color: string | undefined): Plain | undefined => {
     b === undefined ||
     [r, g, b, a].some(Number.isNaN) ||
     a <= 0
-  )
+  ) {
     return undefined;
+  }
 
   return { hex: `#${byte(r)}${byte(g)}${byte(b)}`, alpha: a };
 };
@@ -150,7 +156,9 @@ export const painted = (color: Color | undefined): Painted | undefined => {
     const light = plain(color.light);
     const dark = plain(color.dark);
 
-    if (!light && !dark) return undefined;
+    if (!light && !dark) {
+      return undefined;
+    }
 
     const pair = [light ?? CLEAR, dark ?? CLEAR] as const;
     const token = tokenOf(withAlpha(pair[0]), withAlpha(pair[1]));
@@ -167,8 +175,9 @@ export const painted = (color: Color | undefined): Painted | undefined => {
 export const fade = (color: Painted, opacity: number): Solid => {
   const scaled = ({ hex, alpha }: Plain): Plain => ({ hex, alpha: alpha * opacity });
 
-  if (color.pair)
+  if (color.pair) {
     return tokenOf(withAlpha(scaled(color.pair[0])), withAlpha(scaled(color.pair[1])));
+  }
 
   return isHex(color.hex) ? withAlpha(scaled({ hex: color.hex, alpha: color.alpha })) : color.hex;
 };

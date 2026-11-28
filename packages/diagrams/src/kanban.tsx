@@ -1,19 +1,10 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, rect, type SceneElement, type Child, type Color } from "svjeez";
+import { Group, Shape, Text, rect } from "svjeez";
+import type { SceneElement, Child, Color } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import {
-  checkIds,
-  extent,
-  look,
-  mix,
-  partsOf,
-  pop,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Reveal,
-} from "./kit.tsx";
+import { checkIds, extent, look, mix, partsOf, pop, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Reveal } from "./kit.tsx";
 import { wrap } from "./wrap.ts";
 
 export type KanbanPriority = "very high" | "high" | "medium" | "low" | "very low";
@@ -30,7 +21,7 @@ export interface KanbanCard<Id extends string = string> {
 export interface KanbanColumn<Id extends string = string> {
   readonly id: Id;
   readonly label: string;
-  readonly cards?: readonly KanbanCard[];
+  readonly cards?: ReadonlyArray<KanbanCard>;
 }
 
 export interface KanbanOptions<N extends string = string> extends DiagramOptions {
@@ -39,7 +30,7 @@ export interface KanbanOptions<N extends string = string> extends DiagramOptions
   readonly reveal?: Reveal<N>;
 }
 
-type Ids<C extends readonly KanbanColumn[]> =
+type Ids<C extends ReadonlyArray<KanbanColumn>> =
   | C[number]["id"]
   | NonNullable<C[number]["cards"]>[number]["id"];
 
@@ -47,7 +38,13 @@ export type Kanban<N extends string> = Diagram<N>;
 
 const WHAT = "kanban()";
 
-const PRIORITIES: readonly KanbanPriority[] = ["very high", "high", "medium", "low", "very low"];
+const PRIORITIES: ReadonlyArray<KanbanPriority> = [
+  "very high",
+  "high",
+  "medium",
+  "low",
+  "very low",
+];
 const GAP = 12;
 const COLUMN_PAD = 8;
 const CARD_PAD = 10;
@@ -58,7 +55,7 @@ const round = (value: number): number => Math.round(value * 100) / 100;
 
 interface Card {
   readonly card: KanbanCard;
-  readonly lines: readonly string[];
+  readonly lines: ReadonlyArray<string>;
   readonly stacked: boolean;
   readonly h: number;
   y: number;
@@ -66,41 +63,44 @@ interface Card {
 
 interface Column {
   readonly column: KanbanColumn;
-  readonly cards: readonly Card[];
-  readonly title: readonly string[];
+  readonly cards: ReadonlyArray<Card>;
+  readonly title: ReadonlyArray<string>;
   readonly h: number;
 }
 
-export function kanban<const C extends readonly KanbanColumn[]>(
+export function kanban<const C extends ReadonlyArray<KanbanColumn>>(
   spec: { readonly columns: C },
   options: KanbanOptions<NoInfer<Ids<C>>>,
 ): Kanban<Ids<C>> {
   const l = look(options, WHAT);
   const { columnWidth = 220 } = options;
 
-  if (!(columnWidth >= 120 && Number.isFinite(columnWidth)))
+  if (!(columnWidth >= 120 && Number.isFinite(columnWidth))) {
     throw new SceneError(`${WHAT} needs a columnWidth of at least 120, got ${columnWidth}.`);
+  }
 
   const all = spec.columns.flatMap((c) => [c.id, ...(c.cards ?? []).map((k) => k.id)]);
   checkIds(all, WHAT, "column or card");
   const duplicate = all.find((id, i) => all.indexOf(id) !== i);
 
-  if (duplicate !== undefined)
+  if (duplicate !== undefined) {
     throw new SceneError(
       `${WHAT} has more than one column or card named "${duplicate}".`,
       "Give each column and card its own id.",
     );
+  }
 
   const textWidth = columnWidth - 2 * COLUMN_PAD - 2 * CARD_PAD;
   const line = Math.ceil(l.size * 1.5);
   const small = Math.ceil(l.small * 1.5);
 
   const cardOf = (card: KanbanCard, where: string): Card => {
-    if (card.priority !== undefined && !PRIORITIES.includes(card.priority))
+    if (card.priority !== undefined && !PRIORITIES.includes(card.priority)) {
       throw new SceneError(
         `${WHAT} ${where} has the priority "${String(card.priority)}".`,
         `A priority is one of ${PRIORITIES.map((p) => `"${p}"`).join(", ")}.`,
       );
+    }
 
     const lines = wrap(l, card.label, l.size, textWidth);
 
@@ -108,6 +108,7 @@ export function kanban<const C extends readonly KanbanColumn[]>(
 
     const stacked =
       meta.length === 2 &&
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       l.measure(meta[0]!, l.small, l.weight) + l.measure(meta[1]!, l.small, l.weight) + 8 >
         textWidth;
 
@@ -140,6 +141,7 @@ export function kanban<const C extends readonly KanbanColumn[]>(
     return {
       column: c,
       cards,
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       title: titles[i]!,
       h: y + (cards.length === 0 ? COLUMN_PAD : COLUMN_PAD - CARD_GAP),
     };

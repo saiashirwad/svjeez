@@ -1,19 +1,6 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  line,
-  path,
-  rect,
-  span,
-  through,
-  type SceneElement,
-  type Span,
-  type Vec,
-  type Child,
-} from "svjeez";
+import { Group, Shape, Text, circle, line, path, rect, span, through } from "svjeez";
+import type { SceneElement, Span, Vec, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
 import {
@@ -29,10 +16,8 @@ import {
   partsOf,
   pop,
   schedule,
-  type Diagram,
-  type EdgeDiagramOptions,
-  type Reveal,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions, Reveal } from "./kit.tsx";
 import { series } from "./series.ts";
 
 export type GitKind = "normal" | "reverse" | "highlight" | "merge" | "cherry-pick";
@@ -42,10 +27,10 @@ export interface GitCommit<B extends string = string> {
   readonly branch: B;
   readonly kind?: GitKind;
   /** Earlier commit ids. The first continues the commit's own branch (or the branch it starts from); the others are merged or cherry-picked in. */
-  readonly parents?: readonly string[];
+  readonly parents?: ReadonlyArray<string>;
   /** Written under the dot. */
   readonly label?: string;
-  readonly tags?: readonly string[];
+  readonly tags?: ReadonlyArray<string>;
 }
 
 export interface GitGraphOptions extends EdgeDiagramOptions {
@@ -60,7 +45,7 @@ export interface GitGraphOptions extends EdgeDiagramOptions {
 export type GitGraph = Diagram<string>;
 
 const WHAT = "gitGraph()";
-const KINDS: readonly GitKind[] = ["normal", "reverse", "highlight", "merge", "cherry-pick"];
+const KINDS: ReadonlyArray<GitKind> = ["normal", "reverse", "highlight", "merge", "cherry-pick"];
 const DOT = 7;
 const STEP = 44;
 const TURN = 36;
@@ -68,14 +53,18 @@ const TURN = 36;
 const round = (value: number): number => Math.round(value * 100) / 100;
 
 export function gitGraph<const B extends Record<string, string>>(
-  spec: { readonly branches: B; readonly commits: readonly GitCommit<NoInfer<keyof B & string>>[] },
+  spec: {
+    readonly branches: B;
+    readonly commits: ReadonlyArray<GitCommit<NoInfer<keyof B & string>>>;
+  },
   options: GitGraphOptions,
 ): GitGraph {
   const l = look(options, WHAT, true);
   const { direction = "LR" } = options;
 
-  if (direction !== "LR" && direction !== "TB" && direction !== "BT")
+  if (direction !== "LR" && direction !== "TB" && direction !== "BT") {
     throw new SceneError(`${WHAT} takes direction "LR", "TB" or "BT", got "${String(direction)}".`);
+  }
   const vertical = direction !== "LR";
   const lanes = Object.entries<string>(spec.branches).map(([id, label]) => ({ id, label }));
   const laneIds = lanes.map((b) => b.id);
@@ -83,33 +72,40 @@ export function gitGraph<const B extends Record<string, string>>(
   const commits = spec.commits;
   const ids = commits.map((c) => c.id);
 
-  if (commits.length > 0) checkIds(ids, WHAT, "commit");
+  if (commits.length > 0) {
+    checkIds(ids, WHAT, "commit");
+  }
   const taken = new Set<string>(laneIds);
   const byId = new Map<string, number>();
 
   commits.forEach((c, i) => {
     known(c.branch, laneIds, WHAT, "branch", `commit "${c.id}"`);
 
-    if (taken.has(c.id))
+    if (taken.has(c.id)) {
       throw new SceneError(
         `${WHAT} has the name "${c.id}" twice, as ${byId.has(c.id) ? "two commits" : "a branch and a commit"}.`,
         "Name each branch and commit differently.",
       );
+    }
     taken.add(c.id);
     byId.set(c.id, i);
 
-    if (!KINDS.includes(c.kind ?? "normal"))
+    if (!KINDS.includes(c.kind ?? "normal")) {
       throw new SceneError(
         `${WHAT} commit "${c.id}" has the kind "${String(c.kind)}".`,
         `Use one of ${KINDS.map((k) => `"${k}"`).join(", ")}.`,
       );
+    }
 
-    for (const p of c.parents ?? [])
-      if (!(byId.get(p) !== undefined && byId.get(p)! < i))
+    for (const p of c.parents ?? []) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+      if (!(byId.get(p) !== undefined && byId.get(p)! < i)) {
         throw new SceneError(
           `${WHAT} commit "${c.id}" has the parent "${p}", which is not a commit before it.`,
           "List commits oldest first, and name only earlier commits as parents.",
         );
+      }
+    }
   });
 
   const small = l.small;
@@ -134,9 +130,11 @@ export function gitGraph<const B extends Record<string, string>>(
   const column = Math.max(0, ...pills.map((p) => p.w));
   const tagGap = 6;
 
-  const us: number[] = [];
-  const vs: number[] = [];
-  let [timeLength, laneLength, trackFrom] = [0, 0, 0];
+  const us: Array<number> = [];
+  const vs: Array<number> = [];
+  let timeLength: number;
+  let laneLength: number;
+  let trackFrom: number;
 
   const side = (c: GitCommit): number =>
     (c.label === undefined ? 0 : l.measure(c.label, small) + tagGap) +
@@ -145,30 +143,36 @@ export function gitGraph<const B extends Record<string, string>>(
   if (vertical) {
     trackFrom = pad + bar + 8;
     commits.forEach((c, i) =>
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       us.push(i === 0 ? trackFrom + 26 : us[i - 1]! + Math.max(34, tagH + 8)),
     );
     timeLength = Math.ceil((us.at(-1) ?? trackFrom) + DOT + pad * 2);
 
     const reach = lanes.map((b, i) =>
       Math.max(
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
         pills[i]!.w / 2,
         DOT + 6 + Math.max(0, ...commits.filter((c) => c.branch === b.id).map(side)),
       ),
     );
 
     lanes.forEach((_, i) => {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       const left = Math.max(pills[i]!.w / 2, DOT);
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       vs.push(i === 0 ? pad + left : vs[i - 1]! + reach[i - 1]! + left + 12);
     });
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     laneLength = Math.ceil(vs.at(-1)! + reach.at(-1)! + pad);
   } else {
-    const xs: number[] = [];
+    const xs: Array<number> = [];
 
     commits.forEach((c, i) => {
       xs.push(
         i === 0
           ? column + 36
-          : xs[i - 1]! + Math.max(STEP, (wide(commits[i - 1]!) + wide(c)) / 2 + 14),
+          : // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+            xs[i - 1]! + Math.max(STEP, (wide(commits[i - 1]!) + wide(c)) / 2 + 14),
       );
     });
 
@@ -181,13 +185,14 @@ export function gitGraph<const B extends Record<string, string>>(
       };
     });
 
-    const ys: number[] = [];
+    const ys: Array<number> = [];
 
     rows.forEach((r, i) => {
       ys.push(
         i === 0
           ? r.above
-          : Math.max(ys[i - 1]! + 46, ys[i - 1]! + rows[i - 1]!.below + r.above + 4),
+          : // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+            Math.max(ys[i - 1]! + 46, ys[i - 1]! + rows[i - 1]!.below + r.above + 4),
       );
     });
 
@@ -196,6 +201,7 @@ export function gitGraph<const B extends Record<string, string>>(
     trackFrom = column + pad + 8;
 
     timeLength = Math.ceil(
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       Math.max(column, (xs[last] ?? 0) + (last >= 0 ? wide(commits[last]!) / 2 : 0) + DOT) +
         pad * 2,
     );
@@ -210,10 +216,12 @@ export function gitGraph<const B extends Record<string, string>>(
     direction === "LR" ? { x: u, y: v } : { x: v, y: direction === "TB" ? u : bodyHeight - u };
 
   const laneAt = new Map(laneIds.map((id, i) => [id, i]));
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const at = commits.map((c, i) => place(us[i]!, vs[laneAt.get(c.branch)!]!));
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const tint = (branch: string) => series(l, laneAt.get(branch)!);
 
-  const order: string[] = [];
+  const order: Array<string> = [];
   const started = new Set<string>();
 
   for (const c of commits) {
@@ -229,14 +237,18 @@ export function gitGraph<const B extends Record<string, string>>(
   const shown = schedule(options.reveal, order, WHAT);
 
   const links = commits.flatMap((c, i) =>
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     (c.parents ?? []).map((p, j) => ({ from: p, to: c.id, a: at[byId.get(p)!]!, b: at[i]!, j, c })),
   );
 
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const duration = Math.min(0.35, (b ?? a)!.duration);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.35, end.duration);
 
     return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
@@ -254,26 +266,33 @@ export function gitGraph<const B extends Record<string, string>>(
 
   const handle = partsOf<string>(WHAT, parts);
 
+  const point = (u: number, v: number): Vec => {
+    const p = place(u, v);
+
+    return [round(p.x), round(p.y)];
+  };
+
   const route = (k: (typeof links)[number]) => {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const [i, j] = [byId.get(k.from)!, byId.get(k.to)!];
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const home = commits[i]!.branch;
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const [from, to] = [vs[laneAt.get(home)!]!, vs[laneAt.get(k.c.branch)!]!];
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const [u0, u1] = [us[i]!, us[j]!];
     const turn = Math.min(TURN, (u1 - u0) * 0.9);
 
-    const point = (u: number, v: number): Vec => {
-      const p = place(u, v);
+    if (from === to) {
+      return path().moveTo(point(u0, from)).lineTo(point(u1, to));
+    }
 
-      return [round(p.x), round(p.y)];
-    };
-
-    if (from === to) return path().moveTo(point(u0, from)).lineTo(point(u1, to));
-
-    if (k.j === 0)
+    if (k.j === 0) {
       return path()
         .moveTo(point(u0, from))
         .curveTo(point(u0 + turn / 2, from), point(u0 + turn / 2, to), point(u0 + turn, to))
         .lineTo(point(u1, to));
+    }
 
     return path()
       .moveTo(point(u0, from))
@@ -386,7 +405,7 @@ export function gitGraph<const B extends Record<string, string>>(
     );
   };
 
-  const beneath = (c: GitCommit, color: ReturnType<typeof tint>): SceneElement[] => [
+  const beneath = (c: GitCommit, color: ReturnType<typeof tint>): Array<SceneElement> => [
     ...(c.label === undefined
       ? []
       : [
@@ -415,7 +434,7 @@ export function gitGraph<const B extends Record<string, string>>(
     ),
   ];
 
-  const aside = (c: GitCommit, color: ReturnType<typeof tint>): SceneElement[] => {
+  const aside = (c: GitCommit, color: ReturnType<typeof tint>): Array<SceneElement> => {
     const text = c.label === undefined ? 0 : l.measure(c.label, small) + tagGap;
     let x = DOT + 6 + text;
 
@@ -461,9 +480,15 @@ export function gitGraph<const B extends Record<string, string>>(
       <Group key="body" offset={[0, head]}>
         {lanes.map((b, i) => {
           const when = shown.get(b.id);
-          const p = pills[i]!;
+          const p = pills[i];
+          if (p === undefined || p === null) {
+            throw new Error("Expected p to be present.");
+          }
           const color = tint(b.id);
-          const v = vs[i]!;
+          const v = vs[i];
+          if (v === undefined || v === null) {
+            throw new Error("Expected v to be present.");
+          }
 
           const corner: [number, number] = !vertical
             ? [pad, round(v - p.h / 2)]
@@ -502,7 +527,9 @@ export function gitGraph<const B extends Record<string, string>>(
         {links.map((k) => {
           const id = edgeKey(k.from, k.to);
           const progress = drawnBy(options.draw, id, drawn(k.from, k.to), WHAT);
+          /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
           const home = commits[byId.get(k.from)!]!.branch;
+          /* oxlint-enable typescript/no-non-null-assertion */
           const fork = k.j === 0 && home !== k.c.branch;
 
           return (
@@ -532,7 +559,10 @@ export function gitGraph<const B extends Record<string, string>>(
         {between}
         {commits.map((c, i) => {
           const when = shown.get(c.id);
-          const p = at[i]!;
+          const p = at[i];
+          if (p === undefined || p === null) {
+            throw new Error("Expected p to be present.");
+          }
           const color = tint(c.branch);
 
           return (

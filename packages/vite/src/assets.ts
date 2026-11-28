@@ -15,6 +15,7 @@ export const ROUTE = "/_svjeez/";
 const key = Symbol.for("svjeez.vite.assets");
 
 // SAFETY: only this module writes the symbol, always with an Assets, so whatever is stored under it is one.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript cannot declare a Symbol.for key on globalThis.
 export const assets: Assets = ((globalThis as { [key]?: Assets })[key] ??= { files: new Map() });
 
 export const register = (file: string, asset: Asset): void => {
@@ -22,7 +23,9 @@ export const register = (file: string, asset: Asset): void => {
   assets.files.set(file, asset);
 
   for (const old of assets.files.keys()) {
-    if (assets.files.size <= (assets.limit ?? Infinity)) break;
+    if (assets.files.size <= (assets.limit ?? Infinity)) {
+      break;
+    }
     assets.files.delete(old);
   }
 };

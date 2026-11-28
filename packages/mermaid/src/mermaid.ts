@@ -1,36 +1,34 @@
-import {
-  flowchart,
-  sequence,
-  stateMachine,
-  type Architecture,
-  type BlockDiagram,
-  type C4,
-  type ClassDiagram,
-  type Diagram,
-  type EdgeDiagramOptions,
-  type ErDiagram,
-  type Gantt,
-  type GitGraph,
-  type Journey,
-  type Kanban,
-  type Mindmap,
-  type Packet,
-  type Radar,
-  type Treemap,
-  type Pie,
-  type QuadrantChart,
-  type Timeline,
-  type XyChart,
-  type Sankey,
-  type RequirementDiagram,
-  type Flowchart,
-  type NodeRole,
-  type NodeShape,
-  type Sequence,
-  type SequenceMessage,
-  type StateMachine,
-  type StateSpec,
-  type StateTransition,
+import { flowchart, sequence, stateMachine } from "@svjeez/diagrams";
+import type {
+  Architecture,
+  BlockDiagram,
+  C4,
+  ClassDiagram,
+  Diagram,
+  EdgeDiagramOptions,
+  ErDiagram,
+  Gantt,
+  GitGraph,
+  Journey,
+  Kanban,
+  Mindmap,
+  Packet,
+  Radar,
+  Treemap,
+  Pie,
+  QuadrantChart,
+  Timeline,
+  XyChart,
+  Sankey,
+  RequirementDiagram,
+  Flowchart,
+  NodeRole,
+  NodeShape,
+  Sequence,
+  SequenceMessage,
+  StateMachine,
+  StateSpec,
+  StateTransition,
 } from "@svjeez/diagrams";
 import type { Span } from "svjeez";
 import { SceneError } from "svjeez/tools";
@@ -158,7 +156,7 @@ const stateRegion = (r: StateRegion) => ({
   states: Object.fromEntries(r.states.map((s) => [s.id, stateSpec(s)])),
 });
 
-const sequenceMessages = (items: readonly SequenceItem[]): SequenceMessage<string>[] =>
+const sequenceMessages = (items: ReadonlyArray<SequenceItem>): Array<SequenceMessage<string>> =>
   items.map((m): SequenceMessage<string> => {
     switch (m.kind) {
       case "note":
@@ -193,10 +191,13 @@ const sequenceMessages = (items: readonly SequenceItem[]): SequenceMessage<strin
           { reply: m.reply, head: m.head, activate: m.activate, deactivate: m.deactivate },
         ];
     }
+    throw new SceneError("Unknown sequence item.");
   });
 
 const stateSpec = (n: StateNode): StateSpec => {
-  if (n.shape) return { kind: n.shape === "choice" ? "choice" : "bar" };
+  if (n.shape) {
+    return { kind: n.shape === "choice" ? "choice" : "bar" };
+  }
 
   if (n.inner) {
     const { direction, parallel, ...first } = n.inner;
@@ -210,7 +211,9 @@ const stateSpec = (n: StateNode): StateSpec => {
     };
   }
 
-  if (n.detail) return { label: n.label, final: n.final, detail: n.detail };
+  if (n.detail) {
+    return { label: n.label, final: n.final, detail: n.detail };
+  }
 
   return n.final ? { label: n.label, final: true } : n.label;
 };
@@ -260,55 +263,89 @@ export function mermaid(text: string, options: MermaidOptions): MermaidDiagram {
     );
   }
 
-  if (doc.kind === "class")
+  if (doc.kind === "class") {
     return drawn(drawClass(doc, { ...diagramOptions, direction: asked }), "class", doc);
+  }
 
-  if (doc.kind === "er")
+  if (doc.kind === "er") {
     return drawn(drawEr(doc, { ...diagramOptions, direction: asked }), "er", doc);
+  }
 
-  if (doc.kind === "requirement")
+  if (doc.kind === "requirement") {
     return drawn(drawRequirement(doc, { ...diagramOptions, direction: asked }), "requirement", doc);
+  }
 
-  if (doc.kind === "c4")
+  if (doc.kind === "c4") {
     return drawn(drawC4(doc, { ...diagramOptions, direction: asked }), "c4", doc);
+  }
 
-  if (doc.kind !== "state" && asked)
+  if (doc.kind !== "state" && asked) {
     throw new SceneError(
       `A ${NAMES[doc.kind]} has no direction.`,
       "Drop { direction } from mermaid().",
       { source: doc.source },
     );
+  }
 
-  if (doc.kind === "gantt") return drawn(drawGantt(doc, diagramOptions), "gantt", doc);
+  if (doc.kind === "gantt") {
+    return drawn(drawGantt(doc, diagramOptions), "gantt", doc);
+  }
 
-  if (doc.kind === "journey") return drawn(drawJourney(doc, diagramOptions), "journey", doc);
+  if (doc.kind === "journey") {
+    return drawn(drawJourney(doc, diagramOptions), "journey", doc);
+  }
 
-  if (doc.kind === "kanban") return drawn(drawKanban(doc, diagramOptions), "kanban", doc);
+  if (doc.kind === "kanban") {
+    return drawn(drawKanban(doc, diagramOptions), "kanban", doc);
+  }
 
-  if (doc.kind === "pie") return drawn(drawPie(doc, diagramOptions), "pie", doc);
+  if (doc.kind === "pie") {
+    return drawn(drawPie(doc, diagramOptions), "pie", doc);
+  }
 
-  if (doc.kind === "mindmap") return drawn(drawMindmap(doc, diagramOptions), "mindmap", doc);
+  if (doc.kind === "mindmap") {
+    return drawn(drawMindmap(doc, diagramOptions), "mindmap", doc);
+  }
 
-  if (doc.kind === "git") return drawn(drawGit(doc, diagramOptions), "git", doc);
+  if (doc.kind === "git") {
+    return drawn(drawGit(doc, diagramOptions), "git", doc);
+  }
 
-  if (doc.kind === "timeline") return drawn(drawTimeline(doc, diagramOptions), "timeline", doc);
+  if (doc.kind === "timeline") {
+    return drawn(drawTimeline(doc, diagramOptions), "timeline", doc);
+  }
 
-  if (doc.kind === "quadrant") return drawn(drawQuadrant(doc, diagramOptions), "quadrant", doc);
+  if (doc.kind === "quadrant") {
+    return drawn(drawQuadrant(doc, diagramOptions), "quadrant", doc);
+  }
 
-  if (doc.kind === "xychart") return drawn(drawXyChart(doc, diagramOptions), "xychart", doc);
+  if (doc.kind === "xychart") {
+    return drawn(drawXyChart(doc, diagramOptions), "xychart", doc);
+  }
 
-  if (doc.kind === "sankey") return drawn(drawSankey(doc, diagramOptions), "sankey", doc);
+  if (doc.kind === "sankey") {
+    return drawn(drawSankey(doc, diagramOptions), "sankey", doc);
+  }
 
-  if (doc.kind === "block") return drawn(drawBlock(doc, diagramOptions), "block", doc);
+  if (doc.kind === "block") {
+    return drawn(drawBlock(doc, diagramOptions), "block", doc);
+  }
 
-  if (doc.kind === "architecture")
+  if (doc.kind === "architecture") {
     return drawn(drawArchitecture(doc, diagramOptions), "architecture", doc);
+  }
 
-  if (doc.kind === "packet") return drawn(drawPacket(doc, diagramOptions), "packet", doc);
+  if (doc.kind === "packet") {
+    return drawn(drawPacket(doc, diagramOptions), "packet", doc);
+  }
 
-  if (doc.kind === "radar") return drawn(drawRadar(doc, diagramOptions), "radar", doc);
+  if (doc.kind === "radar") {
+    return drawn(drawRadar(doc, diagramOptions), "radar", doc);
+  }
 
-  if (doc.kind === "treemap") return drawn(drawTreemap(doc, diagramOptions), "treemap", doc);
+  if (doc.kind === "treemap") {
+    return drawn(drawTreemap(doc, diagramOptions), "treemap", doc);
+  }
 
   if (doc.kind === "sequence") {
     return drawn(
@@ -331,16 +368,17 @@ export function mermaid(text: string, options: MermaidOptions): MermaidDiagram {
     );
   }
 
-  if (diagramOptions.reveal)
+  if (diagramOptions.reveal) {
     throw new SceneError(
       "A state diagram has no reveal.",
       "Drop { reveal } from mermaid(), and walk the machine with its walk() instead.",
       { source: doc.source },
     );
+  }
   const { reveal: _, ...stateOptions } = diagramOptions;
 
   return drawn(
-    stateMachine<Record<string, StateSpec>, readonly StateTransition<string>[]>(
+    stateMachine<Record<string, StateSpec>, ReadonlyArray<StateTransition<string>>>(
       {
         states: Object.fromEntries(doc.states.map((s) => [s.id, stateSpec(s)])),
         initial: doc.initial,

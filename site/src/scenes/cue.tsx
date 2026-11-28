@@ -1,4 +1,5 @@
-import { Group, ease, scene, span, track, type Paint, type Vec } from "svjeez";
+import { Group, ease, scene, span, track } from "svjeez";
+import type { Paint, Vec } from "svjeez";
 import { Lettering, casual } from "@svjeez/fonts/handwriting";
 import { theme } from "../../../examples/theme";
 import { BLIP, Blip, GROUND, Pivot, jumps, waddle } from "./blip";

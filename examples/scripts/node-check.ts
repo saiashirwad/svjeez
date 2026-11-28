@@ -3,7 +3,10 @@ import { Console, Effect, FileSystem, Function, Path, Predicate } from "effect";
 import { validateSvg } from "svjeez/frames";
 import { isScene, svg as backend } from "svjeez/tools";
 import { ScriptError } from "../../scripts/errors.ts";
-import * as Services from "../../scripts/services.ts";
+import { layer as servicesLayer } from "../../scripts/services.ts";
+
+// oxlint-disable-next-line quality/no-unknown-returns -- Private boundary guard; the factory result is validated immediately before use.
+const isFactory = (value: unknown): value is () => unknown => typeof value === "function";
 
 Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -25,18 +28,29 @@ Effect.gen(function* () {
       function* (scene) {
         const svg = yield* Effect.tryPromise({
           try: async (): Promise<string> => {
-            const { default: exported } = await import(path.join(root, scene));
-            const made = Predicate.isFunction(exported) ? exported() : exported;
+            const module: unknown = await import(path.join(root, scene));
+            if (!Predicate.hasProperty(module, "default")) {
+              throw new Error(`Expected a default export from ${scene}`);
+            }
+            const exported = module.default;
+            const made: unknown = isFactory(exported) ? exported() : exported;
 
-            return isScene(made) ? backend.emit(made) : made;
+            if (isScene(made)) {
+              return backend.emit(made);
+            }
+            if (typeof made !== "string") {
+              throw new Error(`Expected SVG from ${scene}`);
+            }
+            return made;
           },
           catch: Function.identity,
         });
 
         const { errors } = validateSvg(svg);
 
-        if (errors.length > 0)
+        if (errors.length > 0) {
           return yield* new ScriptError({ message: `The SVG is invalid: ${errors.join(" ")}` });
+        }
 
         yield* Console.log(`✓ ${scene}`);
       },
@@ -53,8 +67,9 @@ Effect.gen(function* () {
 
   yield* Console.log(`${passed.length}/${scenes.length} scenes rendered on ${process.version}`);
 
-  if (failed.length > 0)
+  if (failed.length > 0) {
     return yield* new ScriptError({
       message: `Rendering ${failed.join(", ")} failed on ${process.version}.`,
     });
-}).pipe(Effect.provide(Services.layer), BunRuntime.runMain);
+  }
+}).pipe(Effect.provide(servicesLayer), BunRuntime.runMain);

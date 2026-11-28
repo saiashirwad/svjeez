@@ -1,21 +1,12 @@
 /** @jsxImportSource svjeez */
-import {
-  Run,
-  Shape,
-  Text,
-  blur,
-  font,
-  rect,
-  shadow,
-  type Anim,
-  type SceneElement,
-  type Effect,
-  type Font,
-} from "svjeez";
+import { Run, Shape, Text, blur, font, rect, shadow } from "svjeez";
+import type { Anim, SceneElement, Effect, Font } from "svjeez";
 
 import type { Run as Captured, TextNode } from "../schema.ts";
-import { painted, type Context, type Solid } from "./context.ts";
-import { add, sub, type Vec } from "./geometry.ts";
+import { painted } from "./context.ts";
+import type { Context, Solid } from "./context.ts";
+import { add, sub } from "./geometry.ts";
+import type { Vec } from "./geometry.ts";
 import { bytesOf } from "./image.tsx";
 
 /** The embedded web font that is `family` at this weight and slant, or the closest weight of it. */
@@ -34,18 +25,20 @@ export const face = (ctx: Context, { family, weight, italic }: Captured["font"])
   const id = `${family}\0${weight}\0${italic}`;
   const known = ctx.fonts.get(id);
 
-  if (known) return known;
+  if (known) {
+    return known;
+  }
 
   const [first = "sans-serif", ...fallback] = family
     .split(",")
-    .map((name) => name.trim().replace(/^["']|["']$/g, ""))
+    .map((name) => name.trim().replaceAll(/^["']|["']$/g, ""))
     .filter(Boolean);
 
   const web = embedded(ctx, first, weight, italic);
   const bytes = web && bytesOf(web.src);
   let made: Font | undefined;
 
-  if (bytes)
+  if (bytes) {
     try {
       made = font(bytes, { family: first, weight, italic });
     } catch (error) {
@@ -54,6 +47,7 @@ export const face = (ctx: Context, { family, weight, italic }: Captured["font"])
         `the web font ${first} could not be read, so it is a system font (${error instanceof Error ? error.message : String(error)})`,
       );
     }
+  }
 
   made ??= font.system(first, { weight, italic, ...(fallback.length > 0 && { fallback }) });
 
@@ -75,7 +69,7 @@ const run = (
   key: string,
   ctx: Context,
   opacity?: Anim<number>,
-): SceneElement[] => {
+): Array<SceneElement> => {
   const fill = painted(one.color);
 
   const [words, advances] = one.rtl
@@ -83,10 +77,10 @@ const run = (
     : [one.text, one.advances];
 
   const width = advances.reduce((sum, advance) => sum + advance, 0);
-  const out: SceneElement[] = [];
+  const out: Array<SceneElement> = [];
 
   if (fill && one.text !== "") {
-    const glyphs = (key: string, color: Solid, where: Vec, effects?: Effect[]) => (
+    const glyphs = (key: string, color: Solid, where: Vec, effects?: Array<Effect>) => (
       <Text
         key={key}
         font={face(ctx, one.font)}
@@ -112,7 +106,7 @@ const run = (
 
     const [only, ...more] = shadows;
 
-    if (only && more.length === 0)
+    if (only && more.length === 0) {
       out.push(
         glyphs(key, fill.rgba, at, [
           shadow({
@@ -123,7 +117,7 @@ const run = (
           }),
         ]),
       );
-    else {
+    } else {
       [...shadows]
         .reverse()
         .forEach(({ paint, offset, sigma }, i) =>
@@ -143,8 +137,8 @@ const run = (
 
   const line = one.decoration && painted(one.decoration.color);
 
-  if (one.decoration && line)
-    for (const name of one.decoration.lines)
+  if (one.decoration && line) {
+    for (const name of one.decoration.lines) {
       out.push(
         <Shape
           key={`${key}-${name}`}
@@ -153,6 +147,8 @@ const run = (
           fill={line.rgba}
         />,
       );
+    }
+  }
 
   return out;
 };
@@ -168,11 +164,12 @@ export const text = (
   key: string,
   path: string,
   ctx: Context,
-): SceneElement[] => {
+): Array<SceneElement> => {
   const typing = ctx.typings.get(path);
 
-  if (!typing)
+  if (!typing) {
     return node.runs.flatMap((one, i) => run(one, sub([one.x, one.y], origin), `${key}.${i}`, ctx));
+  }
 
   const { look } = typing;
   const [first] = node.runs;

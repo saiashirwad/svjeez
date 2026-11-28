@@ -12,11 +12,11 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { jsxDEV } from "svjeez/jsx-dev-runtime";
-import { SceneError, type Model } from "svjeez/tools";
+import { SceneError } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -34,12 +34,29 @@ const thrown = (build: () => Model.Scene): SceneError => {
   try {
     build();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
   throw new Error("nothing was thrown");
 };
+
+const textATextWithoutAFontSaysThereIsNo = (props: { readonly font?: string }) =>
+  thrown(() =>
+    made(() =>
+      jsxDEV(
+        Text,
+        // SAFETY: what a scene written without types hands over: a font that is missing or not a font.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
+        { size: 12, fill: "#000000", children: "hi", ...props } as never,
+        undefined,
+        false,
+        at(7),
+      ),
+    ),
+  );
 
 describe("SceneError", () => {
   test("names the node, where it was written, what is wrong and what to change", () => {
@@ -59,6 +76,7 @@ describe("SceneError", () => {
   test("a scene without a title says so", () => {
     const error = thrown(() =>
       // SAFETY: the type requires title; this is the plain-JS mistake under test.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
       scene({ size: [200, 100], duration: 1 } as never, () =>
         jsxDEV(Group, {}, undefined, false, at(1)),
       ),
@@ -74,6 +92,7 @@ describe("SceneError", () => {
         jsxDEV(
           Shape,
           // SAFETY: the type says array; this is the plain-JS mistake under test.
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
           { key: "dot", geometry: circle(4), stroke: { paint: "#000000", dash: 2 as never } },
           undefined,
           false,
@@ -163,26 +182,14 @@ describe("SceneError", () => {
   });
 
   test("a Text without a font says there is no default, and one with a bad font says what it takes", () => {
-    const text = (props: { readonly font?: string }) =>
-      thrown(() =>
-        made(() =>
-          jsxDEV(
-            Text,
-            // SAFETY: what a scene written without types hands over: a font that is missing or not a font.
-            { size: 12, fill: "#000000", children: "hi", ...props } as never,
-            undefined,
-            false,
-            at(7),
-          ),
-        ),
-      );
-
-    const none = text({});
+    const none = textATextWithoutAFontSaysThereIsNo({});
 
     expect(none.problem).toMatch(/has no font/);
     expect(none.fix).toMatch(/There is no default font/);
     expect(none.source?.line).toBe(7);
-    expect(text({ font: "Inter" }).problem).toMatch(/takes a font made by .* got Inter/);
+    expect(textATextWithoutAFontSaysThereIsNo({ font: "Inter" }).problem).toMatch(
+      /takes a font made by .* got Inter/,
+    );
   });
 
   test("a component that refuses its props is named, at its call", () => {
@@ -191,6 +198,7 @@ describe("SceneError", () => {
         jsxDEV(
           Arrow,
           // SAFETY: what a scene written without types hands over.
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
           { from: [0, 0], to: [10, 0], stroke: undefined as never },
           undefined,
           false,

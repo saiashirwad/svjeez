@@ -13,13 +13,8 @@ import {
   StorageError,
   UnknownId,
   defineEdit,
-  type ApplyOptions,
-  type Edit,
-  type Hooks,
-  type Limits,
-  type RawInput,
-  type State,
 } from "../src/index.ts";
+import type { ApplyOptions, Edit, Hooks, Limits, RawInput, State } from "../src/index.ts";
 import { issueText } from "../src/props-check.ts";
 
 const SOURCE = `import { Group, Shape, rect, scene } from "svjeez";
@@ -59,12 +54,68 @@ const run = <A, E>(effect: Effect.Effect<A, E, Session>, setup?: Setup) =>
 const failure = <A, E>(effect: Effect.Effect<A, E, Session>, setup?: Setup) =>
   Effect.runPromise(Effect.flip(effect.pipe(Effect.provide(layer(setup)))));
 
-const applying = (edits: readonly Edit[], opts?: ApplyOptions) =>
+const applying = (edits: ReadonlyArray<Edit>, opts?: ApplyOptions) =>
   Session.use((session) => session.apply(edits, opts));
 
 const current = Session.use((session) => SubscriptionRef.get(session.state));
 
 const sourceOf = (state: State) => state.files["scene.tsx"];
+
+interface Recolor {
+  readonly color: string;
+}
+
+const isRecolor = (value: unknown): value is Recolor =>
+  typeof value === "object" &&
+  value !== null &&
+  "color" in value &&
+  typeof value.color === "string";
+
+const broken = (validate: StandardSchemaV1<Recolor>["~standard"]["validate"]) =>
+  defineEdit({
+    name: "broken",
+    input: { "~standard": { version: 1, vendor: "test", validate } },
+    expand: () => Effect.succeed([]),
+  });
+
+const insert = (label: string): Edit => ({
+  op: "insert",
+  parent: "all",
+  at: 1,
+  element: { component: "NoteCard", id: "two", props: { label } },
+});
+
+const set = (target: string, prop: string, value: number): Edit => ({
+  op: "set",
+  target,
+  prop,
+  value,
+});
+
+const nest = (depth: number) =>
+  `import { Group, Shape, scene } from "svjeez";
+
+export default scene({ size: [10, 10], duration: 1, title: "T" }, () => (
+  <Group id="all">
+${"<Group>".repeat(depth)}<Shape id="box" />${"</Group>".repeat(depth)}
+  </Group>
+));
+`;
+
+const open = (source: string) =>
+  Effect.runPromise(
+    Effect.flip(
+      Session.use((session) => SubscriptionRef.get(session.state)).pipe(
+        Effect.provide(
+          Session.layer({
+            files: { "scene.tsx": source },
+            entry: "scene.tsx",
+            limits: { maxTreeDepth: 4 },
+          }).pipe(Layer.provide(BunRunner)),
+        ),
+      ),
+    ),
+  );
 
 describe("Session", () => {
   test("opens at revision 0, described and compiled", async () => {
@@ -159,7 +210,7 @@ describe("Session", () => {
   });
 
   test("a replayed requestId returns the same state, without applying or announcing again", async () => {
-    const commits: string[] = [];
+    const commits: Array<string> = [];
 
     const hooks: Hooks = {
       afterEdit: (_, change) => Effect.sync(() => void commits.push(change.diff)),
@@ -183,8 +234,8 @@ describe("Session", () => {
   });
 
   test("a session resumed from the saved fields still knows the request ids", async () => {
-    const saved: State[] = [];
-    const calls: string[] = [];
+    const saved: Array<State> = [];
+    const calls: Array<string> = [];
 
     const first = await run(applying([recolor("box", "#111111")], { requestId: "r1" }), {
       hooks: { afterEdit: (next) => Effect.sync(() => void saved.push(next)) },
@@ -275,7 +326,7 @@ describe("Session", () => {
 });
 
 describe("hooks", () => {
-  const commits: string[] = [];
+  const commits: Array<string> = [];
 
   const room: Hooks = {
     beforeEdit: (edit) =>
@@ -288,13 +339,14 @@ describe("hooks", () => {
 
         const width = state.describe.nodes["box"]?.props["width"];
 
-        if (width?.editable && Number(width.value) > 100)
+        if (width?.editable && Number(width.value) > 100) {
           return yield* new Rejected({ reason: "overflow", node: "box" });
+        }
       }),
     afterEdit: (_, { edits }) => Effect.sync(() => void commits.push(`${edits.length} edits`)),
   };
 
-  const attempt = (edits: readonly Edit[], hooks = room) =>
+  const attempt = (edits: ReadonlyArray<Edit>, hooks = room) =>
     run(
       Effect.gen(function* () {
         const session = yield* Session;
@@ -363,8 +415,10 @@ describe("hooks", () => {
     const started = Effect.runSync(Deferred.make<void>());
     const release = Effect.runSync(Deferred.make<void>());
 
-    const stored: { readonly requestId: string | undefined; readonly revisionSource: string }[] =
-      [];
+    const stored: Array<{
+      readonly requestId: string | undefined;
+      readonly revisionSource: string;
+    }> = [];
 
     const hooks: Hooks = {
       afterEdit: (next, change) =>
@@ -428,16 +482,6 @@ describe("hooks", () => {
 });
 
 describe("defineEdit", () => {
-  interface Recolor {
-    readonly color: string;
-  }
-
-  const isRecolor = (value: unknown): value is Recolor =>
-    typeof value === "object" &&
-    value !== null &&
-    "color" in value &&
-    typeof value.color === "string";
-
   const input: StandardSchemaV1<Recolor> = {
     "~standard": {
       version: 1,
@@ -504,13 +548,6 @@ describe("defineEdit", () => {
   });
 
   test("a schema whose validate throws or rejects is InvalidValue, not a defect", async () => {
-    const broken = (validate: StandardSchemaV1<Recolor>["~standard"]["validate"]) =>
-      defineEdit({
-        name: "broken",
-        input: { "~standard": { version: 1, vendor: "test", validate } },
-        expand: () => Effect.succeed([]),
-      });
-
     const thrown = await failure(
       expanding(
         {},
@@ -633,7 +670,7 @@ describe("limits", () => {
 
 describe("Session replaceFile", () => {
   test("goes through beforeEdit and bumps the revision", async () => {
-    const seen: string[] = [];
+    const seen: Array<string> = [];
 
     const hooks: Hooks = {
       beforeEdit: (edit) => Effect.sync(() => (seen.push(edit.op), edit)),
@@ -742,13 +779,6 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
   });
 
   test("refuses an inserted element whose props the schema rejects, and accepts valid ones", async () => {
-    const insert = (label: string): Edit => ({
-      op: "insert",
-      parent: "all",
-      at: 1,
-      element: { component: "NoteCard", id: "two", props: { label } },
-    });
-
     const error = await Effect.runPromise(
       Effect.flip(
         Session.use((session) => session.apply([insert("")])).pipe(Effect.provide(both())),
@@ -823,7 +853,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
 
   const files = { "scene.tsx": SCENE, "gauge.tsx": GAUGE };
 
-  const apply = (edits: readonly Edit[], limits?: Limits) =>
+  const apply = (edits: ReadonlyArray<Edit>, limits?: Limits) =>
     Effect.runPromise(
       Effect.flip(
         Session.use((session) => session.apply(edits)).pipe(
@@ -836,19 +866,12 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
       ),
     );
 
-  const succeed = (edits: readonly Edit[]) =>
+  const succeed = (edits: ReadonlyArray<Edit>) =>
     Effect.runPromise(
       Session.use((session) => session.apply(edits)).pipe(
         Effect.provide(Session.layer({ files, entry: "scene.tsx" }).pipe(Layer.provide(BunRunner))),
       ),
     );
-
-  const set = (target: string, prop: string, value: number): Edit => ({
-    op: "set",
-    target,
-    prop,
-    value,
-  });
 
   test("an ordered batch is checked as a whole: min <= max holds at the end, whatever it did on the way", async () => {
     const up = await succeed([set("g", "max", 30), set("g", "min", 20)]);
@@ -905,31 +928,6 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
   });
 
   test("maxTreeDepth counts nested JSX that has no id", async () => {
-    const nest = (depth: number) =>
-      `import { Group, Shape, scene } from "svjeez";
-
-export default scene({ size: [10, 10], duration: 1, title: "T" }, () => (
-  <Group id="all">
-${"<Group>".repeat(depth)}<Shape id="box" />${"</Group>".repeat(depth)}
-  </Group>
-));
-`;
-
-    const open = (source: string) =>
-      Effect.runPromise(
-        Effect.flip(
-          Session.use((session) => SubscriptionRef.get(session.state)).pipe(
-            Effect.provide(
-              Session.layer({
-                files: { "scene.tsx": source },
-                entry: "scene.tsx",
-                limits: { maxTreeDepth: 4 },
-              }).pipe(Layer.provide(BunRunner)),
-            ),
-          ),
-        ),
-      );
-
     expect(await open(nest(10))).toBeInstanceOf(Denied);
   });
 });

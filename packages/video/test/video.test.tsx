@@ -21,11 +21,16 @@ const read = async (bytes: Uint8Array) => {
   const input = new Input({ source: new BufferSource(bytes), formats: ALL_FORMATS });
   const track = await input.getPrimaryVideoTrack();
 
-  if (!track) throw new Error("the video has no video track");
+  if (!track) {
+    throw new Error("the video has no video track");
+  }
   let alpha = 0;
 
-  for await (const packet of new EncodedPacketSink(track).packets())
-    if (packet.sideData.alpha && packet.sideData.alpha.byteLength > 0) alpha++;
+  for await (const packet of new EncodedPacketSink(track).packets()) {
+    if (packet.sideData.alpha && packet.sideData.alpha.byteLength > 0) {
+      alpha++;
+    }
+  }
 
   return {
     mime: await input.getMimeType(),
@@ -113,7 +118,7 @@ describe("video", () => {
       )),
     );
 
-    const error = await video(still, { format: "webm" }).catch((error: Error) => error);
+    const error = await video(still, { format: "webm" }).catch((error: unknown) => error);
 
     expect(error).toBeInstanceOf(Error);
     expect(String(error)).toContain(

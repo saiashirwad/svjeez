@@ -8,10 +8,14 @@ export const hashPage = async (url: string): Promise<string> => {
   const hash = createHash("sha256").update(page);
 
   for (const [, reference] of page.matchAll(REFERENCE)) {
-    const asset = new URL(reference!, url);
+    if (reference === undefined) {
+      continue;
+    }
+    const asset = new URL(reference, url);
 
-    if (asset.origin === new URL(url).origin)
+    if (asset.origin === new URL(url).origin) {
       hash.update(Buffer.from(await (await fetch(asset)).arrayBuffer()));
+    }
   }
 
   return hash.digest("hex");

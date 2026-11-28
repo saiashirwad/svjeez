@@ -28,9 +28,11 @@ describe("handwrite", () => {
     expect(strokes.length).toBeGreaterThan(5);
     expect(strokes[0]!.at).toBe(1);
 
-    for (const [i, stroke] of strokes.entries())
-      if (i > 0)
+    for (const [i, stroke] of strokes.entries()) {
+      if (i > 0) {
         expect(stroke.at).toBeGreaterThanOrEqual(strokes[i - 1]!.at + strokes[i - 1]!.duration);
+      }
+    }
 
     const last = strokes.at(-1)!;
     expect(end).toBeGreaterThan(last.at + last.duration);

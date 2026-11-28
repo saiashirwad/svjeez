@@ -1,15 +1,8 @@
 import type { Box, Scene, SceneNode, Source } from "../model/ir";
 import { nodeName } from "../model/naming";
 import type { Seconds } from "../model/time";
-import {
-  inside,
-  movingAt,
-  seconds,
-  textOf,
-  type Entry,
-  type SampledFrame,
-  type Stretch,
-} from "./survey";
+import { inside, movingAt, seconds, textOf } from "./survey";
+import type { Entry, SampledFrame, Stretch } from "./survey";
 
 export const RULES = {
   "type-error": "TypeScript rejects the scene file: a value or prop has the wrong type.",
@@ -53,18 +46,18 @@ export interface Problem {
   readonly source?: Source;
   readonly message: string;
   readonly fix: string;
-  readonly times?: readonly Seconds[];
-  readonly related?: readonly Related[];
+  readonly times?: ReadonlyArray<Seconds>;
+  readonly related?: ReadonlyArray<Related>;
 }
 
 export interface Survey {
   readonly scene: Scene;
-  readonly entries: readonly Entry[];
+  readonly entries: ReadonlyArray<Entry>;
   readonly sources: ReadonlyMap<string, Source>;
-  readonly frames: readonly SampledFrame[];
-  readonly hidden: ReadonlyMap<string, readonly Stretch[]>;
+  readonly frames: ReadonlyArray<SampledFrame>;
+  readonly hidden: ReadonlyMap<string, ReadonlyArray<Stretch>>;
   readonly gone: ReadonlySet<string>;
-  readonly out: Problem[];
+  readonly out: Array<Problem>;
 }
 
 export const label = (node: SceneNode): string => nodeName(node);
@@ -79,7 +72,7 @@ export const VISIBLE = 0.05;
 export const shownBoxes = (
   survey: Survey,
   entry: Entry,
-): { readonly t: Seconds; readonly box: Box }[] => {
+): Array<{ readonly t: Seconds; readonly box: Box }> => {
   const { key } = entry.node;
   const hidden = survey.hidden.get(key) ?? [];
 
@@ -94,7 +87,9 @@ export const shownBoxes = (
 const sourceFor = (survey: Survey, key: string): Source | undefined => {
   const entry = survey.entries.find((each) => each.node.key === key);
 
-  if (!entry) return survey.sources.get(key);
+  if (!entry) {
+    return survey.sources.get(key);
+  }
 
   return [entry.node, ...entry.ancestors.toReversed()]
     .map((node) => survey.sources.get(node.key))
@@ -103,7 +98,7 @@ const sourceFor = (survey: Survey, key: string): Source | undefined => {
 
 export const add = (
   survey: Survey,
-  finding: Omit<Problem, "related"> & { readonly related?: readonly string[] },
+  finding: Omit<Problem, "related"> & { readonly related?: ReadonlyArray<string> },
 ): void => {
   const source = finding.source ?? sourceFor(survey, finding.key);
   const { related, ...rest } = finding;
@@ -135,7 +130,7 @@ export const fading = (entry: Entry, t: Seconds): boolean =>
     node.layers.some((layer) => movingAt(layer.opacity, t) || movingAt(layer.scale, t)),
   );
 
-export const list = (times: readonly Seconds[]): string => {
+export const list = (times: ReadonlyArray<Seconds>): string => {
   const shown = times.slice(0, 4).map(seconds).join(", ");
 
   return times.length > 4 ? `${shown} and ${times.length - 4} more` : shown;

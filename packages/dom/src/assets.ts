@@ -1,5 +1,6 @@
 import type { State } from "./record.ts";
 import type { Background, ElementNode, Snapshot } from "./schema.ts";
+import { required } from "./required.ts";
 
 export interface AssetOptions {
   /** How to download a URL. Defaults to the global `fetch`. */
@@ -20,14 +21,18 @@ const TYPES = new Map([
 ]);
 
 const toDataUrl = async (url: string, get: (url: string) => Promise<Response>): Promise<string> => {
-  const response = await get(url).catch((error: Error) => {
-    throw new Error(`inlineAssets could not fetch ${url}: ${error.message}`);
+  const response = await get(url).catch((error: unknown) => {
+    throw new Error(
+      `inlineAssets could not fetch ${url}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
   });
 
-  if (!response.ok)
+  if (!response.ok) {
     throw new Error(
       `inlineAssets could not fetch ${url}: ${response.status} ${response.statusText}`.trim(),
     );
+  }
 
   const extension = /\.([a-z0-9]+)(?:[?#]|$)/i.exec(url)?.[1]?.toLowerCase() ?? "";
   const header = response.headers.get("content-type")?.split(";")[0]?.trim();
@@ -42,29 +47,41 @@ const toDataUrl = async (url: string, get: (url: string) => Promise<Response>): 
 const remote = (src: string): boolean => !src.startsWith("data:");
 
 const families = (node: ElementNode, into: Set<string>) => {
-  for (const child of node.children)
-    if (child.type === "text")
-      for (const { font } of child.runs)
+  for (const child of node.children) {
+    if (child.type === "text") {
+      for (const { font } of child.runs) {
         into.add(
-          font.family
-            .split(",")[0]!
+          (font.family.split(",")[0] ?? "")
             .trim()
-            .replace(/^["']|["']$/g, "")
+            .replaceAll(/^["']|["']$/g, "")
             .toLowerCase(),
         );
-    else families(child, into);
+      }
+    } else {
+      families(child, into);
+    }
+  }
 };
 
 const urls = (node: ElementNode, into: Set<string>) => {
-  if (node.image && remote(node.image.src)) into.add(node.image.src);
+  if (node.image && remote(node.image.src)) {
+    into.add(node.image.src);
+  }
 
-  for (const layer of [...(node.backgrounds ?? []), ...(node.masks ?? [])])
-    if (layer.kind === "image" && remote(layer.src)) into.add(layer.src);
+  for (const layer of [...(node.backgrounds ?? []), ...(node.masks ?? [])]) {
+    if (layer.kind === "image" && remote(layer.src)) {
+      into.add(layer.src);
+    }
+  }
 
-  for (const child of node.children) if (child.type === "element") urls(child, into);
+  for (const child of node.children) {
+    if (child.type === "element") {
+      urls(child, into);
+    }
+  }
 };
 
-const inlined = (layers: readonly Background[], data: ReadonlyMap<string, string>) =>
+const inlined = (layers: ReadonlyArray<Background>, data: ReadonlyMap<string, string>) =>
   layers.map((layer) =>
     layer.kind === "image" ? { ...layer, src: data.get(layer.src) ?? layer.src } : layer,
   );
@@ -83,17 +100,17 @@ const rewrite = (node: ElementNode, data: ReadonlyMap<string, string>): ElementN
  * Each URL is fetched once across all the snapshots. A URL that cannot be fetched throws.
  */
 export async function inlineAssets(
-  input: readonly Snapshot[],
+  input: ReadonlyArray<Snapshot>,
   options?: AssetOptions,
-): Promise<Snapshot[]>;
+): Promise<Array<Snapshot>>;
 export async function inlineAssets(
-  input: readonly State[],
+  input: ReadonlyArray<State>,
   options?: AssetOptions,
-): Promise<State[]>;
+): Promise<Array<State>>;
 export async function inlineAssets(
-  input: readonly (Snapshot | State)[],
+  input: ReadonlyArray<Snapshot | State>,
   { fetch: get = (url) => fetch(url) }: AssetOptions = {},
-): Promise<(Snapshot | State)[]> {
+): Promise<Array<Snapshot | State>> {
   const snapshots = input.map((one) => ("snapshot" in one ? one.snapshot : one));
   const wanted = new Set<string>();
 
@@ -107,7 +124,9 @@ export async function inlineAssets(
       ({ family, src }) => names.has(family.toLowerCase()) && remote(src),
     );
 
-    for (const { src } of fonts) wanted.add(src);
+    for (const { src } of fonts) {
+      wanted.add(src);
+    }
 
     return fonts;
   });
@@ -121,7 +140,10 @@ export async function inlineAssets(
 
     const keep = [
       ...(snapshot.fonts ?? []).filter(({ src }) => !remote(src)),
-      ...used[i]!.map((font) => ({ ...font, src: data.get(font.src)! })),
+      ...required(used[i], "snapshot fonts").map((font) => ({
+        ...font,
+        src: required(data.get(font.src), "downloaded font"),
+      })),
     ];
 
     const inlined: Snapshot = {
@@ -130,7 +152,7 @@ export async function inlineAssets(
       ...(keep.length > 0 && { fonts: keep }),
     };
 
-    const one = input[i]!;
+    const one = required(input[i], "input snapshot");
 
     return "snapshot" in one ? { ...one, snapshot: inlined } : inlined;
   });

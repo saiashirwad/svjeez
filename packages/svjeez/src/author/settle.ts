@@ -1,11 +1,13 @@
 import type { Names } from "./names";
 import { SceneError, located, placeOf } from "../model/scene-error";
 
-import { EPSILON, type Seconds } from "../model/time";
+import { EPSILON } from "../model/time";
+import type { Seconds } from "../model/time";
 import type { Animated, Box, Layer, SceneNode, Source, Vec } from "../model/ir";
 import { atRest, isLane } from "../model/lane";
 import { isDerived } from "./derived";
-import { isAnchor, type Anchor, type ById, type Place, type Ref } from "./refs";
+import { isAnchor } from "./refs";
+import type { Anchor, ById, Place, Ref } from "./refs";
 import { mixGeometry, outlineBoxOf } from "../model/geometry";
 import {
   blendNumber,
@@ -15,12 +17,13 @@ import {
   follow,
   laneFrom,
   valueAt,
-  type Idle,
 } from "../model/sample";
+import type { Idle } from "../model/sample";
 import { hiddenOf } from "../model/dark";
 import { isTrack } from "./track";
 import { lookOf, paintedBoxOf } from "../model/painted";
-import { PLACE_LIST, PLACES, homed, homeOf, pinned, type TextAnchorPlace } from "./pin";
+import { PLACE_LIST, PLACES, homed, homeOf, pinned } from "./pin";
+import type { TextAnchorPlace } from "./pin";
 import { isArray, isPoint } from "../model/guards";
 
 const laidOut = <T>(names: Names, key: string, run: () => T): T => {
@@ -42,22 +45,22 @@ interface ChildMeta {
 }
 
 export type Arrange = (
-  boxes: readonly Box[],
+  boxes: ReadonlyArray<Box>,
   where: string,
-  meta?: readonly ChildMeta[],
+  meta?: ReadonlyArray<ChildMeta>,
 ) => {
-  readonly slots: readonly Vec[];
+  readonly slots: ReadonlyArray<Vec>;
   readonly box: Box;
-  readonly sizes?: readonly (Size | undefined)[];
+  readonly sizes?: ReadonlyArray<Size | undefined>;
 };
 
 export type Connect = (
-  ends: readonly Animated<Vec>[],
-  children: readonly SceneNode[],
+  ends: ReadonlyArray<Animated<Vec>>,
+  children: ReadonlyArray<SceneNode>,
   duration: Seconds,
   /** When the connector is not seen, so what it draws there may hold. */
-  idle: readonly Idle[],
-) => SceneNode[];
+  idle: ReadonlyArray<Idle>,
+) => Array<SceneNode>;
 
 export type Settle =
   | {
@@ -69,7 +72,7 @@ export type Settle =
   | {
       readonly kind: "connect";
       readonly label: string;
-      readonly ends: readonly (Vec | Anchor)[];
+      readonly ends: ReadonlyArray<Vec | Anchor>;
       readonly connect: Connect;
     };
 
@@ -98,7 +101,7 @@ export type Aim = (
   self: () => {
     readonly box: Box;
     readonly origin: Vec;
-    readonly layers: readonly Layer[];
+    readonly layers: ReadonlyArray<Layer>;
     readonly home: Vec;
   },
 ) => Animated<Vec>;
@@ -131,27 +134,33 @@ const where = (source: Source | undefined): string =>
 export const noteId = (into: Notes, id: string, key: string, source: Source | undefined): void => {
   const taken = into.ids.get(id);
 
-  if (taken !== undefined && taken.key !== key)
+  if (taken !== undefined && taken.key !== key) {
     throw new SceneError(
       `Two nodes have the id "${id}": ${into.names.named(taken.key)} at ${where(taken.source)} and ${into.names.named(key)} at ${where(source)}.`,
       "Give each an id of its own; ids inside a component with an id are scoped by it.",
       into.names.whereOf(key),
     );
+  }
   into.ids.set(id, { key, ...(source && { source }) });
 };
 
 export const noteResized = (
   into: Notes,
-  merged: readonly SceneNode[],
-  states: readonly (readonly SceneNode[])[],
+  merged: ReadonlyArray<SceneNode>,
+  states: ReadonlyArray<ReadonlyArray<SceneNode>>,
 ): void => {
   for (const { key } of merged) {
     const boxes = states.flatMap((state) =>
       state.filter((node) => node.key === key).map((node) => node.box),
     );
 
-    if (boxes.length < states.length || boxes.some((box) => !sameBox(box, boxes[0]!)))
+    const first = boxes[0];
+    if (
+      boxes.length < states.length ||
+      (first !== undefined && boxes.some((box) => !sameBox(box, first)))
+    ) {
       into.resized.add(key);
+    }
   }
 };
 
@@ -183,27 +192,30 @@ export const note = (
   const point = props.at ?? props.offset;
 
   if (ref) {
-    if (ref.named)
+    if (ref.named) {
       throw new SceneError(
         `${names.named(key)} is given ref={${ref.label}}, but ref("id") finds a node by its id, never given.`,
         `Give the node id="${ref.named.id}", and use ref() for ref={…}.`,
         names.whereOf(key),
       );
+    }
 
-    if (ref.within)
+    if (ref.within) {
       throw new SceneError(
         `${names.named(key)} is given ref={${ref.label}}, but a part is found inside its node, never given.`,
         "Give the node a ref() of its own.",
         names.whereOf(key),
       );
+    }
     const taken = into.refs.get(ref);
 
-    if (taken !== undefined && taken !== key)
+    if (taken !== undefined && taken !== key) {
       throw new SceneError(
         `A ref is on two nodes, ${names.namedAt(taken)} and ${names.named(key)}.`,
         "A ref names one node: make another with ref().",
         names.whereOf(key),
       );
+    }
     into.refs.set(ref, key);
   }
 
@@ -221,22 +233,30 @@ export const note = (
   });
 };
 
-const behind = (backdrop: BackdropOf | undefined, node: SceneNode, box: Box): SceneNode[] => {
-  if (!backdrop) return [];
+const behind = (backdrop: BackdropOf | undefined, node: SceneNode, box: Box): Array<SceneNode> => {
+  if (!backdrop) {
+    return [];
+  }
   const drawn = backdrop(box);
 
   return [{ ...drawn, ...(node.source && { source: node.source }) }];
 };
 
 const resizedWithin = (node: SceneNode, resized: ReadonlySet<string>): string | undefined => {
-  if (resized.has(node.key)) return node.key;
+  if (resized.has(node.key)) {
+    return node.key;
+  }
 
-  if (node.kind !== "group") return undefined;
+  if (node.kind !== "group") {
+    return undefined;
+  }
 
   for (const child of node.children) {
     const found = resizedWithin(child, resized);
 
-    if (found !== undefined) return found;
+    if (found !== undefined) {
+      return found;
+    }
   }
 
   return undefined;
@@ -246,7 +266,7 @@ interface Draft {
   readonly node: SceneNode;
   readonly parent: Draft | undefined;
   note: Note | undefined;
-  children: Draft[];
+  children: Array<Draft>;
   at: Animated<Vec>;
   box: Box;
   origin: Vec;
@@ -271,17 +291,21 @@ const draft = (node: SceneNode, parent: Draft | undefined, nodes: Notes["nodes"]
     measuring: node.kind === "group" ? 0 : 2,
   };
 
-  if (node.kind === "group") own.children = node.children.map((child) => draft(child, own, nodes));
+  if (node.kind === "group") {
+    own.children = node.children.map((child) => draft(child, own, nodes));
+  }
 
   return own;
 };
 
 export const around = (
-  children: readonly { readonly at: Animated<Vec>; readonly box: Box }[],
+  children: ReadonlyArray<{ readonly at: Animated<Vec>; readonly box: Box }>,
 ): Box => {
-  if (children.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
-  const xs: number[] = [];
-  const ys: number[] = [];
+  if (children.length === 0) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+  const xs: Array<number> = [];
+  const ys: Array<number> = [];
 
   for (const { at, box } of children) {
     const [x, y] = atRest(at);
@@ -300,7 +324,9 @@ export const around = (
  * An animated clip counts as the union of its keyframes' bounds, so layout never moves while it plays.
  */
 export const clippedBox = (box: Box, clip: SceneNode["clip"]): Box => {
-  if (clip === undefined) return box;
+  if (clip === undefined) {
+    return box;
+  }
   const cuts = (isLane(clip) ? clip.keys.map((key) => key.value) : [clip]).map(outlineBoxOf);
   const left = Math.min(...cuts.map((cut) => cut.x));
   const top = Math.min(...cuts.map((cut) => cut.y));
@@ -341,42 +367,53 @@ export const originOf = (
   key: string,
   home: () => Vec,
 ): Vec => {
-  if (origin === undefined) return [box.x + box.width / 2, box.y + box.height / 2];
+  if (origin === undefined) {
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  }
 
-  if (origin === "at") return home();
+  if (origin === "at") {
+    return home();
+  }
 
-  if (origin === "own") return [0, 0];
+  if (origin === "own") {
+    return [0, 0];
+  }
 
   if (isOwnOrigin(origin)) {
-    if (!isPoint(origin.own))
+    if (!isPoint(origin.own)) {
       throw new SceneError(
         `origin on ${names.named(key)} needs a finite own point [x, y], got ${JSON.stringify(origin.own)}.`,
         undefined,
         names.whereOf(key),
       );
+    }
 
     return origin.own;
   }
 
-  if (isArray(origin)) return [box.x + origin[0], box.y + origin[1]];
+  if (isArray(origin)) {
+    return [box.x + origin[0], box.y + origin[1]];
+  }
 
   if (isFrameOrigin(origin)) {
-    if (!isPoint(origin.frame))
+    if (!isPoint(origin.frame)) {
       throw new SceneError(
         `origin on ${names.named(key)} needs a finite frame point [x, y], got ${JSON.stringify(origin.frame)}.`,
         undefined,
         names.whereOf(key),
       );
+    }
 
     return origin.frame;
   }
 
-  if (!Object.hasOwn(PLACES, origin))
+  if (!Object.hasOwn(PLACES, origin)) {
     throw new SceneError(
       `origin on ${names.named(key)} takes a place, one of ${PLACE_LIST}, a point measured from its box's top-left, such as [20, 0], "own" for its own [0, 0] (where its offset puts it), { own: [x, y] } in its own coordinates, { frame: [x, y] } in its parent's coordinates, or "at" for the point its at places, got ${JSON.stringify(origin)}.`,
       undefined,
       names.whereOf(key),
     );
+  }
   const [u, v] = PLACES[origin];
 
   return [box.x + box.width * u, box.y + box.height * v];
@@ -397,7 +434,7 @@ export const outward = (
   p: Vec,
   at: Vec,
   origin: Vec,
-  layers: readonly Layer[],
+  layers: ReadonlyArray<Layer>,
   t: Seconds,
 ): Vec => {
   let [x, y] = p;
@@ -422,7 +459,7 @@ const inward = (
   p: Vec,
   at: Vec,
   origin: Vec,
-  layers: readonly Layer[],
+  layers: ReadonlyArray<Layer>,
   t: Seconds,
   key: string,
 ): Vec => {
@@ -435,12 +472,13 @@ const inward = (
     const [ox, oy] = valueAt(layer.offset, t, blendVec);
     const [dx, dy] = [x - origin[0] - ox, y - origin[1] - oy];
 
-    if (Math.abs(sx) < EPSILON || Math.abs(sy) < EPSILON)
+    if (Math.abs(sx) < EPSILON || Math.abs(sy) < EPSILON) {
       throw new SceneError(
         `An anchor is resolved inside ${names.named(key)}, which is scaled to 0 at ${t}s, so no point maps into it.`,
         "Attach to a node outside it.",
         names.whereOf(key),
       );
+    }
 
     const v = (dx * Math.sin(angle) + dy * Math.cos(angle)) / sy;
 
@@ -452,6 +490,21 @@ const inward = (
 };
 
 const TOLERANCE = 0.05;
+
+const joinPoint = ([x, y]: ReadonlyArray<number>): Vec => {
+  if (x === undefined || y === undefined) {
+    throw new Error("A sampled point needs two coordinates.");
+  }
+  return [x, y];
+};
+
+const slotAt = (slots: ReadonlyArray<Vec>, index: number): Vec => {
+  const slot = slots[index];
+  if (slot === undefined) {
+    throw new SceneError(`Layout did not provide a slot for child ${index + 1}.`);
+  }
+  return slot;
+};
 
 export const settle = <G extends SceneNode & { readonly kind: "group" }>(
   root: G,
@@ -478,13 +531,15 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
     );
   };
 
-  const attached = new Map<Draft, string[]>();
+  const attached = new Map<Draft, Array<string>>();
 
   const keyOfId = ({ id, scope }: ById, label: string, source: Source | undefined): string => {
     for (let depth = scope.length; depth >= 0; depth--) {
       const found = ids.get([...scope.slice(0, depth), id].join("/"));
 
-      if (found) return found.key;
+      if (found) {
+        return found.key;
+      }
     }
 
     const known = [...ids.keys()];
@@ -497,37 +552,53 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
   };
 
   const target = (anchor: Anchor): Draft => {
-    if (anchor.of === "canvas") return top;
+    if (anchor.of === "canvas") {
+      return top;
+    }
     const { within } = anchor.of;
     const owner = within?.ref ?? anchor.of;
     const key = owner.named ? keyOfId(owner.named, anchor.label, owner.source) : refs.get(owner);
 
-    if (key === undefined)
+    if (key === undefined) {
       throw new SceneError(
         `${anchor.label} is a ref that is on no node.`,
         "Give one node ref={…} with it.",
         owner.source && { source: owner.source },
       );
+    }
 
-    if (!within) return byKey.get(key)!;
+    const ownerDraft = byKey.get(key);
+    if (ownerDraft === undefined) {
+      throw new SceneError(
+        `${anchor.label} refers to a node outside this scene.`,
+        undefined,
+        names.whereOf(key),
+      );
+    }
+    if (!within) {
+      return ownerDraft;
+    }
 
     for (let step = 1; step <= within.path.length; step++) {
       const part = `${key}/${within.path.slice(0, step).join("/")}`;
       const sharing = names.sharing(part);
 
-      if (sharing)
+      if (sharing) {
         throw new SceneError(
           `${anchor.label} is ambiguous: lists in ${names.named(part.slice(0, part.lastIndexOf("/")))} each hold a part keyed "${within.path[step - 1]}". They are ${sharing.map((each) => `"${each.slice(key.length + 1)}"`).join(", ")}.`,
           "Give the lists' items keys apart, as in key={`a-${i}`} and key={`b-${i}`}.",
           owner.source && { source: owner.source },
         );
+      }
     }
 
     const found = byKey.get(`${key}/${within.path.join("/")}`);
 
-    if (found) return found;
+    if (found) {
+      return found;
+    }
 
-    const near = byKey.get(key)!.children.map((child) => child.node.key.slice(key.length + 1));
+    const near = ownerDraft.children.map((child) => child.node.key.slice(key.length + 1));
 
     throw new SceneError(
       `${names.named(key)} has no part "${within.path.join("/")}", but ${anchor.label} asks for it.${near.length > 0 ? ` The parts right inside it are ${near.map((name) => `"${name}"`).join(", ")}.` : " It has none."}`,
@@ -545,9 +616,13 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
     d.node.mask === undefined;
 
   const measure = (d: Draft): void => {
-    if (d.measuring === 2) return;
+    if (d.measuring === 2) {
+      return;
+    }
 
-    if (d.measuring === 1) loop(d, "box");
+    if (d.measuring === 1) {
+      loop(d, "box");
+    }
     d.measuring = 1;
     const { settle: asked } = d.note ?? {};
     let pivot: Vec | undefined;
@@ -556,14 +631,17 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       const idle = idleOf(d);
 
       const ends = asked.ends.map((end, i) => {
-        if (isAnchor(end)) return resolve(end, d, idle);
+        if (isAnchor(end)) {
+          return resolve(end, d, idle);
+        }
 
-        if (!isPoint(end))
+        if (!isPoint(end)) {
           throw new SceneError(
             `${names.named(d.node.key)} is given ${isTrack(end) || isDerived(end) ? "a track" : String(end)} for its ${i === 0 ? "from" : "to"}, but an end is a point or an anchor.`,
             `To move an end, attach it to a ref's anchor, as in ${i === 0 ? "from" : "to"}={card.left}, and move the node it is attached to.`,
             names.whereOf(d.node.key),
           );
+        }
 
         return end;
       });
@@ -588,18 +666,19 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       for (const child of d.children) {
         const changing = resizedWithin(child.node, resized);
 
-        if (changing !== undefined)
+        if (changing !== undefined) {
           throw new SceneError(
             `${names.named(d.node.key)} lays out ${names.named(changing)}, which a morph() resizes, brings in or takes away inside a <Sequence>, so the ${asked.label} can't make room for it.`,
             `Put the ${asked.label} inside the <Sequence>, or inside the morph's states, so each state is laid out on its own.`,
             names.whereOf(d.node.key),
           );
+        }
 
         placedInside(names, child.node.key, child.note, asked.label);
         measure(child);
       }
 
-      const meta: ChildMeta[] = d.children.map((child) => ({
+      const meta: Array<ChildMeta> = d.children.map((child) => ({
         name: names.named(child.node.key),
         ...(child.node.kind === "text" &&
           child.node.lines[0] !== undefined && {
@@ -617,10 +696,13 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
 
       d.children.forEach((child, i) => {
         const want = sizes?.[i];
-        const own = child.note?.settle;
+        const childNote = child.note;
+        const own = childNote?.settle;
 
-        if (!want || own?.kind !== "arrange" || !own.resize) return;
-        child.note = { ...child.note!, settle: { ...own, arrange: own.resize(want) } };
+        if (!want || !childNote || own?.kind !== "arrange" || !own.resize) {
+          return;
+        }
+        child.note = { ...childNote, settle: { ...own, arrange: own.resize(want) } };
         child.children = child.children.filter((each) => !each.node.authored?.backdrop);
         child.measuring = 0;
         measure(child);
@@ -641,7 +723,8 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       }
 
       d.children.forEach((child, i) => {
-        child.at = [x + slots[i]![0] - child.box.x, y + slots[i]![1] - child.box.y];
+        const slot = slotAt(slots, i);
+        child.at = [x + slot[0] - child.box.x, y + slot[1] - child.box.y];
         child.placing = 2;
       });
       d.box = { ...box, x: box.x + x, y: box.y + y };
@@ -655,7 +738,9 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       backdrops.forEach(index);
       d.children = [...backdrops, ...d.children];
 
-      if (folded) d.at = [0, 0];
+      if (folded) {
+        d.at = [0, 0];
+      }
     } else {
       for (const child of d.children) {
         place(child);
@@ -681,13 +766,23 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
   };
 
   const place = (d: Draft): void => {
-    if (d.placing === 2) return;
+    if (d.placing === 2) {
+      return;
+    }
+    const parent = d.parent;
+    // The root is marked placed before traversal; every draft placed here is its descendant.
+    if (parent === undefined) {
+      throw new Error("An unplaced node must have a parent frame.");
+    }
 
-    if (d.placing === 1) loop(d, "place");
+    if (d.placing === 1) {
+      loop(d, "place");
+    }
     d.placing = 1;
 
-    if (folds(d)) measure(d);
-    else if (d.parent?.note?.settle?.kind === "arrange") {
+    if (folds(d)) {
+      measure(d);
+    } else if (d.parent?.note?.settle?.kind === "arrange") {
       measure(d.parent);
 
       return;
@@ -710,11 +805,12 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       );
     };
 
-    if (anchor) d.at = homed(resolve(anchor, d.parent!), home());
-    else if (aim)
+    if (anchor) {
+      d.at = homed(resolve(anchor, parent), home());
+    } else if (aim) {
       d.at = homed(
         aim(
-          (to) => resolve(to, d.parent!),
+          (to) => resolve(to, parent),
           () => {
             measure(d);
 
@@ -723,7 +819,9 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
         ),
         home(),
       );
-    else if (!d.homed) d.at = homed(d.at, home());
+    } else if (!d.homed) {
+      d.at = homed(d.at, home());
+    }
     d.homed = true;
     d.placing = 2;
   };
@@ -731,26 +829,30 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
   const ready = (d: Draft): void => {
     place(d);
 
-    if (d.node.layers.some(turns)) measure(d);
+    if (d.node.layers.some(turns)) {
+      measure(d);
+    }
   };
 
-  const chain = (from: Draft, to: Draft | undefined): Draft[] => {
-    const out: Draft[] = [];
+  const chain = (from: Draft, to: Draft | undefined): Array<Draft> => {
+    const out: Array<Draft> = [];
 
-    for (let d: Draft | undefined = from; d && d !== to; d = d.parent) out.push(d);
+    for (let d: Draft | undefined = from; d && d !== to; d = d.parent) {
+      out.push(d);
+    }
 
     return out;
   };
 
   /** When nothing `d` draws is seen: it, or a group around it, holds at opacity 0. */
-  const idleOf = (d: Draft): Idle[] =>
+  const idleOf = (d: Draft): Array<Idle> =>
     hiddenOf(
       chain(d, undefined).map((each) => each.node),
       duration,
     );
 
   /** The point `anchor` names, in `frame`'s space. `idle` is when only `frame` reads it and is not seen, so it may hold. */
-  const resolve = (anchor: Anchor, frame: Draft, idle: readonly Idle[] = []): Animated<Vec> => {
+  const resolve = (anchor: Anchor, frame: Draft, idle: ReadonlyArray<Idle> = []): Animated<Vec> => {
     const node = target(anchor);
 
     measure(node);
@@ -774,20 +876,25 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
     const up = chain(node, common);
     const down = chain(frame, common).reverse();
 
-    for (const d of [...up, ...down]) ready(d);
+    for (const d of [...up, ...down]) {
+      ready(d);
+    }
 
     const at = (t: Seconds): Vec => {
       let p = pointAt(t);
 
-      for (const d of up) p = outward(p, valueAt(d.at, t, blendVec), d.origin, d.node.layers, t);
+      for (const d of up) {
+        p = outward(p, valueAt(d.at, t, blendVec), d.origin, d.node.layers, t);
+      }
 
-      for (const d of down)
+      for (const d of down) {
         p = inward(names, p, valueAt(d.at, t, blendVec), d.origin, d.node.layers, t, d.node.key);
+      }
 
       return p;
     };
 
-    const moving: Animated<unknown>[] = [
+    const moving: Array<Animated<unknown>> = [
       ...(outline ? [outline] : []),
       ...[...up, ...down].flatMap((d) => [
         d.at,
@@ -795,14 +902,15 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       ]),
     ];
 
-    if (!moving.some(isLane)) return at(0);
+    if (!moving.some(isLane)) {
+      return at(0);
+    }
     const period = commonPeriod(moving);
-    const join = ([x, y]: readonly number[]): Vec => [x!, y!];
 
     if (period !== undefined) {
       const lane = laneFrom(
         follow(at, breaksOf(moving, period), TOLERANCE, [], moving, true),
-        join,
+        joinPoint,
       );
 
       return isLane(lane) ? { ...lane, period } : lane;
@@ -810,7 +918,7 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
 
     return laneFrom(
       follow(at, breaksOf(moving, duration), TOLERANCE, [], moving, true, idle),
-      join,
+      joinPoint,
     );
   };
 
@@ -836,7 +944,9 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
     const { shader } = d.node;
     const { points } = d.note ?? {};
 
-    if (!shader || !points) return {};
+    if (!shader || !points) {
+      return {};
+    }
     const [x, y] = [d.box.x, d.box.y];
 
     return {
@@ -845,7 +955,9 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
         fields: shader.fields.map((field) => {
           const anchor = field.kind === "point" ? points[field.name] : undefined;
 
-          if (field.kind !== "point" || !anchor) return field;
+          if (field.kind !== "point" || !anchor) {
+            return field;
+          }
           const [px, py] = atRest(resolve(anchor, d));
 
           return { ...field, value: [px - x, py - y] };
@@ -875,10 +987,14 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       ...(ends && ends.length > 0 && { authored: { ...d.node.authored, ends } }),
     };
 
-    if (placed.kind !== "group") return placed;
+    if (placed.kind !== "group") {
+      return placed;
+    }
     const children = d.children.map(build);
 
-    if (!flattens(d)) return { ...placed, children };
+    if (!flattens(d)) {
+      return { ...placed, children };
+    }
     const [x, y] = d.at;
 
     return {
@@ -891,34 +1007,50 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
   };
 
   // SAFETY: the root is drafted from a group and built back from that draft, so it is still the same kind of group.
+  // The generic also carries caller-owned root metadata, preserved by build's spread.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return build(top) as G;
 };
 
 export const outsider = (node: SceneNode, notes: Notes): string | undefined => {
   const own = notes.nodes.get(node.key);
 
-  if (own?.anchor || own?.points || own?.settle?.kind === "connect" || notes.onAnchor.has(node.key))
+  if (
+    own?.anchor ||
+    own?.points ||
+    own?.settle?.kind === "connect" ||
+    notes.onAnchor.has(node.key)
+  ) {
     return node.key;
+  }
 
-  if (node.kind !== "group") return undefined;
+  if (node.kind !== "group") {
+    return undefined;
+  }
 
   for (const child of node.children) {
     const found = outsider(child, notes);
 
-    if (found !== undefined) return found;
+    if (found !== undefined) {
+      return found;
+    }
   }
 
   return undefined;
 };
 
-export const arrangeState = (list: readonly SceneNode[], into: Notes): SceneNode[] => {
+export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array<SceneNode> => {
   const { names } = into;
   const first = new Map<string, Note | undefined>();
 
   const arranged = (node: SceneNode, size?: Size): SceneNode => {
-    if (node.kind !== "group") return node;
+    if (node.kind !== "group") {
+      return node;
+    }
 
-    if (!first.has(node.key)) first.set(node.key, into.nodes.get(node.key));
+    if (!first.has(node.key)) {
+      first.set(node.key, into.nodes.get(node.key));
+    }
     const note = first.get(node.key);
     const given = note?.settle;
 
@@ -941,10 +1073,15 @@ export const arrangeState = (list: readonly SceneNode[], into: Notes): SceneNode
         note.pinned ||
         note.anchor ||
         outsider(node, into) !== undefined
-      )
+      ) {
         return node.at;
+      }
 
-      into.nodes.set(node.key, { ...into.nodes.get(node.key)!, pinned: true });
+      const current = into.nodes.get(node.key);
+      if (current === undefined) {
+        throw new Error("A placed group must retain its layout note.");
+      }
+      into.nodes.set(node.key, { ...current, pinned: true });
 
       return homed(node.at, pinned(note?.pin, box, `${names.named(node.key)}`));
     };
@@ -970,12 +1107,13 @@ export const arrangeState = (list: readonly SceneNode[], into: Notes): SceneNode
       placedInside(names, child.key, into.nodes.get(child.key), asked.label);
       const inside = outsider(child, into);
 
-      if (inside !== undefined)
+      if (inside !== undefined) {
         throw new SceneError(
           `A ${asked.label} in a morph() state holds ${names.named(inside)}, which is placed by an anchor, a track going to an anchor, or as an arrow's end. A morph arranges each state on its own, before anchors are known.`,
           `Attach it outside the ${asked.label}, or outside the morph.`,
           names.whereOf(inside),
         );
+      }
     }
 
     const { slots, box, sizes } = laidOut(names, node.key, () =>
@@ -985,34 +1123,42 @@ export const arrangeState = (list: readonly SceneNode[], into: Notes): SceneNode
       ),
     );
 
-    const { settle: _arranged, backdrop, ...kept } = note!;
+    if (note === undefined) {
+      throw new Error("An arranged group must have a layout note.");
+    }
+    const { settle: _arranged, backdrop, ...kept } = note;
 
     into.nodes.set(node.key, { ...kept, arranged: true });
 
     const placed = children.map((child, i) => {
       const want = sizes?.[i];
 
-      return want
-        ? arranged(
-            node.children.find((raw) => raw.key === child.key)!,
-            want,
-          )
-        : child;
+      if (!want) {
+        return child;
+      }
+      const raw = node.children.find((each) => each.key === child.key);
+      if (raw === undefined) {
+        throw new Error("An arranged child must belong to its source group.");
+      }
+      return arranged(raw, want);
     });
 
     return {
       ...node,
       box,
       at: pin(box),
-      origin: originOf(names, note!.origin, box, node.key, () =>
-        homeOf(names, node.kind, node, note!.pin, box, unmoved(note)),
+      origin: originOf(names, note.origin, box, node.key, () =>
+        homeOf(names, node.kind, node, note.pin, box, unmoved(note)),
       ),
       children: [
         ...behind(backdrop, node, box),
-        ...placed.map((child, i) => ({
-          ...child,
-          at: [slots[i]![0] - child.box.x, slots[i]![1] - child.box.y] as const,
-        })),
+        ...placed.map((child, i) => {
+          const slot = slotAt(slots, i);
+          return {
+            ...child,
+            at: [slot[0] - child.box.x, slot[1] - child.box.y] as const,
+          };
+        }),
       ],
     };
   };
@@ -1023,12 +1169,13 @@ export const arrangeState = (list: readonly SceneNode[], into: Notes): SceneNode
 const unmoved = (note: Note | undefined): boolean => note?.framed === true || note?.still === true;
 
 const placedInside = (names: Names, key: string, note: Note | undefined, label: string): void => {
-  if (note?.placed && note.settle?.label === "<Align>")
+  if (note?.placed && note.settle?.label === "<Align>") {
     throw new SceneError(
       `${names.named(key)} places itself against the canvas or a ref, so it can't sit inside the ${label}, which places its children.`,
       `Move the <Align> out of the ${label} into a <Group>, and put what it centers inside the <Align>.`,
       names.whereOf(key),
     );
+  }
 
   if (note?.placed) {
     const prop = note.framed ? "offset" : "at";
@@ -1040,12 +1187,13 @@ const placedInside = (names: Names, key: string, note: Note | undefined, label: 
     );
   }
 
-  if (note?.pin !== undefined)
+  if (note?.pin !== undefined) {
     throw new SceneError(
       `${names.named(key)} has anchor=${JSON.stringify(note.pin)}, but the ${label} it sits in lines up its box itself.`,
       `Drop anchor, and say where children sit with the ${label}'s own align, justify or place.`,
       names.whereOf(key),
     );
+  }
 };
 
 const placing = (
@@ -1053,14 +1201,16 @@ const placing = (
   anchor: Anchor | undefined,
   refs: ReadonlyMap<Ref, string>,
 ): string => {
-  if (!anchor) return "at a point";
+  if (!anchor) {
+    return "at a point";
+  }
   const owner = anchor.of === "canvas" ? undefined : refs.get(anchor.of.within?.ref ?? anchor.of);
 
   return `at ${owner === undefined ? anchor.label : anchor.label.replace(/^ref\(\)/, names.named(owner))}`;
 };
 
 export const sameAnchors = (
-  list: readonly SceneNode[],
+  list: ReadonlyArray<SceneNode>,
   { nodes, refs, names }: Notes,
   seen: Map<string, Anchor | undefined>,
 ): void => {
@@ -1073,15 +1223,20 @@ export const sameAnchors = (
       const alike =
         before === anchor || (before?.of === anchor?.of && before?.label === anchor?.label);
 
-      if (!alike)
+      if (!alike) {
         throw new SceneError(
           `${names.named(node.key)} is placed ${placing(names, before, refs)} in one morph() state and ${placing(names, anchor, refs)} in another. A morph blends points, not anchors.`,
           "Place it the same way in every state, or put it in a <Group> placed at the anchor in every state and move it inside.",
           names.whereOf(node.key),
         );
-    } else seen.set(node.key, anchor);
+      }
+    } else {
+      seen.set(node.key, anchor);
+    }
 
-    if (node.kind === "group") node.children.forEach(visit);
+    if (node.kind === "group") {
+      node.children.forEach(visit);
+    }
   };
 
   list.forEach(visit);

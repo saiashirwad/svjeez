@@ -8,7 +8,7 @@ export interface Segment {
 
 export interface Ring {
   readonly start: Vec;
-  readonly segments: readonly Segment[];
+  readonly segments: ReadonlyArray<Segment>;
 }
 
 const ARITY = new Map([
@@ -38,48 +38,74 @@ const mirror = (point: Vec, around: Vec): Vec => [
   2 * around[1] - point[1],
 ];
 
-export function parsePath(d: string, quoted: string): Ring[] {
-  const rings: Ring[] = [];
-  let open: { start: Vec; segments: Segment[] } | undefined;
+export function parsePath(d: string, quoted: string): Array<Ring> {
+  const rings: Array<Ring> = [];
+  let open: { start: Vec; segments: Array<Segment> } | undefined;
   let pen: Vec = [0, 0];
   let lastQuad: Vec | undefined;
   let lastCubic: Vec | undefined;
 
   const add = (segment: Segment) => {
-    if (!open) open = { start: pen, segments: [] };
+    if (!open) {
+      open = { start: pen, segments: [] };
+    }
     open.segments.push(segment);
     pen = segment.to;
   };
 
   const close = () => {
-    if (open && open.segments.length > 0) rings.push(open);
+    if (open && open.segments.length > 0) {
+      rings.push(open);
+    }
     open = undefined;
   };
 
   for (const [, command, body] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
-    const arity = ARITY.get(command!);
-
-    if (arity === undefined)
+    if (command === undefined || body === undefined) {
       throw new SceneError(`<Tex> can't read the outline of a symbol in ${quoted}.`);
-    const n = (body!.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
+    }
+    const arity = ARITY.get(command);
+
+    if (arity === undefined) {
+      throw new SceneError(`<Tex> can't read the outline of a symbol in ${quoted}.`);
+    }
+    const n = (body.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
 
     if (arity === 0) {
       close();
       continue;
     }
 
+    if (n.length % arity !== 0) {
+      throw new SceneError(`<Tex> found incomplete coordinates in the outline of ${quoted}.`);
+    }
     for (let i = 0; i < n.length; i += arity) {
-      const at = (k: number): Vec => [n[i + k]!, n[i + k + 1]!];
+      const at = (k: number): Vec => {
+        const x = n[i + k];
+        const y = n[i + k + 1];
+        if (x === undefined || y === undefined) {
+          throw new SceneError(`<Tex> found incomplete coordinates in the outline of ${quoted}.`);
+        }
+        return [x, y];
+      };
+      const value = n[i];
+      if (value === undefined) {
+        throw new SceneError(`<Tex> found incomplete coordinates in the outline of ${quoted}.`);
+      }
       let [nextQuad, nextCubic]: [Vec | undefined, Vec | undefined] = [undefined, undefined];
 
       if (command === "M" && i === 0) {
         close();
         pen = at(0);
-      } else if (command === "M") add({ to: at(0) });
-      else if (command === "L") add({ to: at(0) });
-      else if (command === "H") add({ to: [n[i]!, pen[1]] });
-      else if (command === "V") add({ to: [pen[0], n[i]!] });
-      else if (command === "Q") {
+      } else if (command === "M") {
+        add({ to: at(0) });
+      } else if (command === "L") {
+        add({ to: at(0) });
+      } else if (command === "H") {
+        add({ to: [value, pen[1]] });
+      } else if (command === "V") {
+        add({ to: [pen[0], value] });
+      } else if (command === "Q") {
         nextQuad = at(0);
         add(quad(pen, at(0), at(2)));
       } else if (command === "T") {
@@ -116,21 +142,16 @@ export const boxRing = (x: number, y: number, w: number, h: number): Ring => ({
 });
 
 export const reversed = (ring: Ring): Ring => {
-  const points = [ring.start, ...ring.segments.map((s) => s.to)].reverse();
-
-  return {
-    start: points[0]!,
-    segments: ring.segments
-      .slice()
-      .reverse()
-      .map((s, i) => ({
-        to: points[i + 1]!,
-        ...(s.via && { via: [s.via[1], s.via[0]] as const }),
-      })),
-  };
+  let previous = ring.start;
+  const segments = ring.segments.map((s): Segment => {
+    const to = previous;
+    previous = s.to;
+    return { to, ...(s.via && { via: [s.via[1], s.via[0]] as const }) };
+  });
+  return { start: previous, segments: segments.reverse() };
 };
 
-export const pointsOf = (ring: Ring): Vec[] => [
+export const pointsOf = (ring: Ring): Array<Vec> => [
   ring.start,
   ...ring.segments.flatMap((s) => (s.via ? [s.via[0], s.via[1], s.to] : [s.to])),
 ];

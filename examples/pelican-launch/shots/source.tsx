@@ -1,24 +1,10 @@
 import { Code, codeLayout, codeTokens, lines, ts } from "@svjeez/code";
 import { palette } from "@svjeez/code/palettes";
-import {
-  Group,
-  Shape,
-  alpha,
-  ease,
-  enter,
-  exit,
-  morph,
-  rect,
-  span,
-  track,
-  type Color,
-  type Paint,
-  type Track,
-  type Span,
-  type SceneElement,
-} from "svjeez";
+import { Group, Shape, alpha, ease, enter, exit, morph, rect, span, track } from "svjeez";
+import type { Color, Paint, Track, Span, SceneElement } from "svjeez";
 import { Caption, Chapter, H, W, clay, horizon, ivory, mono, slate } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 
 export const SOURCE = 7;
 

@@ -1,21 +1,20 @@
-import {
-  classDiagram,
-  type ClassDiagram,
-  type ClassEnd,
-  type ClassMember,
-  type DiagramOptions,
-} from "@svjeez/diagrams";
+import { classDiagram } from "@svjeez/diagrams";
+import type { ClassDiagram, ClassEnd, ClassMember, DiagramOptions } from "@svjeez/diagrams";
 import type { Span } from "svjeez";
-import { clean, fail, isDirection, sourceOf, unquote, type Line } from "./errors.ts";
+import { clean, fail, isDirection, sourceOf, unquote } from "./errors.ts";
+import type { Line } from "./errors.ts";
 import type { MermaidDirection, Place } from "./types.ts";
+
+const cardinalityHelper = (t: string | undefined) =>
+  t === undefined ? undefined : clean(t) || undefined;
 
 export interface MermaidClass {
   readonly id: string;
   readonly label: string;
   readonly annotation?: string;
   /** A plain string, or a member marked static (`$`) or abstract (`*`). */
-  readonly attributes: readonly (string | ClassMember)[];
-  readonly methods: readonly (string | ClassMember)[];
+  readonly attributes: ReadonlyArray<string | ClassMember>;
+  readonly methods: ReadonlyArray<string | ClassMember>;
 }
 
 export interface MermaidClassNote {
@@ -38,10 +37,13 @@ export interface ClassDoc {
   readonly kind: "class";
   readonly source: Place;
   readonly direction: MermaidDirection;
-  readonly classes: readonly MermaidClass[];
-  readonly relations: readonly MermaidClassRelation[];
-  readonly notes: readonly MermaidClassNote[];
-  readonly namespaces: readonly { readonly id: string; readonly classes: readonly string[] }[];
+  readonly classes: ReadonlyArray<MermaidClass>;
+  readonly relations: ReadonlyArray<MermaidClassRelation>;
+  readonly notes: ReadonlyArray<MermaidClassNote>;
+  readonly namespaces: ReadonlyArray<{
+    readonly id: string;
+    readonly classes: ReadonlyArray<string>;
+  }>;
 }
 
 const SUPPORTED =
@@ -76,21 +78,22 @@ interface Mutable {
   readonly id: string;
   label: string;
   annotation?: string;
-  readonly attributes: (string | ClassMember)[];
-  readonly methods: (string | ClassMember)[];
+  readonly attributes: Array<string | ClassMember>;
+  readonly methods: Array<string | ClassMember>;
 }
 
 const generics = (text: string): string =>
-  text.slice(0, 1) + text.slice(1).replace(/~([^~]+)~/g, "<$1>");
+  text.slice(0, 1) + text.slice(1).replaceAll(/~([^~]+)~/g, "<$1>");
 
-export const parseClass = (header: Line, body: readonly Line[]): ClassDoc => {
-  if (header.text !== "classDiagram" && header.text !== "classDiagram-v2")
+export const parseClass = (header: Line, body: ReadonlyArray<Line>): ClassDoc => {
+  if (header.text !== "classDiagram" && header.text !== "classDiagram-v2") {
     fail(header, "a class diagram header is just `classDiagram`.");
+  }
 
   const classes = new Map<string, Mutable>();
-  const relations: MermaidClassRelation[] = [];
-  const notes: MermaidClassNote[] = [];
-  const namespaces: { id: string; classes: string[]; line: Line }[] = [];
+  const relations: Array<MermaidClassRelation> = [];
+  const notes: Array<MermaidClassNote> = [];
+  const namespaces: Array<{ id: string; classes: Array<string>; line: Line }> = [];
   const owner = new Map<string, string>();
   let direction: ClassDoc["direction"] = "TB";
   let space: (typeof namespaces)[number] | undefined;
@@ -112,7 +115,9 @@ export const parseClass = (header: Line, body: readonly Line[]): ClassDoc => {
     const mark = /[*$]$/.exec(full)?.[0];
     const text = mark ? full.slice(0, -1).trimEnd() : full;
 
-    if (!text) return;
+    if (!text) {
+      return;
+    }
 
     const item: string | ClassMember = mark
       ? { text, ...(mark === "$" ? { static: true } : { abstract: true }) }
@@ -130,17 +135,25 @@ export const parseClass = (header: Line, body: readonly Line[]): ClassDoc => {
 
       const note = ANNOTATION.exec(raw.text);
 
-      if (note) open.cls.annotation = clean(note[1]!);
-      else member(raw, open.cls, raw.text);
+      if (note) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+        open.cls.annotation = clean(note[1]!);
+      } else {
+        member(raw, open.cls, raw.text);
+      }
       continue;
     }
 
-    const l = { ...raw, text: raw.text.replace(/:::[\w-]+/g, "").trim() };
+    const l = { ...raw, text: raw.text.replaceAll(/:::[\w-]+/g, "").trim() };
 
-    if (IGNORED.test(l.text)) continue;
+    if (IGNORED.test(l.text)) {
+      continue;
+    }
 
     if (l.text === "}") {
-      if (!space) fail(l, "`}` closes a class or namespace body, and none is open.");
+      if (!space) {
+        fail(l, "`}` closes a class or namespace body, and none is open.");
+      }
       space = undefined;
       continue;
     }
@@ -149,17 +162,23 @@ export const parseClass = (header: Line, body: readonly Line[]): ClassDoc => {
 
     if (declared) {
       const [, id, generic, label, brace, inline, closed] = declared;
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       const c = touch(id!);
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       c.label = label === undefined ? (generic ? `${id}<${generic}>` : id!) : clean(label);
 
       if (space) {
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
         const other = owner.get(id!);
 
-        if (other !== undefined && other !== space.id)
+        if (other !== undefined && other !== space.id) {
           fail(l, `class ${id} is already in namespace ${JSON.stringify(other)}.`);
+        }
 
         if (other === undefined) {
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
           owner.set(id!, space.id);
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
           space.classes.push(id!);
         }
       }
@@ -167,32 +186,46 @@ export const parseClass = (header: Line, body: readonly Line[]): ClassDoc => {
       if (inline) {
         const note = ANNOTATION.exec(inline);
 
-        if (note) c.annotation = clean(note[1]!);
-        else member(l, c, inline);
+        if (note) {
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+          c.annotation = clean(note[1]!);
+        } else {
+          member(l, c, inline);
+        }
       }
 
-      if (brace && !closed) open = { cls: c, line: l };
+      if (brace && !closed) {
+        open = { cls: c, line: l };
+      }
       continue;
     }
 
     const named = NAMESPACE.exec(l.text);
 
     if (named) {
-      if (space) fail(l, "nested namespaces are not supported: svjeez groups are flat.");
+      if (space) {
+        fail(l, "nested namespaces are not supported: svjeez groups are flat.");
+      }
 
-      if (namespaces.some((n) => n.id === named[1]))
+      if (namespaces.some((n) => n.id === named[1])) {
         fail(l, `two namespaces are named ${JSON.stringify(named[1])}.`);
+      }
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       space = { id: named[1]!, classes: [], line: l };
       namespaces.push(space);
       continue;
     }
 
-    if (space) fail(l, "only `class` declarations go inside a namespace.");
+    if (space) {
+      fail(l, "only `class` declarations go inside a namespace.");
+    }
 
     const dir = /^direction\s+(\w+)$/.exec(l.text)?.[1];
 
     if (dir) {
-      if (!isDirection(dir)) fail(l, `direction ${dir} is not one of TB, LR, BT or RL.`);
+      if (!isDirection(dir)) {
+        fail(l, `direction ${dir} is not one of TB, LR, BT or RL.`);
+      }
       direction = dir;
       continue;
     }
@@ -200,27 +233,33 @@ export const parseClass = (header: Line, body: readonly Line[]): ClassDoc => {
     const annotated = ANNOTATION.exec(l.text);
 
     if (annotated) {
-      if (!annotated[2])
+      if (!annotated[2]) {
         fail(l, "write the annotation inside the class body, or follow it with a class name.");
+      }
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       touch(annotated[2]).annotation = clean(annotated[1]!);
       continue;
     }
 
-    if (/^(accTitle|accDescr)\b/.test(l.text))
+    if (/^(accTitle|accDescr)\b/.test(l.text)) {
       fail(
         l,
         `${l.text.split(/\W/)[0]} is not supported: accessibility text is not read. ${SUPPORTED}`,
       );
+    }
 
     const noted = NOTE.exec(l.text);
 
     if (noted) {
-      const text = noted[2]!.replace(/<br\s*\/?>/gi, "\\n");
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+      const text = noted[2]!.replaceAll(/<br\s*\/?>/gi, String.raw`\n`);
 
-      if (noted[1]) touch(noted[1]);
+      if (noted[1]) {
+        touch(noted[1]);
+      }
       notes.push({
         text: text
-          .split("\\n")
+          .split(String.raw`\n`)
           .map((t) => clean(t))
           .join("\n"),
         ...(noted[1] && { for: noted[1] }),
@@ -228,32 +267,33 @@ export const parseClass = (header: Line, body: readonly Line[]): ClassDoc => {
       continue;
     }
 
-    if (/\(\)\s*(--|\.\.)|(--|\.\.)\s*\(\)/.test(l.text))
+    if (/\(\)\s*(--|\.\.)|(--|\.\.)\s*\(\)/.test(l.text)) {
       fail(
         l,
         `lollipop interfaces \`()--\` are not supported. Write the interface as a class with \`<<interface>>\` and use \`..|>\`.`,
       );
+    }
 
     const rel = RELATION.exec(l.text);
 
     if (rel) {
       const [, from, fromLabel, head, dots, tail, toLabel, to, label] = rel;
+      if (from === undefined || to === undefined) {
+        throw new Error("A matched Mermaid statement is missing a required capture.");
+      }
       const text = label === undefined ? undefined : clean(unquote(label));
 
-      const cardinality = (t: string | undefined) =>
-        t === undefined ? undefined : clean(t) || undefined;
-
-      touch(from!);
-      touch(to!);
+      touch(from);
+      touch(to);
       relations.push({
-        from: from!,
-        to: to!,
+        from,
+        to,
         start: (head && LEAVES.get(head)) || "none",
         end: (tail && LEAVES.get(tail)) || "none",
         line: dots === ".." ? "dashed" : "solid",
         ...(text && { label: text }),
-        ...(cardinality(fromLabel) && { fromLabel: cardinality(fromLabel) }),
-        ...(cardinality(toLabel) && { toLabel: cardinality(toLabel) }),
+        ...(cardinalityHelper(fromLabel) && { fromLabel: cardinalityHelper(fromLabel) }),
+        ...(cardinalityHelper(toLabel) && { toLabel: cardinalityHelper(toLabel) }),
       });
       continue;
     }
@@ -261,6 +301,7 @@ export const parseClass = (header: Line, body: readonly Line[]): ClassDoc => {
     const added = MEMBER.exec(l.text);
 
     if (added) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       member(l, touch(added[1]!), added[2]!);
       continue;
     }
@@ -269,28 +310,39 @@ export const parseClass = (header: Line, body: readonly Line[]): ClassDoc => {
 
     const why = word && UNSUPPORTED.get(word);
 
-    if (why && /^\w+(\s|$)/.test(l.text)) fail(l, `${word} is not supported: ${why}. ${SUPPORTED}`);
+    if (why && /^\w+(\s|$)/.test(l.text)) {
+      fail(l, `${word} is not supported: ${why}. ${SUPPORTED}`);
+    }
 
     fail(l, `cannot read this line. ${SUPPORTED}`);
   }
 
-  if (open) fail(open.line, `class ${open.cls.id} is never closed. Add \`}\` after its members.`);
+  if (open) {
+    fail(open.line, `class ${open.cls.id} is never closed. Add \`}\` after its members.`);
+  }
 
-  if (space)
+  if (space) {
     fail(space.line, `namespace ${space.id} is never closed. Add \`}\` after its classes.`);
+  }
 
-  if (classes.size === 0) fail(header, "the class diagram has no classes.");
+  if (classes.size === 0) {
+    fail(header, "the class diagram has no classes.");
+  }
 
-  for (const n of namespaces)
-    if (n.classes.length === 0)
+  for (const n of namespaces) {
+    if (n.classes.length === 0) {
       fail(
         n.line,
         `namespace ${JSON.stringify(n.id)} has no classes; svjeez cannot draw an empty group.`,
       );
+    }
+  }
 
-  for (const n of namespaces)
-    if (classes.has(n.id))
+  for (const n of namespaces) {
+    if (classes.has(n.id)) {
       fail(n.line, `${JSON.stringify(n.id)} names both a namespace and a class. Rename one.`);
+    }
+  }
 
   return {
     kind: "class",

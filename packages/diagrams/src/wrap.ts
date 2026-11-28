@@ -1,9 +1,9 @@
 import type { Look } from "./kit.tsx";
 
 /** Breaks text into lines no wider than `width`, splitting a word that is too long on its own. */
-export const wrap = (l: Look, text: string, size: number, width: number): string[] => {
+export const wrap = (l: Look, text: string, size: number, width: number): Array<string> => {
   const fits = (s: string) => l.measure(s, size, l.weight) <= width;
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   let at = "";
 
   for (const word of text.split(/\s+/).filter((w) => w !== "")) {
@@ -14,7 +14,9 @@ export const wrap = (l: Look, text: string, size: number, width: number): string
       continue;
     }
 
-    if (at !== "") lines.push(at);
+    if (at !== "") {
+      lines.push(at);
+    }
     at = "";
 
     for (const char of word) {
@@ -27,7 +29,9 @@ export const wrap = (l: Look, text: string, size: number, width: number): string
     }
   }
 
-  if (at !== "") lines.push(at);
+  if (at !== "") {
+    lines.push(at);
+  }
 
   return lines;
 };

@@ -1,19 +1,13 @@
-import { Context, Effect, Layer, Semaphore, SubscriptionRef, type Stream } from "effect";
+import { Context, Effect, Layer, Semaphore, SubscriptionRef } from "effect";
+import type { Stream } from "effect";
 
-import { compile, type CompileOptions } from "./compile.ts";
+import { compile } from "./compile.ts";
+import type { CompileOptions } from "./compile.ts";
 
 import { describe } from "./describe.ts";
 import { edit } from "./edit.ts";
-import {
-  Denied,
-  RenderError,
-  StaleSource,
-  type CompileError,
-  type EditError,
-  type ParseError,
-  type Rejected,
-  type StorageError,
-} from "./errors.ts";
+import { Denied, RenderError, StaleSource } from "./errors.ts";
+import type { CompileError, EditError, ParseError, Rejected, StorageError } from "./errors.ts";
 
 import type { Hooks } from "./hooks.ts";
 import { checkEdits } from "./props-check.ts";
@@ -31,7 +25,7 @@ export interface State {
   /** 0 for the files a session opened with, plus one for every edit batch kept. */
   readonly revision: number;
   /** The most recent request ids applied, oldest first, at most 1024. */
-  readonly requestIds: readonly string[];
+  readonly requestIds: ReadonlyArray<string>;
 }
 
 /** Ceilings that keep a hostile or runaway client in check. A call over one fails with `Denied`, or `RenderError` for `maxSvgBytes`. */
@@ -64,7 +58,7 @@ export interface SessionOptions {
   readonly limits?: Limits;
   /** From a saved `State`, to resume where it left off. */
   readonly revision?: number;
-  readonly requestIds?: readonly string[];
+  readonly requestIds?: ReadonlyArray<string>;
 }
 
 const bytes = (text: string): number => new TextEncoder().encode(text).length;
@@ -105,7 +99,7 @@ export class Session extends Context.Service<
     /** The current state, then each state a kept batch makes. */
     readonly changes: Stream.Stream<State>;
     readonly apply: (
-      edits: readonly Edit[],
+      edits: ReadonlyArray<Edit>,
       opts?: ApplyOptions,
     ) => Effect.Effect<
       State,
@@ -151,7 +145,12 @@ const makeSession = <R>({
       });
 
     /** Compile and describe what `read` parsed. */
-    const build = (files: Files, parsed: Parsed, revision: number, requestIds: readonly string[]) =>
+    const build = (
+      files: Files,
+      parsed: Parsed,
+      revision: number,
+      requestIds: ReadonlyArray<string>,
+    ) =>
       Effect.gen(function* () {
         const compiled = yield* compile(files, { ...options.compile, entry: options.entry }).pipe(
           Effect.provideService(Runner, runner),
@@ -190,28 +189,30 @@ const makeSession = <R>({
       ),
     );
 
-    const attempt = (edits: readonly Edit[], opts: ApplyOptions) =>
+    const attempt = (edits: ReadonlyArray<Edit>, opts: ApplyOptions) =>
       Effect.gen(function* () {
         const current = yield* SubscriptionRef.get(ref);
 
         for (const [file, expected] of Object.entries(opts.hashes ?? {})) {
           const actual = current.parsed.hashes[file];
 
-          if (actual !== expected)
+          if (actual !== expected) {
             return yield* new StaleSource({ file, expected, actual: actual ?? "" });
+          }
         }
 
         yield* denyAbove("revisions", current.revision + 1, limits.maxRevisions);
         yield* denyAbove("edits in a batch", edits.length, limits.maxBatchEdits);
 
-        const rewritten: Edit[] = [];
+        const rewritten: Array<Edit> = [];
 
-        for (const e of edits)
+        for (const e of edits) {
           rewritten.push(
             hooks.beforeEdit
               ? yield* hooks.beforeEdit(e, current).pipe(Effect.provideContext(context))
               : e,
           );
+        }
 
         if (limits.maxSourceBytes !== undefined) {
           const size = Object.values(current.files).reduce((sum, text) => sum + bytes(text), 0);
@@ -237,11 +238,13 @@ const makeSession = <R>({
             : [...current.requestIds, opts.requestId].slice(-1024),
         );
 
-        if (hooks.validate) yield* hooks.validate(next).pipe(Effect.provideContext(context));
+        if (hooks.validate) {
+          yield* hooks.validate(next).pipe(Effect.provideContext(context));
+        }
 
         yield* Effect.uninterruptible(
           Effect.gen(function* () {
-            if (hooks.afterEdit)
+            if (hooks.afterEdit) {
               yield* hooks
                 .afterEdit(next, {
                   diff: change.diff,
@@ -249,6 +252,7 @@ const makeSession = <R>({
                   ...(opts.requestId !== undefined && { requestId: opts.requestId }),
                 })
                 .pipe(Effect.provideContext(context));
+            }
             yield* SubscriptionRef.set(ref, next);
           }),
         );

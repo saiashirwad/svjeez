@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
-import { drawXyChart, parseXyChart, type XyChartDoc } from "../src/xychart.ts";
+import { drawXyChart, parseXyChart } from "../src/xychart.ts";
+import type { XyChartDoc } from "../src/xychart.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -19,9 +20,11 @@ const parse = (text: string): XyChartDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parseXyChart() did not throw");
@@ -39,7 +42,7 @@ describe("parse xychart", () => {
     expect(doc.title).toBe("Sales Revenue");
     expect(doc.horizontal).toBe(false);
     expect(doc.xAxis).toEqual({ categories: ["jan", "feb mar", "apr"] });
-    expect(doc.yAxis).toEqual({ title: "Revenue (in $)", min: 4000, max: 11000 });
+    expect(doc.yAxis).toEqual({ title: "Revenue (in $)", min: 4000, max: 11_000 });
     expect(doc.series).toEqual([
       { type: "bar", values: [5000, 6000.5, 7500] },
       { type: "line", label: "Trend", values: [-5, 6, 7] },

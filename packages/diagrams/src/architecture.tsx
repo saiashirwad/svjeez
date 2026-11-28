@@ -1,20 +1,12 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  path,
-  rect,
-  span,
-  type SceneElement,
-  type Span,
-  type Child,
-} from "svjeez";
+import { Group, Shape, Text, circle, path, rect, span } from "svjeez";
+import type { SceneElement, Span, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import { architecture as place, type Side } from "./layout/architecture.ts";
-import { simplify, type Box, type Point } from "./layout/box.ts";
+import { architecture as place } from "./layout/architecture.ts";
+import type { Side } from "./layout/architecture.ts";
+import { simplify } from "./layout/box.ts";
+import type { Box, Point } from "./layout/box.ts";
 import {
   Chip,
   Edge,
@@ -32,11 +24,8 @@ import {
   partsOf,
   pop,
   schedule,
-  type Diagram,
-  type EdgeDiagramOptions,
-  type Look,
-  type Reveal,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions, Look, Reveal } from "./kit.tsx";
 
 export type ArchitectureSide = Side;
 
@@ -78,7 +67,7 @@ export interface ArchitectureSpec {
   readonly services: Readonly<Record<string, ArchitectureService>>;
   /** Bare points where edges meet, drawn as a dot. */
   readonly junctions?: Readonly<Record<string, { readonly in?: string }>>;
-  readonly edges?: readonly ArchitectureEdge[];
+  readonly edges?: ReadonlyArray<ArchitectureEdge>;
 }
 
 export interface ArchitectureOptions extends EdgeDiagramOptions {
@@ -95,7 +84,7 @@ const MARGIN = 2;
 const PAD = 14;
 const STUB = 24;
 const LABEL = 0.25;
-const SIDES: readonly Side[] = ["L", "R", "T", "B"];
+const SIDES: ReadonlySet<Side> = new Set(["L", "R", "T", "B"]);
 
 const GLYPHS: Readonly<Record<ArchitectureIcon, string>> = {
   database: "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0",
@@ -125,9 +114,10 @@ const Glyph = (props: {
 
 const horizontal = (side: Side): boolean => side === "L" || side === "R";
 
-const routeOf = (p: Point, sa: Side, q: Point, sb: Side): Point[] => {
-  if (horizontal(sa) !== horizontal(sb))
+const routeOf = (p: Point, sa: Side, q: Point, sb: Side): Array<Point> => {
+  if (horizontal(sa) !== horizontal(sb)) {
     return simplify([p, horizontal(sa) ? { x: q.x, y: p.y } : { x: p.x, y: q.y }, q]);
+  }
 
   if (sa === sb) {
     const out = (side: Side): number =>
@@ -164,29 +154,35 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
   const ids = [...leafIds, ...groups.map(([id]) => id)];
   checkIds(leafIds, WHAT, "service");
 
-  if (new Set(ids).size !== ids.length)
+  if (new Set(ids).size !== ids.length) {
     throw new SceneError(
       `${WHAT} has two cells with the same id.`,
       "Give each service, junction and group its own id.",
     );
+  }
 
-  for (const [id, icon] of [...services, ...groups].map(([id, s]) => [id, s.icon] as const))
-    if (icon !== undefined && !(icon in GLYPHS))
+  for (const [id, icon] of [...services, ...groups].map(([id, s]) => [id, s.icon] as const)) {
+    if (icon !== undefined && !(icon in GLYPHS)) {
       throw new SceneError(
         `${WHAT} gives "${id}" the icon "${String(icon)}".`,
         `Its icons are ${Object.keys(GLYPHS).join(", ")}.`,
       );
+    }
+  }
 
   const edges = (spec.edges ?? []).map(([from, fromSide, to, toSide, opts], i) => {
-    for (const side of [fromSide, toSide])
-      if (!SIDES.includes(side))
+    for (const side of [fromSide, toSide]) {
+      if (!SIDES.has(side)) {
         throw new SceneError(
           `${WHAT} edge ${i + 1} uses the side "${String(side)}".`,
           "A side is L, R, T or B.",
         );
+      }
+    }
 
-    if (from === to)
+    if (from === to) {
       throw new SceneError(`${WHAT} edge ${i + 1} leads from "${from}" back to itself.`);
+    }
 
     return {
       from: known(from, leafIds, WHAT, "service", `edge ${i + 1}`),
@@ -226,7 +222,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
     return g !== undefined && (g.label !== undefined || g.icon !== undefined);
   };
 
-  const inside = (id: string): string[] =>
+  const inside = (id: string): Array<string> =>
     groups.filter(([, g]) => g.in === id).map(([gid]) => gid);
 
   const side = (id: string): number => PAD + Math.max(0, ...inside(id).map(side));
@@ -241,7 +237,10 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
 
   const cells = new Map(
     leafIds.map((id) => {
-      const c = out.nodes.get(id)!;
+      const c = out.nodes.get(id);
+      if (c === undefined || c === null) {
+        throw new Error("Expected c to be present.");
+      }
 
       return [id, { x: c.col * px, y: c.row * py }] as const;
     }),
@@ -249,7 +248,10 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
 
   const frames = new Map<string, Box>(
     groups.map(([id]) => {
-      const c = out.groups.get(id)!;
+      const c = out.groups.get(id);
+      if (c === undefined || c === null) {
+        throw new Error("Expected c to be present.");
+      }
       const [s, t] = [side(id), top(id)];
 
       return [
@@ -272,10 +274,15 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
   const isJunction = new Set(junctions.map(([id]) => id));
 
   const portOf = (id: string, s: Side): Point => {
-    const c = cells.get(id)!;
+    const c = cells.get(id);
+    if (c === undefined || c === null) {
+      throw new Error("Expected c to be present.");
+    }
     const middle = { x: c.x + dx + cw / 2, y: c.y + dy + tile / 2 };
 
-    if (isJunction.has(id)) return middle;
+    if (isJunction.has(id)) {
+      return middle;
+    }
 
     return s === "T"
       ? { x: middle.x, y: c.y + dy }
@@ -292,10 +299,12 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
       e.toSide,
     );
 
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     let at = points[0]!;
     let best = 0;
 
     for (let k = 1; k < points.length; k++) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       const [a, b] = [points[k - 1]!, points[k]!];
       const length = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
@@ -316,13 +325,15 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
 
   const reading = [...leafIds].sort(
     (a, b) =>
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       out.nodes.get(a)!.row - out.nodes.get(b)!.row ||
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       out.nodes.get(a)!.col - out.nodes.get(b)!.col,
   );
 
   const shown = schedule(options.reveal, reading, WHAT);
 
-  const members = (id: string): string[] => [
+  const members = (id: string): Array<string> => [
     ...leafIds.filter((n) => [...services, ...junctions].find(([k]) => k === n)?.[1].in === id),
     ...inside(id).flatMap(members),
   ];
@@ -330,16 +341,21 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
   const groupAt = (id: string): Span | undefined => {
     const spans = members(id).map((n) => shown.get(n));
 
-    if (spans.length === 0 || spans.some((s) => !s)) return undefined;
+    if (spans.length === 0 || !spans.every((s) => s !== undefined)) {
+      return undefined;
+    }
 
-    return span(Math.min(...spans.map((s) => s!.start)), 0.4);
+    return span(Math.min(...spans.map((s) => s.start)), 0.4);
   };
 
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const duration = Math.min(0.4, (b ?? a)!.duration);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.4, end.duration);
 
     return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
@@ -354,6 +370,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
     ...lines.map((e, i) => {
       const t = timed[i];
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
@@ -378,7 +395,10 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
       {[...groups]
         .sort((a, b) => side(b[0]) - side(a[0]))
         .map(([id, g]) => {
-          const b = frames.get(id)!;
+          const b = frames.get(id);
+          if (b === undefined || b === null) {
+            throw new Error("Expected b to be present.");
+          }
           const at = groupAt(id);
           const left = g.icon === undefined ? 12 : 12 + 20;
 
@@ -401,26 +421,33 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
           );
         })}
       {lines.map((e, i) => {
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         const base = {
           look: l,
           draw: drawnBy(options.draw, keys[i]!, timed[i], WHAT),
           head: e.head === "none" ? ("none" as const) : ("filled" as const),
         };
+        /* oxlint-enable typescript/no-non-null-assertion */
 
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         return e.head === "from" ? (
           <Edge key={keys[i]!} {...base} points={[...e.points].reverse()} />
         ) : e.head === "both" ? (
-          <Group key={keys[i]!}>
+          <Group key={keys[i]}>
             <Edge key="to" {...base} points={e.points} />
             <Edge key="from" {...base} points={[...e.points].reverse()} />
           </Group>
         ) : (
           <Edge key={keys[i]!} {...base} points={e.points} />
         );
+        /* oxlint-enable typescript/no-non-null-assertion */
       })}
       {between}
       {services.map(([id, s]) => {
-        const c = cells.get(id)!;
+        const c = cells.get(id);
+        if (c === undefined || c === null) {
+          throw new Error("Expected c to be present.");
+        }
         const at = shown.get(id);
         const x = c.x + dx;
         const y = c.y + dy;
@@ -475,6 +502,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
       {lines.map((e, i) => {
         const t = timed[i];
 
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         return (
           e.box &&
           e.label !== undefined && (
@@ -487,6 +515,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
             />
           )
         );
+        /* oxlint-enable typescript/no-non-null-assertion */
       })}
     </Group>
   );
@@ -500,7 +529,9 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
     edge: (from, to) => {
       const line = lines.find((e) => e.from === from && e.to === to);
 
-      if (!line) throw new SceneError(`${WHAT} has no edge from "${from}" to "${to}".`);
+      if (!line) {
+        throw new SceneError(`${WHAT} has no edge from "${from}" to "${to}".`);
+      }
 
       return new Route([line.points]);
     },

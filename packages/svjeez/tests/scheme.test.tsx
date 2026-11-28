@@ -16,10 +16,10 @@ import {
   span,
   tokens,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
-import { boxesOf, check, svg, type Code, type Model, type Problem } from "svjeez/tools";
+import type { SceneElement, Vec } from "svjeez";
+import { boxesOf, check, svg } from "svjeez/tools";
+import type { Code, Model, Problem } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));
@@ -27,11 +27,21 @@ const mono = await font.load(fontFixture("SpaceMono-Regular"));
 const made = (build: () => SceneElement, duration = 4): Model.Scene =>
   scene({ size: [200, 100], duration, title: "Scheme" }, build);
 
-const only = (model: Model.Scene, code: Code): Problem[] =>
+const only = (model: Model.Scene, code: Code): Array<Problem> =>
   check(model).problems.filter((found) => found.code === code);
 
 const HIDE_IN_LIGHT = "@media (prefers-color-scheme:light){.sd{display:none!important}}";
 const HIDE_IN_DARK = "@media (prefers-color-scheme:dark){.sl{display:none!important}}";
+
+const stackAHiddenNodeStillTakesItsSpaceInA = (scheme?: "light" | "dark") =>
+  boxesOf(
+    made(() => (
+      <Stack direction="row" gap={4}>
+        <Shape key="a" geometry={rect(10, 10)} fill="#FF0000" scheme={scheme} />
+        <Shape key="b" geometry={rect(10, 10)} fill="#FF0000" />
+      </Stack>
+    )),
+  );
 
 describe("scheme", () => {
   test("a node shows in one scheme through a class and one rule per scheme", () => {
@@ -88,17 +98,9 @@ describe("scheme", () => {
   });
 
   test("a hidden node still takes its space in a Stack", () => {
-    const stack = (scheme?: "light" | "dark") =>
-      boxesOf(
-        made(() => (
-          <Stack direction="row" gap={4}>
-            <Shape key="a" geometry={rect(10, 10)} fill="#FF0000" scheme={scheme} />
-            <Shape key="b" geometry={rect(10, 10)} fill="#FF0000" />
-          </Stack>
-        )),
-      );
-
-    expect(stack("dark")["0/b"]).toEqual(stack()["0/b"]);
+    expect(stackAHiddenNodeStillTakesItsSpaceInA("dark")["0/b"]).toEqual(
+      stackAHiddenNodeStillTakesItsSpaceInA()["0/b"],
+    );
   });
 
   test("a copied drawing keeps its scheme on the copy", () => {
@@ -154,6 +156,7 @@ describe("scheme", () => {
     expect(() =>
       made(() => (
         // SAFETY: a wrong value on purpose, as plain JavaScript could pass one.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
         <Shape geometry={rect(10, 10)} fill="#FF0000" scheme={"dusk" as "dark"} />
       )),
     ).toThrow('a scheme is "light" or "dark"');
@@ -170,35 +173,64 @@ describe("scheme", () => {
 
     expect(restyle(out, { theme })).toContain(HIDE_IN_DARK);
 
-    const pinned = out.replace(/\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/g, (_, query) =>
-      query === "light" ? "(min-width: 0)" : "(max-width: -1px)",
+    const pinned = out.replaceAll(
+      /\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/g,
+      (_, query) => (query === "light" ? "(min-width: 0)" : "(max-width: -1px)"),
     );
 
     expect(pinned).toContain("@media (max-width: -1px){.sl{display:none!important}}");
   });
 });
 
-describe("check and scheme", () => {
-  const Line = ({ words, scheme }: { words: string; scheme?: "light" | "dark" }) => (
-    <Text font={mono} size={14} fill="#000000" at={[20, 40]} scheme={scheme}>
-      {words}
-    </Text>
+const LineCheckAndScheme = ({ words, scheme }: { words: string; scheme?: "light" | "dark" }) => (
+  <Text font={mono} size={14} fill="#000000" at={[20, 40]} scheme={scheme}>
+    {words}
+  </Text>
+);
+
+const overlapsLightAndDarkAlternativesInOnePlaceDonT = (
+  a?: "light" | "dark",
+  b?: "light" | "dark",
+) =>
+  only(
+    made(() => (
+      <Group>
+        <LineCheckAndScheme words="the sun" scheme={a} />
+        <LineCheckAndScheme words="the moon" scheme={b} />
+      </Group>
+    )),
+    "overlap",
   );
 
-  test("light and dark alternatives in one place don't overlap", () => {
-    const overlaps = (a?: "light" | "dark", b?: "light" | "dark") =>
-      only(
-        made(() => (
-          <Group>
-            <Line words="the sun" scheme={a} />
-            <Line words="the moon" scheme={b} />
-          </Group>
-        )),
-        "overlap",
-      );
+const coveredACoverInOneSchemeDoesnTHideWhat = (scheme?: "light" | "dark") =>
+  only(
+    made(() => (
+      <Group>
+        <Shape key="under" geometry={rect(10, 10)} at={[20, 20]} fill="#FF0000" />
+        <Shape key="cover" geometry={rect(50, 50)} fill="#000000" scheme={scheme} />
+      </Group>
+    )),
+    "never-visible",
+  );
 
-    expect(overlaps("light", "dark")).toHaveLength(0);
-    expect(overlaps("dark", undefined)).toHaveLength(1);
+const contrastContrastIsJudgedAgainstWhatIsBehindInEach = (scheme?: "light" | "dark") =>
+  only(
+    made(() => (
+      <Group>
+        <Shape geometry={rect(200, 100)} fill="#FFFFFF" scheme="light" />
+        <Shape geometry={rect(200, 100)} fill="#111111" scheme="dark" />
+        <Text font={mono} size={14} fill="#222222" at={[20, 40]} scheme={scheme}>
+          hello
+        </Text>
+      </Group>
+    )),
+    "low-contrast",
+  );
+
+describe("check and scheme", () => {
+  test("light and dark alternatives in one place don't overlap", () => {
+    expect(overlapsLightAndDarkAlternativesInOnePlaceDonT("light", "dark")).toHaveLength(0);
+    expect(overlapsLightAndDarkAlternativesInOnePlaceDonT("dark", undefined)).toHaveLength(1);
   });
 
   test("a node is never visible when its scheme fights the group around it", () => {
@@ -230,62 +262,37 @@ describe("check and scheme", () => {
   });
 
   test("a cover in one scheme doesn't hide what shows in both", () => {
-    const covered = (scheme?: "light" | "dark") =>
-      only(
-        made(() => (
-          <Group>
-            <Shape key="under" geometry={rect(10, 10)} at={[20, 20]} fill="#FF0000" />
-            <Shape key="cover" geometry={rect(50, 50)} fill="#000000" scheme={scheme} />
-          </Group>
-        )),
-        "never-visible",
-      );
-
-    expect(covered()).toHaveLength(1);
-    expect(covered("dark")).toHaveLength(0);
+    expect(coveredACoverInOneSchemeDoesnTHideWhat()).toHaveLength(1);
+    expect(coveredACoverInOneSchemeDoesnTHideWhat("dark")).toHaveLength(0);
   });
 
   test("contrast is judged against what is behind in each scheme the text shows in", () => {
-    const contrast = (scheme?: "light" | "dark") =>
-      only(
-        made(() => (
-          <Group>
-            <Shape geometry={rect(200, 100)} fill="#FFFFFF" scheme="light" />
-            <Shape geometry={rect(200, 100)} fill="#111111" scheme="dark" />
-            <Text font={mono} size={14} fill="#222222" at={[20, 40]} scheme={scheme}>
-              hello
-            </Text>
-          </Group>
-        )),
-        "low-contrast",
-      );
-
-    expect(contrast("light")).toHaveLength(0);
-    const [dark] = contrast("dark");
+    expect(contrastContrastIsJudgedAgainstWhatIsBehindInEach("light")).toHaveLength(0);
+    const [dark] = contrastContrastIsJudgedAgainstWhatIsBehindInEach("dark");
 
     expect(dark?.message).toContain("in the dark scheme,");
     expect(dark?.message).not.toContain(":1 in light");
-    expect(contrast()).toHaveLength(1);
+    expect(contrastContrastIsJudgedAgainstWhatIsBehindInEach()).toHaveLength(1);
   });
 });
 
-describe("loop-seam on layers together", () => {
-  const popped = (layers: Parameters<typeof Shape>[0]["motion"]) =>
-    only(
-      made(() => <Shape key="a" geometry={rect(10, 10)} fill="#FF0000" motion={layers} />),
-      "loop-seam",
-    );
+const poppedLoopSeamOnLayersTogether = (layers: Parameters<typeof Shape>[0]["motion"]) =>
+  only(
+    made(() => <Shape key="a" geometry={rect(10, 10)} fill="#FF0000" motion={layers} />),
+    "loop-seam",
+  );
 
+describe("loop-seam on layers together", () => {
   test("an enter() and an exit() on the same value end where they start", () => {
     expect(
-      popped([
+      poppedLoopSeamOnLayersTogether([
         enter(span(0.5, 0.5), { from: { offset: [0, 40] } }),
         exit(span(3, 0.5), { to: { offset: [0, 40] } }),
       ]),
     ).toHaveLength(0);
 
     expect(
-      popped([
+      poppedLoopSeamOnLayersTogether([
         enter(span(0.5, 0.5), { from: { scale: 0.5, rotate: 20 } }),
         exit(span(3, 0.5), { to: { scale: 0.5, rotate: 20 } }),
       ]),
@@ -293,16 +300,17 @@ describe("loop-seam on layers together", () => {
   });
 
   test("layers that don't come back together still jump", () => {
-    const [jump] = popped([
+    const [jump] = poppedLoopSeamOnLayersTogether([
       enter(span(0.5, 0.5), { from: { offset: [0, 40], opacity: 1 } }),
       exit(span(3, 0.5), { to: { offset: [0, 10], opacity: 1 } }),
     ]);
 
     expect(jump?.message).toContain("its offset moves it 30");
 
-    expect(popped({ offset: track<Vec>([0, 0]).to([60, 0], span(0, 1)) })[0]?.message).toContain(
-      "moves it 60",
-    );
+    expect(
+      poppedLoopSeamOnLayersTogether({ offset: track<Vec>([0, 0]).to([60, 0], span(0, 1)) })[0]
+        ?.message,
+    ).toContain("moves it 60");
   });
 });
 
@@ -311,37 +319,53 @@ const browser = await renderFrames(
   { times: [0] },
 ).then(
   () => true,
-  (error: Error) => {
-    if (process.env.CI) throw error;
-    console.warn(`skipping scheme frame tests: ${error.message.split("\n")[0]}`);
+  (error: unknown) => {
+    if (process.env.CI) {
+      throw error;
+    }
+    console.warn(
+      `skipping scheme frame tests: ${(Error.isError(error) ? error.message : String(error)).split("\n")[0]}`,
+    );
 
     return false;
   },
 );
 
+const sameSchemeInABrowser = (a: Uint8Array, b: Uint8Array) =>
+  Buffer.from(a).equals(Buffer.from(b));
+
+const frameSchemeInABrowser = async (build: () => SceneElement, scheme: "light" | "dark") =>
+  (
+    await renderFrames(svg.emit(scene({ size: [20, 20], duration: 1, title: "Scheme" }, build)), {
+      times: [0],
+      scheme,
+    })
+  ).frames[0]!.png;
+
+const bothEachSchemeShowsOnlyItsOwnNode = () => (
+  <Group>
+    <Shape geometry={rect(20, 20)} fill="#FF0000" scheme="light" />
+    <Shape geometry={rect(20, 20)} fill="#0000FF" scheme="dark" />
+  </Group>
+);
+
+const redEachSchemeShowsOnlyItsOwnNode = () => <Shape geometry={rect(20, 20)} fill="#FF0000" />;
+
+const blueEachSchemeShowsOnlyItsOwnNode = () => <Shape geometry={rect(20, 20)} fill="#0000FF" />;
+
 describe.if(browser)("scheme in a browser", () => {
-  const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
-
-  const frame = async (build: () => SceneElement, scheme: "light" | "dark") =>
-    (
-      await renderFrames(svg.emit(scene({ size: [20, 20], duration: 1, title: "Scheme" }, build)), {
-        times: [0],
-        scheme,
-      })
-    ).frames[0]!.png;
-
   test("each scheme shows only its own node", async () => {
-    const both = () => (
-      <Group>
-        <Shape geometry={rect(20, 20)} fill="#FF0000" scheme="light" />
-        <Shape geometry={rect(20, 20)} fill="#0000FF" scheme="dark" />
-      </Group>
-    );
-
-    const red = () => <Shape geometry={rect(20, 20)} fill="#FF0000" />;
-    const blue = () => <Shape geometry={rect(20, 20)} fill="#0000FF" />;
-
-    expect(same(await frame(both, "light"), await frame(red, "light"))).toBe(true);
-    expect(same(await frame(both, "dark"), await frame(blue, "dark"))).toBe(true);
+    expect(
+      sameSchemeInABrowser(
+        await frameSchemeInABrowser(bothEachSchemeShowsOnlyItsOwnNode, "light"),
+        await frameSchemeInABrowser(redEachSchemeShowsOnlyItsOwnNode, "light"),
+      ),
+    ).toBe(true);
+    expect(
+      sameSchemeInABrowser(
+        await frameSchemeInABrowser(bothEachSchemeShowsOnlyItsOwnNode, "dark"),
+        await frameSchemeInABrowser(blueEachSchemeShowsOnlyItsOwnNode, "dark"),
+      ),
+    ).toBe(true);
   });
 });

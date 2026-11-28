@@ -1,19 +1,21 @@
-import { erDiagram, type DiagramOptions, type ErCard, type ErDiagram } from "@svjeez/diagrams";
+import { erDiagram } from "@svjeez/diagrams";
+import type { DiagramOptions, ErCard, ErDiagram } from "@svjeez/diagrams";
 import type { Span } from "svjeez";
-import { clean, fail, isDirection, sourceOf, unquote, type Line } from "./errors.ts";
+import { clean, fail, isDirection, sourceOf, unquote } from "./errors.ts";
+import type { Line } from "./errors.ts";
 import type { MermaidDirection, Place } from "./types.ts";
 
 export interface MermaidErAttribute {
   readonly type: string;
   readonly name: string;
-  readonly keys: readonly ("PK" | "FK" | "UK")[];
+  readonly keys: ReadonlyArray<"PK" | "FK" | "UK">;
   readonly comment?: string;
 }
 
 export interface MermaidErEntity {
   readonly id: string;
   readonly label: string;
-  readonly attributes: readonly MermaidErAttribute[];
+  readonly attributes: ReadonlyArray<MermaidErAttribute>;
 }
 
 export interface MermaidErRelation {
@@ -29,8 +31,8 @@ export interface ErDoc {
   readonly kind: "er";
   readonly source: Place;
   readonly direction: MermaidDirection;
-  readonly entities: readonly MermaidErEntity[];
-  readonly relations: readonly MermaidErRelation[];
+  readonly entities: ReadonlyArray<MermaidErEntity>;
+  readonly relations: ReadonlyArray<MermaidErRelation>;
 }
 
 const SUPPORTED =
@@ -69,16 +71,18 @@ const UNSUPPORTED = new Map([
 interface Mutable {
   readonly id: string;
   label: string;
-  readonly attributes: MermaidErAttribute[];
+  readonly attributes: Array<MermaidErAttribute>;
 }
 
-const generics = (text: string): string => text.replace(/~([^~]+)~/g, "<$1>");
+const generics = (text: string): string => text.replaceAll(/~([^~]+)~/g, "<$1>");
 
-export const parseEr = (header: Line, body: readonly Line[]): ErDoc => {
-  if (header.text !== "erDiagram") fail(header, "an ER diagram header is just `erDiagram`.");
+export const parseEr = (header: Line, body: ReadonlyArray<Line>): ErDoc => {
+  if (header.text !== "erDiagram") {
+    fail(header, "an ER diagram header is just `erDiagram`.");
+  }
 
   const entities = new Map<string, Mutable>();
-  const relations: MermaidErRelation[] = [];
+  const relations: Array<MermaidErRelation> = [];
   let direction: ErDoc["direction"] = "TB";
   let open: { readonly entity: Mutable; readonly line: Line } | undefined;
 
@@ -103,13 +107,16 @@ export const parseEr = (header: Line, body: readonly Line[]): ErDoc => {
 
       const m = ATTRIBUTE.exec(l.text);
 
-      if (!m)
+      if (!m) {
         fail(
           l,
           'cannot read this attribute. Write `type name`, optionally followed by PK, FK or UK and a "comment", one per line.',
         );
+      }
       open.entity.attributes.push({
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
         type: generics(m[1]!),
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
         name: m[2]!,
         keys: (m[3] ?? "")
           .split(",")
@@ -123,7 +130,9 @@ export const parseEr = (header: Line, body: readonly Line[]): ErDoc => {
     const dir = /^direction\s+(\w+)$/.exec(l.text)?.[1];
 
     if (dir) {
-      if (!isDirection(dir)) fail(l, `direction ${dir} is not one of TB, LR, BT or RL.`);
+      if (!isDirection(dir)) {
+        fail(l, `direction ${dir} is not one of TB, LR, BT or RL.`);
+      }
       direction = dir;
       continue;
     }
@@ -132,17 +141,23 @@ export const parseEr = (header: Line, body: readonly Line[]): ErDoc => {
 
     if (rel) {
       const [, from, left, dots, right, to, label] = rel;
+      if (from === undefined || left === undefined || right === undefined || to === undefined) {
+        throw new Error("A matched Mermaid statement is missing a required capture.");
+      }
 
-      if (label === undefined)
+      if (label === undefined) {
         fail(l, "a relationship needs a label after `:`, as in `A ||--o{ B : places`.");
+      }
       const text = clean(unquote(label));
-      touch(from!);
-      touch(to!);
+      touch(from);
+      touch(to);
       relations.push({
-        from: unquote(from!),
-        to: unquote(to!),
-        fromCard: CARDS.get(left!)!,
-        toCard: CARDS.get(right!)!,
+        from: unquote(from),
+        to: unquote(to),
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+        fromCard: CARDS.get(left)!,
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+        toCard: CARDS.get(right)!,
         line: dots === "--" ? "solid" : "dashed",
         ...(text && { label: text }),
       });
@@ -153,39 +168,53 @@ export const parseEr = (header: Line, body: readonly Line[]): ErDoc => {
 
     const why = word && UNSUPPORTED.get(word);
 
-    if (why && /^\w+(\s|:)/.test(l.text)) fail(l, `${word} is not supported: ${why}. ${SUPPORTED}`);
+    if (why && /^\w+(\s|:)/.test(l.text)) {
+      fail(l, `${word} is not supported: ${why}. ${SUPPORTED}`);
+    }
 
-    if (l.text.includes(":::"))
+    if (l.text.includes(":::")) {
       fail(l, "`:::` style classes are not supported: svjeez themes diagrams itself.");
+    }
 
-    if (/\s(to|optionally to)\s/.test(l.text))
+    if (/\s(to|optionally to)\s/.test(l.text)) {
       fail(
         l,
         `word cardinalities such as \`one or more\` are not supported. Use the symbols \`||\` \`|o\` \`}|\` \`}o\` \`|{\` \`o{\` \`o|\`. ${SUPPORTED}`,
       );
+    }
 
     const decl = ENTITY.exec(l.text);
 
     if (decl) {
       const [, name, alias, brace] = decl;
-      const e = touch(name!);
+      if (name === undefined) {
+        throw new Error("A matched Mermaid statement is missing a required capture.");
+      }
+      const e = touch(name);
 
-      if (alias !== undefined) e.label = clean(unquote(alias)) || e.id;
+      if (alias !== undefined) {
+        e.label = clean(unquote(alias)) || e.id;
+      }
 
-      if (brace) open = { entity: e, line: l };
+      if (brace) {
+        open = { entity: e, line: l };
+      }
       continue;
     }
 
     fail(l, `cannot read this line. ${SUPPORTED}`);
   }
 
-  if (open)
+  if (open) {
     fail(
       open.line,
       `entity ${JSON.stringify(open.entity.id)} is never closed. Add \`}\` after its attributes.`,
     );
+  }
 
-  if (entities.size === 0) fail(header, "the ER diagram has no entities.");
+  if (entities.size === 0) {
+    fail(header, "the ER diagram has no entities.");
+  }
 
   return {
     kind: "er",

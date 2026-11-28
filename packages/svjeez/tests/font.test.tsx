@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { Group, Run, Text, font, scene, type SceneElement, type FontValue } from "svjeez";
+import { Group, Run, Text, font, scene } from "svjeez";
+import type { SceneElement, FontValue } from "svjeez";
 
 import { svg } from "svjeez/tools";
 import { validateSvg } from "svjeez/frames";
@@ -8,7 +9,8 @@ import { contours, pathData } from "../src/font/glyf";
 import { required, sfnt, u16 } from "../src/font/sfnt";
 import { typesetter } from "../src/font/shape";
 import { subsetWithReason } from "../src/font/subset";
-import { fontFixture, type FixtureFont } from "../../../fixtures/fonts";
+import { fontFixture } from "../../../fixtures/fonts";
+import type { FixtureFont } from "../../../fixtures/fonts";
 
 const sans = await font.load(fontFixture("ABeeZee-Regular"));
 const italic = await font.load(fontFixture("ABeeZee-Italic"));
@@ -207,7 +209,7 @@ describe("embedding", () => {
 
     const style = /<style>([\s\S]*)<\/style>/.exec(written(hostile, "Hi"))![1]!;
 
-    expect(style).toContain("@font-face{font-family:'x\\a ;}svg *{display:none}/*'");
+    expect(style).toContain(String.raw`@font-face{font-family:'x\a ;}svg *{display:none}/*'`);
     expect(style).not.toContain("\n;}");
   });
 
@@ -300,16 +302,16 @@ describe("embedding", () => {
   });
 });
 
+const loadSubset = async (name: FixtureFont) => {
+  const bytes = new Uint8Array(await readFile(fontFixture(name)));
+  const parsed = sfnt(bytes);
+
+  return { bytes, parsed, real: typesetter(parsed, false) };
+};
+
 describe("subset", () => {
-  const load = async (name: FixtureFont) => {
-    const bytes = new Uint8Array(await readFile(fontFixture(name)));
-    const parsed = sfnt(bytes);
-
-    return { bytes, parsed, real: typesetter(parsed, false) };
-  };
-
   test("renumbers the kept glyphs and keeps every advance and the kerning of adjacent pairs", async () => {
-    const { bytes, parsed, real } = await load("ABeeZee-Regular");
+    const { bytes, parsed, real } = await loadSubset("ABeeZee-Regular");
     const texts = ["To AVA", "Wave"];
     const cut = sfnt(subsetWithReason(bytes, parsed, real, texts).bytes!);
     const mine = typesetter(cut, false);
@@ -336,10 +338,11 @@ describe("subset", () => {
       ].sort(),
     );
 
-    for (const text of texts)
+    for (const text of texts) {
       expect(mine.layoutGlyphs(text).map((glyph) => glyph.advance)).toEqual(
         real.layoutGlyphs(text).map((glyph) => glyph.advance),
       );
+    }
 
     const kerning = (t: typeof real, pair: string) => t.kern(t.glyph(pair[0]!), t.glyph(pair[1]!));
     expect(kerning(real, "AV")).not.toBe(0);
@@ -352,11 +355,13 @@ describe("subset", () => {
 
     expect(apart.length).toBeGreaterThan(0);
 
-    for (const pair of apart) expect(kerning(mine, pair)).toBe(0);
+    for (const pair of apart) {
+      expect(kerning(mine, pair)).toBe(0);
+    }
   });
 
   test("a composite glyph keeps its components, renumbered, and draws the same outline", async () => {
-    const { bytes, parsed, real } = await load("SpaceMono-Regular");
+    const { bytes, parsed, real } = await loadSubset("SpaceMono-Regular");
     const cut = sfnt(subsetWithReason(bytes, parsed, real, ["é"]).bytes!);
     const mine = typesetter(cut, false);
 
@@ -365,6 +370,11 @@ describe("subset", () => {
     expect(contours(cut, mine.glyph("é")).length).toBeGreaterThan(1);
   });
 });
+
+const ysOutlinesSitOnTheBaselineAndScaleWithSize = (d: string) =>
+  [...d.matchAll(/-?\d+(?:\.\d+)? (-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+
+const contoursACompositeGlyphSuchAsDrawsItsBaseAnd = (d: string) => d.split("M").length - 1;
 
 describe("path", () => {
   test("returns one glyph per character, placed by advance, with the same width measure gives", () => {
@@ -377,11 +387,10 @@ describe("path", () => {
   });
 
   test("outlines sit on the baseline and scale with size", () => {
-    const ys = (d: string) =>
-      [...d.matchAll(/-?\d+(?:\.\d+)? (-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
-
-    const small = ys(sans.path("H", { size: 10, y: 100 }).d);
-    const big = ys(sans.path("H", { size: 100, y: 100 }).d);
+    const small = ysOutlinesSitOnTheBaselineAndScaleWithSize(
+      sans.path("H", { size: 10, y: 100 }).d,
+    );
+    const big = ysOutlinesSitOnTheBaselineAndScaleWithSize(sans.path("H", { size: 100, y: 100 }).d);
     expect(Math.max(...small)).toBeCloseTo(100, 0);
     expect(100 - Math.min(...small)).toBeCloseTo(7, 0);
     expect(100 - Math.min(...big)).toBeCloseTo(70, 0);
@@ -394,10 +403,9 @@ describe("path", () => {
   });
 
   test("a composite glyph such as é draws its base and its accent", () => {
-    const contours = (d: string) => d.split("M").length - 1;
-    expect(contours(sans.path("é", { size: 20 }).d)).toBeGreaterThan(
-      contours(sans.path("e", { size: 20 }).d),
-    );
+    expect(
+      contoursACompositeGlyphSuchAsDrawsItsBaseAnd(sans.path("é", { size: 20 }).d),
+    ).toBeGreaterThan(contoursACompositeGlyphSuchAsDrawsItsBaseAnd(sans.path("e", { size: 20 }).d));
   });
 
   test("a contour of only off-curve points closes through implied on-curve midpoints", () => {
@@ -417,7 +425,9 @@ describe("path", () => {
     const view = new DataView(new ArrayBuffer(256 + size * levels + 16));
     view.setInt16(50, 1);
 
-    for (let g = 0; g <= levels + 1; g++) view.setUint32(64 + 4 * g, Math.min(g, levels) * size);
+    for (let g = 0; g <= levels + 1; g++) {
+      view.setUint32(64 + 4 * g, Math.min(g, levels) * size);
+    }
 
     for (let g = 0; g < levels; g++) {
       view.setInt16(256 + g * size, -1);

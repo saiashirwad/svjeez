@@ -1,18 +1,18 @@
 export interface PathSegment {
   readonly letter: string;
-  readonly numbers: number[];
+  readonly numbers: Array<number>;
 }
 
 const NUMBER = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/iy;
 const FLAG = /[01]/y;
 const LETTER = /[A-Za-z]/;
 
-export const segments = (d: string): PathSegment[] => {
-  const out: PathSegment[] = [];
+export const segments = (d: string): Array<PathSegment> => {
+  const out: Array<PathSegment> = [];
   let at = 0;
 
   while (at < d.length) {
-    const char = d[at]!;
+    const char = d.charAt(at);
 
     if (LETTER.test(char)) {
       out.push({ letter: char, numbers: [] });
@@ -20,7 +20,7 @@ export const segments = (d: string): PathSegment[] => {
       continue;
     }
 
-    const current = out[out.length - 1];
+    const current = out.at(-1);
 
     const flag =
       current !== undefined &&
@@ -38,7 +38,9 @@ export const segments = (d: string): PathSegment[] => {
 
     if (current === undefined) {
       out.push({ letter: "", numbers: [Number(match[0])] });
-    } else current.numbers.push(Number(match[0]));
+    } else {
+      current.numbers.push(Number(match[0]));
+    }
     at += match[0].length;
   }
 

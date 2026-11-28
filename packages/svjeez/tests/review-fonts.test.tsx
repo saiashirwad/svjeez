@@ -43,7 +43,7 @@ describe("runs with supplied advances", () => {
   test("skip the glyph-coverage check", async () => {
     const sans = await font.load(fontFixture("ABeeZee-Regular"));
 
-    const draw = (advances?: number[]) => () =>
+    const draw = (advances?: Array<number>) => () =>
       scene({ size, duration: 1, title: "F", desc: "D" }, () => (
         <Text key="t" font={sans} size={12} fill="#000000">
           <Run advances={advances}>a日b</Run>

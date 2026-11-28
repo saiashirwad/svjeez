@@ -1,21 +1,11 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  ellipse,
-  line,
-  polygon,
-  rect,
-  span,
-  type SceneElement,
-  type Span,
-  type Child,
-} from "svjeez";
+import { Group, Shape, Text, ellipse, line, polygon, rect, span } from "svjeez";
+import type { SceneElement, Span, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
 import type { Box, Point, Size } from "./layout/box.ts";
-import { block as place, type BlockCell } from "./layout/block.ts";
+import { block as place } from "./layout/block.ts";
+import type { BlockCell } from "./layout/block.ts";
 import {
   Chip,
   Edge,
@@ -34,11 +24,8 @@ import {
   pop,
   schedule,
   sizeOf,
-  type Diagram,
-  type EdgeDiagramOptions,
-  type Look,
-  type Reveal,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions, Look, Reveal } from "./kit.tsx";
 import type { FlowchartEdge, NodeRole } from "./types.ts";
 
 export type BlockShape =
@@ -77,7 +64,7 @@ export interface BlockGroup {
   readonly span?: number;
   /** Columns of the group's own grid; by default its cells share one row. */
   readonly columns?: number;
-  readonly cells: readonly BlockItem[];
+  readonly cells: ReadonlyArray<BlockItem>;
 }
 
 export type BlockItem = BlockBlock | BlockSpace | BlockGroup;
@@ -85,9 +72,9 @@ export type BlockItem = BlockBlock | BlockSpace | BlockGroup;
 export interface BlockSpec {
   /** Columns of the grid; by default every cell shares one row. */
   readonly columns?: number;
-  readonly cells: readonly BlockItem[];
+  readonly cells: ReadonlyArray<BlockItem>;
   /** Arrows between blocks or groups, routed around the other blocks. */
-  readonly edges?: readonly FlowchartEdge<string>[];
+  readonly edges?: ReadonlyArray<FlowchartEdge<string>>;
 }
 
 export interface BlockDiagramOptions extends EdgeDiagramOptions {
@@ -133,7 +120,9 @@ interface Arrow {
 }
 
 const arrowOf = (shape: BlockShape): Arrow | undefined => {
-  if (!shape.startsWith("arrow-")) return undefined;
+  if (!shape.startsWith("arrow-")) {
+    return undefined;
+  }
   const to = shape.slice(6);
 
   return {
@@ -163,14 +152,16 @@ const sizeOfBlock = (l: Look, shape: BlockShape, label: string): Size => {
     return { w, h: Math.max(l.size * 1.3 + 8, 16) + Math.min(w / 2, MAX_DEPTH) * both };
   }
 
-  if (shape === "circle") return { w: text * 1.2 + l.size * 2.5, h: Math.round(l.size * 3.2) };
+  if (shape === "circle") {
+    return { w: text * 1.2 + l.size * 2.5, h: Math.round(l.size * 3.2) };
+  }
 
   return sizeOf(l, ROLES[shape], label);
 };
 
 const arrowGeometry = (arrow: Arrow, w: number, h: number) => {
   const [x, y] = [w / 2, h / 2];
-  const points: [number, number][] = [];
+  const points: Array<[number, number]> = [];
 
   if (arrow.right || arrow.left) {
     const depth = Math.min(y, MAX_DEPTH);
@@ -178,27 +169,37 @@ const arrowGeometry = (arrow: Arrow, w: number, h: number) => {
     const [x0, x1] = [arrow.left ? -x + depth : -x, arrow.right ? x - depth : x];
     points.push([x0, -s], [x1, -s]);
 
-    if (arrow.right) points.push([x1, -y], [x, 0], [x1, y]);
+    if (arrow.right) {
+      points.push([x1, -y], [x, 0], [x1, y]);
+    }
     points.push([x1, s], [x0, s]);
 
-    if (arrow.left) points.push([x0, y], [-x, 0], [x0, -y]);
+    if (arrow.left) {
+      points.push([x0, y], [-x, 0], [x0, -y]);
+    }
   } else {
     const depth = Math.min(x, MAX_DEPTH);
     const s = x - OVERHANG;
     const [y0, y1] = [arrow.up ? -y + depth : -y, arrow.down ? y - depth : y];
     points.push([s, y0], [s, y1]);
 
-    if (arrow.down) points.push([x, y1], [0, y], [-x, y1]);
+    if (arrow.down) {
+      points.push([x, y1], [0, y], [-x, y1]);
+    }
     points.push([-s, y1], [-s, y0]);
 
-    if (arrow.up) points.push([-x, y0], [0, -y], [x, y0]);
+    if (arrow.up) {
+      points.push([-x, y0], [0, -y], [x, y0]);
+    }
   }
 
   return polygon(...points.map(([px, py]): [number, number] => [px + x, py + y]));
 };
 
 const nudgeOf = (arrow: Arrow | undefined, w: number, h: number): Point => {
-  if (!arrow) return { x: 0, y: 0 };
+  if (!arrow) {
+    return { x: 0, y: 0 };
+  }
   const flat = arrow.right || arrow.left;
   const depth = Math.min((flat ? h : w) / 2, MAX_DEPTH);
 
@@ -221,25 +222,27 @@ interface Frame {
 const cellOf = (
   l: Look,
   spec: BlockItem,
-  leaves: Leaf[],
-  frames: Frame[],
-  order: string[],
+  leaves: Array<Leaf>,
+  frames: Array<Frame>,
+  order: Array<string>,
 ): BlockCell => {
   if (isSpace(spec)) {
-    if (!(Number.isInteger(spec.space) && spec.space >= 1))
+    if (!(Number.isInteger(spec.space) && spec.space >= 1)) {
       throw new SceneError(
         `${WHAT} space needs a whole number of columns of 1 or more, got ${spec.space}.`,
       );
+    }
 
     return { space: true, span: spec.space };
   }
 
   if (isGroup(spec)) {
-    if (spec.cells.length === 0)
+    if (spec.cells.length === 0) {
       throw new SceneError(
         `${WHAT} group "${spec.id}" holds no cells.`,
         "Put a block in it, or leave the group out.",
       );
+    }
     frames.push({ id: spec.id, label: spec.label });
     order.push(spec.id);
     const w = spec.label === undefined ? 0 : l.measure(spec.label, l.small) + 24;
@@ -256,8 +259,9 @@ const cellOf = (
 
   const leaf = { id: spec.id, label: spec.label ?? spec.id, shape: spec.shape ?? "rect" };
 
-  if (!(leaf.shape in ROLES))
+  if (!(leaf.shape in ROLES)) {
     throw new SceneError(`${WHAT} block "${spec.id}" has the shape "${String(leaf.shape)}".`);
+  }
   leaves.push(leaf);
   order.push(spec.id);
 
@@ -271,8 +275,9 @@ const outlineOf = (l: Look, shape: BlockShape, w: number, h: number): SceneEleme
   const fill = arrow ? mix(tint, l.colors.background, 0.78) : l.wash(role);
   const stroke = { paint: tint, width: 1.5, join: "round" } as const;
 
-  if (arrow)
+  if (arrow) {
     return <Shape key="shape" geometry={arrowGeometry(arrow, w, h)} fill={fill} stroke={stroke} />;
+  }
 
   switch (shape) {
     case "rect":
@@ -312,25 +317,30 @@ const round = (value: number): number => Math.round(value * 100) / 100;
 
 export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): BlockDiagram {
   const l = look(options, WHAT, true);
-  const leaves: Leaf[] = [];
-  const frames: Frame[] = [];
-  const order: string[] = [];
+  const leaves: Array<Leaf> = [];
+  const frames: Array<Frame> = [];
+  const order: Array<string> = [];
   const cells = spec.cells.map((c) => cellOf(l, c, leaves, frames, order));
 
-  if (leaves.length === 0) throw new SceneError(`${WHAT} needs at least one block, got none.`);
+  if (leaves.length === 0) {
+    throw new SceneError(`${WHAT} needs at least one block, got none.`);
+  }
 
-  if (new Set(order).size !== order.length)
+  if (new Set(order).size !== order.length) {
     throw new SceneError(
       `${WHAT} has two cells with the same id.`,
       "Give each block and group its own id.",
     );
+  }
 
-  for (const id of order)
-    if (id === "" || id.includes("/"))
+  for (const id of order) {
+    if (id === "" || id.includes("/")) {
       throw new SceneError(
         `${WHAT} has a block named "${id}".`,
         'Name it with no "/", so its part can be found.',
       );
+    }
+  }
 
   const edges = (spec.edges ?? []).map(([from, to, label, style]: FlowchartEdge<string>, i) => ({
     from: known(from, order, WHAT, "block", `edge ${i + 1}`),
@@ -345,12 +355,17 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
   const boxes = new Map([...out.boxes].map(([id, b]) => [id, move(b)] as const));
 
   const lines = out.edges.map((points, i) => {
-    const e = edges[i]!;
+    const e = edges[i];
+    if (e === undefined || e === null) {
+      throw new Error("Expected e to be present.");
+    }
     const moved = points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     let at = moved[0]!;
     let best = 0;
 
     for (let k = 1; k < moved.length; k++) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       const [a, b] = [moved[k - 1]!, moved[k]!];
       const length = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
@@ -374,8 +389,11 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const duration = Math.min(0.4, (b ?? a)!.duration);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.4, end.duration);
 
     return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
@@ -389,6 +407,7 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
     ...lines.map((e, i) => {
       const t = timed[i];
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
@@ -403,10 +422,14 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
   const height =
     Math.max(...all.map((b) => b.y + b.h), ...lines.flatMap((e) => e.points.map((p) => p.y))) + 2;
 
+  /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {frames.map((f) => {
-        const b = boxes.get(f.id)!;
+        const b = boxes.get(f.id);
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
         const at = shown.get(f.id);
 
         return (
@@ -442,7 +465,10 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
       ))}
       {between}
       {leaves.map((b) => {
-        const box = boxes.get(b.id)!;
+        const box = boxes.get(b.id);
+        if (box === undefined || box === null) {
+          throw new Error("Expected box to be present.");
+        }
         const [w, h] = [round(box.w), round(box.h)];
         const at = shown.get(b.id);
         const nudge = nudgeOf(arrows.get(b.id), w, h);
@@ -485,6 +511,7 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
       })}
     </Group>
   );
+  /* oxlint-enable typescript/no-non-null-assertion */
 
   return {
     node: draw(),
@@ -495,7 +522,9 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
     edge: (from, to) => {
       const line = lines.find((e) => e.from === from && e.to === to);
 
-      if (!line) throw new SceneError(`${WHAT} has no edge from "${from}" to "${to}".`);
+      if (!line) {
+        throw new SceneError(`${WHAT} has no edge from "${from}" to "${to}".`);
+      }
 
       return new Route([line.points]);
     },

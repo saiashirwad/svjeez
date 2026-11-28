@@ -1,4 +1,4 @@
-import type { Bag, Fn, Prop } from "./props.ts";
+import type { Bag, Fn } from "./props.ts";
 
 /** The props that are callbacks by convention (`onDone`, `onSelect`): React's handlers and Svelte 5's callback props. */
 export const CALLBACK = /^on[A-Z]/;
@@ -18,9 +18,10 @@ export const isFunction = (value: unknown): value is Fn => typeof value === "fun
 export const withCallbacks = (props: Bag): Bag =>
   new Proxy(props, {
     get: (target, key) => {
-      if (isName(key) && CALLBACK.test(key) && !(key in target)) return noop;
+      if (isName(key) && CALLBACK.test(key) && !(key in target)) {
+        return noop;
+      }
 
-      // SAFETY: a proxy trap is also asked for symbol keys (Svelte's state marker); `Bag` just types the string ones.
-      return (target as Record<string | symbol, Prop>)[key];
+      return target[key];
     },
   });

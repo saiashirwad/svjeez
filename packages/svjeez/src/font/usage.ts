@@ -1,4 +1,5 @@
-import { cssFontStyle, fontFaceRule, fontFaces, isFontValue, type Font } from "./font";
+import { cssFontStyle, fontFaceRule, fontFaces, isFontValue } from "./font";
+import type { Font } from "./font";
 import type { AttrValue, Element } from "../svg/tree";
 
 interface Face {
@@ -7,19 +8,19 @@ interface Face {
 }
 
 export interface FontCtx {
-  readonly family: readonly Face[] | null;
+  readonly family: ReadonlyArray<Face> | null;
   readonly weight: number | null;
   readonly style: string | null;
 }
 
 interface TextRun {
   readonly text: string;
-  readonly family: readonly string[] | null;
-  readonly exact: readonly string[];
+  readonly family: ReadonlyArray<string> | null;
+  readonly exact: ReadonlyArray<string>;
 }
 
 export interface FontUse {
-  readonly runs: TextRun[];
+  readonly runs: Array<TextRun>;
   readonly css: { family: boolean; weight: boolean };
 }
 
@@ -41,9 +42,13 @@ export const noteCss = (use: FontUse, css: string): void => {
 const weightOf = (value: AttrValue): number | null => {
   const text = String(value).trim();
 
-  if (text === "normal") return 400;
+  if (text === "normal") {
+    return 400;
+  }
 
-  if (text === "bold") return 700;
+  if (text === "bold") {
+    return 700;
+  }
 
   return /^\d+(?:\.\d+)?$/.test(text) ? Number(text) : null;
 };
@@ -60,7 +65,9 @@ export const fontOf = (
   attrs: Element["attrs"],
   parent: FontCtx,
 ): FontCtx => {
-  if (attrs.font !== undefined || /font/i.test(String(attrs.style))) return UNKNOWN_FONT;
+  if (attrs.font !== undefined || /font/i.test(String(attrs.style))) {
+    return UNKNOWN_FONT;
+  }
 
   const given = own["font-family"] ?? own.fontFamily;
   const weight = attrs["font-weight"] ?? attrs.fontWeight;
@@ -87,17 +94,17 @@ export const noteText = (use: FontUse, text: string, ctx: FontCtx): void => {
 
   const slots = ctx.family.map(({ name, font }) => slotOf(name, font));
 
-  const exact = ctx.family.flatMap(({ font }, i) =>
+  const exact = ctx.family.flatMap(({ name, font }) =>
     (ctx.weight === null || font.weight === ctx.weight) &&
     (ctx.style === null || cssFontStyle(font) === ctx.style)
-      ? [slots[i]!]
+      ? [slotOf(name, font)]
       : [],
   );
 
   use.runs.push({ text, family: slots, exact: exact.length > 0 ? exact : slots });
 };
 
-export const faceRules = (use: FontUse, faces: readonly Face[]): string[] => {
+export const faceRules = (use: FontUse, faces: ReadonlyArray<Face>): Array<string> => {
   const every = use.runs.map((run) => run.text);
   const shared = use.runs.filter((run) => run.family === null).map((run) => run.text);
 
@@ -106,7 +113,9 @@ export const faceRules = (use: FontUse, faces: readonly Face[]): string[] => {
   return files.map(({ name, font }) => {
     const slot = slotOf(name, font);
 
-    if (use.css.family) return fontFaceRule(name, font, every);
+    if (use.css.family) {
+      return fontFaceRule(name, font, every);
+    }
 
     const own = use.runs
       .filter((run) => (use.css.weight ? run.family : run.exact)?.includes(slot))

@@ -7,7 +7,9 @@ export default function AddTask({ onAdd }: { onAdd: (title: string) => void }) {
   const submit = () => {
     const title = draft.trim();
 
-    if (!title) return;
+    if (!title) {
+      return;
+    }
     onAdd(title);
     setDraft("");
   };
@@ -19,7 +21,9 @@ export default function AddTask({ onAdd }: { onAdd: (title: string) => void }) {
         placeholder="New task"
         onChange={(event) => setDraft(event.target.value)}
       />
-      <button onClick={submit}>Add</button>
+      <button type="button" onClick={submit}>
+        Add
+      </button>
     </div>
   );
 }

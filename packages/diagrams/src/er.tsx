@@ -1,20 +1,11 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  line,
-  rect,
-  span,
-  type SceneElement,
-  type Span,
-  type Child,
-  type Color,
-} from "svjeez";
+import { Group, Shape, Text, line, rect, span } from "svjeez";
+import type { SceneElement, Span, Child, Color } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
 import { layered } from "./layout/layered.ts";
-import { DIRECTIONS, isVertical, type Box } from "./layout/box.ts";
+import { DIRECTIONS, isVertical } from "./layout/box.ts";
+import type { Box } from "./layout/box.ts";
 import {
   Chip,
   Route,
@@ -30,26 +21,26 @@ import {
   partsOf,
   pop,
   schedule,
-  type Diagram,
-  type EdgeDiagramOptions,
-  type Look,
-  type Reveal,
 } from "./kit.tsx";
-import { Link, type ErCard } from "./link.tsx";
+import type { Diagram, EdgeDiagramOptions, Look, Reveal } from "./kit.tsx";
+import { Link } from "./link.tsx";
+import type { ErCard } from "./link.tsx";
 import type { Direction } from "./types.ts";
+
+const keyedHelper = (a: ErAttribute) => (a.keys ?? []).join(",");
 
 export type { ErCard } from "./link.tsx";
 
 export interface ErAttribute {
   readonly type: string;
   readonly name: string;
-  readonly keys?: readonly ("PK" | "FK" | "UK")[];
+  readonly keys?: ReadonlyArray<"PK" | "FK" | "UK">;
   readonly comment?: string;
 }
 
 export interface ErEntity {
   readonly label?: string;
-  readonly attributes?: readonly ErAttribute[];
+  readonly attributes?: ReadonlyArray<ErAttribute>;
 }
 
 export interface ErRelation<N extends string = string> {
@@ -83,7 +74,7 @@ export interface ErDiagram<N extends string, E extends string = `${N}->${N}`> ex
 }
 
 const WHAT = "erDiagram()";
-const CARDS: readonly ErCard[] = ["one", "zero-one", "one-many", "zero-many"];
+const CARDS: ReadonlyArray<ErCard> = ["one", "zero-one", "one-many", "zero-many"];
 const LABEL = 0.25;
 const MIN = 96;
 const GAP = 16;
@@ -91,12 +82,13 @@ const PAD = 12;
 
 const round = (value: number): number => Math.round(value * 100) / 100;
 
-const named = (id: string, ids: readonly string[], where: string): string => {
-  if (!ids.includes(id))
+const named = (id: string, ids: ReadonlyArray<string>, where: string): string => {
+  if (!ids.includes(id)) {
     throw new SceneError(
       `${WHAT} ${where} names "${id}", which is not one of its entities.`,
       `Its entities are ${ids.map((e) => `"${e}"`).join(", ")}.`,
     );
+  }
 
   return id;
 };
@@ -117,8 +109,8 @@ const sizesOf = (l: Look): Sizes => {
 interface Built {
   readonly id: string;
   readonly label: string;
-  readonly rows: readonly ErAttribute[];
-  readonly at: readonly number[];
+  readonly rows: ReadonlyArray<ErAttribute>;
+  readonly at: ReadonlyArray<number>;
   readonly w: number;
   readonly h: number;
 }
@@ -127,9 +119,8 @@ const build = (l: Look, s: Sizes, id: string, spec: string | ErEntity): Built =>
   const own = isBare(spec) ? { label: spec } : spec;
   const label = own.label ?? id;
   const rows = own.attributes ?? [];
-  const keyed = (a: ErAttribute) => (a.keys ?? []).join(",");
 
-  const widest = (texts: readonly string[], size: number) =>
+  const widest = (texts: ReadonlyArray<string>, size: number) =>
     Math.max(0, ...texts.map((t) => l.measure(t, size, l.weight)));
 
   const columns = [
@@ -141,20 +132,22 @@ const build = (l: Look, s: Sizes, id: string, spec: string | ErEntity): Built =>
       rows.map((a) => a.name),
       l.size,
     ),
-    widest(rows.map(keyed), l.small),
+    widest(rows.map(keyedHelper), l.small),
     widest(
       rows.map((a) => a.comment ?? ""),
       l.small,
     ),
   ];
 
-  const at: number[] = [];
+  const at: Array<number> = [];
   let x = PAD;
 
   for (const c of columns) {
     at.push(x);
 
-    if (c > 0) x += c + GAP;
+    if (c > 0) {
+      x += c + GAP;
+    }
   }
 
   const table = x - GAP + PAD;
@@ -171,7 +164,7 @@ const build = (l: Look, s: Sizes, id: string, spec: string | ErEntity): Built =>
 
 export function erDiagram<
   const C extends Record<string, string | ErEntity>,
-  const R extends readonly ErRelation<NoInfer<keyof C & string>>[],
+  const R extends ReadonlyArray<ErRelation<NoInfer<keyof C & string>>>,
 >(
   spec: {
     readonly entities: C;
@@ -184,10 +177,11 @@ export function erDiagram<
   const l = look(options, WHAT, true);
   const { direction = "TB" } = options;
 
-  if (!DIRECTIONS.includes(direction))
+  if (!DIRECTIONS.includes(direction)) {
     throw new SceneError(
       `${WHAT} takes direction "TB", "LR", "BT" or "RL", got "${String(direction)}".`,
     );
+  }
   const s = sizesOf(l);
 
   const built = Object.entries<string | ErEntity>(spec.entities).map(([id, e]) =>
@@ -200,12 +194,14 @@ export function erDiagram<
   const relations = (spec.relations ?? []).map((r, i): ErRelation => {
     const where = `relation ${i + 1}`;
 
-    for (const card of [r.fromCard, r.toCard])
-      if (card !== undefined && !CARDS.includes(card))
+    for (const card of [r.fromCard, r.toCard]) {
+      if (card !== undefined && !CARDS.includes(card)) {
         throw new SceneError(
           `${WHAT} ${where} has the cardinality "${String(card)}".`,
           `A cardinality is one of ${CARDS.map((c) => `"${c}"`).join(", ")}.`,
         );
+      }
+    }
 
     return {
       ...r,
@@ -231,6 +227,7 @@ export function erDiagram<
   const boxes = new Map([...out.nodes].map(([id, b]) => [id, move(b)]));
 
   const lines = out.edges.map((e, i) => ({
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     relation: relations[i]!,
     points: e.points.map((p) => ({ x: p.x + dx, y: p.y + dy })),
     box: e.label && move(e.label),
@@ -239,6 +236,7 @@ export function erDiagram<
   const cross = (b: Box) => (isVertical(direction) ? b.x : b.y);
 
   const order = [...ids].sort(
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     (a, b) => out.rank.get(a)! - out.rank.get(b)! || cross(boxes.get(a)!) - cross(boxes.get(b)!),
   );
 
@@ -247,8 +245,11 @@ export function erDiagram<
   const drawn = (from: string, to: string): Span | undefined => {
     const [a, b] = [shown.get(from), shown.get(to)];
 
-    if (!a && !b) return undefined;
-    const duration = Math.min(0.4, (b ?? a)!.duration);
+    const end = b ?? a;
+    if (!end) {
+      return undefined;
+    }
+    const duration = Math.min(0.4, end.duration);
 
     return span(Math.max(0, a?.start ?? 0, b ? b.start - duration : 0), duration);
   };
@@ -262,6 +263,7 @@ export function erDiagram<
     ...lines.map((e, i) => {
       const t = timed[i];
 
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return [keys[i]!, t && (e.box ? span(t.start, t.duration + LABEL) : t)] as const;
     }),
   ]);
@@ -269,6 +271,7 @@ export function erDiagram<
   const handle = partsOf<Id | RelationId<R[number]>>(WHAT, parts);
   const tint = l.tint("task");
 
+  /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {lines.map((e, i) => (
@@ -285,7 +288,10 @@ export function erDiagram<
       {between}
       {built.map((c) => {
         const at = shown.get(c.id);
-        const b = boxes.get(c.id)!;
+        const b = boxes.get(c.id);
+        if (b === undefined || b === null) {
+          throw new Error("Expected b to be present.");
+        }
 
         return (
           <Group key={c.id} offset={[round(b.x), round(b.y)]} motion={at && pop(at)}>
@@ -376,6 +382,7 @@ export function erDiagram<
       })}
     </Group>
   );
+  /* oxlint-enable typescript/no-non-null-assertion */
 
   return {
     node: draw(),
@@ -388,7 +395,9 @@ export function erDiagram<
       named(to, ids, "edge()");
       const found = lines.find((e) => e.relation.from === from && e.relation.to === to);
 
-      if (!found) throw new SceneError(`${WHAT} has no relation from "${from}" to "${to}".`);
+      if (!found) {
+        throw new SceneError(`${WHAT} has no relation from "${from}" to "${to}".`);
+      }
 
       return new Route([found.points]);
     },

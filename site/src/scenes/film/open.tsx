@@ -1,4 +1,5 @@
-import { Group, Run, Stack, Text, ease, enter, exit, span, type SceneElement } from "svjeez";
+import { Group, Run, Stack, Text, ease, enter, exit, span } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { ACCENTS, H, STAGE, W, geist, mono, theme } from "./kit";
 
 /** The tag the film lives in, each part in one of the four colors. */

@@ -1,5 +1,8 @@
-import { Group, ease, enter, span, track, type SceneElement, type Span, type Vec } from "svjeez";
-import { Blip, GROUND, Pivot, flashes, flight, jumps, waddle, type Hop } from "../blip";
+import { required } from "../../required.ts";
+import { Group, ease, enter, span, track } from "svjeez";
+import type { SceneElement, Span, Vec } from "svjeez";
+import { Blip, GROUND, Pivot, flashes, flight, jumps, waddle } from "../blip";
+import type { Hop } from "../blip";
 import { BASICS, TILE_TOPS } from "./basics";
 import { SOON_END } from "./card";
 import { PIPELINE_TOP } from "./connect";
@@ -19,7 +22,7 @@ type Move =
 
 const EDGE = 140;
 
-const route: readonly Move[] = [
+const route: ReadonlyArray<Move> = [
   { hop: { land: 2.4, height: 150 }, to: [780, EDGE] },
   { walk: span(3.0, 1.4), to: [1000, EDGE], steps: 6 },
   { hop: { land: 5.8, height: 30 } },
@@ -29,7 +32,7 @@ const route: readonly Move[] = [
   { hop: { land: 12.75, height: 80 } },
   ...BASICS.plays.map((at, i): Move => ({
     hop: { land: SHOTS.basics.start + at, height: 70 },
-    to: TILE_TOPS[i]!,
+    to: required(TILE_TOPS[i]),
   })),
   { hop: { land: SHOTS.basics.start + 8.2, height: 40 } },
   { hop: { land: SHOTS.pipeline.start + 2.4, height: 90 }, to: PIPELINE_TOP },
@@ -63,7 +66,9 @@ const own = ([x, y]: Vec): Vec => [(x - START[0]) / S, (y - START[1]) / S];
 
 const travel = route.reduce(
   (t, move) => {
-    if (isWalk(move)) return t.to(own(move.to), move.walk, { curve: ease.linear });
+    if (isWalk(move)) {
+      return t.to(own(move.to), move.walk, { curve: ease.linear });
+    }
 
     return move.to ? t.to(own(move.to), flight(move.hop), { curve: ease.linear }) : t;
   },
@@ -78,7 +83,9 @@ const walks = route.flatMap((move) => (isWalk(move) ? [waddle(move.walk, move.st
 const look = route
   .reduce(
     (t, move, i) => {
-      if (!isWalk(move)) return t;
+      if (!isWalk(move)) {
+        return t;
+      }
       const before = route.slice(0, i).reduce<Vec>((at, m) => m.to ?? at, START);
       const side = move.to[0] < before[0] ? -6 : 6;
 

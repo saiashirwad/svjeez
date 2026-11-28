@@ -1,21 +1,8 @@
+import { required } from "../../required.ts";
 import { Icon } from "@svjeez/icons";
 import { brandReact } from "@svjeez/icons/tabler";
-import {
-  Group,
-  Shape,
-  Stack,
-  Text,
-  circle,
-  ease,
-  enter,
-  path,
-  rect,
-  span,
-  track,
-  type Paint,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { Group, Shape, Stack, Text, circle, ease, enter, path, rect, span, track } from "svjeez";
+import type { Paint, SceneElement, Vec } from "svjeez";
 import { Listing } from "./listing";
 import { Note } from "./note";
 import { CODE_COLUMN, RESULT_COLUMN, SHOTS, geist, mono, shown, theme } from "./kit";
@@ -69,12 +56,12 @@ const flash = (at: number) =>
     .to(0.5, span(at, 0.05))
     .to(0, span(at + 0.05, 0.4), { curve: ease.out });
 
-const flashes = (times: readonly number[]) =>
+const flashes = (times: ReadonlyArray<number>) =>
   times
     .slice(1)
     .reduce(
       (t, at) => t.to(0.5, span(at, 0.05)).to(0, span(at + 0.05, 0.4), { curve: ease.out }),
-      flash(times[0]!),
+      flash(required(times[0])),
     );
 
 const tick = path().moveTo([-6, 0]).lineTo([-2, 4]).lineTo([6, -5]);
@@ -124,7 +111,7 @@ const TaskCard = (): SceneElement => (
         fill={theme.muted}
         opacity={
           from === 0
-            ? track(1).to(0, span(to!, 0.2))
+            ? track(1).to(0, span(required(to), 0.2))
             : to === undefined
               ? track(0).to(1, span(from, 0.25))
               : track(0).to(1, span(from, 0.25)).to(0, span(to, 0.2))
@@ -169,7 +156,7 @@ export const FRAME_TOP: Vec = [AT[0] + CARD[0] - 40, AT[1] - FRAME];
 export const FILMING = { snaps: [todo, review, last], done } as const;
 
 export const FilmingSlide = (): SceneElement => (
-  <Group motion={shown(SHOTS.filming.duration!, 0.1)}>
+  <Group motion={shown(SHOTS.filming.duration, 0.1)}>
     <Listing
       name="card.film.tsx"
       size={20}

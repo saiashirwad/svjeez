@@ -15,9 +15,9 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
   font,
 } from "svjeez";
+import type { SceneElement } from "svjeez";
 import {
   boxesOf,
   describe as describeScene,
@@ -27,8 +27,8 @@ import {
   SceneError,
   svg,
   valueAt,
-  type Model,
 } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { mixGeometry } from "../src/model/geometry";
 import { jsxDEV } from "svjeez/jsx-dev-runtime";
 import { jsx } from "svjeez/jsx-runtime";
@@ -50,13 +50,17 @@ const find = (model: Model.Scene, key: string): Model.SceneNode => {
 
   const found = visit(model.root);
 
-  if (!found) throw new Error(`no node "${key}"`);
+  if (!found) {
+    throw new Error(`no node "${key}"`);
+  }
 
   return found;
 };
 
 const lane = <T,>(value: Model.Animated<T> | undefined): Model.Lane<T> => {
-  if (value === undefined || !isLane(value)) throw new Error("expected a lane");
+  if (value === undefined || !isLane(value)) {
+    throw new Error("expected a lane");
+  }
 
   return value;
 };
@@ -70,10 +74,59 @@ const ends = <T,>(value: Model.Animated<T> | undefined): [T, T] => {
 const shape = (model: Model.Scene, key: string): Model.ShapeNode => {
   const node = find(model, key);
 
-  if (node.kind !== "shape") throw new Error(`expected a shape, got a ${node.kind}`);
+  if (node.kind !== "shape") {
+    throw new Error(`expected a shape, got a ${node.kind}`);
+  }
 
   return node;
 };
+
+const labelTextThatChangesItsWordsCrossfadesTextThatKeeps = (words: string, x: number) => (
+  <Text key="t" font={mono} size={10} fill="#ffffff" at={[x, 20]}>
+    {words}
+  </Text>
+);
+
+const labelTextWhoseWordsComeBackInAChainReuses = (words: string) => (
+  <Text key="t" font={mono} size={10} fill="#ffffff" at={[0, 20]}>
+    {words}
+  </Text>
+);
+
+const atAChainOfStatesGoesThroughEachInTurn = (x: number) => (
+  <Shape fill="#000000" key="a" geometry={rect(1, 1)} at={[x, 0]} />
+);
+
+const barsAStaggerStartsEachChangingSiblingLaterWithWhat = (h: number) =>
+  ["a", "b", "c"].map((key) => (
+    <Group key={key}>
+      <Shape fill="#000000" key="bar" geometry={rect(5, h)} />
+      <Shape fill="#000000" key="dot" geometry={circle(h / 4)} />
+    </Group>
+  ));
+
+const barsAStaggerFunctionGivesEachChangingSiblingItsOwn = (h: number) =>
+  ["a", "b", "c"].map((key) => <Shape fill="#000000" key={key} geometry={rect(5, h)} />);
+
+const barsEachMakesEveryChangingSiblingMoveForThatLong = (h: number) =>
+  ["a", "b", "c"].map((key) => <Shape fill="#000000" key={key} geometry={rect(5, h)} />);
+
+const barsEachStartsAtTheStaggerDelayWhenBothAre = (h: number) =>
+  ["a", "b", "c"].map((key) => <Shape fill="#000000" key={key} geometry={rect(5, h)} />);
+
+const barsEachThrowsWhenLongerThanTheSpanPastIt = (h: number) =>
+  ["a", "b", "c"].map((key) => <Shape fill="#000000" key={key} geometry={rect(5, h)} />);
+
+const buildEachThrowsWhenLongerThanTheSpanPastIt =
+  (options: { stagger?: number; each: number }) => () =>
+    made(() =>
+      morph(
+        barsEachThrowsWhenLongerThanTheSpanPastIt(10),
+        barsEachThrowsWhenLongerThanTheSpanPastIt(20),
+        span(1, 1),
+        options,
+      ),
+    );
 
 describe("morph", () => {
   test("a node in both states moves, resizes and recolors over the span", () => {
@@ -202,20 +255,28 @@ describe("morph", () => {
   });
 
   test("text that changes its words crossfades; text that keeps them moves", () => {
-    const label = (words: string, x: number) => (
-      <Text key="t" font={mono} size={10} fill="#ffffff" at={[x, 20]}>
-        {words}
-      </Text>
+    const same = made(() =>
+      morph(
+        labelTextThatChangesItsWordsCrossfadesTextThatKeeps("one", 0),
+        labelTextThatChangesItsWordsCrossfadesTextThatKeeps("one", 30),
+        span(0, 1),
+      ),
     );
-
-    const same = made(() => morph(label("one", 0), label("one", 30), span(0, 1)));
 
     expect(find(same, "t").kind).toBe("text");
 
-    const changed = made(() => morph(label("one", 0), label("two", 30), span(0, 1)));
+    const changed = made(() =>
+      morph(
+        labelTextThatChangesItsWordsCrossfadesTextThatKeeps("one", 0),
+        labelTextThatChangesItsWordsCrossfadesTextThatKeeps("two", 30),
+        span(0, 1),
+      ),
+    );
     const group = find(changed, "t");
 
-    if (group.kind !== "group") throw new Error("expected a group");
+    if (group.kind !== "group") {
+      throw new Error("expected a group");
+    }
     expect(ends(group.at)).toEqual([
       [0, 20],
       [30, 20],
@@ -228,14 +289,8 @@ describe("morph", () => {
   });
 
   test("text whose words come back in a chain reuses the run that drew them", () => {
-    const label = (words: string) => (
-      <Text key="t" font={mono} size={10} fill="#ffffff" at={[0, 20]}>
-        {words}
-      </Text>
-    );
-
     const model = made(() =>
-      morph.between(["one", "two", "one", "two"].map(label), [
+      morph.between(["one", "two", "one", "two"].map(labelTextWhoseWordsComeBackInAChainReuses), [
         span(0, 1),
         span(1.5, 1),
         span(3, 0.5),
@@ -244,7 +299,9 @@ describe("morph", () => {
 
     const group = find(model, "t");
 
-    if (group.kind !== "group") throw new Error("expected a group");
+    if (group.kind !== "group") {
+      throw new Error("expected a group");
+    }
     expect(group.children.map((child) => child.key)).toEqual(["t/0", "t/1"]);
     expect(
       group.children.map((child) => lane(child.layers[0]!.opacity).keys.map((key) => key.value)),
@@ -255,10 +312,19 @@ describe("morph", () => {
   });
 
   test("a chain of states goes through each in turn, and inside a Sequence on its clock", () => {
-    const at = (x: number) => <Shape fill="#000000" key="a" geometry={rect(1, 1)} at={[x, 0]} />;
-
     const chain = shape(
-      made(() => morph.between([at(0), at(10), at(20)], [span(0, 1), span(2, 1)]), 4),
+      made(
+        () =>
+          morph.between(
+            [
+              atAChainOfStatesGoesThroughEachInTurn(0),
+              atAChainOfStatesGoesThroughEachInTurn(10),
+              atAChainOfStatesGoesThroughEachInTurn(20),
+            ],
+            [span(0, 1), span(2, 1)],
+          ),
+        4,
+      ),
       "a",
     );
 
@@ -271,7 +337,15 @@ describe("morph", () => {
     ]);
 
     const placed = shape(
-      made(() => <Sequence when={span(1)}>{morph(at(0), at(10), span(1, 1))}</Sequence>),
+      made(() => (
+        <Sequence when={span(1)}>
+          {morph(
+            atAChainOfStatesGoesThroughEachInTurn(0),
+            atAChainOfStatesGoesThroughEachInTurn(10),
+            span(1, 1),
+          )}
+        </Sequence>
+      )),
       "a",
     );
 
@@ -294,7 +368,7 @@ describe("morph", () => {
     expect(lane(a.at).keys.length).toBeGreaterThan(4);
     expect(Math.max(...lane(a.at).keys.map((key) => key.value[0]))).toBeGreaterThan(40);
     expect(lane(a.geometry).keys.length).toBeGreaterThan(4);
-    expect(lane(a.fill).keys[1]!.ease).toEqual(ease.out);
+    expect(lane(a.fill).keys[1].ease).toEqual(ease.out);
   });
 
   test("morph.between takes a curve per transition", () => {
@@ -315,7 +389,7 @@ describe("morph", () => {
 
     const { keys } = lane(a.at);
 
-    expect([keys[1]!.ease, keys[3]!.ease]).toEqual([ease.linear, ease.in]);
+    expect([keys[1].ease, keys[3]!.ease]).toEqual([ease.linear, ease.in]);
   });
 
   test("a morph and a track take the same default curve", () => {
@@ -330,7 +404,7 @@ describe("morph", () => {
       "a",
     );
 
-    expect(lane(morphed.fill).keys[1]!.ease).toEqual(ease.out);
+    expect(lane(morphed.fill).keys[1].ease).toEqual(ease.out);
 
     const moved = shape(
       made(() => (
@@ -344,51 +418,70 @@ describe("morph", () => {
       "b",
     );
 
-    expect(lane(moved.at).keys[1]!.ease).toEqual(ease.out);
+    expect(lane(moved.at).keys[1].ease).toEqual(ease.out);
   });
 
   test("a stagger starts each changing sibling later, with what it holds, and all end by the span's end", () => {
-    const bars = (h: number) =>
-      ["a", "b", "c"].map((key) => (
-        <Group key={key}>
-          <Shape fill="#000000" key="bar" geometry={rect(5, h)} />
-          <Shape fill="#000000" key="dot" geometry={circle(h / 4)} />
-        </Group>
-      ));
-
-    const model = made(() => morph(bars(10), bars(20), span(1, 1), { stagger: 0.25 }));
+    const model = made(() =>
+      morph(
+        barsAStaggerStartsEachChangingSiblingLaterWithWhat(10),
+        barsAStaggerStartsEachChangingSiblingLaterWithWhat(20),
+        span(1, 1),
+        { stagger: 0.25 },
+      ),
+    );
     const times = (key: string) => lane(shape(model, key).geometry).keys.map((k) => k.t);
 
     expect(times("a/bar")).toEqual([0, 1, 1.5, 4]);
     expect(times("a/dot")).toEqual([0, 1, 1.5, 4]);
     expect(times("c/bar")).toEqual([0, 1.5, 2, 4]);
-    expect(() => made(() => morph(bars(10), bars(20), span(1, 1), { stagger: 0.5 }))).toThrow(
-      "delays the last of the 3 things",
-    );
+    expect(() =>
+      made(() =>
+        morph(
+          barsAStaggerStartsEachChangingSiblingLaterWithWhat(10),
+          barsAStaggerStartsEachChangingSiblingLaterWithWhat(20),
+          span(1, 1),
+          { stagger: 0.5 },
+        ),
+      ),
+    ).toThrow("delays the last of the 3 things");
   });
 
   test("a stagger function gives each changing sibling its own delay, and must return 0 or more", () => {
-    const bars = (h: number) =>
-      ["a", "b", "c"].map((key) => <Shape fill="#000000" key={key} geometry={rect(5, h)} />);
-
     const model = made(() =>
-      morph(bars(10), bars(20), span(1, 1), { stagger: (i, count) => (count - 1 - i) * 0.25 }),
+      morph(
+        barsAStaggerFunctionGivesEachChangingSiblingItsOwn(10),
+        barsAStaggerFunctionGivesEachChangingSiblingItsOwn(20),
+        span(1, 1),
+        { stagger: (i, count) => (count - 1 - i) * 0.25 },
+      ),
     );
 
     const times = (key: string) => lane(shape(model, key).geometry).keys.map((k) => k.t);
 
     expect(times("c")).toEqual([0, 1, 1.5, 4]);
     expect(times("a")).toEqual([0, 1.5, 2, 4]);
-    expect(() => made(() => morph(bars(10), bars(20), span(1, 1), { stagger: () => -1 }))).toThrow(
-      "delay of 0 or more seconds",
-    );
+    expect(() =>
+      made(() =>
+        morph(
+          barsAStaggerFunctionGivesEachChangingSiblingItsOwn(10),
+          barsAStaggerFunctionGivesEachChangingSiblingItsOwn(20),
+          span(1, 1),
+          { stagger: () => -1 },
+        ),
+      ),
+    ).toThrow("delay of 0 or more seconds");
   });
 
   test("each makes every changing sibling move for that long, spread over the span without a stagger", () => {
-    const bars = (h: number) =>
-      ["a", "b", "c"].map((key) => <Shape fill="#000000" key={key} geometry={rect(5, h)} />);
-
-    const model = made(() => morph(bars(10), bars(20), span(1, 1), { each: 0.4 }));
+    const model = made(() =>
+      morph(
+        barsEachMakesEveryChangingSiblingMoveForThatLong(10),
+        barsEachMakesEveryChangingSiblingMoveForThatLong(20),
+        span(1, 1),
+        { each: 0.4 },
+      ),
+    );
     const times = (key: string) => lane(shape(model, key).geometry).keys.map((k) => k.t);
 
     for (const [key, start] of [
@@ -404,10 +497,14 @@ describe("morph", () => {
   });
 
   test("each starts at the stagger delay when both are given", () => {
-    const bars = (h: number) =>
-      ["a", "b", "c"].map((key) => <Shape fill="#000000" key={key} geometry={rect(5, h)} />);
-
-    const model = made(() => morph(bars(10), bars(20), span(1, 1), { stagger: 0.25, each: 0.4 }));
+    const model = made(() =>
+      morph(
+        barsEachStartsAtTheStaggerDelayWhenBothAre(10),
+        barsEachStartsAtTheStaggerDelayWhenBothAre(20),
+        span(1, 1),
+        { stagger: 0.25, each: 0.4 },
+      ),
+    );
     const times = (key: string) => lane(shape(model, key).geometry).keys.map((k) => k.t);
 
     expect(times("a").slice(1, 3)).toEqual([1, 1.4]);
@@ -416,16 +513,14 @@ describe("morph", () => {
   });
 
   test("each throws when longer than the span, past it with the stagger, or not above 0", () => {
-    const bars = (h: number) =>
-      ["a", "b", "c"].map((key) => <Shape fill="#000000" key={key} geometry={rect(5, h)} />);
+    expect(buildEachThrowsWhenLongerThanTheSpanPastIt({ each: 1.5 })).toThrow("longer than its");
+    expect(buildEachThrowsWhenLongerThanTheSpanPastIt({ stagger: 0.4, each: 0.5 })).toThrow(
+      "ends after the",
+    );
 
-    const build = (options: { stagger?: number; each: number }) => () =>
-      made(() => morph(bars(10), bars(20), span(1, 1), options));
-
-    expect(build({ each: 1.5 })).toThrow("longer than its");
-    expect(build({ stagger: 0.4, each: 0.5 })).toThrow("ends after the");
-
-    for (const each of [0, -1, Number.NaN]) expect(build({ each })).toThrow("more than 0 seconds");
+    for (const each of [0, -1, Number.NaN]) {
+      expect(buildEachThrowsWhenLongerThanTheSpanPastIt({ each })).toThrow("more than 0 seconds");
+    }
   });
 
   test("a track the states agree on is kept; one that differs between states throws, naming the key", () => {
@@ -608,7 +703,7 @@ describe("different paths", () => {
   });
 
   test("paths with other fill rules don't blend", () => {
-    const contours: Model.Contour[] = [
+    const contours: Array<Model.Contour> = [
       {
         start: [0, 0],
         curves: [
@@ -630,36 +725,41 @@ describe("different paths", () => {
   });
 });
 
-describe("boxes and hit tests", () => {
-  const picture = () =>
-    made(() => (
-      <Group>
-        <Shape fill="#000000" key="back" geometry={rect(200, 100)} />
-        <Group key="card" offset={[50, 20]}>
-          <Shape fill="#000000" key="face" geometry={rect(40, 40)} />
-          <Shape fill="#000000" key="pip" geometry={circle(5)} anchor="center" at={[20, 20]} />
-        </Group>
-        <Shape fill="#000000" key="ghost" geometry={rect(200, 100)} opacity={0} />
-        <Shape
-          fill="#000000"
-          key="mover"
-          geometry={rect(10, 10)}
-          at={track<Model.Vec>([150, 10]).to([150, 70], span(0, 1))}
-        />
+const pictureBoxesAndHitTests = () =>
+  made(() => (
+    <Group>
+      <Shape fill="#000000" key="back" geometry={rect(200, 100)} />
+      <Group key="card" offset={[50, 20]}>
+        <Shape fill="#000000" key="face" geometry={rect(40, 40)} />
+        <Shape fill="#000000" key="pip" geometry={circle(5)} anchor="center" at={[20, 20]} />
       </Group>
-    ));
+      <Shape fill="#000000" key="ghost" geometry={rect(200, 100)} opacity={0} />
+      <Shape
+        fill="#000000"
+        key="mover"
+        geometry={rect(10, 10)}
+        at={track<Model.Vec>([150, 10]).to([150, 70], span(0, 1))}
+      />
+    </Group>
+  ));
 
+describe("boxes and hit tests", () => {
   test("boxesOf places every node in the scene's coordinates, at rest or at a time", () => {
-    const boxes = boxesOf(picture());
+    const boxes = boxesOf(pictureBoxesAndHitTests());
 
     expect(boxes.root).toEqual({ x: 0, y: 0, width: 200, height: 100 });
     expect(boxes["card"]).toEqual({ x: 50, y: 20, width: 40, height: 40 });
     expect(boxes["card/pip"]).toEqual({ x: 65, y: 35, width: 10, height: 10 });
-    expect(boxesOf(picture(), 2).mover).toEqual({ x: 150, y: 70, width: 10, height: 10 });
+    expect(boxesOf(pictureBoxesAndHitTests(), 2).mover).toEqual({
+      x: 150,
+      y: 70,
+      width: 10,
+      height: 10,
+    });
   });
 
   test("hitTest finds the deepest, topmost node shown under a point", () => {
-    const model = picture();
+    const model = pictureBoxesAndHitTests();
 
     expect(hitTest(model, [70, 40])?.key).toBe("card/pip");
     expect(hitTest(model, [52, 22])?.key).toBe("card/face");
@@ -717,32 +817,51 @@ describe("source locations", () => {
   });
 });
 
-describe("morph between containers", () => {
-  const card = (key: string, width = 40) => (
-    <Shape key={key} geometry={rect(width, 20)} fill="#123456" />
-  );
+const cardMorphBetweenContainers = (key: string, width = 40) => (
+  <Shape key={key} geometry={rect(width, 20)} fill="#123456" />
+);
 
-  const board = (left: string[], right: string[]) => (
-    <Stack key="board" direction="row" gap={20}>
-      <Stack key="todo" gap={10} width={60}>
-        {left.map((key) => card(key))}
-      </Stack>
-      <Stack key="doing" gap={10} width={60}>
-        {right.map((key) => card(key))}
-      </Stack>
+const movingMorphBetweenContainers = (a: SceneElement, b: SceneElement): Model.Scene =>
+  scene({ size: [200, 100], duration: 4, title: "Test" }, () => morph(a, b, span(1, 2)));
+
+const clippedANodeThatWouldLeaveAContainerThatClips = (
+  left: Array<string>,
+  right: Array<string>,
+) => (
+  <Stack key="board" direction="row" gap={20}>
+    <Stack key="todo" gap={10} width={60} clip={rect(60, 60)}>
+      {left.map((key) => cardMorphBetweenContainers(key))}
     </Stack>
-  );
+    <Stack key="doing" gap={10} width={60}>
+      {right.map((key) => cardMorphBetweenContainers(key))}
+    </Stack>
+  </Stack>
+);
 
-  const moving = (a: SceneElement, b: SceneElement): Model.Scene =>
-    scene({ size: [200, 100], duration: 4, title: "Test" }, () => morph(a, b, span(1, 2)));
+const boardMorphBetweenContainers = (left: Array<string>, right: Array<string>) => (
+  <Stack key="board" direction="row" gap={20}>
+    <Stack key="todo" gap={10} width={60}>
+      {left.map((key) => cardMorphBetweenContainers(key))}
+    </Stack>
+    <Stack key="doing" gap={10} width={60}>
+      {right.map((key) => cardMorphBetweenContainers(key))}
+    </Stack>
+  </Stack>
+);
 
+describe("morph between containers", () => {
   test("a key that changes containers travels from its old box to its new one, above the columns", () => {
-    const model = moving(board(["a", "b"], ["c"]), board(["b"], ["c", "a"]));
+    const model = movingMorphBetweenContainers(
+      boardMorphBetweenContainers(["a", "b"], ["c"]),
+      boardMorphBetweenContainers(["b"], ["c", "a"]),
+    );
 
     const at = (t: number): [number, number] => {
       const box = boxesOf(model, t)["board/doing/a"];
 
-      if (!box) throw new Error("board/doing/a has no box");
+      if (!box) {
+        throw new Error("board/doing/a has no box");
+      }
 
       return [box.x, box.y];
     };
@@ -758,7 +877,10 @@ describe("morph between containers", () => {
   });
 
   test("it moves instead of fading, and siblings reflow by moving", () => {
-    const model = moving(board(["a", "b"], ["c"]), board(["b"], ["c", "a"]));
+    const model = movingMorphBetweenContainers(
+      boardMorphBetweenContainers(["a", "b"], ["c"]),
+      boardMorphBetweenContainers(["b"], ["c", "a"]),
+    );
     const a = find(model, "board/doing/a");
     const b = find(model, "board/todo/b");
 
@@ -769,10 +891,15 @@ describe("morph between containers", () => {
   });
 
   test("the travelling node is drawn after both containers", () => {
-    const model = moving(board(["a"], []), board([], ["a"]));
+    const model = movingMorphBetweenContainers(
+      boardMorphBetweenContainers(["a"], []),
+      boardMorphBetweenContainers([], ["a"]),
+    );
     const root = find(model, "board");
 
-    if (root.kind !== "group") throw new Error("board is not a group");
+    if (root.kind !== "group") {
+      throw new Error("board is not a group");
+    }
 
     expect(root.children.map((child) => child.key)).toEqual([
       "board/todo",
@@ -782,7 +909,10 @@ describe("morph between containers", () => {
   });
 
   test("a key that repeats inside a state keeps matching per parent", () => {
-    const model = moving(board(["a"], ["a"]), board([], ["a"]));
+    const model = movingMorphBetweenContainers(
+      boardMorphBetweenContainers(["a"], ["a"]),
+      boardMorphBetweenContainers([], ["a"]),
+    );
     const todo = find(model, "board/todo/a");
 
     expect(todo.layers.length).toBeGreaterThan(0);
@@ -790,18 +920,10 @@ describe("morph between containers", () => {
   });
 
   test("a node that would leave a container that clips fades out and in instead of travelling", () => {
-    const clipped = (left: string[], right: string[]) => (
-      <Stack key="board" direction="row" gap={20}>
-        <Stack key="todo" gap={10} width={60} clip={rect(60, 60)}>
-          {left.map((key) => card(key))}
-        </Stack>
-        <Stack key="doing" gap={10} width={60}>
-          {right.map((key) => card(key))}
-        </Stack>
-      </Stack>
+    const model = movingMorphBetweenContainers(
+      clippedANodeThatWouldLeaveAContainerThatClips(["a"], []),
+      clippedANodeThatWouldLeaveAContainerThatClips([], ["a"]),
     );
-
-    const model = moving(clipped(["a"], []), clipped([], ["a"]));
 
     expect(find(model, "board/todo/a").layers.length).toBeGreaterThan(0);
     expect(find(model, "board/doing/a").layers.length).toBeGreaterThan(0);

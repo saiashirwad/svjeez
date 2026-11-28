@@ -1,20 +1,9 @@
 /** @jsxImportSource svjeez */
 import { describe, expect, test } from "bun:test";
-import {
-  Group,
-  Shape,
-  Stack,
-  Text,
-  ease,
-  font,
-  rect,
-  scene,
-  span,
-  timeAt,
-  track,
-  type Vec,
-} from "svjeez";
-import { check, describe as describeScene, type Model } from "svjeez/tools";
+import { Group, Shape, Stack, Text, ease, font, rect, scene, span, timeAt, track } from "svjeez";
+import type { Vec } from "svjeez";
+import { check, describe as describeScene } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const regular = await font.load(fontFixture("ABeeZee-Regular"));
@@ -138,12 +127,16 @@ describe("origin.frame and Stack baseline / negative gap / child-named errors", 
 
     const row = model.root.children[0]!;
 
-    if (row.kind !== "group") throw new Error("expected group");
+    if (row.kind !== "group") {
+      throw new Error("expected group");
+    }
 
     const big = row.children.find((c): c is Model.TextNode => c.key === "row/big")!;
     const small = row.children.find((c): c is Model.TextNode => c.key === "row/small")!;
 
-    if (!Array.isArray(big.at) || !Array.isArray(small.at)) throw new Error("expected static at");
+    if (!Array.isArray(big.at) || !Array.isArray(small.at)) {
+      throw new Error("expected static at");
+    }
     const bigY = big.at[1] + big.lines[0]!.at[1];
     const smallY = small.at[1] + small.lines[0]!.at[1];
 

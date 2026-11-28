@@ -1,5 +1,6 @@
 import { Lettering, casual, handwrite } from "@svjeez/fonts/handwriting";
-import { Group, Shape, ease, path, span, track, type SceneElement, type Vec } from "svjeez";
+import { Group, Shape, ease, path, span, track } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { theme } from "./kit";
 
 /** The marker the landing page writes in. */

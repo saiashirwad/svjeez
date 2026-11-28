@@ -3,9 +3,11 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import type { Problem } from "svjeez/tools";
-import { typeErrors, type Hint } from "svjeez/typecheck";
-import type * as TS from "typescript";
-import { assets, type Assets } from "./assets";
+import { typeErrors } from "svjeez/typecheck";
+import type { Hint } from "svjeez/typecheck";
+import type TS from "typescript";
+import { assets } from "./assets";
+import type { Assets } from "./assets";
 
 const cacheRoot = (): string =>
   join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "svjeez", "bin");
@@ -22,10 +24,12 @@ const unpack = async (dir: string, files: Readonly<Record<string, string>>): Pro
   }
 
   await mkdir(dirname(dir), { recursive: true });
-  await rename(staging, dir).catch(async (error: NodeJS.ErrnoException) => {
+  await rename(staging, dir).catch(async (error: unknown) => {
     await rm(staging, { recursive: true, force: true });
 
-    if (!existsSync(dir)) throw error;
+    if (!existsSync(dir)) {
+      throw error;
+    }
   });
 };
 
@@ -40,18 +44,19 @@ export const unpacked = async (): Promise<{ readonly dir: string; readonly asset
   const given = await assets();
   const dir = join(cacheRoot(), given.hash);
 
-  if (!existsSync(join(dir, "types")))
+  if (!existsSync(join(dir, "types"))) {
     await unpack(dir, {
       ...prefixed("types", given.types),
       ...prefixed("lib", given.libs),
       ...prefixed("node_modules", given.node),
     });
+  }
 
   return { dir, assets: given };
 };
 
 /** The paths that send each module a scene can import to its declaration file under types/. */
-export const pathsFor = (given: Assets, types: string): Record<string, string[]> =>
+export const pathsFor = (given: Assets, types: string): Record<string, [string]> =>
   Object.fromEntries(
     Object.entries(given.specifiers).map(([specifier, path]) => [specifier, [join(types, path)]]),
   );
@@ -73,7 +78,7 @@ export const COMPILER_OPTIONS = {
 } as const;
 
 const hint =
-  (carried: readonly string[]): Hint =>
+  (carried: ReadonlyArray<string>): Hint =>
   (diagnostic) =>
     diagnostic.code === 2307
       ? `The svjeez binary carries ${carried.join(", ")}; any other package needs a node_modules beside the scene.`
@@ -82,7 +87,7 @@ const hint =
 let typescript: Promise<typeof TS> | undefined;
 
 /** Type errors in a scene file and the local files it imports, as check problems. */
-export const typeProblems = async (file: string): Promise<readonly Problem[]> => {
+export const typeProblems = async (file: string): Promise<ReadonlyArray<Problem>> => {
   const ts = await (typescript ??= import("typescript").then((module) => module.default));
   const { dir, assets: given } = await unpacked();
   const lib = join(dir, "lib");
@@ -117,7 +122,7 @@ export const tsconfigFor = (given: Assets, folder: string, home: string) => ({
     paths: Object.fromEntries(
       Object.entries(pathsFor(given, join(home, "types"))).map(([specifier, [path]]) => [
         specifier,
-        [forward(folder, path!)],
+        [forward(folder, path)],
       ]),
     ),
   },

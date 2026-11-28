@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Shape, circle, line, scene, span, track, type SceneElement } from "svjeez";
+import { Shape, circle, line, scene, span, track } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { check, svg } from "svjeez/tools";
 
 const make = (shape: () => SceneElement) =>

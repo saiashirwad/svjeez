@@ -48,18 +48,22 @@ const isInert = (node: Element): boolean => INERT.has(node.tag) || node.tag.star
 const isElement = (node: SvgNode): node is Element => node.kind === "element";
 
 /** A fragment writes its children in its place, so they are the group's children too. */
-const flat = (children: readonly SvgNode[]): Element[] =>
+const flat = (children: ReadonlyArray<SvgNode>): Array<Element> =>
   children.flatMap((child) =>
     child.kind === "fragment" ? flat(child.children) : isElement(child) ? [child] : [],
   );
 
-const drawnBy = (node: Element): Element[] =>
+const drawnBy = (node: Element): Array<Element> =>
   flat(node.children).filter((child) => !isInert(child));
 
 const covered = (node: Element, name: string): boolean => {
-  if (node.attrs[name] !== undefined || node.tag === "image") return true;
+  if (node.attrs[name] !== undefined || node.tag === "image") {
+    return true;
+  }
 
-  if (FONT.has(name) && SHAPES.has(node.tag)) return true;
+  if (FONT.has(name) && SHAPES.has(node.tag)) {
+    return true;
+  }
 
   return node.tag === "g" && drawnBy(node).every((child) => covered(child, name));
 };
@@ -69,30 +73,43 @@ const animatedBy = (css: string): ReadonlyMap<string, ReadonlySet<string>> => {
   const frames = new Map<string, Set<string>>();
 
   for (const [, name, body] of css.matchAll(/@keyframes ([\w-]+)\{((?:[^{}]*\{[^}]*\})*)\}/g)) {
+    if (name === undefined || body === undefined) {
+      continue;
+    }
     const set = new Set<string>();
 
-    for (const [, property] of body!.matchAll(/(?:^|[{;])\s*([a-z-]+)\s*:/g)) set.add(property!);
-    frames.set(name!, set);
+    for (const [, property] of body.matchAll(/(?:^|[{;])\s*([a-z-]+)\s*:/g)) {
+      if (property !== undefined) {
+        set.add(property);
+      }
+    }
+    frames.set(name, set);
   }
 
   const classes = new Map<string, Set<string>>();
 
   for (const [, name, list] of css.matchAll(/\.([\w-]+)\{animation-name:([^;}]*)/g)) {
+    if (name === undefined || list === undefined) {
+      continue;
+    }
     const set = new Set<string>();
 
-    for (const frame of list!.split(","))
-      for (const property of frames.get(frame.trim()) ?? []) set.add(property);
-    classes.set(name!, set);
+    for (const frame of list.split(",")) {
+      for (const property of frames.get(frame.trim()) ?? []) {
+        set.add(property);
+      }
+    }
+    classes.set(name, set);
   }
 
   return classes;
 };
 
 export const inherit = (
-  body: readonly SvgNode[],
+  body: ReadonlyArray<SvgNode>,
   css: string,
   prefix: string,
-): readonly SvgNode[] => {
+): ReadonlyArray<SvgNode> => {
   const classes = animatedBy(css);
   const plain = new Set(["a", "fb", "dm", "ds", "sl", "sd"].map((name) => prefix + name));
 
@@ -100,62 +117,79 @@ export const inherit = (
   const moves = (node: Element, name: string): boolean => {
     const style = String(node.attrs.style ?? "");
 
-    if (new RegExp(`(?:^|;)\\s*${name}\\s*:`).test(style)) return true;
+    if (new RegExp(`(?:^|;)\\s*${name}\\s*:`).test(style)) {
+      return true;
+    }
 
     if (
       flat(node.children).some(
         (child) => INERT.has(child.tag) && child.attrs.attributeName === name,
       )
-    )
+    ) {
       return true;
+    }
 
     return String(node.attrs.class ?? "")
       .split(/\s+/)
       .filter(Boolean)
-      .some((each) =>
-        plain.has(each) ? false : !(classes.get(each) && !classes.get(each)!.has(name)),
-      );
+      .some((each) => !plain.has(each) && (classes.get(each)?.has(name) ?? true));
   };
 
   const grouped = (node: Element): Element => {
     const drawn = drawnBy(node);
 
-    if (node.tag !== "g" || drawn.length < 2) return node;
+    if (node.tag !== "g" || drawn.length < 2) {
+      return node;
+    }
     const attrs = { ...node.attrs };
     const dropped = new Map<Element, Set<string>>();
 
     for (const name of INHERITED) {
-      if (moves(node, name)) continue;
+      if (moves(node, name)) {
+        continue;
+      }
       let value = attrs[name] === undefined ? undefined : String(attrs[name]);
 
       if (value === undefined) {
-        if (!drawn.every((child) => covered(child, name))) continue;
+        if (!drawn.every((child) => covered(child, name))) {
+          continue;
+        }
         const counts = new Map<string, number>();
 
-        for (const child of drawn)
-          if (child.attrs[name] !== undefined)
+        for (const child of drawn) {
+          if (child.attrs[name] !== undefined) {
             counts.set(String(child.attrs[name]), (counts.get(String(child.attrs[name])) ?? 0) + 1);
+          }
+        }
 
         const [best] = [...counts].reduce<[string, number] | undefined>(
           (top, entry) => (top === undefined || entry[1] > top[1] ? entry : top),
           undefined,
         ) ?? [undefined];
 
-        if (best === undefined || counts.get(best)! < 2) continue;
+        if (best === undefined || (counts.get(best) ?? 0) < 2) {
+          continue;
+        }
         value = best;
         attrs[name] = value;
       }
 
-      for (const child of drawn)
-        if (child.attrs[name] !== undefined && String(child.attrs[name]) === value)
+      for (const child of drawn) {
+        if (child.attrs[name] !== undefined && String(child.attrs[name]) === value) {
           dropped.set(child, (dropped.get(child) ?? new Set()).add(name));
+        }
+      }
     }
 
     const drop = (child: SvgNode): SvgNode => {
-      if (child.kind === "fragment") return { ...child, children: child.children.map(drop) };
+      if (child.kind === "fragment") {
+        return { ...child, children: child.children.map(drop) };
+      }
       const names = isElement(child) ? dropped.get(child) : undefined;
 
-      if (!names || !isElement(child)) return child;
+      if (!names || !isElement(child)) {
+        return child;
+      }
 
       return {
         ...child,
@@ -167,9 +201,13 @@ export const inherit = (
   };
 
   const visit = (node: SvgNode): SvgNode => {
-    if (node.kind === "fragment") return { ...node, children: node.children.map(visit) };
+    if (node.kind === "fragment") {
+      return { ...node, children: node.children.map(visit) };
+    }
 
-    if (node.kind !== "element") return node;
+    if (node.kind !== "element") {
+      return node;
+    }
 
     return grouped({ ...node, children: node.children.map(visit) });
   };

@@ -1,4 +1,5 @@
-import { plugin, type PluginBuilder } from "bun";
+import { plugin } from "bun";
+import type { PluginBuilder } from "bun";
 import { fileURLToPath } from "node:url";
 
 const LOADERS = {
@@ -15,7 +16,7 @@ const LOADERS = {
 const here = fileURLToPath(new URL(".", import.meta.url));
 
 const skip = new RegExp(
-  `^(?!${here.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|.*/node_modules/).*\\.[cm]?[jt]sx?$`,
+  `^(?!${here.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}|.*/node_modules/).*\\.[cm]?[jt]sx?$`,
 );
 
 const SVELTE = /^(?!.*\/node_modules\/).*\.svelte$/;
@@ -33,16 +34,21 @@ type Load = Parameters<PluginBuilder["onLoad"]>[1];
 const withSvelte = async (build: PluginBuilder): Promise<Load | undefined> => {
   const found = await import("bun-plugin-svelte").catch(() => undefined);
 
-  if (!found) return;
+  if (!found) {
+    return;
+  }
 
   let loadSvelte: Load | undefined;
 
   // SAFETY: the plugin only calls `config`, `onLoad` and `onResolve` on its builder, and this forwards all three.
-  const forward = {
-    config: build.config,
+  const forward: PluginBuilder = {
+    ...build,
     onLoad: (constraints, callback) => {
-      if (constraints.filter.test("Component.svelte")) loadSvelte = callback;
-      else build.onLoad(constraints, callback);
+      if (constraints.filter.test("Component.svelte")) {
+        loadSvelte = callback;
+      } else {
+        build.onLoad(constraints, callback);
+      }
 
       return forward;
     },
@@ -51,9 +57,9 @@ const withSvelte = async (build: PluginBuilder): Promise<Load | undefined> => {
 
       return forward;
     },
-  } as PluginBuilder;
+  };
 
-  found.SveltePlugin({ development: true }).setup(forward);
+  await found.SveltePlugin({ development: true }).setup(forward);
 
   return loadSvelte;
 };
@@ -68,19 +74,25 @@ await plugin({
   async setup(build) {
     const loadSvelte = await withSvelte(build);
 
-    if (loadSvelte)
+    if (loadSvelte) {
       build.onLoad({ filter: SVELTE }, async (args) => {
         const loaded = await loadSvelte(args);
 
-        // SAFETY: `bun-plugin-svelte` answers with `{ contents, loader }`.
-        const { contents, loader } = loaded as { contents: string; loader: "ts" };
+        if (!loaded || !("contents" in loaded) || typeof loaded.contents !== "string") {
+          throw new Error("Svelte loader did not return source text");
+        }
+        const { contents, loader } = loaded;
 
         return { loader, contents: contents + register(args.path) };
       });
+    }
 
     build.onLoad({ filter: skip }, async ({ path }) => {
-      // SAFETY: the filter only lets the extensions in `LOADERS` through.
-      const loader = LOADERS[path.slice(path.lastIndexOf(".") + 1) as keyof typeof LOADERS];
+      const extension = path.slice(path.lastIndexOf(".") + 1);
+      const loader = Object.entries(LOADERS).find(([name]) => name === extension)?.[1];
+      if (!loader) {
+        throw new Error(`Unsupported module extension: ${extension}`);
+      }
       const source = await Bun.file(path).text();
 
       return { loader, contents: source + register(path) };

@@ -1,5 +1,4 @@
 import {
-  type Vec,
   font,
   picture,
   Align,
@@ -22,6 +21,7 @@ import {
   tokens,
   track,
 } from "svjeez";
+import type { Vec } from "svjeez";
 import { fontFixture } from "../../../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("SpaceMono-Regular"));

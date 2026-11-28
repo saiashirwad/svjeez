@@ -44,16 +44,17 @@ const BASELINE = {
   "baseline-right": 1,
 } as const;
 
-const isPlace = (name: Exclude<TextAnchorPlace, readonly number[]>): name is keyof typeof PLACES =>
-  Object.hasOwn(PLACES, name);
+const isPlace = (
+  name: Exclude<TextAnchorPlace, ReadonlyArray<number>>,
+): name is keyof typeof PLACES => Object.hasOwn(PLACES, name);
 
 const isBaseline = (
-  name: Exclude<TextAnchorPlace, readonly number[]>,
+  name: Exclude<TextAnchorPlace, ReadonlyArray<number>>,
 ): name is keyof typeof BASELINE => Object.hasOwn(BASELINE, name);
 
 const isName = (
   value: TextAnchorPlace | undefined,
-): value is Exclude<TextAnchorPlace, readonly number[]> => typeof value === "string";
+): value is Exclude<TextAnchorPlace, ReadonlyArray<number>> => typeof value === "string";
 
 export const pinned = (
   anchor: TextAnchorPlace | undefined,
@@ -61,26 +62,33 @@ export const pinned = (
   where: string,
   baseline?: number,
 ): Vec => {
-  if (anchor === undefined) return [box.x, box.y];
+  if (anchor === undefined) {
+    return [box.x, box.y];
+  }
   const named = isName(anchor) && isPlace(anchor) ? PLACES[anchor] : undefined;
   const along = isName(anchor) && isBaseline(anchor) ? BASELINE[anchor] : undefined;
 
-  if (!named && !isPoint(anchor) && along === undefined)
+  if (!named && !isPoint(anchor) && along === undefined) {
     throw new SceneError(
       `anchor on ${where} takes a place, one of ${PLACE_LIST}${baseline === undefined ? "" : ', or on a text "baseline-left", "baseline", "baseline-center" or "baseline-right"'}, or two fractions of the box such as [0.5, 1], got ${isName(anchor) ? `"${anchor}"` : JSON.stringify(anchor)}.`,
     );
+  }
 
-  if (along !== undefined && baseline === undefined)
+  if (along !== undefined && baseline === undefined) {
     throw new SceneError(
       `anchor="${String(anchor)}" on ${where} names a baseline, which only a <Text> has. Use a place on the box, such as "bottom".`,
     );
+  }
 
-  if (box.width === 0 && box.height === 0)
+  if (box.width === 0 && box.height === 0) {
     throw new SceneError(
       `anchor on ${where} names a point of its box, but the box is empty: it draws nothing at rest. Drop anchor and place it by at alone.`,
     );
+  }
 
-  if (along !== undefined) return [box.x + box.width * along, baseline!];
+  if (along !== undefined && baseline !== undefined) {
+    return [box.x + box.width * along, baseline];
+  }
   const [u, v] = named ?? (isPoint(anchor) ? anchor : [0, 0]);
 
   return [box.x + box.width * u, box.y + box.height * v];
@@ -94,21 +102,29 @@ export const homeOf = (
   box: Box,
   framed = false,
 ): Vec => {
-  if (framed) return [0, 0];
+  if (framed) {
+    return [0, 0];
+  }
 
   return pinned(anchor, box, names.named(node.key), kind === "text" ? baselineOf(node) : undefined);
 };
 
 const baselineOf = (node: SceneNode): number => {
-  if (node.kind === "text") return node.lines[0]?.at[1] ?? 0;
+  if (node.kind === "text") {
+    return node.lines[0]?.at[1] ?? 0;
+  }
 
   return node.kind === "group" && node.children[0] ? baselineOf(node.children[0]) : 0;
 };
 
 export const homed = (at: Animated<Vec>, home: Vec): Animated<Vec> => {
-  if (home[0] === 0 && home[1] === 0) return at;
+  if (home[0] === 0 && home[1] === 0) {
+    return at;
+  }
 
-  if (!isLane(at)) return sub(at, home);
+  if (!isLane(at)) {
+    return sub(at, home);
+  }
 
   const [head, next, ...rest] = at.keys.map((key) => ({
     ...key,
@@ -116,5 +132,9 @@ export const homed = (at: Animated<Vec>, home: Vec): Animated<Vec> => {
     ...(key.via && { via: [sub(key.via[0], home), sub(key.via[1], home)] as const }),
   }));
 
-  return { ...at, keys: [head!, next!, ...rest] };
+  if (head === undefined || next === undefined) {
+    throw new SceneError("An animated position needs at least two keys.");
+  }
+
+  return { ...at, keys: [head, next, ...rest] };
 };

@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import vm from "node:vm";
 import { Effect, Layer } from "effect";
+// eslint-disable-next-line import/no-namespace -- Supply the whole runtime namespace to the test module loader.
 import * as svjeez from "svjeez";
+// eslint-disable-next-line import/no-namespace -- Supply the whole JSX runtime namespace to the test module loader.
 import * as jsxDevRuntime from "svjeez/jsx-dev-runtime";
+// eslint-disable-next-line import/no-namespace -- Supply the whole tooling namespace to the test module loader.
 import * as tools from "svjeez/tools";
 import {
   BrowserRunner,
@@ -15,14 +18,17 @@ import {
   WorkerLoaderRunner,
   bunRunner,
   compile,
-  type CompileOptions,
-  type Files,
-  type WorkerCode,
-  type WorkerEntrypoint,
-  type WorkerLoader,
+} from "../src/index.ts";
+import type {
+  CompileOptions,
+  Files,
+  WorkerCode,
+  WorkerEntrypoint,
+  WorkerLoader,
 } from "../src/index.ts";
 
-import { instantiate, type Define } from "../src/commonjs.ts";
+import { instantiate } from "../src/commonjs.ts";
+import type { Define } from "../src/commonjs.ts";
 
 import type { Namespace } from "../src/program.ts";
 
@@ -89,12 +95,20 @@ const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 const failed = async (files: Files, opts: CompileOptions = options) => {
   const error = await run(Effect.flip(compiled(files, opts)));
 
-  if (!(error instanceof CompileError)) throw new Error(`expected a CompileError, got ${error}`);
+  if (!(error instanceof CompileError)) {
+    throw new Error(`expected a CompileError, got ${error}`);
+  }
 
   return error;
 };
 
 const place = (error: CompileError) => `${error.file}:${error.line}:${error.col}`;
+
+const scan = (code: string) =>
+  failed({ "scene.tsx": `import { scene } from "svjeez";\n${code}\n` });
+
+const compileWith = (runner: ReturnType<typeof WorkerLoaderRunner>, files: Files = MULTI) =>
+  run(compile(files, options).pipe(Effect.provide(runner)));
 
 describe("compile", () => {
   test("renders a single file with data-svz-id", async () => {
@@ -330,9 +344,6 @@ describe("file paths", () => {
 });
 
 describe("static scan", () => {
-  const scan = (code: string) =>
-    failed({ "scene.tsx": `import { scene } from "svjeez";\n${code}\n` });
-
   test("refuses eval", async () => {
     const error = await scan("export const x = eval('1');");
 
@@ -587,13 +598,14 @@ const isEntrypoint = (value: Namespace[string] | undefined): value is WorkerEntr
 
 /** A stand-in for `env.LOADER` that records what it was asked to start, and runs the worker in this process. */
 const fakeLoader = () => {
-  const codes: WorkerCode[] = [];
-  const ids: string[] = [];
+  const codes: Array<WorkerCode> = [];
+  const ids: Array<string> = [];
 
   const engine: Define = {
     name: "vm",
     define: (code, path) =>
       // SAFETY: compiled with those two parameters.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- compileFunction cannot infer the signature from its parameter names.
       vm.compileFunction(code, ["require", "exports"], { filename: path }) as ReturnType<
         Define["define"]
       >,
@@ -631,14 +643,19 @@ const fakeLoader = () => {
 
               const host = entry["default"];
 
-              if (!isEntrypoint(host)) throw new Error("The host module has no fetch.");
+              if (!isEntrypoint(host)) {
+                throw new Error("The host module has no fetch.");
+              }
 
               return await host.fetch(request);
-            } catch (thrown) {
-              if (!(thrown instanceof CompileError)) throw thrown;
+            } catch (error) {
+              if (!(error instanceof CompileError)) {
+                throw error;
+              }
 
               throw new Error(
-                `Failed to start Worker:\nUncaught Error: ${thrown.message}\n    at /${thrown.file}:${thrown.line}:${thrown.col}`,
+                `Failed to start Worker:\nUncaught Error: ${error.message}\n    at /${error.file}:${error.line}:${error.col}`,
+                { cause: error },
               );
             }
           },
@@ -691,7 +708,7 @@ describe("WorkerLoaderRunner", () => {
     expect(card).not.toContain('"../');
     expect(worker?.modules["scene.tsx"]?.js).toContain('from "/groups/card.tsx"');
 
-    expect(await program.render({})).toBeDefined();
+    expect(await run(program.render({}))).toBeDefined();
   });
 
   test("draws, describes and reports through the isolate", async () => {
@@ -783,35 +800,30 @@ export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }
     const { loader, ids } = fakeLoader();
     const libraries = { ...BUNDLES, "svjeez/tools": "// other bundle" };
 
-    const compileWith = (files: Files, runner: ReturnType<typeof WorkerLoaderRunner>) =>
-      run(compile(files, options).pipe(Effect.provide(runner)));
-
-    await compileWith(MULTI, WorkerLoaderRunner(loader, { libraries: BUNDLES }));
-    await compileWith(MULTI, WorkerLoaderRunner(loader, { libraries: BUNDLES }));
-    await compileWith(MULTI, WorkerLoaderRunner(loader, { libraries }));
-    await compileWith(MULTI, WorkerLoaderRunner(loader, { libraries: BUNDLES, cpuMs: 50 }));
-    await compileWith(MULTI, WorkerLoaderRunner(loader, { libraries: BUNDLES, cpuMs: 51 }));
+    await compileWith(WorkerLoaderRunner(loader, { libraries: BUNDLES }));
+    await compileWith(WorkerLoaderRunner(loader, { libraries: BUNDLES }));
+    await compileWith(WorkerLoaderRunner(loader, { libraries }));
+    await compileWith(WorkerLoaderRunner(loader, { libraries: BUNDLES, cpuMs: 50 }));
+    await compileWith(WorkerLoaderRunner(loader, { libraries: BUNDLES, cpuMs: 51 }));
 
     await compileWith(
-      MULTI,
       WorkerLoaderRunner(loader, { libraries: BUNDLES, compatibilityDate: "2025-07-01" }),
     );
 
-    await compileWith(
-      { ...MULTI, "components/NoteCard.tsx": CARD.replace('"NoteCard"', '"NoteCard2"') },
-      WorkerLoaderRunner(loader, { libraries: BUNDLES }),
-    );
+    await compileWith(WorkerLoaderRunner(loader, { libraries: BUNDLES }), {
+      ...MULTI,
+      "components/NoteCard.tsx": CARD.replace('"NoteCard"', '"NoteCard2"'),
+    });
 
-    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{64}$/);
+    for (const id of ids) {
+      expect(id).toMatch(/^[0-9a-f]{64}$/);
+    }
     expect(ids[0]).toBe(ids[1]);
     expect(new Set(ids).size).toBe(ids.length - 1);
   });
 
   test("a scope gives a runner its own workers, and fresh a new one every run", async () => {
     const { loader, ids } = fakeLoader();
-
-    const compileWith = (runner: ReturnType<typeof WorkerLoaderRunner>) =>
-      run(compile(MULTI, options).pipe(Effect.provide(runner)));
 
     const alpha = WorkerLoaderRunner(loader, { libraries: BUNDLES, scope: "alpha" });
 
@@ -868,9 +880,6 @@ export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }
 
   test("always sends disallow_eval_during_startup, and flags change the id", async () => {
     const { loader, codes, ids } = fakeLoader();
-
-    const compileWith = (runner: ReturnType<typeof WorkerLoaderRunner>) =>
-      run(compile(MULTI, options).pipe(Effect.provide(runner)));
 
     await compileWith(WorkerLoaderRunner(loader, { libraries: BUNDLES }));
     await compileWith(

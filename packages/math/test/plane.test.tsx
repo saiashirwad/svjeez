@@ -4,11 +4,13 @@ import { svg } from "svjeez/tools";
 import { Axes, plane } from "../src/index.ts";
 import { find, made, mono } from "./helpers.ts";
 
+const fHelper = (x: number) => x * x;
+
 const graph = plane({ x: [-2, 2], y: [0, 4], size: [200, 100] });
 
 describe("plane()", () => {
   test("sampling methods reject invalid counts and non-finite dimensions", () => {
-    for (const samples of [0, -1, 1.5, NaN, Infinity]) {
+    for (const samples of [0, -1, 1.5, Number.NaN, Infinity]) {
       expect(() => graph.plot(() => 1, { samples })).toThrow("samples");
       expect(() => graph.area(() => 1, { from: 0, to: 1, samples })).toThrow("samples");
       expect(() => graph.parametric((t) => [t, t], [0, 1], { samples })).toThrow("samples");
@@ -47,20 +49,23 @@ describe("plane()", () => {
   });
 
   test("riemann() keys bars by their left edge, so halving keeps every other bar", () => {
-    const f = (x: number) => x * x;
-    const two = graph.riemann(f, { from: 0, to: 2, n: 2 });
-    const four = graph.riemann(f, { from: 0, to: 2, n: 4 });
+    const two = graph.riemann(fHelper, { from: 0, to: 2, n: 2 });
+    const four = graph.riemann(fHelper, { from: 0, to: 2, n: 4 });
 
     expect(two.bars.map((bar) => bar.key)).toEqual(["0", "1"]);
     expect(four.bars.map((bar) => bar.key)).toEqual(["0", "0.5", "1", "1.5"]);
     expect(four.sum).toBeCloseTo(0.5 * (0 + 0.25 + 1 + 2.25));
-    expect(graph.riemann(f, { from: 0, to: 2, n: 2, at: 1 }).sum).toBeCloseTo(5);
-    expect(() => graph.riemann(f, { from: 0, to: 2, n: 1.5 })).toThrow("whole number of bars");
-    expect(() => graph.riemann(f, { from: 0, to: 2, n: 2, at: 2 })).toThrow("at between 0 and 1");
+    expect(graph.riemann(fHelper, { from: 0, to: 2, n: 2, at: 1 }).sum).toBeCloseTo(5);
+    expect(() => graph.riemann(fHelper, { from: 0, to: 2, n: 1.5 })).toThrow(
+      "whole number of bars",
+    );
+    expect(() => graph.riemann(fHelper, { from: 0, to: 2, n: 2, at: 2 })).toThrow(
+      "at between 0 and 1",
+    );
 
     const bars = (n: number) => (
       <Group>
-        {graph.riemann(f, { from: 0, to: 2, n }).bars.map((bar) => (
+        {graph.riemann(fHelper, { from: 0, to: 2, n }).bars.map((bar) => (
           <Shape key={bar.key} geometry={bar.geometry} fill="#000000" />
         ))}
       </Group>
@@ -70,11 +75,9 @@ describe("plane()", () => {
   });
 
   test("slope, tangent and secant agree on a parabola", () => {
-    const f = (x: number) => x * x;
-
-    expect(graph.slope(f, 1)).toBeCloseTo(2);
-    expect(() => graph.secant(f, 1, 0.5)).not.toThrow();
-    expect(graph.secant(f, 1, 0)).toEqual(graph.tangent(f, 1));
+    expect(graph.slope(fHelper, 1)).toBeCloseTo(2);
+    expect(() => graph.secant(fHelper, 1, 0.5)).not.toThrow();
+    expect(graph.secant(fHelper, 1, 0)).toEqual(graph.tangent(fHelper, 1));
   });
 
   test("transform() blends points toward a matrix or a function", () => {

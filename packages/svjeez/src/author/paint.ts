@@ -13,17 +13,20 @@ import type {
   Vec,
 } from "../model/ir";
 import { isLane } from "../model/lane";
-import { placeIn, type Place } from "./refs";
+import { placeIn } from "./refs";
+import type { Place } from "./refs";
 import { isColor } from "../model/painted";
-import { noMix, same, type Mix } from "../model/steps";
+import { noMix, same } from "../model/steps";
+import type { Mix } from "../model/steps";
 import type { Child } from "./nodes";
 import type { Anim } from "./track";
 import type { Color, Paint } from "./values";
 import type { Effect } from "./effects";
 import { isArray, isNumber, isString } from "../model/guards";
-import { hexBytes, hexOf, type Hex } from "../model/color";
+import { hexBytes, hexOf } from "../model/color";
+import type { Hex } from "../model/color";
 
-export type Stops = readonly Color[] | readonly (readonly [offset: number, color: Color])[];
+export type Stops = ReadonlyArray<Color> | ReadonlyArray<readonly [offset: number, color: Color]>;
 
 export type RadialFit = "cover" | "contain";
 
@@ -93,23 +96,26 @@ export interface RadialAcrossOptions {
 const finite = (point: Vec): boolean => point.every((value) => Number.isFinite(value));
 
 const checked = (stops: Stops, caller: string): Stops => {
-  if (stops.length < 2)
+  if (stops.length < 2) {
     throw new SceneError(
       `${caller} needs two stops or more, got ${stops.length}. For one color, fill with the color itself.`,
     );
+  }
   const pairs = stops.filter(isArray);
 
-  if (pairs.length !== 0 && pairs.length !== stops.length)
+  if (pairs.length !== 0 && pairs.length !== stops.length) {
     throw new SceneError(
       `${caller} takes stops as colors, spread evenly, or as [offset, color] pairs, not both in one list.`,
     );
+  }
   let last = 0;
 
   for (const [offset] of pairs) {
-    if (!(offset >= last && offset <= 1))
+    if (!(offset >= last && offset <= 1)) {
       throw new SceneError(
         `${caller} needs stop offsets from 0 to 1 that never decrease, got ${pairs.map(([each]) => each).join(", ")}.`,
       );
+    }
     last = offset;
   }
 
@@ -118,17 +124,19 @@ const checked = (stops: Stops, caller: string): Stops => {
 
 export const linear = Object.assign(
   ({ from, to, stops }: LinearOptions): Gradient => {
-    if (!finite(from) || !finite(to))
+    if (!finite(from) || !finite(to)) {
       throw new SceneError(
         `linear() needs finite points, got [${from.join(", ")}] and [${to.join(", ")}].`,
       );
+    }
 
     return { kind: "linear", from, to, stops: checked(stops, "linear()") };
   },
   {
     across: ({ angle = 0, stops }: LinearAcrossOptions): Gradient => {
-      if (!Number.isFinite(angle))
+      if (!Number.isFinite(angle)) {
         throw new SceneError(`linear.across() needs a finite angle, got ${angle}.`);
+      }
 
       return { kind: "linear", angle, stops: checked(stops, "linear.across()") };
     },
@@ -137,15 +145,21 @@ export const linear = Object.assign(
 
 export const radial = Object.assign(
   ({ center, radius, stops }: RadialOptions): Gradient => {
-    if (!finite(center))
+    if (!finite(center)) {
       throw new SceneError(`radial() needs a finite center, got [${center.join(", ")}].`);
+    }
 
     const radii = isNumber(radius) ? [radius] : radius;
 
-    if (radii.length === 0 || radii.length > 2 || !radii.every((r) => r > 0 && Number.isFinite(r)))
+    if (
+      radii.length === 0 ||
+      radii.length > 2 ||
+      !radii.every((r) => r > 0 && Number.isFinite(r))
+    ) {
       throw new SceneError(
         `radial() needs a positive radius, or [rx, ry] both positive, got ${isNumber(radius) ? radius : `[${radius.join(", ")}]`}.`,
       );
+    }
 
     return { kind: "radial", center, radius, stops: checked(stops, "radial()") };
   },
@@ -156,15 +170,17 @@ export const radial = Object.assign(
       shape = "circle",
       stops,
     }: RadialAcrossOptions): Gradient => {
-      if (isArray(center) && !finite(center))
+      if (isArray(center) && !finite(center)) {
         throw new SceneError(
           `radial.across() needs a finite fractional center, got [${center.join(", ")}].`,
         );
+      }
 
-      if (shape !== "circle" && shape !== "ellipse")
+      if (shape !== "circle" && shape !== "ellipse") {
         throw new SceneError(
           `radial.across() takes a shape of "circle" or "ellipse", got ${JSON.stringify(shape)}.`,
         );
+      }
 
       return {
         kind: "radial",
@@ -178,13 +194,15 @@ export const radial = Object.assign(
 );
 
 export const pattern = ({ size, tile, offset = [0, 0], rotate = 0 }: PatternOptions): Pattern => {
-  if (!size.every((side) => side > 0 && Number.isFinite(side)))
+  if (!size.every((side) => side > 0 && Number.isFinite(side))) {
     throw new SceneError(
       `pattern() needs a tile size of two positive numbers, got [${size.join(", ")}].`,
     );
+  }
 
-  if (!Number.isFinite(rotate))
+  if (!Number.isFinite(rotate)) {
     throw new SceneError(`pattern() needs a finite rotate angle, got ${rotate}.`);
+  }
 
   return { kind: "pattern", size, tile, offset, rotate };
 };
@@ -240,11 +258,11 @@ export interface PaintLayer {
   readonly blend?: "normal" | Blend;
   readonly opacity?: Anim<number>;
   /** Effects on this layer alone, such as `emboss()` lighting a noise layer's relief. */
-  readonly effects?: readonly Effect[];
+  readonly effects?: ReadonlyArray<Effect>;
 }
 
 /** What a `fill` or stroke `color` takes: one paint, or layers painted bottom to top. */
-export type Paints = Anim<Paint> | readonly (Anim<Paint> | PaintLayer)[];
+export type Paints = Anim<Paint> | ReadonlyArray<Anim<Paint> | PaintLayer>;
 
 export const none: None = Object.freeze({ kind: "none" });
 
@@ -265,33 +283,39 @@ export const noise = ({
   if (
     still !== undefined &&
     ![still].flat().every((value) => isNumber(value) && value >= 0 && Number.isFinite(value))
-  )
+  ) {
     throw new SceneError(
       `noise() needs a frequency of 0 or more, as one number or [fx, fy], got ${JSON.stringify(frequency)}.`,
       "Try frequency: 0.01 for a soft mottle, or [0.9, 0.06] for fibres stretched along y.",
     );
+  }
 
-  if (!wholeAtLeast(octaves, 1))
+  if (!wholeAtLeast(octaves, 1)) {
     throw new SceneError(`noise() needs a whole number of 1 or more octaves, got ${octaves}.`);
+  }
 
-  if (!Number.isInteger(seed))
+  if (!Number.isInteger(seed)) {
     throw new SceneError(`noise() needs a whole-number seed, got ${seed}.`);
+  }
 
-  if (type !== "fractal" && type !== "turbulence")
+  if (type !== "fractal" && type !== "turbulence") {
     throw new SceneError(
       `noise() has type "${String(type)}", but a type is "fractal" or "turbulence".`,
     );
+  }
 
-  if (!isArray(stops))
+  if (!isArray(stops)) {
     throw new SceneError(
       `noise() needs stops of colors, got ${JSON.stringify(stops)}.`,
       'Give it two colors or more, as in stops: ["#0d2f63", "#1d58a8"].',
     );
+  }
 
-  if (!isNumber(rotate) || !Number.isFinite(rotate))
+  if (!isNumber(rotate) || !Number.isFinite(rotate)) {
     throw new SceneError(
       `noise() needs rotate as a finite number of degrees, got ${JSON.stringify(rotate)}.`,
     );
+  }
 
   return {
     kind: "noise",
@@ -315,7 +339,7 @@ export const isPaintLayer = (paint: unknown): paint is PaintLayer =>
   typeof paint === "object" && paint !== null && !isArray(paint) && "paint" in paint;
 
 /** The layers a fill or stroke paint draws, bottom to top, with `none` layers left out. */
-export const layersOfPaints = (given: Paints): PaintLayer[] =>
+export const layersOfPaints = (given: Paints): Array<PaintLayer> =>
   (isArray(given) ? given : [given])
     .map((each): PaintLayer => (isPaintLayer(each) ? each : { paint: each }))
     .filter((layer) => !isNone(layer.paint));
@@ -339,7 +363,9 @@ export const standIn = ({ stops }: Noise): Color => {
     Math.abs(each[0] - 0.5) < Math.abs(best[0] - 0.5) ? each : best,
   );
 
-  if (isString(middle)) return opaque(middle);
+  if (isString(middle)) {
+    return opaque(middle);
+  }
 
   return hexBytes(middle.light)[3] === 255 && hexBytes(middle.dark)[3] === 255
     ? middle
@@ -347,6 +373,8 @@ export const standIn = ({ stops }: Noise): Color => {
 };
 
 const DEG = Math.PI / 180;
+
+const snap = (value: number): number => (Math.abs(value) < 1e-12 ? 0 : value);
 
 const isPattern = (paint: ModelPaint): paint is ModelPattern =>
   "kind" in paint && paint.kind === "pattern";
@@ -372,24 +400,27 @@ export const gradientOf = (
   });
 
   const measured = (form: string): Box => {
-    if (!box)
+    if (!box) {
       throw new SceneError(
         `${where} has ${form}, which spreads over the node's box, and this paint has no box to spread over. Give the gradient its points: ${given.kind === "linear" ? "linear({ from, to, stops })" : "radial({ center, radius, stops })"}.`,
       );
+    }
 
-    if (!(box.width > 0 || box.height > 0))
+    if (!(box.width > 0 || box.height > 0)) {
       throw new SceneError(
         `${where} has ${form} on a box with no size, so it has nothing to spread over.`,
       );
+    }
 
     return box;
   };
 
-  if ("from" in given) return { kind: "linear", from: given.from, to: given.to, stops: pairs };
+  if ("from" in given) {
+    return { kind: "linear", from: given.from, to: given.to, stops: pairs };
+  }
 
   if ("angle" in given) {
     const { x, y, width, height } = measured("linear.across()");
-    const snap = (value: number): number => (Math.abs(value) < 1e-12 ? 0 : value);
     const [dx, dy] = [snap(Math.cos(given.angle * DEG)), snap(Math.sin(given.angle * DEG))];
     const half = (Math.abs(width * dx) + Math.abs(height * dy)) / 2;
     const [cx, cy] = [x + width / 2, y + height / 2];
@@ -469,7 +500,10 @@ export const gradientOf = (
 };
 
 const padded = (gradient: ModelGradient, count: number): ModelGradient => {
-  const last = gradient.stops.at(-1)!;
+  const last = gradient.stops.at(-1);
+  if (!last) {
+    throw new SceneError("A gradient needs a stop before it can be padded.");
+  }
 
   return {
     ...gradient,
@@ -489,33 +523,40 @@ export const blendable = <P extends Animated<ModelPaint> | undefined>(
   paint: P,
   where: string,
 ): P => {
-  if (paint === undefined || !isLane(paint)) return paint;
+  if (paint === undefined || !isLane(paint)) {
+    return paint;
+  }
   const values = paint.keys.map((key) => key.value);
 
   if (values.some(isPattern)) {
-    if (values.some((value) => !same(value, values[0])))
+    if (values.some((value) => !same(value, values[0]))) {
       throw new SceneError(
         `${where} would blend a pattern with a different paint, and a pattern blends with nothing but itself. Keep the same pattern on every key, or draw two shapes and fade one into the other.`,
       );
+    }
 
     return paint;
   }
 
   const gradients = values.filter(isGradient);
 
-  if (gradients.length === 0) return paint;
-  const kind = gradients[0]!.kind;
+  const first = gradients[0];
+  if (!first) {
+    return paint;
+  }
+  const kind = first.kind;
   const odd = gradients.find((value) => value.kind !== kind);
 
-  if (odd !== undefined)
+  if (odd !== undefined) {
     throw new SceneError(
       `${where} moves from a ${kind} gradient to a ${odd.kind} one, and the two kinds don't blend. Give every key a ${kind} gradient, or draw two shapes and fade one into the other.`,
     );
+  }
 
   const count = Math.max(...gradients.map((value) => value.stops.length));
 
   const near = (i: number): ModelGradient =>
-    values.slice(i + 1).find(isGradient) ?? values.slice(0, i).reverse().find(isGradient)!;
+    values.slice(i + 1).find(isGradient) ?? values.slice(0, i).reverse().find(isGradient) ?? first;
 
   const keys = paint.keys.map((key, i) => ({
     ...key,
@@ -527,26 +568,36 @@ export const blendable = <P extends Animated<ModelPaint> | undefined>(
   }));
 
   // SAFETY: the lane is the one given, each key's value a paint of the same lane, so P holds it.
-  return { ...paint, keys } as P;
+  // oxlint-disable-next-line typescript/no-misused-spread -- isLane above excludes the color tuple in P's constraint; this is a lane object.
+  return { ...paint, keys };
 };
 
 export const mixPaint: Mix<ModelPaint> = (a, b, amount, where) => {
-  if (!isGradient(a) || !isGradient(b)) return noMix(a, b, amount, where);
+  if (!isGradient(a) || !isGradient(b)) {
+    return noMix(a, b, amount, where);
+  }
 
-  const stops = a.stops.map((stop, i): Stop => ({
-    offset: stop.offset + (b.stops[i]!.offset - stop.offset) * amount,
-    color: noMix(stop.color, b.stops[i]!.color, amount, where),
-  }));
+  const stops = a.stops.map((stop, i): Stop => {
+    const other = b.stops[i];
+    if (!other) {
+      throw new SceneError(`${where} needs matching gradient stop counts before blending.`);
+    }
+    return {
+      offset: stop.offset + (other.offset - stop.offset) * amount,
+      color: noMix(stop.color, other.color, amount, where),
+    };
+  });
 
-  if (a.kind === "linear" && b.kind === "linear")
+  if (a.kind === "linear" && b.kind === "linear") {
     return {
       kind: "linear",
       from: lerpPoint(a.from, b.from, amount),
       to: lerpPoint(a.to, b.to, amount),
       stops,
     };
+  }
 
-  if (a.kind === "radial" && b.kind === "radial")
+  if (a.kind === "radial" && b.kind === "radial") {
     return {
       kind: "radial",
       center: lerpPoint(a.center, b.center, amount),
@@ -556,6 +607,7 @@ export const mixPaint: Mix<ModelPaint> = (a, b, amount, where) => {
       }),
       stops,
     };
+  }
 
   return noMix(a, b, amount, where);
 };

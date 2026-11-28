@@ -2,18 +2,10 @@ import { FontBook, charName } from "../author/runs";
 import { boundsOfPoints, boxCorners } from "../model/geometry";
 import type { Box, SceneNode, TextNode, Vec } from "../model/ir";
 import type { Seconds } from "../model/time";
-import { apply, inverse, times as mulMatrix, type Placed } from "./boxes";
-import {
-  VISIBLE,
-  add,
-  fading,
-  isGone,
-  label,
-  list,
-  shownBoxes,
-  spoken,
-  type Survey,
-} from "./inspect-context";
+import { apply, inverse, times as mulMatrix } from "./boxes";
+import type { Placed } from "./boxes";
+import { VISIBLE, add, fading, isGone, label, list, shownBoxes, spoken } from "./inspect-context";
+import type { Survey } from "./inspect-context";
 import { flatAt } from "./inspect-visibility";
 import {
   area,
@@ -28,14 +20,16 @@ import {
   textOf,
   seconds,
   units,
-  type Entry,
 } from "./survey";
+import type { Entry } from "./survey";
 
 export const wideLines = (survey: Survey): void => {
   for (const entry of survey.entries) {
     const { node } = entry;
 
-    if (node.kind !== "text" || node.along || isGone(survey, entry)) continue;
+    if (node.kind !== "text" || node.along || isGone(survey, entry)) {
+      continue;
+    }
 
     const widest = Math.max(
       0,
@@ -49,7 +43,9 @@ export const wideLines = (survey: Survey): void => {
       }),
     );
 
-    if (widest <= node.box.width + 0.5) continue;
+    if (widest <= node.box.width + 0.5) {
+      continue;
+    }
     add(survey, {
       code: "text-overflow",
       severity: "warning",
@@ -80,7 +76,9 @@ const shownOf = (entry: Entry, frame: ReadonlyMap<string, Placed>, box: Box): Bo
   entry.ancestors.reduce((shown, ancestor) => {
     const clip = ancestor.clip === undefined ? undefined : frame.get(ancestor.key);
 
-    if (clip === undefined) return shown;
+    if (clip === undefined) {
+      return shown;
+    }
     const [x, y] = [Math.max(shown.x, clip.box.x), Math.max(shown.y, clip.box.y)];
     const right = Math.min(shown.x + shown.width, clip.box.x + clip.box.width);
     const bottom = Math.min(shown.y + shown.height, clip.box.y + clip.box.height);
@@ -102,12 +100,12 @@ export const overlap = (survey: Survey): void => {
 
   const pairs = new Map<
     string,
-    { readonly a: Entry; readonly b: Entry; readonly times: Seconds[] }
+    { readonly a: Entry; readonly b: Entry; readonly times: Array<Seconds> }
   >();
 
   const covered = new Map<
     string,
-    { readonly text: Entry; readonly cover: Entry; readonly times: Seconds[] }
+    { readonly text: Entry; readonly cover: Entry; readonly times: Array<Seconds> }
   >();
 
   survey.frames.forEach(({ t, frame }) => {
@@ -125,23 +123,27 @@ export const overlap = (survey: Survey): void => {
         : [];
     });
 
-    for (let x = 0; x < up.length; x++)
-      for (let y = x + 1; y < up.length; y++) {
-        const [a, b] = [up[x]!, up[y]!];
-
-        if (wordsAt(a.entry.node, t) === wordsAt(b.entry.node, t) || !meet(a.entry, b.entry))
+    for (const [x, a] of up.entries()) {
+      for (const b of up.slice(x + 1)) {
+        if (wordsAt(a.entry.node, t) === wordsAt(b.entry.node, t) || !meet(a.entry, b.entry)) {
           continue;
+        }
         const shared = sharedArea(a.box, b.box);
 
-        if (shared <= 0.1 * Math.min(area(a.box), area(b.box))) continue;
+        if (shared <= 0.1 * Math.min(area(a.box), area(b.box))) {
+          continue;
+        }
 
-        if (hiddenBetween(survey, frame, a.entry, b.entry, t)) continue;
+        if (hiddenBetween(survey, frame, a.entry, b.entry, t)) {
+          continue;
+        }
         const key = `${a.entry.node.key}\u0000${b.entry.node.key}`;
         const known = pairs.get(key) ?? { a: a.entry, b: b.entry, times: [] };
 
         known.times.push(t);
         pairs.set(key, known);
       }
+    }
 
     for (const item of up) {
       for (const other of survey.entries) {
@@ -150,16 +152,23 @@ export const overlap = (survey: Survey): void => {
           other.node.kind !== "shape" ||
           isGone(survey, other) ||
           !meet(item.entry, other)
-        )
+        ) {
           continue;
+        }
         const at = frame.get(other.node.key);
 
-        if (!at || at.opacity <= 0.95 || fading(other, t) || travelling(other, t)) continue;
+        if (!at || at.opacity <= 0.95 || fading(other, t) || travelling(other, t)) {
+          continue;
+        }
 
-        if (flatAt(survey, other, at, t) === undefined) continue;
+        if (flatAt(survey, other, at, t) === undefined) {
+          continue;
+        }
         const hit = sharedArea(item.box, at.box);
 
-        if (hit <= 0.25 * area(item.box)) continue;
+        if (hit <= 0.25 * area(item.box)) {
+          continue;
+        }
 
         if (
           hit > 0.8 * area(item.box) &&
@@ -168,8 +177,9 @@ export const overlap = (survey: Survey): void => {
               later.entry.order > other.order &&
               sharedArea(item.box, later.box) > 0.1 * Math.min(area(item.box), area(later.box)),
           )
-        )
+        ) {
           continue;
+        }
 
         const key = `${item.entry.node.key}\u0000${other.node.key}`;
         const known = covered.get(key) ?? { text: item.entry, cover: other, times: [] };
@@ -180,7 +190,7 @@ export const overlap = (survey: Survey): void => {
     }
   });
 
-  for (const { a, b, times } of pairs.values())
+  for (const { a, b, times } of pairs.values()) {
     add(survey, {
       code: "overlap",
       severity: "warning",
@@ -190,8 +200,9 @@ export const overlap = (survey: Survey): void => {
       times,
       related: [b.node.key],
     });
+  }
 
-  for (const { text, cover, times } of covered.values())
+  for (const { text, cover, times } of covered.values()) {
     add(survey, {
       code: "overlap",
       severity: "warning",
@@ -201,6 +212,7 @@ export const overlap = (survey: Survey): void => {
       times,
       related: [cover.node.key],
     });
+  }
 };
 
 const wordsAt = (node: SceneNode, t: Seconds): string => {
@@ -219,7 +231,9 @@ const hiddenBetween = (
   const [lower, upper] = a.order < b.order ? [a, b] : [b, a];
   const box = frame.get(lower.node.key)?.box;
 
-  if (!box) return false;
+  if (!box) {
+    return false;
+  }
 
   return survey.entries.slice(lower.order + 1, upper.order).some((entry) => {
     const at = frame.get(entry.node.key);
@@ -241,13 +255,17 @@ export const missingGlyphs = (survey: Survey): void => {
   for (const entry of survey.entries) {
     const { node } = entry;
 
-    if (node.kind !== "text" || isGone(survey, entry)) continue;
+    if (node.kind !== "text" || isGone(survey, entry)) {
+      continue;
+    }
     const missing = new Map<string, Set<string>>();
 
     for (const run of runsOf(node)) {
       const family = fonts[run.face.family];
 
-      if (!family) continue;
+      if (!family) {
+        continue;
+      }
 
       const face =
         family.faces.find((f) => f.weight === run.face.weight && f.italic === run.face.italic) ??
@@ -285,7 +303,9 @@ const overlapOf = (a: Box, b: Box): Vec | undefined => {
 const localBoxOf = (parent: Placed | undefined, child: Placed): Box => {
   const back = parent ? inverse(parent.matrix) : undefined;
 
-  if (!back) return child.box;
+  if (!back) {
+    return child.box;
+  }
   const rel = mulMatrix(back, child.matrix);
 
   return boundsOfPoints(boxCorners(child.frame).map((point) => apply(rel, point)));
@@ -311,22 +331,29 @@ export const movingBox = (survey: Survey): void => {
       node.authored.layout ||
       node.authored.count ||
       isGone(survey, entry)
-    )
+    ) {
       continue;
+    }
     const rest = node.box;
     let worst: { by: number; t: Seconds } | undefined;
 
     for (const { t, frame } of survey.frames) {
       const now = frame.get(node.key)?.frame;
 
-      if (!now) continue;
+      if (!now) {
+        continue;
+      }
 
       const by = Math.max(Math.abs(now.x - rest.x), Math.abs(now.y - rest.y));
 
-      if (by > 1 && (!worst || by > worst.by)) worst = { by, t };
+      if (by > 1 && (!worst || by > worst.by)) {
+        worst = { by, t };
+      }
     }
 
-    if (!worst) continue;
+    if (!worst) {
+      continue;
+    }
 
     add(survey, {
       code: "moving-box",
@@ -349,14 +376,19 @@ export const layoutOverlap = (survey: Survey): void => {
       container === undefined ||
       container === "align" ||
       container === "center"
-    )
+    ) {
       continue;
+    }
 
-    if (isGone(survey, entry)) continue;
+    if (isGone(survey, entry)) {
+      continue;
+    }
 
     const gap = node.authored?.layout?.gap;
 
-    if (gap !== undefined && (gap[0] < 0 || gap[1] < 0)) continue;
+    if (gap !== undefined && (gap[0] < 0 || gap[1] < 0)) {
+      continue;
+    }
 
     const children = survey.entries
       .filter(
@@ -371,12 +403,16 @@ export const layoutOverlap = (survey: Survey): void => {
     children.forEach((a, i) => {
       for (const b of children.slice(i + 1)) {
         let most: Vec = [0, 0];
-        const times: Seconds[] = [];
+        const times: Array<Seconds> = [];
 
         for (const { t, frame } of survey.frames) {
-          if (!a.shown.has(t) || !b.shown.has(t)) continue;
+          if (!a.shown.has(t) || !b.shown.has(t)) {
+            continue;
+          }
 
-          if (ownMoving(a.entry.node, t) || ownMoving(b.entry.node, t)) continue;
+          if (ownMoving(a.entry.node, t) || ownMoving(b.entry.node, t)) {
+            continue;
+          }
 
           const [pa, pb, parent] = [
             frame.get(a.entry.node.key),
@@ -384,18 +420,28 @@ export const layoutOverlap = (survey: Survey): void => {
             frame.get(node.key),
           ];
 
-          if (!pa || !pb) continue;
+          if (!pa || !pb) {
+            continue;
+          }
 
-          if (clippedOut(a.entry, frame, pa.box) || clippedOut(b.entry, frame, pb.box)) continue;
+          if (clippedOut(a.entry, frame, pa.box) || clippedOut(b.entry, frame, pb.box)) {
+            continue;
+          }
           const by = overlapOf(localBoxOf(parent, pa), localBoxOf(parent, pb));
 
-          if (!by) continue;
+          if (!by) {
+            continue;
+          }
           times.push(t);
 
-          if (by[0] * by[1] > most[0] * most[1]) most = by;
+          if (by[0] * by[1] > most[0] * most[1]) {
+            most = by;
+          }
         }
 
-        if (times.length === 0) continue;
+        if (times.length === 0) {
+          continue;
+        }
         add(survey, {
           code: "layout-overlap",
           severity: "warning",
@@ -417,10 +463,14 @@ export const wordCuts = (survey: Survey): void => {
   for (const entry of survey.entries) {
     const { node } = entry;
 
-    if (node.kind !== "text" || isGone(survey, entry)) continue;
+    if (node.kind !== "text" || isGone(survey, entry)) {
+      continue;
+    }
     const wrap = node.authored?.wrap;
 
-    if (!wrap || wrap.cuts.length === 0) continue;
+    if (!wrap || wrap.cuts.length === 0) {
+      continue;
+    }
 
     const words = wrap.cuts.map(
       (index) =>

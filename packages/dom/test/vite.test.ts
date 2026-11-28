@@ -32,19 +32,16 @@ test("serve hashes the project's modules and films the page", async () => {
   expect(board.duration).toBeGreaterThan(0);
 });
 
+const titleOf = async (options: { title?: string }, target = serve({ root, selector: "#app" })) => {
+  const scene = await film(target, async ({ snap }) => void (await snap("a")), {
+    ...options,
+    onDiagnostics: () => {},
+  });
+
+  return /<title[^>]*>([^<]*)<\/title>/.exec(svg.emit(scene))?.[1];
+};
+
 test("title defaults to the page <title>, then the film file's name; the option wins", async () => {
-  const titleOf = async (
-    options: { title?: string },
-    target = serve({ root, selector: "#app" }),
-  ) => {
-    const scene = await film(target, async ({ snap }) => void (await snap("a")), {
-      ...options,
-      onDiagnostics: () => {},
-    });
-
-    return /<title[^>]*>([^<]*)<\/title>/.exec(svg.emit(scene))?.[1];
-  };
-
   expect(await titleOf({})).toBe("Svjeez test app");
   expect(await titleOf({ title: "Mine" })).toBe("Mine");
 });
@@ -126,19 +123,18 @@ describe("cached states are portable", () => {
     try {
       await cp(outside, join(copy, "outside"), { recursive: true });
 
-      const hash = async (root: string) => {
-        const server = await serve({ root, selector: "#app" });
-
-        try {
-          return await server.sources();
-        } finally {
-          await server.close();
-        }
-      };
-
       expect(await hash(join(copy, "outside", "app"))).toBe(await hash(join(outside, "app")));
     } finally {
       await rm(copy, { recursive: true, force: true });
     }
   }, 60_000);
 });
+
+const hash = async (root: string) => {
+  const server = await serve({ root, selector: "#app" });
+  try {
+    return await server.sources();
+  } finally {
+    await server.close();
+  }
+};

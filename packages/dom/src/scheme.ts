@@ -1,6 +1,7 @@
 import type { Json, Snapshot } from "./schema.ts";
 
 /** Keys that say what a node is. If they differ, the two captures are not of the same page. */
+// oxlint-disable-next-line unicorn/prefer-structured-clone, typescript/no-unsafe-return -- This intentionally projects Snapshot to JSON (dropping undefined), not a general object clone.
 const toJson = (snapshot: Snapshot): Json => JSON.parse(JSON.stringify(snapshot));
 
 const IDENTITY = new Set(["type", "tag", "kind", "text"]);
@@ -12,7 +13,7 @@ const isColor = (value: Json): value is string => typeof value === "string" && C
 
 type Fields = { readonly [key: string]: Json };
 
-const isList = (value: Json): value is readonly Json[] => Array.isArray(value);
+const isList = (value: Json): value is ReadonlyArray<Json> => Array.isArray(value);
 
 const isFields = (value: Json): value is Fields =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -32,10 +33,11 @@ const merge = (light: Json, dark: Json, path: string): Json => {
       );
     }
 
-    if (light.length !== dark.length)
+    if (light.length !== dark.length) {
       return path.endsWith(".children")
         ? mismatch(path, `${light.length} entries in light, ${dark.length} in dark`)
         : light;
+    }
 
     return light.map((one, i) => merge(one, dark[i] ?? null, `${path}[${i}]`));
   }
@@ -48,13 +50,19 @@ const merge = (light: Json, dark: Json, path: string): Json => {
       const b = dark[key];
       const at = `${path}.${key}`;
 
-      if (a === undefined && b !== undefined && isColor(b)) out[key] = merge(CLEAR, b, at);
-      else if (b === undefined && a !== undefined && isColor(a)) out[key] = merge(a, CLEAR, at);
-      else if (a === undefined || b === undefined) {
-        if (IDENTITY.has(key) || key === "children")
+      if (a === undefined && b !== undefined && isColor(b)) {
+        out[key] = merge(CLEAR, b, at);
+      } else if (b === undefined && a !== undefined && isColor(a)) {
+        out[key] = merge(a, CLEAR, at);
+      } else if (a === undefined || b === undefined) {
+        if (IDENTITY.has(key) || key === "children") {
           mismatch(at, `it is set in ${a === undefined ? "dark" : "light"} only`);
-        else if (a !== undefined) out[key] = a;
-      } else out[key] = merge(a, b, at);
+        } else if (a !== undefined) {
+          out[key] = a;
+        }
+      } else {
+        out[key] = merge(a, b, at);
+      }
     }
 
     const { animations, base } = light;
@@ -62,25 +70,35 @@ const merge = (light: Json, dark: Json, path: string): Json => {
     if (animations !== undefined && isList(animations) && animations.length > 0) {
       out.animations = animations;
 
-      if (base !== undefined) out.base = base;
+      if (base !== undefined) {
+        out.base = base;
+      }
 
       if (base !== undefined && isFields(base) && "backgroundColor" in base) {
-        if (light.background !== undefined) out.background = light.background;
-        else delete out.background;
+        if (light.background !== undefined) {
+          out.background = light.background;
+        } else {
+          delete out.background;
+        }
       }
     }
 
     return out;
   }
 
-  if (light === dark) return light;
+  if (light === dark) {
+    return light;
+  }
 
-  if (isColor(light) && isColor(dark)) return { light, dark };
+  if (isColor(light) && isColor(dark)) {
+    return { light, dark };
+  }
 
   const key = path.slice(path.lastIndexOf(".") + 1);
 
-  if (IDENTITY.has(key))
+  if (IDENTITY.has(key)) {
     return mismatch(path, `${JSON.stringify(light)} in light, ${JSON.stringify(dark)} in dark`);
+  }
 
   return light;
 };
@@ -91,4 +109,5 @@ const merge = (light: Json, dark: Json, path: string): Json => {
  * The trees must match node for node (tags, text, children); everything else comes from `light`.
  */
 export const mergeSchemes = (light: Snapshot, dark: Snapshot): Snapshot =>
+  // oxlint-disable-next-line unicorn/prefer-structured-clone, typescript/no-unsafe-return -- merge checks tree identity and changes only colors; the JSON roundtrip drops undefined fields.
   JSON.parse(JSON.stringify(merge(toJson(light), toJson(dark), "snapshot")));

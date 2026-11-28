@@ -3,7 +3,8 @@ import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
 import { mermaid, parseMermaid } from "../src/index";
-import { parseSankey, type SankeyDoc } from "../src/sankey.ts";
+import { parseSankey } from "../src/sankey.ts";
+import type { SankeyDoc } from "../src/sankey.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -20,9 +21,11 @@ const parse = (text: string): SankeyDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parseSankey() did not throw");

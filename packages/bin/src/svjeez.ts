@@ -37,8 +37,8 @@ process.exit(
     cache: join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "svjeez", "bin"),
     asset,
     argv: process.argv.slice(2),
-  }).catch((error: Error) => {
-    console.error(`svjeez: ${error.message}`);
+  }).catch((error: unknown) => {
+    console.error(`svjeez: ${String(error)}`);
 
     return 1;
   }),

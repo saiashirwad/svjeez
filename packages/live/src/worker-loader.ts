@@ -1,14 +1,15 @@
 import { Effect, Layer } from "effect";
-import { type StandardSchemaV1, type Schema } from "svjeez";
-
-import type { Diagnostic } from "svjeez/tools";
+import type { StandardSchemaV1 } from "svjeez";
 import { asError, failure } from "./commonjs.ts";
 import { CompileError, RenderError } from "./errors.ts";
 import { schemaOf, NO_PARAMS } from "./param-schema.ts";
 import type { Program, Rendered } from "./program.ts";
-import { GUARD, HOST, Runner, isGenerated, libraryPath, type Modules } from "./runner.ts";
+import { GUARD, HOST, Runner, isGenerated, libraryPath } from "./runner.ts";
+import type { Modules } from "./runner.ts";
 
-import type { JsonObject, JsonSchema } from "./types.ts";
+import type { JsonObject } from "./types.ts";
+import { descriptionOf, replyOf, validationOf } from "./worker-json.ts";
+import type { Described } from "./worker-json.ts";
 
 /** What a Worker Loader needs to start an isolate: a subset of Cloudflare's `WorkerCode`, so a binding takes it as is. */
 export interface WorkerCode {
@@ -18,7 +19,7 @@ export interface WorkerCode {
   /** `null` cuts the isolate off from the network: it can neither fetch nor connect. */
   readonly globalOutbound: null;
   readonly limits?: { readonly cpuMs?: number };
-  readonly compatibilityFlags?: readonly string[];
+  readonly compatibilityFlags?: ReadonlyArray<string>;
 }
 
 export interface WorkerEntrypoint {
@@ -44,7 +45,7 @@ export interface WorkerLoaderOptions {
   readonly libraries?: Readonly<Record<string, string>>;
   readonly compatibilityDate?: string;
   /** Extra compatibility flags. `disallow_eval_during_startup` is always sent, so a scene cannot compile code while it loads. */
-  readonly compatibilityFlags?: readonly string[];
+  readonly compatibilityFlags?: ReadonlyArray<string>;
   /** CPU time a request may use. Left out, the binding's own limit applies. `workerd` run on its own ignores it. */
   readonly cpuMs?: number;
   /**
@@ -138,7 +139,7 @@ const workerCode = (
 
   const reserved = Object.keys(modules.files).filter((path) => path !== GUARD && isGenerated(path));
 
-  if (reserved.length > 0)
+  if (reserved.length > 0) {
     return Effect.fail(
       new CompileError({
         file: reserved[0]?.slice(1) ?? "",
@@ -147,10 +148,11 @@ const workerCode = (
         message: `${reserved.map((path) => `"${path.slice(1)}"`).join(", ")} is a path the worker generates modules at. Rename the file.`,
       }),
     );
+  }
 
   const missing = wanted.filter((name) => libraries[name] === undefined);
 
-  if (missing.length > 0)
+  if (missing.length > 0) {
     return Effect.fail(
       new CompileError({
         file: modules.entry.slice(1),
@@ -159,6 +161,7 @@ const workerCode = (
         message: `The Worker Loader has no bundle for ${missing.map((name) => `"${name}"`).join(", ")}. Pass each in WorkerLoaderRunner's libraries.`,
       }),
     );
+  }
 
   const sources = {
     ...modules.files,
@@ -178,19 +181,6 @@ const workerCode = (
   });
 };
 
-interface Described {
-  readonly params: { readonly declared?: Schema; readonly json?: JsonSchema };
-  readonly components: Readonly<
-    Record<string, { readonly jsonSchema?: JsonSchema; readonly hasProps?: boolean }>
-  >;
-}
-
-interface Reply {
-  readonly svg?: string;
-  readonly warnings?: readonly Diagnostic[];
-  readonly error?: { readonly message: string; readonly node?: string };
-}
-
 const render = (
   worker: WorkerEntrypoint,
   params: JsonObject,
@@ -201,14 +191,14 @@ const render = (
         new Request(ORIGIN, { method: "POST", body: JSON.stringify({ params }) }),
       );
 
-      // SAFETY: the front door in `hostSource` answers every POST with this shape.
-      const reply = (await response.json()) as Reply;
+      const reply = replyOf(await response.json());
 
-      if (reply.svg === undefined)
+      if (reply.svg === undefined) {
         throw new RenderError({
           message: reply.error?.message ?? "The worker drew nothing.",
           ...(reply.error?.node !== undefined && { node: reply.error.node }),
         });
+      }
 
       return { svg: reply.svg, warnings: reply.warnings ?? [] };
     },
@@ -231,8 +221,7 @@ const propsIn = (worker: WorkerEntrypoint, key: string): StandardSchemaV1 => ({
         }),
       );
 
-      // SAFETY: the front door in `hostSource` answers a validate with a Standard Schema result.
-      return (await response.json()) as StandardSchemaV1.Result<unknown>;
+      return validationOf(await response.json());
     },
   },
 });
@@ -295,8 +284,7 @@ export const WorkerLoaderRunner = (
         const worker = loader.get(yield* idOf(code, options), () => code).getEntrypoint();
 
         const described = yield* Effect.tryPromise({
-          // SAFETY: the front door in `hostSource` answers every GET with this shape.
-          try: async () => (await (await worker.fetch(new Request(ORIGIN))).json()) as Described,
+          try: async () => descriptionOf(await (await worker.fetch(new Request(ORIGIN))).json()),
           catch: (thrown) => failure(modules.entry, asError(thrown), modules.files, 0),
         });
 

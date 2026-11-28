@@ -9,11 +9,11 @@ const ROUTES = "virtual:svjeez/routes";
 const CARDS = "virtual:svjeez/og";
 
 export default function integration(): AstroIntegration {
-  let pages: string[] = [];
+  let pages: Array<string> = [];
   let cards: Record<string, string> = {};
   let root = process.cwd();
   let pagesDir = resolve(root, "src/pages");
-  let invalidate = () => {};
+  let invalidate: (() => void) | undefined;
 
   return {
     name: "svjeez",
@@ -27,11 +27,12 @@ export default function integration(): AstroIntegration {
           entrypoint: fileURLToPath(new URL("./middleware.ts", import.meta.url)),
         });
 
-        if (command === "dev")
+        if (command === "dev") {
           injectRoute({
             pattern: "/_og",
             entrypoint: fileURLToPath(new URL("./dev/Gallery.astro", import.meta.url)),
           });
+        }
 
         updateConfig({
           vite: {
@@ -59,7 +60,9 @@ export default function integration(): AstroIntegration {
                     for (const environment of Object.values(server.environments)) {
                       const node = environment.moduleGraph.getModuleById(`\0${CARDS}`);
 
-                      if (node) environment.moduleGraph.invalidateModule(node);
+                      if (node) {
+                        environment.moduleGraph.invalidateModule(node);
+                      }
                     }
                   };
                 },
@@ -74,8 +77,9 @@ export default function integration(): AstroIntegration {
                     id.includes("/node_modules/") ||
                     !/\.[mc]?[jt]sx?$/.test(id) ||
                     !code.includes("import.meta.")
-                  )
+                  ) {
                     return;
+                  }
 
                   return code
                     .replaceAll("import.meta.url", JSON.stringify(pathToFileURL(id).href))
@@ -88,11 +92,11 @@ export default function integration(): AstroIntegration {
         });
       },
       "astro:routes:resolved": ({ routes }) => {
-        pages = routes
-          .filter(
-            (route) => route.type === "page" && route.pathname && !route.pathname.startsWith("/_"),
-          )
-          .map((route) => route.pathname!);
+        pages = routes.flatMap((route) =>
+          route.type === "page" && route.pathname && !route.pathname.startsWith("/_")
+            ? [route.pathname]
+            : [],
+        );
 
         cards = Object.fromEntries(
           routes.flatMap((route) => {
@@ -105,7 +109,7 @@ export default function integration(): AstroIntegration {
           }),
         );
 
-        invalidate();
+        invalidate?.();
       },
       "astro:config:done": ({ injectTypes }) => {
         injectTypes({

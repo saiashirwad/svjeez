@@ -1,21 +1,12 @@
 /** @jsxImportSource svjeez */
-import { Group, Shape, Text, enter, rect, type SceneElement, type Span, type Child } from "svjeez";
+import { Group, Shape, Text, enter, rect } from "svjeez";
+import type { SceneElement, Span, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import {
-  checkIds,
-  extent,
-  look,
-  mix,
-  partsOf,
-  pop,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Look,
-  type Reveal,
-} from "./kit.tsx";
-import { layoutTreemap, type TreemapBox, type TreemapInput } from "./layout/treemap.ts";
+import { checkIds, extent, look, mix, partsOf, pop, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Look, Reveal } from "./kit.tsx";
+import { layoutTreemap } from "./layout/treemap.ts";
+import type { TreemapBox, TreemapInput } from "./layout/treemap.ts";
 import { series } from "./series.ts";
 
 export interface TreemapNode {
@@ -47,9 +38,9 @@ const SHORT = 18;
 const LINE = 1.25;
 
 const thousands = (n: number): string => {
-  const [whole, frac] = `${Math.round(n * 100) / 100}`.split(".");
+  const [whole = "", frac] = `${Math.round(n * 100) / 100}`.split(".");
 
-  return `${whole!.replace(/\B(?=(\d{3})+$)/g, ",")}${frac === undefined ? "" : `.${frac}`}`;
+  return `${whole.replaceAll(/\B(?=(\d{3})+$)/g, ",")}${frac === undefined ? "" : `.${frac}`}`;
 };
 
 const fitText = (
@@ -60,12 +51,18 @@ const fitText = (
   min: number,
   weight = l.weight,
 ): { readonly text: string; readonly size: number } | undefined => {
-  if (text === "" || room <= 0) return undefined;
+  if (text === "" || room <= 0) {
+    return undefined;
+  }
 
   for (let size = max; ; size = Math.max(min, size - 1)) {
-    if (l.measure(text, size, weight) <= room) return { text, size };
+    if (l.measure(text, size, weight) <= room) {
+      return { text, size };
+    }
 
-    if (size <= min) break;
+    if (size <= min) {
+      break;
+    }
   }
 
   let cut = text;
@@ -73,8 +70,9 @@ const fitText = (
   while (cut.length > 1) {
     cut = cut.slice(0, -1);
 
-    if (l.measure(`${cut.trimEnd()}…`, min, weight) <= room)
+    if (l.measure(`${cut.trimEnd()}…`, min, weight) <= room) {
       return { text: `${cut.trimEnd()}…`, size: min };
+    }
   }
 
   return undefined;
@@ -91,51 +89,67 @@ export function treemap<const N extends Record<string, TreemapNode>>(
   checkIds(ids, WHAT, "node");
   const [width, height] = [spec.width ?? 640, spec.height ?? 400];
 
-  if (!(width >= 40 && height >= 40))
+  if (!(width >= 40 && height >= 40)) {
     throw new SceneError(
       `${WHAT} needs a width and height of at least 40, got ${width} by ${height}.`,
     );
-  const kids = new Map<string, string[]>(ids.map((id) => [id, []]));
-  const tops: string[] = [];
+  }
+  const kids = new Map<string, Array<string>>(ids.map((id) => [id, []]));
+  const tops: Array<string> = [];
 
   for (const id of ids) {
-    const n = spec.nodes[id]!;
+    const n = spec.nodes[id];
+    if (n === undefined || n === null) {
+      throw new Error("Expected n to be present.");
+    }
 
     if (n.parent === undefined) {
       tops.push(id);
       continue;
     }
 
-    if (!kids.has(n.parent))
+    if (!kids.has(n.parent)) {
       throw new SceneError(
         `${WHAT} node "${id}" sits in "${n.parent}", which is not one of its nodes.`,
         `Its nodes are ${ids.map((x) => `"${x}"`).join(", ")}.`,
       );
+    }
 
-    if (n.parent === id) throw new SceneError(`${WHAT} node "${id}" cannot sit in itself.`);
+    if (n.parent === id) {
+      throw new SceneError(`${WHAT} node "${id}" cannot sit in itself.`);
+    }
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     kids.get(n.parent)!.push(id);
   }
 
   for (const id of ids) {
-    const n = spec.nodes[id]!;
+    const n = spec.nodes[id];
+    if (n === undefined || n === null) {
+      throw new Error("Expected n to be present.");
+    }
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const has = kids.get(id)!.length > 0;
 
-    if (has && n.value !== undefined)
+    if (has && n.value !== undefined) {
       throw new SceneError(
         `${WHAT} node "${id}" has a value and also holds other nodes.`,
         "Give a value to leaves only: a section adds up what it holds.",
       );
+    }
 
-    if (!has && !(n.value !== undefined && n.value > 0 && Number.isFinite(n.value)))
+    if (!has && !(n.value !== undefined && n.value > 0 && Number.isFinite(n.value))) {
       throw new SceneError(
         `${WHAT} node "${id}" needs a value above 0, or nodes inside it, got ${n.value}.`,
         "A leaf is sized by its value.",
       );
+    }
   }
 
   const tree = (id: string): TreemapInput => ({
     id,
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     value: spec.nodes[id]!.value ?? 0,
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     children: kids.get(id)!.map(tree),
   });
 
@@ -143,12 +157,14 @@ export function treemap<const N extends Record<string, TreemapNode>>(
 
   const reached = (r: TreemapInput): number => 1 + r.children.reduce((s, c) => s + reached(c), 0);
 
-  if (roots.reduce((s, r) => s + reached(r), 0) < ids.length)
+  if (roots.reduce((s, r) => s + reached(r), 0) < ids.length) {
     throw new SceneError(
       `${WHAT} has nodes that sit inside each other in a loop.`,
       "Nodes must form a tree: leave `parent` off the top-level ones.",
     );
+  }
   const shown = schedule(options.reveal, ids, WHAT);
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
   const leaves = ids.filter((id) => kids.get(id)!.length === 0).length;
   const crowd = Math.min(1, Math.max(0, Math.log10((width * height) / leaves / 800)));
   const gap = Math.round(2 + 2 * crowd);
@@ -177,7 +193,9 @@ export function treemap<const N extends Record<string, TreemapNode>>(
   const section = (b: TreemapBox, label: string): SceneElement => {
     const c = series(l, b.series);
 
-    if (!b.headed) return <Group key="none" />;
+    if (!b.headed) {
+      return <Group key="none" />;
+    }
     const short = b.header < HEADER;
     const room = b.w - 2 * 6 - 4;
     const value = thousands(b.value);
@@ -299,8 +317,12 @@ export function treemap<const N extends Record<string, TreemapNode>>(
         const b = boxes.get(id);
         const when = shown.get(id);
 
-        if (!b || b.w <= 0 || b.h <= 0) return <Group key={id} />;
+        if (!b || b.w <= 0 || b.h <= 0) {
+          return <Group key={id} />;
+        }
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         const label = spec.nodes[id]!.label;
+        /* oxlint-enable typescript/no-non-null-assertion */
 
         return (
           <Group key={id} motion={when && (b.leaf ? pop(when) : enter(when))}>

@@ -52,29 +52,37 @@ export interface Escape {
 
 /** What a file's text says about itself, without running it. */
 export interface Analysis {
-  readonly imports: readonly Specifier[];
-  readonly escapes: readonly Escape[];
+  readonly imports: ReadonlyArray<Specifier>;
+  readonly escapes: ReadonlyArray<Escape>;
   /** Inserts that make each loop count its iterations. */
-  readonly guards: readonly Change[];
+  readonly guards: ReadonlyArray<Change>;
 }
 
 /** The module an import, or an `export … from`, names. A bare `export default "text"` names none. */
 const specifierOf = (source: string, declaration: SyntaxNode): Specifier | undefined => {
-  if (declaration.name === "ExportDeclaration" && !declaration.getChild("from")) return undefined;
+  if (declaration.name === "ExportDeclaration" && !declaration.getChild("from")) {
+    return undefined;
+  }
 
-  for (let child = declaration.firstChild; child; child = child.nextSibling)
-    if (child.name === "String")
+  for (let child = declaration.firstChild; child; child = child.nextSibling) {
+    if (child.name === "String") {
       return { name: source.slice(child.from + 1, child.to - 1), from: child.from, to: child.to };
+    }
+  }
 
   return undefined;
 };
 
 /** The statement a loop repeats. */
 const bodyOf = (loop: SyntaxNode): SyntaxNode | undefined => {
-  if (loop.name !== "DoStatement") return loop.lastChild ?? undefined;
+  if (loop.name !== "DoStatement") {
+    return loop.lastChild ?? undefined;
+  }
   let body = loop.firstChild?.nextSibling;
 
-  while (body && COMMENTS.has(body.name)) body = body.nextSibling;
+  while (body && COMMENTS.has(body.name)) {
+    body = body.nextSibling;
+  }
 
   return body ?? undefined;
 };
@@ -85,14 +93,20 @@ const isStatement = (node: SyntaxNode): boolean =>
 const TICKS = `${TICK}();`;
 
 /** A loop's body starts with a tick. A body that is a single statement gets braces to hold it, and a bare `;` becomes the block. */
-const guardsOf = (loop: SyntaxNode): readonly Change[] => {
+const guardsOf = (loop: SyntaxNode): ReadonlyArray<Change> => {
   const body = bodyOf(loop);
 
-  if (body?.name === ";") return [{ from: body.from, to: body.to, text: `{${TICKS}}` }];
+  if (body?.name === ";") {
+    return [{ from: body.from, to: body.to, text: `{${TICKS}}` }];
+  }
 
-  if (!body || !isStatement(body)) return [];
+  if (!body || !isStatement(body)) {
+    return [];
+  }
 
-  if (body.name === "Block") return [{ from: body.from + 1, to: body.from + 1, text: TICKS }];
+  if (body.name === "Block") {
+    return [{ from: body.from + 1, to: body.from + 1, text: TICKS }];
+  }
 
   return [
     { from: body.from, to: body.from, text: `{${TICKS}` },
@@ -108,9 +122,9 @@ const LOOPS: ReadonlySet<string> = new Set(["ForStatement", "WhileStatement", "D
  * is seen for what it is, and `import type { T }` is gone.
  */
 export const analyze = (source: string): Analysis => {
-  const imports: Specifier[] = [];
-  const escapes: Escape[] = [];
-  const guards: Change[] = [];
+  const imports: Array<Specifier> = [];
+  const escapes: Array<Escape> = [];
+  const guards: Array<Change> = [];
 
   parser.parse(source).iterate({
     enter: (ref) => {
@@ -119,32 +133,36 @@ export const analyze = (source: string): Analysis => {
       if (ref.name === "ImportDeclaration" || ref.name === "ExportDeclaration") {
         const found = specifierOf(source, ref.node);
 
-        if (found) imports.push(found);
-      } else if (ref.name === "DynamicImport")
+        if (found) {
+          imports.push(found);
+        }
+      } else if (ref.name === "DynamicImport") {
         escapes.push({
           at: ref.from,
           message:
             "import() loads code the compiler never saw. Write an import at the top of the file.",
         });
-      else if (ref.name === "VariableName" && ESCAPES.has(text()))
+      } else if (ref.name === "VariableName" && ESCAPES.has(text())) {
         escapes.push({
           at: ref.from,
           message: `${text()} reaches outside the scene, which a scene may not do.`,
         });
-      else if (RESERVED.has(ref.name) && text().startsWith(RESERVED_PREFIX))
+      } else if (RESERVED.has(ref.name) && text().startsWith(RESERVED_PREFIX)) {
         escapes.push({
           at: ref.from,
           message: `Names starting with ${RESERVED_PREFIX} belong to the compiler, which a scene may not use.`,
         });
-      else if (
+      } else if (
         (ref.name === "PropertyName" || ref.name === "PropertyDefinition") &&
         text() === "__proto__"
-      )
+      ) {
         escapes.push({
           at: ref.from,
           message: "__proto__ rewrites the prototype of a shared object, which a scene may not do.",
         });
-      else if (LOOPS.has(ref.name)) guards.push(...guardsOf(ref.node));
+      } else if (LOOPS.has(ref.name)) {
+        guards.push(...guardsOf(ref.node));
+      }
     },
   });
 
@@ -152,7 +170,7 @@ export const analyze = (source: string): Analysis => {
 };
 
 /** The text with every change made. The changes may arrive in any order, and none overlap. */
-export const applied = (source: string, changes: readonly Change[]): string =>
+export const applied = (source: string, changes: ReadonlyArray<Change>): string =>
   changes
     .toSorted((a, b) => b.from - a.from)
     .reduce((text, c) => text.slice(0, c.from) + c.text + text.slice(c.to), source);

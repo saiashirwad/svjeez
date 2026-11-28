@@ -2,7 +2,8 @@ import { caller } from "./svg/traced";
 import { keyText, remember, sourceFrom } from "./author/identity";
 import { componentMeta } from "./author/component";
 import { scopeNow } from "./author/scope";
-import { flat, type Child, type SceneElement } from "./author/nodes";
+import { flat } from "./author/nodes";
+import type { Child, SceneElement } from "./author/nodes";
 import { SceneError } from "./model/scene-error";
 import type { JsxSource } from "./author/sources";
 
@@ -31,14 +32,17 @@ export const build = <P extends { readonly children?: Child; readonly id?: strin
   key: Key | undefined,
   source: JsxSource | undefined,
 ): SceneElement => {
-  if (isFragment(type)) return { type: "fragment", children: flat(props.children) };
+  if (isFragment(type)) {
+    return { type: "fragment", children: flat(props.children) };
+  }
 
-  if (isTag(type))
+  if (isTag(type)) {
     throw new SceneError(
       `JSX holds <${type}>, an SVG tag, which a scene doesn't draw: every node is a component, such as <Shape geometry={rect(w, h)} />.`,
       "Write components, and put the JSX pragma at the top of the file.",
       { node: `<${type}>`, ...(source && { source: sourceFrom(source) }) },
     );
+  }
 
   return {
     type: "call",
@@ -75,7 +79,8 @@ export namespace JSX {
     id?: string;
   }
   export interface ElementChildrenAttribute {
-    children: {};
+    children: Record<never, never>;
   }
+  // oxlint-disable-next-line typescript/no-empty-object-type -- JSX uses an empty IntrinsicElements interface to reject every string tag while permitting declaration merging.
   export interface IntrinsicElements {}
 }

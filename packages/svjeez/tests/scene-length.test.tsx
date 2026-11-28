@@ -15,10 +15,10 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
-import { check, isLane, svg, type Model } from "svjeez/tools";
+import type { SceneElement, Vec } from "svjeez";
+import { check, isLane, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { darkOf } from "../src/model/dark";
 import { blendVec, valueAt } from "../src/model/sample";
 
@@ -88,25 +88,34 @@ describe("what is emitted scales with what is on screen", () => {
     const model = scene({ size: [200, 100], duration: 10, title: "Loop" }, () => <Beads />);
     const arrow = find(model.root, "arrow")!;
 
-    if (arrow.kind !== "group") throw new Error("an arrow is a group");
+    if (arrow.kind !== "group") {
+      throw new Error("an arrow is a group");
+    }
 
-    // SAFETY: an arrow lowers to a group of its shaft, then its head, both shapes.
-    const [shaft, head] = arrow.children as Model.ShapeNode[];
+    const [shaft, head] = arrow.children;
+    if (shaft?.kind !== "shape" || head?.kind !== "shape") {
+      throw new Error("Expected the arrow's shaft and head shapes");
+    }
 
     const lanes = [
-      shaft!.geometry,
-      ...shaft!.layers.map((l) => l.rotate),
-      ...head!.layers.map((l) => l.offset),
+      shaft.geometry,
+      ...shaft.layers.map((l) => l.rotate),
+      ...head.layers.map((l) => l.offset),
     ];
 
     expect(lanes.some(isLane)).toBe(true);
 
-    for (const lane of lanes) if (isLane(lane)) expect(lane.period).toBe(1);
+    for (const lane of lanes) {
+      if (isLane(lane)) {
+        expect(lane.period).toBe(1);
+      }
+    }
 
-    const offset = head!.layers[1]!.offset;
+    const offset = head.layers[1]!.offset;
 
-    for (const t of [0.2, 0.55, 0.9])
+    for (const t of [0.2, 0.55, 0.9]) {
       expect(valueAt(offset, t + 7, blendVec)[0]).toBeCloseTo(valueAt(offset, t, blendVec)[0], 6);
+    }
 
     expect(svg.emit(model).length).toBeLessThan(
       svg.emit(scene({ size: [200, 100], duration: 2, title: "Loop" }, () => <Beads />)).length *

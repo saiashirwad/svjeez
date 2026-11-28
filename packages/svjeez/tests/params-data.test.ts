@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { param, ease, defaults, parse, type Json, type Values } from "svjeez";
+import { param, ease, defaults, parse } from "svjeez";
+import type { Json, Values } from "svjeez";
 
 const params = {
   version: param.text("1.0.0", { maxLength: 12 }),
@@ -18,8 +19,8 @@ const params = {
 describe("data params", () => {
   test("Values infers a text as a string and a list as its items", () => {
     const p: Values<typeof params> = defaults(params);
-    const tags: readonly string[] = p.tags;
-    const bars: readonly { readonly label: string; readonly value: number }[] = p.bars;
+    const tags: ReadonlyArray<string> = p.tags;
+    const bars: ReadonlyArray<{ readonly label: string; readonly value: number }> = p.bars;
     const tone: "calm" | "loud" = p.tone;
 
     expect({ tags, bars, tone, version: p.version }).toEqual({
@@ -32,6 +33,7 @@ describe("data params", () => {
 
   test("a schema with lists is plain data that survives JSON and a structured clone", () => {
     expect(structuredClone(params)).toEqual(params);
+    // oxlint-disable-next-line unicorn/prefer-structured-clone -- This assertion specifically exercises JSON serialization.
     expect(JSON.parse(JSON.stringify(params.bars))).toEqual(params.bars);
   });
 
@@ -78,7 +80,7 @@ describe("data params", () => {
   });
 
   test("parse names the path of every value it rejects", () => {
-    const bad: [Json, string][] = [
+    const bad: Array<[Json, string]> = [
       ["{ nope", "The params are not JSON"],
       [[1], "The params need a JSON object keyed by param name, got [1]."],
       [{ colour: "#fff" }, '"colour" is not a param of this scene. It declares version, accent,'],
@@ -99,6 +101,8 @@ describe("data params", () => {
       [{ bars: [{ name: "Q1" }] }, "bars[0].name is not a field. An item has label, value."],
     ];
 
-    for (const [input, message] of bad) expect(() => parse(params, input)).toThrow(message);
+    for (const [input, message] of bad) {
+      expect(() => parse(params, input)).toThrow(message);
+    }
   });
 });

@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Picture, ease, picture, rect, scene, span, track, type Vec } from "svjeez";
+import { Group, Picture, ease, picture, rect, scene, span, track } from "svjeez";
+import type { Vec } from "svjeez";
 import { svg } from "svjeez/tools";
 import { validateSvg } from "svjeez/frames";
 import { blendVec, valueAt } from "../src/model/sample";
 
 const isText = (part: number | string): part is string => typeof part === "string";
 
-const bytes = (...parts: (number | string)[]): Uint8Array =>
+const bytes = (...parts: Array<number | string>): Uint8Array =>
   Uint8Array.from(
-    parts.flatMap((part) => (isText(part) ? [...part].map((char) => char.charCodeAt(0)) : [part])),
+    parts.flatMap((part) =>
+      isText(part) ? Array.from(part, (char) => char.charCodeAt(0)) : [part],
+    ),
   );
 
 const be32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -94,6 +97,50 @@ const fixtures = {
   ),
 };
 
+const exifAJPEGTurnedAQuarterByItsEXIFOrientation = (orientation: number, little: boolean) => {
+  const u16 = (n: number) => (little ? [n & 0xff, n >> 8] : [n >> 8, n & 0xff]);
+
+  const tiff = [
+    ...(little ? [0x49, 0x49] : [0x4d, 0x4d]),
+    ...u16(42),
+    ...(little ? [8, 0, 0, 0] : [0, 0, 0, 8]),
+    ...u16(1),
+    ...u16(0x01_12),
+    ...u16(3),
+    ...(little ? [1, 0, 0, 0] : [0, 0, 0, 1]),
+    ...u16(orientation),
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+  ];
+
+  const app1 = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+
+  return bytes(
+    0xff,
+    0xd8,
+    0xff,
+    0xe1,
+    0,
+    app1.length + 2,
+    ...app1,
+    0xff,
+    0xc0,
+    0,
+    17,
+    8,
+    0x00,
+    0x96,
+    0x01,
+    0x2c,
+    3,
+    ...pad(9),
+  );
+};
+
 describe("picture", () => {
   test("reads each raster format's size from its header", () => {
     expect(picture(fixtures.png)).toMatchObject({ format: "png", width: 300, height: 200 });
@@ -170,53 +217,18 @@ describe("picture", () => {
   });
 
   test("a JPEG turned a quarter by its EXIF orientation reports the size the browser draws", () => {
-    const exif = (orientation: number, little: boolean) => {
-      const u16 = (n: number) => (little ? [n & 0xff, n >> 8] : [n >> 8, n & 0xff]);
-
-      const tiff = [
-        ...(little ? [0x49, 0x49] : [0x4d, 0x4d]),
-        ...u16(42),
-        ...(little ? [8, 0, 0, 0] : [0, 0, 0, 8]),
-        ...u16(1),
-        ...u16(0x0112),
-        ...u16(3),
-        ...(little ? [1, 0, 0, 0] : [0, 0, 0, 1]),
-        ...u16(orientation),
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-      ];
-
-      const app1 = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
-
-      return bytes(
-        0xff,
-        0xd8,
-        0xff,
-        0xe1,
-        0,
-        app1.length + 2,
-        ...app1,
-        0xff,
-        0xc0,
-        0,
-        17,
-        8,
-        0x00,
-        0x96,
-        0x01,
-        0x2c,
-        3,
-        ...pad(9),
-      );
-    };
-
-    expect(picture(exif(6, false))).toMatchObject({ width: 150, height: 300 });
-    expect(picture(exif(8, true))).toMatchObject({ width: 150, height: 300 });
-    expect(picture(exif(3, true))).toMatchObject({ width: 300, height: 150 });
+    expect(picture(exifAJPEGTurnedAQuarterByItsEXIFOrientation(6, false))).toMatchObject({
+      width: 150,
+      height: 300,
+    });
+    expect(picture(exifAJPEGTurnedAQuarterByItsEXIFOrientation(8, true))).toMatchObject({
+      width: 150,
+      height: 300,
+    });
+    expect(picture(exifAJPEGTurnedAQuarterByItsEXIFOrientation(3, true))).toMatchObject({
+      width: 300,
+      height: 150,
+    });
   });
 
   test("SVG goes in as percent-encoded text and decodes back to the markup", () => {
@@ -290,27 +302,31 @@ describe("picture", () => {
   });
 });
 
+const emitPicture = (node: () => ReturnType<typeof Picture>) =>
+  svg.emit(scene({ size: [400, 300], duration: 1, title: "Pic" }, node));
+
+const framePicture = (out: string) =>
+  /<image[^>]* width="([^"]*)" height="([^"]*)"/.exec(out)?.slice(1).map(Number);
+
 describe("<Picture>", () => {
   const photo = picture(fixtures.png);
 
-  const emit = (node: () => ReturnType<typeof Picture>) =>
-    svg.emit(scene({ size: [400, 300], duration: 1, title: "Pic" }, node));
-
-  const frame = (out: string) =>
-    /<image[^>]* width="([^"]*)" height="([^"]*)"/.exec(out)?.slice(1).map(Number);
-
   test("derives the missing side from the aspect ratio, and defaults to intrinsic size", () => {
-    expect(frame(emit(() => <Picture src={photo} width={150} />))).toEqual([150, 100]);
-    expect(frame(emit(() => <Picture src={photo} height={50} />))).toEqual([75, 50]);
-    expect(frame(emit(() => <Picture src={photo} />))).toEqual([300, 200]);
+    expect(framePicture(emitPicture(() => <Picture src={photo} width={150} />))).toEqual([
+      150, 100,
+    ]);
+    expect(framePicture(emitPicture(() => <Picture src={photo} height={50} />))).toEqual([75, 50]);
+    expect(framePicture(emitPicture(() => <Picture src={photo} />))).toEqual([300, 200]);
   });
 
   test("the picture's bytes go in as its data URI", () => {
-    expect(emit(() => <Picture src={photo} at={[10, 20]} />)).toContain(`href="${photo.href}"`);
+    expect(emitPicture(() => <Picture src={photo} at={[10, 20]} />)).toContain(
+      `href="${photo.href}"`,
+    );
   });
 
   test("the output validates, including a data URI image", () => {
-    const out = emit(() => (
+    const out = emitPicture(() => (
       <Group>
         <Picture src={photo} />
         <Picture src={picture('<svg viewBox="0 0 10 5"><rect width="10" height="5"/></svg>')} />
@@ -321,54 +337,73 @@ describe("<Picture>", () => {
   });
 });
 
+const emitPictureFitAndFocus = (node: () => ReturnType<typeof Picture>) =>
+  svg.emit(scene({ size: [400, 300], duration: 1, title: "Pic" }, node));
+
+const viewPictureFitAndFocus = (out: string) =>
+  [...out.matchAll(/<svg [^>]*viewBox="([^"]*)"/g)][1]?.[1];
+
 describe("<Picture> fit and focus", () => {
   const photo = picture(fixtures.png);
 
-  const emit = (node: () => ReturnType<typeof Picture>) =>
-    svg.emit(scene({ size: [400, 300], duration: 1, title: "Pic" }, node));
-
-  const view = (out: string) => [...out.matchAll(/<svg [^>]*viewBox="([^"]*)"/g)][1]?.[1];
-
   test("cover crops the overflow around the focus point", () => {
-    const wide = emit(() => <Picture src={photo} width={100} height={100} />);
-    expect(view(wide)).toBe("50 0 200 200");
-    const left = emit(() => <Picture src={photo} width={100} height={100} focus={[0, 0.5]} />);
-    expect(view(left)).toBe("0 0 200 200");
-    const right = emit(() => <Picture src={photo} width={100} height={100} focus={[1, 0.5]} />);
-    expect(view(right)).toBe("100 0 200 200");
+    const wide = emitPictureFitAndFocus(() => <Picture src={photo} width={100} height={100} />);
+    expect(viewPictureFitAndFocus(wide)).toBe("50 0 200 200");
+    const left = emitPictureFitAndFocus(() => (
+      <Picture src={photo} width={100} height={100} focus={[0, 0.5]} />
+    ));
+    expect(viewPictureFitAndFocus(left)).toBe("0 0 200 200");
+    const right = emitPictureFitAndFocus(() => (
+      <Picture src={photo} width={100} height={100} focus={[1, 0.5]} />
+    ));
+    expect(viewPictureFitAndFocus(right)).toBe("100 0 200 200");
   });
 
   test("contain shows all of it, centred or at the focus", () => {
-    const out = emit(() => <Picture src={photo} width={100} height={100} fit="contain" />);
-    expect(view(out)).toBe("0 -50 300 300");
+    const out = emitPictureFitAndFocus(() => (
+      <Picture src={photo} width={100} height={100} fit="contain" />
+    ));
+    expect(viewPictureFitAndFocus(out)).toBe("0 -50 300 300");
   });
 
   test("fill stretches, and a matching box needs no crop", () => {
-    const out = emit(() => <Picture src={photo} width={100} height={100} fit="fill" />);
-    expect(view(out)).toBeUndefined();
+    const out = emitPictureFitAndFocus(() => (
+      <Picture src={photo} width={100} height={100} fit="fill" />
+    ));
+    expect(viewPictureFitAndFocus(out)).toBeUndefined();
     expect(out).toContain('width="100" height="100" preserveAspectRatio="none"');
-    expect(view(emit(() => <Picture src={photo} width={150} height={100} />))).toBeUndefined();
+    expect(
+      viewPictureFitAndFocus(
+        emitPictureFitAndFocus(() => <Picture src={photo} width={150} height={100} />),
+      ),
+    ).toBeUndefined();
   });
 
   test("a focus outside the picture is an error", () => {
     expect(() =>
-      emit(() => <Picture src={photo} width={50} height={50} focus={[1.5, 0]} />),
+      emitPictureFitAndFocus(() => <Picture src={photo} width={50} height={50} focus={[1.5, 0]} />),
     ).toThrow("focus");
   });
 
   test("zoom pushes in past the fit around the focus", () => {
-    const cover = emit(() => <Picture src={photo} width={100} height={100} zoom={2} />);
-    expect(view(cover)).toBe("100 50 100 100");
-    const fill = emit(() => <Picture src={photo} width={100} height={100} fit="fill" zoom={2} />);
-    expect(view(fill)).toBe("75 50 150 100");
+    const cover = emitPictureFitAndFocus(() => (
+      <Picture src={photo} width={100} height={100} zoom={2} />
+    ));
+    expect(viewPictureFitAndFocus(cover)).toBe("100 50 100 100");
+    const fill = emitPictureFitAndFocus(() => (
+      <Picture src={photo} width={100} height={100} fit="fill" zoom={2} />
+    ));
+    expect(viewPictureFitAndFocus(fill)).toBe("75 50 150 100");
   });
 
   test("a zoom of 0 or below is an error, in a track too", () => {
-    expect(() => emit(() => <Picture src={photo} width={50} height={50} zoom={0} />)).toThrow(
-      "zoom of 0",
-    );
     expect(() =>
-      emit(() => <Picture src={photo} width={50} height={50} zoom={track(1).to(-1, span(0, 1))} />),
+      emitPictureFitAndFocus(() => <Picture src={photo} width={50} height={50} zoom={0} />),
+    ).toThrow("zoom of 0");
+    expect(() =>
+      emitPictureFitAndFocus(() => (
+        <Picture src={photo} width={50} height={50} zoom={track(1).to(-1, span(0, 1))} />
+      )),
     ).toThrow("zoom of -1");
   });
 
@@ -401,7 +436,7 @@ describe("<Picture> fit and focus", () => {
   });
 
   test("a clip frames the cropped picture in the box's own units", () => {
-    const out = emit(() => (
+    const out = emitPictureFitAndFocus(() => (
       <Picture
         src={photo}
         width={100}
@@ -415,30 +450,32 @@ describe("<Picture> fit and focus", () => {
   });
 });
 
+const emitPictureRef = (node: () => ReturnType<typeof Picture>) =>
+  svg.emit(scene({ size: [400, 300], duration: 1, title: "Pic" }, node));
+
 describe("picture.ref", () => {
   const ref = picture.ref("https://cdn.test/couple.jpg", { width: 800, height: 1200 });
 
-  const emit = (node: () => ReturnType<typeof Picture>) =>
-    svg.emit(scene({ size: [400, 300], duration: 1, title: "Pic" }, node));
-
   test("draws the URL itself and costs only its length", () => {
     expect(ref).toMatchObject({ mode: "ref", bytes: 27, format: undefined });
-    const out = emit(() => <Picture src={ref} width={100} height={100} />);
+    const out = emitPictureRef(() => <Picture src={ref} width={100} height={100} />);
     expect(out).toContain('href="https://cdn.test/couple.jpg"');
-    expect(out.length).toBeLessThan(2_000);
+    expect(out.length).toBeLessThan(2000);
   });
 
   test("needs the image's size, and the output warns that <img> will not load it", () => {
     expect(() => picture.ref("a.jpg", { width: 0, height: 10 })).toThrow("width and height");
-    const { errors, warnings } = validateSvg(emit(() => <Picture src={ref} width={100} />));
+    const { errors, warnings } = validateSvg(
+      emitPictureRef(() => <Picture src={ref} width={100} />),
+    );
     expect(errors).toEqual([]);
     expect(warnings.some((warning) => warning.includes("<img>"))).toBe(true);
   });
 });
 
-describe("image validation", () => {
-  const wrap = (inner: string) => `<svg viewBox="0 0 10 10">${inner}</svg>`;
+const wrapImageValidation = (inner: string) => `<svg viewBox="0 0 10 10">${inner}</svg>`;
 
+describe("image validation", () => {
   test("an external image href warns and points to picture.load, without failing the render", () => {
     for (const tag of [
       '<image href="photo.png"/>',
@@ -448,7 +485,7 @@ describe("image validation", () => {
       "<image href='a.png'/>",
       '<image x="1" href = "a.png"/>',
     ]) {
-      const { errors, warnings } = validateSvg(wrap(tag));
+      const { errors, warnings } = validateSvg(wrapImageValidation(tag));
       expect(errors).toEqual([]);
       expect(
         warnings.some((warning) => warning.includes("<img>") && warning.includes("picture.ref()")),
@@ -458,7 +495,7 @@ describe("image validation", () => {
 
   test("fragment and data hrefs, and links, pass", () => {
     const { errors } = validateSvg(
-      wrap(
+      wrapImageValidation(
         '<symbol id="a"/><use href="#a"/><image href="data:image/png;base64,AAAA"/><a href="https://x.test"><rect/></a>',
       ),
     );
@@ -468,10 +505,12 @@ describe("image validation", () => {
 
   test("a data URI over 256 KB warns with its size", () => {
     const big = `data:image/png;base64,${"A".repeat(300 * 1024)}`;
-    const { warnings } = validateSvg(wrap(`<image href="${big}"/>`));
+    const { warnings } = validateSvg(wrapImageValidation(`<image href="${big}"/>`));
     expect(
       warnings.some((warning) => warning.includes("300 KB") && warning.includes("recompress")),
     ).toBe(true);
-    expect(validateSvg(wrap('<image href="data:image/png;base64,AAAA"/>')).warnings).toEqual([]);
+    expect(
+      validateSvg(wrapImageValidation('<image href="data:image/png;base64,AAAA"/>')).warnings,
+    ).toEqual([]);
   });
 });

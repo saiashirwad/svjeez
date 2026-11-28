@@ -13,12 +13,11 @@ import {
   span,
   tokens,
   track,
-  type SceneElement,
-  type Vec,
-  type Spring,
 } from "svjeez";
+import type { SceneElement, Vec, Spring } from "svjeez";
 
-import { isLane, svg, type Model } from "svjeez/tools";
+import { isLane, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 
 const made = (build: () => SceneElement, duration = 4): Model.Scene =>
   scene({ size: [200, 100], duration, title: "Test" }, build);
@@ -26,25 +25,34 @@ const made = (build: () => SceneElement, duration = 4): Model.Scene =>
 const only = (model: Model.Scene): Model.SceneNode => model.root.children[0]!;
 
 const laneOf = <T,>(value: Model.Animated<T>): Model.Lane<T> => {
-  if (!isLane(value)) throw new Error("expected a lane");
+  if (!isLane(value)) {
+    throw new Error("expected a lane");
+  }
 
   return value;
 };
 
-const valueAt = (lane: Model.Lane<number | Model.Vec>, t: number): number[] => {
+const listFixture = (value: number | Model.Vec): Array<number> =>
+  isNumber(value) ? [value] : [...value];
+
+const valueAtundefined = (lane: Model.Lane<number | Model.Vec>, t: number): Array<number> => {
   const { keys } = lane;
 
-  const list = (value: number | Model.Vec): number[] => (isNumber(value) ? [value] : [...value]);
-
-  if (t <= keys[0].t) return list(keys[0].value);
+  if (t <= keys[0].t) {
+    return listFixture(keys[0].value);
+  }
   const index = keys.findIndex((key) => key.t >= t);
 
-  if (index < 0) return list(keys.at(-1)!.value);
+  if (index < 0) {
+    return listFixture(keys.at(-1)!.value);
+  }
   const [a, b] = [keys[index - 1]!, keys[index]!];
   const p = easeAt(b.ease!, (t - a.t) / (b.t - a.t));
-  const [from, to] = [list(a.value), list(b.value)];
+  const [from, to] = [listFixture(a.value), listFixture(b.value)];
 
-  if (b.via) return [...alongCurve([from[0]!, from[1]!], b.via, [to[0]!, to[1]!], p)];
+  if (b.via) {
+    return [...alongCurve([from[0]!, from[1]!], b.via, [to[0]!, to[1]!], p)];
+  }
 
   return from.map((value, c) => value + (to[c]! - value) * p);
 };
@@ -81,13 +89,13 @@ describe("spring physics", () => {
     ["over", ease.spring({ stiffness: 100, damping: 50, mass: 1.5 })],
   ] as const;
 
-  for (const [name, spring] of cases)
+  for (const [name, spring] of cases) {
     test(`the ${name}-damped closed form matches the integrated equation`, () => {
       expect(
         name === "under" ? spring.zeta < 1 : name === "over" ? spring.zeta > 1 : spring.zeta === 1,
       ).toBe(true);
 
-      for (const t of [0, 0.05, 0.3, 0.7, 1.5])
+      for (const t of [0, 0.05, 0.3, 0.7, 1.5]) {
         for (const [x0, v0] of [
           [1, 0],
           [-40, 300],
@@ -99,17 +107,20 @@ describe("spring physics", () => {
           expect(Math.abs(x - ix)).toBeLessThan(1e-6 * Math.max(1, Math.abs(x0), Math.abs(v0)));
           expect(Math.abs(v - iv)).toBeLessThan(1e-5 * Math.max(1, Math.abs(x0), Math.abs(v0)));
         }
+      }
     });
+  }
 
   test("an underdamped spring from rest is the textbook decaying cosine", () => {
     const { omega: w, zeta: z } = bouncy;
     const wd = w * Math.sqrt(1 - z * z);
 
-    for (const t of [0.1, 0.4, 0.9])
+    for (const t of [0.1, 0.4, 0.9]) {
       expect(bouncy.state(1, 0, t)[0]).toBeCloseTo(
         Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t)),
         12,
       );
+    }
   });
 
   test("settle is when what is left of the motion is a thousandth of the start, whatever the distance", () => {
@@ -129,6 +140,42 @@ describe("spring physics", () => {
   });
 });
 
+const firstInTwoDimensionsTheHandoffIsContinuousInBoth = (t: number) => bouncy.state(-200, 0, t);
+
+const afterASpringAfterEaseOutOrAfterAGap = (gap: number, curve = ease.out) =>
+  atOf(
+    made(() => (
+      <Shape
+        fill="#000000"
+        geometry={circle(4)}
+        anchor="center"
+        at={track([0, 0])
+          .to([100, 0], span(0, 1), { curve })
+          .to([150, 0], span(1 + gap, 2), { curve: bouncy })}
+      />
+    )),
+  );
+
+const motionOfASpringInsideASequenceRunsOnTheSequence = (at: number) => {
+  const model = made(() => (
+    <Group>
+      <Sequence when={span(at)}>
+        <Shape
+          fill="#000000"
+          geometry={circle(4)}
+          anchor="center"
+          at={track([0, 0]).to([80, 0], span(0, bouncy.settle), { curve: bouncy })}
+        />
+      </Sequence>
+    </Group>
+  ));
+
+  return atOf(model);
+};
+
+const movingASpringInsideASequenceRunsOnTheSequence = (lane: Model.Lane<Model.Vec>, from: number) =>
+  lane.keys.filter((key) => key.t >= from && key.t < 4).map((key) => key.t - from);
+
 describe("spring steps", () => {
   test("a spring step follows the simulated spring, overshoot and all, in a few keys", () => {
     const model = made(() => (
@@ -144,10 +191,11 @@ describe("spring steps", () => {
 
     expect(lane.keys.length).toBeLessThanOrEqual(20);
 
-    for (let t = 0.5; t < 0.5 + bouncy.settle; t += 0.01)
+    for (let t = 0.5; t < 0.5 + bouncy.settle; t += 0.01) {
       expect(
-        Math.abs(valueAt(lane, t)[0]! - (300 + bouncy.state(-300, 0, t - 0.5)[0])),
+        Math.abs(valueAtundefined(lane, t)[0]! - (300 + bouncy.state(-300, 0, t - 0.5)[0])),
       ).toBeLessThan(0.35);
+    }
 
     expect(Math.max(...lane.keys.map((key) => key.value[0]))).toBeGreaterThan(330);
     expect(lane.keys.at(-1)!.value).toEqual([300, 0]);
@@ -169,7 +217,7 @@ describe("spring steps", () => {
     const scale = laneOf(node.layers[0]!.scale);
 
     const peak = Math.max(
-      ...Array.from({ length: 101 }, (_, i) => valueAt(scale, (pop.settle * i) / 100)[0]!),
+      ...Array.from({ length: 101 }, (_, i) => valueAtundefined(scale, (pop.settle * i) / 100)[0]!),
     );
 
     expect(peak).toBeGreaterThan(1.2);
@@ -207,7 +255,7 @@ describe("spring steps", () => {
     );
 
     const h = 1e-4;
-    const x = (t: number) => valueAt(lane, t)[0]!;
+    const x = (t: number) => valueAtundefined(lane, t)[0]!;
     const [x0, v0] = bouncy.state(-200, 0, 0.3);
 
     expect(x(0.3)).toBeCloseTo(200 + x0, 1);
@@ -230,18 +278,19 @@ describe("spring steps", () => {
       )),
     );
 
-    const first = (t: number) => bouncy.state(-200, 0, t);
-    const [cut, speed] = first(0.4);
+    const [cut, speed] = firstInTwoDimensionsTheHandoffIsContinuousInBoth(0.4);
 
-    const truth = (t: number): number[] => {
-      if (t <= 0.4) return [200 + first(t)[0], 0];
+    const truth = (t: number): Array<number> => {
+      if (t <= 0.4) {
+        return [200 + firstInTwoDimensionsTheHandoffIsContinuousInBoth(t)[0], 0];
+      }
       const s = t - 0.4;
 
       return [200 + bouncy.state(cut, speed, s)[0], 120 + bouncy.state(-120, 0, s)[0]];
     };
 
     for (let t = 0; t < 2.4; t += 0.005) {
-      const [x, y] = valueAt(lane, t);
+      const [x, y] = valueAtundefined(lane, t);
       const [tx, ty] = truth(t);
 
       expect(Math.hypot(x! - tx!, y! - ty!)).toBeLessThan(0.5);
@@ -266,28 +315,23 @@ describe("spring steps", () => {
 
     const h = 1e-4;
 
-    expect((valueAt(lane, 1 + h)[0]! - valueAt(lane, 1)[0]!) / h).toBeCloseTo(100, 0);
+    expect((valueAtundefined(lane, 1 + h)[0]! - valueAtundefined(lane, 1)[0]!) / h).toBeCloseTo(
+      100,
+      0,
+    );
   });
 
   test("a spring after ease.out, or after a gap, starts at rest", () => {
-    const after = (gap: number, curve = ease.out) =>
-      atOf(
-        made(() => (
-          <Shape
-            fill="#000000"
-            geometry={circle(4)}
-            anchor="center"
-            at={track([0, 0])
-              .to([100, 0], span(0, 1), { curve: curve })
-              .to([150, 0], span(1 + gap, 2), { curve: bouncy })}
-          />
-        )),
-      );
-
     const h = 1e-4;
 
-    expect(Math.abs(valueAt(after(0), 1 + h)[0]! - 100) / h).toBeLessThan(1);
-    expect(Math.abs(valueAt(after(0.2, ease.linear), 1.2 + h)[0]! - 100) / h).toBeLessThan(1);
+    expect(
+      Math.abs(valueAtundefined(afterASpringAfterEaseOutOrAfterAGap(0), 1 + h)[0]! - 100) / h,
+    ).toBeLessThan(1);
+    expect(
+      Math.abs(
+        valueAtundefined(afterASpringAfterEaseOutOrAfterAGap(0.2, ease.linear), 1.2 + h)[0]! - 100,
+      ) / h,
+    ).toBeLessThan(1);
   });
 
   test("an eased step can cut a spring, but nothing cuts an eased step, and two can't start together", () => {
@@ -303,7 +347,7 @@ describe("spring steps", () => {
     );
 
     expect(cut.keys.find((key) => key.t === 1)?.value).toEqual([0, 0]);
-    expect(valueAt(cut, 0.5)[0]).toBeCloseTo(100 + bouncy.state(-100, 0, 0.5)[0], 1);
+    expect(valueAtundefined(cut, 0.5)[0]).toBeCloseTo(100 + bouncy.state(-100, 0, 0.5)[0], 1);
     expect(() => track(0).to(1, span(0, 1)).to(2, span(0.5, 1), { curve: bouncy })).toThrow(
       "Two steps move this track at once",
     );
@@ -332,29 +376,15 @@ describe("spring steps", () => {
   });
 
   test("a spring inside a Sequence runs on the sequence's clock", () => {
-    const motionOf = (at: number) => {
-      const model = made(() => (
-        <Group>
-          <Sequence when={span(at)}>
-            <Shape
-              fill="#000000"
-              geometry={circle(4)}
-              anchor="center"
-              at={track([0, 0]).to([80, 0], span(0, bouncy.settle), { curve: bouncy })}
-            />
-          </Sequence>
-        </Group>
-      ));
+    const [early, late] = [
+      motionOfASpringInsideASequenceRunsOnTheSequence(0),
+      motionOfASpringInsideASequenceRunsOnTheSequence(1.5),
+    ];
 
-      return atOf(model);
-    };
-
-    const [early, late] = [motionOf(0), motionOf(1.5)];
-
-    const moving = (lane: Model.Lane<Model.Vec>, from: number) =>
-      lane.keys.filter((key) => key.t >= from && key.t < 4).map((key) => key.t - from);
-
-    expect(moving(late, 1.5)).toEqual(moving(early, 0).map((t) => expect.closeTo(t, 9)));
+    expect(movingASpringInsideASequenceRunsOnTheSequence(late, 1.5)).toEqual(
+      // oxlint-disable-next-line typescript/no-unsafe-return -- Bun's asymmetric closeTo matcher is declared as any.
+      movingASpringInsideASequenceRunsOnTheSequence(early, 0).map((t) => expect.closeTo(t, 9)),
+    );
   });
 
   test("repeat plays the spring again from rest", () => {
@@ -369,8 +399,9 @@ describe("spring steps", () => {
       )),
     );
 
-    for (const t of [0.05, 0.2, 0.37, 0.8, 1.2])
-      expect(valueAt(lane, 1.5 + t)[0]).toBeCloseTo(valueAt(lane, t)[0]!, 6);
+    for (const t of [0.05, 0.2, 0.37, 0.8, 1.2]) {
+      expect(valueAtundefined(lane, 1.5 + t)[0]).toBeCloseTo(valueAtundefined(lane, t)[0]!, 6);
+    }
   });
 
   test("a loop closes only when the spring settles inside it", () => {

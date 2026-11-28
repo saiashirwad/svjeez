@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
-import { drawEr, parseEr, type ErDoc } from "../src/er.ts";
+import { drawEr, parseEr } from "../src/er.ts";
+import type { ErDoc } from "../src/er.ts";
 import type { Line } from "../src/errors.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
-const lines = (text: string): Line[] =>
+const lines = (text: string): Array<Line> =>
   text
     .split("\n")
     .map((t, i) => ({ file: "er.mmd", line: i + 1, text: t.trim() }))
@@ -22,10 +23,12 @@ const parse = (text: string): ErDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
 
-    throw e;
+    throw error;
   }
 
   throw new Error("parseEr() did not throw");

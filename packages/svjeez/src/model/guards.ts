@@ -10,7 +10,7 @@ export const isObject = (value: unknown): value is object =>
   typeof value === "object" && value !== null;
 
 /** `Array.isArray` for a union: keeps its list members, readonly tuples like `Vec` included, which the built-in does not narrow. */
-export const isArray = <T>(value: T): value is Extract<T, readonly unknown[]> =>
+export const isArray = <T>(value: T): value is Extract<T, ReadonlyArray<unknown>> =>
   Array.isArray(value);
 
 /** A point: two finite numbers. */

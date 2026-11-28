@@ -19,9 +19,13 @@ export const remember = (
   source: JsxSource | undefined,
   component?: string,
 ): SceneElement => {
-  if (source && !written.has(element)) written.set(element, sourceFrom(source));
+  if (source && !written.has(element)) {
+    written.set(element, sourceFrom(source));
+  }
 
-  if (component && !components.has(element)) components.set(element, component);
+  if (component && !components.has(element)) {
+    components.set(element, component);
+  }
 
   return element;
 };
@@ -32,11 +36,17 @@ export const sourced = (from: SceneElement, to: SceneElement): SceneElement => {
   const component = components.get(from);
   const list = lists.get(from);
 
-  if (source && !written.has(to)) written.set(to, source);
+  if (source && !written.has(to)) {
+    written.set(to, source);
+  }
 
-  if (component && !components.has(to)) components.set(to, component);
+  if (component && !components.has(to)) {
+    components.set(to, component);
+  }
 
-  if (list !== undefined && !lists.has(to)) lists.set(to, list);
+  if (list !== undefined && !lists.has(to)) {
+    lists.set(to, list);
+  }
 
   return to;
 };
@@ -79,7 +89,9 @@ export const identified = <N extends SceneNode>(
     ...(source && { source }),
   };
 
-  if (name === undefined) keyedByPlace.add(out);
+  if (name === undefined) {
+    keyedByPlace.add(out);
+  }
 
   return out;
 };
@@ -87,16 +99,22 @@ export const identified = <N extends SceneNode>(
 export const isPlaced = (node: SceneNode): boolean => keyedByPlace.has(node);
 
 export const placedLike = <N extends SceneNode>(node: N, from: SceneNode): N => {
-  if (keyedByPlace.has(from)) keyedByPlace.add(node);
+  if (keyedByPlace.has(from)) {
+    keyedByPlace.add(node);
+  }
 
   return node;
 };
 
 /** A key as text: a number reads as its digits, as in React; anything but a string or a finite number is refused. */
 export const keyText = (key: string | number, source: Source | undefined): string => {
-  if (isString(key)) return key;
+  if (isString(key)) {
+    return key;
+  }
 
-  if (isNumber(key) && Number.isFinite(key)) return String(key);
+  if (isNumber(key) && Number.isFinite(key)) {
+    return String(key);
+  }
 
   throw new SceneError(
     `A key is a string or a number, got ${String(key)}.`,

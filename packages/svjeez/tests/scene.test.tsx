@@ -15,14 +15,11 @@ import {
   span,
   tokens,
   track,
-  type SceneElement,
-  type Track,
-  type Vec,
-  type Layer,
-  type Layers,
 } from "svjeez";
+import type { SceneElement, Track, Vec, Layer, Layers } from "svjeez";
 
-import { isLane, isScene, placements, svg, type Model, SceneError } from "svjeez/tools";
+import { isLane, isScene, placements, svg, SceneError } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 
 import { restyle } from "svjeez/page";
 import { diagnose, FEATURES } from "../src/model/backend";
@@ -180,14 +177,23 @@ describe("lowering", () => {
   });
 });
 
-describe("the SVG backend", () => {
-  const body = (build: () => SceneElement): string =>
-    svg.emit(made(build)).split("</style>").at(-1)!;
+const bodyTheSVGBackend = (build: () => SceneElement): string =>
+  svg.emit(made(build)).split("</style>").at(-1)!;
 
+const buildAGroupWithNothingOfItsOwnWritesNo = () => (
+  <Group>
+    <Group key="row">
+      <Shape fill="#000000" geometry={circle(4)} />
+      <Shape fill="#000000" geometry={circle(4)} anchor="center" at={[10, 0]} />
+    </Group>
+  </Group>
+);
+
+describe("the SVG backend", () => {
   test("nothing is inherited: a shape with no fill says so", () => {
-    expect(body(() => <Shape geometry={circle(4)} stroke={{ paint: "#FF0000" }} />)).toContain(
-      '<circle r="4" fill="none" stroke="#FF0000"/>',
-    );
+    expect(
+      bodyTheSVGBackend(() => <Shape geometry={circle(4)} stroke={{ paint: "#FF0000" }} />),
+    ).toContain('<circle r="4" fill="none" stroke="#FF0000"/>');
   });
 
   test("a token is a CSS variable with a light and a dark value", () => {
@@ -227,7 +233,7 @@ describe("the SVG backend", () => {
 
   test("a shape placed by its own coordinates turns around its fill box", () => {
     expect(
-      body(() => (
+      bodyTheSVGBackend(() => (
         <Shape
           fill="#000000"
           geometry={rect(20, 10)}
@@ -240,7 +246,7 @@ describe("the SVG backend", () => {
 
   test("anything else turns around its origin, written out", () => {
     expect(
-      body(() => (
+      bodyTheSVGBackend(() => (
         <Group
           offset={[50, 50]}
           rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
@@ -255,7 +261,7 @@ describe("the SVG backend", () => {
   });
 
   test("a group that only places one node is written as that node, placed by both", () => {
-    const out = body(() => (
+    const out = bodyTheSVGBackend(() => (
       <Group
         offset={[50, 50]}
         rotate={track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2)}
@@ -271,7 +277,7 @@ describe("the SVG backend", () => {
   });
 
   test("layers share an element while that keeps their order, and nest when it would not", () => {
-    const shared = body(() => (
+    const shared = bodyTheSVGBackend(() => (
       <Shape
         fill="#000000"
         geometry={circle(4)}
@@ -280,7 +286,7 @@ describe("the SVG backend", () => {
       />
     ));
 
-    const nested = body(() => (
+    const nested = bodyTheSVGBackend(() => (
       <Shape
         fill="#000000"
         geometry={circle(4)}
@@ -309,7 +315,7 @@ describe("the SVG backend", () => {
 
   test("two layers that move at once nest, since one lane can't hold their product", () => {
     expect(
-      body(() => (
+      bodyTheSVGBackend(() => (
         <Shape
           fill="#000000"
           geometry={circle(4)}
@@ -321,17 +327,10 @@ describe("the SVG backend", () => {
   });
 
   test("a group with nothing of its own writes no element, but keeps one when asked for keys", () => {
-    const build = () => (
-      <Group>
-        <Group key="row">
-          <Shape fill="#000000" geometry={circle(4)} />
-          <Shape fill="#000000" geometry={circle(4)} anchor="center" at={[10, 0]} />
-        </Group>
-      </Group>
+    expect(bodyTheSVGBackend(buildAGroupWithNothingOfItsOwnWritesNo)).not.toContain("<g");
+    expect(svg.emit(made(buildAGroupWithNothingOfItsOwnWritesNo), { sources: true })).toContain(
+      '<g data-key="row">',
     );
-
-    expect(body(build)).not.toContain("<g");
-    expect(svg.emit(made(build), { sources: true })).toContain('<g data-key="row">');
   });
 
   test("a point that goes round is a few curved keys, drawn on a motion path", () => {
@@ -419,7 +418,7 @@ describe("the SVG backend", () => {
       '<Shape> "dot" uses a blur, which Flat can\'t draw: no filters.',
     );
 
-    const warned: string[] = [];
+    const warned: Array<string> = [];
 
     svg.emit(blurred, { onWarning: (warning) => warned.push(`${warning.feature} ${warning.key}`) });
     expect(warned).toEqual([]);
@@ -456,35 +455,36 @@ describe("isScene", () => {
   });
 });
 
-describe("motion layers", () => {
-  const refused = (
-    layers: Layers | Track<number> | Record<string, number> | (Layer | Track<number>)[],
-  ) =>
-    made(() => (
-      // SAFETY: the test hands over what the types refuse, to read the error.
-      <Shape fill="#000000" geometry={rect(10, 10)} motion={layers as never} />
-    ));
+const refusedMotionLayers = (
+  layers: Layers | Track<number> | Record<string, number> | Array<Layer | Track<number>>,
+) =>
+  made(() => (
+    // SAFETY: the test hands over what the types refuse, to read the error.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
+    <Shape fill="#000000" geometry={rect(10, 10)} motion={layers as never} />
+  ));
 
+const matrixAtMotionLayers = (model: Model.Scene, t: number) =>
+  placements(model, t).find((placed) => placed.key === "#0")!.matrix;
+
+describe("motion layers", () => {
   test("a track, or a key a layer does not hold, throws with a fix", () => {
-    expect(() => refused(track(0).to(1, span(0, 1)))).toThrow(
+    expect(() => refusedMotionLayers(track(0).to(1, span(0, 1)))).toThrow(
       /motion on .* takes layers: plain objects of offset, rotate, scale, skew and opacity/,
     );
-    expect(() => refused({ opacity: 1, glow: 3 })).toThrow(/gives it "glow"/);
+    expect(() => refusedMotionLayers({ opacity: 1, glow: 3 })).toThrow(/gives it "glow"/);
 
     const error = (() => {
       try {
-        refused([{ opacity: 1 }, track(0)]);
-      } catch (caught) {
-        return caught;
+        refusedMotionLayers([{ opacity: 1 }, track(0)]);
+      } catch (error_) {
+        return error_;
       }
     })();
 
     expect(error).toBeInstanceOf(SceneError);
     expect(error).toHaveProperty("fix", expect.stringContaining("motion={{ opacity: track(0)"));
   });
-
-  const matrixAt = (model: Model.Scene, t: number) =>
-    placements(model, t).find((placed) => placed.key === "#0")!.matrix;
 
   test("an outer layer's offset is not scaled by what is inside it", () => {
     const model = made(() => (
@@ -499,8 +499,11 @@ describe("motion layers", () => {
       />
     ));
 
-    expect(matrixAt(model, 1)[4] - matrixAt(model, 0)[4]).toBeCloseTo(10, 5);
-    expect(matrixAt(model, 1)[0]).toBeCloseTo(2, 5);
+    expect(matrixAtMotionLayers(model, 1)[4] - matrixAtMotionLayers(model, 0)[4]).toBeCloseTo(
+      10,
+      5,
+    );
+    expect(matrixAtMotionLayers(model, 1)[0]).toBeCloseTo(2, 5);
   });
 
   test("scales of the layers and the node multiply, and a missing key rests", () => {
@@ -513,9 +516,9 @@ describe("motion layers", () => {
       />
     ));
 
-    expect(matrixAt(model, 0)[0]).toBeCloseTo(2, 5);
-    expect(matrixAt(model, 1)[0]).toBeCloseTo(6, 5);
-    expect(matrixAt(model, 1)[1]).toBeCloseTo(0, 5);
+    expect(matrixAtMotionLayers(model, 0)[0]).toBeCloseTo(2, 5);
+    expect(matrixAtMotionLayers(model, 1)[0]).toBeCloseTo(6, 5);
+    expect(matrixAtMotionLayers(model, 1)[1]).toBeCloseTo(0, 5);
   });
 
   test("sampled gives a track of what the function returns, which feeds at and a layer", () => {
@@ -546,24 +549,25 @@ describe("motion layers", () => {
   });
 });
 
-describe("scene markers", () => {
-  const marked = (markers: Record<string, number>, duration = 4) =>
-    scene({ size: [10, 10], duration, title: "Markers", markers }, () => (
-      <Shape geometry={rect(1, 1)} fill="#000000" />
-    ));
+const markedSceneMarkers = (markers: Record<string, number>, duration = 4) =>
+  scene({ size: [10, 10], duration, title: "Markers", markers }, () => (
+    <Shape geometry={rect(1, 1)} fill="#000000" />
+  ));
 
+describe("scene markers", () => {
   test("are kept on the scene for the CLI to read", () => {
-    expect(marked({ handoff: 1.5, end: 4 }).markers).toEqual({ handoff: 1.5, end: 4 });
+    expect(markedSceneMarkers({ handoff: 1.5, end: 4 }).markers).toEqual({ handoff: 1.5, end: 4 });
   });
 
   test("are left off a scene that has none", () => {
-    expect(marked({}).markers).toBeUndefined();
+    expect(markedSceneMarkers({}).markers).toBeUndefined();
   });
 
   test("a marker that is negative, past the duration or not finite is an error naming it", () => {
-    for (const time of [-1, 4.5, NaN, Infinity])
-      expect(() => marked({ bad: time })).toThrow(
+    for (const time of [-1, 4.5, Number.NaN, Infinity]) {
+      expect(() => markedSceneMarkers({ bad: time })).toThrow(
         `scene() needs the marker "bad" at a time from 0 to the duration, 4s, got ${time}.`,
       );
+    }
   });
 });

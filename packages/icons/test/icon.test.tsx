@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Stack, enter, scene, span, tokens, track, type SceneElement } from "svjeez";
+import { Group, Stack, enter, scene, span, tokens, track } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { jsxDEV } from "svjeez/jsx-dev-runtime";
-import { SceneError, boxesOf, svg, type Model } from "svjeez/tools";
-import { Icon, type IconData, type IconProps } from "../src/index.ts";
+import { SceneError, boxesOf, svg } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
+import { Icon } from "../src/index.ts";
+import type { IconData, IconProps } from "../src/index.ts";
 import { check, heartFilled, rocket } from "../src/tabler.ts";
 
 const theme = tokens({ light: { ink: "#111111" }, dark: { ink: "#EEEEEE" } });
@@ -10,7 +13,7 @@ const theme = tokens({ light: { ink: "#111111" }, dark: { ink: "#EEEEEE" } });
 const two: IconData = { grid: 10, kind: "outline", paths: ["M0 5h10", "M5 0v10"] };
 const solid: IconData = { grid: 10, kind: "solid", paths: ["M0 0h10v10z"] };
 
-const draws = (...children: SceneElement[]): Model.Scene =>
+const draws = (...children: Array<SceneElement>): Model.Scene =>
   scene({ size: [200, 100], duration: 3, title: "Icons", theme }, () => <Group>{children}</Group>);
 
 const icon = (props: IconProps, line = 1): SceneElement =>
@@ -24,7 +27,9 @@ const thrown = (build: () => Model.Scene): SceneError => {
   try {
     build();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -34,10 +39,20 @@ const thrown = (build: () => Model.Scene): SceneError => {
 interface Loose {
   readonly grid?: number;
   readonly kind?: string;
-  readonly paths?: readonly string[];
+  readonly paths?: ReadonlyArray<string>;
 }
 
-const paths = (markup: string): string[] => markup.match(/<path [^>]*>/g) ?? [];
+const paths = (markup: string): Array<string> => markup.match(/<path [^>]*>/g) ?? [];
+const at = (size: number) => {
+  const model = draws(icon({ icon: two, color: "#111111", size, key: "i" }));
+  return boxesOf(model, 0)["i"]!;
+};
+const placed = (where: Pick<IconProps, "at" | "offset" | "anchor">) =>
+  boxesOf(draws(icon({ icon: two, color: "#111111", size: 40, key: "i", ...where })), 0)["i"]!;
+const build = () => svg.emit(draws(icon({ icon: check, color: theme.ink })));
+const bad = (value: Loose, text: string) =>
+  // @ts-expect-error not an IconData on purpose
+  expect(thrown(() => draws(icon({ icon: value, color: "#111111" }))).problem).toContain(text);
 
 describe("Icon", () => {
   test("animated stroke widths obey the same positive-width contract as static widths", () => {
@@ -76,12 +91,6 @@ describe("Icon", () => {
   });
 
   test("size scales the icon from its grid", () => {
-    const at = (size: number) => {
-      const model = draws(icon({ icon: two, color: "#111111", size, key: "i" }));
-
-      return boxesOf(model, 0)["i"]!;
-    };
-
     const small = at(10);
     const big = at(40);
 
@@ -90,9 +99,6 @@ describe("Icon", () => {
   });
 
   test("at places the drawn box, as on every node; offset places the grid square's top-left", () => {
-    const placed = (where: Pick<IconProps, "at" | "offset" | "anchor">) =>
-      boxesOf(draws(icon({ icon: two, color: "#111111", size: 40, key: "i", ...where })), 0)["i"]!;
-
     const byAt = placed({ at: [20, 20] });
     const byOffset = placed({ offset: [20, 20] });
     const centered = placed({ at: [100, 50], anchor: "center" });
@@ -118,7 +124,7 @@ describe("Icon", () => {
   });
 
   test("a draw function gets each piece's place and a draw can animate", () => {
-    const seen: [number, number][] = [];
+    const seen: Array<[number, number]> = [];
 
     const markup = svg.emit(
       draws(
@@ -178,8 +184,6 @@ describe("Icon", () => {
   });
 
   test("an icon is reusable across scenes", () => {
-    const build = () => svg.emit(draws(icon({ icon: check, color: theme.ink })));
-
     expect(build()).toBe(build());
   });
 });
@@ -197,10 +201,6 @@ describe("Icon errors", () => {
   });
 
   test("a made-up icon is checked", () => {
-    const bad = (value: Loose, text: string) =>
-      // @ts-expect-error not an IconData on purpose
-      expect(thrown(() => draws(icon({ icon: value, color: "#111111" }))).problem).toContain(text);
-
     bad({ grid: 0, kind: "outline", paths: ["M0 0"] }, "grid is");
     bad({ grid: 24, kind: "line", paths: ["M0 0"] }, "kind");
     bad({ grid: 24, kind: "outline", paths: [] }, "paths");

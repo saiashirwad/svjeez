@@ -1,15 +1,17 @@
 export interface ValidationResult {
-  readonly errors: readonly string[];
-  readonly warnings: readonly string[];
+  readonly errors: ReadonlyArray<string>;
+  readonly warnings: ReadonlyArray<string>;
 }
 
-const collect = (source: string, pattern: RegExp, group = 1): string[] => {
-  const values: string[] = [];
+const collect = (source: string, pattern: RegExp, group = 1): Array<string> => {
+  const values: Array<string> = [];
 
   for (const match of source.matchAll(pattern)) {
     const value = match[group];
 
-    if (value) values.push(value);
+    if (value) {
+      values.push(value);
+    }
   }
 
   return values;
@@ -17,9 +19,9 @@ const collect = (source: string, pattern: RegExp, group = 1): string[] => {
 
 const FILTERED_ANIMATION_LIMIT = 40;
 
-const filteredAnimation = (source: string): string[] => {
-  const warnings: string[] = [];
-  const open: { tag: string; filter?: string; animated: number }[] = [];
+const filteredAnimation = (source: string): Array<string> => {
+  const warnings: Array<string> = [];
+  const open: Array<{ tag: string; filter?: string; animated: number }> = [];
 
   const base =
     /\.([A-Za-z][\w-]*)\{animation-duration:[^;}]*;animation-iteration-count:/.exec(source)?.[1] ??
@@ -43,11 +45,16 @@ const filteredAnimation = (source: string): string[] => {
     }
 
     if (tag === "animate" || animatedClass.test(attrs)) {
-      for (const ancestor of open) if (ancestor.filter) ancestor.animated++;
+      for (const ancestor of open) {
+        if (ancestor.filter) {
+          ancestor.animated++;
+        }
+      }
     }
 
-    if (!selfClosing)
-      open.push({ tag: tag!, filter: /\bfilter="([^"]+)"/.exec(attrs)?.[1], animated: 0 });
+    if (!selfClosing && tag !== undefined) {
+      open.push({ tag, filter: /\bfilter="([^"]+)"/.exec(attrs)?.[1], animated: 0 });
+    }
   }
 
   return warnings;
@@ -55,8 +62,8 @@ const filteredAnimation = (source: string): string[] => {
 
 const EMBED_WARN_BYTES = 256 * 1024;
 
-const imageHrefs = (source: string): string[] => {
-  const warnings: string[] = [];
+const imageHrefs = (source: string): Array<string> => {
+  const warnings: Array<string> = [];
 
   for (const [, tag, attrs = ""] of source.matchAll(
     /<(image|feImage|use)\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/g,
@@ -66,7 +73,9 @@ const imageHrefs = (source: string): string[] => {
       ?.slice(1)
       .find((value) => value !== undefined);
 
-    if (href === undefined || href.startsWith("#") || href.startsWith("data:")) continue;
+    if (href === undefined || href.startsWith("#") || href.startsWith("data:")) {
+      continue;
+    }
     warnings.push(
       `<${tag} href="${href.length > 60 ? `${href.slice(0, 57)}...` : href}"> will not load when the SVG is shown through <img> (GitHub, Markdown). Embed the image as a data URI (picture.load() and <Picture>) for a file that must work in every delivery mode; picture.ref() is for an SVG opened directly or inlined in HTML.`,
     );
@@ -93,11 +102,13 @@ export interface EmbeddedFont {
 }
 
 /** Every `@font-face` with a data URI in an SVG, with its size and any subset-skip reason. */
-export const embeddedFontsOf = (source: string): EmbeddedFont[] =>
+export const embeddedFontsOf = (source: string): Array<EmbeddedFont> =>
   [...source.matchAll(/@font-face\{([^}]*)\}/g)].flatMap(([, body = ""]) => {
     const uri = /url\((data:[^)]*)\)/.exec(body)?.[1];
 
-    if (uri === undefined) return [];
+    if (uri === undefined) {
+      return [];
+    }
     const family = /font-family:'([^']*)'/.exec(body)?.[1];
     const weight = /font-weight:(\d+)/.exec(body)?.[1];
     const style = /font-style:([a-z]+)/.exec(body)?.[1];
@@ -110,9 +121,11 @@ export const embeddedFontsOf = (source: string): EmbeddedFont[] =>
     return [{ label, bytes: uri.length, ...(reason && { reason }) }];
   });
 
-const embeddedFonts = (source: string): string[] =>
+const embeddedFonts = (source: string): Array<string> =>
   embeddedFontsOf(source).flatMap(({ label, bytes, reason }) => {
-    if (bytes <= EMBED_WARN_BYTES) return [];
+    if (bytes <= EMBED_WARN_BYTES) {
+      return [];
+    }
 
     const why = reason ? ` Subsetting was skipped because ${reason}.` : "";
 
@@ -122,25 +135,31 @@ const embeddedFonts = (source: string): string[] =>
   });
 
 export const validateSvg = (source: string): ValidationResult => {
-  const errors: string[] = [];
-  const warnings: string[] = [];
+  const errors: Array<string> = [];
+  const warnings: Array<string> = [];
 
   if (!/^\s*(?:<!--[\s\S]*?-->\s*)*<svg\b/.test(source)) {
     errors.push("The document must start with an <svg> root.");
   }
 
-  if (!/\bviewBox="/.test(source)) warnings.push("The root <svg> has no viewBox.");
+  if (!/\bviewBox="/.test(source)) {
+    warnings.push("The root <svg> has no viewBox.");
+  }
 
   const ids = collect(source, /(?<![-\w:])id="([^"]*)"/g);
   const idSet = new Set<string>();
 
   for (const id of ids) {
-    if (idSet.has(id)) errors.push(`Duplicate id "${id}".`);
+    if (idSet.has(id)) {
+      errors.push(`Duplicate id "${id}".`);
+    }
     idSet.add(id);
   }
 
   for (const reference of collect(source, /url\(#([^)]+)\)/g)) {
-    if (!idSet.has(reference)) errors.push(`url(#${reference}) has no matching id.`);
+    if (!idSet.has(reference)) {
+      errors.push(`url(#${reference}) has no matching id.`);
+    }
   }
 
   for (const list of collect(source, /\baria-labelledby="([^"]+)"/g)) {
@@ -152,33 +171,45 @@ export const validateSvg = (source: string): ValidationResult => {
   }
 
   for (const reference of collect(source, /\b(?:xlink:)?href="#([^"]+)"/g)) {
-    if (!idSet.has(reference)) errors.push(`href="#${reference}" has no matching id.`);
+    if (!idSet.has(reference)) {
+      errors.push(`href="#${reference}" has no matching id.`);
+    }
   }
 
   const keyframes = collect(source, /@keyframes\s+([A-Za-z0-9_-]+)/g);
   const keyframeSet = new Set<string>();
 
   for (const name of keyframes) {
-    if (keyframeSet.has(name)) errors.push(`Duplicate @keyframes "${name}".`);
+    if (keyframeSet.has(name)) {
+      errors.push(`Duplicate @keyframes "${name}".`);
+    }
     keyframeSet.add(name);
   }
 
   const animated = new Set<string>();
 
   for (const list of collect(source, /animation-name:\s*([^;}]+)/g)) {
-    for (const name of list.split(",")) animated.add(name.trim());
+    for (const name of list.split(",")) {
+      animated.add(name.trim());
+    }
   }
 
   for (const name of collect(source, /\banimation:\s*([A-Za-z0-9_-]+)/g)) {
-    if (!["none", "initial", "inherit", "unset", "revert"].includes(name)) animated.add(name);
+    if (!["none", "initial", "inherit", "unset", "revert"].includes(name)) {
+      animated.add(name);
+    }
   }
 
   for (const name of animated) {
-    if (!keyframeSet.has(name)) errors.push(`Animation "${name}" has no matching @keyframes.`);
+    if (!keyframeSet.has(name)) {
+      errors.push(`Animation "${name}" has no matching @keyframes.`);
+    }
   }
 
   for (const name of keyframeSet) {
-    if (!animated.has(name)) warnings.push(`@keyframes "${name}" is never referenced.`);
+    if (!animated.has(name)) {
+      warnings.push(`@keyframes "${name}" is never referenced.`);
+    }
   }
 
   warnings.push(...imageHrefs(source), ...embeddedFonts(source), ...filteredAnimation(source));

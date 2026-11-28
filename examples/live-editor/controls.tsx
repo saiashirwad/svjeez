@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { Json, JsonObject, Prop } from "@svjeez/live";
 import { isBoolean, isNumber, isObject, isString, optionsOf } from "./guards.ts";
 
@@ -23,19 +23,25 @@ interface DraftProps {
 /** A text or number box that sends its value on Enter or blur, so typing does not edit the source key by key. */
 const Draft = ({ value, id, onCommit }: DraftProps) => {
   const [draft, setDraft] = useState(String(value));
-
-  useEffect(() => {
+  const [previousValue, setPreviousValue] = useState(value);
+  if (previousValue !== value) {
+    setPreviousValue(value);
     setDraft(String(value));
-  }, [value]);
+  }
 
   const commit = () => {
-    if (draft === String(value)) return;
+    if (draft === String(value)) {
+      return;
+    }
 
     if (isNumber(value)) {
       const parsed = Number(draft);
 
-      if (Number.isFinite(parsed)) onCommit(parsed);
-      else setDraft(String(value));
+      if (Number.isFinite(parsed)) {
+        onCommit(parsed);
+      } else {
+        setDraft(String(value));
+      }
 
       return;
     }
@@ -52,7 +58,9 @@ const Draft = ({ value, id, onCommit }: DraftProps) => {
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
-        if (event.key === "Enter") commit();
+        if (event.key === "Enter") {
+          commit();
+        }
       }}
     />
   );
@@ -90,7 +98,7 @@ export const ValueControl = ({ value, schema, id, onCommit }: ValueProps) => {
     );
   }
 
-  if (control === "segmented" && options.length > 0)
+  if (control === "segmented" && options.length > 0) {
     return (
       <div className="segmented" role="group" id={id}>
         {options.map((option) => (
@@ -106,8 +114,9 @@ export const ValueControl = ({ value, schema, id, onCommit }: ValueProps) => {
         ))}
       </div>
     );
+  }
 
-  if (isString(value) && options.length > 0)
+  if (isString(value) && options.length > 0) {
     return (
       <select
         id={id}
@@ -120,8 +129,9 @@ export const ValueControl = ({ value, schema, id, onCommit }: ValueProps) => {
         ))}
       </select>
     );
+  }
 
-  if (isString(value) && EASES.includes(value))
+  if (isString(value) && EASES.includes(value)) {
     return (
       <select
         id={id}
@@ -134,8 +144,9 @@ export const ValueControl = ({ value, schema, id, onCommit }: ValueProps) => {
         ))}
       </select>
     );
+  }
 
-  if (isString(value) && (schema["format"] === "color" || HEX.test(value)) && HEX.test(value))
+  if (isString(value) && (schema["format"] === "color" || HEX.test(value)) && HEX.test(value)) {
     return (
       <label className="color">
         <input
@@ -148,10 +159,13 @@ export const ValueControl = ({ value, schema, id, onCommit }: ValueProps) => {
         <code>{value}</code>
       </label>
     );
+  }
 
-  if (isNumber(value)) return <Draft value={value} id={id} onCommit={onCommit} />;
+  if (isNumber(value)) {
+    return <Draft value={value} id={id} onCommit={onCommit} />;
+  }
 
-  if (isBoolean(value))
+  if (isBoolean(value)) {
     return (
       <input
         id={id}
@@ -161,8 +175,11 @@ export const ValueControl = ({ value, schema, id, onCommit }: ValueProps) => {
         onChange={(event) => onCommit(event.target.checked)}
       />
     );
+  }
 
-  if (isString(value)) return <Draft value={value} id={id} onCommit={onCommit} />;
+  if (isString(value)) {
+    return <Draft value={value} id={id} onCommit={onCommit} />;
+  }
 
   const json = JSON.stringify(value);
 

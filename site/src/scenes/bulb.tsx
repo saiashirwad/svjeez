@@ -1,13 +1,5 @@
-import {
-  Group,
-  Shape,
-  circle,
-  ellipse,
-  path,
-  type SceneElement,
-  type Vec,
-  type Layers,
-} from "svjeez";
+import { Group, Shape, circle, ellipse, path } from "svjeez";
+import type { SceneElement, Vec, Layers } from "svjeez";
 
 const GLASS = "#FFC21A";
 const SHADE = "#F2A900";

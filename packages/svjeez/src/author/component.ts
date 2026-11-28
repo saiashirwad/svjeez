@@ -1,6 +1,6 @@
 import { SceneError } from "../model/scene-error";
 import type { Child, NodeElement, SceneElement } from "./nodes";
-import type { StandardSchemaV1, Unparsed } from "./standard";
+import type { StandardSchemaV1 } from "./standard";
 
 /** What a registered component is: the name that survives minification, and the schema of its props, if it has one. */
 export interface ComponentMeta {
@@ -37,7 +37,7 @@ interface PathSegment {
 const isSegment = (step: PropertyKey | PathSegment): step is PathSegment =>
   typeof step === "object";
 
-const pathOf = (path: readonly (PropertyKey | PathSegment)[] | undefined): string =>
+const pathOf = (path: ReadonlyArray<PropertyKey | PathSegment> | undefined): string =>
   path && path.length > 0
     ? `${path.map((step) => String(isSegment(step) ? step.key : step)).join(".")}: `
     : "";
@@ -45,21 +45,23 @@ const pathOf = (path: readonly (PropertyKey | PathSegment)[] | undefined): strin
 const checked = <Output>(
   schema: StandardSchemaV1<unknown, Output>,
   name: string,
-  given: Unparsed,
+  given: unknown,
 ): Output => {
   const result = schema["~standard"].validate(given);
 
-  if (result instanceof Promise)
+  if ("then" in result) {
     throw new SceneError(
       `The props schema of <${name}> validates asynchronously, but a scene is built in one step.`,
       "Use a schema that validates synchronously.",
     );
+  }
 
-  if (result.issues)
+  if (result.issues) {
     throw new SceneError(
       `<${name}> got props its schema rejects: ${result.issues.map((issue) => `${pathOf(issue.path)}${issue.message}`).join("; ")}.`,
       "Pass props the schema accepts.",
     );
+  }
 
   return result.value;
 };
@@ -71,15 +73,17 @@ const SLOTS: ReadonlySet<string> = new Set(["id", "key", "children"]);
  * from JSX like any function component, and also takes `id` and `children`: an `id` scopes the ids written inside it
  * (`<NoteCard id="card1">` holding `<Text id="note">` makes `card1/note`).
  */
+// eslint-disable-next-line typescript/no-empty-object-type -- Empty prop defaults add no required keys when intersected with Slots.
 export const component = <Input = {}, Output = {}>(
   options: ComponentOptions<Input, Output>,
 ): ((props: Input & Slots & { readonly id?: string }) => SceneElement) => {
   const { name, props: schema, render } = options;
 
-  if (name === "")
+  if (name === "") {
     throw new SceneError(
       'component() needs a name, as in component({ name: "NoteCard", render }).',
     );
+  }
 
   const fn = (
     given: Input & Slots & { readonly id?: string; readonly key?: string },
@@ -88,7 +92,7 @@ export const component = <Input = {}, Output = {}>(
 
     const rest = Object.fromEntries(Object.entries(given).filter(([prop]) => !SLOTS.has(prop)));
 
-    // SAFETY: with no schema, Input and Output are both the default {}: the props are passed on as given.
+    // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Without a schema, render receives the caller's props; generic key filtering cannot retain Output's shape.
     const value = schema ? checked(schema, name, rest) : (rest as Output);
 
     const element = render({ ...value, ...slots });

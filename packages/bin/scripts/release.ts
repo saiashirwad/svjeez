@@ -1,12 +1,13 @@
 import { BunHttpServer } from "@effect/platform-bun";
-import { Effect, Scope } from "effect";
+import type { Scope } from "effect";
+import { Effect } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { ScriptError } from "../../../scripts/errors.ts";
 
 export interface StandIn {
   readonly url: string;
   /** The paths asked for so far. */
-  readonly asked: () => readonly string[];
+  readonly asked: () => ReadonlyArray<string>;
 }
 
 /** Serves `files` as the GitHub release does, under any /v<version>/ path, so a launcher pointed at `url` downloads from here. */
@@ -14,7 +15,7 @@ export const standIn = (
   files: Readonly<Record<string, Uint8Array>>,
 ): Effect.Effect<StandIn, ScriptError, Scope.Scope> =>
   Effect.gen(function* () {
-    const asked: string[] = [];
+    const asked: Array<string> = [];
 
     const { serve, address } = yield* BunHttpServer.make({
       hostname: "127.0.0.1",
@@ -26,8 +27,9 @@ export const standIn = (
       ),
     );
 
-    if (!("port" in address))
+    if (!("port" in address)) {
       return yield* new ScriptError({ message: "The stand-in for the release has no port." });
+    }
 
     yield* serve(
       Effect.gen(function* () {

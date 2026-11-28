@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { Text, font, scene, span, track, type SceneElement } from "svjeez";
-import { check, svg, valueAt, type Model } from "svjeez/tools";
+import { Text, font, scene, span, track } from "svjeez";
+import type { SceneElement } from "svjeez";
+import { check, svg, valueAt } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -23,12 +25,14 @@ const label = (anchor?: "center" | "right") =>
 const holder = (model: Model.Scene) => {
   const node = model.root.kind === "group" ? model.root.children[0] : undefined;
 
-  if (node?.kind !== "group") throw new Error("expected a group");
+  if (node?.kind !== "group") {
+    throw new Error("expected a group");
+  }
 
   return node;
 };
 
-const shownAt = (model: Model.Scene, t: number): string[] =>
+const shownAt = (model: Model.Scene, t: number): Array<string> =>
   holder(model)
     .children.filter((child) => child.kind === "text")
     .filter((child) => {
@@ -117,6 +121,7 @@ describe("a string track as the content of a <Text>", () => {
     const n = track(0).set(1, span(1, 0));
 
     // SAFETY: the type refuses a derived string, so the test forces one past it to see the error.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
     const derived = n.map((value) => (value === 0 ? "off" : "on")) as never;
 
     expect(() =>

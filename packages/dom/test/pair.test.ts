@@ -1,15 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { pair, type Paired } from "../src/compile/pair.ts";
+import { pair } from "../src/compile/pair.ts";
+import type { Paired } from "../src/compile/pair.ts";
 import type { ElementNode } from "../src/index.ts";
 import { box, snapshot, words } from "./fixtures.ts";
 
 const item = (text: string, props: Partial<ElementNode> = {}) =>
   box({ tag: "li", children: [words(text)], ...props });
 
-const list = (...items: ElementNode[]) => snapshot(box({ id: "root", tag: "ul", children: items }));
+const list = (...items: Array<ElementNode>) =>
+  snapshot(box({ id: "root", tag: "ul", children: items }));
 
 /** The text of each child of each root, with the key it was given. */
-const keys = (...snaps: ReturnType<typeof list>[]) =>
+const keys = (...snaps: Array<ReturnType<typeof list>>) =>
   pair(snaps).roots.map((root) =>
     root.children.map((child) => {
       const [inner] = child.node.type === "element" ? child.node.children : [];
@@ -106,17 +108,18 @@ describe("pair", () => {
   });
 });
 
+const column = (id: string, ...kids: Array<ElementNode>) =>
+  box({ id, rect: { x: id === "a" ? 0 : 200, y: 0, width: 100, height: 300 }, children: kids });
+
+const card = (y: number) => box({ key: "card", rect: { x: 0, y, width: 80, height: 40 } });
+
+const board = (...columns: Array<ElementNode>) =>
+  snapshot(box({ id: "board", rect: { x: 0, y: 0, width: 400, height: 300 }, children: columns }));
+
+const pseudo = (which: "::before" | "::after") =>
+  box({ tag: which, part: which, rect: { x: 0, y: 0, width: 8, height: 8 } });
+
 describe("a node under different parents", () => {
-  const column = (id: string, ...kids: ElementNode[]) =>
-    box({ id, rect: { x: id === "a" ? 0 : 200, y: 0, width: 100, height: 300 }, children: kids });
-
-  const card = (y: number) => box({ key: "card", rect: { x: 0, y, width: 80, height: 40 } });
-
-  const board = (...columns: ElementNode[]) =>
-    snapshot(
-      box({ id: "board", rect: { x: 0, y: 0, width: 400, height: 300 }, children: columns }),
-    );
-
   test("rides at the level of the nearest shared ancestor", () => {
     const { roots, diagnostics } = pair([
       board(column("a", card(10)), column("b")),
@@ -171,9 +174,6 @@ describe("a node under different parents", () => {
   });
 
   test("a pseudo-element that appears in the second state pairs by its part, and the real children stay paired", () => {
-    const pseudo = (which: "::before" | "::after") =>
-      box({ tag: which, part: which, rect: { x: 0, y: 0, width: 8, height: 8 } });
-
     const a = list(item("x"), item("y"));
     const b = list(pseudo("::before"), item("x"), item("y"), pseudo("::after"));
     const c = list(pseudo("::after"), item("x"), item("y"));
@@ -194,8 +194,9 @@ describe("a node under different parents", () => {
     const [before = [], after = []] = keys(one, two);
     const keyOf = (rows: typeof before, text: string) => rows.find(([run]) => run === text)![1];
 
-    for (const text of ["apple pie", "banana split", "cherry tart"])
+    for (const text of ["apple pie", "banana split", "cherry tart"]) {
       expect(keyOf(after, text)).toBe(keyOf(before, text));
+    }
   });
 
   test("duplicate wording is ambiguous: it falls back to order, not a guess", () => {

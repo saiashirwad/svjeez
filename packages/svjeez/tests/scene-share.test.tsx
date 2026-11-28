@@ -12,13 +12,11 @@ import {
   scene,
   span,
   track,
-  type SceneElement,
-  type Vec,
-  type Hex,
-  type SeriesShare,
 } from "svjeez";
+import type { SceneElement, Vec, Hex, SeriesShare } from "svjeez";
 
-import { SceneError, boxesOf, isLane, svg, valueAt, type Model } from "svjeez/tools";
+import { SceneError, boxesOf, isLane, svg, valueAt } from "svjeez/tools";
+import type { Model } from "svjeez/tools";
 import { mixGeometry } from "../src/model/geometry";
 
 const LENGTH = 4;
@@ -26,13 +24,17 @@ const LENGTH = 4;
 const made = (build: () => SceneElement, duration = 7): Model.Scene =>
   scene({ size: [400, 300], duration, title: "Share", loop: false, still: duration }, build);
 
-const copies = (model: Model.Scene, key = "horizon"): Model.ShapeNode[] => {
-  const out: Model.ShapeNode[] = [];
+const copies = (model: Model.Scene, key = "horizon"): Array<Model.ShapeNode> => {
+  const out: Array<Model.ShapeNode> = [];
 
   const visit = (node: Model.SceneNode): void => {
-    if (node.key.split("/").at(-1) === key && node.kind === "shape") out.push(node);
+    if (node.key.split("/").at(-1) === key && node.kind === "shape") {
+      out.push(node);
+    }
 
-    if (node.kind === "group") node.children.forEach(visit);
+    if (node.kind === "group") {
+      node.children.forEach(visit);
+    }
   };
 
   visit(model.root);
@@ -91,14 +93,17 @@ const film = (
 );
 
 const expectClose = (a: Model.Box, b: Model.Box, within = 1e-6): void => {
-  for (const side of ["x", "y", "width", "height"] as const)
+  for (const side of ["x", "y", "width", "height"] as const) {
     expect(Math.abs(a[side] - b[side])).toBeLessThanOrEqual(within);
+  }
 };
 
 const radiusAt = (node: Model.ShapeNode, t: number): number => {
   const geometry = valueAt(node.geometry, t, mixGeometry);
 
-  if (geometry.kind !== "arc") throw new Error(`expected an arc, got ${geometry.kind}`);
+  if (geometry.kind !== "arc") {
+    throw new Error(`expected an arc, got ${geometry.kind}`);
+  }
 
   return geometry.radius;
 };
@@ -192,7 +197,9 @@ describe("<Series share>", () => {
       expectClose(boxes[a!]!, boxes[b!]!, 0.5);
     }
 
-    for (const t of [4.5, 6]) expectClose(boxesOf(model, t)[b!]!, boxesOf(alone, t)[b!]!);
+    for (const t of [4.5, 6]) {
+      expectClose(boxesOf(model, t)[b!]!, boxesOf(alone, t)[b!]!);
+    }
   });
 
   test("with no overlap the copies snap, unless an over gives the tween a span centered on the seam", () => {

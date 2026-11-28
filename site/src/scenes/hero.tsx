@@ -1,23 +1,10 @@
-import {
-  Align,
-  Group,
-  Stack,
-  ease,
-  enter,
-  exit,
-  ref,
-  scene,
-  span,
-  track,
-  wiggle,
-  type Span,
-  type Vec,
-  type Layer,
-  type Layers,
-} from "svjeez";
+import { required } from "../required.ts";
+import { Align, Group, Stack, ease, enter, exit, ref, scene, span, track, wiggle } from "svjeez";
+import type { Span, Vec, Layer, Layers } from "svjeez";
 
 import { theme } from "../../../examples/theme";
-import { BLIP, Blip, GROUND, Pivot, flashes, flight, jumps, type Hop } from "./blip";
+import { BLIP, Blip, GROUND, Pivot, flashes, flight, jumps } from "./blip";
+import type { Hop } from "./blip";
 import { BAR, CodeLine, Listing, ROW, Selection, Squiggle, Window, word } from "./editor";
 import { Burst, Cloud, Hills, Kite, Sky, Stars, Sun, scenery, summit } from "./landscape";
 
@@ -47,7 +34,7 @@ const HAND: Vec = [HILL[0] - 10, HILL[1] - 10];
 const RISE: Vec = [210, SKY[1] - 50];
 const KITE_MIDDLE: Vec = [KITE[0], KITE[1] - 34];
 
-const STARS: Vec[] = [
+const STARS: Array<Vec> = [
   [40, 30],
   [160, 22],
   [270, 40],
@@ -67,7 +54,7 @@ const landings = marks.map((m) => m.start);
 const finale = 7.9;
 const out = span(D - 0.7, 0.3);
 
-const hops: Hop[] = [
+const hops: Array<Hop> = [
   ...landings.map((land, i) => ({ land, height: i === 0 ? 40 : 90 })),
   { land: finale, height: 220 },
   { land: finale + 2.4, height: 40 },
@@ -85,8 +72,8 @@ const stops = [
 ];
 
 /** The picture's `i`th piece pops in after its word, and out a beat after the one before it. */
-const popped = (i: number): Layer[] => [
-  enter(pops[i]!, { from: { scale: 0 }, curve: ease.pop }),
+const popped = (i: number): Array<Layer> => [
+  enter(required(pops[i]), { from: { scale: 0 }, curve: ease.pop }),
   exit(out.shift(i * 0.06), { to: { scale: 0 }, curve: ease.in }),
 ];
 
@@ -113,7 +100,7 @@ const closing = lines.reduce(
 const jumping = jumps(hops);
 
 const travel = stops.reduce(
-  (t, stop, i) => t.to(stop, flight(hops[i]!), { curve: ease.linear }),
+  (t, stop, i) => t.to(stop, flight(required(hops[i])), { curve: ease.linear }),
   track<Vec>([0, 0]).set(
     editor.topRight.map(([x, y]): Vec => [x - 60, y]),
     span(0),
@@ -162,17 +149,21 @@ export default scene(
         <Stack direction="row" gap={40}>
           <Window handle={editor} size={WINDOW} title="scene.tsx">
             <Listing handle={code} motion={exit(span(out.start, 0.4), { curve: ease.in })}>
-              <CodeLine key="line0" source={source[0]!} motion={enter(span(0.1, 0.3))} />
-              <Group key="line1" motion={arrive(lines[0]!)}>
-                <CodeLine source={source[1]!} scheme="light" />
-                <CodeLine source={night[1]!} scheme="dark" />
+              <CodeLine key="line0" source={required(source[0])} motion={enter(span(0.1, 0.3))} />
+              <Group key="line1" motion={arrive(lines[0])}>
+                <CodeLine source={required(source[1])} scheme="light" />
+                <CodeLine source={required(night[1])} scheme="dark" />
               </Group>
               {lines.slice(1).map((when, i) => (
-                <CodeLine key={`line${i + 2}`} source={source[i + 2]!} motion={arrive(when)} />
+                <CodeLine
+                  key={`line${i + 2}`}
+                  source={required(source[i + 2])}
+                  motion={arrive(when)}
+                />
               ))}
               <CodeLine
                 key="line5"
-                source={source[5]!}
+                source={required(source[5])}
                 motion={[enter(span(0.1, 0.3)), { offset: closing }]}
               />
             </Listing>
@@ -191,7 +182,10 @@ export default scene(
               />
               <Cloud at={CLOUD} motion={drift} />
               <Burst
-                bursts={[SUN, RISE, KITE_MIDDLE, CLOUD].map((at, i) => ({ at, when: pops[i]! }))}
+                bursts={[SUN, RISE, KITE_MIDDLE, CLOUD].map((at, i) => ({
+                  at,
+                  when: required(pops[i]),
+                }))}
                 angles={[0, 45, 90, 135, 180, 225, 270, 315]}
                 reach={52}
               />
@@ -199,13 +193,24 @@ export default scene(
           </Window>
         </Stack>
       </Align>
-      <Squiggle under={words[0]!} color={scenery.sun} draw={marks[0]!} out={out} scheme="light" />
-      <Squiggle under={moon} color={scenery.sun} draw={marks[0]!} out={out} scheme="dark" />
+      <Squiggle
+        under={required(words[0])}
+        color={scenery.sun}
+        draw={marks[0]}
+        out={out}
+        scheme="light"
+      />
+      <Squiggle under={moon} color={scenery.sun} draw={marks[0]} out={out} scheme="dark" />
       {[scenery.hill, BLIP.cheek, scenery.mist].map((color, i) => (
-        <Squiggle under={words[i + 1]!} color={color} draw={marks[i + 1]!} out={out} />
+        <Squiggle
+          under={required(words[i + 1])}
+          color={color}
+          draw={required(marks[i + 1])}
+          out={out}
+        />
       ))}
       <Burst
-        bursts={marks.map((mark, i) => ({ at: stops[i]!, when: span(mark.start, 0.35) }))}
+        bursts={marks.map((mark, i) => ({ at: required(stops[i]), when: span(mark.start, 0.35) }))}
         angles={[-160, -125, -55, -20]}
         reach={22}
       />

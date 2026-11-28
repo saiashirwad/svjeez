@@ -87,6 +87,8 @@ cd your-scene-project && bun link svjeez
 
 Run scenes that import `svjeez` directly with `bun --conditions @svjeez/source scene.ts`. Or build once with `bun run build:package` in `packages/svjeez` and skip the flags.
 
+For repository development, install with `bun install` and use Node 24+ (or Node 22.18+) for the lint tooling. `bun run check` runs lint, formatting, and workspace typechecks; `bun run test` runs the workspace tests. Lint uses [`@cloudflare/oxlint-config`](https://github.com/cloudflare/oxlint-config) with the `tsrs` type-aware backend. Project-specific settings live in `oxlint.config.ts`; `bun run lint:fix` applies automatic fixes.
+
 ## API conventions
 
 Authoring functions and their types come from `svjeez`. Rendering and inspection live in `svjeez/tools`, browser capture in `svjeez/frames`, and playback controls in `svjeez/page`.

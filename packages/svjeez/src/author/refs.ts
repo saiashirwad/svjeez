@@ -38,11 +38,13 @@ export class Anchor {
   }
 }
 
+// eslint-disable-next-line @nkzw/no-instanceof -- Anchor methods require the class's private point field.
 export const isAnchor = (value: unknown): value is Anchor => value instanceof Anchor;
 
 const fraction = (t: number, what: string): number => {
-  if (!Number.isFinite(t))
+  if (!Number.isFinite(t)) {
     throw new SceneError(`${what} needs a finite fraction of the edge, got ${t}.`);
+  }
 
   return t;
 };
@@ -50,17 +52,17 @@ const fraction = (t: number, what: string): number => {
 /** The node a ref("id") names, and the ids of the components it was written in, which it looks in first. */
 export interface ById {
   readonly id: string;
-  readonly scope: readonly string[];
+  readonly scope: ReadonlyArray<string>;
 }
 
 export class Ref {
   readonly source: Source | undefined;
-  readonly within: { readonly ref: Ref; readonly path: readonly string[] } | undefined;
+  readonly within: { readonly ref: Ref; readonly path: ReadonlyArray<string> } | undefined;
   readonly named: ById | undefined;
 
   constructor(
     source: Source | undefined,
-    within?: { readonly ref: Ref; readonly path: readonly string[] },
+    within?: { readonly ref: Ref; readonly path: ReadonlyArray<string> },
     named?: ById,
   ) {
     this.source = source;
@@ -78,8 +80,9 @@ export class Ref {
   part(key: string): Ref {
     const path = key.split("/");
 
-    if (path.some((step) => step === ""))
+    if (path.some((step) => step === "")) {
       throw new SceneError(`${this.label}.part() needs keys joined by "/", got "${key}".`);
+    }
     const root = this.within?.ref ?? this;
 
     return new Ref(root.source, { ref: root, path: [...(this.within?.path ?? []), ...path] });
@@ -89,8 +92,9 @@ export class Ref {
     const along = fraction(t, `${this.label}.side()`);
     const place = SIDES[edge];
 
-    if (!place)
+    if (!place) {
       throw new SceneError(`${this.label}.side() takes left, right, top or bottom, got "${edge}".`);
+    }
 
     return new Anchor(this, `${this.label}.side("${edge}", ${along})`, (box) =>
       at(box, place(along)),
@@ -99,7 +103,7 @@ export class Ref {
 
   #place(place: Place): Anchor {
     const where = PLACES[place];
-    const name = place.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
+    const name = place.replaceAll(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
 
     return new Anchor(this, `${this.label}.${name}`, (box) => at(box, where));
   }
@@ -150,7 +154,9 @@ export const ref = (id?: string): Ref => {
   const at = caller();
   const source = at && sourceFrom(at);
 
-  if (id === undefined) return new Ref(source);
+  if (id === undefined) {
+    return new Ref(source);
+  }
 
   return new Ref(source, undefined, { id: checkedId(id, "ref()"), scope: scopeNow() });
 };
@@ -160,8 +166,9 @@ export type Place = keyof typeof PLACES;
 export const fractionOf = (place: Place, what: string): Fraction => {
   const where = Object.hasOwn(PLACES, place) ? PLACES[place] : undefined;
 
-  if (!where)
+  if (!where) {
     throw new SceneError(`${what} takes a place, one of ${PLACE_LIST}, got "${String(place)}".`);
+  }
 
   return where;
 };

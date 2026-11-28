@@ -1,4 +1,6 @@
-import { player, type Player } from "svjeez/page";
+import { required } from "../required.ts";
+import { player } from "svjeez/page";
+import type { Player } from "svjeez/page";
 import { look } from "./look";
 import { PALETTECHANGE } from "./palette";
 import { calm, scheme, THEMECHANGE } from "./scheme";
@@ -48,11 +50,13 @@ const balance = () => {
   const wanted = new Set(
     [...ratio]
       .flatMap(([img, r]) => (r >= SHOWN ? [img] : []))
-      .sort((a, b) => ratio.get(b)! - ratio.get(a)! || reach(a) - reach(b))
+      .sort((a, b) => required(ratio.get(b)) - required(ratio.get(a)) || reach(a) - reach(b))
       .filter((img) => {
         const cost = Number(img.dataset.cost ?? COST);
 
-        if (spent > 0 && spent + cost > BUDGET) return false;
+        if (spent > 0 && spent + cost > BUDGET) {
+          return false;
+        }
         spent += cost;
 
         return true;
@@ -60,18 +64,25 @@ const balance = () => {
   );
 
   scenes.forEach((img) => {
-    if ("manual" in img.dataset) return;
+    if ("manual" in img.dataset) {
+      return;
+    }
 
-    if (wanted.has(img)) play(img);
-    else playerOf(img).stop({ fade: false });
+    if (wanted.has(img)) {
+      void play(img);
+    } else {
+      void playerOf(img).stop({ fade: false });
+    }
   });
 };
 
 const view = new IntersectionObserver(
   (entries) => {
     entries.forEach((entry) => {
-      if (entry.target instanceof HTMLImageElement)
+      // oxlint-disable-next-line @nkzw/no-instanceof -- Narrow the browser observer's generic Element.
+      if (entry.target instanceof HTMLImageElement) {
         ratio.set(entry.target, entry.isIntersecting ? entry.intersectionRatio : 0);
+      }
     });
     balance();
   },
@@ -79,31 +90,56 @@ const view = new IntersectionObserver(
 );
 
 scenes.forEach((img) => {
-  if (!("manual" in img.dataset)) view.observe(img);
+  if (!("manual" in img.dataset)) {
+    view.observe(img);
+  }
 });
 
 const warm = () => {
-  // SAFETY: the Network Information API is missing from lib.dom, and Chromium is the only engine that has it, so every
-  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  const connection = "connection" in navigator ? navigator.connection : undefined;
+  if (
+    typeof connection === "object" &&
+    connection !== null &&
+    "saveData" in connection &&
+    connection.saveData === true
+  ) {
+    return;
+  }
 
   new Set(
     [...scenes].flatMap((img) =>
-      [img.dataset.live!, posterOf(img)].filter((url) => url !== undefined),
+      [required(img.dataset.live), posterOf(img)].filter((url) => url !== undefined),
     ),
-  ).forEach((url) =>
-    fetch(url, { priority: "low" })
-      .then((response) => response.arrayBuffer())
-      .catch(() => {}),
+  ).forEach(
+    (url) =>
+      void fetch(url, { priority: "low" })
+        .then((response) => response.arrayBuffer())
+        .catch(() => {}),
   );
 };
 
-if (document.readyState === "complete") warm();
-else addEventListener("load", warm, { once: true });
+if (document.readyState === "complete") {
+  warm();
+} else {
+  addEventListener("load", warm, { once: true });
+}
 
 calm.addEventListener("change", () =>
-  players.forEach((one) => (one.state === "live" && calm.matches ? one.still() : undefined)),
+  players.forEach((one) => {
+    if (one.state === "live" && calm.matches) {
+      void one.still();
+    }
+  }),
 );
 
-addEventListener(THEMECHANGE, () => players.forEach((one) => one.refresh()));
+addEventListener(THEMECHANGE, () =>
+  players.forEach((one) => {
+    void one.refresh();
+  }),
+);
 
-addEventListener(PALETTECHANGE, () => players.forEach((one) => one.refresh({ fade: true })));
+addEventListener(PALETTECHANGE, () =>
+  players.forEach((one) => {
+    void one.refresh({ fade: true });
+  }),
+);

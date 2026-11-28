@@ -1,5 +1,6 @@
 import { SceneError } from "../model/scene-error";
-import { EPSILON, type Seconds } from "../model/time";
+import { EPSILON } from "../model/time";
+import type { Seconds } from "../model/time";
 import type { Animated, Geometry, Key, Lane, Layer, ShapeNode, Vec } from "../model/ir";
 import { atRest, isLane } from "../model/lane";
 import type { Common, SceneElement, StrokeProps } from "./nodes";
@@ -12,9 +13,10 @@ import {
   laneFrom as keyed,
   wrapped,
   valueAt,
-  type Idle,
 } from "../model/sample";
-import { type RunKey, ease } from "./spring";
+import type { Idle } from "../model/sample";
+import { ease } from "./spring";
+import type { RunKey } from "./spring";
 
 import type { Connect } from "./settle";
 import type { Anim } from "./track";
@@ -69,6 +71,21 @@ const cubicAt = (p: readonly [Vec, Vec, Vec, Vec], u: number): Vec => {
 
 const SEGMENTS = 64;
 
+/** Sampling tables are dense; an absent entry means their construction and reader disagree. */
+const sampleAt = <T>(values: ReadonlyArray<T>, index: number): T => {
+  const value = values[index];
+  if (value === undefined) {
+    throw new SceneError(`Arrow sampling has no value at index ${index}.`);
+  }
+  return value;
+};
+
+const sampledVec = (values: ReadonlyArray<number>): Vec => [
+  sampleAt(values, 0),
+  sampleAt(values, 1),
+];
+const sampledNumber = (values: ReadonlyArray<number>): number => sampleAt(values, 0);
+
 interface Reading {
   readonly at: Vec;
   readonly heading: number;
@@ -81,20 +98,22 @@ interface Along {
 }
 
 const along = (bend: number): Along => {
-  if (bend === 0)
+  if (bend === 0) {
     return Object.assign((fraction: number): Reading => ({ at: [fraction, 0], heading: 0 }), {
       total: 1,
     });
+  }
   const curve = bow(bend);
   const points = Array.from({ length: SEGMENTS + 1 }, (_, i) => cubicAt(curve, i / SEGMENTS));
   const lengths = [0];
 
-  for (let i = 1; i <= SEGMENTS; i++)
-    lengths.push(
-      lengths[i - 1]! +
-        Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1]),
-    );
-  const total = lengths.at(-1)!;
+  let total = 0;
+  for (let i = 1; i <= SEGMENTS; i++) {
+    const a = sampleAt(points, i - 1);
+    const b = sampleAt(points, i);
+    total += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    lengths.push(total);
+  }
 
   const read = (fraction: number): Reading => {
     const goal = Math.min(1, Math.max(0, fraction)) * total;
@@ -104,8 +123,9 @@ const along = (bend: number): Along => {
       lengths.findIndex((length) => length >= goal - EPSILON),
     );
 
-    const [a, b] = [points[i - 1]!, points[i]!];
-    const share = (goal - lengths[i - 1]!) / Math.max(EPSILON, lengths[i]! - lengths[i - 1]!);
+    const [a, b] = [sampleAt(points, i - 1), sampleAt(points, i)];
+    const before = sampleAt(lengths, i - 1);
+    const share = (goal - before) / Math.max(EPSILON, sampleAt(lengths, i) - before);
 
     return {
       at: [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share],
@@ -119,7 +139,9 @@ const along = (bend: number): Along => {
 const shaftOf = (bend: number, length: number, start: Vec, angle: number): Geometry => {
   const place = ([x, y]: Vec): Vec => add(start, turn([x * length, y * length], angle));
 
-  if (bend === 0) return { kind: "line", from: place([0, 0]), to: place([1, 0]) };
+  if (bend === 0) {
+    return { kind: "line", from: place([0, 0]), to: place([1, 0]) };
+  }
   const [p0, c1, c2, p3] = bow(bend);
 
   return {
@@ -143,7 +165,7 @@ const FLIP = 0.001;
 /** 0/1 lane: 1 while the predicate holds, sampled on a grid and at every break, each flip bisected to a millisecond. */
 const laneOf = (
   holds: (t: Seconds) => boolean,
-  breaks: readonly Seconds[],
+  breaks: ReadonlyArray<Seconds>,
   duration: Seconds,
 ): Animated<number> => {
   const grid = Array.from({ length: Math.floor(duration / GRID) + 1 }, (_, i) => i * GRID);
@@ -152,7 +174,7 @@ const laneOf = (
     .filter((t) => t >= 0 && t <= duration)
     .sort((x, y) => x - y);
 
-  const keys: Key<number>[] = [{ t: 0, value: holds(0) ? 1 : 0 }];
+  const keys: [Key<number>, ...Array<Key<number>>] = [{ t: 0, value: holds(0) ? 1 : 0 }];
   let state = holds(0);
   let before = 0;
 
@@ -163,8 +185,11 @@ const laneOf = (
       while (hi - lo > FLIP) {
         const mid = (lo + hi) / 2;
 
-        if (holds(mid) === state) lo = mid;
-        else hi = mid;
+        if (holds(mid) === state) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
       }
 
       state = !state;
@@ -176,47 +201,58 @@ const laneOf = (
 
   const [first, second, ...rest] = keys;
 
-  if (!second) return first!.value;
-  const lane: Lane<number> = { kind: "lane", keys: [first!, second, ...rest] };
+  if (!second) {
+    return first.value;
+  }
+  const lane: Lane<number> = { kind: "lane", keys: [first, second, ...rest] };
 
   return lane;
 };
 
 const seenBy = (shown: Animated<number>, duration: Seconds): ((t: Seconds) => Seconds) => {
-  if (!isLane(shown)) return (t) => t;
+  if (!isLane(shown)) {
+    return (t) => t;
+  }
   const keys = wrapped(shown, duration);
 
-  const windows = keys.flatMap((key, i): (readonly [Seconds, Seconds])[] =>
+  const windows = keys.flatMap((key, i): Array<readonly [Seconds, Seconds]> =>
     key.value > 0.5 ? [[i === 0 ? 0 : key.t, keys[i + 1]?.t ?? duration]] : [],
   );
 
-  if (windows.length === 0) return (t) => t;
+  const last = windows.at(-1);
+  if (!last) {
+    return (t) => t;
+  }
 
   return (t) => {
-    if (windows.some(([start, end]) => t >= start - EPSILON && t <= end + EPSILON)) return t;
+    if (windows.some(([start, end]) => t >= start - EPSILON && t <= end + EPSILON)) {
+      return t;
+    }
     const next = windows.find(([start]) => start > t);
 
-    return next ? next[0] : windows.at(-1)![1];
+    return next ? next[0] : last[1];
   };
 };
 
 const steadyWhileHidden = (
   value: Animated<Vec>,
   seen: (t: Seconds) => Seconds,
-  breaks: readonly Seconds[],
-  idle: readonly Idle[],
+  breaks: ReadonlyArray<Seconds>,
+  idle: ReadonlyArray<Idle>,
 ): Animated<Vec> => {
-  if (!isLane(value)) return value;
+  if (!isLane(value)) {
+    return value;
+  }
 
   const held = keyed(
     follow((t) => valueAt(value, seen(t), blendVec), breaks, NEAR, [], [value], true, idle),
-    ([x, y]): Vec => [x!, y!],
+    sampledVec,
   );
 
   return isLane(held) ? value : held;
 };
 
-const layer = (rotate: Animated<number>, opacity: Animated<number>): Layer[] =>
+const layer = (rotate: Animated<number>, opacity: Animated<number>): Array<Layer> =>
   !isLane(rotate) && !isLane(opacity) && rotate === 0 && opacity === 1
     ? []
     : [{ offset: [0, 0], rotate, scale: [1, 1], skew: 0, opacity }];
@@ -231,16 +267,40 @@ interface Pose {
   readonly length: number;
 }
 
+const drawn = (
+  node: ShapeNode,
+  geometry: Animated<Geometry>,
+  at: Animated<Vec>,
+  layers: Array<Layer>,
+  rest: Animated<Vec> | undefined,
+): ShapeNode => {
+  const { trim: _, ...plain } = node;
+
+  return {
+    ...plain,
+    geometry,
+    at,
+    box: paintedBoxOf(atRest(geometry), lookOf({ stroke: node.stroke, trim: rest })),
+    origin: [0, 0],
+    layers,
+    ...(rest !== undefined && { trim: rest }),
+  };
+};
+
 const connect =
   (bend: number, size: number, inset: number): Connect =>
   ([from, to], children, scene, unseen) => {
-    // SAFETY: a connector's children are the shapes it lowered itself: its shaft, then its head when it has one.
-    const [shaft, head] = children as readonly ShapeNode[];
-    const trim = shaft!.trim ?? ([0, 1] as const);
+    const [shaft, head] = children;
+    if (shaft?.kind !== "shape" || (head !== undefined && head.kind !== "shape") || !from || !to) {
+      throw new SceneError(
+        "Arrow connection needs two endpoints, a shaft shape and an optional head shape.",
+      );
+    }
+    const trim = shaft.trim ?? ([0, 1] as const);
     const path = along(bend);
 
     const pose = (t: Seconds): Pose => {
-      const [a, b] = [valueAt(from!, t, blendVec), valueAt(to!, t, blendVec)];
+      const [a, b] = [valueAt(from, t, blendVec), valueAt(to, t, blendVec)];
       const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
       const distance = Math.hypot(dx, dy);
       const [ux, uy] = distance > EPSILON ? [dx / distance, dy / distance] : [1, 0];
@@ -271,27 +331,7 @@ const connect =
       return length > EPSILON && (b - a) * length >= Math.min(depth, length) - EPSILON;
     };
 
-    const moving = isLane(from!) || isLane(to!);
-
-    const drawn = (
-      node: ShapeNode,
-      geometry: Animated<Geometry>,
-      at: Animated<Vec>,
-      layers: Layer[],
-      rest: Animated<Vec> | undefined,
-    ): ShapeNode => {
-      const { trim: _, ...plain } = node;
-
-      return {
-        ...plain,
-        geometry,
-        at,
-        box: paintedBoxOf(atRest(geometry), lookOf({ stroke: node.stroke, trim: rest })),
-        origin: [0, 0],
-        layers,
-        ...(rest !== undefined && { trim: rest }),
-      };
-    };
+    const moving = isLane(from) || isLane(to);
 
     if (!moving && !isLane(trim)) {
       const { start, angle, length } = pose(0);
@@ -299,14 +339,14 @@ const connect =
       const shows = shownAt(0) ? 1 : 0;
 
       return [
-        drawn(shaft!, shaftOf(bend, length, start, angle), [0, 0], [], shaft!.trim),
+        drawn(shaft, shaftOf(bend, length, start, angle), [0, 0], [], shaft.trim),
         ...(head
           ? [drawn(head, headOf(size, tip, heading), [0, 0], layer(0, shows), undefined)]
           : []),
       ];
     }
 
-    const ends = [from!, to!, trim];
+    const ends = [from, to, trim];
     // Ends that all loop draw an arrow that loops with them: one period of it says it all.
     const period = commonPeriod(ends);
     const duration = period ?? scene;
@@ -315,7 +355,7 @@ const connect =
     const looped = <T>(value: Animated<T>): Animated<T> =>
       period !== undefined && isLane(value) ? { ...value, period } : value;
 
-    const laneFrom = <T>(keys: readonly RunKey[], join: (values: readonly number[]) => T) =>
+    const laneFrom = <T>(keys: ReadonlyArray<RunKey>, join: (values: ReadonlyArray<number>) => T) =>
       looped(keyed(keys, join));
 
     const breaks = breaksOf(ends, duration);
@@ -323,23 +363,23 @@ const connect =
     const seen = seenBy(shown, duration);
     const posed = (t: Seconds): Pose => pose(seen(t));
 
-    const at = looped(steadyWhileHidden(from!, seen, breaks, idle));
+    const at = looped(steadyWhileHidden(from, seen, breaks, idle));
 
     const stretch = follow((t) => [posed(t).length], breaks, NEAR, [], ends, false, idle);
-    const longest = Math.max(EPSILON, ...stretch.map((key) => key.values[0]!));
-    const fixed = laneFrom(stretch, ([value]) => value!);
+    const longest = Math.max(EPSILON, ...stretch.map((key) => sampledNumber(key.values)));
+    const fixed = laneFrom(stretch, sampledNumber);
 
     const turning = Math.max(ANGLE, (NEAR / (inset + longest + size)) * DEG);
 
     const angle = laneFrom(
       follow((t) => [posed(t).angle], breaks, turning, [0], ends, false, idle),
-      ([value]) => value!,
+      sampledNumber,
     );
 
     const start: Vec = [inset, 0];
 
     const [geometry, rest] = !isLane(fixed)
-      ? [shaftOf(bend, fixed, start, 0), shaft!.trim]
+      ? [shaftOf(bend, fixed, start, 0), shaft.trim]
       : bend === 0
         ? [
             shaftOf(0, longest, start, 0),
@@ -358,12 +398,17 @@ const connect =
                 false,
                 idle,
               ),
-              ([a, b]): Vec => [a!, b!],
+              sampledVec,
             ),
           ]
-        : [laneFrom(stretch, ([value]) => shaftOf(bend, value!, start, 0)), shaft!.trim];
+        : [
+            laneFrom(stretch, (values) => shaftOf(bend, sampledNumber(values), start, 0)),
+            shaft.trim,
+          ];
 
-    if (!head) return [drawn(shaft!, geometry, at, layer(angle, 1), rest)];
+    if (!head) {
+      return [drawn(shaft, geometry, at, layer(angle, 1), rest)];
+    }
 
     const end = (t: Seconds): readonly [Vec, number] => {
       const { length } = posed(t);
@@ -375,11 +420,11 @@ const connect =
     const ride: Layer = {
       offset: laneFrom(
         follow((t) => end(t)[0], breaks, NEAR, [], ends, true, idle),
-        ([x, y]): Vec => [x!, y!],
+        sampledVec,
       ),
       rotate: laneFrom(
         follow((t) => [end(t)[1]], breaks, turning, [0], ends, false, idle),
-        ([value]) => value!,
+        sampledNumber,
       ),
       scale: [1, 1],
       skew: 0,
@@ -387,7 +432,7 @@ const connect =
     };
 
     return [
-      drawn(shaft!, geometry, at, layer(angle, 1), rest),
+      drawn(shaft, geometry, at, layer(angle, 1), rest),
       drawn(
         head,
         headOf(size, [0, 0], 0),
@@ -402,29 +447,36 @@ export const Arrow = (props: ArrowProps): SceneElement => {
   const label = "<Arrow>";
   const { from, to, stroke, bend = 0, inset = 0, draw, head = 8, ...common } = props;
 
-  if ("at" in common || "anchor" in common)
+  if ("at" in common || "anchor" in common) {
     throw new SceneError(
       `${label} is placed by its from and to, so it takes no ${"at" in common ? "at" : "anchor"}.`,
     );
+  }
 
-  if (head !== "none" && !(head > 0 && Number.isFinite(head)))
+  if (head !== "none" && !(head > 0 && Number.isFinite(head))) {
     throw new SceneError(
       `${label} needs a head longer than 0, got ${String(head)}. For a plain line, write head="none".`,
     );
+  }
 
-  if (stroke === undefined || stroke.paint === undefined)
+  if (stroke === undefined || stroke.paint === undefined) {
     throw new SceneError(
       `${label} needs a stroke with a color, as in stroke={{ color: theme.text }}.`,
     );
+  }
   const { width = 1.5, cap = "round", join = "round", ...rest } = stroke;
 
-  if (isNumber(width) && !(width >= 0 && Number.isFinite(width)))
+  if (isNumber(width) && !(width >= 0 && Number.isFinite(width))) {
     throw new SceneError(`${label} needs a stroke width of 0 or more, got ${width}.`);
+  }
 
-  if (!(inset >= 0 && Number.isFinite(inset)))
+  if (!(inset >= 0 && Number.isFinite(inset))) {
     throw new SceneError(`${label} needs an inset of 0 or more, got ${inset}.`);
+  }
 
-  if (!Number.isFinite(bend)) throw new SceneError(`${label} needs a finite bend, got ${bend}.`);
+  if (!Number.isFinite(bend)) {
+    throw new SceneError(`${label} needs a finite bend, got ${bend}.`);
+  }
   const drawn: StrokeProps = { ...rest, width, cap, join };
   const size = head === "none" ? 0 : head;
 

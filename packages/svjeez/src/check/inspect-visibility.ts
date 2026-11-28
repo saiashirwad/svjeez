@@ -17,7 +17,8 @@ import { mixNumber } from "../model/steps";
 import type { Seconds } from "../model/time";
 import type { Placed } from "./boxes";
 import { valueAt } from "../model/sample";
-import { add, isGone, isLeaf, label, shownBoxes, spoken, type Survey } from "./inspect-context";
+import { add, isGone, isLeaf, label, shownBoxes, spoken } from "./inspect-context";
+import type { Survey } from "./inspect-context";
 import {
   between,
   clearThroughout,
@@ -35,10 +36,8 @@ import {
   textOf,
   units,
   zerosOf,
-  type Entry,
-  type Scheme,
-  type Stretch,
 } from "./survey";
+import type { Entry, Scheme, Stretch } from "./survey";
 
 type VisibilitySurvey = Survey & { readonly gone: Set<string> };
 
@@ -84,7 +83,9 @@ const describeGeometry = (geometry: Geometry): string => {
 };
 
 const trimmedAway = (trim: Animated<Vec> | undefined): boolean => {
-  if (trim === undefined) return false;
+  if (trim === undefined) {
+    return false;
+  }
   const keys = isLane(trim) ? trim.keys.map((key) => key.value) : [trim];
 
   return keys.every(([from, to]) => from === to);
@@ -94,25 +95,33 @@ const unpainted = (
   scene: Scene,
   node: ShapeNode,
   duration: Seconds,
-  schemes: readonly Scheme[],
+  schemes: ReadonlyArray<Scheme>,
 ): string | undefined => {
   const fillClear =
     clearThroughout(scene, node.fill, schemes) ||
     (node.fillOpacity !== undefined && covers(zerosOf(node.fillOpacity, duration), 0, duration));
 
-  if (!fillClear) return undefined;
+  if (!fillClear) {
+    return undefined;
+  }
   const fill = node.fill === undefined ? "no fill" : "a fill that is fully transparent";
   const { stroke } = node;
 
-  if (!stroke) return `it has ${fill} and no stroke`;
+  if (!stroke) {
+    return `it has ${fill} and no stroke`;
+  }
 
-  if (clearThroughout(scene, stroke.color, schemes))
+  if (clearThroughout(scene, stroke.color, schemes)) {
     return `it has ${fill} and a stroke that is fully transparent`;
+  }
 
-  if (covers(zerosOf(stroke.width, duration), 0, duration))
+  if (covers(zerosOf(stroke.width, duration), 0, duration)) {
     return `it has ${fill} and a stroke 0 wide`;
+  }
 
-  if (trimmedAway(node.trim)) return `it has ${fill} and its stroke is trimmed to nothing`;
+  if (trimmedAway(node.trim)) {
+    return `it has ${fill} and its stroke is trimmed to nothing`;
+  }
 
   return undefined;
 };
@@ -121,11 +130,13 @@ const unwritten = (
   scene: Scene,
   node: TextNode,
   duration: Seconds,
-  schemes: readonly Scheme[],
+  schemes: ReadonlyArray<Scheme>,
 ): string | undefined => {
   const runs = runsOf(node).filter((run) => run.text.trim() !== "");
 
-  if (runs.length === 0) return undefined;
+  if (runs.length === 0) {
+    return undefined;
+  }
 
   const stroked =
     node.stroke !== undefined &&
@@ -133,13 +144,17 @@ const unwritten = (
     !covers(zerosOf(node.stroke.width, duration), 0, duration) &&
     !trimmedAway(node.trim);
 
-  if (stroked) return undefined;
+  if (stroked) {
+    return undefined;
+  }
 
-  if (node.fillOpacity !== undefined && covers(zerosOf(node.fillOpacity, duration), 0, duration))
+  if (node.fillOpacity !== undefined && covers(zerosOf(node.fillOpacity, duration), 0, duration)) {
     return "its fillOpacity is 0 at every time";
+  }
 
-  if (runs.every((run) => clearThroughout(scene, run.fill, schemes)))
+  if (runs.every((run) => clearThroughout(scene, run.fill, schemes))) {
     return "every run's fill is fully transparent";
+  }
 
   if (
     runs.every(
@@ -147,8 +162,9 @@ const unwritten = (
         clearThroughout(scene, run.fill, schemes) ||
         (run.opacity !== undefined && covers(zerosOf(run.opacity, duration), 0, duration)),
     )
-  )
+  ) {
     return "every run's opacity is 0 at every time";
+  }
 
   return undefined;
 };
@@ -157,15 +173,20 @@ const hiddenWhy = (survey: Survey, entry: Entry): string | undefined => {
   const { duration } = survey.scene;
   const { node } = entry;
 
-  if (!covers(survey.hidden.get(node.key) ?? [], 0, duration)) return undefined;
+  if (!covers(survey.hidden.get(node.key) ?? [], 0, duration)) {
+    return undefined;
+  }
 
-  const own = (pick: (layer: SceneNode["layers"][number]) => Stretch[]): boolean =>
+  const own = (pick: (layer: SceneNode["layers"][number]) => Array<Stretch>): boolean =>
     node.layers.some((layer) => covers(pick(layer), 0, duration));
 
-  if (own((layer) => zerosOf(layer.opacity, duration))) return "its opacity is 0 at every time";
+  if (own((layer) => zerosOf(layer.opacity, duration))) {
+    return "its opacity is 0 at every time";
+  }
 
-  if (covers(ownHidden(node, duration), 0, duration))
+  if (covers(ownHidden(node, duration), 0, duration)) {
     return "its opacity or scale is 0 at every time";
+  }
 
   return "it and the groups around it are hidden at every time between them";
 };
@@ -175,7 +196,9 @@ export const neverVisible = (survey: VisibilitySurvey): void => {
   const { duration } = scene;
 
   for (const entry of survey.entries.slice(1)) {
-    if (isGone(survey, entry)) continue;
+    if (isGone(survey, entry)) {
+      continue;
+    }
     const { node } = entry;
     const hide = "Give it an opacity and a scale above 0 at some time, or remove it.";
 
@@ -282,21 +305,30 @@ interface Cover {
 const coverOf = (survey: Survey, entry: Entry): Cover | undefined => {
   const { node } = entry;
 
-  if (node.kind !== "shape" || isLane(node.geometry) || node.geometry.kind !== "rect")
+  if (node.kind !== "shape" || isLane(node.geometry) || node.geometry.kind !== "rect") {
     return undefined;
+  }
 
-  if (node.fill === undefined || isLane(node.fill)) return undefined;
-
-  if (node.fillOpacity !== undefined && (isLane(node.fillOpacity) || node.fillOpacity < 1))
+  if (node.fill === undefined || isLane(node.fill)) {
     return undefined;
+  }
 
-  if (!schemesOf(entry).every((scheme) => opaque(survey.scene, node.fill, scheme)))
+  if (node.fillOpacity !== undefined && (isLane(node.fillOpacity) || node.fillOpacity < 1)) {
     return undefined;
+  }
 
-  if (![...entry.ancestors, node].every(isPlain)) return undefined;
+  if (!schemesOf(entry).every((scheme) => opaque(survey.scene, node.fill, scheme))) {
+    return undefined;
+  }
+
+  if (![...entry.ancestors, node].every(isPlain)) {
+    return undefined;
+  }
   const at = survey.frames[0]?.frame.get(node.key);
 
-  if (!at || !isUpright(at.matrix) || at.matrix[0] <= 0 || at.matrix[3] <= 0) return undefined;
+  if (!at || !isUpright(at.matrix) || at.matrix[0] <= 0 || at.matrix[3] <= 0) {
+    return undefined;
+  }
 
   return {
     entry,
@@ -306,7 +338,9 @@ const coverOf = (survey: Survey, entry: Entry): Cover | undefined => {
 };
 
 const opaque = (scene: Scene, paint: ShapeNode["fill"], scheme: Scheme): boolean => {
-  if (paint === undefined || isLane(paint) || !isColor(paint)) return false;
+  if (paint === undefined || isLane(paint) || !isColor(paint)) {
+    return false;
+  }
 
   return rgbaIn(scene, paint, scheme)[3] >= 1;
 };
@@ -329,7 +363,9 @@ const covered = (survey: VisibilitySurvey): void => {
   });
 
   for (const entry of survey.entries) {
-    if (!isLeaf(entry) || isGone(survey, entry)) continue;
+    if (!isLeaf(entry) || isGone(survey, entry)) {
+      continue;
+    }
     const schemes = schemesOf(entry);
 
     const later = covers.filter(
@@ -338,13 +374,19 @@ const covered = (survey: VisibilitySurvey): void => {
         schemes.every((scheme) => schemesOf(cover.entry).includes(scheme)),
     );
 
-    if (later.length === 0) continue;
+    if (later.length === 0) {
+      continue;
+    }
     const reach = reachInScene(survey, entry);
 
-    if (!reach) continue;
+    if (!reach) {
+      continue;
+    }
     const cover = later.find((c) => hides(c.box, c.radius, reach));
 
-    if (!cover) continue;
+    if (!cover) {
+      continue;
+    }
     survey.gone.add(entry.node.key);
     add(survey, {
       code: "never-visible",
@@ -359,19 +401,24 @@ const covered = (survey: VisibilitySurvey): void => {
 
 const EDGES = ["left", "top", "right", "bottom"] as const;
 
-const past = (box: Box, [width, height]: Vec): readonly number[] => [
+const past = (box: Box, [width, height]: Vec): ReadonlyArray<number> => [
   -box.x,
   -box.y,
   box.x + box.width - width,
   box.y + box.height - height,
 ];
 
-const still = (boxes: readonly Box[]): boolean =>
-  boxes.every((box) =>
+const still = (boxes: ReadonlyArray<Box>): boolean => {
+  const first = boxes[0];
+  if (!first) {
+    return true;
+  }
+  return boxes.every((box) =>
     (["x", "y", "width", "height"] as const).every(
-      (side) => Math.abs(box[side] - boxes[0]![side]) < 0.5,
+      (side) => Math.abs(box[side] - first[side]) < 0.5,
     ),
   );
+};
 
 const clippedAround = (entry: Entry): boolean =>
   entry.ancestors.some((group) => group.clip !== undefined || group.mask !== undefined);
@@ -381,7 +428,9 @@ export const offCanvas = (survey: VisibilitySurvey): void => {
   const [width, height] = size;
 
   for (const entry of survey.entries.slice(1)) {
-    if (isGone(survey, entry)) continue;
+    if (isGone(survey, entry)) {
+      continue;
+    }
     const reach = reachInScene(survey, entry);
 
     if (
@@ -403,11 +452,15 @@ export const offCanvas = (survey: VisibilitySurvey): void => {
   }
 
   for (const entry of survey.entries) {
-    if (!isLeaf(entry) || isGone(survey, entry) || clippedAround(entry)) continue;
+    if (!isLeaf(entry) || isGone(survey, entry) || clippedAround(entry)) {
+      continue;
+    }
     const seen = shownBoxes(survey, entry);
     const [first] = seen;
 
-    if (!first || !still(seen.map((s) => s.box))) continue;
+    if (!first || !still(seen.map((s) => s.box))) {
+      continue;
+    }
     const { box } = first;
     const sides = past(box, size);
     const by = Math.max(...sides);
@@ -418,9 +471,13 @@ export const offCanvas = (survey: VisibilitySurvey): void => {
       box.y + box.height <= 0 ||
       box.x >= width ||
       box.y >= height
-    )
+    ) {
       continue;
-    const edge = EDGES[sides.indexOf(by)]!;
+    }
+    const edge = EDGES[sides.indexOf(by)];
+    if (edge === undefined) {
+      throw new Error("Canvas overflow must have a matching edge.");
+    }
     const across = edge === "left" || edge === "right";
 
     if (entry.node.kind === "text") {
@@ -435,9 +492,13 @@ export const offCanvas = (survey: VisibilitySurvey): void => {
       continue;
     }
 
-    if (box.width >= width / 2 || box.height >= height / 2) continue;
+    if (box.width >= width / 2 || box.height >= height / 2) {
+      continue;
+    }
 
-    if (by >= (across ? box.width : box.height) / 4) continue;
+    if (by >= (across ? box.width : box.height) / 4) {
+      continue;
+    }
     add(survey, {
       code: "off-canvas",
       severity: "warning",
@@ -463,31 +524,40 @@ export const flatAt = (
 ): Flat | undefined => {
   const { node } = entry;
 
-  if (node.kind !== "shape" || node.fill === undefined || at.opacity < 0.999) return undefined;
-
-  if (node.fillOpacity !== undefined && valueAt(node.fillOpacity, t, mixNumber) < 0.999)
+  if (node.kind !== "shape" || node.fill === undefined || at.opacity < 0.999) {
     return undefined;
+  }
+
+  if (node.fillOpacity !== undefined && valueAt(node.fillOpacity, t, mixNumber) < 0.999) {
+    return undefined;
+  }
 
   if (
     [...entry.ancestors, node].some(
       (n) => n.clip !== undefined || n.mask !== undefined || n.effects.length > 0,
     )
-  )
+  ) {
     return undefined;
+  }
 
-  if (movingAt(node.geometry, t) || !isUpright(at.matrix)) return undefined;
+  if (movingAt(node.geometry, t) || !isUpright(at.matrix)) {
+    return undefined;
+  }
   const { from, to, amount } = between(node.geometry, t);
   const geometry = amount >= 1 ? to : from;
   const light = colorAt(survey.scene, node.fill, t, "light");
   const dark = colorAt(survey.scene, node.fill, t, "dark");
 
-  if (!light || !dark || schemesOf(entry).some((scheme) => ({ light, dark })[scheme][3] < 0.999))
+  if (!light || !dark || schemesOf(entry).some((scheme) => ({ light, dark })[scheme][3] < 0.999)) {
     return undefined;
+  }
   const fill = between(node.fill, t);
   const name = paintName(fill.amount >= 0.5 ? fill.to : fill.from);
   const flat: Flat = { name, color: { light, dark } };
 
-  if (!box) return flat;
+  if (!box) {
+    return flat;
+  }
   const stroke = 2 * strokeReachAt(node, at, t);
 
   const inner = {
@@ -497,14 +567,15 @@ export const flatAt = (
     height: at.box.height - stroke * 2,
   };
 
-  if (geometry.kind === "rect")
+  if (geometry.kind === "rect") {
     return hides(inner, Math.max(...geometry.radius) * scaleOf(at.matrix), box) ? flat : undefined;
+  }
 
   if (geometry.kind === "ellipse") {
     const [cx, cy] = [inner.x + inner.width / 2, inner.y + inner.height / 2];
     const [rx, ry] = [inner.width / 2, inner.height / 2];
 
-    const corners: readonly Vec[] = [
+    const corners: ReadonlyArray<Vec> = [
       [box.x, box.y],
       [box.x + box.width, box.y],
       [box.x, box.y + box.height],

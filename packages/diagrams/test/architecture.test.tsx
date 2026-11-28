@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { Group, Shape, circle, font, scene, span, type Child } from "svjeez";
+import { Group, Shape, circle, font, scene, span } from "svjeez";
+import type { Child } from "svjeez";
 
 import { SceneError, check, svg } from "svjeez/tools";
-import { architecture, type ArchitectureSpec } from "../src/architecture.tsx";
+import { architecture } from "../src/architecture.tsx";
+import type { ArchitectureSpec } from "../src/architecture.tsx";
 import type { DiagramColors } from "../src/kit.tsx";
-import { architecture as place, type ArchitectureInput } from "../src/layout/architecture.ts";
+import { architecture as place } from "../src/layout/architecture.ts";
+import type { ArchitectureInput } from "../src/layout/architecture.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -30,7 +33,9 @@ const thrown = (run: () => void): SceneError => {
   try {
     run();
   } catch (error) {
-    if (error instanceof SceneError) return error;
+    if (error instanceof SceneError) {
+      return error;
+    }
     throw error;
   }
 
@@ -215,6 +220,7 @@ describe("architecture", () => {
     ).toContain("back to itself");
     // SAFETY: a bad side, which the types forbid
     expect(
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
       thrown(() => architecture({ ...a, edges: [["a", "X" as "L", "b", "L"]] }, options)).message,
     ).toContain("L, R, T or B");
     expect(
@@ -222,6 +228,7 @@ describe("architecture", () => {
     ).toContain("not a group");
     // SAFETY: an icon the types forbid
     expect(
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intentionally pass an invalid typed value to exercise the public runtime validation.
       thrown(() => architecture({ services: { a: { icon: "bolt" as "cloud" } } }, options)).message,
     ).toContain("Its icons are");
     expect(thrown(() => architecture({ ...a, groups: { a: {} } }, options)).message).toContain(

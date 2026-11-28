@@ -27,7 +27,9 @@ export const copy = async (
   button.dataset.copied = ok ? "ok" : "failed";
   say.textContent = ok ? done : `Your browser blocked copying. It's selected, so press ${keys()}.`;
 
-  if (!ok) select(fallback);
+  if (!ok) {
+    select(fallback);
+  }
   clearTimeout(timers.get(button));
   timers.set(
     button,

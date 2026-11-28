@@ -2,7 +2,7 @@ import { BunRuntime } from "@effect/platform-bun";
 import { Array, Console, Effect, FileSystem, Option, Path, Record } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { measurePerf } from "svjeez/frames";
-import * as Services from "../../scripts/services.ts";
+import { layer as servicesLayer } from "../../scripts/services.ts";
 
 type Metrics = Record<
   "main" | "style" | "smil" | "paint" | "worst" | "fps" | "p95" | "dropped",
@@ -74,9 +74,9 @@ Effect.gen(function* () {
           ),
           byName: all[Math.floor(flags.runs / 2)]?.events ?? {},
           running: all[0]?.animations ?? 0,
-          raw: all[0]!.size.raw / 1024,
-          gzip: all[0]!.size.gzip / 1024,
-          brotli: all[0]!.size.brotli / 1024,
+          raw: all[0].size.raw / 1024,
+          gzip: all[0].size.gzip / 1024,
+          brotli: all[0].size.brotli / 1024,
         };
       });
 
@@ -110,7 +110,7 @@ Effect.gen(function* () {
 
           yield* Console.error(`measured ${name}`);
 
-          if (flags.events)
+          if (flags.events) {
             yield* Console.error(
               Object.entries(now.byName)
                 .sort((a, b) => b[1] - a[1])
@@ -118,10 +118,11 @@ Effect.gen(function* () {
                 .map(([event, perSecond]) => `  ${event.padEnd(40)} ${perSecond.toFixed(1)} ms/s`)
                 .join("\n"),
             );
+          }
 
           return [
             name,
-            change(now.running, was?.running, 1).replace(/\.0\b/g, ""),
+            change(now.running, was?.running, 1).replaceAll(/\.0\b/g, ""),
             ...(["raw", "gzip", "brotli"] as const).map((key) => delta(now[key], was?.[key], "K")),
             ...(["main", "style", "smil", "paint"] as const).map((key) =>
               delta(now[key], was?.[key]),
@@ -167,4 +168,4 @@ Effect.gen(function* () {
       );
     }, Effect.scoped),
   ).pipe(Command.run({ version: "internal" }));
-}).pipe(Effect.provide(Services.layer), BunRuntime.runMain);
+}).pipe(Effect.provide(servicesLayer), BunRuntime.runMain);

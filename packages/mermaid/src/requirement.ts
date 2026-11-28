@@ -1,13 +1,17 @@
-import {
-  requirementDiagram,
-  type DiagramOptions,
-  type RequirementDiagram,
-  type RequirementLink,
-  type RequirementNode,
+import { requirementDiagram } from "@svjeez/diagrams";
+import type {
+  DiagramOptions,
+  RequirementDiagram,
+  RequirementLink,
+  RequirementNode,
 } from "@svjeez/diagrams";
 import type { Span } from "svjeez";
-import { clean, fail, isDirection, sourceOf, unquote, type Line } from "./errors.ts";
+import { clean, fail, isDirection, sourceOf, unquote } from "./errors.ts";
+import type { Line } from "./errors.ts";
 import type { MermaidDirection, Place } from "./types.ts";
+
+const fieldsHelper = (pairs: ReadonlyArray<readonly [string, string]>) =>
+  pairs.filter(([, value]) => value !== "");
 
 export type RequirementKind =
   | "requirement"
@@ -45,9 +49,9 @@ export interface RequirementDoc {
   readonly kind: "requirement";
   readonly source: Place;
   readonly direction: MermaidDirection;
-  readonly requirements: readonly MermaidRequirement[];
-  readonly elements: readonly MermaidRequirementElement[];
-  readonly relations: readonly MermaidRequirementRelation[];
+  readonly requirements: ReadonlyArray<MermaidRequirement>;
+  readonly elements: ReadonlyArray<MermaidRequirementElement>;
+  readonly relations: ReadonlyArray<MermaidRequirementRelation>;
 }
 
 const SUPPORTED =
@@ -65,7 +69,7 @@ const TITLES: Readonly<Record<RequirementKind, string>> = {
 const RISKS = ["low", "medium", "high"];
 const METHODS = ["analysis", "inspection", "test", "demonstration"];
 
-const LINKS: readonly RequirementLink[] = [
+const LINKS: ReadonlyArray<RequirementLink> = [
   "contains",
   "copies",
   "derives",
@@ -76,6 +80,9 @@ const LINKS: readonly RequirementLink[] = [
 ];
 
 const NAME = String.raw`"[^"]+"|[^\s{}"<>-][^\s{}"<>]*`;
+const isRequirementKind = (word: string | undefined): word is RequirementKind =>
+  word !== undefined && Object.hasOwn(TITLES, word);
+
 const KIND = new RegExp(String.raw`^(${Object.keys(TITLES).join("|")})\s+(${NAME})\s*(\{)?$`);
 const ELEMENT = new RegExp(String.raw`^element\s+(${NAME})\s*(\{)?$`);
 const FORWARD = new RegExp(String.raw`^(${NAME})\s+-\s*(\w+)\s*->\s*(${NAME})$`);
@@ -109,13 +116,14 @@ const link = (l: Line, word: string): RequirementLink => {
   );
 };
 
-export const parseRequirement = (header: Line, body: readonly Line[]): RequirementDoc => {
-  if (header.text !== "requirementDiagram")
+export const parseRequirement = (header: Line, body: ReadonlyArray<Line>): RequirementDoc => {
+  if (header.text !== "requirementDiagram") {
     return fail(header, "a requirement diagram header is just `requirementDiagram`.");
+  }
 
-  const requirements: MermaidRequirement[] = [];
-  const elements: MermaidRequirementElement[] = [];
-  const relations: [Line, MermaidRequirementRelation][] = [];
+  const requirements: Array<MermaidRequirement> = [];
+  const elements: Array<MermaidRequirementElement> = [];
+  const relations: Array<[Line, MermaidRequirementRelation]> = [];
   const names = new Map<string, Line>();
   let direction: RequirementDoc["direction"] = "TB";
   let open: Open | undefined;
@@ -124,28 +132,35 @@ export const parseRequirement = (header: Line, body: readonly Line[]): Requireme
   const declare = (l: Line, raw: string, kind: Open["kind"], brace: boolean): void => {
     const name = unquote(raw);
 
-    if (names.has(name))
+    if (names.has(name)) {
       fail(l, `the name ${JSON.stringify(name)} is already used. Give each node its own name.`);
+    }
 
-    if (name.includes("/")) fail(l, 'a name cannot contain "/".');
+    if (name.includes("/")) {
+      fail(l, 'a name cannot contain "/".');
+    }
     names.set(name, l);
     const next: Open = { header: l, name, kind, fields: new Map() };
 
-    if (brace) open = next;
-    else waiting = next;
+    if (brace) {
+      open = next;
+    } else {
+      waiting = next;
+    }
   };
 
   const close = (o: Open): void => {
     const at = sourceOf(o.header);
 
-    const known = (allowed: readonly string[]): string[] =>
+    const known = (allowed: ReadonlyArray<string>): Array<string> =>
       [...o.fields.keys()].filter((k) => !allowed.includes(k));
 
-    const check = (allowed: readonly string[]): void => {
+    const check = (allowed: ReadonlyArray<string>): void => {
       const bad = known(allowed)[0];
 
-      if (bad !== undefined)
+      if (bad !== undefined) {
         fail(o.header, `${JSON.stringify(bad)} is not a field of this ${o.kind}. ${SUPPORTED}`);
+      }
     };
 
     const field = (key: string): string => o.fields.get(key) ?? "";
@@ -161,14 +176,16 @@ export const parseRequirement = (header: Line, body: readonly Line[]): Requireme
     const risk = field("risk").toLowerCase();
     const method = field("verifymethod").toLowerCase();
 
-    if (risk !== "" && !RISKS.includes(risk))
+    if (risk !== "" && !RISKS.includes(risk)) {
       fail(o.header, `risk ${JSON.stringify(field("risk"))} is not one of ${RISKS.join(", ")}.`);
+    }
 
-    if (method !== "" && !METHODS.includes(method))
+    if (method !== "" && !METHODS.includes(method)) {
       fail(
         o.header,
         `verifymethod ${JSON.stringify(field("verifymethod"))} is not one of ${METHODS.join(", ")}.`,
       );
+    }
     requirements.push({
       id: o.name,
       kind: o.kind,
@@ -182,7 +199,9 @@ export const parseRequirement = (header: Line, body: readonly Line[]): Requireme
 
   for (const l of body) {
     if (waiting) {
-      if (l.text !== "{") fail(waiting.header, "a block needs `{` after its name.");
+      if (l.text !== "{") {
+        fail(waiting.header, "a block needs `{` after its name.");
+      }
       open = waiting;
       waiting = undefined;
       continue;
@@ -197,10 +216,16 @@ export const parseRequirement = (header: Line, body: readonly Line[]): Requireme
 
       const m = FIELD.exec(l.text);
 
-      if (!m) fail(l, "cannot read this field. Write `key: value`, one per line.");
+      if (!m) {
+        fail(l, "cannot read this field. Write `key: value`, one per line.");
+      }
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       const key = m[1]!.toLowerCase();
 
-      if (open.fields.has(key)) fail(l, `the field ${JSON.stringify(m[1])} is given twice.`);
+      if (open.fields.has(key)) {
+        fail(l, `the field ${JSON.stringify(m[1])} is given twice.`);
+      }
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       open.fields.set(key, clean(unquote(m[2]!)));
       continue;
     }
@@ -208,25 +233,33 @@ export const parseRequirement = (header: Line, body: readonly Line[]): Requireme
     const dir = /^direction\s+(\w+)$/.exec(l.text)?.[1];
 
     if (dir) {
-      if (!isDirection(dir)) fail(l, `direction ${dir} is not one of TB, LR, BT or RL.`);
+      if (!isDirection(dir)) {
+        fail(l, `direction ${dir} is not one of TB, LR, BT or RL.`);
+      }
       direction = dir;
       continue;
     }
 
-    if (l.text.includes(":::"))
+    if (l.text.includes(":::")) {
       fail(l, "`:::` style classes are not supported: svjeez themes diagrams itself.");
+    }
 
     const kind = KIND.exec(l.text);
 
     if (kind) {
-      // SAFETY: the pattern only matches the keys of TITLES.
-      declare(l, kind[2]!, kind[1] as RequirementKind, kind[3] !== undefined);
+      const word = kind[1];
+      if (!isRequirementKind(word)) {
+        return fail(l, "unknown requirement kind.");
+      }
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+      declare(l, kind[2]!, word, kind[3] !== undefined);
       continue;
     }
 
     const el = ELEMENT.exec(l.text);
 
     if (el) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
       declare(l, el[1]!, "element", el[2] !== undefined);
       continue;
     }
@@ -236,8 +269,10 @@ export const parseRequirement = (header: Line, body: readonly Line[]): Requireme
 
     if (forward || backward) {
       const [from, word, to] = forward
-        ? [forward[1]!, forward[2]!, forward[3]!]
-        : [backward![3]!, backward![2]!, backward![1]!];
+        ? // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+          [forward[1]!, forward[2]!, forward[3]!]
+        : // oxlint-disable-next-line typescript/no-non-null-assertion -- Successful grammar matches and preceding reference/stack checks establish these required entries.
+          [backward![3]!, backward![2]!, backward![1]!];
 
       relations.push([l, { from: unquote(from), to: unquote(to), type: link(l, word) }]);
       continue;
@@ -246,22 +281,32 @@ export const parseRequirement = (header: Line, body: readonly Line[]): Requireme
     const word = /^\w+/.exec(l.text)?.[0];
     const why = word && UNSUPPORTED.get(word);
 
-    if (why) fail(l, `${word} is not supported: ${why}. ${SUPPORTED}`);
+    if (why) {
+      fail(l, `${word} is not supported: ${why}. ${SUPPORTED}`);
+    }
 
     fail(l, `cannot read this line. ${SUPPORTED}`);
   }
 
-  if (waiting) fail(waiting.header, "a block needs `{` after its name.");
+  if (waiting) {
+    fail(waiting.header, "a block needs `{` after its name.");
+  }
 
-  if (open)
+  if (open) {
     fail(open.header, `${JSON.stringify(open.name)} is never closed. Add \`}\` after its fields.`);
+  }
 
-  if (names.size === 0) fail(header, "the requirement diagram has no requirements or elements.");
+  if (names.size === 0) {
+    fail(header, "the requirement diagram has no requirements or elements.");
+  }
 
-  for (const [l, r] of relations)
-    for (const end of [r.from, r.to])
-      if (!names.has(end))
+  for (const [l, r] of relations) {
+    for (const end of [r.from, r.to]) {
+      if (!names.has(end)) {
         fail(l, `${JSON.stringify(end)} is not a requirement or element. Declare it first.`);
+      }
+    }
+  }
 
   return {
     kind: "requirement",
@@ -284,15 +329,12 @@ export const drawRequirement = (
 ): RequirementDiagram<string> => {
   const { direction, ...rest } = options;
 
-  const fields = (pairs: readonly (readonly [string, string])[]) =>
-    pairs.filter(([, value]) => value !== "");
-
-  const nodes: [string, RequirementNode][] = [
+  const nodes: Array<[string, RequirementNode]> = [
     ...doc.requirements.map((r): [string, RequirementNode] => [
       r.id,
       {
         stereotype: TITLES[r.kind],
-        fields: fields([
+        fields: fieldsHelper([
           ["ID", r.reqId],
           ["Text", r.text],
           ["Risk", r.risk],
@@ -305,7 +347,7 @@ export const drawRequirement = (
       {
         stereotype: "Element",
         kind: "element",
-        fields: fields([
+        fields: fieldsHelper([
           ["Type", e.type],
           ["Doc Ref", e.docRef],
         ]),

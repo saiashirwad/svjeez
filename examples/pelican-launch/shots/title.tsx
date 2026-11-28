@@ -12,9 +12,8 @@ import {
   rect,
   span,
   track,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { H, W, clay, ivory, mono, serif, slate } from "../kit";
 import { studio } from "../looks";
 import { Pelican } from "../rig";

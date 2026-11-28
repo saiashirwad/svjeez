@@ -1,3 +1,4 @@
+import { required } from "../../required.ts";
 import {
   Group,
   Shape,
@@ -13,13 +14,11 @@ import {
   rect,
   span,
   track,
-  type Color,
-  type Paint,
-  type SceneElement,
-  type Vec,
 } from "svjeez";
+import type { Color, Paint, SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon } from "../kit";
-import { Pelican, type Look } from "../rig";
+import { Pelican } from "../rig";
+import type { Look } from "../rig";
 
 export const KRAFT = 7;
 
@@ -106,12 +105,17 @@ const Tuft = ({ deg, size, tone }: { deg: number; size: number; tone: Color }): 
 };
 
 const tufts = (() => {
-  const out: SceneElement[] = [];
-  const tones: Color[] = ["#3F6B2F", "#4F7C38", "#2F5527", "#648F43"];
+  const out: Array<SceneElement> = [];
+  const tones: Array<Color> = ["#3F6B2F", "#4F7C38", "#2F5527", "#648F43"];
 
   for (let deg = -26, i = 0; deg <= 26; deg += 0.55 + rnd() * 0.7, i += 1) {
     out.push(
-      <Tuft key={i} deg={deg} size={9 + rnd() * 16} tone={tones[i % tones.length] ?? tones[0]!} />,
+      <Tuft
+        key={i}
+        deg={deg}
+        size={9 + rnd() * 16}
+        tone={tones[i % tones.length] ?? required(tones[0])}
+      />,
     );
   }
 

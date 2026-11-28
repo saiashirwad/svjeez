@@ -1,26 +1,16 @@
+import { required } from "../../required.ts";
 import { createRequire } from "node:module";
-import { GlobeShape, globe, type LonLat, type Topology } from "@svjeez/geo";
-import {
-  Group,
-  Shape,
-  Text,
-  alpha,
-  circle,
-  ease,
-  enter,
-  radial,
-  rect,
-  span,
-  track,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { GlobeShape, globe } from "@svjeez/geo";
+import type { LonLat, Topology } from "@svjeez/geo";
+import { Group, Shape, Text, alpha, circle, ease, enter, radial, rect, span, track } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { Caption, Chapter, H, W, horizon, mono } from "../kit";
 import { studio } from "../looks";
 import { Pelican } from "../rig";
 
 export const GLOBE = 8;
 
+// oxlint-disable-next-line typescript/no-unsafe-assignment -- world-atlas ships this TopoJSON asset without TypeScript declarations.
 const world: Topology = createRequire(import.meta.url)("world-atlas/countries-110m.json");
 
 const ink = "#3B3226";
@@ -31,12 +21,12 @@ const coast = "#6E5F47";
 const route = "#C2492B";
 
 /** The Danube Delta to Lake Chad: a great white pelican's winter crossing of the Sahara. */
-const PLACES: readonly { readonly at: LonLat; readonly name: string; readonly label: Vec }[] = [
+const PLACES: ReadonlyArray<{ readonly at: LonLat; readonly name: string; readonly label: Vec }> = [
   { at: [29.6, 45.2], name: "DANUBE DELTA", label: [12, -12] },
   { at: [14.1, 13.0], name: "LAKE CHAD", label: [16, 4] },
 ];
 
-const [FROM, TO] = [PLACES[0]!.at, PLACES[1]!.at];
+const [FROM, TO] = [required(PLACES[0]).at, required(PLACES[1]).at];
 
 /** The globe's rim is the shared horizon: the pelican rides its top while the Earth turns beneath it. */
 const rim = horizon(260, 420);
@@ -113,8 +103,8 @@ export const Globe = (): SceneElement => (
         stroke={{ paint: route, width: 2.2, dash: [7, 6] }}
         draw={track(0).to(1, SORTIE, { curve: ease.inOut })}
       />
-      <Pin {...PLACES[0]!} when={0.7} />
-      <Pin {...PLACES[1]!} when={1.1} />
+      <Pin {...required(PLACES[0])} when={0.7} />
+      <Pin {...required(PLACES[1])} when={1.1} />
       <Group motion={earth.ride(FROM, TO, SORTIE, { curve: ease.inOut })}>
         <Shape
           geometry={circle(6)}

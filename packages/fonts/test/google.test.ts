@@ -48,8 +48,9 @@ describe("google", () => {
       throw new Error("unexpected network");
     });
 
-    for (const weight of [0, -1, 1001, NaN, Infinity])
+    for (const weight of [0, -1, 1001, Number.NaN, Infinity]) {
       await expect(google("ABeeZee", { weight })).rejects.toThrow("weight between 1 and 1000");
+    }
     await expect(google(" ")).rejects.toThrow("non-empty");
     // @ts-expect-error a family needs a non-empty list even for untyped callers
     await expect(google.family("ABeeZee", [])).rejects.toThrow("at least one face");
@@ -80,13 +81,20 @@ describe("google", () => {
   test("families that differ only in punctuation get their own cache files", async () => {
     stubFetch(() => Promise.reject(new TypeError("fetch failed")));
 
-    for (const family of ["Open Sans", "Open-Sans", "Open_Sans"])
+    for (const family of ["Open Sans", "Open-Sans", "Open_Sans"]) {
       await google(family).catch(() => {});
+    }
 
     const paths = new Set<string>();
 
-    for (const family of ["Open Sans", "Open-Sans", "Open_Sans"])
-      await google(family).catch((e: Error) => paths.add(/(\S+\.ttf)/.exec(e.message)![1]!));
+    for (const family of ["Open Sans", "Open-Sans", "Open_Sans"]) {
+      await google(family).catch((error: unknown) => {
+        if (!(error instanceof Error)) {
+          throw error;
+        }
+        paths.add(/(\S+\.ttf)/.exec(error.message)![1]!);
+      });
+    }
 
     expect(paths.size).toBe(3);
   });
@@ -132,14 +140,15 @@ describe("google", () => {
 
   test("when Google serves WOFF2, as it does to a browser, the TTF comes from Fontsource", async () => {
     const whole = readFileSync(fixture);
-    const asked: string[] = [];
+    const asked: Array<string> = [];
 
     globalThis.fetch = Object.assign(
       async (url: string | URL | Request) => {
         asked.push(String(url));
 
-        if (String(url).includes("googleapis"))
+        if (String(url).includes("googleapis")) {
           return new Response("@font-face { src: url(https://fonts.gstatic.com/a.woff2) }");
+        }
 
         return String(url).includes("gstatic")
           ? new Response("wOF2 not a ttf")
@@ -160,8 +169,9 @@ describe("google", () => {
   test("when the fallback has no TTF either, the error names its URL", async () => {
     globalThis.fetch = Object.assign(
       async (url: string | URL | Request) => {
-        if (String(url).includes("googleapis"))
+        if (String(url).includes("googleapis")) {
           return new Response("@font-face { src: url(https://fonts.gstatic.com/a.woff2) }");
+        }
 
         return String(url).includes("gstatic")
           ? new Response("wOF2 not a ttf")
@@ -180,7 +190,9 @@ describe("google", () => {
     stubFetch(() => Promise.reject(new TypeError("fetch failed")));
 
     await expect(google("ABeeZee")).rejects.toThrow(
-      new RegExp(`"ABeeZee".*${join(cache, "ABeeZee-400-normal.ttf").replace(/\./g, "\\.")}`),
+      new RegExp(
+        `"ABeeZee".*${join(cache, "ABeeZee-400-normal.ttf").replaceAll(".", String.raw`\.`)}`,
+      ),
     );
   });
 

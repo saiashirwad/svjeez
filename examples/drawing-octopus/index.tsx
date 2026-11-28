@@ -16,8 +16,8 @@ import {
   span,
   spline,
   track,
-  type Vec,
 } from "svjeez";
+import type { Vec } from "svjeez";
 
 const D = 4;
 const TAU = Math.PI * 2;
@@ -30,7 +30,7 @@ const STEP = D / 10;
 const SUCKER = polygon([2.2, 0], [0, 2.2], [-2.2, 0], [0, -2.2]);
 
 /** Spine of tentacle `i` at time t: it fans outward and ripples as a wave that travels toward the tip. */
-const spineAt = (i: number, t: number): Vec[] => {
+const spineAt = (i: number, t: number): Array<Vec> => {
   const fan = (i - (ARMS - 1) / 2) / ((ARMS - 1) / 2);
   const base = Math.PI / 2 - fan * 0.8;
   const root: Vec = [320 + fan * 40, 216];

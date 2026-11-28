@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
-import { drawC4, parseC4, type C4Doc } from "../src/c4.ts";
+import { drawC4, parseC4 } from "../src/c4.ts";
+import type { C4Doc } from "../src/c4.ts";
 import type { Line } from "../src/errors.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
-const lines = (text: string): Line[] =>
+const lines = (text: string): Array<Line> =>
   text
     .split("\n")
     .map((t, i) => ({ file: "c4.mmd", line: i + 1, text: t.trim() }))
@@ -22,10 +23,12 @@ const parse = (text: string, header = "C4Context"): C4Doc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
 
-    throw e;
+    throw error;
   }
 
   throw new Error("parseC4() did not throw");
@@ -39,8 +42,9 @@ describe("parse c4", () => {
       "C4Component",
       "C4Dynamic",
       "C4Deployment",
-    ] as const)
+    ] as const) {
       expect(parse('System(a, "A")', h).header).toBe(h);
+    }
   });
 
   test("reads people, systems, containers and components with their variants", () => {
@@ -179,9 +183,12 @@ describe("drawC4", () => {
       scene({ size: [600, 600], duration: 1, title: "C4", loop: false }, () => diagram.node),
     );
 
-    for (const part of ["Web", "u", "b", "u->Web"]) expect(() => diagram.part(part)).not.toThrow();
+    for (const part of ["Web", "u", "b", "u->Web"]) {
+      expect(() => diagram.part(part)).not.toThrow();
+    }
 
-    for (const text of ["Shop", "[Container: React]", "The UI", "Uses", "[HTTPS]", "[Person]"])
+    for (const text of ["Shop", "[Container: React]", "The UI", "Uses", "[HTTPS]", "[Person]"]) {
       expect(markup).toContain(text);
+    }
   });
 });

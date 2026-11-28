@@ -3,7 +3,8 @@ import { font, scene, span } from "svjeez";
 import { SceneError, svg } from "svjeez/tools";
 import type { Line } from "../src/errors.ts";
 import { parseMermaid } from "../src/parse.ts";
-import { drawRadar, parseRadar, type RadarDoc } from "../src/radar.ts";
+import { drawRadar, parseRadar } from "../src/radar.ts";
+import type { RadarDoc } from "../src/radar.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
@@ -20,9 +21,11 @@ const parse = (text: string): RadarDoc => {
 const message = (text: string): string => {
   try {
     parse(text);
-  } catch (e) {
-    if (e instanceof SceneError) return e.message;
-    throw e;
+  } catch (error) {
+    if (error instanceof SceneError) {
+      return error.message;
+    }
+    throw error;
   }
 
   throw new Error("parseRadar() did not throw");

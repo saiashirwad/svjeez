@@ -1,9 +1,14 @@
 let count = 1;
 
-document.getElementById("add")!.addEventListener("click", () => {
+const add = document.getElementById("add");
+const list = document.getElementById("list");
+if (!add || !list) {
+  throw new Error("Missing fixture controls");
+}
+add.addEventListener("click", () => {
   const item = document.createElement("li");
 
   item.dataset.key = `item-${++count}`;
   item.textContent = `Task number ${count}`;
-  document.getElementById("list")!.append(item);
+  list.append(item);
 });

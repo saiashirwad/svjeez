@@ -1,7 +1,9 @@
 /** @jsxImportSource svjeez */
-import { Shape, circle, line, type SceneElement } from "svjeez";
+import { Shape, circle, line } from "svjeez";
+import type { SceneElement } from "svjeez";
 import type { Control, Rect } from "../schema.ts";
-import { painted, type Context } from "./context.ts";
+import { painted } from "./context.ts";
+import type { Context } from "./context.ts";
 
 import { rounded } from "./geometry.ts";
 
@@ -13,11 +15,13 @@ const EDGE = "#767676" as const;
  * A native control as core shapes, in the element's frame: a box or circle in `accent-color` with a tick, dot or dash,
  * or a select's chevron. Not the operating system's exact chrome, only what the control says.
  */
-export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] => {
+export const control = (kind: Control, box: Rect, ctx: Context): Array<SceneElement> => {
   if (kind.kind === "select") {
     const stroke = painted(kind.color);
 
-    if (!stroke) return [];
+    if (!stroke) {
+      return [];
+    }
 
     const { x, y, width, height } = box;
     const cx = x + width - 14;
@@ -44,7 +48,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
   const edge = on ? accent.rgba : EDGE;
   const { x, y, width, height } = box;
   const size = Math.min(width, height);
-  const out: SceneElement[] = [];
+  const out: Array<SceneElement> = [];
 
   if (kind.kind === "radio") {
     const r = size / 2;
@@ -59,7 +63,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
       />,
     );
 
-    if (kind.checked)
+    if (kind.checked) {
       out.push(
         <Shape
           key="@dot"
@@ -68,6 +72,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
           fill={accent.rgba}
         />,
       );
+    }
 
     return out;
   }
@@ -99,7 +104,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
     join: "sharp" as const,
   };
 
-  if (kind.indeterminate)
+  if (kind.indeterminate) {
     out.push(
       <Shape
         key="@dash"
@@ -107,7 +112,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
         stroke={mark}
       />,
     );
-  else if (kind.checked)
+  } else if (kind.checked) {
     out.push(
       <Shape
         key="@tick"
@@ -119,6 +124,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): SceneElement[] 
         stroke={mark}
       />,
     );
+  }
 
   return out;
 };

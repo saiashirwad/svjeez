@@ -1,4 +1,5 @@
-import { element, inline, type AttrValue, type Element, type SvgNode } from "./tree";
+import { element, inline } from "./tree";
+import type { AttrValue, Element, SvgNode } from "./tree";
 
 /**
  * A drawing that appears more than once is written once and copied: the same still markup, wherever it sits, becomes
@@ -44,10 +45,14 @@ interface Shared {
 }
 
 const sharedOf = (node: Element): Shared | undefined => {
-  if (!DRAWN.has(node.tag)) return undefined;
+  if (!DRAWN.has(node.tag)) {
+    return undefined;
+  }
 
   if (node.tag === "g") {
-    if (node.children.length === 0 || "data-slot" in node.attrs) return undefined;
+    if (node.children.length === 0 || "data-slot" in node.attrs) {
+      return undefined;
+    }
 
     return {
       key: `g ${node.children.map((child) => inline(child)).join("")}`,
@@ -58,17 +63,24 @@ const sharedOf = (node: Element): Shared | undefined => {
 
   const { drawn } = node;
 
-  if (node.attrs.class !== undefined && node.attrs["stroke-width"] !== undefined) return undefined;
-
-  if (!drawn && ["id", "class", "style"].some((name) => node.attrs[name] !== undefined))
+  if (node.attrs.class !== undefined && node.attrs["stroke-width"] !== undefined) {
     return undefined;
+  }
+
+  if (!drawn && ["id", "class", "style"].some((name) => node.attrs[name] !== undefined)) {
+    return undefined;
+  }
   const own: Record<string, AttrValue> = {};
   const kept: Record<string, AttrValue> = {};
 
   for (const [name, value] of Object.entries(node.attrs)) {
-    if (name === "transform") own[name] = value;
-    else if (drawn && !drawn.includes(name)) own[name] = value;
-    else kept[name] = value;
+    if (name === "transform") {
+      own[name] = value;
+    } else if (drawn && !drawn.includes(name)) {
+      own[name] = value;
+    } else {
+      kept[name] = value;
+    }
   }
 
   const bare = element(node.tag, kept, node.children);
@@ -92,13 +104,17 @@ const OPAQUE: ReadonlySet<string> = new Set([
   "filter",
 ]);
 
-export const share = (body: readonly SvgNode[], prefix: string): readonly SvgNode[] => {
+export const share = (body: ReadonlyArray<SvgNode>, prefix: string): ReadonlyArray<SvgNode> => {
   const found = new Map<string, { count: number; first: Element; shared: Shared }>();
 
   const count = (node: SvgNode): void => {
-    if (node.kind === "fragment") return node.children.forEach(count);
+    if (node.kind === "fragment") {
+      return node.children.forEach(count);
+    }
 
-    if (node.kind !== "element" || node.tag === "defs") return;
+    if (node.kind !== "element" || node.tag === "defs") {
+      return;
+    }
     const shared = sharedOf(node);
 
     if (shared && !MOVES.test(shared.key)) {
@@ -113,20 +129,24 @@ export const share = (body: readonly SvgNode[], prefix: string): readonly SvgNod
       found.set(shared.key, { count: 1, first: node, shared });
     }
 
-    if (!OPAQUE.has(node.tag)) node.children.forEach(count);
+    if (!OPAQUE.has(node.tag)) {
+      node.children.forEach(count);
+    }
   };
 
   body.forEach(count);
 
   const ids = new Map<string, string>();
-  const drawings: Element[] = [];
+  const drawings: Array<Element> = [];
 
   const worths = new Map<string, boolean>();
 
   const worth = (key: string): boolean => {
     const known = worths.get(key);
 
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      return known;
+    }
     const made = weighed(key);
 
     worths.set(key, made);
@@ -137,7 +157,9 @@ export const share = (body: readonly SvgNode[], prefix: string): readonly SvgNod
   const weighed = (key: string): boolean => {
     const entry = found.get(key);
 
-    if (!entry || entry.count < 2) return false;
+    if (!entry || entry.count < 2) {
+      return false;
+    }
     const id = `${prefix}u${found.size}`;
     const saved = inline(entry.first).length - inline(entry.shared.copy(id)).length;
     const cost = inline(entry.shared.drawing(id, (node) => node)).length;
@@ -151,9 +173,13 @@ export const share = (body: readonly SvgNode[], prefix: string): readonly SvgNod
   };
 
   const copied = (node: SvgNode): SvgNode => {
-    if (node.kind === "fragment") return { ...node, children: node.children.map(copied) };
+    if (node.kind === "fragment") {
+      return { ...node, children: node.children.map(copied) };
+    }
 
-    if (node.kind !== "element" || node.tag === "defs") return node;
+    if (node.kind !== "element" || node.tag === "defs") {
+      return node;
+    }
     const shared = sharedOf(node);
 
     if (shared && worth(shared.key)) {
@@ -173,10 +199,14 @@ export const share = (body: readonly SvgNode[], prefix: string): readonly SvgNod
 
   const out = body.map(copied);
 
-  if (drawings.length === 0) return body;
+  if (drawings.length === 0) {
+    return body;
+  }
   const at = out.findIndex((node) => node.kind === "element" && node.tag === "defs");
 
-  if (at < 0) return [element("defs", {}, drawings), ...out];
+  if (at < 0) {
+    return [element("defs", {}, drawings), ...out];
+  }
 
   return out.map((node, index) =>
     index === at && node.kind === "element"

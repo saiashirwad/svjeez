@@ -13,11 +13,8 @@ import {
   span,
   subtract,
   track,
-  type Paint,
-  type SceneElement,
-  type Vec,
-  type Child,
 } from "svjeez";
+import type { Paint, SceneElement, Vec, Child } from "svjeez";
 
 import { mono } from "../theme";
 import {
@@ -37,8 +34,8 @@ import {
   tooth,
   turn,
   wheelAt,
-  type P,
 } from "./mechanism";
+import type { P } from "./mechanism";
 
 const SIZE = 1000;
 const D = 60;
@@ -169,7 +166,7 @@ const windows = (
   width: number,
   a: number,
   places = 1,
-): string[] => {
+): Array<string> => {
   const half = (radius: number): number => (Math.asin(width / 2 / radius) * 180) / Math.PI;
   const at = (radius: number, deg: number): string => pt(polar(radius, deg), places);
 
@@ -201,7 +198,7 @@ const windows = (
   });
 };
 
-const pierced = (outline: string, holes: readonly string[]) =>
+const pierced = (outline: string, holes: ReadonlyArray<string>) =>
   subtract(path.parse(outline), ...holes.map(path.parse));
 
 const spiral = (from: number, to: number, a0: number, a1: number, places = 1): string => {
@@ -304,17 +301,22 @@ const Pin = ({ c }: { readonly c: Vec }): SceneElement => (
   />
 );
 
+const toothPoint = (q: P, k: number): string => pt(turn(q, k * PITCH), 2);
+
 const escapeWheel = (() => {
   const [toe, heel, backOf, neckBack, rootBack, rootFront, neckFront] = tooth;
-  const at = (q: P, k: number): string => pt(turn(q, k * PITCH), 2);
+
   let d = "";
 
-  for (let k = 0; k < TEETH; k++)
+  for (let k = 0; k < TEETH; k++) {
     d +=
       (k ? "L" : "M") +
-      [rootBack, neckBack, backOf, heel, toe, neckFront, rootFront].map((q) => at(q, k)).join("L") +
+      [rootBack, neckBack, backOf, heel, toe, neckFront, rootFront]
+        .map((q) => toothPoint(q, k))
+        .join("L") +
       "A42 42 0 0 1 " +
-      at(rootBack, k + 1);
+      toothPoint(rootBack, k + 1);
+  }
 
   return pierced(d + "Z", windows(8.5, 36.5, 5, 4.2, 0, 2));
 })();
@@ -322,17 +324,19 @@ const escapeWheel = (() => {
 const SLICES = 10;
 const COILS = 8.5;
 
+const coilRadius = (u: number): number => 41 - 32 * u;
+
 const hairspring = Array.from({ length: SLICES + 1 }, (_, j) => {
   const pad = (SWING / SLICES / 2 / (360 * COILS)) * 1.1;
   const u0 = Math.max(0, (j - 0.5) / SLICES - pad);
   const u1 = Math.min(1, (j + 0.5) / SLICES + pad);
-  const radius = (u: number): number => 41 - 32 * u;
+
   const angle = (u: number): number => 62 + 360 * COILS * u;
 
   return (
     <Group offset={STAFF} origin="at" rotate={theta.map((v) => (v * j) / SLICES)}>
       <Shape
-        geometry={path.parse(spiral(radius(u0), radius(u1), angle(u0), angle(u1), 2))}
+        geometry={path.parse(spiral(coilRadius(u0), coilRadius(u1), angle(u0), angle(u1), 2))}
         stroke={{ paint: "#6F8FE8", width: 0.8, cap: "round" }}
       />
     </Group>
@@ -341,49 +345,52 @@ const hairspring = Array.from({ length: SLICES + 1 }, (_, j) => {
 
 const balanceWheel = subtract(circle(88), ...windows(9, 77, 3, 7, 30, 2).map(path.parse));
 
+const forkPoint = (x: number, y: number): string => pt([x, y], 2);
+
+const forkLocal = (p: P): P => [p[0] - FORK[0], p[1] - FORK[1]];
+
+const stoneMidpoint = (s: typeof entry): P =>
+  forkLocal([(s[2][0] + s[3][0]) / 2, (s[2][1] + s[3][1]) / 2]);
+
+const stoneOutline = (s: ReadonlyArray<P>) =>
+  path.parse("M" + s.map((p) => pt(forkLocal(p), 2)).join("L") + "Z");
+
 const fork = (() => {
   const top = -(REACH - PIN);
-  const q = (x: number, y: number): string => pt([x, y], 2);
 
   const lever = path.parse(
     "M" +
       [
-        q(-4.6, 0),
-        q(-2.6, top + 16),
-        q(-7.4, top + 5),
-        q(-7.4, top - 4.5),
-        q(-2.5, top - 4.5),
-        q(-2.5, top + 3.2),
-        q(2.5, top + 3.2),
-        q(2.5, top - 4.5),
-        q(7.4, top - 4.5),
-        q(7.4, top + 5),
-        q(2.6, top + 16),
-        q(4.6, 0),
+        forkPoint(-4.6, 0),
+        forkPoint(-2.6, top + 16),
+        forkPoint(-7.4, top + 5),
+        forkPoint(-7.4, top - 4.5),
+        forkPoint(-2.5, top - 4.5),
+        forkPoint(-2.5, top + 3.2),
+        forkPoint(2.5, top + 3.2),
+        forkPoint(2.5, top - 4.5),
+        forkPoint(7.4, top - 4.5),
+        forkPoint(7.4, top + 5),
+        forkPoint(2.6, top + 16),
+        forkPoint(4.6, 0),
       ].join("L") +
       "Z",
   );
 
-  const local = (p: P): P => [p[0] - FORK[0], p[1] - FORK[1]];
-  const mid = (s: typeof entry): P => local([(s[2][0] + s[3][0]) / 2, (s[2][1] + s[3][1]) / 2]);
-
   const anchor = path.parse(
     "M" +
-      q(...mid(entry)) +
+      forkPoint(...stoneMidpoint(entry)) +
       "Q" +
-      q(-14, -3) +
+      forkPoint(-14, -3) +
       " " +
-      q(0, 0) +
+      forkPoint(0, 0) +
       "Q" +
-      q(14, -3) +
+      forkPoint(14, -3) +
       " " +
-      q(...mid(exitStone)),
+      forkPoint(...stoneMidpoint(exitStone)),
   );
 
-  const stone = (s: readonly P[]) =>
-    path.parse("M" + s.map((p) => pt(local(p), 2)).join("L") + "Z");
-
-  return { lever, anchor, entry: stone(entry), exit: stone(exitStone) };
+  return { lever, anchor, entry: stoneOutline(entry), exit: stoneOutline(exitStone) };
 })();
 
 const arm = path.parse(spiral(100, 34, 0, 200));
@@ -409,7 +416,7 @@ const tour = {
 
 type Stop = keyof typeof tour;
 
-const order: readonly Stop[] = ["barrel", "train", "escapement", "pin", "stones", "close"];
+const order: ReadonlyArray<Stop> = ["barrel", "train", "escapement", "pin", "stones", "close"];
 
 const zoom = (v: View): number => SIZE / v.size;
 
@@ -491,7 +498,7 @@ const Label = ({ name, note, at: [x, y], to, stop, after = 0, end }: Note): Scen
 
 const at = (c: Vec, r: number, deg: number): Vec => add(c, polar(r, deg));
 
-const notes: readonly Note[] = [
+const notes: ReadonlyArray<Note> = [
   {
     name: "Barrel",
     note: "54 teeth",

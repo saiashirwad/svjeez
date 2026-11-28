@@ -13,9 +13,8 @@ import {
   scene,
   span,
   track,
-  type Color,
-  type Vec,
 } from "svjeez";
+import type { Color, Vec } from "svjeez";
 
 const WALK = 1;
 const DURATION = 2;
@@ -36,7 +35,9 @@ const bob = (t: number): number => BOB * Math.cos((4 * Math.PI * t) / WALK);
 const footPath = (t: number, phase: number): Vec => {
   const u = (((t / WALK + phase) % 1) + 1) % 1;
 
-  if (u < 0.5) return [STRIDE - 4 * STRIDE * u, 0];
+  if (u < 0.5) {
+    return [STRIDE - 4 * STRIDE * u, 0];
+  }
   const s = (u - 0.5) * 2;
 
   return [-STRIDE + STRIDE * (1 - Math.cos(Math.PI * s)), -LIFT * Math.sin(Math.PI * s)];
@@ -172,7 +173,9 @@ const scroll = (period: number, head: number) => {
     at += duration;
     from = 0;
 
-    if (at < DURATION - 1e-9) out = out.set([0, 0], span(at));
+    if (at < DURATION - 1e-9) {
+      out = out.set([0, 0], span(at));
+    }
   }
 
   return out;

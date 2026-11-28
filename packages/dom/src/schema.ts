@@ -12,7 +12,7 @@ export type Json =
   | number
   | boolean
   | null
-  | readonly Json[]
+  | ReadonlyArray<Json>
   | { readonly [key: string]: Json };
 
 /** A color that differs between schemes: what `mergeSchemes` pairs, and compile turns into a theme token. */
@@ -86,7 +86,7 @@ export interface LinearGradient extends Layer {
   readonly kind: "linear";
   readonly angle: number;
   /** Offsets are fractions of the gradient line through the tile. */
-  readonly stops: readonly Stop[];
+  readonly stops: ReadonlyArray<Stop>;
   readonly repeating?: boolean;
 }
 
@@ -97,7 +97,7 @@ export interface RadialGradient extends Layer {
   /** The ending shape's radii in px: equal for a circle. */
   readonly radius: readonly [x: number, y: number];
   /** Offsets are fractions of the horizontal radius. */
-  readonly stops: readonly Stop[];
+  readonly stops: ReadonlyArray<Stop>;
   readonly repeating?: boolean;
 }
 
@@ -164,7 +164,7 @@ export type ClipShape =
     }
   | {
       readonly kind: "polygon";
-      readonly points: readonly (readonly [x: number, y: number])[];
+      readonly points: ReadonlyArray<readonly [x: number, y: number]>;
       readonly rule: "nonzero" | "evenodd";
     }
   /** SVG path data, in px from `at` (the reference box's corner, itself in px from the border box's). */
@@ -192,7 +192,7 @@ export interface Font {
 }
 
 export interface Decoration {
-  readonly lines: readonly ("underline" | "overline" | "line-through")[];
+  readonly lines: ReadonlyArray<"underline" | "overline" | "line-through">;
   readonly color: Color;
   readonly thickness: number;
 }
@@ -206,7 +206,7 @@ export interface Run {
   /** The rendered text (after text-transform). */
   readonly text: string;
   /** One horizontal pitch per code point of `text`, in px, letterSpacing included. */
-  readonly advances: readonly number[];
+  readonly advances: ReadonlyArray<number>;
   /** A right-to-left piece of a bidirectional line: `text` is in logical order and reads right to left, filling `x` to `x` plus the advances. */
   readonly rtl?: true;
   readonly font: Font;
@@ -214,14 +214,14 @@ export interface Run {
   readonly color: Color;
   readonly decoration?: Decoration;
   /** `text-shadow`, topmost first. */
-  readonly shadows?: readonly TextShadow[];
+  readonly shadows?: ReadonlyArray<TextShadow>;
 }
 
 export interface TextNode {
   readonly type: "text";
   /** The placeholder an empty `<input>` or `<textarea>` shows, not its value. */
   readonly placeholder?: true;
-  readonly runs: readonly Run[];
+  readonly runs: ReadonlyArray<Run>;
 }
 
 /** An inline `<svg>` subtree: tags, attributes, and the computed paint of each element. */
@@ -231,7 +231,7 @@ export interface SvgNode {
   /** Computed paint (fill, stroke, stroke-width, ...). Colors are normalized. */
   readonly style: Readonly<Record<string, string | Themed>>;
   readonly text?: string;
-  readonly children: readonly SvgNode[];
+  readonly children: ReadonlyArray<SvgNode>;
 }
 
 export interface ImageContent {
@@ -253,7 +253,7 @@ export interface Animation {
   readonly kind: "animation" | "transition" | "script";
   /** The @keyframes name, the transitioned property, or the animation id. */
   readonly name: string;
-  readonly keyframes: readonly Keyframe[];
+  readonly keyframes: ReadonlyArray<Keyframe>;
   readonly duration: number;
   readonly delay: number;
   readonly endDelay: number;
@@ -305,7 +305,7 @@ export interface ElementNode {
   readonly clip?: { readonly x: boolean; readonly y: boolean };
   readonly background?: Color;
   /** Gradient and image layers, topmost first, each with its own size, position, repeat, origin and clip. */
-  readonly backgrounds?: readonly Background[];
+  readonly backgrounds?: ReadonlyArray<Background>;
   /** [top, right, bottom, left], present when any side draws. */
   readonly border?: readonly [Side, Side, Side, Side];
   readonly outline?: {
@@ -314,25 +314,25 @@ export interface ElementNode {
     readonly color: Color;
     readonly style: BorderStyle;
   };
-  readonly shadows?: readonly Shadow[];
+  readonly shadows?: ReadonlyArray<Shadow>;
   /** `filter`, applied in order to the element, its shadows and its children. */
-  readonly filter?: readonly FilterFn[];
+  readonly filter?: ReadonlyArray<FilterFn>;
   /** `clip-path`. */
   readonly clipPath?: ClipShape;
   /** `mask-image` layers (topmost first), each placed by `mask-size`, `-position`, `-repeat`, `-origin` and `-clip`. Only their alpha counts. */
-  readonly masks?: readonly Background[];
+  readonly masks?: ReadonlyArray<Background>;
   readonly image?: ImageContent;
   readonly svg?: SvgNode;
   readonly control?: Control;
-  readonly animations?: readonly Animation[];
+  readonly animations?: ReadonlyArray<Animation>;
   /**
    * What the animated properties compute to with the animations not in effect, by their JS name: the values they return to
    * when an animation ends or has not started, and fill the keyframes it leaves out.
    */
   readonly base?: Readonly<Record<string, string>>;
   /** CSS on this element that capture could not represent, one short phrase each. Compile forwards them as diagnostics. */
-  readonly notes?: readonly string[];
-  readonly children: readonly (ElementNode | TextNode)[];
+  readonly notes?: ReadonlyArray<string>;
+  readonly children: ReadonlyArray<ElementNode | TextNode>;
 }
 
 export type Node = ElementNode | TextNode;
@@ -349,7 +349,7 @@ export interface Snapshot {
   readonly version: typeof SNAPSHOT_VERSION;
   readonly viewport: { readonly width: number; readonly height: number };
   /** The page's web fonts, whether or not the root uses them. */
-  readonly fonts?: readonly WebFont[];
+  readonly fonts?: ReadonlyArray<WebFont>;
   readonly root: ElementNode;
 }
 
@@ -360,11 +360,13 @@ export interface Versioned {
 
 /** Throws unless `value` is a Snapshot this build understands. Run it on anything loaded from disk. */
 export const checkVersion = (value: Versioned): Snapshot => {
-  if (value.version !== SNAPSHOT_VERSION)
+  if (value.version !== SNAPSHOT_VERSION) {
     throw new Error(
       `This is not a version ${SNAPSHOT_VERSION} Snapshot (found ${value.version === undefined ? "no version" : JSON.stringify(value.version)}). Snapshots are not migrated: capture the page again with this version of @svjeez/dom.`,
     );
+  }
 
   // SAFETY: the version matches, so a well-formed capture() result is all that can carry it.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- This compatibility gate accepts trusted capture output; it is not a structural JSON validator.
   return value as Snapshot;
 };

@@ -21,9 +21,10 @@ const { scene, alt } = Astro.props;
 
 <script>
   import { play, still } from "../scripts/scenes";
+  import { required } from "../required";
 
   for (const stage of document.querySelectorAll<HTMLElement>(".daynight")) {
-    const range = stage.querySelector("input")!;
+    const range = required(stage.querySelector("input"));
 
     const set = (percent: number) => {
       const value = Math.min(100, Math.max(0, percent));

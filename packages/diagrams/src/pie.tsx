@@ -1,28 +1,10 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  circle,
-  path,
-  rect,
-  type SceneElement,
-  type Span,
-  type Child,
-} from "svjeez";
+import { Group, Shape, Text, circle, path, rect } from "svjeez";
+import type { SceneElement, Span, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import {
-  checkIds,
-  extent,
-  look,
-  partsOf,
-  pop,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Reveal,
-} from "./kit.tsx";
+import { checkIds, extent, look, partsOf, pop, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Reveal } from "./kit.tsx";
 import { series } from "./series.ts";
 
 export interface PieSlice {
@@ -85,19 +67,22 @@ export function pie<const S extends Record<string, number | PieSlice>>(
   const ids = items.map((s) => s.id);
   checkIds(ids, WHAT, "slice");
 
-  for (const s of items)
-    if (!(s.value >= 0 && Number.isFinite(s.value)))
+  for (const s of items) {
+    if (!(s.value >= 0 && Number.isFinite(s.value))) {
       throw new SceneError(
         `${WHAT} slice "${s.id}" needs a value of 0 or more, got ${s.value}.`,
         "Slices share the circle by value, so a value cannot be negative.",
       );
+    }
+  }
   const total = items.reduce((sum, s) => sum + s.value, 0);
 
-  if (!(total > 0))
+  if (!(total > 0)) {
     throw new SceneError(
       `${WHAT} needs a slice above 0, but its values add up to 0.`,
       "Give at least one slice a positive value.",
     );
+  }
   const shown = schedule(options.reveal, ids, WHAT);
   const R = Math.round(l.size * 8.5);
   const rowH = Math.round(l.size * 1.9);
@@ -189,6 +174,7 @@ export function pie<const S extends Record<string, number | PieSlice>>(
         const at = shown.get(s.id);
         const y = ly + i * rowH + rowH / 2;
 
+        /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
         return (
           <Group key={`legend-${s.id}`} motion={at && pop(at)}>
             <Shape
@@ -211,6 +197,7 @@ export function pie<const S extends Record<string, number | PieSlice>>(
             </Text>
           </Group>
         );
+        /* oxlint-enable typescript/no-non-null-assertion */
       })}
     </Group>
   );

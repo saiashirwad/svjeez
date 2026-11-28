@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { Group, Run, Text, font, scene, type SceneElement } from "svjeez";
+import { Group, Run, Text, font, scene } from "svjeez";
+import type { SceneElement } from "svjeez";
 import { check, svg } from "svjeez/tools";
 import { sfnt } from "../src/font/sfnt";
 import { typesetter } from "../src/font/shape";
@@ -127,7 +128,7 @@ describe("per-face subsetting", () => {
 });
 
 describe("subset: false", () => {
-  for (const order of ["cut first", "whole first"])
+  for (const order of ["cut first", "whole first"]) {
     test(`a copy loaded with subset: false embeds the whole file, ${order}`, async () => {
       const bytes = await readFile(fontFixture("ABeeZee-Regular"));
       const cut = font(bytes);
@@ -148,36 +149,38 @@ describe("subset: false", () => {
       expect(out).toContain(whole.href!);
       expect(out.match(/@font-face/g)).toHaveLength(1);
     });
+  }
 });
+
+const ccmpLigatureLookupsOutsideLiga = async () => {
+  const source = new Uint8Array(await readFile(fontFixture("ArchivoBlack-Regular")));
+  const face = sfnt(source);
+  const cut = subsetWithReason(source, face, typesetter(face), ["fi"]).bytes!;
+  const at = Buffer.from(cut).indexOf("liga");
+
+  expect(at).toBeGreaterThan(0);
+  cut.set(
+    Array.from("ccmp", (c) => c.charCodeAt(0)),
+    at,
+  );
+
+  return font(cut, { family: "Ccmp" });
+};
 
 describe("ligature lookups outside liga", () => {
   // ArchivoBlack cut to "fi" keeps one f+i ligature under `liga`. Renaming the feature to `ccmp`
   // makes it a lookup the subsetter does not carry, whose coverage holds "f", like Source Serif 4's
   // ccmp covers every lowercase letter.
-  const ccmp = async () => {
-    const source = new Uint8Array(await readFile(fontFixture("ArchivoBlack-Regular")));
-    const face = sfnt(source)!;
-    const cut = subsetWithReason(source, face, typesetter(face), ["fi"]).bytes!;
-    const at = Buffer.from(cut).indexOf("liga");
-
-    expect(at).toBeGreaterThan(0);
-    cut.set(
-      [..."ccmp"].map((c) => c.charCodeAt(0)),
-      at,
-    );
-
-    return font(cut, { family: "Ccmp" });
-  };
 
   test("subset when no whole ligature of the lookup occurs, even if its first glyph does", async () => {
-    const face = await ccmp();
+    const face = await ccmpLigatureLookupsOutsideLiga();
 
     expect(face.subsetSkipReason(["if"])).toBeUndefined();
     expect(face.subsetSkipReason(["fi"])).toContain("OpenType layout lookups");
   });
 
   test("check says, as info, when a font embeds whole, with its size", async () => {
-    const face = await ccmp();
+    const face = await ccmpLigatureLookupsOutsideLiga();
 
     const at = (text: string) =>
       check(

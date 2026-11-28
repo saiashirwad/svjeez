@@ -1,23 +1,10 @@
 /** @jsxImportSource svjeez */
-import {
-  Center,
-  Group,
-  Shape,
-  Text,
-  circle,
-  ease,
-  line,
-  rect,
-  span,
-  track,
-  type SceneElement,
-  type Span,
-  type Child,
-  type Hex,
-} from "svjeez";
+import { Center, Group, Shape, Text, circle, ease, line, rect, span, track } from "svjeez";
+import type { SceneElement, Span, Child, Hex } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import { sequence as layout, type SequenceRow } from "./layout/sequence.ts";
+import { sequence as layout } from "./layout/sequence.ts";
+import type { SequenceRow } from "./layout/sequence.ts";
 import type { Box, Size } from "./layout/box.ts";
 import {
   Route,
@@ -38,11 +25,15 @@ import {
   pop,
   sizeOf,
   schedule,
-  type Diagram,
-  type EdgeDiagramOptions,
-  type Reveal,
 } from "./kit.tsx";
+import type { Diagram, EdgeDiagramOptions, Reveal } from "./kit.tsx";
 import type { ArrowHead, Labelled, SequenceBox, SequenceMessage } from "./types.ts";
+
+const drawOfHelper = (beat: Span) => span(beat.start, Math.min(0.5, beat.duration * 0.7));
+
+const fadeOfHelper = (beat: Span) => span(beat.start, Math.min(0.25, beat.duration));
+
+const padHelper = (b: Box): Box => ({ x: b.x - 3, y: b.y - 1, w: b.w + 6, h: b.h + 2 });
 
 export interface SequenceOptions extends EdgeDiagramOptions {
   /** One span plays the rows one after another; a record times the rows it names, by id ("message-1", "note-2", counted over messages and notes together). */
@@ -71,7 +62,7 @@ interface Leaf {
 interface Frame {
   readonly keyword: string;
   readonly label: string | undefined;
-  readonly sections: readonly (string | undefined)[];
+  readonly sections: ReadonlyArray<string | undefined>;
   readonly color: Hex | undefined;
   readonly opacity: number;
 }
@@ -79,9 +70,9 @@ interface Frame {
 export function sequence<const A extends Record<string, Labelled>>(
   spec: {
     readonly actors: A;
-    readonly messages: readonly SequenceMessage<NoInfer<keyof A & string>>[];
+    readonly messages: ReadonlyArray<SequenceMessage<NoInfer<keyof A & string>>>;
     readonly title?: string;
-    readonly boxes?: readonly SequenceBox<NoInfer<keyof A & string>>[];
+    readonly boxes?: ReadonlyArray<SequenceBox<NoInfer<keyof A & string>>>;
   },
   options: SequenceOptions,
 ): Sequence<keyof A & string> {
@@ -92,9 +83,9 @@ export function sequence<const A extends Record<string, Labelled>>(
   const ids = actors.map((a) => a.id);
   checkIds(ids, WHAT, "actor");
 
-  const stream: SequenceRow[] = [];
-  const leaves: Leaf[] = [];
-  const frames: Frame[] = [];
+  const stream: Array<SequenceRow> = [];
+  const leaves: Array<Leaf> = [];
+  const frames: Array<Frame> = [];
   let counting: number | false = false;
 
   const tag = (text: string): Size => ({
@@ -103,24 +94,27 @@ export function sequence<const A extends Record<string, Labelled>>(
   });
 
   const bracket = (text: string | undefined): Size | undefined => {
-    if (text === undefined || text === "") return undefined;
+    if (text === undefined || text === "") {
+      return undefined;
+    }
     const t = `[${text}]`;
 
     return { w: l.measure(t, l.small), h: Math.round(l.small * 1.4) };
   };
 
-  const walk = (items: readonly SequenceMessage<string>[]): void => {
+  const walk = (items: ReadonlyArray<SequenceMessage<string>>): void => {
     for (const m of items) {
       const where = `message ${leaves.length + 1}`;
 
       if ("block" in m) {
         const plain = m.block === "rect";
 
-        if (plain && m.color === undefined)
+        if (plain && m.color === undefined) {
           throw new SceneError(
             `${WHAT} rect needs a color.`,
             'Give the block { block: "rect", color: "#bfdfff" }.',
           );
+        }
 
         frames.push({
           keyword: m.block,
@@ -151,14 +145,16 @@ export function sequence<const A extends Record<string, Labelled>>(
       } else if ("note" in m) {
         const [first, second] = [m.note].flat();
 
-        if (second !== undefined && m.side)
+        if (second !== undefined && m.side) {
           throw new SceneError(
             `${WHAT} note ${leaves.length + 1} has two actors and a side.`,
             "Give a note over two actors no side, or name one actor to put it beside.",
           );
+        }
 
         stream.push({
           kind: "note",
+          // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
           actor: known(first!, ids, WHAT, "actor", `note ${leaves.length + 1}`),
           to:
             second === undefined
@@ -193,15 +189,20 @@ export function sequence<const A extends Record<string, Labelled>>(
           number: counting === false ? undefined : counting,
         });
 
-        if (counting !== false) counting += 1;
+        if (counting !== false) {
+          counting += 1;
+        }
       }
     }
   };
 
   walk(spec.messages);
 
-  for (const box of spec.boxes ?? [])
-    for (const id of box.actors) known(id, ids, WHAT, "actor", "box");
+  for (const box of spec.boxes ?? []) {
+    for (const id of box.actors) {
+      known(id, ids, WHAT, "actor", "box");
+    }
+  }
 
   const heading = spec.title ? l.measure(spec.title, l.size * 1.15, l.weight) : undefined;
 
@@ -223,10 +224,8 @@ export function sequence<const A extends Record<string, Labelled>>(
 
   const rowIds = leaves.map((row, i) => `${row.kind}-${i + 1}`);
   const shown = schedule(options.reveal, rowIds, WHAT);
-  const beats: readonly (Span | undefined)[] = rowIds.map((id) => shown.get(id));
+  const beats: ReadonlyArray<Span | undefined> = rowIds.map((id) => shown.get(id));
 
-  const drawOf = (beat: Span) => span(beat.start, Math.min(0.5, beat.duration * 0.7));
-  const fadeOf = (beat: Span) => span(beat.start, Math.min(0.25, beat.duration));
   checkDraws(
     options.draw,
     leaves.flatMap((row, i) => (row.kind === "note" ? [] : [`message-${i + 1}`])),
@@ -237,21 +236,23 @@ export function sequence<const A extends Record<string, Labelled>>(
   const next = (count: number): Span | undefined => {
     const beat = beats[Math.min(count, beats.length - 1)];
 
-    return beat && fadeOf(beat);
+    return beat && fadeOfHelper(beat);
   };
 
   const prior = (count: number): Span | undefined => {
     const beat = beats[Math.max(count - 1, 0)];
 
-    return beat && fadeOf(beat);
+    return beat && fadeOfHelper(beat);
   };
 
   /** A bar grows from the row that starts it to the row that ends it. */
   const grow = (from: number, until: number, b: Box) => {
     const [first, last] = [beats[Math.max(from - 1, 0)], beats[Math.max(until - 1, 0)]];
 
-    if (!first || !last) return rect(b.w, b.h);
-    const end = drawOf(last);
+    if (!first || !last) {
+      return rect(b.w, b.h);
+    }
+    const end = drawOfHelper(last);
 
     return track(rect(b.w, 0)).to(
       rect(b.w, b.h),
@@ -260,18 +261,20 @@ export function sequence<const A extends Record<string, Labelled>>(
     );
   };
 
-  const pad = (b: Box): Box => ({ x: b.x - 3, y: b.y - 1, w: b.w + 6, h: b.h + 2 });
-
   const noteTint = mix(l.colors.accent, l.colors.background, 0.88);
   const edgeLine = l.colors.muted;
   const widest = Math.max(1, ...leaves.map((x) => x.number ?? 0));
   const badge = Math.max(8, Math.ceil(l.measure(String(widest), l.small) / 2) + 4);
 
+  /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
   const draw = (between?: Child): SceneElement => (
     <Group ref={handle.ref}>
       {out.boxes.map((g, i) => {
         const b = move(g.box);
-        const given = spec.boxes![i]!;
+        const given = spec.boxes![i];
+        if (given === undefined || given === null) {
+          throw new Error("Expected given to be present.");
+        }
 
         return (
           <Group key={`box-${i}`}>
@@ -302,7 +305,9 @@ export function sequence<const A extends Record<string, Labelled>>(
         );
       })}
       {frames.map((f, i) => {
-        if (f.keyword !== "rect") return undefined;
+        if (f.keyword !== "rect") {
+          return undefined;
+        }
         const b = move(out.frames[i]!.box);
         const beat = next(out.frames[i]!.at);
 
@@ -355,8 +360,13 @@ export function sequence<const A extends Record<string, Labelled>>(
         );
       })}
       {frames.map((f, i) => {
-        if (f.keyword === "rect") return undefined;
-        const g = out.frames[i]!;
+        if (f.keyword === "rect") {
+          return undefined;
+        }
+        const g = out.frames[i];
+        if (g === undefined || g === null) {
+          throw new Error("Expected g to be present.");
+        }
         const b = move(g.box);
         const beat = next(g.at);
 
@@ -384,7 +394,7 @@ export function sequence<const A extends Record<string, Labelled>>(
               </Center>
             )}
             {g.label && f.label !== undefined && (
-              <Chip key="label" look={l} box={pad(move(g.label))} text={`[${f.label}]`} />
+              <Chip key="label" look={l} box={padHelper(move(g.label))} text={`[${f.label}]`} />
             )}
             {g.dividers.map((d, k) => {
               const text = f.sections[k];
@@ -398,7 +408,7 @@ export function sequence<const A extends Record<string, Labelled>>(
                     stroke={{ paint: edgeLine, width: 1, dash: [5, 4] }}
                   />
                   {d.label && text !== undefined && (
-                    <Chip key="label" look={l} box={pad(move(d.label))} text={`[${text}]`} />
+                    <Chip key="label" look={l} box={padHelper(move(d.label))} text={`[${text}]`} />
                   )}
                 </Group>
               );
@@ -411,7 +421,7 @@ export function sequence<const A extends Record<string, Labelled>>(
         const { points, box } = placed[i]!;
         const beat = beats[i];
 
-        if (row.kind === "note")
+        if (row.kind === "note") {
           return (
             <Center
               key={`note-${i + 1}`}
@@ -421,13 +431,14 @@ export function sequence<const A extends Record<string, Labelled>>(
               radius={4}
               fill={noteTint}
               stroke={{ paint: l.colors.accent, width: 1 }}
-              motion={beat && pop(fadeOf(beat))}
+              motion={beat && pop(fadeOfHelper(beat))}
             >
               <Text font={l.font} size={l.small} fill={l.colors.text}>
                 {row.text}
               </Text>
             </Center>
           );
+        }
 
         return (
           <Group key={`message-${i + 1}`}>
@@ -437,7 +448,7 @@ export function sequence<const A extends Record<string, Labelled>>(
               points={points}
               head={row.head ?? "filled"}
               stroke={row.reply ? { dash: [5, 4] } : undefined}
-              draw={drawnBy(options.draw, `message-${i + 1}`, beat && drawOf(beat), WHAT)}
+              draw={drawnBy(options.draw, `message-${i + 1}`, beat && drawOfHelper(beat), WHAT)}
             />
             <Chip
               key="label"
@@ -445,13 +456,13 @@ export function sequence<const A extends Record<string, Labelled>>(
               box={box}
               text={row.text}
               fill={l.colors.text}
-              motion={beat && pop(fadeOf(beat))}
+              motion={beat && pop(fadeOfHelper(beat))}
             />
             {row.number !== undefined && (
               <Group
                 key="number"
                 offset={[points[0]!.x, points[0]!.y]}
-                motion={beat && pop(fadeOf(beat))}
+                motion={beat && pop(fadeOfHelper(beat))}
               >
                 <Shape key="dot" geometry={circle(badge)} fill={l.colors.text} />
                 <Text
@@ -471,6 +482,7 @@ export function sequence<const A extends Record<string, Labelled>>(
       })}
     </Group>
   );
+  /* oxlint-enable typescript/no-non-null-assertion */
 
   const parts = new Map<string, Span | undefined>(ids.map((id) => [id, undefined]));
   const handle = partsOf<Id>(WHAT, parts);
@@ -479,16 +491,20 @@ export function sequence<const A extends Record<string, Labelled>>(
     node: draw(),
     with: draw,
     size: [Math.ceil(out.bounds.w), Math.ceil(out.bounds.h)],
-    span: extent(beats.map((b, i) => b && (leaves[i]!.kind === "note" ? fadeOf(b) : drawOf(b)))),
+    span: extent(
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
+      beats.map((b, i) => b && (leaves[i]!.kind === "note" ? fadeOfHelper(b) : drawOfHelper(b))),
+    ),
     ...handle,
     message: (index) => {
       const row = placed[index];
 
-      if (!Number.isInteger(index) || !row)
+      if (!Number.isInteger(index) || !row) {
         throw new SceneError(
           `${WHAT} has no message ${index}.`,
           `Count from 0: it has ${leaves.length}.`,
         );
+      }
 
       return { span: beats[index], route: new Route([row.points]) };
     },

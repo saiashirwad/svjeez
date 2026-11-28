@@ -1,4 +1,5 @@
-import { Group, Shape, Text, circle, ease, line, rect, scene, span, track, type Vec } from "svjeez";
+import { Group, Shape, Text, circle, ease, line, rect, scene, span, track } from "svjeez";
+import type { Vec } from "svjeez";
 import { mono, theme } from "../theme";
 
 const theta = track(0)

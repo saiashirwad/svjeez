@@ -1,16 +1,6 @@
-import {
-  Group,
-  Shape,
-  circle,
-  ease,
-  enter,
-  path,
-  rect,
-  span,
-  track,
-  type SceneElement,
-  type Vec,
-} from "svjeez";
+import { required } from "../../required.ts";
+import { Group, Shape, circle, ease, enter, path, rect, span, track } from "svjeez";
+import type { SceneElement, Vec } from "svjeez";
 import { Builds, playsOf } from "./builds";
 import { ACCENTS, RESULT_COLUMN, SHOTS, spring, theme } from "./kit";
 
@@ -49,7 +39,7 @@ const GAP = 20;
 const HALF = (RESULT_COLUMN[2] - GAP) / 2;
 const TALL = (RESULT_COLUMN[3] - GAP) / 2;
 
-const TILES: readonly { readonly at: Vec; readonly size: Vec }[] = [
+const TILES: ReadonlyArray<{ readonly at: Vec; readonly size: Vec }> = [
   { at: [RESULT_COLUMN[0], RESULT_COLUMN[1]], size: [HALF, TALL] },
   { at: [RESULT_COLUMN[0] + HALF + GAP, RESULT_COLUMN[1]], size: [HALF, TALL] },
   { at: [RESULT_COLUMN[0], RESULT_COLUMN[1] + TALL + GAP], size: [RESULT_COLUMN[2], TALL] },
@@ -61,7 +51,7 @@ const waveIn = ([w, h]: Vec) =>
     .curveTo([80, h / 2 - 70], [120, h / 2 + 70], [w / 2, h / 2])
     .curveTo([w - 120, h / 2 - 70], [w - 80, h / 2 + 70], [w - 30, h / 2]);
 
-const pieces: readonly ((at: number, size: Vec) => SceneElement)[] = [
+const pieces: ReadonlyArray<(at: number, size: Vec) => SceneElement> = [
   (at, [w, h]) => (
     <Shape
       geometry={circle(34)}
@@ -91,7 +81,10 @@ const pieces: readonly ((at: number, size: Vec) => SceneElement)[] = [
 ];
 
 /** Where each tile's top edge is, so Blip can stand on it. */
-export const TILE_TOPS: readonly Vec[] = TILES.map(({ at, size }) => [at[0] + size[0] - 60, at[1]]);
+export const TILE_TOPS: ReadonlyArray<Vec> = TILES.map(({ at, size }) => [
+  at[0] + size[0] - 60,
+  at[1],
+]);
 export const BASICS = { plays } as const;
 
 export const BasicsSlide = (): SceneElement => (
@@ -99,13 +92,13 @@ export const BasicsSlide = (): SceneElement => (
     name="scene.tsx"
     file={file}
     lands={lands}
-    duration={SHOTS.basics.duration!}
+    duration={SHOTS.basics.duration}
     result={(times) => (
       <Group>
         {TILES.map(({ at, size }, i) => (
           <Group
             offset={at}
-            motion={enter(span(times[i]! - 0.35, 0.3), {
+            motion={enter(span(required(times[i]) - 0.35, 0.3), {
               from: { opacity: 0, offset: [0, 8] },
               curve: ease.out,
             })}
@@ -115,7 +108,7 @@ export const BasicsSlide = (): SceneElement => (
               fill={theme.surface}
               stroke={{ paint: theme.line, width: 1 }}
             />
-            {pieces[i]!(times[i]!, size)}
+            {required(pieces[i])(required(times[i]), size)}
           </Group>
         ))}
       </Group>

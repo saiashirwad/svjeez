@@ -1,31 +1,10 @@
 /** @jsxImportSource svjeez */
-import {
-  Group,
-  Shape,
-  Text,
-  ease,
-  enter,
-  line,
-  polygon,
-  rect,
-  track,
-  type Span,
-  type Child,
-} from "svjeez";
+import { Group, Shape, Text, ease, enter, line, polygon, rect, track } from "svjeez";
+import type { Span, Child } from "svjeez";
 
 import { SceneError } from "svjeez/tools";
-import {
-  checkIds,
-  extent,
-  look,
-  mix,
-  partsOf,
-  schedule,
-  type Diagram,
-  type DiagramOptions,
-  type Look,
-  type Reveal,
-} from "./kit.tsx";
+import { checkIds, extent, look, mix, partsOf, schedule } from "./kit.tsx";
+import type { Diagram, DiagramOptions, Look, Reveal } from "./kit.tsx";
 
 /** Times are milliseconds since the Unix epoch, read and drawn in UTC. */
 export interface GanttTask {
@@ -43,16 +22,16 @@ export interface GanttTask {
 export interface GanttSection {
   /** An empty label draws the section's rows with no name. */
   readonly label: string;
-  readonly tasks: readonly GanttTask[];
+  readonly tasks: ReadonlyArray<GanttTask>;
 }
 
 export interface GanttSpec {
   readonly title?: string;
-  readonly sections: readonly GanttSection[];
+  readonly sections: ReadonlyArray<GanttSection>;
   /** d3 time format of the axis labels: `%Y %y %m %d %e %H %I %M %S %L %b %B %a %A %p %j %%`. Defaults to what fits the span. */
   readonly axisFormat?: string;
   /** Time ranges shaded as days off, `[from, to]` in epoch milliseconds. */
-  readonly excluded?: readonly (readonly [number, number])[];
+  readonly excluded?: ReadonlyArray<readonly [number, number]>;
 }
 
 export interface GanttOptions extends DiagramOptions {
@@ -77,7 +56,7 @@ const GAP = 8;
 
 type Step = { readonly ms: number } | { readonly months: number };
 
-const STEPS: readonly Step[] = [
+const STEPS: ReadonlyArray<Step> = [
   { ms: 1000 },
   { ms: 5000 },
   { ms: 15_000 },
@@ -148,12 +127,16 @@ const pieces = (t: number, c: string): string => {
     case "L":
       return String(d.getUTCMilliseconds()).padStart(3, "0");
     case "b":
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return MONTHS[d.getUTCMonth()]!.slice(0, 3);
     case "B":
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return MONTHS[d.getUTCMonth()]!;
     case "a":
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return WEEKDAYS[d.getUTCDay()]!.slice(0, 3);
     case "A":
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
       return WEEKDAYS[d.getUTCDay()]!;
     case "p":
       return d.getUTCHours() < 12 ? "AM" : "PM";
@@ -173,7 +156,7 @@ const pieces = (t: number, c: string): string => {
 };
 
 export const formatTime = (format: string, t: number): string =>
-  format.replace(/%(.)/gs, (_, c: string) => pieces(t, c));
+  format.replaceAll(/%(.)/gs, (_, c: string) => pieces(t, c));
 
 const monthStart = (index: number): number => {
   const d = new Date(0);
@@ -184,17 +167,20 @@ const monthStart = (index: number): number => {
 
 const MANY = 80;
 
-const ticksOf = (step: Step, min: number, max: number): number[] => {
-  const out: number[] = [];
+const ticksOf = (step: Step, min: number, max: number): Array<number> => {
+  const out: Array<number> = [];
   const unit = "ms" in step ? step.ms : step.months * 28 * DAY;
 
-  if ((max - min) / unit > MANY) return out;
+  if ((max - min) / unit > MANY) {
+    return out;
+  }
 
   if ("ms" in step) {
     const origin = step.ms % WEEK === 0 ? 4 * DAY : 0;
 
-    for (let t = origin + Math.ceil((min - origin) / step.ms) * step.ms; t <= max; t += step.ms)
+    for (let t = origin + Math.ceil((min - origin) / step.ms) * step.ms; t <= max; t += step.ms) {
       out.push(t);
+    }
 
     return out;
   }
@@ -202,18 +188,31 @@ const ticksOf = (step: Step, min: number, max: number): number[] => {
   const first = new Date(min);
   const base = first.getUTCFullYear() * 12 + first.getUTCMonth();
 
-  for (let i = Math.floor(base / step.months) * step.months; monthStart(i) <= max; i += step.months)
-    if (monthStart(i) >= min) out.push(monthStart(i));
+  for (
+    let i = Math.floor(base / step.months) * step.months;
+    monthStart(i) <= max;
+    i += step.months
+  ) {
+    if (monthStart(i) >= min) {
+      out.push(monthStart(i));
+    }
+  }
 
   return out;
 };
 
 const defaultFormat = (step: Step): string => {
-  if ("months" in step) return step.months >= 12 ? "%Y" : "%b %Y";
+  if ("months" in step) {
+    return step.months >= 12 ? "%Y" : "%b %Y";
+  }
 
-  if (step.ms < MINUTE) return "%H:%M:%S";
+  if (step.ms < MINUTE) {
+    return "%H:%M:%S";
+  }
 
-  if (step.ms < DAY) return "%H:%M";
+  if (step.ms < DAY) {
+    return "%H:%M";
+  }
 
   return "%Y-%m-%d";
 };
@@ -224,7 +223,7 @@ const axisOf = (
   max: number,
   width: number,
   format: string | undefined,
-): { readonly ticks: readonly number[]; readonly format: string } => {
+): { readonly ticks: ReadonlyArray<number>; readonly format: string } => {
   const options = STEPS.map((step) => {
     const ticks = ticksOf(step, min, max);
     const text = format ?? defaultFormat(step);
@@ -240,6 +239,7 @@ const axisOf = (
   return (
     options.find((o) => o.fits && o.ticks.length > 0) ??
     options.findLast((o) => o.ticks.length > 0) ??
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     options.at(-1)!
   );
 };
@@ -248,26 +248,31 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
   const l = look(options, WHAT);
   const { width = 800, reveal } = options;
 
-  if (!(width > 0 && Number.isFinite(width)))
+  if (!(width > 0 && Number.isFinite(width))) {
     throw new SceneError(`${WHAT} needs a width above 0, got ${width}.`);
+  }
   const sections = spec.sections.filter((s) => s.tasks.length > 0);
   const tasks = sections.flatMap((s) => s.tasks);
   const ids = tasks.map((t) => t.id);
   checkIds(ids, WHAT, "task");
 
   ids.forEach((id, i) => {
-    if (id.startsWith("~"))
+    if (id.startsWith("~")) {
       throw new SceneError(`${WHAT} has a task named "${id}".`, 'Name it without a leading "~".');
+    }
 
-    if (ids.indexOf(id) !== i)
+    if (ids.indexOf(id) !== i) {
       throw new SceneError(`${WHAT} has two tasks named "${id}".`, "Give each task its own id.");
+    }
   });
 
-  for (const t of tasks)
-    if (!(Number.isFinite(t.start) && Number.isFinite(t.end) && t.end >= t.start))
+  for (const t of tasks) {
+    if (!(Number.isFinite(t.start) && Number.isFinite(t.end) && t.end >= t.start)) {
       throw new SceneError(
         `${WHAT} task "${t.id}" needs a start and an end that is not before it, got ${t.start} and ${t.end}.`,
       );
+    }
+  }
 
   const first = Math.min(...tasks.map((t) => t.start));
   const last = Math.max(...tasks.map((t) => t.end));
@@ -310,15 +315,17 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
   const look_ = (t: GanttTask) => {
     const base = t.crit ? l.colors.highlight : l.colors.accent;
 
-    if (t.done)
+    if (t.done) {
       return {
         fill: doneFill,
         stroke: t.crit ? l.colors.highlight : l.colors.line,
         ink: l.colors.text,
       };
+    }
 
-    if (t.active)
+    if (t.active) {
       return { fill: mix(base, l.colors.background, 0.75), stroke: base, ink: l.colors.text };
+    }
 
     return { fill: base, stroke: base, ink: l.colors.background };
   };
@@ -406,6 +413,7 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
 
   const taskNode = (t: GanttTask) => {
     const when = beats.get(t.id);
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries.
     const y = top + rowOf.get(t.id)! * row + (row - bar) / 2;
     const c = look_(t);
     const text = l.measure(t.label, l.small, l.weight);
