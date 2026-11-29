@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { format, layer, parse, select, spanOf, within } from "@svjeez/tab";
 import type { TabPlayer } from "@svjeez/tab/page";
 import type { BeatRange, TabTool, Timeline } from "@svjeez/tab";
@@ -20,6 +20,7 @@ import { IconButton, Popover } from "./ui.tsx";
 import { DEFAULT_LOOK, parseLook } from "./look.ts";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { actionsFor } from "./actions.ts";
+import type { Action } from "./actions.ts";
 import { shiftLayers } from "./layers.ts";
 import type { Layer } from "./layers.ts";
 import { targetLabel } from "./targets.ts";
@@ -133,12 +134,18 @@ export const App = () => {
   const [configError, setConfigError] = useState<string>();
   const [selected, setSelected] = useState<BeatRange>();
   const [layers, setLayers] = useState<ReadonlyArray<Layer>>([]);
-  const [menu, setMenu] = useState<{ x: number; y: number }>();
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    actions: ReadonlyArray<Action>;
+    header: string;
+  }>();
   const [tuningText, setTuningText] = useState(TUNINGS[0]?.notes ?? "");
   const [size, setSize] = useState(12);
   const [fonts, setFonts] = useState(false);
   const [ask, setAsk] = useState<(AskState & { id: string }) | undefined>();
   const [toast, setToast] = useState<{ text: string; error: boolean }>();
+  const [steps, setSteps] = useState({ undo: false, redo: false });
   const width = useWidth(frame);
 
   // What commands from an agent and key presses read: always the latest, even between renders.
@@ -162,6 +169,7 @@ export const App = () => {
     live.current.layers = doc.layers;
     setScore(doc.score);
     setLayers(doc.layers);
+    setSteps({ undo: history.current.past.length > 0, redo: history.current.future.length > 0 });
     choose(doc.selected);
   };
   const here = (): Doc => ({
@@ -276,7 +284,7 @@ export const App = () => {
               return notes && (range === "all" ? notes : within(range, notes));
             }),
           ),
-    [layers, highlighters],
+    [layers],
   );
   const input = {
     score: useDebounced(score, 250),
@@ -290,7 +298,9 @@ export const App = () => {
   const player = loaded?.player;
   const timeline = loaded?.timeline;
   const rate = usePlayerState(player).rate;
-  live.current.rate = rate;
+  useEffect(() => {
+    live.current.rate = rate;
+  }, [rate]);
   // A selection survives a re-render while its beats still exist.
   const range = timeline && selected && selected.to < timeline.beats.length ? selected : undefined;
 
@@ -393,9 +403,45 @@ export const App = () => {
     }
   };
 
-  // The bridge to an agent: commands in, state out, asks both ways. Handlers read the latest closures through a ref.
-  const bridge = useRef({ command, snapshot, ask });
-  bridge.current = { command, snapshot, ask };
+  // The bridge to an agent: commands in, state out, asks both ways. Effect events read the latest render's state.
+  const publish = useEffectEvent(() => tell("/state", jsonObject(snapshot())));
+  const onCommand = useEffectEvent((data: unknown) => {
+    const args = toJson(data);
+    const id = isJson(args) ? text(args["id"]) : undefined;
+    const type = isJson(args) ? text(args["type"]) : undefined;
+
+    const payload = isJson(args) ? args["args"] : undefined;
+
+    if (id === undefined || type === undefined || !isJson(payload)) {
+      return;
+    }
+    try {
+      command({ id, type, args: payload });
+      tell("/ack", { id, state: jsonObject(snapshot()) });
+    } catch (error_) {
+      tell("/ack", { id, error: messageOf(error_) });
+    }
+  });
+  const onAsk = useEffectEvent((data: unknown) => {
+    const info = toJson(data);
+    const mine = ask;
+
+    if (!isJson(info) || !mine || info["id"] !== mine.id) {
+      return;
+    }
+    const status = text(info["status"]);
+    const message = text(info["message"]);
+
+    if (status === "working") {
+      setAsk({ id: mine.id, status: "working" });
+    } else if (status === "done" || status === "failed") {
+      setAsk(undefined);
+      show(
+        message || (status === "done" ? "The agent is done." : "The agent could not do it."),
+        status === "failed",
+      );
+    }
+  });
 
   useEffect(() => {
     const hot = import.meta.hot;
@@ -403,52 +449,17 @@ export const App = () => {
     if (!hot) {
       return;
     }
-    const onCommand = (data: unknown) => {
-      const args = toJson(data);
-      const id = isJson(args) ? text(args["id"]) : undefined;
-      const type = isJson(args) ? text(args["type"]) : undefined;
-
-      const payload = isJson(args) ? args["args"] : undefined;
-
-      if (id === undefined || type === undefined || !isJson(payload)) {
-        return;
-      }
-      try {
-        bridge.current.command({ id, type, args: payload });
-        tell("/ack", { id, state: jsonObject(bridge.current.snapshot()) });
-      } catch (error_) {
-        tell("/ack", { id, error: messageOf(error_) });
-      }
-    };
-    const onAsk = (data: unknown) => {
-      const info = toJson(data);
-      const mine = bridge.current.ask;
-
-      if (!isJson(info) || !mine || info["id"] !== mine.id) {
-        return;
-      }
-      const status = text(info["status"]);
-      const message = text(info["message"]);
-
-      if (status === "working") {
-        setAsk({ id: mine.id, status: "working" });
-      } else if (status === "done" || status === "failed") {
-        setAsk(undefined);
-        show(
-          message || (status === "done" ? "The agent is done." : "The agent could not do it."),
-          status === "failed",
-        );
-      }
-    };
-    const connect = () => tell("/state", jsonObject(bridge.current.snapshot()));
-    hot.on("tab:command", onCommand);
-    hot.on("tab:ask", onAsk);
-    hot.on("vite:ws:connect", connect);
+    const commanded = (data: unknown) => onCommand(data);
+    const asked = (data: unknown) => onAsk(data);
+    const connected = () => publish();
+    hot.on("tab:command", commanded);
+    hot.on("tab:ask", asked);
+    hot.on("vite:ws:connect", connected);
 
     return () => {
-      hot.off("tab:command", onCommand);
-      hot.off("tab:ask", onAsk);
-      hot.off("vite:ws:connect", connect);
+      hot.off("tab:command", commanded);
+      hot.off("tab:ask", asked);
+      hot.off("vite:ws:connect", connected);
     };
   }, []);
 
@@ -457,7 +468,7 @@ export const App = () => {
     if (!import.meta.hot) {
       return;
     }
-    const id = setTimeout(() => tell("/state", jsonObject(bridge.current.snapshot())), 150);
+    const id = setTimeout(() => publish(), 150);
 
     return () => clearTimeout(id);
   }, [score, tuningText, selected, layers, rate]);
@@ -567,8 +578,8 @@ export const App = () => {
     tools,
     customTools,
     highlighters,
-    canUndo: history.current.past.length > 0,
-    canRedo: history.current.future.length > 0,
+    canUndo: steps.undo,
+    canRedo: steps.redo,
     playFromHere: () => {
       at.seek(spanOf(lines, target)[0]);
       at.play();
@@ -664,13 +675,17 @@ export const App = () => {
           onSelect={choose}
           onContext={(target, x, y) => {
             choose(target);
-            setMenu({ x, y });
+            if (player && timeline) {
+              // The menu acts on what was right-clicked, as it was when it opened.
+              const actions = actionsFor(doing(target, player, timeline));
+              setMenu({ x, y, actions, header: targetLabel(timeline, target) });
+            }
           }}
         />
-        {menu && player && timeline && range && (
+        {menu && (
           <ContextMenu
-            actions={actionsFor(doing(range, player, timeline))}
-            header={targetLabel(timeline, range)}
+            actions={menu.actions}
+            header={menu.header}
             at={menu}
             onClose={() => setMenu(undefined)}
           />

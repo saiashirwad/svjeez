@@ -2,7 +2,7 @@ import { measureTab, tab, tabTimeline } from "@svjeez/tab";
 import type { TabProps, Timeline } from "@svjeez/tab";
 import { font, group, scene, shape } from "svjeez";
 import { emitSvg } from "svjeez/render";
-import { theme } from "../colors.ts";
+import { theme } from "./theme.ts";
 import type { Look } from "./look.ts";
 import { BASE_BPM } from "./score.ts";
 

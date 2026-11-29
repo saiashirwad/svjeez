@@ -62,6 +62,7 @@ export default defineConfig({
       // Scene JSX is compiled by svjeez, not reconciled by React.
       files: ["**/*.{ts,tsx,js,jsx}"],
       excludeFiles: [
+        "apps/**",
         "examples/dom-react/**",
         "examples/field-site/**",
         "examples/live-editor/**",

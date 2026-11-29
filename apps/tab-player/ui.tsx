@@ -20,6 +20,7 @@ export const IconButton = ({
   onClick: () => void;
 }) => (
   <button
+    type="button"
     className="ib"
     title={label}
     aria-label={label}

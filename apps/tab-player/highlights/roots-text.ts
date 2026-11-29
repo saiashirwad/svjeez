@@ -1,5 +1,5 @@
 import { byDegree } from "@svjeez/tab";
-import { theme } from "../../colors.ts";
+import { theme } from "../theme.ts";
 import type { Highlighter } from "../registry.ts";
 
 const highlighter: Highlighter = {

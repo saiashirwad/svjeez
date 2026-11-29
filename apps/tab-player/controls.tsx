@@ -41,6 +41,7 @@ export const Transport = ({ player }: Props) => {
         <PrevIcon />
       </IconButton>
       <button
+        type="button"
         className="play"
         title="Play / pause (Space)"
         aria-label={playing ? "Pause" : "Play"}
@@ -188,6 +189,7 @@ export const Loop = ({ player, timeline, range }: Props & { range: BeatRange | u
         <span className="loop-range">
           {clock(loop[0])}–{clock(loop[1])}
           <button
+            type="button"
             className="ib small"
             aria-label="Clear loop"
             onClick={() => player?.setLoop(undefined)}
@@ -216,7 +218,7 @@ export const Tuning = ({
     <Popover
       width={320}
       trigger={(open, toggle) => (
-        <button className="chip" aria-expanded={open} title="Tuning" onClick={toggle}>
+        <button type="button" className="chip" aria-expanded={open} title="Tuning" onClick={toggle}>
           <span className="num">{preset?.short ?? "Custom"}</span>
           <ChevronDownIcon />
         </button>
@@ -226,6 +228,7 @@ export const Tuning = ({
         <div className="menu" role="menu">
           {TUNINGS.map((t) => (
             <button
+              type="button"
               key={t.name}
               role="menuitemradio"
               aria-checked={t === preset}
@@ -385,6 +388,7 @@ export const Selection = ({
           <div className="menu" role="menu" aria-label="Tools">
             {tools.map((tool) => (
               <button
+                type="button"
                 key={tool.id}
                 role="menuitem"
                 className="tool"
@@ -416,6 +420,7 @@ export const Selection = ({
           <div className="menu" role="menu" aria-label="Highlight">
             {highlighters.map((h) => (
               <button
+                type="button"
                 key={h.id}
                 role="menuitem"
                 className="tool"
@@ -505,6 +510,7 @@ const Swatch = ({
     <span className="muted">{label}</span>
     {value && (
       <button
+        type="button"
         className="ib small"
         title="Back to the theme color"
         onClick={() => onChange(undefined)}
@@ -602,6 +608,7 @@ export const Appearance = ({
               </span>
             </span>
             <button
+              type="button"
               className="ib small"
               aria-label={`Remove ${l.id}`}
               onClick={() => onRemoveLayer(i)}
@@ -612,7 +619,7 @@ export const Appearance = ({
         ))}
         <div className="picks">
           {highlighters.map((h) => (
-            <button key={h.id} className="pick" onClick={() => onAddLayer(h.id)}>
+            <button type="button" key={h.id} className="pick" onClick={() => onAddLayer(h.id)}>
               + {h.title}
             </button>
           ))}
@@ -662,7 +669,7 @@ export const Config = ({
 
   return (
     <div className="config">
-      <button className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
         Config
         <ChevronDownIcon />
       </button>

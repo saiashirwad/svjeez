@@ -1,0 +1,26 @@
+{
+  "name": "tab-player",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5190",
+    "build": "vite build",
+    "agent": "bun agent/tab.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@svjeez/tab": "workspace:*",
+    "effect": "^4.1.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "svjeez": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@7.1.0-dev.20261128.1",
+    "@vitejs/plugin-react": "^6.1.2",
+    "vite": "8.3.5"
+  }
+}

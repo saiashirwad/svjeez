@@ -1,17 +1,17 @@
 # Working with the tab player
 
 The page at `http://localhost:5190` shows a tab. A user selects measures and asks you to change them. You answer with
-tab text. Everything goes through `bun tab-player/agent/tab.ts` (run from `examples/`; `TAB_URL` changes the host).
+tab text. Everything goes through `bun agent/tab.ts` (run from `apps/tab-player/`; `TAB_URL` changes the host).
 It prints JSON and exits 1 on an error, with the reason in the JSON.
 
 ## The loop
 
-1. `bun tab-player/agent/tab.ts wait` blocks until the user asks. It prints
+1. `bun agent/tab.ts wait` blocks until the user asks. It prints
    `{ id, instruction, selection, selectionText, score, tuning }`. The page selects that range for you.
 2. Write the new text for `selectionText`, then replace the selection:
-   `bun tab-player/agent/tab.ts write file.txt` (or `write -` with the text on stdin).
+   `bun agent/tab.ts write file.txt` (or `write -` with the text on stdin).
    A parse error comes back in the JSON; fix it and write again. `undo` reverts the last edit.
-3. `bun tab-player/agent/tab.ts done <id> "what you did"` (or `fail <id> "why"`). The user sees the message.
+3. `bun agent/tab.ts done <id> "what you did"` (or `fail <id> "why"`). The user sees the message.
 4. Go back to 1.
 
 Other commands: `state` (score, tuning, selection, selectionMeasures, bpm, tools, highlighters, highlights), `select <fromBeat> <toBeat>`,
@@ -57,7 +57,7 @@ fret gives which pitch.
 
 ## Add a tool
 
-Create `tab-player/tools/<name>.ts`; it appears in the Tools menu at once. Default-export a `TabTool` or an array of them.
+Create `tools/<name>.ts`; it appears in the Tools menu at once. Default-export a `TabTool` or an array of them.
 `run` gets `{ score, range, beats, tuning, open }` (`open` = open-string pitches) and returns new beats for the range
 (same length keeps measures), tab text, or `{ score, range? }`. Give a `description` only when the title can't say what the
 tool does: the menu shows it under the title.
@@ -85,7 +85,7 @@ winning field by field, and move with edits. Add one for a stretch with `highlig
 with `highlights`, remove with `unhighlight 1` or `unhighlight all`. Different stretches can use different highlighters, which
 suits harmony that changes along the piece.
 
-Add a highlighter in `tab-player/highlights/<name>.ts`; it appears in the highlight menus at once. Default-export
+Add a highlighter in `highlights/<name>.ts`; it appears in the highlight menus at once. Default-export
 `{ id, title, notes }`. `notes` is a `Highlight`: it gets `{ note, beat, index, measure, pitch, name, chord, spelled, degree, key, scaleDegree, tuning }`
 and returns a `NoteLook` or nothing. Every part of a `NoteLook` is independent, so use one or all:
 
@@ -99,11 +99,11 @@ mark     a translucent mark behind it    { mark: theme.blue }  (a paint: fill .2
 
 Combinators from `@svjeez/tab`: `layer(...)` merges highlights, `within(range, h)`, `when(test, look | h)`,
 `byDegree({ R: look, "3": look })` (over the chord in effect), `byScaleDegree({ "1": look })` (over the key), and
-`labels("degree" | "scaleDegree" | "name" | fn)`. Use theme tokens from `../../colors.ts` so light and dark both work.
+`labels("degree" | "scaleDegree" | "name" | fn)`. Use theme tokens from `../theme.ts` so light and dark both work.
 
 ```ts
 import { byDegree, layer } from "@svjeez/tab";
-import { theme } from "../../colors.ts";
+import { theme } from "../theme.ts";
 import type { Highlighter } from "../registry.ts";
 
 const highlighter: Highlighter = {
