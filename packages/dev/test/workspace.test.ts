@@ -57,7 +57,7 @@ describe("workspace", () => {
 
     const written = view.controls.find((c) => c.kind === "span")?.key;
     expect(written).toStartWith("span@");
-    expect(spans.filter((span) => span.signal === written)).toEqual([
+    expect(spans.filter((span) => span.signal === written)).toMatchObject([
       { start: 0.5, duration: 1, ease: ease.out, signal: written },
       { start: 0.5, duration: 1, ease: ease.out, signal: written },
     ]);

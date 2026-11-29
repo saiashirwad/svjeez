@@ -22,6 +22,8 @@ export interface LaneReport {
     readonly start: number;
     readonly duration: number;
     readonly ease?: Ease;
+    /** Where the `span(…)` or track call that made it was written, when tracing. */
+    readonly source?: Source;
   }>;
   readonly period?: number;
 }

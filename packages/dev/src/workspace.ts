@@ -582,8 +582,7 @@ const makeWorkspace = (
         ...(made && {
           svg: made.svg,
           ms: Math.round(made.ms),
-          ...(made.duration !== undefined && { duration: made.duration }),
-          ...(made.loop !== undefined && { loop: made.loop }),
+          ...made.clock,
         }),
         warnings: made?.warnings ?? [],
         lanes: made && open ? lanesOf(made.lanes, open.signals, open.code.laneName) : [],
@@ -830,7 +829,7 @@ const makeWorkspace = (
               signals,
               laneNames(open.file, changes[open.file] ?? open.text),
             ),
-            ...(made.duration !== undefined && { duration: made.duration }),
+            ...(made.clock && { duration: made.clock.duration }),
           };
         }),
       commit: (key, value) =>

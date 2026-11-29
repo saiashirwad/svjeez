@@ -10,8 +10,8 @@ export interface SvgBuild {
   readonly svg: string;
   readonly warnings: ReadonlyArray<string>;
   readonly lanes: ReadonlyArray<LaneReport>;
-  readonly duration?: number;
-  readonly loop?: boolean;
+  /** Present when the scene is animated. */
+  readonly clock?: { readonly duration: number; readonly loop: boolean };
 }
 
 export interface BuildOptions {
@@ -45,7 +45,7 @@ export const emitBuild = (value: Scene | string, { within }: BuildOptions = {}):
     svg: out,
     warnings: [...diagnosed, ...validateSvg(out).warnings],
     lanes,
-    ...(isScene(value) && { duration: value.duration, loop: value.loop }),
+    ...(isScene(value) && { clock: { duration: value.duration, loop: value.loop } }),
   };
 };
 

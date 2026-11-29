@@ -343,7 +343,7 @@ test("svjeez svg emits a scene model default export, and --json reports its buil
 
   expect(build.svg).toContain(`data-key="#1" data-source="${file}:`);
   expect(build.svg.replaceAll(/ data-(key|source)="[^"]*"/g, "")).toBe(out.stdout.toString());
-  expect(build).toMatchObject({ duration: 2, loop: true, warnings: [] });
+  expect(build).toMatchObject({ clock: { duration: 2, loop: true }, warnings: [] });
 });
 
 test("svjeez svg calls a function that returns a scene model with its params", () => {
