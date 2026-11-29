@@ -1,8 +1,9 @@
 // oxlint-disable typescript/no-non-null-assertion -- built and painted are filled for every key they are read with
 /**
- * The studio's card as svjeez scenes: a cloth, Dori's border of running-stitch rails and bagh lozenges, and a
- * pattern inside it. Every silk is painted with tokens named `<slot>-<tone>` and the cloth with `ground`, so the
- * page recolours a drawing by setting those CSS variables, without drawing it again.
+ * The studio's card as svjeez scenes: Dori's border of running-stitch rails and bagh lozenges, and a pattern inside
+ * it, worked on a transparent canvas over a cloth (`swatch` at `CARD_SIZE`) that is drawn apart, so the needle's
+ * repaints never reach the cloth. Every silk is painted with tokens named `<slot>-<tone>` and the cloth with
+ * `ground`, so the page recolours a drawing by setting those CSS variables, without drawing it again.
  */
 import { ease, group, path, scene, shape, span, track } from "svjeez";
 import type { Color, Span, Token } from "svjeez";
@@ -148,17 +149,17 @@ const lines = (of: Pattern, width: number, cap: boolean, drawn?: Span) =>
     ),
   );
 
-const SIZE: [number, number] = [720, 640];
+/** The card's size, which its cloth and its work share. */
+export const CARD_SIZE: [number, number] = [720, 640];
 
-/** The finished card. */
+/** The finished card's work, on a transparent canvas. */
 export const card = (look: CardLook) => {
   const [[rails], border, inside] = stagesOf(look);
   const p = patternOf(look.pattern);
   return scene(
-    { size: SIZE, title: "Dori", desc: `${p.name}, worked on ${look.weave}.`, duration: 1 },
+    { size: CARD_SIZE, title: "Dori", desc: `${p.name}, worked on ${look.weave}.`, duration: 1 },
     () =>
       group([
-        cloth(look.weave, ground, ...SIZE),
         [...border, rails, ...inside].map((x) =>
           group({ offset: x.at }, worked(look.finish, tint(x.patches), x.weave)),
         ),
@@ -168,11 +169,11 @@ export const card = (look: CardLook) => {
 };
 
 /**
- * The needle's plan at a pace: each stage worked one silk at a time, each patch along its route, with a pause at
+ * The needle's plan at a pace: each stage worked one silk at a time, each part along one line through its patches, with a pause at
  * each change of silk and the lines at the end. The needle keeps one speed, so the whole card takes about the pace.
  */
 const planOf = (look: CardLook, pace: Pace) => {
-  const work: Array<Piece & { routes: Array<{ d: string; length: number }>; change: boolean }> = [];
+  const work: Array<Piece & { needle: { d: string; length: number }; change: boolean }> = [];
   for (const stage of stagesOf(look)) {
     const silks: Array<Silk> = [];
     for (const piece of stage) {
@@ -189,25 +190,33 @@ const planOf = (look: CardLook, pace: Pace) => {
           const routes = patches
             .map((q) => route(q, piece.weave.pitch))
             .filter((r) => r.length > 0);
-          work.push({ ...piece, patches, routes, change: si > 0 || work.length === 0 });
+          // One line through the part, so one mask path and one animation. A subpath would restart the dashes that
+          // draw it, so each patch's route is joined to the last by a line. That line only crosses the cloth to the
+          // next patch, and its length is not timed, so the part takes the time its rows take.
+          work.push({
+            ...piece,
+            patches,
+            needle: {
+              d: routes.map((r, i) => (i > 0 ? `L${r.d.slice(1)}` : r.d)).join(""),
+              length: routes.reduce((n, r) => n + r.length, 0),
+            },
+            change: si > 0 || work.length === 0,
+          });
         }
       }
     });
   }
   const pauses = work.filter((w) => w.change).length * 0.3;
-  const total = work.reduce((n, w) => n + w.routes.reduce((m, r) => m + r.length, 0), 0);
+  const total = work.reduce((n, w) => n + w.needle.length, 0);
   const speed = total / Math.max(1, PACES[pace] - pauses - 1.4);
   let t = 0.6;
   const timed = work.map((w) => {
     if (w.change) {
       t += 0.3;
     }
-    const needle = w.routes.map((r) => {
-      const at = span(t, r.length / speed);
-      t = at.end;
-      return { d: r.d, at };
-    });
-    return { ...w, needle };
+    const at = span(t, w.needle.length / speed);
+    t = at.end;
+    return { ...w, needle: { d: w.needle.d, at } };
   });
   return { work: timed, lines: span(t, 0.8), seconds: t + 0.9 };
 };
@@ -216,7 +225,7 @@ const planOf = (look: CardLook, pace: Pace) => {
 export const stitchSeconds = (look: CardLook, pace: Pace) => planOf(look, pace).seconds;
 
 /**
- * The card worked in at a pace, each patch uncovered by a mask that follows the needle's route. Unmasked, it is
+ * The card worked in at a pace, each part uncovered by a mask that follows the needle's route. Unmasked, it is
  * the same work at rest, as the card stays once the needle is done.
  */
 export const stitched = (look: CardLook, pace: Pace, masked: boolean) => {
@@ -224,7 +233,7 @@ export const stitched = (look: CardLook, pace: Pace, masked: boolean) => {
   const plan = planOf(look, pace);
   return scene(
     {
-      size: SIZE,
+      size: CARD_SIZE,
       title: "Dori",
       desc: `${p.name}, stitched.`,
       duration: masked ? plan.seconds : 1,
@@ -233,21 +242,14 @@ export const stitched = (look: CardLook, pace: Pace, masked: boolean) => {
     },
     () =>
       group([
-        cloth(look.weave, ground, ...SIZE),
         plan.work.map((w) => {
           const silk = worked(look.finish, tint(w.patches), w.weave);
-          const needle = w.needle.map(({ d, at }) =>
-            shape({
-              geometry: path.parse(d),
-              stroke: {
-                paint: "#FFFFFF",
-                width: Math.round(w.weave.pitch * 12) / 10,
-                join: "round",
-              },
-              draw: track(0).to(1, at, { curve: ease.linear }),
-            }),
-          );
-          return group({ offset: w.at }, masked ? group({ mask: group(needle) }, silk) : silk);
+          const needle = shape({
+            geometry: path.parse(w.needle.d),
+            stroke: { paint: "#FFFFFF", width: Math.round(w.weave.pitch * 12) / 10, join: "round" },
+            draw: track(0).to(1, w.needle.at, { curve: ease.linear }),
+          });
+          return group({ offset: w.at }, masked ? group({ mask: needle }, silk) : silk);
         }),
         lines(p, 2.4, true, masked ? plan.lines : undefined),
       ]),
@@ -261,7 +263,7 @@ export const thumbnail = (pattern: PatternId, finish: Finish, weave: WeaveId) =>
     { size: [600, 530], title: p.name, desc: `${p.name}, in miniature.`, duration: 1 },
     () =>
       group({ offset: [-60, -110] }, [
-        cloth(weave, ground, ...SIZE),
+        cloth(weave, ground, ...CARD_SIZE),
         worked(finish, tint([...p.fine, ...p.hero]), { pitch: 5, float: 9, seed: 3 }),
         lines(p, 4, false),
       ]),

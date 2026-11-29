@@ -1,7 +1,7 @@
 import { Command, Component } from "@effect/ui";
 import { Effect, Schema } from "effect";
 import { emitSvg } from "svjeez/render";
-import { card } from "../work/card.ts";
+import { card, CARD_SIZE, swatch } from "../work/card.ts";
 import { cardLook, labelOf, paintOf } from "./look.ts";
 import { Look, LookFromSearch, Pin, PINS, PinsFromJson, StudioMessage } from "./state.ts";
 
@@ -51,16 +51,22 @@ export const ScrollUp = Command.make("ScrollUp", {}, () =>
   Effect.sync(() => scrollTo({ top: 0, behavior: "smooth" })).pipe(Effect.as(Component.noop)),
 );
 
-/** Pins the look: its finished card as a small picture, its colours written in so the picture stands alone. */
+/** Pins the look: its cloth and finished work as a small picture, its colours written in so the picture stands alone. */
 export const MakePin = Command.make("MakePin", { args: { look: Look } }, ({ look }) =>
   Effect.tryPromise(async () => {
-    const image = new Image();
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-      emitSvg(card(cardLook(look)), { prefix: "pin-", resolve: paintOf(look) }),
-    )}`;
-    await image.decode();
+    const paint = Object.entries(paintOf(look));
+    const layers = [swatch(look.weave, CARD_SIZE), card(cardLook(look))].map((scene) => {
+      // A scene is only given the colours it has tokens for.
+      const resolve = Object.fromEntries(paint.filter(([name]) => name in scene.tokens));
+      return Object.assign(new Image(), {
+        src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(emitSvg(scene, { prefix: "pin-", resolve }))}`,
+      });
+    });
+    await Promise.all(layers.map((image) => image.decode()));
     const canvas = Object.assign(document.createElement("canvas"), { width: 360, height: 320 });
-    canvas.getContext("2d")?.drawImage(image, 0, 0, 360, 320);
+    for (const image of layers) {
+      canvas.getContext("2d")?.drawImage(image, 0, 0, 360, 320);
+    }
     return canvas.toDataURL("image/jpeg", 0.8);
   }).pipe(
     Effect.match({

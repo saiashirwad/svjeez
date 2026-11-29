@@ -3,7 +3,8 @@ import { Html } from "@effect/ui/html";
 import { Effect, Option, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { DrawScene } from "../queries/DrawScene.ts";
-import { stitchSeconds } from "../work/card.ts";
+import { CARD_SIZE, stitchSeconds } from "../work/card.ts";
+import { GROUNDS, WEAVES, YARNS } from "../work/materials.ts";
 import { Card } from "../controls/Card.ts";
 import { Cloths, dyeArgs, patchArgs } from "../controls/Cloths.ts";
 import { Patterns, thumbArgs } from "../controls/Patterns.ts";
@@ -13,7 +14,7 @@ import { Ways } from "../controls/Ways.ts";
 import { Yarns } from "../controls/Yarns.ts";
 import { RootStyle } from "../ui/Svg.ts";
 import { CopyCode, CopyLink, MakePin, SavePins, SaveLook, ScrollUp } from "./commands.ts";
-import { cardLook, codeOf, rootStyle } from "./look.ts";
+import { cardLook, codeOf, rootStyle, tuned } from "./look.ts";
 import {
   groundIds,
   initialModel,
@@ -47,6 +48,14 @@ const StudioDef = Html.component({
   // Each drawing is cached by what it shows. Colours, sheen and dye are CSS variables, so changing them draws nothing.
   queries: {
     card: { query: DrawScene, args: ({ model }) => cardArgs(model) },
+    // The cloth is drawn apart from the work, once per weave, so the needle never repaints it.
+    cloth: {
+      query: DrawScene,
+      args: ({ model }) => ({
+        spec: { _tag: "Swatch" as const, weave: model.look.weave, size: CARD_SIZE, dye: null },
+        prefix: "cloth-",
+      }),
+    },
     thumbs: {
       queryMany: DrawScene,
       args: ({ model }) => patternIds.map((id) => thumbArgs(model, id)),
@@ -149,6 +158,7 @@ export const Studio = StudioDef.make({
         ),
         h.main.children(
           Card(h, model, {
+            cloth: Option.getOrUndefined(AsyncResult.value(h.queries.cloth))?.svg ?? "",
             svg: Option.getOrUndefined(AsyncResult.value(h.queries.card))?.svg ?? "",
             settled:
               AsyncResult.isSuccess(h.queries.card) && !AsyncResult.isWaiting(h.queries.card),
@@ -158,11 +168,22 @@ export const Studio = StudioDef.make({
         h.aside
           .class("right")
           .children(
-            h.h2.children("Thread"),
-            Yarns(h, model),
-            h.h2.children("Cloth"),
+            h.h2.children(
+              "Cloth",
+              h.span
+                .class("readout")
+                .children(
+                  `· ${GROUNDS[model.look.ground].name} ${WEAVES[model.look.weave].name.toLowerCase()}`,
+                ),
+            ),
             Cloths(h, model, h.queries.patches, h.queries.dyes),
-            h.h2.children("Stitch"),
+            h.h2.children(
+              "Thread",
+              h.span
+                .class("readout")
+                .children(`· ${tuned(model.look) ? "own thread" : YARNS[model.look.yarn].name}`),
+            ),
+            Yarns(h, model),
             Ranges(h, model),
           ),
       ),

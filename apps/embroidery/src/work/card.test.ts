@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { check, emitSvg } from "svjeez/render";
 import { FinishName, paceIds, patternIds, weaveIds } from "../app/state.ts";
-import { card, stitched, stitchSeconds, swatch, thumbnail } from "./card.ts";
+import { card, CARD_SIZE, stitched, stitchSeconds, swatch, thumbnail } from "./card.ts";
 import type { CardLook } from "./card.ts";
 import { PACES, WAYS, tonesOf } from "./materials.ts";
 
@@ -38,8 +38,8 @@ describe("card", () => {
   test("silk and cloth are painted with CSS variables, so a recolour needs no new drawing", () => {
     const svg = svgOf(card(look));
     expect(svg).toContain('stroke="var(--gold-deep)"');
-    expect(svg).toContain('fill="var(--ground)"');
     expect(svg).not.toContain('stroke="#D9A243"');
+    expect(svgOf(swatch("khaddar", CARD_SIZE))).toContain('fill="var(--ground)"');
   });
 
   for (const pace of paceIds) {

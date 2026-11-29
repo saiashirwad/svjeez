@@ -14,6 +14,9 @@ export const Card = (
   h: Html.H<StudioMessage>,
   model: StudioModel,
   options: {
+    /** The cloth under the work. */
+    readonly cloth: string;
+    /** The work: the embroidery on a transparent canvas. */
     readonly svg: string;
     /** Whether the drawing is the one for the model, not the last while a newer one is on its way. */
     readonly settled: boolean;
@@ -27,7 +30,11 @@ export const Card = (
           h.div
             .class("card")
             .style({ clipPath: PINKED })
-            .onMount(WriteSvg({ svg: options.svg })),
+            .children(
+              h.div.class("ground").onMount(WriteSvg({ svg: options.cloth })),
+              // Its own layer, so the needle's repaints never raster the cloth.
+              h.div.class("needlework").onMount(WriteSvg({ svg: options.svg })),
+            ),
         ),
         h.i.class("dpin", "left"),
         h.i.class("dpin", "right"),

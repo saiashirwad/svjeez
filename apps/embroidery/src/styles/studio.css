@@ -26,9 +26,9 @@ body {
   background: var(--khaddar), var(--ui);
   color: var(--txt);
   font:
-    14px/1.45 "Libre Caslon Text",
-    Georgia,
-    serif;
+    15px/1.4 "Alegreya Sans",
+    system-ui,
+    sans-serif;
 }
 button {
   font: inherit;
@@ -59,12 +59,11 @@ main {
 }
 h2 {
   font:
-    400 11px "Libre Caslon Text",
-    Georgia,
-    serif;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--mut);
+    500 14px/18px "Alegreya Sans SC",
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+  color: var(--txt);
   margin: 22px 0 10px;
   display: flex;
   gap: 9px;
@@ -77,9 +76,20 @@ h2::before {
   background: var(--lozenge) center / contain no-repeat;
   flex: none;
 }
+/* The current choice, quiet and on one line: it truncates rather than wrap or push. */
+h2 .readout {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 14px "Alegreya Sans";
+  letter-spacing: 0;
+  color: var(--mut);
+}
 h2::after {
   content: "";
-  flex: 1;
+  flex: 1 0 12px;
   height: 1.5px;
   background: var(--run);
   opacity: 0.35;
@@ -101,7 +111,7 @@ aside > h2:first-child {
   color: var(--txt);
   border-radius: 3px;
   padding: 4px 10px;
-  font-size: 13px;
+  font-size: 14.5px;
   cursor: pointer;
   display: inline-flex;
   gap: 7px;
@@ -118,25 +128,6 @@ aside > h2:first-child {
   padding: 3.5px 9.5px;
   background: #e9ba621c;
   color: var(--acc);
-}
-.chips.small {
-  gap: 4px;
-  flex-wrap: wrap;
-}
-/* The texture chips sit in a grid, so none is left alone on a line. */
-.texture .chips {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.texture .chip {
-  justify-content: center;
-}
-.chips.small .chip {
-  font-size: 12px;
-  padding: 2px 6px;
-}
-.chips.small .chip[aria-pressed="true"] {
-  padding: 1.5px 5.5px;
 }
 
 /* Skeins: wound thread, with its paper band. */
@@ -186,17 +177,16 @@ aside > h2:first-child {
 }
 .cloths {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, 68px);
+  justify-content: space-between;
   gap: 12px 10px;
-  padding: 4px 2px 2px;
+  padding: 4px 6px 2px;
 }
 .patch {
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  color: var(--mut);
-  font-size: 12px;
   transform: rotate(var(--tilt));
   transition: transform 0.18s;
 }
@@ -213,23 +203,34 @@ aside > h2:first-child {
   width: 100%;
   height: auto;
 }
-.patch > span:last-child {
-  display: block;
-  margin-top: 5px;
-}
 .patch .cut svg {
   filter: contrast(1.15);
 }
 .patch:hover {
   transform: rotate(0deg) translateY(-2px);
 }
+/* The chosen cloth lifts and is tacked round in gold running stitch; the rest sit back. The stitch is on the
+   button, not the cut, so the pinking clip-path never trims it. */
+.patch {
+  position: relative;
+}
+.patch:not([aria-pressed="true"]) .cut {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.patch:hover .cut {
+  opacity: 1;
+}
 .patch[aria-pressed="true"] {
   transform: rotate(0deg) translateY(-3px);
-  color: var(--acc);
 }
-.patch[aria-pressed="true"] .cut {
-  outline: 1.5px dashed var(--acc);
-  outline-offset: -5px;
+.patch[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1.5px dashed var(--acc);
+  border-radius: 3px;
+  pointer-events: none;
 }
 .dyes {
   display: grid;
@@ -252,19 +253,19 @@ aside > h2:first-child {
 .dyecloth:hover {
   transform: translateY(-2px);
 }
+.dyecloth {
+  position: relative;
+}
 .dyecloth[aria-pressed="true"] {
-  transform: translateY(-2px) scale(1.12);
+  transform: translateY(-2px);
 }
-.dyecloth[aria-pressed="true"] .cut {
-  outline: 1.5px dashed var(--acc);
-  outline-offset: -4px;
-}
-.dye-name {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-  height: 20px;
-  font-size: 13px;
-  color: var(--acc);
+.dyecloth[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1.5px dashed var(--acc);
+  border-radius: 2px;
+  pointer-events: none;
 }
 .ways {
   display: grid;
@@ -280,7 +281,7 @@ aside > h2:first-child {
   border-radius: 3px;
   background: #00000022;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 15.5px;
   text-align: left;
   transition:
     border-color 0.15s,
@@ -297,7 +298,7 @@ aside > h2:first-child {
   background: none;
   cursor: pointer;
   text-align: left;
-  font-size: 14px;
+  font-size: 15.5px;
   color: inherit;
 }
 .way .name:focus-visible,
@@ -405,7 +406,7 @@ button.spool {
   padding: 4px 4px 2px;
 }
 .slot > span {
-  font-size: 13px;
+  font-size: 14.5px;
   color: var(--mut);
 }
 .skeins {
@@ -475,20 +476,58 @@ button.spool {
   background: var(--wind);
 }
 
+/* The thread's tuning: set under the yarn chips, behind a hairline, and quieter than they are. */
+.tuning {
+  margin: 12px 0 0 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--hair);
+}
 /* Sliders: a line of running stitch, worked up to a lozenge. */
 .range {
   display: grid;
-  grid-template-columns: 70px 1fr 30px;
+  grid-template-columns: 62px 1fr;
   gap: 10px;
   align-items: center;
-  margin-bottom: 4px;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--mut);
 }
-.range output {
-  color: var(--txt);
-  text-align: right;
-  font-variant-numeric: tabular-nums lining-nums;
+.finishes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 6px;
+  border: 1px dashed var(--hair);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.finishes button {
+  padding: 3px 0;
+  border: 0;
+  background: #00000022;
+  color: var(--mut);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.finishes button + button {
+  border-left: 1px dashed var(--hair);
+}
+.finishes button[aria-pressed="true"] {
+  background: #e9ba621c;
+  color: var(--acc);
+  box-shadow: inset 0 0 0 1px var(--acc);
+}
+.again {
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--mut);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.again:hover {
+  color: var(--acc);
 }
 input[type="range"] {
   -webkit-appearance: none;
@@ -532,10 +571,6 @@ input[type="range"]::-moz-range-thumb {
 input[type="range"]:focus-visible {
   outline: 1px dashed var(--acc);
   outline-offset: 2px;
-}
-.texture {
-  grid-template-columns: 52px 1fr;
-  margin-top: 10px;
 }
 .work {
   display: grid;
@@ -630,7 +665,7 @@ button.act {
   padding: 7px 13px;
   min-width: 86px;
   text-align: center;
-  font-size: 13px;
+  font-size: 14.5px;
   cursor: pointer;
   outline: 1px dashed #2a0f1690;
   outline-offset: -4px;
@@ -704,6 +739,17 @@ button.ghost:hover {
 .card {
   background: var(--ui);
 }
+/* The cloth and the work share one box; the work is its own compositing layer. */
+.card {
+  display: grid;
+}
+.card > * {
+  grid-area: 1 / 1;
+}
+.needlework {
+  will-change: transform;
+  contain: paint;
+}
 .card svg {
   display: block;
   width: 100%;
@@ -730,7 +776,7 @@ button.ghost:hover {
 }
 .pin span {
   display: block;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--mut);
   padding: 5px 2px 1px;
 }
@@ -745,7 +791,7 @@ button.ghost:hover {
   border: 1px dashed var(--stitch);
   border-radius: 50%;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
   padding: 0;
 }
@@ -761,7 +807,7 @@ button.ghost:hover {
   background: #00000022;
   cursor: pointer;
   color: var(--mut);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .patterns button:hover {
   border-color: var(--stitch);
@@ -781,7 +827,7 @@ button.ghost:hover {
   display: block;
   padding: 3px 0 1px;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 @media (max-width: 1180px) {
   .app {

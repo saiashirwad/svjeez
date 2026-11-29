@@ -28,7 +28,7 @@ export const dyeArgs = (model: StudioModel, ground: (typeof groundIds)[number]) 
   prefix: `dy-${ground}-`,
 });
 
-/** Cloths as patches cut with pinking shears, each in the chosen dye; then a row of dyes in the chosen cloth, and the chosen dye's name. */
+/** Cloths as small patches cut with pinking shears; then a row of dyes in the chosen cloth. Names are in titles and the header. */
 export const Cloths = (
   h: Html.H<StudioMessage>,
   model: StudioModel,
@@ -40,7 +40,12 @@ export const Cloths = (
       h.button
         .key(id)
         .class("patch")
-        .attrs({ type: "button", "aria-pressed": String(model.look.weave === id) })
+        .attrs({
+          type: "button",
+          title: WEAVES[id].name,
+          "aria-label": WEAVES[id].name,
+          "aria-pressed": String(model.look.weave === id),
+        })
         .style({ "--tilt": `${TILT[at % TILT.length]}deg` })
         .on("click", StudioMessage.PickedWeave({ weave: id }))
         .children(
@@ -48,7 +53,6 @@ export const Cloths = (
             .class("cut")
             .style({ clipPath: PINKED })
             .onMount(WriteSvg({ svg: drawnFor(patches, patchArgs(id)) })),
-          h.span.children(WEAVES[id].name),
         ),
     ),
   ),
@@ -60,6 +64,7 @@ export const Cloths = (
         .attrs({
           type: "button",
           title: GROUNDS[id].name,
+          "aria-label": GROUNDS[id].name,
           "aria-pressed": String(model.look.ground === id),
         })
         .on("click", StudioMessage.PickedGround({ ground: id }))
@@ -70,6 +75,5 @@ export const Cloths = (
             .onMount(WriteSvg({ svg: drawnFor(dyes, dyeArgs(model, id)) })),
         ),
     ),
-    h.span.class("dye-name").children(GROUNDS[model.look.ground].name),
   ),
 ];
