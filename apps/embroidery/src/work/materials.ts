@@ -193,22 +193,24 @@ export const WEAVES = {
   },
   velvet: {
     name: "Velvet",
+    // Pile, not weave: matte and deep. It drinks the light, so the dye goes darker where the pile stands and only
+    // a little lighter where it was brushed flat; no shine. A dense soft grain, and the edges falling into shadow.
     grain: [
       {
-        frequency: [0.003, 0.008],
+        frequency: [0.004, 0.006],
         seed: 9,
         octaves: 2,
         stops: [
-          [0, "#00000048"],
-          [0.5, "#00000000"],
-          [1, "#FFFFFF0C"],
+          [0, "#00000050"],
+          [0.55, "#00000018"],
+          [1, "#FFFFFF08"],
         ],
       },
-      { frequency: [0.8, 0.8], seed: 2, octaves: 1, stops: shade("#00000038", "#FFFFFF1A") },
+      { frequency: [1.4, 1.4], seed: 2, octaves: 2, stops: shade("#00000030", "#FFFFFF08") },
     ],
     sheen: [
-      [0, "#FFFFFF00"],
-      [0.5, "#FFFFFF0A"],
+      [0, "#00000040"],
+      [0.5, "#00000000"],
       [1, "#00000040"],
     ],
   },
