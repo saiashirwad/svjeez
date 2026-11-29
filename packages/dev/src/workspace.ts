@@ -1,463 +1,140 @@
 import {
-  EASES,
-  applySplices,
+  Session,
+  StorageError,
+  asEdits,
   assign,
   candidatesFor,
-  discover,
   extract,
   importsOf,
-  isSpan,
   valuesOf,
   view,
   writeAll,
 } from "@svjeez/live";
-import type {
-  Control,
-  ControlView,
-  Controls,
-  Files,
-  InvalidValue,
-  Signal,
-  SignalValue,
-  Signals,
-  Splice,
-  StaleSource,
-} from "@svjeez/live";
+import type { Builder, Edit, Files, SignalValue, State } from "@svjeez/live";
 import {
+  Cause,
   Context,
-  Data,
+  Duration,
   Effect,
+  Exit,
+  Fiber,
+  FiberHandle,
   FileSystem,
   Layer,
-  Match,
   Path,
   Predicate,
-  PubSub,
+  RcMap,
   Ref,
-  Result,
-  Semaphore,
+  Stream,
+  SubscriptionRef,
 } from "effect";
-import type { LaneReport } from "svjeez/render";
-import { buildScene, forget, isBuildFailed } from "./builder.ts";
-import type { BuildFailed, Built } from "./builder.ts";
+import { Refused, messageOf } from "./api.ts";
+import type { Failure, Preview, Stale, StateView, Variant } from "./api.ts";
 import { scenesIn } from "./scenes.ts";
-import { codeOf, laneNames } from "./code.ts";
-import type { CircleCenter, Token } from "./code.ts";
+import { controlsOf, previewView, shown, signalsOf, stateView, sweep } from "./views.ts";
 
-/** A request the workspace cannot do as asked: no scene open, no such control, nothing to undo. Said to the person. */
-export class Refused extends Data.TaggedError("Refused")<{
-  readonly message: string;
-}> {}
+/** Dependencies, build output and dot files need no rebuild. */
+const IGNORED = /(?:^|\/)(?:node_modules|dist|package-dist|\.[^/]*)(?:\/|$)|\.svg$/;
 
-export type Failure = Refused | BuildFailed | InvalidValue | StaleSource;
+/** A module a scene may import, so a change to one rebuilds it. */
+const MODULE = /\.[cm]?[jt]sx?$/;
 
-export const messageOf = (failure: Failure): string =>
-  Match.value(failure).pipe(
-    Match.tagsExhaustive({
-      Refused: (refused) => refused.message,
-      BuildFailed: (failed) => failed.message,
-      InvalidValue: (invalid) => invalid.target + ": " + invalid.issue,
-      StaleSource: (stale) => stale.file + " changed on disk since this was planned. Try again.",
-    }),
-  );
-
-/** One file of a kept change: the whole file before and after, so undo restores exactly what was there. */
-export interface Change {
-  readonly file: string;
-  readonly before: string;
-  readonly after: string;
-}
-
-/** One kept change: every file it wrote. A control that sets values in two files is one step to undo. */
-export interface Entry {
-  readonly label: string;
-  readonly changes: ReadonlyArray<Change>;
-}
-
-interface History {
-  readonly entries: ReadonlyArray<Entry>;
-  /** How many entries are applied; the ones after it are there to redo. */
-  readonly at: number;
-}
-
-interface Open {
-  readonly code: ReturnType<typeof codeOf>;
-  readonly file: string;
-  readonly text: string;
-  /** The scene and the local files it imports, by path, as they were read. */
-  readonly files: Files;
-  readonly signals: Signals;
-  readonly controls: Controls;
-  readonly controlsError?: string;
-  readonly built?: Built;
-  readonly error?: string;
-}
-
-/** A span of a lane, and the span signal it was written with when one matches it. */
-export type LaneSpan = LaneReport["spans"][number] & {
-  /** The signal that writes this move: its chain step when the lane is one, else a span literal. */
-  readonly signal?: string;
-};
-
-export type LaneEase = NonNullable<LaneSpan["ease"]>;
-
-export interface LaneView extends Omit<LaneReport, "spans"> {
-  readonly spans: ReadonlyArray<LaneSpan>;
-}
-
-export type Group = "derived" | "const" | "field" | "param" | "span" | "prop" | "chain" | "literal";
-
-export type GroupedControl = ControlView & { readonly group: Group };
-
-export interface Mark {
-  readonly key: string;
-  readonly from: number;
-  readonly to: number;
-  /** Where the source reads a named signal, rather than where it is written. */
-  readonly use?: true;
-}
-
-/** Everything the page draws, as JSON. */
-export interface StateView {
-  readonly tokens: ReadonlyArray<Token>;
-  /** Radius signal to its named center point. */
-  readonly centers: Readonly<Record<string, CircleCenter>>;
-  readonly mode: "file" | "project";
-  readonly root: string;
-  readonly scenes: ReadonlyArray<string>;
-  readonly version: number;
-  readonly file?: string;
-  readonly name?: string;
-  readonly source?: string;
-  readonly svg?: string;
-  readonly warnings: ReadonlyArray<string>;
-  readonly lanes: ReadonlyArray<LaneView>;
-  readonly duration?: number;
-  readonly loop?: boolean;
-  readonly ms?: number;
-  readonly error?: string;
-  readonly controlsError?: string;
-  readonly controls: ReadonlyArray<GroupedControl>;
-  /** Where every signal is written, for the source pane to mark. */
-  readonly marks: ReadonlyArray<Mark>;
-  readonly log: { readonly labels: ReadonlyArray<string>; readonly at: number };
-}
-
-export type Event =
-  | { readonly type: "build"; readonly version: number }
-  | { readonly type: "scenes" };
-
-export interface Preview {
-  readonly svg: string;
-  readonly ms: number;
-  readonly duration?: number;
-  readonly lanes: ReadonlyArray<LaneView>;
-  readonly warnings: ReadonlyArray<string>;
-}
-
-export interface Variant {
-  readonly value: SignalValue;
-  readonly svg?: string;
-  readonly error?: string;
-}
-
-const refuse = (message: string) => Effect.fail(new Refused({ message }));
-
-const GROUPS: ReadonlyArray<Group> = [
-  "derived",
-  "const",
-  "field",
-  "param",
-  "span",
-  "prop",
-  "chain",
-  "literal",
-];
-
-const groupOf = (control: Control): Group =>
-  control.origin === "pad" || control.origin === "derived" ? "derived" : control.origin;
-
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
-
-/** A chain step is a time, not a keyframe's: those make no moves of their own. */
-const stepsOf = (signals: Signals): Map<string, Array<Signal>> => {
-  const chains = new Map<string, Array<Signal>>();
-
-  for (const signal of Object.values(signals)) {
-    if (signal.step && signal.step.kind !== "frame") {
-      chains.set(signal.step.chain, [...(chains.get(signal.step.chain) ?? []), signal]);
-    }
-  }
-
-  for (const steps of chains.values()) {
-    steps.sort((a, b) => (a.step?.index ?? 0) - (b.step?.index ?? 0));
-  }
-
-  return chains;
-};
-
-/**
- * The step of a chain behind each move of a lane: the chain's steps in order, each one the next move that has its
- * span's start and length (a `rewind` its length), so equal spans in different chains are told apart. A chain
- * counts only when every one of its steps is found; the one that explains the most moves wins, the nearest to the
- * lane's line when several do.
- */
-const alignChain = (
-  lane: LaneReport,
-  chains: ReadonlyMap<string, ReadonlyArray<Signal>>,
-): Map<number, string> => {
-  let best = new Map<number, string>();
-  let bestGap = Infinity;
-
-  for (const steps of chains.values()) {
-    const found = new Map<number, string>();
-    let from = 0;
-
-    if (lane.source && steps[0]?.sites[0].file !== lane.source.file) {
-      continue;
-    }
-
-    for (const signal of steps) {
-      const at = lane.spans.findIndex((span, i) => i >= from && fits(signal, span));
-
-      if (at === -1) {
-        continue;
-      }
-      found.set(at, signal.key);
-      from = at + 1;
-    }
-
-    if (found.size < steps.length) {
-      continue;
-    }
-    const gap = Math.abs((steps[0]?.line ?? 0) - (lane.source?.line ?? 0));
-
-    if (found.size > best.size || (found.size === best.size && found.size > 0 && gap < bestGap)) {
-      best = found;
-      bestGap = gap;
-    }
-  }
-
-  return best;
-};
-
-const fits = (signal: Signal, span: LaneReport["spans"][number]) =>
-  isSpan(signal.value)
-    ? near(signal.value.start, span.start) && near(signal.value.duration, span.duration)
-    : signal.kind === "number" && near(Number(signal.value), span.duration);
-
-/**
- * A lane's spans, each with the signal it was written with: its step of a chain when the lane is one, else a span
- * literal with the span's start and length, in the file the lane was written in, nearest the lane's line.
- */
-const lanesOf = (
-  lanes: ReadonlyArray<LaneReport>,
-  signals: Signals,
-  nameOf: ReturnType<typeof laneNames>,
-): Array<LaneView> => {
-  const spans = Object.values(signals).filter((signal) => signal.kind === "span");
-  const chains = stepsOf(signals);
-
-  return lanes.map((lane) => {
-    const aligned = alignChain(lane, chains);
-
-    return {
-      ...lane,
-      name: nameOf(lane),
-      spans: lane.spans.map((span, index) => {
-        const line = lane.source?.line ?? 0;
-        const step = aligned.get(index);
-
-        const matches = spans
-          .filter(
-            (signal) =>
-              signal.origin !== "chain" &&
-              fits(signal, span) &&
-              (lane.source === undefined || signal.sites[0].file === lane.source.file),
-          )
-          .sort((a, b) => Math.abs(a.line - line) - Math.abs(b.line - line));
-
-        const signal = step ?? matches[0]?.key;
-
-        return {
-          ...span,
-          ...(signal !== undefined && { signal }),
-        };
-      }),
-    };
-  });
-};
-
-const isNumberValue = (value: SignalValue): value is number => typeof value === "number";
-
-const round = (value: number, step: number) => {
-  const places = Math.max(0, Math.ceil(-Math.log10(step)));
-
-  return Number((Math.round(value / step) * step).toFixed(places));
-};
-
-/** A control value as the person wrote it, for a log label. */
-const shown = (value: SignalValue): string =>
-  isSpan(value)
-    ? "span(" + value.start + ", " + value.duration + ")"
-    : Array.isArray(value)
-      ? "[" + value.join(", ") + "]"
-      : String(value);
-
-/** `count` values across a control's whole range, for small multiples. */
-export const sweep = (
-  control: ControlView,
-  signals: Signals,
-  count = 5,
-): ReadonlyArray<SignalValue> => {
-  const { value } = control;
-  const range = "range" in control ? control.range : undefined;
-
-  if (control.kind === "ease") {
-    return EASES;
-  }
-
-  if (control.kind === "boolean") {
-    return [false, true];
-  }
-
-  if ("options" in control && control.options) {
-    return control.options;
-  }
-
-  if (control.kind === "color") {
-    return [
-      ...new Set([
-        value,
-        ...Object.values(signals).flatMap((signal) =>
-          signal.kind === "color" ? [signal.value] : [],
-        ),
-      ]),
-    ].slice(0, count);
-  }
-
-  if (control.kind === "span" && isSpan(value)) {
-    const last = Math.max(value.start * 2, (range?.max ?? 1) - value.duration, 0.5);
-
-    return Array.from({ length: count }, (_, i) => ({
-      start: round((last * i) / (count - 1), 0.01),
-      duration: value.duration,
-    }));
-  }
-
-  if (isNumberValue(value) && range) {
-    return [
-      ...new Set(
-        Array.from({ length: count }, (_, i) =>
-          round(range.min + ((range.max - range.min) * i) / (count - 1), range.step),
-        ),
-      ),
-    ];
-  }
-
-  return [];
-};
-
-const viewsOf = (open: Open): Array<GroupedControl> => {
-  const values = valuesOf(open.signals);
-
-  return Object.entries(open.controls)
-    .map(([key, control]) => ({
-      ...view(key, control, open.signals, values),
-      group: groupOf(control),
-    }))
-    .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
-};
-
-/** What the source says, rendered: the signals and controls it declares, and what it builds to. */
-const read = (file: string, text: string, built: Built | BuildFailed, others: Files): Open => {
-  const files = { ...others, [file]: text };
-  const signals = discover(files, file);
-  const failed = isBuildFailed(built) ? built : undefined;
-  const made = isBuildFailed(built) ? undefined : built;
-  let controls: Controls = signals;
-  let controlsError: string | undefined;
-
-  if (made?.controls) {
-    try {
-      controls = made.controls(signals);
-    } catch (error) {
-      controlsError =
-        "export const controls threw, so the signals are shown as they are: " +
-        (error instanceof Error ? error.message : String(error));
-    }
-  }
-
-  return {
-    file,
-    text,
-    files,
-    signals,
-    controls,
-    code: codeOf(file, text, signals),
-    ...(controlsError !== undefined && { controlsError }),
-    ...(made && { built: made }),
-    ...(failed && { error: failed.message }),
-  };
-};
-
-export interface WorkspaceShape {
-  readonly events: PubSub.PubSub<Event>;
-  readonly state: Effect.Effect<StateView>;
-  readonly svg: Effect.Effect<string>;
-  readonly open: (file: string) => Effect.Effect<StateView, Failure>;
-  readonly preview: (
-    key: string,
-    value: SignalValue,
-  ) => Effect.Effect<Preview | { readonly stale: true }, Failure>;
-  readonly commit: (key: string, value: SignalValue) => Effect.Effect<StateView, Failure>;
-  /** Turns a literal into a constant named `name`: both edits are one entry in the log. */
-  readonly extract: (key: string, name: string) => Effect.Effect<StateView, Failure>;
-  readonly variants: (key: string) => Effect.Effect<ReadonlyArray<Variant>, Failure>;
-  readonly undo: Effect.Effect<StateView, Failure>;
-  readonly redo: Effect.Effect<StateView, Failure>;
-  /** Files under the root changed on disk: rebuild, unless the only change is a write this workspace made itself. */
-  readonly changed: (paths: ReadonlyArray<string>) => Effect.Effect<void>;
-}
+const STALE: Stale = { _tag: "Stale" };
 
 export interface WorkspaceOptions {
   readonly root: string;
   readonly mode: "file" | "project";
   /** The scene to open first. */
   readonly file?: string;
-  /** Modules under this directory are never re-imported: the svjeez checkout the server itself runs on. */
-  readonly keep?: string;
 }
 
+/** One opened scene: its session, and how long its last build took. */
+interface Opened {
+  readonly file: string;
+  readonly session: Context.Service.Shape<typeof Session>;
+  readonly took: Ref.Ref<number>;
+}
+
+export interface WorkspaceShape {
+  readonly state: Effect.Effect<StateView>;
+  /** The state now, then again each time the open scene or the scene list changes. */
+  readonly views: Stream.Stream<StateView>;
+  /** The open scene's last picture. */
+  readonly svg: Effect.Effect<string>;
+  readonly open: (file: string) => Effect.Effect<StateView, Failure>;
+  /** Builds a control at `value` without keeping it. A newer preview makes this one answer `Stale`. */
+  readonly preview: (key: string, value: SignalValue) => Effect.Effect<Preview | Stale, Failure>;
+  readonly commit: (key: string, value: SignalValue) => Effect.Effect<StateView, Failure>;
+  /** Turns a literal into a constant named `name`: both edits are one entry in the history. */
+  readonly extract: (key: string, name: string) => Effect.Effect<StateView, Failure>;
+  /** The scene across a control's range. A newer sweep makes this one answer `Stale`. */
+  readonly variants: (key: string) => Effect.Effect<ReadonlyArray<Variant> | Stale, Failure>;
+  readonly undo: Effect.Effect<StateView, Failure>;
+  readonly redo: Effect.Effect<StateView, Failure>;
+  /** Files under the root changed on disk: rescan the scenes, and take in what the open scene reads. */
+  readonly changed: (paths: ReadonlyArray<string>) => Effect.Effect<void>;
+}
+
+const refuse = (message: string) => Effect.fail(new Refused({ message }));
+
+/** The edits that change a file, of `edits` made against `files`. */
+const changing = (files: Files, edits: ReadonlyArray<Edit>) =>
+  edits.filter((edit) => !(edit.op === "replaceFile" && edit.text === files[edit.file]));
+
+/** The files a set of whole-file edits leaves, by path. */
+const filesAfter = (files: Files, edits: ReadonlyArray<Edit>): Files => ({
+  ...files,
+  ...Object.fromEntries(
+    edits.flatMap((edit) => (edit.op === "replaceFile" ? [[edit.file, edit.text]] : [])),
+  ),
+});
+
+/** The control `key` of a scene, and the edits that set it to `value`. */
+const editsFor = (now: State, key: string, value: SignalValue) =>
+  Effect.gen(function* () {
+    const signals = signalsOf(now);
+    const { controls } = controlsOf(now);
+    const control = Object.hasOwn(controls, key) ? controls[key] : undefined;
+
+    if (!control) {
+      return yield* refuse("The scene has no control " + key + " now. It may have been renamed.");
+    }
+    const updates = yield* Effect.try({
+      try: () => assign(control, value, valuesOf(signals)),
+      catch: (error) =>
+        new Refused({
+          message:
+            key + ": its set threw: " + (error instanceof Error ? error.message : String(error)),
+        }),
+    });
+    const edits = yield* asEdits(now.files, yield* writeAll(signals, updates));
+
+    return { control, edits: changing(now.files, edits) };
+  });
+
+/** Waits for a fiber of a latest-wins handle: `Stale` when a newer one interrupted it. */
+const latest = <A, E>(fiber: Fiber.Fiber<A, E>): Effect.Effect<A | Stale, E> =>
+  Effect.flatMap(Fiber.await(fiber), (exit): Effect.Effect<A | Stale, E> =>
+    Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) ? Effect.succeed(STALE) : exit,
+  );
+
 /**
- * The open scene, its edit history and the builds that draw it. Every build goes through one permit, so at most one is
- * in flight; a preview that waited behind a newer one is dropped without building.
+ * The scenes under the root and one live `Session` per scene opened, kept while the server runs so a scene opened
+ * again has its history. Each session writes what it keeps to disk; a watcher hands back what changed there.
  */
-const makeWorkspace = (
-  options: WorkspaceOptions,
-): Effect.Effect<WorkspaceShape, never, FileSystem.FileSystem | Path.Path> =>
+const makeWorkspace = (options: WorkspaceOptions) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const { root, mode } = options;
     const services = Effect.provideService(FileSystem.FileSystem, fs);
-    const permit = yield* Semaphore.make(1);
-    const events = yield* PubSub.unbounded<Event>();
-    const current = yield* Ref.make<Open | undefined>(undefined);
-    const histories = yield* Ref.make(new Map<string, History>());
-    const version = yield* Ref.make(0);
-    const scenes = yield* Ref.make<ReadonlyArray<string>>([]);
-    let previews = 0;
-    let sweeps = 0;
 
-    /** The modules a rebuild must read afresh: everything under the root but node_modules and svjeez itself, and the scene's own files. */
-    const dropping = (files: Files) => (key: string) =>
-      Object.hasOwn(files, key) ||
-      (key.startsWith(options.root + "/") &&
-        !key.includes("/node_modules/") &&
-        (options.keep === undefined || !key.startsWith(options.keep + "/")));
-
-    const built = (file: string, text?: string, others?: Files, files: Files = {}) =>
-      buildScene(path, file, text, others, dropping(files)).pipe(permit.withPermits(1));
+    const scenes = yield* SubscriptionRef.make<ReadonlyArray<string>>(
+      options.file === undefined ? [] : [path.relative(root, options.file)],
+    );
+    const current = yield* SubscriptionRef.make<Opened | undefined>(undefined);
+    const previews = yield* FiberHandle.make();
+    const sweeps = yield* FiberHandle.make();
 
     /** The local files a scene imports, one level, and what those re-export: `import { theme } from "../theme"` reads colors.ts. */
     const localFiles = (file: string, text: string): Effect.Effect<Files> =>
@@ -498,386 +175,278 @@ const makeWorkspace = (
         return found;
       });
 
-    /** What a set of splices changes: the files that read differently after them, by path. */
-    const changesOf = (open: Open, splices: ReadonlyArray<Splice>) =>
-      Effect.map(applySplices(open.files, splices), (next) =>
-        Object.fromEntries(
-          Object.entries(next).filter(([name, text]) => text !== open.files[name]),
-        ),
+    /** Runs a step that builds, and keeps how long it took for the page. */
+    const timed = <A, E>(opened: Opened, effect: Effect.Effect<A, E>) =>
+      Effect.timed(effect).pipe(
+        Effect.tap(([took]) => Ref.set(opened.took, Duration.toMillis(took))),
+        Effect.map(([, value]) => value),
       );
 
-    /** The files of a change other than the scene itself. */
-    const othersOf = (open: Open, changes: Files): Files =>
-      Object.fromEntries(Object.entries(changes).filter(([name]) => name !== open.file));
+    /** Dev writes whole files, so every edit a session keeps is a file to write back. */
+    const afterEdit = (next: State, change: { readonly edits: ReadonlyArray<Edit> }) =>
+      Effect.forEach(
+        change.edits,
+        (edit) =>
+          edit.op === "replaceFile"
+            ? fs.writeFileString(edit.file, next.files[edit.file] ?? edit.text).pipe(
+                Effect.mapError(
+                  (error) =>
+                    new StorageError({
+                      reason: "Cannot write " + edit.file + ": " + error.message,
+                    }),
+                ),
+              )
+            : Effect.void,
+        { discard: true },
+      );
 
-    const historyOf = (file: string) =>
-      Effect.map(Ref.get(histories), (all) => all.get(file) ?? { entries: [], at: 0 });
-
-    const state: Effect.Effect<StateView> = Effect.gen(function* () {
-      const open = yield* Ref.get(current);
-      const history = open ? yield* historyOf(open.file) : { entries: [], at: 0 };
-      const made = open?.built;
-
-      return {
-        mode: options.mode,
-        tokens: open?.code.tokens ?? [],
-        centers: open?.code.centers ?? {},
-        root: options.root,
-        scenes: yield* Ref.get(scenes),
-        version: yield* Ref.get(version),
-        ...(open && {
-          file: path.relative(options.root, open.file) || path.basename(open.file),
-          name: path.basename(open.file),
-          source: open.text,
-          ...(open.error !== undefined && { error: open.error }),
-          ...(open.controlsError !== undefined && { controlsError: open.controlsError }),
-        }),
-        ...(made && {
-          svg: made.svg,
-          ms: Math.round(made.ms),
-          ...made.clock,
-        }),
-        warnings: made?.warnings ?? [],
-        lanes: made && open ? lanesOf(made.lanes, open.signals, open.code.laneName) : [],
-        controls: open ? viewsOf(open) : [],
-        marks: open
-          ? Object.values(open.signals).flatMap((signal) => [
-              ...signal.sites.flatMap((site) =>
-                site.file === open.file ? [{ key: signal.key, from: site.from, to: site.to }] : [],
+    const sessions = yield* RcMap.make({
+      lookup: (file: string) =>
+        Effect.gen(function* () {
+          const text = yield* fs
+            .readFileString(file)
+            .pipe(
+              Effect.mapError(
+                (error) => new Refused({ message: "Cannot read " + file + ": " + error.message }),
               ),
-              ...(signal.uses ?? []).flatMap((site) =>
-                site.file === open.file
-                  ? [{ key: signal.key, from: site.from, to: site.to, use: true as const }]
-                  : [],
-              ),
-            ])
-          : [],
-        log: { labels: history.entries.map((entry) => entry.label), at: history.at },
-      };
-    });
-
-    const publish = (event: Event) => PubSub.publish(events, event).pipe(Effect.asVoid);
-
-    /** Reads the file, builds it, and keeps the last good drawing when the new build fails. */
-    const reload = (file: string) =>
-      Effect.gen(function* () {
-        const text = yield* fs
-          .readFileString(file)
-          .pipe(
-            Effect.mapError(
-              (error) => new Refused({ message: "Cannot read " + file + ": " + error.message }),
+            );
+          const files = { ...(yield* localFiles(file, text)), [file]: text };
+          const [took, context] = yield* Effect.timed(
+            Layer.build(
+              Session.layer({ files, entry: file, onBuildFailure: "keep", hooks: { afterEdit } }),
             ),
           );
 
-        const others = yield* localFiles(file, text);
-        const result = yield* built(file, text).pipe(Effect.result);
+          return {
+            file,
+            session: Context.get(context, Session),
+            took: yield* Ref.make(Duration.toMillis(took)),
+          } satisfies Opened;
+        }),
+      idleTimeToLive: Duration.infinity,
+    });
 
-        const next = read(
-          file,
-          text,
-          Result.isSuccess(result) ? result.success : result.failure,
-          others,
-        );
-
-        const before = yield* Ref.get(current);
-        const kept = next.built ?? (before?.file === file ? before.built : undefined);
-
-        yield* Ref.set(current, { ...next, ...(kept && { built: kept }) });
-        const at = yield* Ref.updateAndGet(version, (n) => n + 1);
-
-        yield* Effect.log(
-          next.error === undefined
-            ? "built " + path.basename(file) + " in " + Math.round(next.built?.ms ?? 0) + " ms"
-            : "failed " + path.basename(file) + ": " + next.error.split("\n")[0],
-        );
-        yield* publish({ type: "build", version: at });
-      });
-
-    const opened = Ref.get(current).pipe(
-      Effect.filterOrElse(Predicate.isNotUndefined, () => refuse("No scene is open. Pick one.")),
-    );
-
-    const controlOf = (open: Open, key: string) =>
-      Object.hasOwn(open.controls, key) && open.controls[key]
-        ? Effect.succeed(open.controls[key])
-        : refuse("The scene has no control " + key + " now. It may have been renamed.");
-
-    /** The files a control set to `value` would change, by path, with the text each would have. */
-    const changesFor = (open: Open, key: string, value: SignalValue) =>
+    /**
+     * Takes into a session what changed on disk: the files it holds whose text is not what it has (its own writes
+     * are), and the files its scene now imports. A changed module it does not hold rebuilds it as it is.
+     */
+    const refresh = (opened: Opened, paths: ReadonlyArray<string>) =>
       Effect.gen(function* () {
-        const control = yield* controlOf(open, key);
+        const { files } = yield* SubscriptionRef.get(opened.session.state);
+        const changed: Record<string, string> = {};
 
-        const updates = yield* Effect.try({
-          try: () => assign(control, value, valuesOf(open.signals)),
-          catch: (error) =>
-            new Refused({
-              message:
-                key +
-                ": its set threw: " +
-                (error instanceof Error ? error.message : String(error)),
-            }),
-        });
+        for (const file of paths.filter((each) => Object.hasOwn(files, each))) {
+          const disk = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => undefined));
 
-        const splices = yield* writeAll(open.signals, updates);
-
-        return yield* changesOf(open, splices);
-      });
-
-    const write = (file: string, text: string) =>
-      fs
-        .writeFileString(file, text)
-        .pipe(
-          Effect.mapError(
-            (error) => new Refused({ message: "Cannot write " + file + ": " + error.message }),
-          ),
-        );
-
-    /** Forgets what other modules loaded from a file that is not the scene, so the next build reads the new one. */
-    const refreshed = (open: Open, files: Files) => {
-      if (Object.keys(files).some((name) => name !== open.file)) {
-        forget(dropping(open.files));
-      }
-    };
-
-    const keep = (open: Open, label: string, changes: Files) =>
-      Effect.gen(function* () {
-        for (const [file, after] of Object.entries(changes)) {
-          yield* write(file, after);
-        }
-        refreshed(open, changes);
-        yield* Ref.update(histories, (all) => {
-          const history = all.get(open.file) ?? { entries: [], at: 0 };
-
-          const entries = [
-            ...history.entries.slice(0, history.at),
-            {
-              label,
-              changes: Object.entries(changes).map(([file, after]) => ({
-                file,
-                before: open.files[file] ?? "",
-                after,
-              })),
-            },
-          ];
-
-          return new Map(all).set(open.file, { entries, at: entries.length });
-        });
-      });
-
-    const step = (by: 1 | -1) =>
-      Effect.gen(function* () {
-        const open = yield* opened;
-        const history = yield* historyOf(open.file);
-        const entry = history.entries[by === -1 ? history.at - 1 : history.at];
-
-        if (!entry) {
-          return yield* refuse(by === -1 ? "Nothing to undo." : "Nothing to redo.");
-        }
-
-        for (const change of entry.changes) {
-          const disk = yield* fs.readFileString(change.file).pipe(Effect.orElseSucceed(() => ""));
-
-          if (disk !== (by === -1 ? change.after : change.before)) {
-            return yield* refuse(
-              path.basename(change.file) +
-                " changed on disk since that edit, so " +
-                (by === -1 ? "undo" : "redo") +
-                " would lose the change. Edit it by hand.",
-            );
+          if (disk !== undefined && disk !== files[file]) {
+            changed[file] = disk;
           }
         }
 
-        const restored = Object.fromEntries(
-          entry.changes.map((change) => [change.file, by === -1 ? change.before : change.after]),
+        if (
+          Object.keys(changed).length === 0 &&
+          !paths.some((each) => !Object.hasOwn(files, each) && MODULE.test(each))
+        ) {
+          return;
+        }
+        const imported = yield* localFiles(
+          opened.file,
+          changed[opened.file] ?? files[opened.file] ?? "",
+        );
+        const added = Object.fromEntries(
+          Object.entries(imported).filter(([file]) => !Object.hasOwn(files, file)),
         );
 
-        for (const [file, text] of Object.entries(restored)) {
-          yield* write(file, text);
+        yield* timed(opened, opened.session.sync({ ...added, ...changed }));
+      });
+
+    const viewOf = (opened: Opened | undefined) =>
+      Effect.gen(function* () {
+        const scope = { root, mode, scenes: yield* SubscriptionRef.get(scenes) };
+
+        return opened
+          ? stateView(scope, {
+              file: opened.file,
+              state: yield* SubscriptionRef.get(opened.session.state),
+              ms: yield* Ref.get(opened.took),
+            })
+          : stateView(scope);
+      });
+
+    const state = Effect.flatMap(SubscriptionRef.get(current), viewOf);
+
+    const opened = SubscriptionRef.get(current).pipe(
+      Effect.filterOrElse(Predicate.isNotUndefined, () => refuse("No scene is open. Pick one.")),
+    );
+
+    /** What the open scene reads as now, with the session that holds it. */
+    const reading = Effect.gen(function* () {
+      const open = yield* opened;
+      const now = yield* SubscriptionRef.get(open.session.state);
+
+      return { open, now, signals: signalsOf(now), controls: controlsOf(now).controls };
+    });
+
+    const rescan = Effect.gen(function* () {
+      if (mode !== "project") {
+        return;
+      }
+      const found = yield* scenesIn(root).pipe(
+        services,
+        Effect.provideService(Path.Path, path),
+        Effect.orElseSucceed((): ReadonlyArray<string> => []),
+      );
+      const before = yield* SubscriptionRef.get(scenes);
+
+      if (found.join("\n") !== before.join("\n")) {
+        yield* SubscriptionRef.set(scenes, found);
+      }
+    });
+
+    const open = (file: string) =>
+      Effect.gen(function* () {
+        const target = path.resolve(root, file);
+
+        if (
+          mode === "project" &&
+          !(yield* SubscriptionRef.get(scenes)).includes(path.relative(root, target))
+        ) {
+          return yield* refuse(file + " is not one of the scenes under " + root + ".");
         }
-        refreshed(open, restored);
-        yield* Ref.update(histories, (all) =>
-          new Map(all).set(open.file, { ...history, at: history.at + by }),
-        );
-        yield* reload(open.file);
+        const scene = yield* RcMap.get(sessions, target).pipe(Effect.scoped);
+        const { files } = yield* SubscriptionRef.get(scene.session.state);
+
+        yield* refresh(scene, Object.keys(files));
+        yield* SubscriptionRef.set(current, scene);
 
         return yield* state;
       });
 
-    const rescan = Effect.gen(function* () {
-      if (options.mode !== "project") {
-        return;
-      }
+    const changed = (paths: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        yield* rescan;
+        const open = yield* SubscriptionRef.get(current);
 
-      const found = yield* scenesIn(options.root).pipe(
-        services,
-        Effect.provideService(Path.Path, path),
-        Effect.orElseSucceed(() => []),
-      );
-
-      const before = yield* Ref.get(scenes);
-
-      yield* Ref.set(scenes, found);
-
-      if (found.join("\n") !== before.join("\n")) {
-        yield* publish({ type: "scenes" });
-      }
-    });
+        if (open) {
+          yield* refresh(open, paths);
+        }
+      });
 
     yield* rescan;
 
     if (options.file !== undefined) {
-      yield* reload(options.file).pipe(Effect.ignore);
+      yield* open(options.file);
     }
 
+    const pending = new Set<string>();
+
+    yield* fs.watch(root, { recursive: true }).pipe(
+      Stream.map((event) => path.resolve(root, event.path)),
+      Stream.filter((file) => !IGNORED.test(path.relative(root, file))),
+      Stream.tap((file) => Effect.sync(() => pending.add(file))),
+      Stream.debounce(Duration.millis(80)),
+      Stream.runForEach(() => {
+        const paths = [...pending];
+
+        pending.clear();
+
+        return changed(paths);
+      }),
+      Effect.catch((error) => Effect.logWarning("Stopped watching " + root + ": " + error.message)),
+      Effect.forkScoped,
+    );
+
     const workspace: WorkspaceShape = {
-      events,
       state,
-      svg: Effect.map(Ref.get(current), (open) => open?.built?.svg ?? ""),
-      open: (file) =>
-        Effect.gen(function* () {
-          const target = path.resolve(options.root, file);
-          const known = yield* Ref.get(scenes);
-
-          if (options.mode === "project" && !known.includes(path.relative(options.root, target))) {
-            return yield* refuse(file + " is not one of the scenes under " + options.root + ".");
-          }
-          yield* reload(target);
-
-          return yield* state;
-        }),
+      views: Stream.merge(
+        SubscriptionRef.changes(current).pipe(
+          Stream.switchMap((open) => (open ? open.session.changes : Stream.make(undefined))),
+        ),
+        SubscriptionRef.changes(scenes),
+      ).pipe(Stream.mapEffect(() => state)),
+      svg: Effect.map(state, (now) => now.svg ?? ""),
+      open,
       preview: (key, value) =>
         Effect.gen(function* () {
-          const open = yield* opened;
-          const changes = yield* changesFor(open, key, value);
-          const mine = ++previews;
+          const { open, now } = yield* reading;
+          const { edits } = yield* editsFor(now, key, value);
 
-          sweeps++;
-          const started = performance.now();
-
-          const build = buildScene(
-            path,
-            open.file,
-            changes[open.file] ?? open.text,
-            othersOf(open, changes),
-            dropping(open.files),
+          yield* FiberHandle.clear(sweeps);
+          const answer = yield* latest(
+            yield* Effect.timed(open.session.preview(edits)).pipe(FiberHandle.run(previews)),
           );
 
-          const made = yield* permit.withPermits(1)(
-            Effect.suspend((): Effect.Effect<Built | undefined, BuildFailed> =>
-              mine === previews ? build : Effect.undefined,
-            ),
-          );
-
-          if (!made) {
-            return { stale: true } as const;
+          if ("_tag" in answer) {
+            return answer;
           }
-          const signals = discover({ ...open.files, ...changes }, open.file);
+          const [took, made] = answer;
 
-          return {
-            svg: made.svg,
-            ms: Math.round(performance.now() - started),
-            warnings: made.warnings,
-            lanes: lanesOf(
-              made.lanes,
-              signals,
-              laneNames(open.file, changes[open.file] ?? open.text),
-            ),
-            ...(made.clock && { duration: made.clock.duration }),
-          };
+          return previewView(
+            made.rendered,
+            filesAfter(now.files, edits),
+            open.file,
+            made.signals,
+            Duration.toMillis(took),
+          );
         }),
       commit: (key, value) =>
         Effect.gen(function* () {
-          const open = yield* opened;
-          const changes = yield* changesFor(open, key, value);
+          const { open, now, signals } = yield* reading;
+          const { control, edits } = yield* editsFor(now, key, value);
 
-          if (Object.keys(changes).length > 0) {
-            const control = yield* controlOf(open, key);
-            const was = view(key, control, open.signals, valuesOf(open.signals)).value;
+          if (edits.length > 0) {
+            const was = view(key, control, signals, valuesOf(signals)).value;
 
-            yield* keep(
+            yield* timed(
               open,
-              (control.label || key) + ": " + shown(was) + " → " + shown(value),
-              changes,
+              open.session.apply(edits, {
+                label: (control.label || key) + ": " + shown(was) + " → " + shown(value),
+              }),
             );
           }
-
-          yield* reload(open.file);
 
           return yield* state;
         }),
       extract: (key, name) =>
         Effect.gen(function* () {
-          const open = yield* opened;
-          const signal = Object.hasOwn(open.signals, key) ? open.signals[key] : undefined;
+          const { open, now, signals } = yield* reading;
+          const signal = Object.hasOwn(signals, key) ? signals[key] : undefined;
 
           if (!signal) {
             return yield* refuse("The scene has no literal " + key + " now.");
           }
-          const splices = yield* extract(open.files, signal, name);
+          const edits = yield* asEdits(now.files, yield* extract(now.files, signal, name));
 
-          yield* keep(
+          yield* timed(
             open,
-            "extract " + name + " from " + signal.label,
-            yield* changesOf(open, splices),
+            open.session.apply(edits, { label: "extract " + name + " from " + signal.label }),
           );
-          yield* reload(open.file);
 
           return yield* state;
         }),
       variants: (key) =>
         Effect.gen(function* () {
-          const open = yield* opened;
-          const control = yield* controlOf(open, key);
+          const { open, now, signals, controls } = yield* reading;
+          const control = Object.hasOwn(controls, key) ? controls[key] : undefined;
 
-          const values = sweep(
-            view(key, control, open.signals, valuesOf(open.signals)),
-            open.signals,
-          );
-
-          const mine = ++sweeps;
-
-          return yield* Effect.forEach(values, (value) =>
-            mine !== sweeps
-              ? Effect.succeed<Variant>({ value, error: "superseded" })
-              : changesFor(open, key, value).pipe(
-                  Effect.flatMap((changes) =>
-                    built(open.file, changes[open.file], othersOf(open, changes), open.files),
-                  ),
-                  Effect.map((made): Variant => ({ value, svg: made.svg })),
-                  Effect.catch((error) =>
-                    Effect.succeed<Variant>({ value, error: messageOf(error) }),
-                  ),
-                ),
-          );
-        }),
-      undo: step(-1),
-      redo: step(1),
-      changed: (paths) =>
-        Effect.gen(function* () {
-          yield* rescan;
-          const open = yield* Ref.get(current);
-
-          if (!open) {
-            return;
+          if (!control) {
+            return yield* refuse(
+              "The scene has no control " + key + " now. It may have been renamed.",
+            );
           }
+          const values = sweep(view(key, control, signals, valuesOf(signals)), signals);
+          const each = (value: SignalValue) =>
+            editsFor(now, key, value).pipe(
+              Effect.flatMap(({ edits }) => open.session.preview(edits)),
+              Effect.map((made): Variant => ({ value, svg: made.rendered.svg })),
+              Effect.catch((error) => Effect.succeed<Variant>({ value, error: messageOf(error) })),
+            );
 
-          const unchanged = yield* Effect.forEach(Object.entries(open.files), ([file, text]) =>
-            Effect.map(
-              fs.readFileString(file).pipe(Effect.orElseSucceed(() => text)),
-              (disk) => disk === text,
-            ),
-          );
-
-          if (
-            paths.every((changed) => Object.hasOwn(open.files, changed)) &&
-            unchanged.every(Boolean) &&
-            open.error === undefined
-          ) {
-            return;
-          }
-          forget(dropping(open.files));
-          yield* reload(open.file).pipe(Effect.ignore);
+          return yield* latest(yield* Effect.forEach(values, each).pipe(FiberHandle.run(sweeps)));
         }),
+      undo: Effect.flatMap(opened, (open) => Effect.andThen(timed(open, open.session.undo), state)),
+      redo: Effect.flatMap(opened, (open) => Effect.andThen(timed(open, open.session.redo), state)),
+      changed,
     };
 
     return workspace;
@@ -889,6 +458,6 @@ export class Workspace extends Context.Service<Workspace, WorkspaceShape>()(
 ) {
   static layer = (
     options: WorkspaceOptions,
-  ): Layer.Layer<Workspace, never, FileSystem.FileSystem | Path.Path> =>
+  ): Layer.Layer<Workspace, Failure, Builder | FileSystem.FileSystem | Path.Path> =>
     Layer.effect(Workspace, makeWorkspace(options));
 }

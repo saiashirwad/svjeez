@@ -2,6 +2,7 @@ import { highlightTree, tagHighlighter, tags } from "@lezer/highlight";
 import { syntax } from "@svjeez/live";
 import type { Signals } from "@svjeez/live";
 import type { LaneReport } from "svjeez/render";
+import type { CircleCenter, Token } from "./api.ts";
 
 const tones = tagHighlighter([
   { tag: tags.keyword, class: "k" },
@@ -11,18 +12,6 @@ const tones = tagHighlighter([
   { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], class: "f" },
   { tag: [tags.typeName, tags.className], class: "t" },
 ]);
-
-export interface Token {
-  readonly from: number;
-  readonly to: number;
-  readonly tone: string;
-}
-
-/** An unanchored `at` names the top-left of the circle's box; `offset` names its center. */
-export interface CircleCenter {
-  readonly key: string;
-  readonly corner: boolean;
-}
 
 /** Keep the map binding and enclosing component names that only the source, not the rendered node, carries. */
 export const laneNames = (file: string, text: string, tree = syntax(text)) => {
@@ -130,5 +119,5 @@ export const codeOf = (file: string, text: string, signals: Signals) => {
       }
     },
   });
-  return { tokens, centers: Object.fromEntries(centers), laneName: laneNames(file, text, tree) };
+  return { tokens, centers: Object.fromEntries(centers) };
 };

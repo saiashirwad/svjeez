@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, Layer, ManagedRuntime } from "effect";
+import { BunImport } from "../src/loader.ts";
 import { Workspace } from "../src/workspace.ts";
 
 const dir = new URL("./.work-files-" + process.pid + "/", import.meta.url).pathname;
@@ -23,7 +24,10 @@ const THEME = 'export { palette } from "./tokens";\n';
 const TOKENS = 'export const palette = { dot: 24, ink: "#3EE6D6" } as const;\n';
 
 const live = ManagedRuntime.make(
-  Workspace.layer({ root: dir, mode: "file", file: scene }).pipe(Layer.provide(BunServices.layer)),
+  Workspace.layer({ root: dir, mode: "file", file: scene }).pipe(
+    Layer.provide(BunImport(dir)),
+    Layer.provide(BunServices.layer),
+  ),
 );
 
 const run = <A, E>(effect: Effect.Effect<A, E, Workspace>) => live.runPromise(effect);
@@ -121,7 +125,10 @@ describe("a scene that imports its constants", () => {
     const root = new URL("../../../examples/", import.meta.url).pathname;
     const entry = root + "gpu-card/index.ts";
     const runtime = ManagedRuntime.make(
-      Workspace.layer({ root, mode: "file", file: entry }).pipe(Layer.provide(BunServices.layer)),
+      Workspace.layer({ root, mode: "file", file: entry }).pipe(
+        Layer.provide(BunImport(root)),
+        Layer.provide(BunServices.layer),
+      ),
     );
     try {
       const workspace = await runtime.runPromise(Workspace);

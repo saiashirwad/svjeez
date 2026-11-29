@@ -1,135 +1,139 @@
 import { BunHttpServer } from "@effect/platform-bun";
-import { SignalValue } from "@svjeez/live";
-import { Cause, Duration, Effect, Schema, Stream } from "effect";
+import { Data, Duration, Effect, Layer, Stream } from "effect";
 import type { Scope } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { HttpServerError } from "effect/http/HttpServerError";
-import { messageOf } from "./workspace.ts";
-import type { Failure, WorkspaceShape } from "./workspace.ts";
-
-const SetBody = Schema.Struct({ key: Schema.String, value: SignalValue });
-const KeyBody = Schema.Struct({ key: Schema.String });
-const OpenBody = Schema.Struct({ file: Schema.String });
-const ExtractBody = Schema.Struct({ key: Schema.String, name: Schema.String });
+import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
+import { HttpApiBuilder } from "effect/http-api";
+import { Api } from "./api.ts";
+import { BunImport } from "./loader.ts";
+import { page } from "./page.ts";
+import { Workspace } from "./workspace.ts";
+import type { WorkspaceOptions, WorkspaceShape } from "./workspace.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
 
-const json = (body: Parameters<typeof HttpServerResponse.jsonUnsafe>[0], status = 200) =>
-  HttpServerResponse.jsonUnsafe(body, { status, headers: NO_STORE });
+/** The page script would not bundle. */
+class Unbundled extends Data.TaggedError("Unbundled")<{ readonly message: string }> {}
 
-/** Every failure the page should show, as a 400 with its message. */
-const refused = (failure: Failure) => Effect.succeed(json({ failure: messageOf(failure) }, 400));
+/** The page script, bundled for the browser from source each time the server starts. */
+const bundle = Effect.gen(function* () {
+  const result = yield* Effect.tryPromise({
+    try: () =>
+      Bun.build({
+        entrypoints: [import.meta.dir + "/client/main.ts"],
+        target: "browser",
+        conditions: ["@svjeez/source"],
+        sourcemap: "inline",
+      }),
+    catch: (why) => new Unbundled({ message: String(why) }),
+  });
+  const [output] = result.outputs;
 
-type Handler = Effect.Effect<
-  HttpServerResponse.HttpServerResponse,
-  Failure | HttpServerError | Schema.SchemaError,
-  HttpServerRequest.HttpServerRequest
->;
+  if (!result.success || !output) {
+    return yield* new Unbundled({ message: result.logs.map(String).join("\n") });
+  }
 
-/** Server-sent events: every build and every change to the scene list, with a comment every 15 seconds to keep it open. */
+  return yield* Effect.promise(() => output.text());
+});
+
+/** Every endpoint of the API, answered by the workspace. */
+const handlers = HttpApiBuilder.group(Api, "dev", (handlers) =>
+  Effect.map(Workspace, (workspace) =>
+    handlers
+      .handle("state", () => workspace.state)
+      .handle("open", ({ payload }) => workspace.open(payload.file))
+      .handle("preview", ({ payload }) => workspace.preview(payload.key, payload.value))
+      .handle("commit", ({ payload }) => workspace.commit(payload.key, payload.value))
+      .handle("extract", ({ payload }) => workspace.extract(payload.key, payload.name))
+      .handle("variants", ({ payload }) => workspace.variants(payload.key))
+      .handle("undo", () => workspace.undo)
+      .handle("redo", () => workspace.redo),
+  ),
+);
+
+/** Server-sent events: the whole state each time it changes, with a comment every 15 seconds to keep it open. */
 const events = (workspace: WorkspaceShape) =>
   HttpServerResponse.stream(
     Stream.encodeText(
-      Stream.concat(
-        Stream.make(": connected\n\n"),
-        Stream.merge(
-          Stream.fromPubSub(workspace.events).pipe(
-            Stream.map((event) => "data: " + JSON.stringify(event) + "\n\n"),
-          ),
-          Stream.tick(Duration.seconds(15)).pipe(Stream.map(() => ": ping\n\n")),
-        ),
+      Stream.merge(
+        workspace.views.pipe(Stream.map((view) => "data: " + JSON.stringify(view) + "\n\n")),
+        Stream.tick(Duration.seconds(15)).pipe(Stream.map(() => ": ping\n\n")),
       ),
     ),
     { contentType: "text/event-stream", headers: { ...NO_STORE, connection: "keep-alive" } },
   );
 
-/**
- * The dev server's routes. Every failure becomes a JSON `{ failure }` the page shows, never a crash: a scene that does
- * not build is a state the page draws, not an error of the server.
- */
-export const app = (workspace: WorkspaceShape, page: string, client: string) => {
-  const body = HttpServerRequest.schemaBodyJson;
-
-  const routes = new Map<string, Handler>([
-    ["GET /", Effect.succeed(HttpServerResponse.html(page))],
-    [
-      "GET /client.js",
-      Effect.succeed(
-        HttpServerResponse.text(client, { contentType: "text/javascript", headers: NO_STORE }),
+/** What is not the API: the page, its script, the picture to download, and the event stream. */
+const routes = (html: string, client: string) =>
+  Layer.mergeAll(
+    HttpRouter.add("GET", "/", HttpServerResponse.html(html)),
+    HttpRouter.add(
+      "GET",
+      "/client.js",
+      HttpServerResponse.text(client, { contentType: "text/javascript", headers: NO_STORE }),
+    ),
+    HttpRouter.add(
+      "GET",
+      "/api/svg",
+      Workspace.use((workspace) =>
+        Effect.map(workspace.svg, (svg) =>
+          HttpServerResponse.text(svg, { contentType: "image/svg+xml", headers: NO_STORE }),
+        ),
       ),
-    ],
-    ["GET /api/state", Effect.map(workspace.state, (state) => json(state))],
-    [
-      "GET /api/svg",
-      Effect.map(workspace.svg, (svg) =>
-        HttpServerResponse.text(svg, { contentType: "image/svg+xml", headers: NO_STORE }),
-      ),
-    ],
-    ["GET /api/events", Effect.sync(() => events(workspace))],
-    [
-      "POST /api/open",
-      Effect.flatMap(body(OpenBody), ({ file }) =>
-        Effect.map(workspace.open(file), (state) => json(state)),
-      ),
-    ],
-    [
-      "POST /api/preview",
-      Effect.flatMap(body(SetBody), ({ key, value }) =>
-        Effect.map(workspace.preview(key, value), (preview) => json(preview)),
-      ),
-    ],
-    [
-      "POST /api/commit",
-      Effect.flatMap(body(SetBody), ({ key, value }) =>
-        Effect.map(workspace.commit(key, value), (state) => json(state)),
-      ),
-    ],
-    [
-      "POST /api/extract",
-      Effect.flatMap(body(ExtractBody), ({ key, name }) =>
-        Effect.map(workspace.extract(key, name), (state) => json(state)),
-      ),
-    ],
-    [
-      "POST /api/variants",
-      Effect.flatMap(body(KeyBody), ({ key }) =>
-        Effect.map(workspace.variants(key), (variants) => json({ variants })),
-      ),
-    ],
-    ["POST /api/undo", Effect.map(workspace.undo, (state) => json(state))],
-    ["POST /api/redo", Effect.map(workspace.redo, (state) => json(state))],
-  ]);
-
-  return Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const { pathname } = new URL(request.url, "http://localhost");
-    const handler = routes.get(request.method + " " + pathname);
-
-    if (!handler) {
-      return HttpServerResponse.text("Not found", { status: 404 });
-    }
-
-    return yield* handler.pipe(
-      Effect.catchTags({
-        Refused: refused,
-        BuildFailed: refused,
-        InvalidValue: refused,
-        StaleSource: refused,
-      }),
-      Effect.catch((error) => Effect.succeed(json({ failure: String(error) }, 400))),
-    );
-  }).pipe(
-    Effect.catchCause((cause) => Effect.succeed(json({ failure: Cause.pretty(cause) }, 500))),
+    ),
+    HttpRouter.add("GET", "/api/events", Workspace.useSync(events)),
   );
-};
+
+type Server = Effect.Success<ReturnType<typeof BunHttpServer.make>>;
 
 /** A server on `port`, or on the next free one of the 20 after it. */
-export const listen = (
-  port: number,
-  tries = 20,
-): Effect.Effect<Effect.Success<ReturnType<typeof BunHttpServer.make>>, never, Scope.Scope> =>
+const bind = (port: number, tries = 20): Effect.Effect<Server, never, Scope.Scope> =>
   BunHttpServer.make({ port }).pipe(
     Effect.catch((error) =>
-      tries > 0 && port !== 0 ? listen(port + 1, tries - 1) : Effect.die(error),
+      tries > 0 && port !== 0 ? bind(port + 1, tries - 1) : Effect.die(error),
+    ),
+  );
+
+export interface ServeOptions extends WorkspaceOptions {
+  readonly port: number;
+  /** What the browser tab says. */
+  readonly title: string;
+}
+
+/** The dev server: the workspace, its API and page, on the first free port from `port`. */
+export const serve = (options: ServeOptions) =>
+  Layer.unwrap(
+    Effect.map(bundle, (client) =>
+      HttpRouter.serve(
+        Layer.merge(HttpApiBuilder.layer(Api), routes(page(options.title), client)).pipe(
+          Layer.provide(handlers),
+        ),
+        {
+          disableListenLog: true,
+          disableLogger: true,
+        },
+      ).pipe(
+        Layer.merge(
+          Layer.effectDiscard(
+            Effect.flatMap(HttpServer.HttpServer, (server) =>
+              Effect.log(
+                "svjeez dev: " +
+                  options.root +
+                  " at " +
+                  ("port" in server.address
+                    ? "http://localhost:" + server.address.port
+                    : HttpServer.formatAddress(server.address)),
+              ),
+            ),
+          ),
+        ),
+        Layer.provide(Workspace.layer(options)),
+        Layer.provide(BunImport(options.root)),
+        Layer.provide(
+          Layer.merge(
+            Layer.effect(HttpServer.HttpServer, bind(options.port)),
+            BunHttpServer.layerHttpServices,
+          ),
+        ),
+      ),
     ),
   );

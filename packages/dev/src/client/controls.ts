@@ -1,5 +1,5 @@
 import type { SignalValue, Span } from "@svjeez/live";
-import type { GroupedControl } from "../workspace.ts";
+import type { GroupedControl } from "../api.ts";
 import { el, isBoolean, isNumber, isSpan, isText, shown } from "./dom.ts";
 
 /** What a control asks of the page: show a value while dragging, keep one on release, and show where it lives. */

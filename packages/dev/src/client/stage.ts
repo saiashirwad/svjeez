@@ -1,6 +1,5 @@
-import type { GroupedControl, StateView } from "../workspace.ts";
-import type { CircleCenter } from "../code.ts";
-import type { SignalValue } from "./api.ts";
+import type { SignalValue } from "@svjeez/live";
+import type { CircleCenter, GroupedControl, StateView } from "../api.ts";
 import { el, isNumber, shown } from "./dom.ts";
 
 /*
@@ -78,8 +77,8 @@ export const wireStage = (
   const rings = document.createElementNS(SVG, "svg");
   const dots: Array<Dot> = [];
   /** What a handle was last dragged to, until a newer state arrives with it written. */
-  const live = new Map<string, { readonly value: SignalValue; readonly version: number }>();
-  let version = 0;
+  const live = new Map<string, { readonly value: SignalValue; readonly revision: number }>();
+  let revision = 0;
   let angles = new Map<string, number>();
 
   rings.setAttribute("class", "rings");
@@ -241,7 +240,7 @@ export const wireStage = (
         return;
       }
       moved = true;
-      live.set(control.key, { value, version });
+      live.set(control.key, { value, revision });
       place();
       host.preview(control.key, value);
     };
@@ -269,10 +268,10 @@ export const wireStage = (
   };
 
   const show = (view: StateView) => {
-    if (view.version > version) {
+    if (view.revision !== revision) {
       live.clear();
     }
-    version = view.version;
+    revision = view.revision;
     angles = view.file === shownFile ? angles : new Map<string, number>();
     shownFile = view.file;
     const centers = new Map(view.controls.filter(isPlace).map((control) => [control.key, control]));

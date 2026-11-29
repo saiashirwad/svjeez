@@ -82,7 +82,16 @@ export { Runner } from "./runner.ts";
 
 export type { Modules, RunOptions } from "./runner.ts";
 
-export type { ComponentEntry, ControlsOf, Program, Rendered } from "./program.ts";
+export { programOf } from "./program.ts";
+
+export type {
+  ComponentEntry,
+  ControlsOf,
+  Namespace,
+  Program,
+  ProgramOptions,
+  Rendered,
+} from "./program.ts";
 
 export { BunRunner, bunRunner } from "./bun-runner.ts";
 

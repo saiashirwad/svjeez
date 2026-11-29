@@ -163,24 +163,26 @@ const renderError = (thrown: Error): RenderError =>
     ...(thrown instanceof SceneError && thrown.node !== undefined && { node: thrown.node }),
   });
 
-export interface Hooks {
+export interface ProgramOptions {
   readonly ids: boolean;
   /** Called before each render, to restart the loop guard. */
   readonly reset: () => void;
+  /** The directory whose files lanes say they were written in, as `emitBuild` takes it. Render while `trace` is on. */
+  readonly within?: string;
 }
 
 /** The program a loaded entry makes. `namespaces` are all the modules (by path) and add-on libraries (by specifier), so a component is found wherever it is exported. */
 export const programOf = (
   entry: Namespace,
   namespaces: Readonly<Record<string, Namespace>>,
-  { ids, reset }: Hooks,
+  { ids, reset, within }: ProgramOptions,
 ): Program => ({
   render: (params = {}) =>
     Effect.try({
       try: () => {
         reset();
 
-        return emitBuild(sceneOf(entry, params), { ids });
+        return emitBuild(sceneOf(entry, params), { ids, ...(within !== undefined && { within }) });
       },
       catch: (thrown) => renderError(thrown instanceof Error ? thrown : new Error(String(thrown))),
     }),

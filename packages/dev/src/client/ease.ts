@@ -1,4 +1,4 @@
-import type { LaneEase } from "../workspace.ts";
+import type { LaneEase } from "../api.ts";
 
 /*
  * Curves for the page to draw: a lane's ease inside its bar, a literal ease beside the code that names it, and the

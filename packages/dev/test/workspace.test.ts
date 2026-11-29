@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { BunServices } from "@effect/platform-bun";
+import { StaleSource } from "@svjeez/live";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import { ease } from "svjeez";
-import { Refused, Workspace } from "../src/workspace.ts";
-import type { StateView } from "../src/workspace.ts";
+import { Refused } from "../src/api.ts";
+import type { StateView } from "../src/api.ts";
+import { BunImport } from "../src/loader.ts";
+import { Workspace } from "../src/workspace.ts";
 
 const fixture = new URL("./fixtures/pulse.ts", import.meta.url).pathname;
 const dir = new URL("./.work-" + process.pid + "/", import.meta.url).pathname;
@@ -12,7 +15,10 @@ let original = "";
 
 const runtime = () =>
   ManagedRuntime.make(
-    Workspace.layer({ root: dir, mode: "file", file }).pipe(Layer.provide(BunServices.layer)),
+    Workspace.layer({ root: dir, mode: "file", file }).pipe(
+      Layer.provide(BunImport(dir)),
+      Layer.provide(BunServices.layer),
+    ),
   );
 
 let live: ReturnType<typeof runtime>;
@@ -110,6 +116,9 @@ describe("workspace", () => {
   test("variants build five values across a control's range", async () => {
     const variants = await run(Effect.flatMap(Workspace, (w) => w.variants("RADIUS")));
 
+    if ("_tag" in variants) {
+      throw new Error("A lone sweep was answered Stale.");
+    }
     expect(variants.map((v) => v.value)).toEqual([0, 12, 24, 36, 48]);
     expect(variants.every((v) => v.svg?.includes("<svg"))).toBe(true);
   });
@@ -125,6 +134,34 @@ describe("workspace", () => {
     await Bun.write(file, original);
     await run(Effect.flatMap(Workspace, (w) => w.changed([file])));
     expect((await state()).error).toBeUndefined();
+  });
+
+  test("a newer preview makes the one it replaced answer Stale", async () => {
+    const [first, second] = await run(
+      Effect.flatMap(Workspace, (w) =>
+        Effect.all([w.preview("RADIUS", 31), w.preview("RADIUS", 32)], {
+          concurrency: "unbounded",
+        }),
+      ),
+    );
+
+    expect(first).toEqual({ _tag: "Stale" });
+    expect("svg" in second && second.svg).toContain('r="32"');
+  });
+
+  test("a file edited by hand since an edit makes undo refuse, rather than lose the hand edit", async () => {
+    await run(Effect.flatMap(Workspace, (w) => w.commit("RADIUS", 30)));
+    const by = original.replace("const RADIUS = 24;", "const RADIUS = 28;");
+
+    await Bun.write(file, by);
+    await run(Effect.flatMap(Workspace, (w) => w.changed([file])));
+    expect(control(await state(), "RADIUS")?.value).toBe(28);
+
+    expect(run(Effect.flatMap(Workspace, (w) => w.undo))).rejects.toBeInstanceOf(StaleSource);
+    expect(await Bun.file(file).text()).toBe(by);
+
+    await Bun.write(file, original);
+    await run(Effect.flatMap(Workspace, (w) => w.changed([file])));
   });
 
   test("an unknown control is refused with a reason", async () => {

@@ -1,4 +1,4 @@
-import type { GroupedControl } from "../workspace.ts";
+import type { GroupedControl } from "../api.ts";
 import { el, isElement, isNumber, isSpan, isText, shown } from "./dom.ts";
 
 /*

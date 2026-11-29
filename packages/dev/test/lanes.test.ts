@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { groupLanes, nameOf } from "../src/client/lanes.ts";
 import { laneNames } from "../src/code.ts";
 import type { LaneReport } from "svjeez/render";
-import type { LaneView } from "../src/workspace.ts";
+import type { LaneView } from "../src/api.ts";
 
 const lane = (key: string, line?: number, prop = "opacity"): LaneView => ({
   key,

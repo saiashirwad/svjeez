@@ -1,10 +1,10 @@
-import { Cause, Effect, ManagedRuntime } from "effect";
-import { FetchHttpClient } from "effect/http";
-import type { HttpClient } from "effect/http";
+import type { SignalValue } from "@svjeez/live";
+import { Cause, Effect, Option, Result, Schema } from "effect";
 import { loopLength, seek } from "svjeez/page";
-import type { GroupedControl, Preview, StateView, Variant } from "../workspace.ts";
-import { api, isError } from "./api.ts";
-import type { SignalValue } from "./api.ts";
+import { StateView } from "../api.ts";
+import type { GroupedControl, Preview, Variant } from "../api.ts";
+import { api, reason, runtime } from "./api.ts";
+import type { ApiError } from "./api.ts";
 import { renderControls, sweeps } from "./controls.ts";
 import type { Host } from "./controls.ts";
 import {
@@ -358,10 +358,8 @@ const showError = (message: string | undefined) => {
   errorText.textContent = root && message ? message.replaceAll(root + "/", "") : (message ?? "");
 };
 
-const runtime = ManagedRuntime.make(FetchHttpClient.layer);
-
 /** Forks a page action on the page's one runtime and shows whatever fails or throws in it. */
-const run = <A, E>(effect: Effect.Effect<A, E, HttpClient.HttpClient>): void => {
+const run = <A, E>(effect: Effect.Effect<A, E>): void => {
   runtime.runFork(
     effect.pipe(
       Effect.catchCause((cause) =>
@@ -582,34 +580,35 @@ const render = (view: StateView) => {
   run(showStats(view));
 };
 
-const load = Effect.fnUntraced(function* () {
-  const reply = yield* api.state();
+/** A state the event stream sent, kept while a drag lasts. */
+let pending: StateView | undefined;
 
-  if (isError(reply)) {
-    return showError(reply.failure);
-  }
-
+/** Draws a state the server sent unasked, unless it is the one on the page; while a drag lasts, after it. */
+const arrived = (view: StateView) => {
   if (held) {
-    pending = true;
+    pending = view;
 
     return;
   }
 
-  render(reply);
-});
-
-let pending = false;
-
-const answer = (reply: StateView | { readonly failure: string }) => {
-  if (isError(reply)) {
-    showError(reply.failure);
-    setStatus("Failed", "failed");
-
-    return;
+  if (
+    state === undefined ||
+    state.file !== view.file ||
+    state.revision !== view.revision ||
+    state.scenes.join("\n") !== view.scenes.join("\n")
+  ) {
+    render(view);
   }
-
-  render(reply);
 };
+
+const failed = (error: ApiError) => {
+  showError(reason(error));
+  setStatus("Failed", "failed");
+};
+
+/** Draws the state a request answered with, or says why it failed. */
+const answer = (request: Effect.Effect<StateView, ApiError>) =>
+  Effect.match(request, { onFailure: failed, onSuccess: render });
 
 const openScene = Effect.fnUntraced(function* (file: string) {
   history.replaceState(null, "", "?scene=" + encodeURIComponent(file));
@@ -618,12 +617,12 @@ const openScene = Effect.fnUntraced(function* (file: string) {
   for (const button of scenesBox.querySelectorAll<HTMLElement>(".scene")) {
     button.setAttribute("aria-current", String(button.dataset["scene"] === file));
   }
-  answer(yield* api.open(file));
+  yield* answer(api.open({ payload: { file } }));
 });
 
 const step = Effect.fnUntraced(function* (which: "undo" | "redo") {
   closePicker();
-  answer(yield* which === "undo" ? api.undo() : api.redo());
+  yield* answer(which === "undo" ? api.undo() : api.redo());
 });
 
 /** Undoes every edit kept since the scene opened. */
@@ -673,7 +672,7 @@ const showPreview = (preview: Preview) => {
   }
 };
 
-const pump = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HttpClient.HttpClient> {
+const pump = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
   const next = queued;
 
   queued = undefined;
@@ -685,20 +684,22 @@ const pump = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HttpC
   const mine = epoch;
 
   setStatus("Previewing…", "busy");
-  const reply = yield* api.preview(next.key, next.value);
+  const reply = yield* Effect.result(
+    api.preview({ payload: { key: next.key, value: next.value } }),
+  );
 
   inflight = false;
 
   if (mine === epoch) {
-    if (isError(reply)) {
+    if (Result.isFailure(reply)) {
       setStatus("Preview failed", "failed");
       stage.classList.add("stale");
-      showError(reply.failure);
-    } else if (!("stale" in reply)) {
+      showError(reason(reply.failure));
+    } else if (!("_tag" in reply.success)) {
       showError(undefined);
       stage.classList.remove("stale");
-      setStatus("Preview in " + reply.ms + " ms", "");
-      showPreview(reply);
+      setStatus("Preview in " + reply.success.ms + " ms", "");
+      showPreview(reply.success);
     }
   }
 
@@ -718,7 +719,7 @@ const commit = Effect.fnUntraced(function* (key: string, value: SignalValue) {
   gesture = undefined;
   epoch++;
   setStatus("Writing…", "busy");
-  answer(yield* api.commit(key, value));
+  yield* answer(api.commit({ payload: { key, value } }));
 });
 
 /** Turns a literal into a constant: one edit to undo. */
@@ -727,7 +728,7 @@ const extractIt = Effect.fnUntraced(function* (key: string, name: string) {
   gesture = undefined;
   epoch++;
   setStatus("Writing…", "busy");
-  answer(yield* api.extract(key, name));
+  yield* answer(api.extract({ payload: { key, name } }));
 });
 
 let variantsAsked = 0;
@@ -743,19 +744,23 @@ const showVariants = Effect.fnUntraced(function* (control: GroupedControl) {
   variantsTitle.textContent = "Building variants of " + control.label + "…";
   variants.replaceChildren();
   shownVariants = undefined;
-  const reply = yield* api.variants(control.key);
+  const reply = yield* Effect.result(api.variants({ payload: { key: control.key } }));
 
   if (mine !== variantsAsked) {
     return;
   }
 
-  if (isError(reply)) {
-    variantsTitle.textContent = reply.failure;
+  if (Result.isFailure(reply)) {
+    variantsTitle.textContent = reason(reply.failure);
 
     return;
   }
 
-  shownVariants = { control, list: reply.variants };
+  if ("_tag" in reply.success) {
+    return;
+  }
+
+  shownVariants = { control, list: reply.success };
   drawVariants();
 });
 
@@ -899,8 +904,10 @@ const dragging = (on: boolean) => {
   held = on;
 
   if (!on && pending) {
-    pending = false;
-    run(load());
+    const view = pending;
+
+    pending = undefined;
+    arrived(view);
   }
 };
 
@@ -1046,41 +1053,25 @@ document.addEventListener("keydown", (event) => {
 
 const events = new EventSource("/api/events");
 
-/** Whether a message on the page's event stream is an event it can act on. */
-const isEvent = (value: unknown): value is { readonly type: string; readonly version?: number } => {
-  if (typeof value !== "object" || value === null || !("type" in value)) {
-    return false;
-  }
-
-  const version = "version" in value ? value.version : undefined;
-
-  return typeof value.type === "string" && (version === undefined || typeof version === "number");
-};
+const decodeState = Schema.decodeUnknownOption(Schema.fromJsonString(StateView));
 
 events.addEventListener("message", (message: MessageEvent<string>) => {
-  const event: unknown = JSON.parse(message.data);
-
-  if (!isEvent(event)) {
-    return;
-  }
-
-  if (event.type === "scenes" || (event.version ?? 0) > (state?.version ?? 0)) {
-    run(load());
-  }
+  Option.map(decodeState(message.data), arrived);
 });
 
 const boot = Effect.fnUntraced(function* () {
   toggle.innerHTML = PAUSE;
-  const reply = yield* api.state();
+  const reply = yield* Effect.result(api.state());
 
-  if (isError(reply)) {
-    return showError(reply.failure);
+  if (Result.isFailure(reply)) {
+    return showError(reason(reply.failure));
   }
+  const view = reply.success;
   const wanted = new URLSearchParams(location.search).get("scene");
 
-  render(reply);
+  render(view);
 
-  if (reply.mode === "project" && wanted !== null && wanted !== reply.file) {
+  if (view.mode === "project" && wanted !== null && wanted !== view.file) {
     yield* openScene(wanted);
   }
 });

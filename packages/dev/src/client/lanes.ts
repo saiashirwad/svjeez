@@ -1,4 +1,4 @@
-import type { LaneView } from "../workspace.ts";
+import type { LaneView } from "../api.ts";
 
 /*
  * Names for lanes a person can read. A lane's key is the path the compiler gave its node, "#2/ray-0" or "#1/#3";

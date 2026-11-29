@@ -1,6 +1,5 @@
 import type { SignalValue } from "@svjeez/live";
-import type { Token } from "../code.ts";
-import type { GroupedControl, Mark } from "../workspace.ts";
+import type { GroupedControl, Mark, Token } from "../api.ts";
 import { hideCard, showCard } from "./card.ts";
 import type { CardHost } from "./card.ts";
 import { bezierOf, curveGlyph } from "./ease.ts";
