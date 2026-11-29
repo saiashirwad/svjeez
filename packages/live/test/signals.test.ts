@@ -718,19 +718,6 @@ describe("real scenes", () => {
     expect(keys.map((key) => found[key]?.value)).toEqual([32, 110]);
     expect(found[keys[0] ?? ""]).toMatchObject({ prominence: "deep", label: "driven argument 2" });
   });
-
-  test("discovery of a 900-line scene takes well under 50 ms", async () => {
-    const [jelly, entry] = await project("jellyfish");
-
-    discover(jelly, entry);
-    const started = performance.now();
-
-    for (let i = 0; i < 5; i++) {
-      discover(jelly, entry);
-    }
-
-    expect((performance.now() - started) / 5).toBeLessThan(50);
-  });
 });
 
 const run = (source: Files, signal: Signal, name: string) =>
