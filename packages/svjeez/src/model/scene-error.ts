@@ -45,7 +45,11 @@ export class SceneError extends Error {
       { cause: this.cause },
     );
 
-    made.stack = this.stack?.replace(this.message, made.message);
+    const stack = this.stack?.replace(this.message, made.message);
+
+    if (stack !== undefined) {
+      made.stack = stack;
+    }
 
     return made;
   }
@@ -67,7 +71,11 @@ export const located = (error: Error, where: Where): Error => {
   }
   const made = new SceneError(error.message, undefined, where, { cause: error });
 
-  made.stack = error.stack?.replace(error.message, made.message);
+  const stack = error.stack?.replace(error.message, made.message);
+
+  if (stack !== undefined) {
+    made.stack = stack;
+  }
 
   return made;
 };

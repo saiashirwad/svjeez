@@ -1,0 +1,24 @@
+{
+  "name": "tab-player",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5190",
+    "build": "vite build",
+    "agent": "bun cli/tab.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --conditions @svjeez/source"
+  },
+  "dependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@4ac356c",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@4ac356c",
+    "@svjeez/tab": "workspace:*",
+    "effect": "^4.1.4",
+    "svjeez": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@typescript/native": "npm:typescript@7.1.0-dev.20261128.1",
+    "vite": "8.3.5"
+  }
+}

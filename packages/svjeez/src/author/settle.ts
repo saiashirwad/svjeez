@@ -35,8 +35,8 @@ const laidOut = <T>(names: Names, key: string, run: () => T): T => {
 };
 
 export interface Size {
-  readonly width?: number;
-  readonly height?: number;
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
 }
 
 interface ChildMeta {
@@ -218,7 +218,7 @@ interface Written {
   readonly offset?: unknown;
   readonly still?: boolean;
   readonly anchor?: TextAnchorPlace;
-  readonly origin?: Origin;
+  readonly origin?: Origin | undefined;
 }
 
 /**

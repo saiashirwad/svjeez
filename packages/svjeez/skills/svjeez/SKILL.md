@@ -167,6 +167,7 @@ All 21 codes from `RULES`:
 | `@svjeez/mermaid` | Turning Mermaid text into a themed, animated svjeez diagram. | [modules/mermaid.md](modules/mermaid.md) |
 | `@svjeez/icons` | Placing, stroking, drawing, or recoloring Tabler or Lucide vector icons. | [modules/icons.md](modules/icons.md) |
 | `@svjeez/math` | Typesetting formulas (`\textcolor`/`\cssId` morphs), `plane()`, axes, compass constructions. | [modules/math.md](modules/math.md) |
+| `@svjeez/tab` | Guitar tablature with rhythm, chord names, per-note highlights, edit tools and page playback. | [modules/tab.md](modules/tab.md) |
 | `@svjeez/geo` | Projecting GeoJSON/TopoJSON flat maps, dot maps, routes, or rotating Earth globes. | [modules/geo.md](modules/geo.md) |
 | `@svjeez/dom` | Filming an existing HTML, React, or Svelte UI in headless Chromium into an animated SVG. | [modules/dom.md](modules/dom.md) |
 | `@svjeez/video` | Encoding a finished scene/SVG to MP4 or WebM video via headless Chromium WebCodecs. | [modules/video.md](modules/video.md) |

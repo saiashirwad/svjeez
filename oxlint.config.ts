@@ -4,11 +4,13 @@ import { defineConfig } from "oxlint";
 
 /** The packages written on Effect. Their tsconfig extends tsconfig.effect.json, for the same rules in the editor. */
 const EFFECT = [
+  "apps/tab-player/**",
   "packages/bin/**",
   "packages/dev/**",
   "packages/icons/**",
   "packages/live/**",
   "packages/svjeez/**",
+  "packages/tab/**",
   "site/**",
 ];
 
@@ -50,6 +52,12 @@ export default defineConfig({
       },
     },
     {
+      // The tab player is built on @effect/ui, which marks its whole API experimental.
+      files: ["apps/tab-player/**"],
+      plugins: [...(cloudflare.plugins ?? []), ...(recommended.plugins ?? [])],
+      rules: { "effecttsgo/experimental-api-usage": "off" },
+    },
+    {
       files: ["packages/*/src/**/*.{ts,tsx}"],
       rules: {
         "api/options-last": "error",
@@ -83,6 +91,7 @@ export default defineConfig({
       // Scene JSX is compiled by svjeez, not reconciled by React.
       files: ["**/*.{ts,tsx,js,jsx}"],
       excludeFiles: [
+        "apps/**",
         "examples/dom-react/**",
         "examples/field-site/**",
         "examples/live-editor/**",

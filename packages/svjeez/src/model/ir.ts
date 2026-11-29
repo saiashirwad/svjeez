@@ -301,10 +301,10 @@ export interface GroupNode extends Base {
 export interface ShapeNode extends Base {
   readonly kind: "shape";
   readonly geometry: Animated<Geometry>;
-  readonly fill?: Animated<Paint>;
+  readonly fill?: Animated<Paint> | undefined;
   readonly fillOpacity?: Animated<number>;
-  readonly stroke?: Stroke;
-  readonly trim?: Animated<Vec>;
+  readonly stroke?: Stroke | undefined;
+  readonly trim?: Animated<Vec> | undefined;
 }
 
 export interface Face {
@@ -351,7 +351,7 @@ export interface PictureNode extends Base {
   readonly href: string;
   /** The picture's own size, and the part of it the box shows as x, y, width, height in those units. */
   readonly natural: Vec;
-  readonly view?: readonly [number, number, number, number];
+  readonly view?: readonly [number, number, number, number] | undefined;
 }
 
 export type SceneNode = GroupNode | ShapeNode | TextNode | PictureNode;

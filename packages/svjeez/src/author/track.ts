@@ -20,7 +20,7 @@ import { isString } from "../model/guards";
 export type Goal<T> = T extends Vec ? T | Anchor : T;
 
 export interface TransitionOptions {
-  readonly curve?: Curve;
+  readonly curve?: Curve | undefined;
 }
 
 /**

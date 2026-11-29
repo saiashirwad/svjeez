@@ -21,7 +21,7 @@ const FILTERED_ANIMATION_LIMIT = 40;
 
 const filteredAnimation = (source: string): Array<string> => {
   const warnings: Array<string> = [];
-  const open: Array<{ tag: string; filter?: string; animated: number }> = [];
+  const open: Array<{ tag: string; filter?: string | undefined; animated: number }> = [];
 
   const base =
     /\.([A-Za-z][\w-]*)\{animation-duration:[^;}]*;animation-iteration-count:/.exec(source)?.[1] ??

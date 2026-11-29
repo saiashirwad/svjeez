@@ -1,0 +1,418 @@
+import { Mount } from "@effect/ui";
+import type { Html } from "@effect/ui/html";
+import { areasOf, beatNear, rangeOf } from "@svjeez/tab";
+import type { BeatRange as Range, Timeline } from "@svjeez/tab";
+import { overlay, pointIn, rowPlayer } from "@svjeez/tab/page";
+import type { Overlay, TabPlayer } from "@svjeez/tab/page";
+import { Effect, Queue, Schema, Stream } from "effect";
+import { bindings } from "./bindings.ts";
+import { Drawing } from "../queries/DrawTab.ts";
+import type { Row } from "../doc/render.ts";
+import { BeatRange } from "../doc/layers.ts";
+import { Playback } from "./playback.ts";
+import { targetAt } from "../menu/targets.ts";
+
+/** What happened on the tab: a drawing went in, a drag selected beats, or a right click picked what a menu acts on. */
+export type TabFact =
+  | { readonly _tag: "Drew" }
+  | { readonly _tag: "Selected"; readonly range: Range }
+  | { readonly _tag: "ContextClicked"; readonly range: Range | null };
+
+const TabArgs = {
+  drawing: Drawing,
+  selection: Schema.NullOr(BeatRange),
+  color: Schema.String,
+  opacity: Schema.Finite,
+};
+
+type TabArgs = Schema.Struct.Type<typeof TabArgs>;
+
+type Gesture = { kind: "scrub"; resume: boolean } | { kind: "select"; anchor: number };
+
+/** Keeps the window scrolled so line `line` of the tab is on screen, under the sticky bar. */
+const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
+  const extent = timeline.lines[line];
+
+  if (!extent) {
+    return;
+  }
+  const box = svg.getBoundingClientRect();
+  const scale = box.height / svg.viewBox.baseVal.height;
+  const bar = document.querySelector(".bar")?.getBoundingClientRect().height ?? 0;
+  const top = box.top + extent.top * scale - bar - 16;
+  const bottom = box.top + extent.bottom * scale + 16;
+
+  if (top < 0) {
+    window.scrollBy({ top, behavior: "smooth" });
+  } else if (bottom > window.innerHeight) {
+    window.scrollBy({ top: bottom - window.innerHeight, behavior: "smooth" });
+  }
+};
+
+interface Shown {
+  readonly args: TabArgs;
+  /** The layer over the rows, in the drawing's coordinates: where pointer positions are read. */
+  readonly svg: SVGSVGElement;
+  readonly player: TabPlayer;
+  readonly marks: Overlay;
+  readonly unfollow: () => void;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/**
+ * The tab as a stack: a layer for the cursor and the measure playing, the rows over it, and a layer for the selection
+ * over them. `show` puts a drawing in, keeping every row whose key it still has and drawing only the new ones: at once
+ * when they are on screen or near it, otherwise when they scroll near or the page is idle. Off-screen rows skip layout
+ * and paint.
+ */
+const stackIn = (node: HTMLElement) => {
+  const stack = document.createElement("div");
+  const under = document.createElementNS(SVG, "svg");
+  const rows = document.createElement("div");
+  const over = document.createElementNS(SVG, "svg");
+  stack.className = "stack";
+  under.classList.add("under");
+  rows.className = "rows";
+  over.classList.add("over");
+  stack.append(under, rows, over);
+  node.replaceChildren(stack);
+  const rowOf = new Map<Element, Row>();
+  const byKey = new Map<string, HTMLElement>();
+  let waiting: Array<HTMLElement> = [];
+  let idle: ReturnType<typeof setTimeout> | undefined;
+
+  const fill = (element: Element) => {
+    const row = rowOf.get(element);
+
+    if (row && element.childElementCount === 0) {
+      element.innerHTML = row.svg();
+    }
+    seen.unobserve(element);
+  };
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          fill(entry.target);
+        }
+      }
+    },
+    { rootMargin: "100% 0px" },
+  );
+  // Fills the rest a few at a time, nearest the screen first, so no task runs long.
+  const fillIdle = () => {
+    const end = performance.now() + 12;
+
+    while (waiting.length > 0 && performance.now() < end) {
+      const next = waiting.shift();
+
+      if (next?.isConnected) {
+        fill(next);
+      }
+    }
+    idle = waiting.length > 0 ? setTimeout(fillIdle, 0) : undefined;
+  };
+
+  return {
+    under,
+    rows,
+    over,
+    show: (drawing: Drawing) => {
+      const { width, height } = drawing;
+      // Where the screen is, in the drawing's coordinates, measured before anything changes.
+      const box = stack.getBoundingClientRect();
+      const from = -box.top - innerHeight;
+      const to = -box.top + 2 * innerHeight;
+      const unused = new Map(byKey);
+      byKey.clear();
+      rowOf.clear();
+      let place = rows.firstElementChild;
+      const fresh: Array<HTMLElement> = [];
+
+      for (const row of drawing.rows) {
+        const kept = unused.get(row.key);
+        unused.delete(row.key);
+        const element = kept ?? document.createElement("div");
+
+        if (!kept) {
+          element.className = "row";
+          element.style.height = `${row.height}px`;
+          element.style.containIntrinsicSize = `${width}px ${row.height}px`;
+          fresh.push(element);
+        }
+        byKey.set(row.key, element);
+        rowOf.set(element, row);
+
+        if (element === place) {
+          place = place.nextElementSibling;
+        } else {
+          rows.insertBefore(element, place);
+        }
+      }
+      for (const element of unused.values()) {
+        seen.unobserve(element);
+        element.remove();
+      }
+      for (const layer of [under, over]) {
+        layer.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      }
+      const near = fresh.filter((element) => {
+        const row = rowOf.get(element);
+
+        return row !== undefined && row.top + row.height > from && row.top < to;
+      });
+      near.forEach(fill);
+      const later = new Set(near);
+      const middle = (from + to) / 2;
+      waiting = [...byKey.values()]
+        .filter((element) => element.childElementCount === 0 && !later.has(element))
+        .sort(
+          (a, b) =>
+            Math.abs((rowOf.get(a)?.top ?? 0) - middle) -
+            Math.abs((rowOf.get(b)?.top ?? 0) - middle),
+        );
+      waiting.forEach((element) => seen.observe(element));
+      clearTimeout(idle);
+      idle = waiting.length > 0 ? setTimeout(fillIdle, 0) : undefined;
+    },
+    stop: () => {
+      clearTimeout(idle);
+      seen.disconnect();
+    },
+  };
+};
+
+/** Puts a player on a drawing in `stack` that carries on from `before`: time, playing, rate and loop. */
+const playDrawing = (
+  stack: ReturnType<typeof stackIn>,
+  args: TabArgs,
+  before: TabPlayer | undefined,
+) => {
+  const state = before?.state;
+  before?.destroy();
+  const { timeline, marks } = args.drawing;
+  const player = rowPlayer(stack.under, stack.rows, timeline, {
+    marks,
+    time: Math.min(state?.time ?? 0, timeline.duration),
+    ...(state && { rate: state.rate }),
+    ...(state?.loop && state.loop[1] <= timeline.duration && { loop: state.loop }),
+  });
+
+  if (state?.playing) {
+    player.play();
+  }
+  let followed = "";
+  const unfollow = player.subscribe(({ playing, beat }) => {
+    const key = `${playing}:${beat?.line}`;
+
+    if (key !== followed && playing && beat) {
+      follow(stack.over, timeline, beat.line);
+    }
+    followed = key;
+  });
+
+  return { svg: stack.over, player, unfollow };
+};
+
+/** Drag to scrub, the select gesture to mark beats, and a right click to say what the menu acts on. */
+const listen = (
+  node: HTMLElement,
+  latest: () => Shown | undefined,
+  report: (fact: TabFact) => void,
+) => {
+  let gesture: Gesture | undefined;
+  const pointOf = (event: MouseEvent) => {
+    const shown = latest();
+
+    return shown && { shown, at: pointIn(shown.svg, event.clientX, event.clientY) };
+  };
+  const context = (event: MouseEvent) => {
+    const hit = pointOf(event);
+
+    if (hit) {
+      const { drawing, selection } = hit.shown.args;
+      report({
+        _tag: "ContextClicked",
+        range: targetAt(drawing.timeline, hit.at, selection ?? undefined, event.shiftKey) ?? null,
+      });
+    }
+  };
+  const down = (event: PointerEvent) => {
+    // A right click, or a control click on a Mac, opens the menu instead.
+    const hit = event.button !== 0 || event.ctrlKey ? undefined : pointOf(event);
+
+    if (!hit) {
+      return;
+    }
+    node.setPointerCapture(event.pointerId);
+
+    if (bindings.select(event)) {
+      const anchor = beatNear(hit.shown.args.drawing.timeline, hit.at);
+
+      if (anchor) {
+        gesture = { kind: "select", anchor: anchor.index };
+        report({ _tag: "Selected", range: rangeOf(anchor.index, anchor.index) });
+      }
+
+      return;
+    }
+    const { player } = hit.shown;
+    gesture = { kind: "scrub", resume: player.state.playing };
+    player.pause();
+    player.scrub(hit.at);
+  };
+  const move = (event: PointerEvent) => {
+    const hit = gesture && pointOf(event);
+
+    if (!gesture || !hit) {
+      return;
+    }
+    if (gesture.kind === "scrub") {
+      hit.shown.player.scrub(hit.at);
+    } else {
+      const near = beatNear(hit.shown.args.drawing.timeline, hit.at);
+
+      if (near) {
+        report({ _tag: "Selected", range: rangeOf(gesture.anchor, near.index) });
+      }
+    }
+  };
+  const up = () => {
+    if (gesture?.kind === "scrub" && gesture.resume) {
+      latest()?.player.play();
+    }
+    gesture = undefined;
+  };
+  const cancel = () => {
+    gesture = undefined;
+  };
+  node.addEventListener("contextmenu", context);
+  node.addEventListener("pointerdown", down);
+  node.addEventListener("pointermove", move);
+  node.addEventListener("pointerup", up);
+  node.addEventListener("pointercancel", cancel);
+
+  return () => {
+    node.removeEventListener("contextmenu", context);
+    node.removeEventListener("pointerdown", down);
+    node.removeEventListener("pointermove", move);
+    node.removeEventListener("pointerup", up);
+    node.removeEventListener("pointercancel", cancel);
+  };
+};
+
+/**
+ * Hosts the drawn tab: writes the SVG, puts a player on it for `Playback`, marks the selection, follows the playing
+ * line, and reports gestures. A new drawing swaps the player and keeps where playback was.
+ */
+export const AttachTab = Mount.makeStream(
+  "AttachTab",
+  { args: TabArgs },
+  (node: HTMLElement, _args, changes) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const playback = yield* Playback;
+
+        return Stream.callback<TabFact>((queue) =>
+          Effect.gen(function* () {
+            let shown: Shown | undefined;
+            const stack = stackIn(node);
+            const marks = overlay(stack.over);
+            const stop = listen(
+              node,
+              () => shown,
+              (fact) => Queue.offerUnsafe(queue, fact),
+            );
+            yield* Effect.addFinalizer(() =>
+              Effect.gen(function* () {
+                stop();
+                stack.stop();
+
+                if (shown) {
+                  shown.unfollow();
+                  yield* playback.detach(shown.player);
+                  shown.player.destroy();
+                }
+              }),
+            );
+            yield* Stream.runForEach(changes, (args) =>
+              Effect.gen(function* () {
+                if (shown?.args.drawing !== args.drawing) {
+                  shown?.unfollow();
+                  stack.show(args.drawing);
+                  shown = { args, marks, ...playDrawing(stack, args, shown?.player) };
+                  yield* playback.attach(shown.player);
+                  Queue.offerUnsafe(queue, { _tag: "Drew" });
+                } else {
+                  shown = { ...shown, args };
+                }
+                if (args.selection) {
+                  shown.marks.draw(areasOf(args.drawing.timeline, args.selection, 10), {
+                    fill: args.color,
+                    opacity: args.opacity,
+                    radius: 3,
+                    stroke: args.color,
+                    strokeWidth: 1,
+                    strokeOpacity: 0.6,
+                  });
+                } else {
+                  shown.marks.clear();
+                }
+              }),
+            ).pipe(Effect.forkScoped);
+          }),
+        );
+      }),
+    ),
+);
+
+/** The width to draw the tab at, measured before it shows and again, settled, when the window resizes. */
+export const MeasureFrame = Mount.makeStream("MeasureFrame", {}, (node: HTMLElement) =>
+  Stream.callback<number>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        let id: ReturnType<typeof setTimeout> | undefined;
+        const measure = () => Queue.offerUnsafe(queue, Math.max(360, Math.floor(node.clientWidth)));
+        measure();
+        const observer = new ResizeObserver(() => {
+          clearTimeout(id);
+          id = setTimeout(measure, 150);
+        });
+        observer.observe(node);
+
+        return () => {
+          clearTimeout(id);
+          observer.disconnect();
+        };
+      }),
+      (stop) => Effect.sync(stop),
+    ),
+  ),
+);
+
+/** The tab itself. Without a drawing it is an empty host, sized by the page, waiting for one. */
+export const Stage = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly drawing: Drawing | undefined;
+    readonly selection: Range | null;
+    readonly color: string;
+    readonly opacity: number;
+    readonly onFact: (fact: TabFact) => M;
+  },
+) => {
+  const host = h.div.class("tab");
+  const { drawing } = options;
+
+  return drawing
+    ? host.onMount(
+        AttachTab({
+          drawing,
+          selection: options.selection,
+          color: options.color,
+          opacity: options.opacity,
+        }).pipe(Mount.map(options.onFact)),
+      )
+    : host;
+};

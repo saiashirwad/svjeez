@@ -30,7 +30,7 @@ export interface Canvas {
   readonly duration: number;
   readonly playbackRate: number;
   readonly prefix: string;
-  readonly stillAt?: number;
+  readonly stillAt?: number | undefined;
   readonly loop: boolean;
 }
 

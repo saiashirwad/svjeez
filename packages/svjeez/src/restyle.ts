@@ -7,9 +7,9 @@ import type { Theme } from "./author/values";
 export interface RestyleOptions {
   readonly css?: string;
   /** New light and dark values for the scene's tokens, by name, as tokens() makes them. Mixes of them follow. */
-  readonly theme?: Theme;
+  readonly theme?: Theme | undefined;
   /** Answers the SVG's prefers-color-scheme queries for this scheme, so it shows it in any browser whatever the viewer's. */
-  readonly scheme?: "light" | "dark";
+  readonly scheme?: "light" | "dark" | undefined;
   readonly at?: Seconds;
   readonly paused?: boolean;
   readonly still?: boolean;

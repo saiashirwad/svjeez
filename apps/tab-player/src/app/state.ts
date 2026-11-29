@@ -1,0 +1,249 @@
+import { UiSchema } from "@effect/ui";
+import { AgentCommand, AskUpdate } from "../agent/protocol.ts";
+import { parse } from "@svjeez/tab";
+import { Schema } from "effect";
+import type { Edit } from "../doc/edits.ts";
+import { BeatRange, HighlightLayer, shiftLayers } from "../doc/layers.ts";
+import { DEFAULT_LOOK, Look } from "../doc/look.ts";
+import { LONG_SONG, TUNINGS } from "../doc/score.ts";
+
+/** What undo and redo move between: the score, what is selected, and the highlight layers. */
+export const Doc = Schema.Struct({
+  score: Schema.String,
+  selected: Schema.NullOr(BeatRange),
+  layers: Schema.Array(HighlightLayer),
+});
+export type Doc = typeof Doc.Type;
+
+/**
+ * Undo and redo stacks. `typing` is true while keystrokes in the score editor merge into one step; it ends when
+ * the typing pauses or anything else changes the document.
+ */
+export const History = Schema.Struct({
+  past: Schema.Array(Doc),
+  future: Schema.Array(Doc),
+  typing: Schema.Boolean,
+  keystrokes: Schema.Finite,
+});
+export type History = typeof History.Type;
+
+/** An ask sent to an agent, as the page last heard of it. */
+export const Ask = Schema.Struct({
+  id: Schema.String,
+  status: Schema.Literals(["sending", "waiting", "working"]),
+});
+export type Ask = typeof Ask.Type;
+
+/** The bar's popups; one is open at a time. */
+export const Popup = Schema.Literals(["look", "score", "tuning", "tools", "highlight"]);
+export type Popup = typeof Popup.Type;
+
+/** The context menu: open or not, the beats it acts on, the submenu showing, and what was typed to filter it. */
+export const ContextMenuState = Schema.Struct({
+  open: Schema.Boolean,
+  target: Schema.NullOr(BeatRange),
+  submenu: Schema.NullOr(Schema.String),
+  query: Schema.String,
+});
+export type ContextMenuState = typeof ContextMenuState.Type;
+
+export const LookSlider = Schema.Literals([
+  "strings",
+  "bars",
+  "rhythm",
+  "measure",
+  "cursor",
+  "selection",
+]);
+export type LookSlider = typeof LookSlider.Type;
+
+export const Swatch = Schema.Literals(["ink", "line", "selection", "accent"]);
+export type Swatch = typeof Swatch.Type;
+
+export const TabPlayerModel = Schema.Struct({
+  doc: Doc,
+  history: History,
+  look: Look,
+  /** The look as JSON text in the config editor; it can be mid-edit and invalid. */
+  config: Schema.String,
+  configError: Schema.NullOr(Schema.String),
+  configOpen: Schema.Boolean,
+  tuning: Schema.String,
+  size: Schema.Finite,
+  /** The width the tab is drawn at; 0 until the page has measured it. */
+  width: Schema.Finite,
+  fonts: Schema.Boolean,
+  /** Whether a drawing is on the page yet. Until then and the fonts, the page is hidden, so nothing shifts. */
+  drawn: Schema.Boolean,
+  rate: Schema.Finite,
+  popup: Schema.NullOr(Popup),
+  menu: ContextMenuState,
+  ask: Schema.NullOr(Ask),
+  asking: Schema.Boolean,
+  askText: Schema.String,
+});
+export type TabPlayerModel = typeof TabPlayerModel.Type;
+
+const Key = { key: Schema.String };
+
+export const TabPlayerMessage = UiSchema.TaggedEnum({
+  CompletedLoadFonts: {},
+  ResizedFrame: { width: Schema.Finite },
+  DrewTab: {},
+  DraggedSelection: { range: BeatRange },
+  ContextClickedTab: { range: Schema.NullOr(BeatRange) },
+  ChangedTempo: { rate: Schema.Finite },
+  PressedKey: {
+    key: Schema.String,
+    shift: Schema.Boolean,
+    ctrl: Schema.Boolean,
+    meta: Schema.Boolean,
+    alt: Schema.Boolean,
+  },
+  ReleasedSpace: {},
+  ClickedLoopSelection: {},
+  ClickedPlaySelection: {},
+  ClickedCopySelection: {},
+  ClickedClearSelection: {},
+  ClickedAskAgent: {},
+  UpdatedAskText: { text: Schema.String },
+  PressedAskKey: Key,
+  BlurredAskField: {},
+  RequestedOpenToolsMenu: {},
+  RequestedCloseToolsMenu: {},
+  PickedToolsMenuItem: { value: Schema.String },
+  RequestedOpenHighlightMenu: {},
+  RequestedCloseHighlightMenu: {},
+  PickedHighlightMenuItem: { value: Schema.String },
+  AdjustedSizeChip: { value: Schema.Finite },
+  RequestedOpenTuningPopover: {},
+  RequestedCloseTuningPopover: {},
+  ClickedTuningPreset: { notes: Schema.String },
+  UpdatedCustomTuning: { text: Schema.String },
+  PressedCustomTuningKey: Key,
+  RequestedOpenLookPopover: {},
+  RequestedCloseLookPopover: {},
+  MovedLookSlider: { slider: LookSlider, value: Schema.Finite },
+  PickedSwatchColor: { swatch: Swatch, color: Schema.String },
+  ClickedResetSwatch: { swatch: Swatch },
+  ClickedAddLayer: { id: Schema.String },
+  ClickedRemoveLayer: { index: Schema.Finite },
+  ClickedConfigFold: {},
+  UpdatedConfig: { text: Schema.String },
+  RequestedOpenScorePopover: {},
+  RequestedCloseScorePopover: {},
+  UpdatedScore: { text: Schema.String },
+  PausedTyping: {},
+  RequestedOpenContextMenu: {},
+  RequestedCloseContextMenu: {},
+  PickedContextMenuItem: { value: Schema.String },
+  RequestedOpenContextSubmenu: { id: Schema.String },
+  RequestedCloseContextSubmenu: { id: Schema.String },
+  RequestedContextMenuQuery: { query: Schema.String },
+  ConnectedBridge: {},
+  ReceivedAgentCommand: { id: Schema.String, command: AgentCommand },
+  ReceivedAskStatus: AskUpdate.fields,
+  SettledPage: {},
+  SucceededSendAsk: { id: Schema.String },
+  FailedSendAsk: {},
+  SucceededCopyText: {},
+  FailedCopyText: {},
+});
+export type TabPlayerMessage = typeof TabPlayerMessage.Type;
+
+export const initialModel = (): TabPlayerModel => ({
+  doc: { score: LONG_SONG, selected: null, layers: [] },
+  history: { past: [], future: [], typing: false, keystrokes: 0 },
+  look: DEFAULT_LOOK,
+  config: JSON.stringify(DEFAULT_LOOK, null, 2),
+  configError: null,
+  configOpen: false,
+  tuning: TUNINGS[0]?.notes ?? "",
+  size: 12,
+  width: 0,
+  fonts: false,
+  drawn: false,
+  rate: 1,
+  popup: null,
+  menu: { open: false, target: null, submenu: null, query: "" },
+  ask: null,
+  asking: false,
+  askText: "",
+});
+
+const LIMIT = 200;
+
+/**
+ * The model after a change to the document, which history records. A keystroke in the score editor (`typing`)
+ * merges into the step before it while the typing hasn't paused.
+ */
+export const changed = (
+  model: TabPlayerModel,
+  patch: Partial<Doc>,
+  typing = false,
+): TabPlayerModel => {
+  const { history, doc } = model;
+  const merge = typing && history.typing;
+  const past = merge ? history.past : [...history.past, doc].slice(-LIMIT);
+
+  return {
+    ...model,
+    doc: { ...doc, ...patch },
+    history: {
+      past,
+      future: [],
+      typing,
+      keystrokes: typing ? history.keystrokes + 1 : history.keystrokes,
+    },
+  };
+};
+
+/** An edit of `old`: the score, the new selection, and the layers moved to follow. Throws for a bad score. */
+export const edited = (model: TabPlayerModel, edit: Edit, old: BeatRange): TabPlayerModel => {
+  const written =
+    old.to -
+    old.from +
+    1 +
+    parse(edit.score).measures.reduce((sum, measure) => sum + measure.beats.length, 0) -
+    parse(model.doc.score).measures.reduce((sum, measure) => sum + measure.beats.length, 0);
+
+  return changed(model, {
+    score: edit.score,
+    selected: edit.range,
+    layers: shiftLayers(model.doc.layers, old, written),
+  });
+};
+
+export const undone = (model: TabPlayerModel): TabPlayerModel | undefined => {
+  const before = model.history.past.at(-1);
+
+  return (
+    before && {
+      ...model,
+      doc: before,
+      history: {
+        ...model.history,
+        past: model.history.past.slice(0, -1),
+        future: [...model.history.future, model.doc],
+        typing: false,
+      },
+    }
+  );
+};
+
+export const redone = (model: TabPlayerModel): TabPlayerModel | undefined => {
+  const after = model.history.future.at(-1);
+
+  return (
+    after && {
+      ...model,
+      doc: after,
+      history: {
+        ...model.history,
+        past: [...model.history.past, model.doc],
+        future: model.history.future.slice(0, -1),
+        typing: false,
+      },
+    }
+  );
+};

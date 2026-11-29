@@ -1,0 +1,23 @@
+{
+  "extends": "../../tsconfig.effect.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "customConditions": ["@svjeez/source"],
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["bun"],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "paths": {
+      "svjeez": ["../svjeez/src/index.ts"],
+      "svjeez/render": ["../svjeez/src/render.ts"],
+      "svjeez/page": ["../svjeez/src/page.ts"]
+    }
+  },
+  "include": ["src", "test", "scripts"],
+  "exclude": ["test/consumer"]
+}

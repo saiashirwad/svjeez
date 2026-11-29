@@ -30,7 +30,7 @@ export { ref } from "./refs";
 
 export interface Common {
   /** Names the node among its siblings. A number is the same as its text, as in React. */
-  readonly key?: string | number;
+  readonly key?: string | number | undefined;
   /**
    * A name for this node that a ref("id") finds it by, and that `emitSvg(scene, { ids: true })` writes as `data-svz-id`.
    * Inside a component that has an id it is scoped by it: `card1/note`. Unique in its scope.
@@ -38,21 +38,21 @@ export interface Common {
   readonly id?: string;
   readonly ref?: Ref;
   /** Puts the anchor point of this node's box here (the top-left unless `anchor` says otherwise). Not with `offset`. It places the box (the bounds), so a <Code> whose split drops its first column, or a group holding a caret at x=-6, shifts: use `offset` to place the node's own [0, 0]. */
-  readonly at?: Anim<Vec> | Anchor;
+  readonly at?: Anim<Vec> | Anchor | undefined;
   /**
    * Moves this node's own coordinate frame by this vector: what it draws around [0, 0] lands at the offset. A circle
    * drawn around [0, 0] goes to `offset={[120, 44]}` with no anchor; a text's own [0, 0] is the top-left of its first line.
    * The same as the `offset` of a motion layer, but static or a track. Not with `at` or `anchor`.
    */
-  readonly offset?: Anim<Vec> | Anchor;
+  readonly offset?: Anim<Vec> | Anchor | undefined;
   readonly anchor?: AnchorPlace;
-  readonly origin?: Origin;
-  readonly rotate?: Anim<number>;
-  readonly scale?: Anim<number> | Anim<Vec>;
+  readonly origin?: Origin | undefined;
+  readonly rotate?: Anim<number> | undefined;
+  readonly scale?: Anim<number> | Anim<Vec> | undefined;
   /** Degrees of shear along x, in the node's own frame: the box leans right for a positive angle, before it is scaled and rotated. */
-  readonly skew?: Anim<number>;
-  readonly opacity?: Anim<number>;
-  readonly motion?: Layers;
+  readonly skew?: Anim<number> | undefined;
+  readonly opacity?: Anim<number> | undefined;
+  readonly motion?: Layers | undefined;
   /**
    * Draws only what is inside this outline, in the node's own frame. A clip also sizes the node for layout, refs and `check`:
    * it contributes its content box cut to the clip's bounds, so a long clipped trace in a `stack()` takes the clip's size, not its own.
@@ -102,9 +102,9 @@ export interface Bounds extends Box {
 type Radius = number | readonly [number, number, number, number];
 
 export interface Backdrop {
-  readonly fill?: Anim<Paint>;
-  readonly stroke?: StrokeProps;
-  readonly radius?: Radius;
+  readonly fill?: Anim<Paint> | undefined;
+  readonly stroke?: StrokeProps | undefined;
+  readonly radius?: Radius | undefined;
 }
 
 export interface ShapeProps extends Common {
@@ -126,7 +126,7 @@ export interface RunStyle {
   readonly font?: FontValue;
   readonly weight?: number;
   readonly italic?: boolean;
-  readonly fill?: Anim<Paint>;
+  readonly fill?: Anim<Paint> | undefined;
   readonly opacity?: Anim<number>;
   /** Extra space after every glyph, in scene units. */
   readonly letterSpacing?: number;

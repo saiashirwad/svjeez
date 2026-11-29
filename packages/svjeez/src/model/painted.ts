@@ -312,7 +312,13 @@ export const paintedBoxOf = (outline: Geometry, stroke: StrokeLook | undefined):
 };
 
 export const lookOf = (
-  { stroke, trim }: Pick<ShapeNode, "stroke" | "trim">,
+  {
+    stroke,
+    trim,
+  }: {
+    readonly stroke?: ShapeNode["stroke"] | undefined;
+    readonly trim?: ShapeNode["trim"] | undefined;
+  },
   width?: number,
 ): StrokeLook | undefined =>
   stroke && {
