@@ -151,7 +151,7 @@ const timed = <T>(spec: TrackSpec<T>, duration: number) => {
 };
 
 /**
- * Durations are written in whole milliseconds, so a loop whose period is not one drifts (see the failing test at the
+ * Durations are written in whole milliseconds, so a loop whose period is not one used to drift (see the test at the
  * end). `exact` keeps every period a whole millisecond at every playback rate the tests use.
  */
 const authored = <T>(value: Anim<T>, duration: number, exact: boolean): T | Track<T> => {
@@ -526,14 +526,11 @@ test("a looping scene shows the same picture five minutes in, when every period 
   holds(fc.property(sceneOf, (spec) => laps(spec, true)));
 });
 
-// FOUND: animation-duration is written to the millisecond, so a track.loop(1 / 3) in a 1s scene runs at 0.333s beside
-// the scene's 1s and gains a millisecond a lap on everything else. The model says they stay in step.
-test.failing(
-  "FOUND: a looping scene shows the same picture five minutes in, whatever its periods",
-  () => {
-    holds(fc.property(sceneOf, (spec) => laps(spec, false)));
-  },
-);
+// FOUND, now fixed: animation-duration is written to the millisecond, so a track.loop(1 / 3) in a 1s scene ran at 0.333s
+// beside the scene's 1s and gained a millisecond a lap on everything else. The model says they stay in step.
+test("FOUND: a looping scene shows the same picture five minutes in, whatever its periods", () => {
+  holds(fc.property(sceneOf, (spec) => laps(spec, false)));
+});
 
 // FOUND: scene() takes this track, and emitSvg throws a bare Error ("Two keys of opacity are too close to tell apart").
 test.failing("FOUND: two set()s at the instant a loop wraps can be emitted", () => {
