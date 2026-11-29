@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { API, Diagnostic, Program, flattenDiagnosticMessage } from "typescript/async";
+import { resolveInstalled } from "../installed";
 import type { Problem } from "./inspect-context";
 
 /** The parts of TypeScript 7's "typescript/async" API used here; it runs the native compiler in a child process. */
@@ -109,8 +109,13 @@ const isCompiler = (value: unknown): value is Compiler =>
 /** TypeScript 7's API from the package named, as installed beside the scene. */
 const load = async (file: string, name: string): Promise<Compiler | undefined> => {
   try {
-    const url = pathToFileURL(createRequire(file).resolve(`${name}/async`)).href;
-    const loaded: unknown = await import(/* @vite-ignore */ url);
+    const path = resolveInstalled(`${name}/async`, file);
+
+    if (path === undefined) {
+      return undefined;
+    }
+
+    const loaded: unknown = await import(/* @vite-ignore */ pathToFileURL(path).href);
 
     return isCompiler(loaded) ? loaded : undefined;
   } catch {

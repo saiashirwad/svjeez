@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
@@ -26,6 +26,8 @@ import { isSceneError } from "./model/scene-error";
 import { hostOf } from "./host";
 import { isObject, isString } from "./model/guards";
 import { loadTypeGpu } from "./load-typegpu";
+import { resolveInstalled } from "./installed";
+import { isSetupError } from "./setup-error";
 
 const host = hostOf();
 
@@ -311,6 +313,10 @@ const loadValue = async (
 ): Promise<Built> => {
   const path = resolve(file);
   const given = flags.params !== undefined || (flags.param?.length ?? 0) > 0;
+
+  if (!existsSync(path)) {
+    fail(`${file}: no such file.`);
+  }
 
   if (path.endsWith(".svg")) {
     if (given) {
@@ -618,20 +624,12 @@ const loadOptional = async (name: string, command: string): Promise<object> => {
     return carried;
   }
 
-  const from = (base: string) => {
-    try {
-      return pathToFileURL(createRequire(base).resolve(name)).href;
-    } catch {
-      return undefined;
-    }
-  };
-
-  const url =
-    from(join(process.cwd(), "package.json")) ??
-    from(import.meta.filename) ??
+  const path =
+    resolveInstalled(name, join(process.cwd(), "package.json")) ??
+    resolveInstalled(name, import.meta.filename) ??
     fail(`svjeez ${command} needs ${name}. Install it with \`npm i -D ${name}\`.`);
 
-  return importModule(url);
+  return importModule(pathToFileURL(path).href);
 };
 
 const videoCommand = async (args: Array<string>): Promise<void> => {
@@ -1224,6 +1222,8 @@ await run(args).catch((error_: unknown) => {
   return fail(
     isArgError(error)
       ? `svjeez ${command}: ${error.message}\n\n${USAGE}`
-      : (error.stack ?? error.message),
+      : isSetupError(error)
+        ? error.message
+        : (error.stack ?? error.message),
   );
 });

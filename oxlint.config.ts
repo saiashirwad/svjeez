@@ -15,6 +15,7 @@ export default defineConfig({
     ...(cloudflare.ignorePatterns ?? []),
     "packages/icons/src/lucide.ts",
     "packages/icons/src/tabler.ts",
+    ".agents/**",
     ".claude/**",
     ".opencode/**",
     ".preview/**",

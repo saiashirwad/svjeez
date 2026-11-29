@@ -70,13 +70,14 @@ test("svjeez frames rejects an unknown --color-scheme before launching a browser
   );
 });
 
+// Without --no-install, so Bun's auto-install would fetch @svjeez/video from the registry if the CLI let it.
 test("svjeez video names the package to install when @svjeez/video is missing", () => {
   const dir = mkdtempSync(join(tmpdir(), "svjeez-video-"));
   const file = join(dir, "scene.svg");
   writeFileSync(file, '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');
 
   const result = Bun.spawnSync(
-    [process.execPath, "--no-install", join(import.meta.dir, "../src/cli.ts"), "video", file],
+    [process.execPath, join(import.meta.dir, "../src/cli.ts"), "video", file],
     { cwd: dir },
   );
 
@@ -84,6 +85,17 @@ test("svjeez video names the package to install when @svjeez/video is missing", 
   expect(result.stderr.toString()).toContain(
     "svjeez video needs @svjeez/video. Install it with `npm i -D @svjeez/video`.",
   );
+});
+
+test("a scene file that does not exist is named, not a resolver error", () => {
+  const svg = cli("svg", "missing-scene.ts");
+  expect(svg.exitCode).toBe(1);
+  expect(svg.stderr.toString().trim()).toBe("missing-scene.ts: no such file.");
+
+  const checked = cli("check", "missing-scene.ts", "--json");
+  expect(checked.exitCode).toBe(1);
+  expect(checked.stdout.toString()).toBe("");
+  expect(checked.stderr.toString().trim()).toBe("missing-scene.ts: no such file.");
 });
 
 test("svjeez video rejects a --format that contradicts --out", () => {
