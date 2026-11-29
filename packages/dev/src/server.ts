@@ -14,17 +14,23 @@ const NO_STORE = { "cache-control": "no-store" };
 /** The page script would not bundle. */
 class Unbundled extends Data.TaggedError("Unbundled")<{ readonly message: string }> {}
 
-/** The page script, bundled for the browser from source each time the server starts. */
+/** The page script. Published, it is compiled JavaScript; run from this repo, it is TypeScript. */
+const CLIENT = new URL("./client/main.ts", import.meta.url).pathname;
+
+/** The page script, bundled for the browser each time the server starts: from svjeez's sources when run from them. */
 const bundle = Effect.gen(function* () {
   const result = yield* Effect.tryPromise({
     try: () =>
       Bun.build({
-        entrypoints: [import.meta.dir + "/client/main.ts"],
+        entrypoints: [CLIENT],
         target: "browser",
-        conditions: ["@svjeez/source"],
+        conditions: CLIENT.endsWith(".ts") ? ["@svjeez/source"] : [],
         sourcemap: "inline",
       }),
-    catch: (why) => new Unbundled({ message: String(why) }),
+    catch: (why) =>
+      new Unbundled({
+        message: why instanceof AggregateError ? why.errors.map(String).join("\n") : String(why),
+      }),
   });
   const [output] = result.outputs;
 

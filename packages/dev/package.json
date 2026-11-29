@@ -1,17 +1,27 @@
 {
   "name": "@svjeez/dev",
   "version": "0.8.0-next.4",
-  "private": true,
   "description": "svjeez dev: open a scene, turn every constant it is written with, and watch the SVG answer. Each change you keep is a small edit to the scene file.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saiashirwad/svjeez.git",
+    "directory": "packages/dev"
+  },
   "bin": {
     "svjeez-dev": "./src/main.ts"
   },
   "type": "module",
+  "publishConfig": {
+    "directory": "package-dist"
+  },
   "scripts": {
     "dev": "bun --conditions @svjeez/source src/main.ts",
     "test": "bun test --timeout 30000 --conditions @svjeez/source",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:package": "bun ../../scripts/package-plugin.ts",
+    "test:package": "bun ../../scripts/package-plugin-check.ts",
+    "prepublishOnly": "echo \"Publish package-dist instead: bun scripts/release.ts publishes it.\" >&2 && exit 1"
   },
   "dependencies": {
     "@effect/platform-bun": "^4.1.4",
@@ -24,5 +34,8 @@
     "@types/bun": "latest",
     "playwright-core": "^1.64.1",
     "typescript": "7.1.0-dev.20261128.1"
+  },
+  "engines": {
+    "bun": ">=1.4"
   }
 }

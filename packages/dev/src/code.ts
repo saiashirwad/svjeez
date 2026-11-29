@@ -14,7 +14,11 @@ const tones = tagHighlighter([
 ]);
 
 /** Keep the map binding and enclosing component names that only the source, not the rendered node, carries. */
-export const laneNames = (file: string, text: string, tree = syntax(text)) => {
+export const laneNames = (
+  file: string,
+  text: string,
+  tree: ReturnType<typeof syntax> = syntax(text),
+) => {
   const starts = [0, ...Array.from(text.matchAll(/\n/g), (match) => match.index + 1)];
   return ({ source, name }: LaneReport) => {
     if (source?.file !== file) {
