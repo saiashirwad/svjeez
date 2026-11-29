@@ -316,6 +316,7 @@ textarea {
   border-radius: var(--radius);
   background: transparent;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
   transition: background var(--ease);
 }

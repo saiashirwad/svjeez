@@ -208,7 +208,7 @@ export const Tuning = ({
 
   return (
     <Popover
-      width={280}
+      width={320}
       trigger={(open, toggle) => (
         <button className="chip" aria-expanded={open} title="Tuning" onClick={toggle}>
           <span className="num">{preset?.short ?? "Custom"}</span>
