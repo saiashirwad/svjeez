@@ -27,6 +27,7 @@ const text = alt ?? (image.desc || image.title);
 const set = (list: ReadonlyArray<Poster>) => list.map((one) => `${one.src} ${one.width}w`).join(", ");
 const sizes = poster && poster !== true ? poster.sizes : undefined;
 const widest = (list: ReadonlyArray<Poster>) => list.at(-1)?.src;
+const embedded = posters && JSON.stringify({ live: image.src, posters });
 ---
 
 {
@@ -41,7 +42,7 @@ const widest = (list: ReadonlyArray<Poster>) => list.at(-1)?.src;
         height={image.height}
         alt={text}
         decoding="async"
-        data-svjeez={JSON.stringify({ live: image.src, posters })}
+        data-svjeez={embedded}
         {...attributes}
       />
     </picture>
@@ -49,7 +50,7 @@ const widest = (list: ReadonlyArray<Poster>) => list.at(-1)?.src;
     <picture>
       <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset={widest(posters.dark)} />
       <source media="(prefers-reduced-motion: reduce)" srcset={widest(posters.light)} />
-      <img src={image.src} width={image.width} height={image.height} alt={text} {...attributes} />
+      <img src={image.src} width={image.width} height={image.height} alt={text} data-svjeez={embedded} {...attributes} />
     </picture>
   ) : (
     <img src={image.src} width={image.width} height={image.height} alt={text} {...attributes} />

@@ -1,5 +1,7 @@
 ---
 import type { SceneImage } from "@svjeez/astro/scene";
+import Scene from "@svjeez/astro/Scene.astro";
+import { themed } from "../palettes";
 import LiveScene from "./LiveScene.astro";
 import Proof from "./Proof.astro";
 
@@ -47,7 +49,7 @@ const ratio = height === undefined ? `${scene.width} / ${scene.height}` : `${wid
   <div class="win-body">
     {
       plain ? (
-        <img class="scene" src={scene.src} width={scene.width} height={scene.height} alt={alt} />
+        <Scene class="scene" scene={scene} alt={alt} data-themed={themed(scene.svg) ? "" : undefined} />
       ) : (
         <LiveScene scene={scene} cost={cost} scheme={scheme} manual={manual} alt={alt} />
       )

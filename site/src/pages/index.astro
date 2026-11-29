@@ -2,7 +2,6 @@
 import { Code } from "astro:components";
 import board from "../scenes/board/board.film.ts?svjeez";
 import film from "../scenes/film";
-import { FILM_SIZE } from "../scenes/film/size";
 import flowchartTall from "../scenes/flowchart-tall";
 import charts from "@examples/charts/index.ts";
 import code from "@examples/code/index.ts";
@@ -29,7 +28,7 @@ import Window from "../components/Window.astro";
 import Base from "../layouts/Base.astro";
 import { hero, heroFile } from "../hero";
 import { live } from "../live";
-import { facts } from '../proof';
+import { facts, kb } from '../proof';
 import type { FileFacts } from '../proof';
 import { REPO } from "../links";
 import { shikiTheme } from "../styles/code";
@@ -190,8 +189,8 @@ const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, fil
     <Hero />
 
     <section class="wrap sec g" id="reel">
-      <h2 class="c1-12 xl"><a class="anchor" href="#reel">a minute, one svg</a></h2>
-      <p class="sub c1-8">An agent writes a short scene, edits it, composes it. The film is one compiled .svg, {FILM_SIZE} gzipped, in an <code>&lt;img&gt;</code> tag. <a href="/video">Watch on /video →</a></p>
+      <h2 class="c1-12 xl"><a class="anchor" href="#reel">{film.duration} seconds, one svg</a></h2>
+      <p class="sub c1-8">An agent adds an approval gate to a release diagram. The film is one compiled .svg, {kb(s.reel.gzip)} gzipped, in an <code>&lt;img&gt;</code> tag. <a href="/video">Watch on /video →</a></p>
       <figure class="c1-12"><Window scene={s.reel} size={[1280]} title="film.svg" cost={60} name="film" /></figure>
     </section>
 

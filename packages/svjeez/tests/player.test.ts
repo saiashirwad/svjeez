@@ -153,6 +153,24 @@ test("an adopted img keeps playing its own file", async () => {
   await page.close();
 });
 
+test("an adopted img shows the chosen scheme's poster under reduced motion", async () => {
+  const page = await open('<img id="a" src="/scene.svg" width="40" height="40">', "reduce");
+  await run(
+    page,
+    `globalThis.scheme = "dark";
+     globalThis.scene = lib.player(${IMAGE}, {
+       adopt: true,
+       look: () => ({ scheme }),
+       poster: (side) => ${JSON.stringify(POSTER)} + "#" + side
+     });
+     await scene.ready;`,
+  );
+  expect(await run(page, `return ${IMAGE}.src;`)).toBe(`${POSTER}#dark`);
+  await run(page, 'globalThis.scheme = "light"; await scene.refresh();');
+  expect(await run(page, `return ${IMAGE}.src;`)).toBe(`${POSTER}#light`);
+  await page.close();
+});
+
 test("under reduced motion, playing shows the still", async () => {
   const page = await open(IMG, "reduce");
 

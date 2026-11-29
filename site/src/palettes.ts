@@ -1,6 +1,6 @@
 import { required } from "./required.ts";
 import { tokens } from "svjeez";
-import type { Hex, Theme } from "svjeez";
+import type { Hex, Theme, Token } from "svjeez";
 import type { CodeRole } from "@svjeez/code/palettes";
 import { theme } from "@examples/colors.ts";
 
@@ -183,9 +183,17 @@ const ROLES = Object.keys(CODE) as Array<CodeRole>;
 /** Whether a scene paints with the theme's tokens, and so follows the palette. */
 export const themed = (svg: string) => NAMES.some((name) => svg.includes(`--${name}:`));
 
+/** The other side of a palette swatch, for a scene that shows light and dark together. */
+export const opposite = ({ name, light, dark }: Token): Token => ({
+  kind: "token",
+  name: `opposite-${name}`,
+  light: dark,
+  dark: light,
+});
+
 /**
- * The tokens a scene is repainted with: the palette's, and for each code palette it uses (`palette(name, …)` from
- * @svjeez/code, as `--<name>-<role>`) the palette's color for each role. Undefined for the default palette.
+ * Repaint the scene's palette, including any opposite-scheme swatches and named code roles it uses.
+ * Undefined for the default palette.
  */
 export const themeOf = (id: PaletteId, svg: string): Theme | undefined => {
   if (id === DEFAULT_PALETTE) {
@@ -202,5 +210,6 @@ export const themeOf = (id: PaletteId, svg: string): Theme | undefined => {
     }),
   );
 
-  return { ...values, ...Object.fromEntries(roles.map((token) => [token.name, token])) };
+  const flipped = svg.includes("--opposite-") ? Object.values(values).map(opposite) : [];
+  return { ...values, ...Object.fromEntries([...roles, ...flipped].map((t) => [t.name, t])) };
 };

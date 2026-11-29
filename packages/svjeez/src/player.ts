@@ -333,8 +333,8 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
     return url ? { url, live, at } : { url: live, live, at: 0 };
   };
 
-  const frozen = async (now: Look, withPoster: boolean): Promise<Frame> => {
-    const known = withPoster ? poster(now.scheme, img) : undefined;
+  const frozen = async (now: Look): Promise<Frame> => {
+    const known = poster(now.scheme, img);
 
     if (!now.theme && (known || !pinTo(now))) {
       return { url: known ?? live };
@@ -361,7 +361,7 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
     mark("still");
     const now = look(img);
 
-    return settle(now, await show(img, frozen(now, true), { fade, duration }));
+    return settle(now, await show(img, frozen(now), { fade, duration }));
   };
 
   const play = async () => {
@@ -434,12 +434,8 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const follow = async (fade: boolean) => {
     const now = look(img);
 
-    if (calm() && now.theme) {
-      return settle(now, await show(img, frozen(now, false), { duration }));
-    }
-
     if (calm()) {
-      return settle(now, await show(img, pinTo(now) ? playing(now) : { url: live }, { duration }));
+      return settle(now, await show(img, frozen(now), { duration }));
     }
 
     return clocks.has(img)
