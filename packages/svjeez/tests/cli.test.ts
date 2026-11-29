@@ -88,12 +88,12 @@ test("svjeez video names the package to install when @svjeez/video is missing", 
 test("a scene file that does not exist is named, not a resolver error", () => {
   const svg = cli("svg", "missing-scene.ts");
   expect(svg.exitCode).toBe(1);
-  expect(svg.stderr.toString().trim()).toBe("ERROR\n  missing-scene.ts: no such file.");
+  expect(svg.stderr.toString().trim()).toBe("missing-scene.ts: no such file.");
 
   const checked = cli("check", "missing-scene.ts", "--json");
   expect(checked.exitCode).toBe(1);
   expect(checked.stdout.toString()).toBe("");
-  expect(checked.stderr.toString().trim()).toBe("ERROR\n  missing-scene.ts: no such file.");
+  expect(checked.stderr.toString().trim()).toBe("missing-scene.ts: no such file.");
 });
 
 test("svjeez video rejects a --format that contradicts --out", () => {
@@ -455,7 +455,7 @@ test("svjeez dev serves the scene with its params and rebuilds it when the scene
 }, 20_000);
 
 test("svjeez --help prints usage and exits 0, on its own or after a command", () => {
-  for (const args of [["--help"], ["frames", "--help"]]) {
+  for (const args of [["--help"], ["help"], ["frames", "--help"], ["help", "frames"]]) {
     const { exitCode, stdout } = cli(...args);
 
     expect(exitCode).toBe(0);

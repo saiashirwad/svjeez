@@ -24,7 +24,8 @@ const inNodeModules = (name: string, from: string): boolean => {
  * the registry, at whatever version is latest there, instead of failing.
  */
 export const resolveInstalled = (specifier: string, from: string): string | undefined => {
-  if (!inNodeModules(packageOf(specifier), from)) {
+  // Yarn Plug'n'Play has no node_modules, and its resolver never installs anything.
+  if (process.versions.pnp === undefined && !inNodeModules(packageOf(specifier), from)) {
     return undefined;
   }
 
