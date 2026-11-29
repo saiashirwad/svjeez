@@ -20,6 +20,7 @@ import type { Key } from "./keys";
 import { animate, windowEnd } from "./smil";
 import type { Stretch } from "../model/dark";
 import { num } from "../model/format";
+import { NUDGE, ease } from "../model/time";
 import type { Seconds } from "../model/time";
 import { element } from "./tree";
 import type { AttrValue, Element, SvgNode } from "./tree";
@@ -194,7 +195,53 @@ const isRest = (lane: Lane): boolean => {
   );
 };
 
-const emitShell = (state: State, target: Element, lanes: ReadonlyArray<Lane>): SvgNode => {
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/** The most keys a lane may grow to when its laps are written out. */
+const MAX_LAP_KEYS = 2000;
+
+/**
+ * Durations are written in whole milliseconds, so a loop of 1/3s in a 1s scene would run at 0.333s and gain a
+ * millisecond a lap on the scene. Such a lane runs instead over the fewest of its laps that last a whole millisecond
+ * count dividing the scene's, its keys said once a lap, so it and the scene agree forever. A lane already whole is
+ * left alone.
+ */
+const inStep = (canvas: Canvas, lane: Lane): Lane => {
+  const laps = Math.round(canvas.duration / lane.snapped);
+  const millis = Math.round((canvas.duration / canvas.playbackRate) * 1000);
+  const each = laps / gcd(laps, millis);
+
+  if (each === 1 || lane.keys.length * each > MAX_LAP_KEYS) {
+    return lane;
+  }
+  const nudge = lane.period * NUDGE;
+
+  const keys = Array.from({ length: each }, (_, lap) =>
+    lane.keys.flatMap((key, index): Array<Key> => {
+      const t = key.t + lap * lane.period;
+      const first = lane.keys[0];
+      const previous = lane.keys[index - 1];
+
+      if (index < lane.keys.length - 1 || lap === each - 1 || !first) {
+        return [{ ...key, t }];
+      }
+      // The lap's last key meets the next lap's first. Equal, it is said once; else it holds until just before,
+      // unless a key already sits there (then the last key is only ever seen at the instant of the wrap).
+      if (
+        JSON.stringify(key.values) === JSON.stringify(first.values) ||
+        (previous !== undefined && previous.t >= key.t - nudge)
+      ) {
+        return [];
+      }
+      return [{ ...key, t: t - nudge, ease: ease.hold }];
+    }),
+  ).flat();
+
+  return { ...lane, keys, period: lane.period * each, snapped: lane.snapped * each };
+};
+
+const emitShell = (state: State, target: Element, written: ReadonlyArray<Lane>): SvgNode => {
+  const lanes = written.map((lane) => inStep(state.canvas, lane));
   const attrs = { ...target.attrs };
   const still: Record<string, AttrValue> = {};
   const children = [...target.children];
