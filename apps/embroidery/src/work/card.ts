@@ -372,12 +372,21 @@ export const heirloom = (layer: (typeof HEIRLOOM)[number], pattern: PatternId, s
             case "stain": {
               const geometry = spline(wear.outline, { closed: true });
               return group({ id }, [
-                shape({ geometry, fill: alpha(TEA, 0.1 * wear.strength) }),
+                shape({ geometry, fill: alpha(TEA, 0.12 * wear.strength) }),
+                // The tide-mark feathers out: a wide faint edge under a thin one, no hard line.
                 shape({
                   geometry,
                   stroke: {
-                    paint: alpha(TIDE, 0.55 * wear.strength),
-                    width: wear.rim,
+                    paint: alpha(TIDE, 0.08 * wear.strength),
+                    width: wear.rim * 2.4,
+                    join: "round",
+                  },
+                }),
+                shape({
+                  geometry,
+                  stroke: {
+                    paint: alpha(TIDE, 0.16 * wear.strength),
+                    width: wear.rim * 0.6,
                     join: "round",
                   },
                 }),
