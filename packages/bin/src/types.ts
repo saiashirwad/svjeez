@@ -1,8 +1,6 @@
-import { existsSync } from "node:fs";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
-import type { Problem } from "svjeez/render";
+import { Effect, FileSystem } from "effect";
 import { typeErrors } from "svjeez/type-errors";
 import type { Hint } from "svjeez/type-errors";
 import tsc from "../.build/tsc.bin" with { type: "file" };
@@ -19,28 +17,37 @@ const TSC = join("lib", process.platform === "win32" ? "tsc.exe" : "tsc");
  * Writes files and the native tsc under dir, whole: into a sibling first, then renamed in, so a reader never sees
  * half of them.
  */
-const unpack = async (dir: string, files: Readonly<Record<string, string>>): Promise<void> => {
+const unpack = Effect.fn("unpack")(function* (
+  dir: string,
+  files: Readonly<Record<string, string>>,
+) {
+  const fs = yield* FileSystem.FileSystem;
   const staging = `${dir}.${process.pid}.tmp`;
 
-  await rm(staging, { recursive: true, force: true });
+  yield* fs.remove(staging, { recursive: true, force: true });
 
   for (const [path, text] of Object.entries(files)) {
-    await mkdir(dirname(join(staging, path)), { recursive: true });
-    await writeFile(join(staging, path), text);
+    yield* fs.makeDirectory(dirname(join(staging, path)), { recursive: true });
+    yield* fs.writeFileString(join(staging, path), text);
   }
 
-  await mkdir(dirname(join(staging, TSC)), { recursive: true });
-  await writeFile(join(staging, TSC), await Bun.file(tsc).bytes(), { mode: 0o755 });
+  yield* fs.makeDirectory(dirname(join(staging, TSC)), { recursive: true });
+  yield* fs.writeFile(join(staging, TSC), yield* fs.readFile(tsc), { mode: 0o755 });
 
-  await mkdir(dirname(dir), { recursive: true });
-  await rename(staging, dir).catch(async (error: unknown) => {
-    await rm(staging, { recursive: true, force: true });
+  yield* fs.makeDirectory(dirname(dir), { recursive: true });
+  yield* fs.rename(staging, dir).pipe(
+    Effect.catch((error) =>
+      Effect.gen(function* () {
+        yield* fs.remove(staging, { recursive: true, force: true });
 
-    if (!existsSync(dir)) {
-      throw error;
-    }
-  });
-};
+        // Another process renamed its copy in first, and that copy is as good as this one.
+        if (!(yield* fs.exists(dir))) {
+          return yield* Effect.fail(error);
+        }
+      }),
+    ),
+  );
+});
 
 const prefixed = (
   prefix: string,
@@ -49,20 +56,21 @@ const prefixed = (
   Object.fromEntries(Object.entries(files).map(([path, text]) => [`${prefix}/${path}`, text]));
 
 /** The cache folder holding types/, and lib/ with tsc in it, for this build of the binary, unpacked on first use. */
-export const unpacked = async (): Promise<{ readonly dir: string; readonly assets: Assets }> => {
-  const given = await assets();
+export const unpacked = Effect.fn("unpacked")(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const given = yield* Effect.promise(assets);
   const dir = join(cacheRoot(), given.hash);
 
-  if (!existsSync(join(dir, "types"))) {
-    await unpack(dir, {
+  if (!(yield* fs.exists(join(dir, "types")))) {
+    yield* unpack(dir, {
       ...prefixed("types", given.types),
       ...prefixed("lib", given.libs),
       ...prefixed("node_modules", given.node),
     });
   }
 
-  return { dir, assets: given };
-};
+  return { dir, assets: given } as const;
+});
 
 /** The paths that send each module a scene can import to its declaration file under types/. */
 export const pathsFor = (given: Assets, types: string): Record<string, [string]> =>
@@ -94,36 +102,38 @@ const hint =
 let typescript: Promise<Parameters<typeof typeErrors>[0]> | undefined;
 
 /** Type errors in a scene file and the local files it imports, as check problems. */
-export const typeProblems = async (file: string): Promise<ReadonlyArray<Problem>> => {
-  const ts = await (typescript ??= import("typescript/async"));
-  const { dir, assets: given } = await unpacked();
+export const typeProblems = Effect.fn("typeProblems")(function* (file: string) {
+  const ts = yield* Effect.promise(() => (typescript ??= import("typescript/async")));
+  const { dir, assets: given } = yield* unpacked();
   const path = resolve(file);
-  const api = new ts.API({ tsserverPath: join(dir, TSC), cwd: dirname(path) });
 
-  try {
-    const { options } = await api.parseJsonConfigFileContent(
-      {
-        compilerOptions: {
-          ...COMPILER_OPTIONS,
-          paths: pathsFor(given, join(dir, "types")),
-          typeRoots: [join(dir, "node_modules", "@types")],
-        },
-        files: [path],
-      },
-      { configDirectory: dirname(path) },
-    );
+  return yield* Effect.acquireUseRelease(
+    Effect.sync(() => new ts.API({ tsserverPath: join(dir, TSC), cwd: dirname(path) })),
+    (api) =>
+      Effect.promise(async () => {
+        const { options } = await api.parseJsonConfigFileContent(
+          {
+            compilerOptions: {
+              ...COMPILER_OPTIONS,
+              paths: pathsFor(given, join(dir, "types")),
+              typeRoots: [join(dir, "node_modules", "@types")],
+            },
+            files: [path],
+          },
+          { configDirectory: dirname(path) },
+        );
 
-    const program = await api.createProgram([path], options);
+        const program = await api.createProgram([path], options);
 
-    const carried = Object.keys(given.specifiers).filter(
-      (name) => name === "svjeez" || /^@svjeez\/[^/]+$/.test(name),
-    );
+        const carried = Object.keys(given.specifiers).filter(
+          (name) => name === "svjeez" || /^@svjeez\/[^/]+$/.test(name),
+        );
 
-    return await typeErrors(ts, program, hint(carried));
-  } finally {
-    await api.close();
-  }
-};
+        return await typeErrors(ts, program, hint(carried));
+      }),
+    (api) => Effect.promise(() => api.close()),
+  );
+});
 
 const forward = (folder: string, path: string): string =>
   `./${relative(folder, path).split("\\").join("/")}`;

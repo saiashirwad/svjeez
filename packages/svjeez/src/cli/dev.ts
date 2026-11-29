@@ -28,7 +28,7 @@ export const dev = Command.make(
 
     const { dev: serve } = yield* attempt(() => import("../dev"));
 
-    yield* attempt(() =>
+    yield* Effect.scoped(
       serve({
         file: values.file,
         command: hostOf().self ?? [process.execPath, ...process.execArgv, entry.file],
@@ -38,7 +38,7 @@ export const dev = Command.make(
         dirs: entry.file.endsWith(".ts") ? [dirname(entry.file)] : [],
         port,
         out: values.out,
-      }),
+      }).pipe(Effect.andThen(Effect.never)),
     );
   }),
 ).pipe(

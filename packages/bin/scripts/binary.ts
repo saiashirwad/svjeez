@@ -313,6 +313,21 @@ export const compile = Effect.fn("compile")(function* (
         define: { "process.env.SVJEEZ_VERSION": JSON.stringify(version) },
         plugins: [
           {
+            // Bun has its own built-in "ws", and a compiled binary can't `export *` from it, so platform-node's
+            // re-export crashes the binary at startup. Named re-exports of what @effect/platform-node uses work.
+            name: "svjeez-ws",
+            setup: (build) => {
+              build.onResolve({ filter: /^@effect\/platform-node-shared\/NodeWS$/ }, () => ({
+                path: "NodeWS",
+                namespace: "svjeez-ws",
+              }));
+              build.onLoad({ filter: /.*/, namespace: "svjeez-ws" }, () => ({
+                contents: 'export { WebSocket, WebSocketServer } from "ws";',
+                loader: "js",
+              }));
+            },
+          },
+          {
             name: "svjeez-embed-files",
             setup: (build) => {
               build.onLoad(
