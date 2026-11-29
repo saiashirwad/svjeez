@@ -42,6 +42,8 @@ import type {
   Score,
   TabMeasure,
   TabProps,
+  TabRow,
+  TabRows,
 } from "./types.ts";
 
 const STANDARD = ["E", "B", "G", "D", "A", "E"] as const;
@@ -129,6 +131,8 @@ export interface Look {
   readonly halfOf: (note: Note) => number;
   /** The whole tab, in whole notes. */
   readonly length: number;
+  /** Whether fret numbers carry ids (`fret.measure.beat.string`) for a page to find and light them. */
+  readonly ids: boolean;
 }
 
 const metricsOf = (size: number, strings: number, face: Font): Metrics => {
@@ -395,6 +399,7 @@ export const lookOf = (props: TabProps): Look => {
     decor: (note) => decor.get(note),
     label,
     halfOf,
+    ids: false,
   };
 };
 
@@ -414,13 +419,7 @@ export const tab = (props: TabProps): SceneElement => {
   const { layout, whole, length } = look;
   const play = props.play;
 
-  const slots: ReadonlyArray<Slot> = layout.systems
-    .flatMap((system, row) =>
-      system.measures.flatMap((measure) =>
-        measure.beats.map((placed) => ({ row, system, measure, placed })),
-      ),
-    )
-    .map((slot, index) => ({ ...slot, index }));
+  const slots = slotsOf(layout);
 
   const parts = [
     ...layout.systems.map((system, row) =>
@@ -448,6 +447,151 @@ export const tab = (props: TabProps): SceneElement => {
       : parts;
 
   return group({ key: props.key, offset: props.at ?? [0, 0] }, timed);
+};
+
+/** Every beat with the line it landed on, numbered across the tab. */
+const slotsOf = (layout: Layout): ReadonlyArray<Slot> =>
+  layout.systems
+    .flatMap((system, row) =>
+      system.measures.flatMap((measure) =>
+        measure.beats.map((placed) => ({ row, system, measure, placed })),
+      ),
+    )
+    .map((slot, index) => ({ ...slot, index }));
+
+/** A CSS color for a paint a page draws with itself: a token follows the page's color scheme. */
+const cssOf = (paint: Paint): string | undefined =>
+  typeof paint === "string"
+    ? paint
+    : paint.kind === "token"
+      ? `light-dark(${paint.light}, ${paint.dark})`
+      : undefined;
+
+/** A short, stable name for text: the 53-bit cyrb53 hash, in base 36. */
+const hashOf = (text: string) => {
+  let a = 0xde_ad_be_ef;
+  let b = 0x41_c6_ce_57;
+
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    a = Math.imul(a ^ code, 2_654_435_761);
+    b = Math.imul(b ^ code, 1_597_334_677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2_246_822_507) ^ Math.imul(b ^ (b >>> 13), 3_266_489_909);
+  b = Math.imul(b ^ (b >>> 16), 2_246_822_507) ^ Math.imul(a ^ (a >>> 13), 3_266_489_909);
+
+  return (4_294_967_296 * (2_097_151 & b) + (a >>> 0)).toString(36);
+};
+
+/** A number for each font a tab is set in, so a row's key changes with its font. */
+const fonts = new WeakMap<Font, number>();
+let fontCount = 0;
+
+/**
+ * The tab as rows, one per line, each drawn on its own: draw only the rows that changed, or only those on screen. Line
+ * breaking is the whole tab's, so the rows stacked at their `top`s look exactly like `tab()`. Rows never draw the
+ * cursor, the measure playing or the notes lit while playing: a page draws those over them from `marks`, with
+ * `rowPlayer()` from `@svjeez/tab/page`, which finds each row's fret numbers by the ids they carry.
+ */
+export const tabRows = (props: TabProps): TabRows => {
+  const { play: _, ...still } = props;
+  const look: Look = { ...lookOf(still), ids: true };
+  const { layout, inks, face } = look;
+  const { size } = look.metrics;
+  const slots = slotsOf(layout);
+  const [dx, dy] = props.at ?? [0, 0];
+  const font = fonts.get(face) ?? fontCount++;
+  fonts.set(face, font);
+  // What every row's pixels depend on besides its own beats.
+  const shared = JSON.stringify([
+    font,
+    look.metrics,
+    props.tuning ?? STANDARD,
+    layout.width,
+    layout.left,
+    layout.staff,
+    inks,
+    dx,
+  ]);
+  const cursor = cssOf(inks.cursor.paint);
+  const measure = cssOf(inks.measure.paint);
+  const playing = cssOf(inks.playing.paint);
+
+  const rows = layout.systems.map((system, row): TabRow => {
+    const top = system.band;
+    const bottom = layout.systems[row + 1]?.band ?? layout.height;
+    const final = row === layout.systems.length - 1;
+    const own = slots.filter((slot) => slot.row === row);
+    // Beats of one tuplet group by identity, which text can't show: number the groups instead.
+    const tuplets = new Map<object, number>();
+    const content = JSON.stringify([
+      shared,
+      row === 0,
+      final,
+      system.top - top,
+      bottom - top,
+      system.lanes,
+      system.measures.map(({ index, left, right, beats }) => [
+        index,
+        left,
+        right,
+        beats.map(({ beat, x, width, start }) => {
+          if (beat.tuplet && !tuplets.has(beat.tuplet)) {
+            tuplets.set(beat.tuplet, tuplets.size);
+          }
+
+          return [
+            x,
+            width,
+            start - (beats[0]?.start ?? 0),
+            { ...beat, tuplet: beat.tuplet && [beat.tuplet, tuplets.get(beat.tuplet)] },
+            beat.notes.map(look.decor),
+          ];
+        }),
+      ]),
+    ]);
+
+    return {
+      index: row,
+      measures: [system.measures[0]?.index ?? 0, system.measures.at(-1)?.index ?? 0],
+      top: dy + top,
+      height: bottom - top,
+      key: hashOf(content),
+      draw: () =>
+        group({ key: props.key, offset: [dx, dy] }, [
+          group({ key: `line.${row}` }, [
+            staffOf(look, system, row, final),
+            rhythmOf(look, system),
+          ]),
+          group(
+            { key: "notes" },
+            own.map((slot) => beatOf(look, slots, slot)),
+          ),
+        ]),
+    };
+  });
+
+  return {
+    size: [layout.width, layout.height],
+    rows,
+    marks: {
+      ...(cursor !== undefined &&
+        inks.cursor.opacity > 0 && {
+          cursor: {
+            fill: cursor,
+            opacity: inks.cursor.opacity,
+            width: inks.cursor.width,
+            above: Math.round(0.7 * size),
+            height: layout.staff + Math.round(1.4 * size),
+          },
+        }),
+      ...(measure !== undefined &&
+        inks.measure.opacity > 0 && {
+          measure: { fill: measure, opacity: inks.measure.opacity, pad: Math.round(0.6 * size) },
+        }),
+      ...(playing !== undefined && { playing: { fill: playing } }),
+    },
+  };
 };
 
 const yOf = (look: Look, system: System, string: number) =>
@@ -873,6 +1017,7 @@ const noteOf = (
     text(
       {
         key: `fret.${id}`,
+        ...(look.ids && { id: `fret.${id}` }),
         font: props.font,
         size,
         at: [x, y + cap / 2],

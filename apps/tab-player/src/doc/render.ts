@@ -1,7 +1,7 @@
-import { measureTab, tab, tabTimeline } from "@svjeez/tab";
-import type { TabProps, Timeline } from "@svjeez/tab";
+import { tabRows, tabTimeline } from "@svjeez/tab";
+import type { PlayMarks, TabProps, Timeline } from "@svjeez/tab";
 import { Data, Effect } from "effect";
-import { font, group, scene, shape } from "svjeez";
+import { font, group, scene } from "svjeez";
 import { emitSvg } from "svjeez/render";
 import type { SceneError } from "svjeez/render";
 import { fromTab } from "./errors.ts";
@@ -10,7 +10,6 @@ import type { Look } from "./look.ts";
 import { BASE_BPM } from "./score.ts";
 
 export const MARGIN = 24;
-export const CLOCK = "tab";
 
 export interface RenderInput {
   readonly score: string;
@@ -23,8 +22,23 @@ export interface RenderInput {
   readonly notes: TabProps["notes"] | undefined;
 }
 
+/** One line of the tab, drawn on its own. */
+export interface Row {
+  /** Names what the row shows: rows with one key look the same. */
+  readonly key: string;
+  /** Where the row sits in the drawing, and how tall it is, in pixels. */
+  readonly top: number;
+  readonly height: number;
+  /** The row's SVG, drawn the first time any drawing asks for a row with its key. */
+  readonly svg: () => string;
+}
+
+/** The tab as rows stacked down the drawing, what to draw over them while playing, and when each beat plays. */
 export interface Rendered {
-  readonly svg: string;
+  readonly width: number;
+  readonly height: number;
+  readonly rows: ReadonlyArray<Row>;
+  readonly marks: PlayMarks;
   readonly timeline: Timeline;
 }
 
@@ -38,7 +52,73 @@ export class FontUnavailable extends Data.TaggedError("FontUnavailable")<{
   readonly cause: unknown;
 }> {}
 
-/** Draws the tab and its timeline from the same props. A score or tuning @svjeez/tab can't take fails with why. */
+/** Row SVGs by row key and width, the most recently used last: a few drawings of a long tab, some 10 MB at most. */
+export const drawnRows = new Map<string, string>();
+const KEPT = 500;
+
+/**
+ * The rows of a tab `width` wide, with MARGIN around it. Each row's SVG is drawn once per key and kept, so after an
+ * edit only the rows it changed are drawn again.
+ */
+export const rowsOf = (props: TabProps, width: number): Omit<Rendered, "timeline"> => {
+  const { size, rows, marks } = tabRows({ ...props, at: [MARGIN, MARGIN] });
+  const height = size[1] + 2 * MARGIN;
+
+  return {
+    width,
+    height,
+    marks,
+    rows: rows.map((row, i): Row => {
+      // The first row takes the margin above the tab and the last the one below it.
+      const top = i === 0 ? 0 : row.top;
+      const bottom = i === rows.length - 1 ? height : row.top + row.height;
+      const key = `${row.key}:${width}`;
+
+      return {
+        key,
+        top,
+        height: bottom - top,
+        svg: () => {
+          const kept = drawnRows.get(key);
+
+          if (kept !== undefined) {
+            drawnRows.delete(key);
+            drawnRows.set(key, kept);
+
+            return kept;
+          }
+          const [first, last] = row.measures;
+          const svg = emitSvg(
+            scene(
+              {
+                size: [width, bottom - top],
+                duration: 1,
+                loop: false,
+                title:
+                  first === last ? `Measure ${first + 1}` : `Measures ${first + 1}–${last + 1}`,
+                theme,
+              },
+              () => group({ offset: [0, -top] }, [row.draw()]),
+            ),
+            { prefix: `r${row.key}`, ids: true },
+          );
+          drawnRows.set(key, svg);
+
+          for (const old of drawnRows.keys()) {
+            if (drawnRows.size <= KEPT) {
+              break;
+            }
+            drawnRows.delete(old);
+          }
+
+          return svg;
+        },
+      };
+    }),
+  };
+};
+
+/** Lays the tab out as rows and times its beats, from the same props. A score or tuning @svjeez/tab can't take fails with why. */
 export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavailable | SceneError> =>
   Effect.tryPromise({
     try: () => geist,
@@ -54,7 +134,6 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
             width: input.width - 2 * MARGIN,
             size: input.size,
             tuning: input.tuning,
-            at: [MARGIN, MARGIN] as const,
             colors: {
               line: line ?? theme.border,
               ink: ink ?? theme.text,
@@ -63,27 +142,13 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
             },
             ...(input.look.style && { style: input.look.style }),
             ...(input.notes && { notes: input.notes }),
-            play: { start: 0, bpm: BASE_BPM, clock: CLOCK },
+            play: { start: 0, bpm: BASE_BPM },
           };
-          const {
-            size: [, height],
-            end = 0,
-          } = measureTab(props);
-          const svg = emitSvg(
-            scene(
-              {
-                size: [input.width, height + 2 * MARGIN],
-                duration: end + 0.5,
-                loop: false,
-                title: "Tab",
-                theme,
-              },
-              (canvas) =>
-                group([shape({ geometry: canvas.rect, fill: theme.background }), tab(props)]),
-            ),
-          );
 
-          return { svg, timeline: tabTimeline(props) };
+          return {
+            ...rowsOf(props, input.width),
+            timeline: tabTimeline({ ...props, at: [MARGIN, MARGIN] }),
+          };
         }),
       ),
     ),

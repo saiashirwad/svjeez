@@ -1,4 +1,4 @@
-import type { FontValue, Paint, Vec } from "svjeez";
+import type { FontValue, Paint, SceneElement, Vec } from "svjeez";
 import type { Chord, Degree, Key, Pitch, ScaleDegree } from "./theory.ts";
 
 /** A note value: 1 is a whole note, 4 a quarter, 32 a thirty-second. */
@@ -163,6 +163,49 @@ export interface NoteLook {
   readonly label?: string;
   /** A mark behind the number: a color for the default translucent pill, or a full style. */
   readonly mark?: Paint | MarkStyle;
+}
+
+/** One line of a tab drawn on its own, from `tabRows()`. */
+export interface TabRow {
+  readonly index: number;
+  /** The first and last measure on the row, counted from 0. */
+  readonly measures: readonly [first: number, last: number];
+  /**
+   * Where the row's band starts, in the coordinates `tab()` draws in (`at` included), and how tall it is. Bands
+   * meet: each runs to the next row's top, the last to the tab's height, and the row draws nothing outside its own.
+   */
+  readonly top: number;
+  readonly height: number;
+  /**
+   * Names everything the row's pixels depend on, wherever the band sits: its beats and their harmony, the layout,
+   * size, tuning, look and font. Two rows with one key draw the same, so a drawing kept by key can be shown again.
+   */
+  readonly key: string;
+  /** The row's marks, where `tab()` puts them: offset the scene by `-top` to draw just the band. */
+  readonly draw: () => SceneElement;
+}
+
+/** What a page draws over a tab's rows while it plays, as CSS colors; a mark the look turns off is missing. */
+export interface PlayMarks {
+  /** A bar through the staff at the time playing: `above` the top string, `height` tall. */
+  readonly cursor?: {
+    readonly fill: string;
+    readonly opacity: number;
+    readonly width: number;
+    readonly above: number;
+    readonly height: number;
+  };
+  /** A band behind the measure playing, `pad` above and below the staff. */
+  readonly measure?: { readonly fill: string; readonly opacity: number; readonly pad: number };
+  /** The color of the notes sounding. */
+  readonly playing?: { readonly fill: string };
+}
+
+export interface TabRows {
+  /** The whole tab's size, as `measureTab()` gives it. */
+  readonly size: Vec;
+  readonly rows: ReadonlyArray<TabRow>;
+  readonly marks: PlayMarks;
 }
 
 export interface TabProps {

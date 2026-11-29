@@ -1,4 +1,4 @@
-export { measureTab, tab } from "./tab.ts";
+export { measureTab, tab, tabRows } from "./tab.ts";
 
 export { parse } from "./parse.ts";
 
@@ -101,6 +101,9 @@ export type {
   TabMeasure,
   TabPart,
   TabProps,
+  TabRow,
+  TabRows,
+  PlayMarks,
   TabStyle,
   Tuplet,
 } from "./types.ts";

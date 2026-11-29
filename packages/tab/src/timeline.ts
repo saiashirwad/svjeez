@@ -68,9 +68,11 @@ export const tabTimeline = (props: TabProps): Timeline => {
     ),
   );
 
+  // Beats run in measure order, so each measure's are a run starting where the one before ended.
+  let first = 0;
   const measures = layout.systems.flatMap((system, line) =>
     system.measures.map((measure): TimelineMeasure => {
-      const own = beats.filter((b) => b.measure === measure.index);
+      const own = beats.slice(first, (first += measure.beats.length));
 
       return {
         index: measure.index,
@@ -83,8 +85,9 @@ export const tabTimeline = (props: TabProps): Timeline => {
     }),
   );
 
+  let at = 0;
   const lines = layout.systems.map((system, line): TimelineLine => {
-    const own = measures.filter((m) => m.line === line);
+    const own = measures.slice(at, (at += system.measures.length));
 
     return {
       index: line,

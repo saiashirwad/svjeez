@@ -61,6 +61,8 @@ export interface Lanes {
 }
 
 export interface System {
+  /** Where the room this line owns starts: the line above's room ends here, and this line's marks stay below it. */
+  readonly band: number;
   /** The highest string's y. */
   readonly top: number;
   readonly lanes: Lanes;
@@ -200,10 +202,12 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
     const named = beats.some((beat) => beat.chord !== undefined && beat.chord !== "-");
     const chordAt = named ? floor + 0.45 * size + 1 : undefined;
     floor += named ? SPACING.chord * size : 0;
+    const band = y;
     const top = Math.round(y + floor + SPACING.above * size);
     y = top + staff + Math.round((SPACING.below + SPACING.between) * size);
 
     return {
+      band,
       top,
       lanes: {
         number,

@@ -2,15 +2,14 @@ import { Mount } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { areasOf, beatNear, rangeOf } from "@svjeez/tab";
 import type { BeatRange as Range, Timeline } from "@svjeez/tab";
-import { overlay, player as createPlayer, pointIn } from "@svjeez/tab/page";
+import { overlay, pointIn, rowPlayer } from "@svjeez/tab/page";
 import type { Overlay, TabPlayer } from "@svjeez/tab/page";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { bindings } from "./bindings.ts";
-import { TimelineSchema } from "../queries/DrawTab.ts";
-import type { Drawing } from "../queries/DrawTab.ts";
+import { Drawing } from "../queries/DrawTab.ts";
+import type { Row } from "../doc/render.ts";
 import { BeatRange } from "../doc/layers.ts";
 import { Playback } from "./playback.ts";
-import { CLOCK } from "../doc/render.ts";
 import { targetAt } from "../menu/targets.ts";
 
 /** What happened on the tab: a drawing went in, a drag selected beats, or a right click picked what a menu acts on. */
@@ -20,8 +19,7 @@ export type TabFact =
   | { readonly _tag: "ContextClicked"; readonly range: Range | null };
 
 const TabArgs = {
-  svg: Schema.String,
-  timeline: TimelineSchema,
+  drawing: Drawing,
   selection: Schema.NullOr(BeatRange),
   color: Schema.String,
   opacity: Schema.Number,
@@ -53,25 +51,149 @@ const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
 
 interface Shown {
   readonly args: TabArgs;
+  /** The layer over the rows, in the drawing's coordinates: where pointer positions are read. */
   readonly svg: SVGSVGElement;
   readonly player: TabPlayer;
   readonly marks: Overlay;
   readonly unfollow: () => void;
 }
 
-/** Puts a drawing into `node` with a player on it that carries on from `before`: time, playing, rate and loop. */
-const mountDrawing = (node: HTMLElement, args: TabArgs, before: TabPlayer | undefined) => {
+const SVG = "http://www.w3.org/2000/svg";
+
+/**
+ * The tab as a stack: a layer for the cursor and the measure playing, the rows over it, and a layer for the selection
+ * over them. `show` puts a drawing in, keeping every row whose key it still has and drawing only the new ones: at once
+ * when they are on screen or near it, otherwise when they scroll near or the page is idle. Off-screen rows skip layout
+ * and paint.
+ */
+const stackIn = (node: HTMLElement) => {
+  const stack = document.createElement("div");
+  const under = document.createElementNS(SVG, "svg");
+  const rows = document.createElement("div");
+  const over = document.createElementNS(SVG, "svg");
+  stack.className = "stack";
+  under.classList.add("under");
+  rows.className = "rows";
+  over.classList.add("over");
+  stack.append(under, rows, over);
+  node.replaceChildren(stack);
+  const rowOf = new Map<Element, Row>();
+  const byKey = new Map<string, HTMLElement>();
+  let waiting: Array<HTMLElement> = [];
+  let idle: ReturnType<typeof setTimeout> | undefined;
+
+  const fill = (element: Element) => {
+    const row = rowOf.get(element);
+
+    if (row && element.childElementCount === 0) {
+      element.innerHTML = row.svg();
+    }
+    seen.unobserve(element);
+  };
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          fill(entry.target);
+        }
+      }
+    },
+    { rootMargin: "100% 0px" },
+  );
+  // Fills the rest a few at a time, nearest the screen first, so no task runs long.
+  const fillIdle = () => {
+    const end = performance.now() + 12;
+
+    while (waiting.length > 0 && performance.now() < end) {
+      const next = waiting.shift();
+
+      if (next?.isConnected) {
+        fill(next);
+      }
+    }
+    idle = waiting.length > 0 ? setTimeout(fillIdle, 0) : undefined;
+  };
+
+  return {
+    under,
+    rows,
+    over,
+    show: (drawing: Drawing) => {
+      const { width, height } = drawing;
+      // Where the screen is, in the drawing's coordinates, measured before anything changes.
+      const box = stack.getBoundingClientRect();
+      const from = -box.top - innerHeight;
+      const to = -box.top + 2 * innerHeight;
+      const unused = new Map(byKey);
+      byKey.clear();
+      rowOf.clear();
+      let place = rows.firstElementChild;
+      const fresh: Array<HTMLElement> = [];
+
+      for (const row of drawing.rows) {
+        const kept = unused.get(row.key);
+        unused.delete(row.key);
+        const element = kept ?? document.createElement("div");
+
+        if (!kept) {
+          element.className = "row";
+          element.style.height = `${row.height}px`;
+          element.style.containIntrinsicSize = `${width}px ${row.height}px`;
+          fresh.push(element);
+        }
+        byKey.set(row.key, element);
+        rowOf.set(element, row);
+
+        if (element === place) {
+          place = place.nextElementSibling;
+        } else {
+          rows.insertBefore(element, place);
+        }
+      }
+      for (const element of unused.values()) {
+        seen.unobserve(element);
+        element.remove();
+      }
+      for (const layer of [under, over]) {
+        layer.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      }
+      const near = fresh.filter((element) => {
+        const row = rowOf.get(element);
+
+        return row !== undefined && row.top + row.height > from && row.top < to;
+      });
+      near.forEach(fill);
+      const later = new Set(near);
+      const middle = (from + to) / 2;
+      waiting = [...byKey.values()]
+        .filter((element) => element.childElementCount === 0 && !later.has(element))
+        .sort(
+          (a, b) =>
+            Math.abs((rowOf.get(a)?.top ?? 0) - middle) -
+            Math.abs((rowOf.get(b)?.top ?? 0) - middle),
+        );
+      waiting.forEach((element) => seen.observe(element));
+      clearTimeout(idle);
+      idle = waiting.length > 0 ? setTimeout(fillIdle, 0) : undefined;
+    },
+    stop: () => {
+      clearTimeout(idle);
+      seen.disconnect();
+    },
+  };
+};
+
+/** Puts a player on a drawing in `stack` that carries on from `before`: time, playing, rate and loop. */
+const playDrawing = (
+  stack: ReturnType<typeof stackIn>,
+  args: TabArgs,
+  before: TabPlayer | undefined,
+) => {
   const state = before?.state;
   before?.destroy();
-  node.innerHTML = args.svg;
-  const svg = node.querySelector("svg");
-
-  if (!svg) {
-    return undefined;
-  }
-  const { timeline } = args;
-  const player = createPlayer(svg, timeline, {
-    clock: CLOCK,
+  const { timeline, marks } = args.drawing;
+  const player = rowPlayer(stack.under, stack.rows, timeline, {
+    marks,
     time: Math.min(state?.time ?? 0, timeline.duration),
     ...(state && { rate: state.rate }),
     ...(state?.loop && state.loop[1] <= timeline.duration && { loop: state.loop }),
@@ -85,12 +207,12 @@ const mountDrawing = (node: HTMLElement, args: TabArgs, before: TabPlayer | unde
     const key = `${playing}:${beat?.line}`;
 
     if (key !== followed && playing && beat) {
-      follow(svg, timeline, beat.line);
+      follow(stack.over, timeline, beat.line);
     }
     followed = key;
   });
 
-  return { svg, player, marks: overlay(svg), unfollow };
+  return { svg: stack.over, player, unfollow };
 };
 
 /** Drag to scrub, the select gesture to mark beats, and a right click to say what the menu acts on. */
@@ -109,10 +231,10 @@ const listen = (
     const hit = pointOf(event);
 
     if (hit) {
-      const { timeline, selection } = hit.shown.args;
+      const { drawing, selection } = hit.shown.args;
       report({
         _tag: "ContextClicked",
-        range: targetAt(timeline, hit.at, selection ?? undefined, event.shiftKey) ?? null,
+        range: targetAt(drawing.timeline, hit.at, selection ?? undefined, event.shiftKey) ?? null,
       });
     }
   };
@@ -126,7 +248,7 @@ const listen = (
     node.setPointerCapture(event.pointerId);
 
     if (bindings.select(event)) {
-      const anchor = beatNear(hit.shown.args.timeline, hit.at);
+      const anchor = beatNear(hit.shown.args.drawing.timeline, hit.at);
 
       if (anchor) {
         gesture = { kind: "select", anchor: anchor.index };
@@ -149,7 +271,7 @@ const listen = (
     if (gesture.kind === "scrub") {
       hit.shown.player.scrub(hit.at);
     } else {
-      const near = beatNear(hit.shown.args.timeline, hit.at);
+      const near = beatNear(hit.shown.args.drawing.timeline, hit.at);
 
       if (near) {
         report({ _tag: "Selected", range: rangeOf(gesture.anchor, near.index) });
@@ -195,6 +317,8 @@ export const AttachTab = Mount.makeStream(
         return Stream.callback<TabFact>((queue) =>
           Effect.gen(function* () {
             let shown: Shown | undefined;
+            const stack = stackIn(node);
+            const marks = overlay(stack.over);
             const stop = listen(
               node,
               () => shown,
@@ -203,6 +327,7 @@ export const AttachTab = Mount.makeStream(
             yield* Effect.addFinalizer(() =>
               Effect.gen(function* () {
                 stop();
+                stack.stop();
 
                 if (shown) {
                   shown.unfollow();
@@ -213,23 +338,17 @@ export const AttachTab = Mount.makeStream(
             );
             yield* Stream.runForEach(changes, (args) =>
               Effect.gen(function* () {
-                if (shown?.args.svg !== args.svg || shown.args.timeline !== args.timeline) {
+                if (shown?.args.drawing !== args.drawing) {
                   shown?.unfollow();
-                  const mounted = mountDrawing(node, args, shown?.player);
-
-                  if (!mounted) {
-                    shown = undefined;
-
-                    return;
-                  }
-                  shown = { args, ...mounted };
-                  yield* playback.attach(mounted.player);
+                  stack.show(args.drawing);
+                  shown = { args, marks, ...playDrawing(stack, args, shown?.player) };
+                  yield* playback.attach(shown.player);
                   Queue.offerUnsafe(queue, { _tag: "Drew" });
                 } else {
                   shown = { ...shown, args };
                 }
                 if (args.selection) {
-                  shown.marks.draw(areasOf(args.timeline, args.selection, 10), {
+                  shown.marks.draw(areasOf(args.drawing.timeline, args.selection, 10), {
                     fill: args.color,
                     opacity: args.opacity,
                     radius: 3,
@@ -289,8 +408,7 @@ export const Stage = <M>(
   return drawing
     ? host.onMount(
         AttachTab({
-          svg: drawing.svg,
-          timeline: drawing.timeline,
+          drawing,
           selection: options.selection,
           color: options.color,
           opacity: options.opacity,

@@ -2,7 +2,7 @@ import { group, scene } from "svjeez";
 import type { Font } from "svjeez";
 import { boxesOf } from "svjeez/render";
 import { measureTab, tab } from "../src/index.ts";
-import type { Score, TabProps } from "../src/index.ts";
+import type { Score, TabProps, TabRow } from "../src/index.ts";
 
 interface Box {
   readonly x: number;
@@ -91,12 +91,15 @@ const overlap = (a: Box, b: Box, pad: number) =>
 const describe = (mark: Mark) =>
   `${mark.kind}.${mark.id} [${mark.box.x.toFixed(1)}, ${mark.box.y.toFixed(1)} ${mark.box.width.toFixed(1)}×${mark.box.height.toFixed(1)}]`;
 
-/** Renders a tab and lists what makes it hard to read: overlaps, marks outside its box, off-center numbers. */
-export const problemsOf = (props: TabProps, face: Font): ReadonlyArray<string> => {
+/**
+ * Renders a tab and lists what makes it hard to read: overlaps, marks outside its box, off-center numbers. Given one of
+ * its rows, renders just that row in its band, and checks nothing leaves the band.
+ */
+export const problemsOf = (props: TabProps, face: Font, row?: TabRow): ReadonlyArray<string> => {
   const { size } = measureTab(props);
-  const [width, height] = [Math.ceil(size[0]), Math.ceil(size[1])];
+  const [width, height] = [Math.ceil(size[0]), row?.height ?? Math.ceil(size[1])];
   const made = scene({ size: [width, height], title: "Tab", duration: 1 }, () =>
-    group([tab(props)]),
+    row ? group({ offset: [0, -row.top] }, [row.draw()]) : group([tab(props)]),
   );
   const { ascent, descent } = face.metrics;
   const capHeight = face.metrics.capHeight ?? 0.7;

@@ -1,7 +1,8 @@
 import type { Vec } from "svjeez";
 import { mount } from "svjeez/page";
-import { beatAt, timeAt } from "./timeline.ts";
+import { beatAt, pointAt, timeAt } from "./timeline.ts";
 import type { Area, Timeline, TimelineBeat } from "./timeline.ts";
+import type { PlayMarks } from "./types.ts";
 
 export interface PlayerState {
   /** Seconds from the first beat, at the tab's own tempo. */
@@ -221,6 +222,116 @@ export const player = (svg: Element, timeline: Timeline, options: MountOptions):
   };
 };
 
+export interface RowPlayerOptions extends PlaybackOptions {
+  /** `marks` from the same `tabRows()` the rows were drawn by. */
+  readonly marks: PlayMarks;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/**
+ * Plays a tab drawn as rows (`tabRows()`), mounted inline one after another inside `rows`, each row the child at its
+ * index. The cursor and the measure playing are drawn into `layer`, an SVG laid over (or under) the rows in the
+ * tab's coordinates, and the notes sounding are lit in their row. Rows can come and go while it plays: a row drawn
+ * later lights from the next beat.
+ */
+export const rowPlayer = (
+  layer: SVGSVGElement,
+  rows: Element,
+  timeline: Timeline,
+  options: RowPlayerOptions,
+): TabPlayer => {
+  const { cursor, measure, playing } = options.marks;
+  const marks = document.createElementNS(SVG, "g");
+  marks.setAttribute("pointer-events", "none");
+  const band = document.createElementNS(SVG, "rect");
+  const bar = document.createElementNS(SVG, "rect");
+
+  if (measure) {
+    band.setAttribute("rx", "2");
+    band.style.fill = measure.fill;
+    band.style.fillOpacity = String(measure.opacity);
+    marks.append(band);
+  }
+  if (cursor) {
+    bar.setAttribute("width", String(cursor.width));
+    bar.setAttribute("height", String(cursor.height));
+    bar.setAttribute("rx", String(cursor.width / 2));
+    bar.style.fill = cursor.fill;
+    bar.style.fillOpacity = String(cursor.opacity);
+    marks.append(bar);
+  }
+  layer.append(marks);
+  // A beat's fret numbers are named by its measure and its place in it, as `tab()` keys them.
+  const firsts = new Map<number, number>();
+
+  for (const beat of timeline.beats) {
+    if (!firsts.has(beat.measure)) {
+      firsts.set(beat.measure, beat.index);
+    }
+  }
+  let lit: ReadonlyArray<SVGElement> = [];
+  let litBeat: TimelineBeat | undefined;
+
+  const light = (beat: TimelineBeat | undefined) => {
+    if (beat === litBeat) {
+      return;
+    }
+    for (const note of lit) {
+      note.style.removeProperty("fill");
+    }
+    litBeat = beat;
+    const row = beat && rows.children[beat.line];
+    const id = beat && `fret.${beat.measure}.${beat.index - (firsts.get(beat.measure) ?? 0)}`;
+    lit =
+      playing && row && beat
+        ? beat.notes.flatMap((note) => {
+            const found = row.querySelector<SVGElement>(`[data-svz-id="${id}.${note.string}"]`);
+
+            return found ? [found] : [];
+          })
+        : [];
+
+    for (const note of lit) {
+      note.style.fill = playing?.fill ?? "";
+    }
+  };
+
+  const show = (time: number) => {
+    const beat = beatAt(timeline, time);
+    const shown = beat !== undefined && time < timeline.duration;
+    const line = beat && timeline.lines[beat.line];
+    const bars = beat && timeline.measures[beat.measure];
+    marks.style.display = shown ? "" : "none";
+
+    if (cursor && line) {
+      bar.setAttribute("x", String(pointAt(timeline, time).x - cursor.width / 2));
+      bar.setAttribute("y", String(line.top - cursor.above));
+    }
+    if (measure && line && bars) {
+      band.setAttribute("x", String(bars.left + 1));
+      band.setAttribute("y", String(line.top - measure.pad));
+      band.setAttribute("width", String(Math.max(0, bars.right - bars.left - 1)));
+      band.setAttribute("height", String(line.bottom - line.top + 2 * measure.pad));
+    }
+    // A beat lights while it sounds, not through the silence after it.
+    light(shown && time < beat.end ? beat : undefined);
+  };
+  const tab = playback(timeline, show, options);
+
+  return {
+    ...tab,
+    get state() {
+      return tab.state;
+    },
+    destroy() {
+      tab.destroy();
+      light(undefined);
+      marks.remove();
+    },
+  };
+};
+
 /** A pointer position in an SVG's own coordinates, for `scrub()`. */
 export const pointIn = (svg: SVGGraphicsElement, clientX: number, clientY: number): Vec => {
   const matrix = svg.getScreenCTM()?.inverse();
@@ -252,8 +363,6 @@ export interface Overlay {
   /** Removes the overlay from the SVG. */
   destroy(): void;
 }
-
-const SVG = "http://www.w3.org/2000/svg";
 
 /**
  * A layer over a mounted tab for marking areas of it, such as a selection. It draws above the tab and never takes

@@ -1,26 +1,25 @@
 import { Query } from "@effect/ui";
 import { layer, within } from "@svjeez/tab";
-import type { Timeline } from "@svjeez/tab";
 import { Effect, Schema } from "effect";
 import { HighlightLayer } from "../doc/layers.ts";
 import { Look } from "../doc/look.ts";
 import { highlighters } from "../registry.ts";
 import { render } from "../doc/render.ts";
+import type { Rendered } from "../doc/render.ts";
 
-/** A tab timeline. It holds no functions, but nothing reads it as data: it goes from the drawing to the mount. */
-export const TimelineSchema = Schema.declare(
-  (value: unknown): value is Timeline =>
-    typeof value === "object" && value !== null && "beats" in value && "measures" in value,
+/** A drawing: rows that draw their SVG when asked, and the timeline. Nothing reads it as data: it goes from the query to the mount. */
+export const Drawing = Schema.declare(
+  (value: unknown): value is Rendered =>
+    typeof value === "object" && value !== null && "rows" in value && "timeline" in value,
 );
-
-export const Drawing = Schema.Struct({ svg: Schema.String, timeline: TimelineSchema });
 export type Drawing = typeof Drawing.Type;
 
 export const DrawingFailed = Schema.Struct({ message: Schema.String });
 
 /**
- * The tab drawn for a score, a tuning, a size, a width, a look and highlight layers: the SVG and the timeline that
- * lines up with it. Drawing is pure, so a drawing never goes stale, and undo finds the last one still cached.
+ * The tab drawn for a score, a tuning, a size, a width, a look and highlight layers: its rows and the timeline that
+ * lines up with them. A row draws its SVG when the stage first shows it. Drawing is pure, so a drawing never goes
+ * stale, and undo finds the last one still cached.
  */
 export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
   args: {

@@ -155,6 +155,19 @@ const notice = (title: string, error = false): Notice => ({
   toast: { id: "notice", title, type: error ? "error" : "info", timeout: error ? 6000 : 4000 },
 });
 
+/** What the tab is drawn from: `score`, and the rest as the model has it; nothing until the page is measured. */
+const drawArgs = (model: TabPlayerModel, score: string) =>
+  model.width <= 0
+    ? undefined
+    : {
+        score,
+        tuning: words(model.tuning),
+        size: model.size,
+        width: model.width,
+        look: model.look,
+        layers: model.doc.layers,
+      };
+
 // ---------------------------------------------------------------------------
 // The component
 // ---------------------------------------------------------------------------
@@ -164,20 +177,22 @@ const TabPlayerDef = Html.component({
   model: TabPlayerModel,
   message: TabPlayerMessage,
   queries: {
+    // Edits draw at once. While the score editor is typing, this keeps the drawing from before the typing began, and
+    // `typed` draws what is typed once it holds still.
     drawing: {
       query: DrawTab,
-      debounce: "200 millis",
       args: ({ model }) =>
-        model.width <= 0
-          ? undefined
-          : {
-              score: model.doc.score,
-              tuning: words(model.tuning),
-              size: model.size,
-              width: model.width,
-              look: model.look,
-              layers: model.doc.layers,
-            },
+        drawArgs(
+          model,
+          model.history.typing
+            ? (model.history.past.at(-1)?.score ?? model.doc.score)
+            : model.doc.score,
+        ),
+    },
+    typed: {
+      query: DrawTab,
+      debounce: "200 millis",
+      args: ({ model }) => (model.history.typing ? drawArgs(model, model.doc.score) : undefined),
     },
   },
 });
@@ -192,8 +207,11 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
   init: ($) => $.set(initialModel()).run(LoadFonts.make()),
   update: ($, message) => {
     const { model } = $;
-    // The drawing to show: the latest, or the last good one while a newer one failed or is on its way.
-    const drawing = Option.getOrUndefined(AsyncResult.value($.queries.drawing));
+    // The drawing to show: what is being typed once it drew, else the latest, or the last good one while a newer one
+    // failed or is on its way.
+    const drawing = Option.getOrUndefined(
+      Option.orElse(AsyncResult.value($.queries.typed), () => AsyncResult.value($.queries.drawing)),
+    );
     const timeline = drawing?.timeline;
     // A selection survives a new drawing while its beats are still in it.
     const range =
@@ -490,14 +508,17 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       ),
   ],
   view: (h, model) => {
-    const drawing = Option.getOrUndefined(AsyncResult.value(h.queries.drawing));
+    const drawing = Option.getOrUndefined(
+      Option.orElse(AsyncResult.value(h.queries.typed), () => AsyncResult.value(h.queries.drawing)),
+    );
     const timeline = drawing?.timeline;
     const range =
       drawing && model.doc.selected && model.doc.selected.to < drawing.timeline.beats.length
         ? model.doc.selected
         : null;
-    const error = AsyncResult.isFailure(h.queries.drawing)
-      ? Option.getOrUndefined(AsyncResult.error(h.queries.drawing))?.message
+    const drawn = model.history.typing ? h.queries.typed : h.queries.drawing;
+    const error = AsyncResult.isFailure(drawn)
+      ? Option.getOrUndefined(AsyncResult.error(drawn))?.message
       : undefined;
 
     return h.div.class("app", drawing && model.drawn && model.fonts ? "ready" : "loading").children(

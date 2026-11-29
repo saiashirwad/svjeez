@@ -493,6 +493,24 @@ main {
   width: 100%;
   height: auto;
 }
+/* Rows stack down the page; the cursor's layer sits under them and the selection's over them. */
+.tab .stack {
+  position: relative;
+  isolation: isolate;
+}
+.tab .stack > svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+}
+.tab .stack > .under {
+  z-index: -1;
+}
+/* A row off screen skips layout and paint; its size is set inline. */
+.tab .row {
+  content-visibility: auto;
+}
 
 .app.loading {
   visibility: hidden;

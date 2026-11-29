@@ -1,4 +1,4 @@
-export { SONG } from "./song.ts";
+export { LONG_SONG, SONG } from "./song.ts";
 
 /** Tuning presets, highest string first. */
 export const TUNINGS: ReadonlyArray<{

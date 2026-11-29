@@ -5,7 +5,7 @@ import { Schema } from "effect";
 import type { Edit } from "../doc/edits.ts";
 import { BeatRange, HighlightLayer, shiftLayers } from "../doc/layers.ts";
 import { DEFAULT_LOOK, Look } from "../doc/look.ts";
-import { SONG, TUNINGS } from "../doc/score.ts";
+import { LONG_SONG, TUNINGS } from "../doc/score.ts";
 
 /** What undo and redo move between: the score, what is selected, and the highlight layers. */
 export const Doc = Schema.Struct({
@@ -152,7 +152,7 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
 export type TabPlayerMessage = typeof TabPlayerMessage.Type;
 
 export const initialModel = (): TabPlayerModel => ({
-  doc: { score: SONG, selected: null, layers: [] },
+  doc: { score: LONG_SONG, selected: null, layers: [] },
   history: { past: [], future: [], typing: false, keystrokes: 0 },
   look: DEFAULT_LOOK,
   config: JSON.stringify(DEFAULT_LOOK, null, 2),
