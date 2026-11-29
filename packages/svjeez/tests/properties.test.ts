@@ -293,11 +293,12 @@ const momentsOf = (spec: SceneSpec): Array<number> =>
   );
 
 const runs = Number(process.env.RUNS ?? 300);
-const seed = process.env.SEED === undefined ? undefined : Number(process.env.SEED);
+// A fixed seed by default keeps CI deterministic; set SEED to explore.
+const seed = Number(process.env.SEED ?? 1);
 
 /** fc.assert, with the failing check's own message under the counterexample (bun prints only the outer error). */
 const holds = <T extends [unknown, ...Array<unknown>]>(property: fc.IProperty<T>): void => {
-  const out = fc.check(property, { numRuns: runs, ...(seed !== undefined && { seed }) });
+  const out = fc.check(property, { numRuns: runs, seed });
 
   if (out.failed) {
     throw new Error(
