@@ -36,11 +36,13 @@ export interface FontOptions {
   /** OpenType single-substitution features to activate (e.g. `["lnum"]`, `["tnum"]`, `["smcp"]`). */
   readonly features?: ReadonlyArray<string>;
   /** Vertical metrics as fractions of the size, for a font svjeez can't read. */
-  readonly metrics?: {
-    readonly ascent: number;
-    readonly descent: number;
-    readonly lineGap?: number;
-  };
+  readonly metrics?:
+    | {
+        readonly ascent: number;
+        readonly descent: number;
+        readonly lineGap?: number;
+      }
+    | undefined;
 }
 
 export interface MeasureOptions {

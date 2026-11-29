@@ -1,5 +1,5 @@
 import { labels } from "@svjeez/tab";
-import type { Highlighter } from "../registry.ts";
+import type { Highlighter } from "../src/registry.ts";
 
 const highlighter: Highlighter = {
   id: "degrees",

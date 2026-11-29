@@ -1,15 +1,35 @@
-import type { PartStyle, TabColors } from "@svjeez/tab";
+import type { TabColors } from "@svjeez/tab";
 import { Schema } from "effect";
 
-type Hex = `#${string}`;
+const Hex = Schema.TemplateLiteral(["#", Schema.String]);
+type Hex = typeof Hex.Type;
 
-/** How the tab looks: palette overrides and per-part style, exactly the `colors` and `style` the library takes. */
-export interface Look {
-  readonly colors?: Partial<Record<keyof TabColors, Hex>>;
-  readonly style?: Readonly<Record<string, PartStyle>>;
-  /** The selection overlay; the color is the page's `--select` unless set. */
-  readonly selection?: { readonly color?: Hex; readonly opacity?: number };
-}
+export const PartLook = Schema.Struct({
+  color: Schema.optionalKey(Hex),
+  opacity: Schema.optionalKey(Schema.Number),
+  width: Schema.optionalKey(Schema.Number),
+});
+
+/**
+ * How the tab looks: palette overrides and per-part style, exactly the `colors` and `style` the library takes, and the
+ * selection overlay, whose color is the page's `--select` unless set.
+ */
+export const Look = Schema.Struct({
+  colors: Schema.optionalKey(
+    Schema.Struct({
+      ink: Schema.optionalKey(Hex),
+      line: Schema.optionalKey(Hex),
+      muted: Schema.optionalKey(Hex),
+      accent: Schema.optionalKey(Hex),
+    }),
+  ),
+  style: Schema.optionalKey(Schema.Record(Schema.String, PartLook)),
+  selection: Schema.optionalKey(
+    Schema.Struct({ color: Schema.optionalKey(Hex), opacity: Schema.optionalKey(Schema.Number) }),
+  ),
+});
+export type Look = typeof Look.Type;
+export type PartLook = typeof PartLook.Type;
 
 /** Strings and rhythm a step quieter than the numbers, and the measure playing shaded. */
 export const DEFAULT_LOOK: Look = {
@@ -34,20 +54,20 @@ const isHex = (value: string): value is Hex =>
   /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
 
 const Config = Schema.Struct({
-  colors: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-  selection: Schema.optional(
+  colors: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  selection: Schema.optionalKey(
     Schema.Struct({
-      color: Schema.optional(Schema.String),
-      opacity: Schema.optional(Schema.Number),
+      color: Schema.optionalKey(Schema.String),
+      opacity: Schema.optionalKey(Schema.Number),
     }),
   ),
-  style: Schema.optional(
+  style: Schema.optionalKey(
     Schema.Record(
       Schema.String,
       Schema.Struct({
-        color: Schema.optional(Schema.String),
-        opacity: Schema.optional(Schema.Number),
-        width: Schema.optional(Schema.Number),
+        color: Schema.optionalKey(Schema.String),
+        opacity: Schema.optionalKey(Schema.Number),
+        width: Schema.optionalKey(Schema.Number),
       }),
     ),
   ),
@@ -79,12 +99,14 @@ export const parseLook = (text: string): Look => {
 
   return {
     colors: palette,
-    selection: selection && {
-      ...(selection.opacity !== undefined && { opacity: selection.opacity }),
-      ...(selection.color !== undefined && { color: hexOf("selection.color", selection.color) }),
-    },
+    ...(selection && {
+      selection: {
+        ...(selection.opacity !== undefined && { opacity: selection.opacity }),
+        ...(selection.color !== undefined && { color: hexOf("selection.color", selection.color) }),
+      },
+    }),
     style: Object.fromEntries(
-      Object.entries(style).map(([name, { color, ...rest }]): [string, PartStyle] => [
+      Object.entries(style).map(([name, { color, ...rest }]): [string, PartLook] => [
         name,
         { ...rest, ...(color !== undefined && { color: hexOf(`style.${name}.color`, color) }) },
       ]),
@@ -93,7 +115,7 @@ export const parseLook = (text: string): Look => {
 };
 
 /** The look with one part's style changed. */
-export const withPart = (look: Look, names: ReadonlyArray<string>, change: PartStyle): Look => ({
+export const withPart = (look: Look, names: ReadonlyArray<string>, change: PartLook): Look => ({
   ...look,
   style: {
     ...look.style,

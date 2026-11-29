@@ -272,14 +272,19 @@ textarea {
   pointer-events: none;
 }
 
-/* Popovers. */
+/* Popovers and menus. The kit puts them in the top layer and places them; the browser's own popover box goes. */
 .popover {
   position: relative;
 }
+.positioner,
+.toasts {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  overflow: visible;
+}
 .panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -291,12 +296,6 @@ textarea {
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
   white-space: normal;
-}
-.panel.end {
-  right: 0;
-}
-.panel.start {
-  left: 0;
 }
 .menu {
   display: flex;
@@ -320,7 +319,8 @@ textarea {
   cursor: pointer;
   transition: background var(--ease);
 }
-.menu .row:hover {
+.menu .row:hover,
+.menu .row:focus-visible {
   background: var(--raised);
 }
 .check {
@@ -349,29 +349,47 @@ textarea {
 .val {
   text-align: right;
 }
+/* A thin slider: a 2px track filled up to the value, and a 12px accent thumb. */
 .slider {
-  position: relative;
+  appearance: none;
+  width: 100%;
   height: 20px;
+  margin: 0;
+  background: transparent;
   cursor: pointer;
-  touch-action: none;
   border-radius: 4px;
 }
-.rail {
-  position: absolute;
-  inset: 9px 0;
+.slider::-webkit-slider-runnable-track {
+  height: 2px;
   border-radius: 1px;
-  background: var(--hair);
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--text) 35%, transparent) var(--share),
+    var(--hair) var(--share)
+  );
 }
-.fill {
-  height: 100%;
-  background: color-mix(in srgb, var(--text) 35%, transparent);
+.slider::-moz-range-track {
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--text) 35%, transparent) var(--share),
+    var(--hair) var(--share)
+  );
 }
-.thumb {
-  position: absolute;
-  top: 4px;
+.slider::-webkit-slider-thumb {
+  appearance: none;
   width: 12px;
   height: 12px;
-  margin-left: -6px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
   border-radius: 50%;
   background: var(--accent);
 }
@@ -501,8 +519,10 @@ main {
   cursor: pointer;
   transition: background var(--ease);
 }
-.tool:hover {
+.tool:hover,
+.tool[data-highlighted] {
   background: var(--raised);
+  outline: none;
 }
 .tool .title {
   display: flex;
@@ -554,20 +574,20 @@ kbd {
 .pick:hover {
   background: var(--raised);
 }
-.toast {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  z-index: 40;
-  transform: translateX(-50%);
+.toasts {
+  inset: auto 0 24px;
+  width: max-content;
   max-width: min(560px, calc(100vw - 48px));
+  margin: 0 auto;
+}
+.toast {
   padding: 8px 14px;
   border: 1px solid var(--hair);
   border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
 }
-.toast.error {
+.toast[data-type="error"] {
   color: color-mix(in srgb, var(--red) 85%, var(--muted));
 }
 
@@ -587,14 +607,10 @@ kbd {
 }
 
 /* The context menu. */
-.cm-root {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
+.tab-area {
   outline: none;
 }
 .cm {
-  position: fixed;
   min-width: 220px;
   padding: 4px;
   border: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08));
@@ -638,10 +654,12 @@ kbd {
   border-radius: 6px;
   cursor: default;
 }
-.cm-item[data-active="true"] {
+.cm-item[data-highlighted],
+.cm-item[data-popup-open] {
   background: var(--raised);
+  outline: none;
 }
-.cm-item[aria-disabled="true"] {
+.cm-item[data-disabled] {
   opacity: 0.4;
 }
 .cm-icon {
@@ -667,7 +685,6 @@ kbd {
   display: grid;
   color: var(--muted);
 }
-.cm-ask,
 .cm-filter {
   flex: 1;
   min-width: 0;
@@ -678,6 +695,7 @@ kbd {
   outline: none;
 }
 .cm-filter {
+  display: block;
   width: 100%;
   height: 28px;
   padding: 0 8px;

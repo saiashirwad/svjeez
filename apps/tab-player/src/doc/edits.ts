@@ -1,6 +1,5 @@
-import { applyTool, format, parse, replaceText, select } from "@svjeez/tab";
+import { applyTool, format, parse, replaceText } from "@svjeez/tab";
 import type { BeatRange, Score, TabTool } from "@svjeez/tab";
-import type { Layer } from "./layers.ts";
 
 /** What an edit gives back: the new score as tab text, and the beats to select afterwards. */
 export interface Edit {
@@ -76,64 +75,4 @@ export const replaceSelection = (text: string, range: BeatRange, replacement: st
   const edited = replaceText(parse(text), range, replacement);
 
   return { score: format(edited.score), range: edited.range };
-};
-
-/** What an agent is told about the page. */
-export interface Snapshot {
-  readonly score: string;
-  readonly tuning: ReadonlyArray<string>;
-  readonly selection: BeatRange | null;
-  readonly selectionText: string | null;
-  readonly selectionMeasures: readonly [number, number] | null;
-  readonly measures: number;
-  readonly bpm: number;
-}
-
-export const snapshotOf = (
-  score: string,
-  tuning: ReadonlyArray<string>,
-  selection: BeatRange | undefined,
-  bpm: number,
-): Snapshot => {
-  let parsed: Score | undefined;
-
-  try {
-    parsed = parse(score);
-  } catch {
-    parsed = undefined;
-  }
-  const valid = parsed && selection && selection.to < beatCount(parsed) ? selection : undefined;
-
-  return {
-    score,
-    tuning,
-    selection: valid ?? null,
-    selectionText: parsed && valid ? format(select(parsed, valid)) : null,
-    selectionMeasures: parsed && valid ? measuresOfRange(parsed, valid) : null,
-    measures: parsed?.measures.length ?? 0,
-    bpm,
-  };
-};
-
-/** The layers as an agent reads them: numbered from 1, with the measures each covers. */
-export const describeLayers = (
-  text: string,
-  layers: ReadonlyArray<Layer>,
-  titleOf: (id: string) => string | undefined,
-) => {
-  let parsed: Score | undefined;
-
-  try {
-    parsed = parse(text);
-  } catch {
-    parsed = undefined;
-  }
-
-  return layers.map(({ id, range }, i) => ({
-    index: i + 1,
-    id,
-    title: titleOf(id) ?? id,
-    range,
-    measures: range === "all" || !parsed ? null : measuresOfRange(parsed, range),
-  }));
 };

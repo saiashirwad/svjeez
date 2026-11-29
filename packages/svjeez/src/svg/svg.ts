@@ -95,7 +95,7 @@ interface Ctx {
   /** The schemes some node shows only in. */
   readonly schemes: Set<Scheme>;
   /** The node being emitted: the owner of every lane written meanwhile. */
-  current?: SceneNode;
+  current?: SceneNode | undefined;
   /** The clock of the clocked sequence the node being emitted is in, if it is in one. */
   clock: ClockMark | undefined;
   /** The signs of the scales of the groups around the node being emitted, as [x, y]: [-1, 1] is mirrored. */

@@ -1,0 +1,37 @@
+import { Component } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { ToastProvider } from "@effect/ui-kit";
+import { Layer, Schema } from "effect";
+import { DrawTab } from "../queries/DrawTab.ts";
+import { PlaybackLive } from "../stage/playback.ts";
+import { TabPlayer } from "./TabPlayer.ts";
+
+/** The page: the player, and the toasts it posts, over one player and one drawing cache. */
+const AppNoDeps = Html.component({
+  name: "App",
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    ToastProvider(h, {
+      props: { timeout: 4000, limit: 1 },
+      view: (toastProvider) =>
+        h.div.children(
+          TabPlayer(h, {}),
+          toastProvider.viewport(h.div.class("toasts")).children(
+            toastProvider.toasts.map((toast) =>
+              toastProvider
+                .root({ element: h.div.class("toast"), toast })
+                .attr("role", "status")
+                .children(
+                  toastProvider.title({ element: h.span, toast }).children(toast.title ?? ""),
+                ),
+            ),
+          ),
+        ),
+    }),
+});
+
+export const App = AppNoDeps.pipe(Component.provide(Layer.merge(PlaybackLive, DrawTab.layer)));

@@ -10,9 +10,8 @@
     "allowImportingTsExtensions": true,
     "types": ["bun"],
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "jsx": "react-jsx",
-    "jsxImportSource": "react",
-    "customConditions": ["@svjeez/source"]
+    "customConditions": ["@svjeez/source"],
+    "exactOptionalPropertyTypes": true
   },
   "include": ["."],
   "exclude": ["node_modules", "dist"]

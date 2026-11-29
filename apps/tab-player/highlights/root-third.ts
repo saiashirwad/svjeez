@@ -1,6 +1,6 @@
 import { byDegree } from "@svjeez/tab";
-import { theme } from "../theme.ts";
-import type { Highlighter } from "../registry.ts";
+import { theme } from "../src/theme.ts";
+import type { Highlighter } from "../src/registry.ts";
 
 const highlighter: Highlighter = {
   id: "root-third",

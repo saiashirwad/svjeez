@@ -31,11 +31,11 @@ const collect = <T>(files: Files<T>): ReadonlyArray<T> => {
 };
 
 // Files dropped into these folders join the registries; Vite reloads when one appears.
-const toolFiles = import.meta.glob<{ default: TabTool | ReadonlyArray<TabTool> }>("./tools/*.ts", {
+const toolFiles = import.meta.glob<{ default: TabTool | ReadonlyArray<TabTool> }>("../tools/*.ts", {
   eager: true,
 });
 const highlightFiles = import.meta.glob<{ default: Highlighter | ReadonlyArray<Highlighter> }>(
-  "./highlights/*.ts",
+  "../highlights/*.ts",
   { eager: true },
 );
 
