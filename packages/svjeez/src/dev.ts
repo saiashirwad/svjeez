@@ -29,8 +29,7 @@ interface Preview {
   readonly svg: string;
   readonly warnings: ReadonlyArray<string>;
   readonly lanes: ReadonlyArray<LaneReport>;
-  readonly duration?: number;
-  readonly loop?: boolean;
+  readonly clock?: { readonly duration: number; readonly loop: boolean };
 }
 
 const isSpan = (value: unknown): value is LaneReport["spans"][number] =>
@@ -73,8 +72,13 @@ const isPreview = (value: unknown): value is Preview =>
   "lanes" in value &&
   Array.isArray(value.lanes) &&
   value.lanes.every(isLaneReport) &&
-  (!("duration" in value) || value.duration === undefined || isNumber(value.duration)) &&
-  (!("loop" in value) || value.loop === undefined || typeof value.loop === "boolean");
+  (!("clock" in value) ||
+    value.clock === undefined ||
+    (isObject(value.clock) &&
+      "duration" in value.clock &&
+      isNumber(value.clock.duration) &&
+      "loop" in value.clock &&
+      typeof value.clock.loop === "boolean"));
 
 const page = (title: string) => `<!doctype html>
 <meta charset="utf-8">
@@ -189,8 +193,8 @@ const page = (title: string) => `<!doctype html>
     error.textContent = data.error ?? "";
     if (data.error) { check.disabled = true; return; }
     stage.innerHTML = data.svg;
-    duration = data.duration || loopLength(stage) || 1;
-    loop = data.loop ?? true;
+    duration = data.clock?.duration || loopLength(stage) || 1;
+    loop = data.clock?.loop ?? true;
     rate = Number(root()?.getAttribute("data-playback-rate")) || 1;
     scrub.max = duration;
     time = loop ? time % duration : Math.min(time, duration);
