@@ -1,22 +1,20 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { parser as js } from "@lezer/javascript";
 import { Effect } from "effect";
-import { ParseError } from "./errors.ts";
+import { ParseError } from "./schema.ts";
 import { canonical, isRelative, resolveRelative } from "./paths.ts";
 import { hash, isNumber, isString, unescape } from "./text.ts";
 import type {
   Definition,
   Duplicate,
   Element,
-  Files,
   Id,
-  Json,
   LiteralKind,
   Parsed,
   Property,
-  Range,
   Ref,
 } from "./types.ts";
+import type { Files, Json, Range } from "./schema.ts";
 
 const parser = js.configure({ dialect: "ts" });
 

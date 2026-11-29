@@ -1,4 +1,4 @@
-import type { SignalValue } from "@svjeez/live";
+import type { SignalValue } from "@svjeez/live/schema";
 import type { GroupedControl } from "../api.ts";
 import { NAMED, bezierOf, bezierText, curveGlyph, curvePath } from "./ease.ts";
 import type { Bezier } from "./ease.ts";

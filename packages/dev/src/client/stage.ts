@@ -1,4 +1,4 @@
-import type { SignalValue } from "@svjeez/live";
+import type { SignalValue } from "@svjeez/live/schema";
 import type { CircleCenter, GroupedControl, StateView } from "../api.ts";
 import { el, isNumber, shown } from "./dom.ts";
 

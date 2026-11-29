@@ -2,7 +2,8 @@ import type { StandardSchemaV1 } from "svjeez";
 import type { Fields, Param, ScalarParam, Schema } from "svjeez/params";
 import type { LaneReport } from "svjeez/render";
 import { isJsonObject } from "./param-schema.ts";
-import type { Json, JsonObject, JsonSchema } from "./types.ts";
+import type { JsonSchema } from "./types.ts";
+import type { Json, JsonObject } from "./schema.ts";
 
 export interface Described {
   readonly params: { readonly declared?: Schema; readonly json?: JsonSchema };

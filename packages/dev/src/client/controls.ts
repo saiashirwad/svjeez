@@ -1,4 +1,4 @@
-import type { SignalValue, Span } from "@svjeez/live";
+import type { SignalValue, Span } from "@svjeez/live/schema";
 import type { GroupedControl } from "../api.ts";
 import { el, isBoolean, isNumber, isSpan, isText, shown } from "./dom.ts";
 

@@ -1,4 +1,4 @@
-import type { SignalValue, Span } from "@svjeez/live";
+import type { SignalValue, Span } from "@svjeez/live/schema";
 
 /** Small DOM helpers for the page. */
 

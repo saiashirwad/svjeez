@@ -1,9 +1,10 @@
 import { Effect } from "effect";
 import type { StandardSchemaV1 } from "svjeez";
-import { InvalidValue } from "./errors.ts";
+import { InvalidValue } from "./schema.ts";
 import type { Program } from "./program.ts";
 import { definitionOf, elementOf } from "./source.ts";
-import type { Edit, Json, Parsed } from "./types.ts";
+import type { Parsed } from "./types.ts";
+import type { Edit, Json } from "./schema.ts";
 
 type Issue = StandardSchemaV1.Issue;
 

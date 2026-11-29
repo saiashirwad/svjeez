@@ -2,10 +2,10 @@ import { Context, Effect, Layer } from "effect";
 
 import { compile } from "./compile.ts";
 import type { CompileOptions } from "./compile.ts";
-import type { CompileError } from "./errors.ts";
+import type { CompileError } from "./schema.ts";
 import type { Program } from "./program.ts";
 import { Runner } from "./runner.ts";
-import type { Files } from "./types.ts";
+import type { Files } from "./schema.ts";
 
 /**
  * Turns scene files into a program. A session asks it for every build and preview, so a host decides how a scene is

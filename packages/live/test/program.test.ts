@@ -38,4 +38,20 @@ describe("programOf", () => {
     expect(render(import.meta.dir).svg.split('data-source="' + own)).toHaveLength(3);
     expect(render().svg).not.toContain("data-source");
   });
+
+  test("an SVG string, or a function returning one, is passed through", () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
+
+    for (const made of [svg, () => svg]) {
+      const program = programOf({ default: made }, {}, { ids: false, reset: () => {} });
+      const stop = trace({ within: import.meta.dir });
+
+      try {
+        expect(Effect.runSync(program.render()).svg).toContain("<rect");
+      } finally {
+        stop();
+      }
+    }
+  });
 });

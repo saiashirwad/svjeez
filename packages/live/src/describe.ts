@@ -3,17 +3,8 @@ import type { Program } from "./program.ts";
 
 /** What a description reads from a program: its components' schemas and its params. */
 type Declared = Pick<Program, "components" | "params">;
-import type {
-  Description,
-  Element,
-  Json,
-  JsonObject,
-  JsonSchema,
-  Node,
-  Parsed,
-  Prop,
-  Property,
-} from "./types.ts";
+import type { Description, Element, JsonSchema, Node, Parsed, Prop, Property } from "./types.ts";
+import type { Json, JsonObject } from "./schema.ts";
 
 const isObject = (value: Json | undefined): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);

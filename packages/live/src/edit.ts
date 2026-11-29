@@ -1,21 +1,11 @@
 import type { SyntaxNode } from "@lezer/common";
 import { Effect } from "effect";
-import { DuplicateId, InvalidValue, NotEditable, StaleSource, UnknownId } from "./errors.ts";
-import type { EditError } from "./errors.ts";
+import { DuplicateId, InvalidValue, NotEditable, StaleSource, UnknownId } from "./schema.ts";
+import type { EditError } from "./schema.ts";
 import { chainOf, elementOf, listOf, parse, syntax, verbatimBreaks } from "./source.ts";
 import { hash, jsString, PROTOTYPE_KEYS, unified, valueText } from "./text.ts";
-import type {
-  Change,
-  Edit,
-  Element,
-  Files,
-  Id,
-  Json,
-  Parsed,
-  Position,
-  Property,
-  Ref,
-} from "./types.ts";
+import type { Change, Element, Id, Parsed, Property, Ref } from "./types.ts";
+import type { Edit, Files, Json, Position } from "./schema.ts";
 
 interface TextEdit {
   readonly file: string;

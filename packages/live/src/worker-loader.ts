@@ -1,13 +1,13 @@
 import { Effect, Layer } from "effect";
 import type { StandardSchemaV1 } from "svjeez";
 import { asError, failure } from "./commonjs.ts";
-import { CompileError, RenderError } from "./errors.ts";
+import { CompileError, RenderError } from "./schema.ts";
 import { schemaOf, NO_PARAMS } from "./param-schema.ts";
 import type { Program, Rendered } from "./program.ts";
 import { GUARD, HOST, Runner, isGenerated, libraryPath } from "./runner.ts";
 import type { Modules } from "./runner.ts";
 
-import type { JsonObject } from "./types.ts";
+import type { JsonObject } from "./schema.ts";
 import { descriptionOf, replyOf, validationOf } from "./worker-json.ts";
 import type { Described } from "./worker-json.ts";
 

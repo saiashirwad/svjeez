@@ -1,4 +1,4 @@
-import type { SignalValue } from "@svjeez/live";
+import type { SignalValue } from "@svjeez/live/schema";
 import type { GroupedControl, Mark, Token } from "../api.ts";
 import { hideCard, showCard } from "./card.ts";
 import type { CardHost } from "./card.ts";

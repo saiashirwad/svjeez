@@ -4,17 +4,18 @@ import type { Stream } from "effect";
 import { Builder } from "./builder.ts";
 import { describe } from "./describe.ts";
 import { edit } from "./edit.ts";
-import { Denied, NothingToRedo, NothingToUndo, RenderError, StaleSource } from "./errors.ts";
-import type { CompileError, EditError, ParseError, Rejected, StorageError } from "./errors.ts";
+import { Denied, NothingToRedo, NothingToUndo, RenderError, StaleSource } from "./schema.ts";
+import type { CompileError, EditError, ParseError, Rejected, StorageError } from "./schema.ts";
 import type { Hooks } from "./hooks.ts";
 import { NO_PARAMS } from "./param-schema.ts";
 import type { Program, Rendered } from "./program.ts";
 import { checkEdits } from "./props-check.ts";
 import { discover } from "./signals.ts";
-import type { Signals } from "./signals.ts";
+import type { Signals } from "./schema.ts";
 import { parse } from "./source.ts";
 import { hash } from "./text.ts";
-import type { Description, Edit, Files, JsonObject, Parsed } from "./types.ts";
+import type { Description, Parsed } from "./types.ts";
+import type { Edit, Files, JsonObject } from "./schema.ts";
 
 /** What the files read as: indexed by id, described for a form, and their signals; or why they do not parse. */
 export type Source =

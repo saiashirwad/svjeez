@@ -12,10 +12,12 @@ import {
 } from "svjeez/render";
 import type { Scene, SvgBuild } from "svjeez/render";
 
-import { RenderError } from "./errors.ts";
+import { RenderError } from "./schema.ts";
 import { NO_PARAMS, schemaOf, toJson } from "./param-schema.ts";
-import type { Controls, Signals } from "./signals.ts";
-import type { JsonObject, JsonSchema } from "./types.ts";
+import type { Controls } from "./signals.ts";
+import type { Signals } from "./schema.ts";
+import type { JsonSchema } from "./types.ts";
+import type { JsonObject } from "./schema.ts";
 
 /** A component a scene file exports: its props as a Standard Schema, and as JSON Schema when the schema can write itself as one. */
 export interface ComponentEntry {
@@ -142,17 +144,17 @@ const valuesOf = (declared: unknown, given: JsonObject): unknown => {
   return result.value;
 };
 
-const sceneOf = (entry: Namespace, given: JsonObject): Scene => {
+const sceneOf = (entry: Namespace, given: JsonObject): Scene | string => {
   const made = isFunction(entry["default"])
     ? entry["default"](valuesOf(entry["params"], given))
     : entry["default"];
 
-  if (isScene(made)) {
+  if (isScene(made) || typeof made === "string") {
     return made;
   }
 
   throw new SceneError(
-    "The entry needs a scene as its default export.",
+    "The entry needs a scene or an SVG string as its default export.",
     "Write `export default scene({ ... }, () => ...)`, or a function from params that returns one.",
   );
 };

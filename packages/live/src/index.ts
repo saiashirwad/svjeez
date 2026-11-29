@@ -1,4 +1,4 @@
-export * from "./errors.ts";
+export * from "./schema.ts";
 
 export { edit, type Edited } from "./edit.ts";
 
@@ -11,20 +11,7 @@ export type { Allowlist, CompileOptions } from "./compile.ts";
 export { describe } from "./describe.ts";
 
 export {
-  ControlView,
   EASES,
-  Hint,
-  Origin,
-  Point,
-  Prominence,
-  Signal,
-  SignalKind,
-  SignalValue,
-  Signals,
-  Site,
-  Span,
-  Splice,
-  Step,
   applySplices,
   asEdits,
   assign,

@@ -14,7 +14,7 @@ import {
   StaleSource,
   StorageError,
   UnknownId,
-} from "@svjeez/live";
+} from "@svjeez/live/schema";
 import { Match, Schema, Tuple } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 

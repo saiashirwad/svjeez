@@ -1,66 +1,10 @@
-import { Schema } from "effect";
-
-/** Plain data only: everything here survives `JSON.stringify`, so a facade, an MCP server or another language can use it. */
-
-export type Json = string | number | boolean | null | ReadonlyArray<Json> | JsonObject;
-
-export interface JsonObject {
-  readonly [key: string]: Json;
-}
-
-export const Json: Schema.Codec<Json> = Schema.Json;
+import type { Files, Json, JsonObject, Range, ReadOnlyReason } from "./schema.ts";
 
 /** A JSON Schema document. */
 export type JsonSchema = JsonObject;
 
 /** An element's id: `"note"`, or `"card.ts#NoteCard/note"` when written inside the component `NoteCard` of `card.ts`. */
 export type Id = string;
-
-export const Files = Schema.Record(Schema.String, Schema.String);
-export type Files = typeof Files.Type;
-
-/** Offsets are UTF-16 code units into the file's text, as `String.prototype.slice` counts them. */
-export const Range = Schema.Struct({ file: Schema.String, from: Schema.Int, to: Schema.Int });
-export type Range = typeof Range.Type;
-
-export const Position = Schema.Union([Schema.Int, Schema.Struct({ after: Schema.String })]);
-export type Position = typeof Position.Type;
-
-export const Edit = Schema.Union([
-  Schema.Struct({
-    op: Schema.Literal("set"),
-    target: Schema.String,
-    prop: Schema.String,
-    value: Json,
-  }),
-  Schema.Struct({ op: Schema.Literal("unset"), target: Schema.String, prop: Schema.String }),
-  Schema.Struct({
-    op: Schema.Literal("insert"),
-    parent: Schema.String,
-    at: Position,
-    element: Schema.Struct({
-      component: Schema.String,
-      id: Schema.String,
-      props: Schema.optionalKey(Schema.Record(Schema.String, Json)),
-      /** The module that exports `component`. When the file does not import it yet, `import { component } from "from"` is added. */
-      from: Schema.optionalKey(Schema.String),
-    }),
-  }),
-  Schema.Struct({ op: Schema.Literal("remove"), target: Schema.String }),
-  Schema.Struct({
-    op: Schema.Literal("move"),
-    target: Schema.String,
-    parent: Schema.String,
-    at: Position,
-  }),
-  Schema.Struct({ op: Schema.Literal("rename"), target: Schema.String, to: Schema.String }),
-  /** Replaces a whole file, or creates it. */
-  Schema.Struct({ op: Schema.Literal("replaceFile"), file: Schema.String, text: Schema.String }),
-]);
-export type Edit = typeof Edit.Type;
-
-export const ReadOnlyReason = Schema.Literals(["param", "expression", "spread"]);
-export type ReadOnlyReason = typeof ReadOnlyReason.Type;
 
 export type Prop =
   | {

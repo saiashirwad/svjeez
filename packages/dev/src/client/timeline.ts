@@ -1,4 +1,4 @@
-import type { SignalValue } from "@svjeez/live";
+import type { SignalValue } from "@svjeez/live/schema";
 import type { GroupedControl, LaneEase, LaneView } from "../api.ts";
 import { curvePath } from "./ease.ts";
 import { el, isElement, shown } from "./dom.ts";

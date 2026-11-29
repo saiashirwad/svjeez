@@ -1,134 +1,33 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { Effect, Result, Schema } from "effect";
-import { InvalidValue, StaleSource } from "./errors.ts";
+import { Effect, Result } from "effect";
+import { InvalidValue, StaleSource } from "./schema.ts";
+import type {
+  ControlView,
+  Hint,
+  NumberView,
+  Origin,
+  Point,
+  Prominence,
+  Signal,
+  SignalKind,
+  SignalValue,
+  Signals,
+  Site,
+  Span,
+  Splice,
+  Step,
+} from "./schema.ts";
 import { canonical, isRelative, resolveRelative } from "./paths.ts";
 import { importsIn, keyOf, literalOf, parseTrees, syntax, textOf } from "./source.ts";
 import type { Literal } from "./source.ts";
 import { isNumber, isString } from "./text.ts";
-import { Range } from "./types.ts";
-import type { Edit, Files, Json, JsonObject } from "./types.ts";
+import type { Edit, Files, Json, JsonObject } from "./schema.ts";
 
 /*
  * Signals: every constant a scene is written with, found in its source text and written back as the smallest edit.
  * Nothing here runs the scene, renders or serves. A host (the dev server, an editor, an agent) reads the signals,
  * composes them into controls, and turns a control's new value into text edits.
  */
-
-export const SignalKind = Schema.Literals([
-  "number",
-  "color",
-  "text",
-  "boolean",
-  "ease",
-  "span",
-  "vec",
-]);
-export type SignalKind = typeof SignalKind.Type;
-
-/**
- * Where a signal came from: a top-level `const`, the scene's `params`, a `span(…)` call, a literal prop, a field
- * of an object or list const, a literal anywhere else, or a step of a `track(…)` chain.
- */
-export const Origin = Schema.Literals([
-  "const",
-  "param",
-  "span",
-  "prop",
-  "literal",
-  "field",
-  "chain",
-]);
-export type Origin = typeof Origin.Type;
-
-/** Named: written with a name, or an id. Deep: a literal found anywhere else in the code. */
-export const Prominence = Schema.Literals(["named", "deep"]);
-export type Prominence = typeof Prominence.Type;
-
-/** A point: `[x, y]`. */
-export const Point = Schema.Tuple([Schema.Finite, Schema.Finite]);
-export type Point = typeof Point.Type;
-
-/** A `span(start, duration)` written with two number literals: svjeez's `Interval`. */
-export const Span = Schema.Struct({ start: Schema.Finite, duration: Schema.Finite });
-export type Span = typeof Span.Type;
-
-export const SignalValue = Schema.Union([
-  Schema.Finite,
-  Schema.String,
-  Schema.Boolean,
-  Span,
-  Point,
-]);
-export type SignalValue = typeof SignalValue.Type;
-
-/** A literal in the source: its offsets in UTF-16 code units, and its text as written. */
-export const Site = Schema.Struct({ ...Range.fields, text: Schema.String });
-export type Site = typeof Site.Type;
-
-/** The range a control can sweep. Declared by a param, otherwise guessed from the value as written. */
-export const Hint = Schema.Struct({ min: Schema.Finite, max: Schema.Finite, step: Schema.Finite });
-export type Hint = typeof Hint.Type;
-
-/** Where a signal sits in a track chain: a `.to`/`.set`, a `.rewind` or a keyframe. */
-export const Step = Schema.Struct({
-  /** The chain's name: the `const` it is bound to, else where it is written. */
-  chain: Schema.String,
-  /** Its place among the steps of its chain, from 0. */
-  index: Schema.Int,
-  kind: Schema.Literals(["to", "rewind", "frame"]),
-  /** The key of the signal for the value it goes to, when that is a number or color literal. */
-  target: Schema.optionalKey(Schema.String),
-  /** The key of the signal for its curve, when that is a literal `ease.x` or `ease.bezier(…)`. */
-  ease: Schema.optionalKey(Schema.String),
-});
-export type Step = typeof Step.Type;
-
-const shared = {
-  key: Schema.String,
-  label: Schema.String,
-  origin: Origin,
-  prominence: Prominence,
-  /** The 1-based line of the first site. */
-  line: Schema.Int,
-  /** Every place the source reads a named signal, not counting where it is written. */
-  uses: Schema.optionalKey(Schema.Array(Site)),
-  /** For a step of a track chain: where it is, and the keys of its target and curve. */
-  step: Schema.optionalKey(Step),
-};
-
-const One = Schema.Tuple([Site]);
-
-/** A span's start then its length, or a point's x then y. */
-const Two = Schema.Tuple([Site, Site]);
-
-/** One value the source is written with, its value and sites fixed by its kind. Plain JSON. */
-export const Signal = Schema.Union([
-  Schema.Struct({
-    ...shared,
-    kind: Schema.Literal("number"),
-    value: Schema.Finite,
-    sites: One,
-    range: Hint,
-  }),
-  Schema.Struct({ ...shared, kind: Schema.Literal("span"), value: Span, sites: Two, range: Hint }),
-  Schema.Struct({ ...shared, kind: Schema.Literal("vec"), value: Point, sites: Two, range: Hint }),
-  Schema.Struct({ ...shared, kind: Schema.Literal("color"), value: Schema.String, sites: One }),
-  Schema.Struct({
-    ...shared,
-    kind: Schema.Literal("text"),
-    value: Schema.String,
-    sites: One,
-    /** The values a `param.choice` may take. */
-    options: Schema.optionalKey(Schema.Array(Schema.String)),
-  }),
-  Schema.Struct({ ...shared, kind: Schema.Literal("boolean"), value: Schema.Boolean, sites: One }),
-  /** Its value is the curve's source text, `ease.out` or `ease.bezier(…)`. */
-  Schema.Struct({ ...shared, kind: Schema.Literal("ease"), value: Schema.String, sites: One }),
-]);
-export type Signal = typeof Signal.Type;
-
-export const Signals = Schema.Record(Schema.String, Signal);
-export type Signals = typeof Signals.Type;
 
 /** The named curves a literal ease can be. `ease.bezier(…)` with literal numbers is one too. */
 export const EASES: ReadonlyArray<string> = [
@@ -223,7 +122,7 @@ const calleeOf = (src: string, call: SyntaxNode): string => textOf(src, call.fir
 /** What sets each kind of signal apart: its kind, value, sites, and range or options. */
 type Body = Signal extends infer S
   ? S extends Signal
-    ? Omit<S, keyof typeof shared>
+    ? Omit<S, "key" | "label" | "origin" | "prominence" | "line" | "uses" | "step">
     : never
   : never;
 
@@ -1528,10 +1427,6 @@ export const discover = (files: Files, entry: string): Signals => {
   return Object.fromEntries(withUses(found, loaded, defs));
 };
 
-/** A text change: the source between `from` and `to`, which read `was` when it was planned, becomes `text`. */
-export const Splice = Schema.Struct({ ...Range.fields, was: Schema.String, text: Schema.String });
-export type Splice = typeof Splice.Type;
-
 const invalid = (signal: Signal, issue: string) =>
   Effect.fail(new InvalidValue({ target: signal.key, prop: "", issue }));
 
@@ -1952,56 +1847,12 @@ export const sourcesOf = (control: Control): ReadonlyArray<string> => {
   }
 };
 
-const Viewed = {
-  key: Schema.String,
-  label: Schema.String,
-  /** The keys of the signals it is made of. */
-  from: Schema.Array(Schema.String),
-  sites: Schema.Array(Site),
-};
-
-const SignalView = Schema.Struct({
-  ...Viewed,
-  origin: Origin,
-  kind: SignalKind,
-  value: SignalValue,
-  range: Schema.optionalKey(Hint),
-  options: Schema.optionalKey(Schema.Array(Schema.String)),
-  line: Schema.Int,
-  prominence: Prominence,
-  uses: Schema.optionalKey(Schema.Array(Site)),
-  step: Schema.optionalKey(Step),
-});
-
-const DerivedView = Schema.Struct({
-  ...Viewed,
-  origin: Schema.Literal("derived"),
-  kind: SignalKind,
-  value: SignalValue,
-  range: Schema.optionalKey(Hint),
-});
-
-const NumberView = Schema.Union([SignalView, DerivedView]);
-
-const PadView = Schema.Struct({
-  ...Viewed,
-  origin: Schema.Literal("pad"),
-  kind: Schema.Literal("pad"),
-  value: Point,
-  x: NumberView,
-  y: NumberView,
-});
-
-/** A control as plain JSON for a renderer: what it is, what it reads now, its range and where it is written. */
-export const ControlView = Schema.Union([SignalView, DerivedView, PadView]);
-export type ControlView = typeof ControlView.Type;
-
 const numberView = (
   key: string,
   control: Signal | Derived,
   signals: Signals,
   values: Values,
-): typeof NumberView.Type => {
+): NumberView => {
   const value = valueOf(control, values);
   const from = sourcesOf(control);
   const sites = from.flatMap((source) => signals[source]?.sites ?? []);

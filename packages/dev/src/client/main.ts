@@ -1,4 +1,4 @@
-import type { SignalValue } from "@svjeez/live";
+import type { SignalValue } from "@svjeez/live/schema";
 import { Cause, Effect, Option, Result, Schema } from "effect";
 import { loopLength, seek } from "svjeez/page";
 import { StateView } from "../api.ts";

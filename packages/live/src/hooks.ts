@@ -1,7 +1,7 @@
 import type { Effect } from "effect";
-import type { Denied, Rejected, StorageError } from "./errors.ts";
+import type { Denied, Rejected, StorageError } from "./schema.ts";
 import type { State } from "./session.ts";
-import type { Edit } from "./types.ts";
+import type { Edit } from "./schema.ts";
 
 /**
  * What a host adds around every edit, undo and redo: `beforeEdit` may deny or rewrite one, `validate` may refuse the
