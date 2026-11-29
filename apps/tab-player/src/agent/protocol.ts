@@ -1,43 +1,35 @@
 /**
- * The agent bridge's protocol, shared by the page, the dev server's bridge (server/agent-bridge.ts) and the agent CLI
- * (cli/tab.ts). Everything that crosses the HMR socket or HTTP is decoded and encoded with these Schemas.
+ * The agent bridge's data, shared by the page, the dev server's bridge (server/) and the agent CLI (cli/tab.ts). The
+ * HTTP endpoints are in ./api.ts; what crosses the HMR socket is decoded and encoded with these Schemas.
  */
 import { Schema } from "effect";
 import { BeatRange } from "../doc/layers.ts";
 
-const Measures = Schema.Tuple([Schema.Number, Schema.Number]);
+const Measures = Schema.Tuple([Schema.Int, Schema.Int]);
 
-/** A command for the page, as `POST /api/tab/<type>` takes it: the type from the path, the args from the body. */
+export const SelectArgs = Schema.Union([Schema.Struct({ measures: Measures }), BeatRange]);
+export const TextArgs = Schema.Struct({ text: Schema.String });
+export const ToolArgs = Schema.Struct({ id: Schema.String });
+export const HighlightArgs = Schema.Struct({
+  id: Schema.String,
+  range: Schema.optionalKey(Schema.Literals(["all", "selection"])),
+  measures: Schema.optionalKey(Measures),
+});
+export const UnhighlightArgs = Schema.Struct({
+  index: Schema.Union([Schema.Int, Schema.Literal("all")]),
+});
+
+/** A command for the page. Each one is an endpoint of the bridge's API (./api.ts), which sends it on to the page. */
 export const AgentCommand = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal("select"),
-    args: Schema.Union([Schema.Struct({ measures: Measures }), BeatRange]),
-  }),
-  Schema.Struct({
-    type: Schema.Literal("selection"),
-    args: Schema.Struct({ text: Schema.String }),
-  }),
-  Schema.Struct({ type: Schema.Literal("score"), args: Schema.Struct({ text: Schema.String }) }),
-  Schema.Struct({ type: Schema.Literal("tool"), args: Schema.Struct({ id: Schema.String }) }),
-  Schema.Struct({
-    type: Schema.Literal("highlight"),
-    args: Schema.Struct({
-      id: Schema.String,
-      range: Schema.optionalKey(Schema.Literals(["all", "selection"])),
-      measures: Schema.optionalKey(Measures),
-    }),
-  }),
-  Schema.Struct({
-    type: Schema.Literal("unhighlight"),
-    args: Schema.Struct({ index: Schema.Union([Schema.Number, Schema.Literal("all")]) }),
-  }),
+  Schema.Struct({ type: Schema.Literal("select"), args: SelectArgs }),
+  Schema.Struct({ type: Schema.Literal("selection"), args: TextArgs }),
+  Schema.Struct({ type: Schema.Literal("score"), args: TextArgs }),
+  Schema.Struct({ type: Schema.Literal("tool"), args: ToolArgs }),
+  Schema.Struct({ type: Schema.Literal("highlight"), args: HighlightArgs }),
+  Schema.Struct({ type: Schema.Literal("unhighlight"), args: UnhighlightArgs }),
   Schema.Struct({ type: Schema.Literal("undo"), args: Schema.Struct({}) }),
 ]);
 export type AgentCommand = typeof AgentCommand.Type;
-
-export const COMMANDS: ReadonlySet<string> = new Set(
-  AgentCommand.members.map((member) => member.fields.type.literal),
-);
 
 /** A command on its way to the page, with the id its acknowledgement answers. */
 export const CommandEnvelope = Schema.Struct({ id: Schema.String, command: AgentCommand });
@@ -107,14 +99,4 @@ export const AskTaken = Schema.Struct({
 export const AskFinish = Schema.Struct({
   status: Schema.optionalKey(Schema.Literals(["done", "failed"])),
   message: Schema.optionalKey(Schema.String),
-});
-
-/** What the bridge answers a post with that has nothing else to say. */
-export const Ok = Schema.Struct({ ok: Schema.Literal(true) });
-
-/** An error the bridge answers with; `timeout` when the page never acknowledged. */
-export const BridgeError = Schema.Struct({
-  error: Schema.String,
-  id: Schema.optionalKey(Schema.String),
-  timeout: Schema.optionalKey(Schema.Boolean),
 });
