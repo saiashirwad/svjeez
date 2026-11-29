@@ -2,6 +2,8 @@ export { expand } from "./author/expand";
 
 export { emitSvg, type SvgOptions } from "./svg/svg";
 
+export { build, emitBuild, trace, type BuildOptions, type SvgBuild } from "./build";
+
 export { loadTypeGpu, type LoadTypeGpuOptions } from "./load-typegpu";
 
 export type { LaneReport, SvgWarning } from "./model/backend";

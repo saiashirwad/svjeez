@@ -2,13 +2,60 @@ export * from "./errors.ts";
 
 export { edit, type Edited } from "./edit.ts";
 
-export { definitionOf, elementAt, elementOf, locate, parse } from "./source.ts";
+export { definitionOf, elementAt, elementOf, locate, parse, syntax } from "./source.ts";
 
 export { compile, defaultAllowlist } from "./compile.ts";
 
 export type { Allowlist, CompileOptions } from "./compile.ts";
 
 export { describe } from "./describe.ts";
+
+export {
+  EASES,
+  applySplices,
+  asEdits,
+  assign,
+  derive,
+  discover,
+  extract,
+  formatNumber,
+  guessRange,
+  importsOf,
+  isSpan,
+  pad,
+  sourcesOf,
+  valueOf,
+  valuesOf,
+  view,
+  write,
+  writeAll,
+} from "./signals.ts";
+
+export type {
+  Control,
+  ControlValue,
+  ControlView,
+  Controls,
+  DeriveOptions,
+  Derived,
+  Hint,
+  NumberControl,
+  Origin,
+  Pad,
+  Point,
+  Prominence,
+  Signal,
+  SignalKind,
+  SignalValue,
+  Signals,
+  Site,
+  Span,
+  Splice,
+  Step,
+  Values,
+} from "./signals.ts";
+
+export { candidatesFor } from "./paths.ts";
 
 export type { Hooks } from "./hooks.ts";
 

@@ -17,8 +17,8 @@ import { isRecord, parse } from "./params";
 import type { Json, Param, Schema, Values } from "./params";
 import { isStandardJsonSchema } from "./author/standard";
 import type { StandardSchemaV1 } from "./author/standard";
-import { describe, emitSvg, isScene } from "./render";
-import type { LaneReport, Model, Problem, Scene, Severity, SvgWarning } from "./render";
+import { build, describe, emitSvg, isScene } from "./render";
+import type { LaneReport, Model, Problem, Scene, Severity, SvgBuild } from "./render";
 import { momentsOf, namesOf, sourcesOf } from "./check/survey";
 import { startTrace, stopTrace, traceOf } from "./svg/traced";
 import { validateSvg } from "./svg/validate";
@@ -423,16 +423,13 @@ const loadValue = async (
 const loadBuilt = async (
   file: string,
   flags: ParamFlags = {},
-  onWarning = (warning: SvgWarning): void => warn(`warning: ${warning.message}`),
-  onLane?: (lane: LaneReport) => void,
 ): Promise<{ readonly svg: string; readonly scene?: Scene }> => {
   const value = await loadValue(file, flags);
 
   if (isScene(value)) {
     return {
       svg: emitSvg(value, {
-        onWarning,
-        ...(onLane && { onLane }),
+        onWarning: (warning) => warn(`warning: ${warning.message}`),
         sources: Boolean(traceOf()?.within ?? traceOf()?.sources),
       }),
       scene: value,
@@ -516,38 +513,10 @@ const reportWarnings = (warnings: ReadonlyArray<string>): void => {
 
 const report = (svg: string): void => reportWarnings(validateSvg(svg).warnings);
 
-interface SvgBuild {
-  readonly svg: string;
-  readonly warnings: ReadonlyArray<string>;
-  readonly lanes: ReadonlyArray<LaneReport>;
-  readonly duration?: number;
-  readonly loop?: boolean;
-}
-
-const loadBuild = async (file: string, flags: ParamFlags, sources = false): Promise<SvgBuild> => {
-  const diagnosed: Array<string> = [];
-  const lanes: Array<LaneReport> = [];
-
-  startTrace({ within: sources && !file.endsWith(".svg") ? sceneDir(file) : undefined });
-
-  try {
-    const built = await loadBuilt(
-      file,
-      flags,
-      (warning) => diagnosed.push(warning.message),
-      (lane) => lanes.push(lane),
-    );
-
-    return {
-      svg: built.svg,
-      warnings: [...diagnosed, ...validateSvg(built.svg).warnings],
-      lanes,
-      ...(built.scene && { duration: built.scene.duration, loop: built.scene.loop }),
-    };
-  } finally {
-    stopTrace();
-  }
-};
+const loadBuild = (file: string, flags: ParamFlags, sources = false): Promise<SvgBuild> =>
+  build(() => loadValue(file, flags), {
+    within: sources && !file.endsWith(".svg") ? sceneDir(file) : undefined,
+  });
 
 const svgCommand = async (args: Array<string>): Promise<void> => {
   const { values, positionals } = parseArgs({

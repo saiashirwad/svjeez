@@ -314,7 +314,9 @@ const report = (ctx: Ctx, slot: string, lane: CssLane): void => {
     }
     const start = (isHold(key.ease) ? next.t : key.t) * scale;
 
-    return [{ start, duration: Math.max(0, next.t * scale - start) }];
+    return [
+      { start, duration: Math.max(0, next.t * scale - start), ease: key.ease ?? DEFAULT_EASE },
+    ];
   });
 
   if (spans.length === 0) {
@@ -323,6 +325,7 @@ const report = (ctx: Ctx, slot: string, lane: CssLane): void => {
 
   const record: LaneReport = {
     key: current.key,
+    ...(current.name !== undefined && { name: current.name }),
     ...(current.source && { source: current.source }),
     lane: slot,
     backend: lane.backend,
