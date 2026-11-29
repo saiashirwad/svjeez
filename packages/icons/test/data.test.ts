@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { exportName } from "../scripts/svg.ts";
-import type { IconData } from "../src/icon.tsx";
+import type { IconData } from "../src/icon.ts";
 // eslint-disable-next-line import/no-namespace -- Validate every generated icon, including newly added exports.
 import * as lucide from "../src/lucide.ts";
 // eslint-disable-next-line import/no-namespace -- Validate every generated icon, including newly added exports.

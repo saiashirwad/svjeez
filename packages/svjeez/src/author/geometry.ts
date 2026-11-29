@@ -63,6 +63,20 @@ export const moved = (geometry: Geometry, by: Vec): Outline => {
   return transformOutline(geometry, (point) => add(point, by));
 };
 
+/**
+ * The point `radius` from `about` (default `[0, 0]`) at `deg` degrees, measured clockwise from +x as `rotated()` and
+ * `rotate` turn: `polar(10, 90)` is `[0, 10]`, straight down.
+ */
+export const polar = (radius: number, deg: number, about: Vec = [0, 0]): Vec => {
+  finiteNumber(radius, "polar()", "radius");
+  finiteNumber(deg, "polar()", "angle");
+  finitePoint(about, "polar()");
+
+  const rad = deg * DEG;
+
+  return [about[0] + radius * Math.cos(rad), about[1] + radius * Math.sin(rad)];
+};
+
 /** Rotates `geometry` clockwise by `deg` degrees around `about` (default `[0, 0]`). */
 export const rotated = (geometry: Geometry, deg: number, about: Vec = [0, 0]): Outline => {
   finiteNumber(deg, "rotated()", "angle");

@@ -1,6 +1,6 @@
 import { geoCircle } from "d3-geo";
 import type { Polygon } from "geojson";
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import type { LonLat } from "./data.ts";
 
 const RAD = Math.PI / 180;

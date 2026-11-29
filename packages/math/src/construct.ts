@@ -1,6 +1,6 @@
 import { path } from "svjeez";
 import type { Geometry, Vec } from "svjeez";
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 
 const DEG = Math.PI / 180;
 

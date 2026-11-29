@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawPacket, parsePacket } from "../src/packet.ts";
 import type { PacketDoc } from "../src/packet.ts";
@@ -75,7 +75,7 @@ describe("draw packet", () => {
     const doc = parse('packet-beta\ntitle Hdr\n0-15: "Port"\n+40: "Long field"\n56: "URG"');
     const chart = drawPacket(doc, { font: mono, reveal: span(0.5, 0.25) });
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: [900, 400], duration: 4, title: "Packet", loop: false }, () => chart.node),
     );
 

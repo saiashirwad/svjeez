@@ -162,7 +162,7 @@ const isField =
     }
   };
 
-/** The uniform layout a `<Shader>` group carries in `data-shader-inputs`, checked before a frame reads it. */
+/** The uniform layout a `shader()` group carries in `data-shader-inputs`, checked before a frame reads it. */
 const isTable = (table: unknown): table is Table =>
   isObject(table) &&
   "size" in table &&
@@ -173,7 +173,7 @@ const isTable = (table: unknown): table is Table =>
   Array.isArray(table.fields) &&
   table.fields.every(isField(table.size));
 
-/** The WGSL and uniform layout of a `<Shader>` group, or nothing when either is missing or malformed. */
+/** The WGSL and uniform layout of a `shader()` group, or nothing when either is missing or malformed. */
 const parsed = (group: Element): { readonly table: Table; readonly code: string } | undefined => {
   const code = group.querySelector(':scope > script[type="text/wgsl"]')?.textContent;
 
@@ -187,7 +187,7 @@ const parsed = (group: Element): { readonly table: Table; readonly code: string 
 };
 
 /**
- * Draws the WebGPU shader of one `<Shader>` group in its slot: a canvas the size of the box, redrawn every frame while it
+ * Draws the WebGPU shader of one `shader()` group in its slot: a canvas the size of the box, redrawn every frame while it
  * is on screen, with the page's other shaders. Any failure, or a page without WebGPU, leaves the fallback as the picture.
  */
 const run = (group: Element, scene: Scene): (() => void) => {
@@ -370,7 +370,7 @@ const run = (group: Element, scene: Scene): (() => void) => {
   return stop;
 };
 
-/** Draws every `<Shader>` in `root` with WebGPU, and returns the function that stops them. */
+/** Draws every `shader()` in `root` with WebGPU, and returns the function that stops them. */
 export const runShaders = (root: Element, scene: Scene): (() => void) => {
   const stops = [...root.querySelectorAll("g[data-shader-inputs]")].map((group) =>
     run(group, scene),

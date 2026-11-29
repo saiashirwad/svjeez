@@ -1,6 +1,8 @@
 import { Effect, Layer } from "effect";
 // eslint-disable-next-line import/no-namespace -- The scene module loader exposes the complete svjeez namespace to compiled user modules.
 import * as svjeez from "svjeez";
+// eslint-disable-next-line import/no-namespace -- Scenes import param declarations from svjeez/params, so the loader exposes it whole.
+import * as params from "svjeez/params";
 import { asError, compileFailure, load } from "./commonjs.ts";
 import type { Body, Define } from "./commonjs.ts";
 
@@ -17,12 +19,7 @@ const engine: Define = {
   },
 };
 
-/** The JSX runtimes load on first use, as `bun-runner.ts` does, so importing this file does not pull them in. */
-const core = async (): Promise<Readonly<Record<string, Namespace>>> => ({
-  svjeez,
-  "svjeez/jsx-runtime": await import("svjeez/jsx-runtime"),
-  "svjeez/jsx-dev-runtime": await import("svjeez/jsx-dev-runtime"),
-});
+const core = { svjeez, "svjeez/params": params } satisfies Readonly<Record<string, Namespace>>;
 
 /**
  * Runs scenes where `new Function` is the only way to run text, a browser or a Web Worker. Libraries cannot be
@@ -39,7 +36,7 @@ export const browserRunner = (
   Layer.succeed(Runner, {
     run: (modules, { ids = true } = {}) =>
       Effect.tryPromise({
-        try: async () => load(modules, { ...(await core()), ...libraries }, engine, ids),
+        try: async () => load(modules, { ...core, ...libraries }, engine, ids),
         catch: (thrown) => compileFailure(modules)(asError(thrown)),
       }),
   });

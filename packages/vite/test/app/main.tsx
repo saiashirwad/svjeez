@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 /// <reference types="../../client.d.ts" />
 import { createRoot } from "react-dom/client";
-import basic from "../../../../examples/readme/basic.tsx?svjeez&posters";
+import basic from "./basic.ts?svjeez&posters";
 import card from "./card.film.tsx?svjeez";
 
 const App = () => (

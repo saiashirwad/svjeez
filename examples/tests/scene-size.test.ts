@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { costOf } from "svjeez/frames";
+import { costOf } from "svjeez/render";
 
 interface Budget {
   readonly bytes: number;

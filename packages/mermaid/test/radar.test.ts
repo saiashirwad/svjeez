@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { parseMermaid } from "../src/parse.ts";
 import { drawRadar, parseRadar } from "../src/radar.ts";
@@ -99,7 +99,7 @@ describe("draw radar", () => {
     const doc = parse(`${AXES}title T\ncurve x["Ex"]{1, 2, 3}\ncurve y{3, 2, 1}`);
     const chart = drawRadar(doc, { font: mono, reveal: span(0.5, 0.5) });
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: [700, 500], duration: 4, title: "Radar", loop: false }, () => chart.node),
     );
 

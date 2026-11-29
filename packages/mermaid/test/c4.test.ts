@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import { drawC4, parseC4 } from "../src/c4.ts";
 import type { C4Doc } from "../src/c4.ts";
 import type { Line } from "../src/errors.ts";
@@ -179,7 +179,7 @@ describe("drawC4", () => {
 
     const diagram = drawC4(doc, { font: mono });
 
-    const markup = svg.emit(
+    const markup = emitSvg(
       scene({ size: [600, 600], duration: 1, title: "C4", loop: false }, () => diagram.node),
     );
 

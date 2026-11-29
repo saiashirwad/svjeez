@@ -1,5 +1,5 @@
 import { mermaid } from "@svjeez/mermaid";
-import { Align, Group, Shape, scene, span } from "svjeez";
+import { align, group, scene, shape, span } from "svjeez";
 import { mono, theme } from "../theme";
 
 const M = 32;
@@ -39,11 +39,6 @@ export const show = (title: string, text: string) => {
       still: 7.5,
     },
     (canvas) =>
-      Group({
-        children: [
-          Shape({ geometry: canvas.rect, fill: theme.background }),
-          Align({ children: chart.node }),
-        ],
-      }),
+      group([shape({ geometry: canvas.rect, fill: theme.background }), align(chart.node)]),
   );
 };

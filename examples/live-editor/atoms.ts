@@ -19,7 +19,7 @@ export interface Selection {
 export const lockedAtom = Atom.make(false);
 export const selectionAtom = Atom.make<Selection | undefined>(undefined);
 export const paramsAtom = Atom.make<JsonObject>({});
-export const fileAtom = Atom.make("design.tsx");
+export const fileAtom = Atom.make("design.ts");
 export const diffAtom = Atom.make("");
 export const problemAtom = Atom.make<string | undefined>(undefined);
 export const renameToAtom = Atom.make("");
@@ -174,7 +174,7 @@ export const apply = (
 export const recolor = (registry: AtomRegistry.AtomRegistry, from: string, to: string) =>
   commit(registry, (engine) => engine.recolor(from, to));
 
-/** Renames a node, then selects it under its new id: a scoped id keeps its scope (`NoteCard/note` → `NoteCard/caption`). */
+/** Renames a node, then selects it under its new id: a scoped id keeps its scope (`note/note` → `note/caption`). */
 export const rename = (registry: AtomRegistry.AtomRegistry, id: string, to: string) =>
   commit(
     registry,
@@ -227,7 +227,8 @@ export const insertNote = (registry: AtomRegistry.AtomRegistry, state: State) =>
         parent: root,
         at: state.describe.nodes[root]?.children.length ?? 0,
         element: {
-          component: "NoteCard",
+          component: "noteCard",
+          from: "./components/note-card.ts",
           id,
           props: { note: "A new note", width: 200, accent: "#10b981", reveal: "wipe" },
         },

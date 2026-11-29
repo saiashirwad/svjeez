@@ -291,7 +291,7 @@ export const missingGlyphs = (survey: Survey): void => {
   }
 };
 
-const CONTAINERS = { stack: "<Stack>", grid: "<Grid>" } as const;
+const CONTAINERS = { stack: "stack()", grid: "grid()" } as const;
 
 const overlapOf = (a: Box, b: Box): Vec | undefined => {
   const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);

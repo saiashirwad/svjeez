@@ -1,4 +1,4 @@
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 
 export type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
 
@@ -27,7 +27,7 @@ export function parseTransform(list: string | undefined, quoted: string): Matrix
 
   for (const [, name, args] of (list ?? "").matchAll(/(\w+)\(([^)]*)\)/g)) {
     if (args === undefined) {
-      throw new SceneError(`<Tex> can't place a symbol in ${quoted}.`);
+      throw new SceneError(`tex() can't place a symbol in ${quoted}.`);
     }
     const n = args
       .trim()
@@ -37,7 +37,7 @@ export function parseTransform(list: string | undefined, quoted: string): Matrix
     const [x, y] = n;
     if (x === undefined || n.some(Number.isNaN) || (name !== "translate" && name !== "scale")) {
       throw new SceneError(
-        `<Tex> can't place a symbol in ${quoted}.`,
+        `tex() can't place a symbol in ${quoted}.`,
         "Write it without that command.",
       );
     }

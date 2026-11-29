@@ -11,7 +11,7 @@ export {
   type EdgeDiagramOptions,
   type Reveal,
   type Draws,
-} from "./kit.tsx";
+} from "./kit.ts";
 
 export {
   classDiagram,
@@ -23,7 +23,7 @@ export {
   type ClassMember,
   type ClassNote,
   type ClassSpec,
-} from "./class.tsx";
+} from "./class.ts";
 
 export {
   erDiagram,
@@ -33,9 +33,9 @@ export {
   type ErDiagramOptions,
   type ErEntity,
   type ErRelation,
-} from "./er.tsx";
+} from "./er.ts";
 
-export { flowchart, type Flowchart, type FlowchartOptions } from "./flowchart.tsx";
+export { flowchart, type Flowchart, type FlowchartOptions } from "./flowchart.ts";
 
 export {
   gantt,
@@ -44,7 +44,7 @@ export {
   type GanttSection,
   type GanttSpec,
   type GanttTask,
-} from "./gantt.tsx";
+} from "./gantt.ts";
 
 export {
   journey,
@@ -53,11 +53,11 @@ export {
   type JourneySection,
   type JourneySpec,
   type JourneyTask,
-} from "./journey.tsx";
+} from "./journey.ts";
 
-export { lanes, type Lanes, type LanesOptions } from "./lanes.tsx";
+export { lanes, type Lanes, type LanesOptions } from "./lanes.ts";
 
-export { sequence, type Sequence, type SequenceOptions, type RowId } from "./sequence.tsx";
+export { sequence, type Sequence, type SequenceOptions, type RowId } from "./sequence.ts";
 
 export {
   stateMachine,
@@ -65,11 +65,11 @@ export {
   type StateMachineOptions,
   type Walk,
   type WalkOptions,
-} from "./state.tsx";
+} from "./state.ts";
 
-export { tree, type Tree, type TreeOptions } from "./tree.tsx";
+export { tree, type Tree, type TreeOptions } from "./tree.ts";
 
-export { pie, type Pie, type PieOptions, type PieSlice } from "./pie.tsx";
+export { pie, type Pie, type PieOptions, type PieSlice } from "./pie.ts";
 
 export {
   mindmap,
@@ -78,11 +78,11 @@ export {
   type MindNode,
   type MindShape,
   type MindSpec,
-} from "./mindmap.tsx";
+} from "./mindmap.ts";
 
-export { packet, type Packet, type PacketField, type PacketOptions } from "./packet.tsx";
+export { packet, type Packet, type PacketField, type PacketOptions } from "./packet.ts";
 
-export { radar, type Radar, type RadarCurve, type RadarOptions, type RadarSpec } from "./radar.tsx";
+export { radar, type Radar, type RadarCurve, type RadarOptions, type RadarSpec } from "./radar.ts";
 
 export {
   gitGraph,
@@ -90,7 +90,7 @@ export {
   type GitGraph,
   type GitGraphOptions,
   type GitKind,
-} from "./git.tsx";
+} from "./git.ts";
 
 export {
   timeline,
@@ -99,7 +99,7 @@ export {
   type TimelinePeriod,
   type TimelineSection,
   type TimelineSpec,
-} from "./timeline.tsx";
+} from "./timeline.ts";
 
 export {
   quadrantChart,
@@ -108,7 +108,7 @@ export {
   type QuadrantChartOptions,
   type QuadrantChartSpec,
   type QuadrantPoint,
-} from "./quadrant.tsx";
+} from "./quadrant.ts";
 
 export {
   xyBar,
@@ -123,7 +123,7 @@ export {
   type XySeries,
   type XySeriesOptions,
   type XyValues,
-} from "./xychart.tsx";
+} from "./xychart.ts";
 
 export {
   sankey,
@@ -131,7 +131,7 @@ export {
   type SankeyLink,
   type SankeyOptions,
   type SankeySpec,
-} from "./sankey.tsx";
+} from "./sankey.ts";
 
 export {
   blockDiagram,
@@ -143,7 +143,7 @@ export {
   type BlockShape,
   type BlockSpace,
   type BlockSpec,
-} from "./block.tsx";
+} from "./block.ts";
 
 export {
   architecture,
@@ -156,7 +156,7 @@ export {
   type ArchitectureService,
   type ArchitectureSide,
   type ArchitectureSpec,
-} from "./architecture.tsx";
+} from "./architecture.ts";
 
 export {
   requirementDiagram,
@@ -165,7 +165,7 @@ export {
   type RequirementLink,
   type RequirementNode,
   type RequirementRelation,
-} from "./requirement.tsx";
+} from "./requirement.ts";
 
 export {
   c4,
@@ -175,7 +175,7 @@ export {
   type C4Kind,
   type C4Options,
   type C4Relation,
-} from "./c4.tsx";
+} from "./c4.ts";
 
 export {
   kanban,
@@ -184,7 +184,7 @@ export {
   type KanbanColumn,
   type KanbanOptions,
   type KanbanPriority,
-} from "./kanban.tsx";
+} from "./kanban.ts";
 
 export {
   treemap,
@@ -192,4 +192,4 @@ export {
   type TreemapNode,
   type TreemapOptions,
   type TreemapSpec,
-} from "./treemap.tsx";
+} from "./treemap.ts";

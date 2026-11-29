@@ -1,7 +1,6 @@
 import { BunRuntime } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Function, Path, Predicate } from "effect";
-import { validateSvg } from "svjeez/frames";
-import { isScene, svg as backend } from "svjeez/tools";
+import { emitSvg, isScene, validateSvg } from "svjeez/render";
 import { ScriptError } from "../../scripts/errors.ts";
 import { layer as servicesLayer } from "../../scripts/services.ts";
 
@@ -14,12 +13,15 @@ Effect.gen(function* () {
   const root = path.join(import.meta.dirname, "..");
 
   const scenes = [
-    ...(yield* Effect.filter(yield* fs.glob("*/index.tsx", { root }), (scene) =>
+    ...(yield* Effect.filter(yield* fs.glob("*/index.{ts,tsx}", { root }), (scene) =>
       fs
         .exists(path.join(root, path.dirname(scene), "index.html"))
         .pipe(Effect.map((film) => !film)),
     )),
-    ...(yield* fs.glob("readme/*.tsx", { root })),
+    // page-clock.ts and pipeline.ts were outside this check while it read only .tsx; keep them out.
+    ...(yield* fs.glob("readme/*.{ts,tsx}", { root })).filter(
+      (scene) => !["readme/page-clock.ts", "readme/pipeline.ts"].includes(scene),
+    ),
   ];
 
   const [passed, failed] = yield* Effect.partition(
@@ -36,7 +38,7 @@ Effect.gen(function* () {
             const made: unknown = isFactory(exported) ? exported() : exported;
 
             if (isScene(made)) {
-              return backend.emit(made);
+              return emitSvg(made);
             }
             if (typeof made !== "string") {
               throw new Error(`Expected SVG from ${scene}`);

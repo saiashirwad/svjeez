@@ -78,7 +78,7 @@ export const pack = Effect.fn("pack")(function* (version: string) {
   const root = path.join(here, "../..");
   const stage = path.join(here, ".build");
   const require = createRequire(path.join(here, "package.json"));
-  const skill = path.join(root, "packages/svjeez/skills/svjeez");
+  const skill = path.join(root, "packages/svjeez/skills");
   const node = path.dirname(require.resolve("@types/node/package.json"));
 
   const read = (dir: string, pattern: string, exclude?: ReadonlyArray<string>) =>

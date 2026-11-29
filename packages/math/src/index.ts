@@ -1,7 +1,7 @@
-export { Tex, type TexBox, type TexMeasure, type TexOptions, type TexProps } from "./tex.tsx";
+export { tex, type TexBox, type TexMeasure, type TexOptions, type TexProps } from "./tex.ts";
 
 export {
-  Axes,
+  axes,
   plane,
   type AreaOptions,
   type AxesLabels,
@@ -18,7 +18,7 @@ export {
   type Riemann,
   type RiemannOptions,
   type VectorOptions,
-} from "./plane.tsx";
+} from "./plane.ts";
 
 export {
   angle,

@@ -15,11 +15,7 @@ import type { Files } from "./types.ts";
 /** Which packages a scene may import by name. A function, so a host can allow what it ships. */
 export type Allowlist = (specifier: string) => boolean;
 
-const SCENE_LIBRARIES: ReadonlySet<string> = new Set([
-  "svjeez",
-  "svjeez/jsx-runtime",
-  "svjeez/jsx-dev-runtime",
-]);
+const SCENE_LIBRARIES: ReadonlySet<string> = new Set(["svjeez", "svjeez/params"]);
 
 /** Packages of this repository that are not for scenes: they run a scene, build one into a page or drive a browser. */
 const NOT_FOR_SCENES: ReadonlySet<string> = new Set([
@@ -32,7 +28,7 @@ const NOT_FOR_SCENES: ReadonlySet<string> = new Set([
   "@svjeez/dom",
 ]);
 
-/** `svjeez` and the add-ons that draw: `@svjeez/charts`, `@svjeez/icons/lucide`, … */
+/** `svjeez`, `svjeez/params` and the add-ons that draw: `@svjeez/charts`, `@svjeez/icons/lucide`, … */
 export const defaultAllowlist: Allowlist = (specifier) =>
   SCENE_LIBRARIES.has(specifier) ||
   (specifier.startsWith("@svjeez/") &&
@@ -49,7 +45,7 @@ export interface CompileOptions {
   readonly ids?: boolean;
 }
 
-const CODE = /\.(?:tsx?|jsx?|mjs)$/;
+const CODE = /\.(?:ts|js|mjs)$/;
 
 const MAX_LOOP_ITERATIONS = 5_000_000;
 
@@ -72,14 +68,12 @@ const syntaxError = (file: string, error: Error): CompileError => {
   });
 };
 
-/** `erase` drops the types and leaves the JSX as written; the final pass turns the JSX into calls to the runtime. */
-const transpiled = (file: string, source: string, erase = false): string => {
+/** Drops the types. `keep` leaves unused imports in, so the check sees every import written; the final pass drops them. */
+const transpiled = (file: string, source: string, keep = false): string => {
   try {
     return transform(source, {
-      transforms: ["typescript", "jsx"],
-      jsxRuntime: erase ? "preserve" : "automatic",
-      keepUnusedImports: erase,
-      jsxImportSource: libraryPath("svjeez"),
+      transforms: ["typescript"],
+      keepUnusedImports: keep,
       filePath: file,
     }).code;
   } catch (error) {
@@ -126,7 +120,7 @@ const build = (context: Compiling, file: string, source: string): Built => {
       if (!CODE.test(target)) {
         throw new CompileError({
           ...at(use.from),
-          message: `"${use.name}" is not code. A scene can import .ts, .tsx, .js, .jsx and .mjs files.`,
+          message: `"${use.name}" is not code. A scene can import .ts, .js and .mjs files.`,
         });
       }
 
@@ -148,12 +142,12 @@ const build = (context: Compiling, file: string, source: string): Built => {
 
   return {
     code: found.guards.length > 0 ? `${guardImport} ${code}` : code,
-    libraries: [...libraries, "svjeez/jsx-dev-runtime"],
+    libraries,
   };
 };
 
 /**
- * Turns scene files into modules for a runner: TypeScript and JSX become JavaScript, every import is checked against
+ * Turns scene files into modules for a runner: TypeScript becomes JavaScript, every import is checked against
  * the allowlist and named by canonical path, the names that escape a scene are refused, and every loop counts its
  * iterations. Throws `CompileError`.
  */

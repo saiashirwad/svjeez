@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "inputs": "f7628e54c0f4c18d21f87be96bae612262c437f81215c816f2e5de8b1eaa5e69",
+  "inputs": "1170b1b5aba96e30e2ce27556e70ed7eed4e028a1b7b4c66487ca41bea9f67e3",
   "value": [
     {
       "name": "idle",
@@ -11585,7 +11585,7 @@
           "id": "root"
         }
       },
-      "over": 0.35,
+      "duration": 0.35,
       "pointer": { "at": [680, 410], "down": false, "presses": [] }
     },
     {
@@ -17507,7 +17507,7 @@
           "id": "root"
         }
       },
-      "over": 0.45,
+      "duration": 0.45,
       "pointer": { "at": [680, 410], "down": false, "presses": [] }
     },
     {
@@ -23028,7 +23028,7 @@
           "id": "root"
         }
       },
-      "over": 0.4,
+      "duration": 0.4,
       "hold": 0.4,
       "pointer": { "at": [680, 410], "down": false, "presses": [] }
     },
@@ -29101,7 +29101,7 @@
           "id": "root"
         }
       },
-      "over": 0.3,
+      "duration": 0.3,
       "pointer": { "at": [400, 164.39], "down": false, "presses": [[400, 164.39]] }
     },
     {
@@ -35173,7 +35173,7 @@
           "id": "root"
         }
       },
-      "over": 1.1,
+      "duration": 1.1,
       "hold": 0.3,
       "pointer": { "at": [400, 164.39], "down": false, "presses": [] }
     },
@@ -41250,7 +41250,7 @@
           "id": "root"
         }
       },
-      "over": 0.2,
+      "duration": 0.2,
       "hold": 0.35,
       "pointer": { "at": [355.86, 179.17], "down": false, "presses": [[355.86, 179.17]] }
     },
@@ -47352,7 +47352,7 @@
           "id": "root"
         }
       },
-      "over": 0.2,
+      "duration": 0.2,
       "hold": 0.4,
       "pointer": { "at": [271, 219.17], "down": false, "presses": [[271, 219.17]] }
     },
@@ -52607,7 +52607,7 @@
           "id": "root"
         }
       },
-      "over": 0.6,
+      "duration": 0.6,
       "hold": 0.9,
       "pointer": { "at": [572.16, 278.17], "down": false, "presses": [[572.16, 278.17]] }
     },
@@ -57930,7 +57930,7 @@
           "id": "root"
         }
       },
-      "over": 0.6,
+      "duration": 0.6,
       "pointer": { "at": [471.99, 253], "down": true, "presses": [[261.32, 167]] }
     },
     {
@@ -63225,7 +63225,7 @@
           "id": "root"
         }
       },
-      "over": 0.2,
+      "duration": 0.2,
       "hold": 0.6,
       "pointer": { "at": [471.99, 253], "down": false, "presses": [] }
     },
@@ -69072,7 +69072,7 @@
           "id": "root"
         }
       },
-      "over": 0.25,
+      "duration": 0.25,
       "hold": 0.4,
       "pointer": { "at": [395.15, 156.09], "down": false, "presses": [[395.15, 156.09]] }
     },
@@ -74617,7 +74617,7 @@
           "id": "root"
         }
       },
-      "over": 0.7,
+      "duration": 0.7,
       "hold": 2.8,
       "pointer": { "at": [457.65, 239], "down": false, "presses": [[457.65, 239]] }
     },
@@ -79545,7 +79545,7 @@
           "id": "root"
         }
       },
-      "over": 0.9,
+      "duration": 0.9,
       "hold": 0.4,
       "pointer": { "at": [680, 410], "down": false, "presses": [] }
     }

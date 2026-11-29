@@ -32,25 +32,20 @@
       "types": "./package-dist/index.d.ts",
       "default": "./package-dist/index.js"
     },
-    "./jsx-runtime": {
-      "@svjeez/source": "./src/jsx-runtime.ts",
-      "types": "./package-dist/jsx-runtime.d.ts",
-      "default": "./package-dist/jsx-runtime.js"
+    "./params": {
+      "@svjeez/source": "./src/params.ts",
+      "types": "./package-dist/params.d.ts",
+      "default": "./package-dist/params.js"
     },
-    "./jsx-dev-runtime": {
-      "@svjeez/source": "./src/jsx-dev-runtime.ts",
-      "types": "./package-dist/jsx-dev-runtime.d.ts",
-      "default": "./package-dist/jsx-dev-runtime.js"
+    "./render": {
+      "@svjeez/source": "./src/render.ts",
+      "types": "./package-dist/render.d.ts",
+      "default": "./package-dist/render.js"
     },
-    "./tools": {
-      "@svjeez/source": "./src/tools.ts",
-      "types": "./package-dist/tools.d.ts",
-      "default": "./package-dist/tools.js"
-    },
-    "./typecheck": {
-      "@svjeez/source": "./src/typecheck.ts",
-      "types": "./package-dist/typecheck.d.ts",
-      "default": "./package-dist/typecheck.js"
+    "./type-errors": {
+      "@svjeez/source": "./src/type-errors.ts",
+      "types": "./package-dist/type-errors.d.ts",
+      "default": "./package-dist/type-errors.js"
     },
     "./frames": {
       "@svjeez/source": "./src/frames.ts",

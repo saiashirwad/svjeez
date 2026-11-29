@@ -1,4 +1,4 @@
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import { around, flip, indexing, mirror, simplify, union } from "./box.ts";
 import type { Box, Direction, Point, Size } from "./box.ts";
 import { placeLabels, tracks } from "./route.ts";

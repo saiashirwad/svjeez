@@ -16,7 +16,7 @@ npm install @svjeez/mermaid @svjeez/fonts svjeez
 - **`mermaid(text, options)` = `parseMermaid(text)` + matching `@svjeez/diagrams` builder:** Returns the diagram (`node`, `with`, `size`, `ref`, `part`, `when`, `span`, plus type-specific methods) spread with `kind` and `doc`.
 - **Discriminated union on `kind`:** Narrow `if (chart.kind === "sequence")` (or `"state"`, `"flowchart"`, etc.) before accessing `chart.message()`, `chart.walk()`, `chart.route()`, or `chart.doc` fields.
 - **22 supported headers:** `flowchart`/`graph`, `sequenceDiagram`, `stateDiagram`/`stateDiagram-v2`, `classDiagram`, `erDiagram`, `gantt`, `journey`, `pie`, `mindmap`, `gitGraph`, `timeline`, `quadrantChart`, `xychart-beta`/`xychart`, `sankey-beta`/`sankey`, `block-beta`/`block`, `architecture-beta`, `requirementDiagram`, `C4*`, `kanban`, `packet-beta`/`packet`, `radar-beta`, `treemap-beta`/`treemap`. (Only `lanes` and `tree` require `@svjeez/diagrams` directly.)
-- **Strict dialect:** Unsupported directives (`%%{init}%%`, `title` in flowcharts, nested subgraphs, edges to subgraphs) throw `SceneError` with line numbers. Pass `{ file: "scene.tsx", line: <startLine> }` so errors point to your source file instead of `mermaid:N`.
+- **Strict dialect:** Unsupported directives (`%%{init}%%`, `title` in flowcharts, nested subgraphs, edges to subgraphs) throw `SceneError` with line numbers. Pass `{ file: "scene.ts", line: <startLine> }` so errors point to your source file instead of `mermaid:N`.
 - **Reveal & direction:** `reveal` takes a single `Span` (one beat per item, same as `@svjeez/diagrams`). `direction` applies only to `flowchart`, `class`, `er`, `requirement`, `c4`, and `state`. `stateDiagram` takes no `reveal`—narrow `kind === "state"` and call `chart.walk(path, { at })`.
 - **Use `String.raw` for backslashes:** Plain JS template literals eat `\` in shapes like `A[\text/]`, silently turning them into plain rects.
 
@@ -29,11 +29,10 @@ npm install @svjeez/mermaid @svjeez/fonts svjeez
 
 ## Verified snippet
 
-```tsx
-/** @jsxImportSource svjeez */
+```ts
 import { google } from "@svjeez/fonts";
 import { mermaid } from "@svjeez/mermaid";
-import { Align, Group, Shape, exit, scene, span, tokens } from "svjeez";
+import { align, exit, group, scene, shape, span, tokens } from "svjeez";
 
 const mono = await google("JetBrains Mono", { fallback: ["ui-monospace", "monospace"], ligatures: false });
 const theme = tokens({
@@ -63,12 +62,11 @@ const M = 32;
 
 export default scene(
   { size: [chart.size[0] + 2 * M, chart.size[1] + 2 * M], duration: 3.5, title: "Mermaid flow", desc: "A Mermaid flowchart reveals node by node.", theme, still: 2.8 },
-  (canvas) => (
-    <Group>
-      <Shape geometry={canvas.rect} fill={theme.background} />
-      <Align motion={exit(span(2.9, 0.5))}>{chart.node}</Align>
-    </Group>
-  ),
+  (canvas) =>
+    group([
+      shape({ geometry: canvas.rect, fill: theme.background }),
+      align({ motion: exit(span(2.9, 0.5)) }, chart.node),
+    ]),
 );
 ```
 
@@ -78,6 +76,6 @@ export default scene(
 - `A pie chart has no direction` → Only pass `direction` for `flowchart`, `class`, `er`, `requirement`, `c4`, or `state`.
 - `TS2339: Property 'nodes' does not exist` → Narrow on `chart.kind` before accessing type-specific methods or `chart.doc` fields.
 - `cannot read this line` in `classDiagram` / `erDiagram` → Put spaces around relation operators (`A <|-- B`, `CUSTOMER ||--o{ ORDER : places`).
-- `title is not supported` / `%%{ }%% directives are not supported` / `subgraph inside subgraph is not supported` → Draw flowchart titles with `<Text>`, configure styling via `colors`/`textSize`, and keep subgraphs flat.
+- `title is not supported` / `%%{ }%% directives are not supported` / `subgraph inside subgraph is not supported` → Draw flowchart titles with `text()`, configure styling via `colors`/`textSize`, and keep subgraphs flat.
 - `A[\text/]` renders as a plain rectangle → Use `` String.raw`...` `` so JS does not interpret `\t`.
 - Error message lists fewer than 22 diagram types → The message text is outdated; all 22 headers above are supported.

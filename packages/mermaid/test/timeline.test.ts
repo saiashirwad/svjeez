@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawTimeline, parseTimeline } from "../src/timeline.ts";
 import type { TimelineDoc } from "../src/timeline.ts";
@@ -88,7 +88,7 @@ describe("drawTimeline", () => {
   test("draws the doc, and reveals periods in order", () => {
     const doc = parse("timeline\ntitle T\nsection S\n2021 : a : b\n2022 : c");
     const chart = drawTimeline(doc, { font: mono, reveal: span(0, 0.5) });
-    const markup = svg.emit(scene({ size: [900, 500], duration: 3, title: "t" }, () => chart.node));
+    const markup = emitSvg(scene({ size: [900, 500], duration: 3, title: "t" }, () => chart.node));
 
     expect(markup).toContain("@keyframes");
     expect(chart.when("period-2")).toEqual(span(0.5, 0.5));

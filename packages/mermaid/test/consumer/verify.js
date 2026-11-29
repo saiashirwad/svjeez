@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { mermaid } from "@svjeez/mermaid";
-import { font, scene } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
-import { Group } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { font, group, scene } from "svjeez";
+import { SceneError, emitSvg } from "svjeez/render";
 
 const sans = await font.load(new URL("./fonts/ABeeZee-Regular.ttf", import.meta.url));
 
@@ -11,10 +9,8 @@ const chart = mermaid("flowchart LR\nA([Start]) --> B{OK?}\nB -->|yes| C[Ship]",
 
 assert.equal(chart.kind, "flowchart");
 
-const out = svg.emit(
-  scene({ size: [400, 300], duration: 2, title: "Mermaid" }, () =>
-    jsx(Group, { children: chart.node }),
-  ),
+const out = emitSvg(
+  scene({ size: [400, 300], duration: 2, title: "Mermaid" }, () => group([chart.node])),
 );
 
 assert.match(out, /^<svg/);

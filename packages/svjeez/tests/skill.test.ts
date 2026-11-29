@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { validateSvg } from "svjeez/frames";
-import { RULES, check, isScene, svg as backend } from "svjeez/tools";
-import type { Scene } from "svjeez/tools";
+import { RULES, check, emitSvg, isScene, validateSvg } from "svjeez/render";
+import type { Scene } from "svjeez/render";
 
 const root = join(import.meta.dir, "../skills/svjeez");
 const examples = join(root, "examples");
@@ -29,10 +28,10 @@ const madeBy = (exported: Made): string | Scene => (isBuild(exported) ? exported
 const svgOf = (exported: Made): string => {
   const made = madeBy(exported);
 
-  return isScene(made) ? backend.emit(made) : made;
+  return isScene(made) ? emitSvg(made) : made;
 };
 
-const exampleFiles = readdirSync(examples).filter((name) => name.endsWith(".tsx"));
+const exampleFiles = readdirSync(examples).filter((name) => name.endsWith(".ts"));
 
 describe("skill examples", () => {
   for (const file of exampleFiles) {
@@ -56,9 +55,10 @@ describe("skill examples", () => {
       expect(found.map((problem) => `${problem.code}: ${problem.message}`)).toEqual([]);
     });
 
-    test(`${file} starts with the pragma and is self-contained`, () => {
+    test(`${file} uses no JSX and is self-contained`, () => {
       const source = readFileSync(join(examples, file), "utf8");
-      expect(source.split("\n")[0]).toBe("/** @jsxImportSource svjeez */");
+      expect(source).not.toContain("@jsxImportSource");
+      expect(source).not.toMatch(/<[A-Z]\w*/);
 
       const modules = [...source.matchAll(/from "([^"]+)"/g)].map((match) => match[1]);
       expect(modules.filter((name) => name !== "svjeez")).toEqual([]);
@@ -77,7 +77,7 @@ const UNIMPORTABLE = new Set<string>([]);
 const locate = (from: string): string =>
   from.startsWith("@svjeez/") ? Bun.resolveSync(from, join(packages, from.split("/")[1]!)) : from;
 
-const MODULES = /^(svjeez(\/(tools|frames|page))?|@svjeez\/[a-z]+(\/[a-z]+)?)$/;
+const MODULES = /^(svjeez(\/(render|params|frames|page))?|@svjeez\/[a-z]+(\/[a-z]+)?)$/;
 
 const codesOfEveryCheckCodeIsDocumentedInSKILLMdAnd = (section: string): Array<string> =>
   [...section.matchAll(/^\| ((?:`[a-z-]+`(?:, )?)+) \|/gm)].flatMap((match) =>
@@ -166,9 +166,7 @@ describe("skill docs", () => {
     expect(names.length).toBeGreaterThan(40);
 
     const missing = names.filter(
-      (name) =>
-        !new RegExp(`\`[^\`\\n]*\\b${name}\\b[^\`\\n]*\``).test(skill) &&
-        !skill.includes(`<${name}`),
+      (name) => !new RegExp(`\`[^\`\\n]*\\b${name}\\b[^\`\\n]*\``).test(skill),
     );
 
     expect(missing).toEqual([]);
@@ -254,7 +252,10 @@ describe("skill docs", () => {
       "sampled.motion",
       "inspect(",
       "--no-browser",
-      "svjeez/params",
+      "svjeez/tools",
+      "svjeez/typecheck",
+      "svg.emit",
+      "jsxImportSource",
       "polyline",
       "pathData",
       "symbol(",
@@ -277,6 +278,79 @@ describe("skill docs", () => {
     const found = everything.flatMap(({ file, source }) =>
       removed.flatMap((name) => (source.includes(name) ? [`${file}: ${name}`] : [])),
     );
+
+    expect(found).toEqual([]);
+  });
+});
+
+describe("svjeez-taste skill", () => {
+  const tasteRoot = join(import.meta.dir, "../skills/svjeez-taste");
+  const refsDir = join(tasteRoot, "references");
+  const refFiles = readdirSync(refsDir)
+    .filter((name) => name.endsWith(".md"))
+    .sort();
+  const tasteDocs = ["SKILL.md", ...refFiles.map((name) => `references/${name}`)];
+  const readTaste = (file: string): string => readFileSync(join(tasteRoot, file), "utf8");
+  const tasteText = tasteDocs.map((file) => ({ file, source: readTaste(file) }));
+
+  test("SKILL.md has frontmatter, stays concise, and links every reference", () => {
+    const taste = readTaste("SKILL.md");
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(taste)?.[1] ?? "";
+
+    expect(front).toMatch(/^name: svjeez-taste$/m);
+    expect(front).toMatch(/^description: \S/m);
+    expect(taste.split("\n").length).toBeLessThanOrEqual(100);
+    expect(refFiles).toEqual([
+      "aesthetics.md",
+      "copy.md",
+      "design.md",
+      "ideation.md",
+      "motion.md",
+      "subject.md",
+    ]);
+
+    const unlinked = refFiles.filter((file) => !taste.includes(`](references/${file})`));
+    expect(unlinked).toEqual([]);
+  });
+
+  test("every relative link in svjeez-taste points to a file that exists", () => {
+    const broken: Array<string> = [];
+
+    for (const { file, source } of tasteText) {
+      for (const [, target] of source.matchAll(/\]\(([^)\s]+)\)/g)) {
+        if (/^(https?:|mailto:|#)/.test(target!)) {
+          continue;
+        }
+
+        const targetPath = resolve(dirname(join(tasteRoot, file)), target!.split("#")[0]!);
+
+        if (!existsSync(targetPath)) {
+          broken.push(`${file}: ${target}`);
+        }
+      }
+    }
+
+    expect(broken).toEqual([]);
+  });
+
+  test("svjeez-taste uses the plain-TS API with no JSX or removed APIs", () => {
+    const removed = [
+      "motion(",
+      "sampled.motion",
+      "inspect(",
+      "--no-browser",
+      "svjeez/tools",
+      "svjeez/typecheck",
+      "svg.emit",
+      "jsxImportSource",
+      "linear.across",
+      "radial.across",
+    ];
+
+    const found = tasteText.flatMap(({ file, source }) => [
+      ...removed.flatMap((name) => (source.includes(name) ? [`${file}: ${name}`] : [])),
+      ...[...source.matchAll(/<[A-Z]\w*/g)].map(([tag]) => `${file}: JSX ${tag}`),
+    ]);
 
     expect(found).toEqual([]);
   });

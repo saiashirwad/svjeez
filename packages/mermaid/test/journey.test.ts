@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawJourney, parseJourney } from "../src/journey.ts";
 import type { JourneyDoc } from "../src/journey.ts";
@@ -89,7 +89,7 @@ describe("drawJourney", () => {
   test("draws the doc, and reveals tasks in order", () => {
     const doc = parse("journey\nsection S\nA: 5: Me\nB: 1: Me, Cat");
     const chart = drawJourney(doc, { font: mono, reveal: span(0, 0.5) });
-    const markup = svg.emit(scene({ size: [900, 500], duration: 3, title: "j" }, () => chart.node));
+    const markup = emitSvg(scene({ size: [900, 500], duration: 3, title: "j" }, () => chart.node));
 
     expect(markup).toContain("@keyframes");
     expect(chart.when("task-2")).toEqual(span(0.5, 0.5));

@@ -1,4 +1,3 @@
-/** @jsxImportSource react */
 import { film } from "../../src/index.ts";
 import { component } from "../../src/bun.ts";
 import Card from "./Card.tsx";

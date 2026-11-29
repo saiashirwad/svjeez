@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { scene } from "svjeez";
-import { boxesOf, svg } from "svjeez/tools";
+import { boxesOf, emitSvg } from "svjeez/render";
 import { compile, openPage, record } from "../src/index.ts";
 import type { Snapshot } from "../src/index.ts";
 
@@ -93,7 +93,7 @@ describe("states of a real page", () => {
       () => compiled.element,
     );
 
-    expect(svg.emit(model)).toContain("<svg");
+    expect(emitSvg(model)).toContain("<svg");
 
     const first = corners(states[0]!.snapshot);
     const last = corners(states.at(-1)!.snapshot);

@@ -5,8 +5,8 @@ export type { Outline } from "./sphere.ts";
 export { project, type Box, type Dot, type GeoMap, type MapOptions, type Region } from "./map.ts";
 
 export {
-  GlobeShape,
   globe,
+  globeShape,
   type Canvas,
   type Dated,
   type Globe,
@@ -19,7 +19,7 @@ export {
   type Turn,
   type Turning,
   type PlaceOptions,
-} from "./globe.tsx";
+} from "./globe.ts";
 
 export { night, sun } from "./sun.ts";
 

@@ -1,13 +1,12 @@
 export { scene, type SceneOptions } from "./author/lower";
 
 export {
-  Group,
-  Picture,
-  Run,
-  Sequence,
-  Series,
-  Shape,
-  Text,
+  group,
+  run,
+  sequence,
+  series,
+  shape,
+  text,
   ref,
   type Bounds,
   type Child,
@@ -31,20 +30,22 @@ export { type Ref, type Anchor, type Edge, type Place } from "./author/refs";
 
 export type { Origin } from "./author/settle";
 
-export { component, type ComponentOptions, type Slots } from "./author/component";
-
-export { Fragment, h, type HProps } from "./h";
+export {
+  component,
+  type Component,
+  type ComponentIdentity,
+  type ComponentOptions,
+} from "./author/component";
 
 export { context, durationOf, type Context } from "./author/expand";
 
 export type { StandardJSONSchemaV1, StandardSchemaV1, JsonSchema } from "./author/standard";
 
 export {
-  Align,
-  Center,
-  Grid,
-  spread,
-  Stack,
+  align,
+  center,
+  grid,
+  stack,
   type StackAlignment,
   type AlignProps,
   type Alignment,
@@ -57,7 +58,7 @@ export {
 
 export type { AnchorPlace, TextAnchorPlace } from "./author/pin";
 
-export { Arrow, type ArrowProps } from "./author/arrow";
+export { arrow, type ArrowProps } from "./author/arrow";
 
 export {
   alpha,
@@ -94,6 +95,7 @@ export {
   mirrored,
   moved,
   pointAt,
+  polar,
   reversed,
   rotated,
   scaled,
@@ -104,25 +106,22 @@ export {
 } from "./author/geometry";
 
 export {
-  blob,
   brush,
-  Limb,
   limb,
+  rig,
   scatter,
-  type BlobOptions,
   type BrushOptions,
   type BrushPlace,
   type LimbOptions,
   type LimbPose,
   type LimbPoseProps,
-  type LimbProps,
+  type RigProps,
   type ScatterOptions,
 } from "./author/draw";
 
 export {
   linear,
   noise,
-  none,
   pattern,
   radial,
   type Noise,
@@ -135,9 +134,11 @@ export {
   type RadialFit,
   type Stops,
   type Gradient,
-  type LinearAcrossOptions,
+  type LinearAngleOptions,
   type LinearOptions,
-  type RadialAcrossOptions,
+  type LinearPointsOptions,
+  type RadialBoxOptions,
+  type RadialCircleOptions,
   type RadialOptions,
   type RadialShape,
 } from "./author/paint";
@@ -156,7 +157,6 @@ export {
 } from "./author/effects";
 
 export {
-  keyframes,
   track,
   type Anim,
   type Goal,
@@ -170,17 +170,7 @@ export {
 
 export type { LoopOptions } from "./model/steps";
 
-export {
-  through,
-  within,
-  type Derived,
-  type MapOptions,
-  type Source,
-  type Together,
-  type ValuesOf,
-} from "./author/derived";
-
-export { timeAt } from "./author/window";
+export type { Derived, MapOptions, Source, Together, ValuesOf } from "./author/derived";
 
 export {
   enter,
@@ -210,10 +200,10 @@ export {
 
 export { clock, type Clock } from "./author/clock";
 
-export { Slot, type SlotProps } from "./author/slot";
+export { slot, type SlotProps } from "./author/slot";
 
 export {
-  Shader,
+  shader,
   type ShaderInput,
   type ShaderInputs,
   type ShaderProps,
@@ -232,40 +222,9 @@ export {
   type TextContent,
 } from "./author/count";
 
-export {
-  chars,
-  typed,
-  words,
-  type Caret,
-  type Split,
-  type Typed,
-  type TypedOptions,
-} from "./author/typed";
+export { typed, type Caret, type Split, type Typed, type TypedOptions } from "./author/typed";
 
-export {
-  defaults,
-  param,
-  parse,
-  type Values,
-  type ChoiceParam,
-  type ColorParam,
-  type EasingParam,
-  type Extras,
-  type Fields,
-  type Handles,
-  type ItemValue,
-  type Json,
-  type JsonObject,
-  type ListParam,
-  type NumberParam,
-  type Param,
-  type Range,
-  type ScalarParam,
-  type Schema,
-  type TextParam,
-} from "./params";
-
-export { picture, type PictureData } from "./author/picture";
+export { picture, type PictureData, type PictureSize } from "./author/picture";
 
 export {
   font,

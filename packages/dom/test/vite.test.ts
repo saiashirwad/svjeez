@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { svg } from "svjeez/tools";
+import { emitSvg } from "svjeez/render";
 import { film } from "../src/index.ts";
 import { titleFromFile } from "../src/film.ts";
 import { serve } from "../src/vite.ts";
@@ -38,7 +38,7 @@ const titleOf = async (options: { title?: string }, target = serve({ root, selec
     onDiagnostics: () => {},
   });
 
-  return /<title[^>]*>([^<]*)<\/title>/.exec(svg.emit(scene))?.[1];
+  return /<title[^>]*>([^<]*)<\/title>/.exec(emitSvg(scene))?.[1];
 };
 
 test("title defaults to the page <title>, then the film file's name; the option wins", async () => {
@@ -102,7 +102,7 @@ describe("cached states are portable", () => {
           { cache, onDiagnostics: () => {} },
         );
 
-      const first = svg.emit(await make());
+      const first = emitSvg(await make());
       const stored = await readFile(cache, "utf8");
 
       expect(stored).toContain("svjeez-dom.invalid/@base/");
@@ -111,7 +111,7 @@ describe("cached states are portable", () => {
       expect(stored).not.toContain("/@fs");
       expect(stored).not.toContain("localhost");
       expect(first).toContain("data:font/ttf;base64,");
-      expect(svg.emit(await make())).toBe(first);
+      expect(emitSvg(await make())).toBe(first);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { flowchart, lanes, sequence, stateMachine, tree } from "@svjeez/diagrams";
-import { Group, font, scene, span } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
-import { SceneError, svg } from "svjeez/tools";
+import { font, group, scene, span } from "svjeez";
+import { SceneError, emitSvg } from "svjeez/render";
 
 const sans = await font.load(new URL("./fonts/ABeeZee-Regular.ttf", import.meta.url));
 
@@ -13,10 +12,8 @@ const chart = flowchart(
   { ...o, reveal: span(0.5, 0.4) },
 );
 
-const out = svg.emit(
-  scene({ size: [400, 300], duration: 4, title: "Diagrams" }, () =>
-    jsx(Group, { children: chart.node }),
-  ),
+const out = emitSvg(
+  scene({ size: [400, 300], duration: 4, title: "Diagrams" }, () => group([chart.node])),
 );
 
 assert.match(out, /^<svg[\s\S]*@keyframes/);

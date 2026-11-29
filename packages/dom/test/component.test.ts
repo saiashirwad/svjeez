@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { boxesOf, svg } from "svjeez/tools";
+import { boxesOf, emitSvg } from "svjeez/render";
 import { film } from "../src/index.ts";
 import { component as viteComponent, runFilm as filmFile } from "../src/vite.ts";
 import { component } from "../src/bun.ts";
@@ -41,7 +41,7 @@ describe("component through Vite", () => {
   test("the scene is titled after the component", async () => {
     const scene = await runFilm(join(dir, "react.film.ts"));
 
-    expect(svg.emit(scene)).toContain(">Card</title>");
+    expect(emitSvg(scene)).toContain(">Card</title>");
   }, 90_000);
 
   test("a React list reordered by key alone (no data-key) slides, not fades", async () => {

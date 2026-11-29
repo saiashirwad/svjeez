@@ -1,5 +1,5 @@
 import { Result } from "effect";
-import type { IconData } from "../src/icon.tsx";
+import type { IconData } from "../src/icon.ts";
 
 export const exportName = (file: string): string => {
   const camel = file

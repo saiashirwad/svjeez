@@ -2,7 +2,7 @@ import { SceneError } from "../model/scene-error";
 import { Font, FontFamily } from "../font/font";
 import type { FontValue } from "../font/font";
 import type { Face } from "../model/ir";
-import type { RunProps, RunStyle, SceneElement } from "./nodes";
+import type { LoweredRunProps, RunProps, RunStyle, SceneElement } from "./nodes";
 import { isCount, isElement, isWords } from "./count";
 import type { TextContent } from "./count";
 import { isTyped } from "./typed";
@@ -16,8 +16,9 @@ export interface AskedPiece {
   readonly advances?: ReadonlyArray<number>;
 }
 
-const isRun = (child: SceneElement): child is { readonly type: "run"; readonly props: RunProps } =>
-  child.type === "run";
+const isRun = (
+  child: SceneElement,
+): child is { readonly type: "run"; readonly props: LoweredRunProps } => child.type === "run";
 
 const over = (style: Asked, run: RunProps): Asked => ({
   ...style,
@@ -37,21 +38,21 @@ const wordsOf = (child: TextContent): string | undefined => {
   return isArray(child) && child.every(isWords) ? child.join("") : undefined;
 };
 
-const measured = (run: RunProps, style: Asked, where: string): Array<AskedPiece> => {
+const measured = (run: LoweredRunProps, style: Asked, where: string): Array<AskedPiece> => {
   const words = wordsOf(run.children);
   const { advances = [] } = run;
 
   if (words === undefined) {
     throw new SceneError(
-      `${where} has a <Run> with advances that holds more than plain text.`,
-      "A run with advances is one string: put its advances on the <Run> around those words, and nest nothing in it.",
+      `${where} has a run() with advances that holds more than plain text.`,
+      "A run with advances is one string: put its advances on the run() around those words, and nest nothing in it.",
     );
   }
 
   if (/[\r\n]/.test(words)) {
     throw new SceneError(
-      `${where} has a <Run> with advances that holds a line break.`,
-      "A run with advances is one line: use one <Run> per line.",
+      `${where} has a run() with advances that holds a line break.`,
+      "A run with advances is one line: use one run() per line.",
     );
   }
 
@@ -59,7 +60,7 @@ const measured = (run: RunProps, style: Asked, where: string): Array<AskedPiece>
   const characters = Array.from(words).length;
   if (advances.length !== characters || !advances.every((each) => Number.isFinite(each))) {
     throw new SceneError(
-      `${where} has a <Run> of ${characters} characters (${JSON.stringify(words)}) but ${advances.length} advances.`,
+      `${where} has a run() of ${characters} characters (${JSON.stringify(words)}) but ${advances.length} advances.`,
       "Give advances one finite number per character, in scene units.",
     );
   }
@@ -74,15 +75,15 @@ export const piecesOf = (children: TextContent, style: Asked, where: string): Ar
 
   if (isCount(children)) {
     throw new SceneError(
-      `${where} holds a count() inside a <Run>, and a count goes straight in its <Text>.`,
-      "Write <Text …>{count(…)}</Text>, and style the whole <Text>.",
+      `${where} holds a count() inside a run(), and a count goes straight in its text().`,
+      "Write text({ ... }, count(...)), and style the whole text().",
     );
   }
 
   if (isTyped(children)) {
     throw new SceneError(
-      `${where} holds a typed() inside a <Run>, and typed() goes straight in its <Text>.`,
-      "Write <Text …>{typed(…)}</Text>, and style the whole <Text>.",
+      `${where} holds a typed() inside a run(), and typed() goes straight in its text().`,
+      "Write text({ ... }, typed(...)), and style the whole text().",
     );
   }
 
@@ -103,7 +104,7 @@ export const piecesOf = (children: TextContent, style: Asked, where: string): Ar
   }
 
   throw new SceneError(
-    `${where} holds ${isElement(children) ? `a <${children.type.slice(0, 1).toUpperCase()}${children.type.slice(1)}>` : String(children)}. A <Text> holds strings and <Run>s; put other nodes beside it, in a <Group> or a <Stack>.`,
+    `${where} holds ${isElement(children) ? `a ${children.type}()` : String(children)}. A text() holds strings and run()s; put other nodes beside it, in a group() or a stack().`,
   );
 };
 

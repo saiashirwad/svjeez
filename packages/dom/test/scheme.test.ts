@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { scene } from "svjeez";
-import { svg } from "svjeez/tools";
+import { emitSvg } from "svjeez/render";
 import { compile, mergeSchemes } from "../src/index.ts";
 import { box, snapshot } from "./fixtures.ts";
 
@@ -61,7 +61,7 @@ describe("mergeSchemes", () => {
   test("compile emits one theme token per pair", () => {
     const compiled = compile(mergeSchemes(page(white, "rgb(10, 10, 10)"), page(black, white)));
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: compiled.size, duration: 1, title: "t" }, () => compiled.element),
     );
 

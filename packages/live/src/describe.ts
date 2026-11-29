@@ -1,7 +1,6 @@
 import { definitionOf, elementOf } from "./source.ts";
 import type { Program } from "./program.ts";
 import type {
-  Attribute,
   Description,
   Element,
   Json,
@@ -10,14 +9,15 @@ import type {
   Node,
   Parsed,
   Prop,
+  Property,
 } from "./types.ts";
 
 const isObject = (value: Json | undefined): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** A JSON Schema for a value the component declares nothing about, read from how the literal is written. */
-const inferred = (attribute: Attribute & { readonly kind: "literal" }): JsonSchema => {
-  const { lit, value } = attribute;
+const inferred = (property: Property & { readonly kind: "literal" }): JsonSchema => {
+  const { lit, value } = property;
 
   switch (lit) {
     case "string":
@@ -59,24 +59,24 @@ const declared = (
   return isObject(property) ? property : undefined;
 };
 
-const propOf = (program: Program, definition: string | undefined, attribute: Attribute): Prop => {
-  if (attribute.kind !== "literal") {
+const propOf = (program: Program, definition: string | undefined, property: Property): Prop => {
+  if (property.kind !== "literal") {
     return {
       editable: false,
-      reason: attribute.kind,
-      text: attribute.text,
-      range: attribute.range,
-      ...(attribute.param !== undefined && { param: attribute.param }),
+      reason: property.kind,
+      text: property.text,
+      range: property.range,
+      ...(property.param !== undefined && { param: property.param }),
     };
   }
 
-  const schema = declared(program, definition, attribute.name);
+  const schema = declared(program, definition, property.name);
 
   return {
     editable: true,
-    value: attribute.value,
-    schema: schema ?? inferred(attribute),
-    range: attribute.range,
+    value: property.value,
+    schema: schema ?? inferred(property),
+    range: property.range,
   };
 };
 
@@ -89,9 +89,9 @@ const nodeOf = (parsed: Parsed, program: Program, element: Element): Node => {
     ...(definition !== undefined && { definition }),
     range: element.range,
     props: Object.fromEntries(
-      element.attributes
-        .filter((attribute) => attribute.name !== "id")
-        .map((attribute) => [attribute.name, propOf(program, definition, attribute)]),
+      element.properties
+        .filter((property) => property.name !== "id")
+        .map((property) => [property.name, propOf(program, definition, property)]),
     ),
     children: element.children,
   };

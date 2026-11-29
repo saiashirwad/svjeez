@@ -33,17 +33,24 @@ const PAGE = {
   "accent-ink": "background",
 } as const satisfies Record<string, Name>;
 
+/** The traffic lights of a window (components/Window.astro). */
+const LIGHTS = { red: "red", yellow: "yellow", green: "green" } as const satisfies Record<
+  string,
+  Name
+>;
+
 const roles = ({ theme }: Palette) =>
   Object.entries(ROLES).map(([role, code]) => `--code-${role}:${pair(theme[CODE[code]])}`);
 
-const page = ({ theme }: Palette) =>
-  Object.entries(PAGE).map(([token, name]) => `--${token}:${pair(theme[name])}`);
+const page = ({ theme }: Palette, map: Record<string, Name> = PAGE) =>
+  Object.entries(map).map(([token, name]) => `--${token}:${pair(theme[name])}`);
 
 /** `--code-<role>` for each role, and for every palette but the default its code roles and page tokens under `:root[data-palette]`. */
 export const codeVars = [
-  `:root{${roles(PALETTES[0]).join(";")}}`,
+  `:root{${[...roles(PALETTES[0]), ...page(PALETTES[0], LIGHTS)].join(";")}}`,
   ...PALETTES.filter(({ id }) => id !== DEFAULT_PALETTE).map(
-    (p) => `:root[data-palette="${p.id}"]{${[...roles(p), ...page(p)].join(";")}}`,
+    (p) =>
+      `:root[data-palette="${p.id}"]{${[...roles(p), ...page(p), ...page(p, LIGHTS)].join(";")}}`,
   ),
 ].join("\n");
 

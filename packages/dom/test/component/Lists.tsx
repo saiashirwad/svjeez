@@ -1,4 +1,3 @@
-/** @jsxImportSource react */
 import type { Row } from "./List.tsx";
 
 const column = (rows: ReadonlyArray<Row>) => (

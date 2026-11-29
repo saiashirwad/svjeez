@@ -1,4 +1,3 @@
-/** @jsxImportSource react */
 export interface Row {
   readonly id: number;
   readonly text: string;

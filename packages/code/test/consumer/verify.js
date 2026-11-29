@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { Code, highlight, ts } from "@svjeez/code";
+import { code, highlight, ts } from "@svjeez/code";
 import { gruvbox, rosePine, solarized, tomorrow } from "@svjeez/code/palettes";
-import { Group, font, scene } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
-import { SceneError, svg as backend } from "svjeez/tools";
+import { font, group, scene } from "svjeez";
+import { SceneError, emitSvg } from "svjeez/render";
 
 assert.deepEqual(highlight("const answer = 42;", ts)[0][0], ["keyword", "const"]);
 
@@ -11,18 +10,18 @@ assert.throws(() => highlight("x", []), SceneError);
 
 const face = await font.load(new URL("./fonts/ABeeZee-Regular.ttf", import.meta.url));
 
-const out = backend.emit(
+const out = emitSvg(
   scene({ size: [240, 60], duration: 1, title: "Code" }, () =>
-    jsx(Group, {
-      children: jsx(Code, {
+    group([
+      code({
         lang: ts,
         font: face,
         size: 16,
         palette: tomorrow,
-        children: "const answer = 42;",
+        source: "const answer = 42;",
         at: [10, 10],
       }),
-    }),
+    ]),
   ),
 );
 

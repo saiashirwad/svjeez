@@ -4,9 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { google } from "@svjeez/fonts";
 import { casual, handwrite } from "@svjeez/fonts/handwriting";
-import { Text, scene } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
-import { svg as backend } from "svjeez/tools";
+import { scene, text } from "svjeez";
+import { emitSvg } from "svjeez/render";
 
 const cache = mkdtempSync(join(tmpdir(), "svjeez-fonts-consumer-"));
 
@@ -20,9 +19,9 @@ try {
   assert.ok(width > 0);
   assert.deepEqual(readdirSync(cache), ["Geist-500-normal.ttf"]);
 
-  const svg = backend.emit(
+  const svg = emitSvg(
     scene({ size: [200, 60], duration: 1, title: "Hello" }, () =>
-      jsx(Text, { at: [10, 10], font: geist, size: 24, fill: "#000000", children: "Hello" }),
+      text({ at: [10, 10], font: geist, size: 24, fill: "#000000" }, "Hello"),
     ),
   );
 

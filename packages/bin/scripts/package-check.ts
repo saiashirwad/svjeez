@@ -75,10 +75,10 @@ Effect.gen(function* () {
             env,
             extendEnv: true,
             stdin: "ignore",
-          })`node_modules/.bin/svjeez check scene.tsx --sheet`,
+          })`node_modules/.bin/svjeez check scene.ts --sheet`,
         );
 
-        if ((yield* fs.readFileString(record)) !== "check\nscene.tsx\n--sheet\n") {
+        if ((yield* fs.readFileString(record)) !== "check\nscene.ts\n--sheet\n") {
           return yield* new ScriptError({
             message:
               "The installed launcher did not run the executable with its arguments on Node.",

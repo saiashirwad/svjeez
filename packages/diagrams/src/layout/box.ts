@@ -1,4 +1,4 @@
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import type { Direction } from "../types.ts";
 
 export type { Direction };

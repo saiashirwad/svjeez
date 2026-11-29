@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { BunRunner, compile, defaultAllowlist, describe, locate, parse } from "../src/index.ts";
 import type { Files, Prop } from "../src/index.ts";
 
-const CARD = `import { Group, Shape, component, rect } from "svjeez";
+const CARD = `import { component, group, rect, shape } from "svjeez";
 
 const label = {
   "~standard": {
@@ -23,42 +23,38 @@ const label = {
   },
 };
 
-export const NoteCard = component({
+export const noteCard = component({
   name: "NoteCard",
   props: label,
-  render: ({ label }) => (
-    <Group id="back">
-      <Shape id="note" geometry={rect(label.length, 4)} fill="#000000" />
-    </Group>
-  ),
+  render: ({ label }) =>
+    group({ id: "back" }, [
+      shape({ id: "note", geometry: rect(label.length, 4), fill: "#000000" }),
+    ]),
 });
 `;
 
-const SCENE = `import { Group, Shape, rect, scene } from "svjeez";
-import { NoteCard } from "./card.tsx";
+const SCENE = `import { group, rect, scene, shape } from "svjeez";
+import { noteCard } from "./card.ts";
 
-export default scene({ size: [200, 100], duration: 1, title: "T" }, () => (
-  <Group id="all">
-    <NoteCard id="one" label="Hello" size={4} extra="x" />
-    <Shape id="box" geometry={rect(40, 30)} fill="#ff0000" opacity={0.5} hidden visible={false} />
-  </Group>
-));
-
-export const Dynamic = ({ guest, rest }) => (
-  <Shape id="dyn" geometry={rect(guest.w, 30)} fill={guest.fill} rotate={1 + 2} {...rest} />
+export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
+  group({ id: "all" }, [
+    noteCard({ id: "one", label: "Hello", size: 4, extra: "x" }),
+    shape({ id: "box", geometry: rect(40, 30), fill: "#ff0000", opacity: 0.5, hidden: true, visible: false }),
+  ]),
 );
+
+export const dynamic = ({ guest, rest }) =>
+  shape({ id: "dyn", geometry: rect(guest.w, 30), fill: guest.fill, rotate: 1 + 2, ...rest });
 `;
 
-const files: Files = { "scene.tsx": SCENE, "card.tsx": CARD };
+const files: Files = { "scene.ts": SCENE, "card.ts": CARD };
 
 const load = (source: Files = files) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const parsed = yield* parse(source);
 
-      const program = yield* compile(source, { entry: "scene.tsx" }).pipe(
-        Effect.provide(BunRunner),
-      );
+      const program = yield* compile(source, { entry: "scene.ts" }).pipe(Effect.provide(BunRunner));
 
       return { parsed, program, description: describe(parsed, program) };
     }),
@@ -82,8 +78,8 @@ suite("describe", () => {
       "one",
       "box",
       "dyn",
-      "card.tsx#NoteCard/back",
-      "card.tsx#NoteCard/note",
+      "card.ts#noteCard/back",
+      "card.ts#noteCard/note",
     ]);
     expect(description.nodes["all"]?.children).toEqual(["one", "box"]);
     expect(description.params).toEqual({
@@ -128,7 +124,7 @@ suite("describe", () => {
     expect(props["fill"]).toMatchObject({
       editable: false,
       reason: "param",
-      text: "{guest.fill}",
+      text: "guest.fill",
       param: "guest",
     });
     expect(props["rotate"]).toMatchObject({ editable: false, reason: "expression" });
@@ -136,33 +132,33 @@ suite("describe", () => {
 
     const spread = Object.values(props).find((prop) => !prop.editable && prop.reason === "spread");
 
-    expect(spread).toMatchObject({ editable: false, text: "{...rest}" });
+    expect(spread).toMatchObject({ editable: false, text: "...rest" });
     expect(props["fill"]?.range).toEqual(parsed.elements["dyn"]?.props["fill"]?.range);
   });
 
-  test("carries each prop's source range, which is the whole attribute", async () => {
+  test("carries each prop's source range, which is the whole property", async () => {
     const { description, parsed } = await load();
     const { range } = editable(description.nodes["box"]?.props["fill"]);
 
-    expect(parsed.files[range.file]?.slice(range.from, range.to)).toBe('fill="#ff0000"');
+    expect(parsed.files[range.file]?.slice(range.from, range.to)).toBe('fill: "#ff0000"');
   });
 
   test("an empty set of files describes nothing", async () => {
-    const { description } = await load({ "scene.tsx": "export default null;\n" });
+    const { description } = await load({ "scene.ts": "export default null;\n" });
 
     expect(description.root).toBe("");
     expect(description.nodes).toEqual({});
   });
 
   test("roots the tree at the scene's own root, even when a component's file comes first", async () => {
-    const { description } = await load({ "card.tsx": CARD, "scene.tsx": SCENE });
+    const { description } = await load({ "card.ts": CARD, "scene.ts": SCENE });
 
     expect(description.root).toBe("all");
   });
 
   test("reads an Effect schema's JSON Schema, with the x-ui annotation it keeps", async () => {
     const effectCard = `import { Schema } from "effect";
-import { Group, Shape, component, rect } from "svjeez";
+import { component, group, rect, shape } from "svjeez";
 
 const Props = Schema.Struct({
   label: Schema.String.annotate({ title: "Label", "x-ui": { control: "textarea" } }),
@@ -187,22 +183,21 @@ const props = {
   },
 };
 
-export const NoteCard = component({
+export const noteCard = component({
   name: "NoteCard",
   props,
-  render: ({ label }) => (
-    <Group id="back">
-      <Shape id="note" geometry={rect(label.length, 4)} fill="#000000" />
-    </Group>
-  ),
+  render: ({ label }) =>
+    group({ id: "back" }, [
+      shape({ id: "note", geometry: rect(label.length, 4), fill: "#000000" }),
+    ]),
 });
 `;
 
     const source: Files = {
-      "card.tsx": effectCard,
-      "scene.tsx": SCENE.replace(
-        '<NoteCard id="one" label="Hello" size={4} extra="x" />',
-        '<NoteCard id="one" label="Hello" size={4} />',
+      "card.ts": effectCard,
+      "scene.ts": SCENE.replace(
+        'noteCard({ id: "one", label: "Hello", size: 4, extra: "x" })',
+        'noteCard({ id: "one", label: "Hello", size: 4 })',
       ),
     };
 
@@ -210,7 +205,7 @@ export const NoteCard = component({
 
     const program = await Effect.runPromise(
       compile(source, {
-        entry: "scene.tsx",
+        entry: "scene.ts",
         modules: (name) => defaultAllowlist(name) || name === "effect",
       }).pipe(Effect.provide(BunRunner)),
     );

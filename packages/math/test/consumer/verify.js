@@ -1,25 +1,22 @@
 import assert from "node:assert/strict";
-import { Tex, plane } from "@svjeez/math";
-import { Group, Shape, scene } from "svjeez";
-import { jsx } from "svjeez/jsx-runtime";
-import { svg as backend } from "svjeez/tools";
+import { plane, tex } from "@svjeez/math";
+import { group, scene, shape } from "svjeez";
+import { emitSvg } from "svjeez/render";
 
 const graph = plane({ x: [-2, 2], y: [0, 4], size: [200, 100] });
 
-const svg = backend.emit(
+const svg = emitSvg(
   scene({ size: [300, 200], duration: 2, title: "Consumer" }, () =>
-    jsx(Group, {
-      children: [
-        jsx(Tex, {
-          size: 32,
-          at: [10, 10],
-          fill: "#000000",
-          draw: 1,
-          children: String.raw`\frac{a}{b}+\sqrt{x}`,
-        }),
-        jsx(Shape, { geometry: graph.plot((x) => x * x), stroke: { paint: "#000000" } }),
-      ],
-    }),
+    group([
+      tex({
+        size: 32,
+        at: [10, 10],
+        fill: "#000000",
+        draw: 1,
+        source: String.raw`\frac{a}{b}+\sqrt{x}`,
+      }),
+      shape({ geometry: graph.plot((x) => x * x), stroke: { paint: "#000000" } }),
+    ]),
   ),
 );
 

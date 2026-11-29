@@ -1,0 +1,180 @@
+import { required } from "../required.ts";
+import { highlight, ts } from "@svjeez/code";
+import type { CodeRole } from "@svjeez/code";
+import {
+  center,
+  group,
+  run,
+  shape,
+  stack,
+  text,
+  circle,
+  ease,
+  mix,
+  path,
+  rect,
+  track,
+} from "svjeez";
+import type { Anim, Paint, Ref, SceneElement, Span, Vec, Anchor, Child, Layers } from "svjeez";
+
+import { mono, theme } from "../../../examples/theme";
+import { CODE } from "../palettes";
+
+export const BAR = 40;
+
+interface WindowProps {
+  readonly handle?: Ref;
+  readonly size: Vec;
+  readonly title: string;
+}
+
+/** A window with traffic lights and its file name in the title bar, its page under the bar. The border takes a unit on each side. */
+export const editorWindow = (
+  { handle, size: [w, h], title }: WindowProps,
+  children?: Child,
+): SceneElement =>
+  stack(
+    {
+      ref: handle,
+      width: w,
+      height: h,
+      radius: 12,
+      fill: theme.background,
+      stroke: { paint: theme.raised, width: 1 },
+    },
+    [
+      group([
+        center(
+          { width: w - 2, height: BAR },
+          text({ font: mono, size: 12, fill: theme.muted }, title),
+        ),
+        stack(
+          { direction: "row", gap: 7, height: BAR, align: "center", padding: [14, 0] },
+          [theme.red, theme.yellow, theme.green].map((fill) =>
+            shape({ geometry: circle(5.5), fill }),
+          ),
+        ),
+        shape({ geometry: rect(w - 2, 1), at: [0, BAR - 1], fill: theme.surface }),
+      ]),
+      children,
+    ],
+  );
+
+interface SelectionProps {
+  readonly size: Vec;
+  /** The marching ants' dash offset. */
+  readonly march: Anim<number>;
+}
+
+/** A dashed selection frame with a handle on each corner. */
+export const selection = ({ size: [w, h], march }: SelectionProps): SceneElement =>
+  group([
+    shape({
+      geometry: rect(w, h, { radius: 4 }),
+      stroke: { paint: theme.blue, width: 1.5, dash: [7, 5], dashOffset: march },
+    }),
+    [0, w].flatMap((x) =>
+      [0, h].map((y) =>
+        shape({
+          geometry: rect(8, 8, { radius: 1.5 }),
+          at: [x, y],
+          anchor: "center",
+          fill: theme.background,
+          stroke: { paint: theme.blue, width: 1.5 },
+        }),
+      ),
+    ),
+  ]);
+
+/** The code's type size, and the distance from one baseline to the next. */
+export const SIZE = 18;
+export const ROW = SIZE * 2.2;
+
+const { ascent, descent } = mono.metrics;
+
+/** Where a word sits in a listing's line: its baseline's left end, and its width. */
+export interface Word {
+  readonly baseline: Anchor;
+  readonly width: number;
+}
+
+/** The first `word` in `source`, found in the listing `code` by its line's key, `line<n>`. */
+export const word = (code: Ref, source: string, text: string): Word => {
+  const lines = source.split("\n");
+  const n = lines.findIndex((l) => l.includes(text));
+  const before = mono.measure(required(lines[n]).slice(0, required(lines[n]).indexOf(text)), SIZE);
+
+  return {
+    baseline: code.part(`line${n}`).topLeft.map(([x, y]) => [x + before, y + ascent * SIZE]),
+    width: mono.measure(text, SIZE),
+  };
+};
+
+/**
+ * Each code role's color, from the theme's tokens as the site's code blocks use them. Types are deepened toward the
+ * text, as the theme's yellow is too light to read on a light background at this size.
+ */
+const ink = (role: CodeRole): Paint =>
+  role === "type" ? mix(theme.yellow, theme.text, 0.45) : theme[CODE[role]];
+
+/** One line of TypeScript, colored by role from the theme's tokens. */
+export const codeLine = ({
+  source,
+  key,
+  motion,
+  scheme,
+}: {
+  source: string;
+  key?: string;
+  motion?: Layers;
+  /** The one color scheme it shows in. */
+  scheme?: "light" | "dark";
+}) =>
+  text(
+    { key, font: mono, size: SIZE, motion, scheme },
+    required(highlight(source, ts)[0]).map(([role, text]) => run({ fill: ink(role) }, text)),
+  );
+
+/** Lines stacked a `ROW` apart, each keyed `line<n>`, so `word()` can find them. */
+export const listing = ({ handle, motion }: { handle: Ref; motion?: Layers }, children: Child) =>
+  stack({ ref: handle, motion, gap: ROW - (ascent + descent) * SIZE, padding: [33, 26] }, children);
+
+interface SquiggleProps {
+  readonly under: Word;
+  readonly color: Paint;
+  /** Drawn in over `draw`, faded out over `out`. */
+  readonly draw: Span;
+  readonly out: Span;
+  /** The one color scheme it shows in. */
+  readonly scheme?: "light" | "dark";
+}
+
+/** A hand-drawn wavy underline under a word. */
+export const squiggle = ({
+  under: { baseline, width },
+  color,
+  draw,
+  out,
+  scheme,
+}: SquiggleProps) => {
+  const waves = Math.max(2, Math.round(width / 7));
+  const step = (width - 4) / waves;
+
+  const wave = Array.from({ length: waves }, (_, i) => i).reduce(
+    (d, i) => d.quadTo([(i + 0.5) * step, i % 2 ? 3 : -3], [(i + 1) * step, 0]),
+    path().moveTo([0, 0]),
+  );
+
+  return group(
+    {
+      offset: baseline.map(([x, y]) => [x + 2, y + 6]),
+      opacity: track(1).to(0, out),
+      scheme,
+    },
+    shape({
+      geometry: wave,
+      stroke: { paint: color, width: 3, cap: "round" },
+      draw: track(0).to(1, draw, { curve: ease.linear }),
+    }),
+  );
+};

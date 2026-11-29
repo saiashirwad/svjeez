@@ -182,7 +182,7 @@ const rekeyed = (node: SceneNode, from: string, to: string): SceneNode => {
 
 const unturnable = (key: string, own: string, names: Names): never => {
   throw new SceneError(
-    `<Series share="${key}"> can't tween "${key}": a group around it scales it to nothing, so there is no frame to tween it in.`,
+    `series({ share: "${key}" }) can't tween "${key}": a group around it scales it to nothing, so there is no frame to tween it in.`,
     "Keep the groups around a shared node from scaling to 0 during the seam.",
     names.whereOf(own),
   );
@@ -251,7 +251,7 @@ const progressOf = (seam: Seam, curve: Curve, timing: Timing): ((t: Seconds) => 
     { curve },
   );
 
-  const progress = laneOf(passage.data, 0, timing, mixNumber, "<Series share>");
+  const progress = laneOf(passage.data, 0, timing, mixNumber, "series({ share })");
 
   return (t) => valueAt(progress, t, mixNumber);
 };
@@ -345,7 +345,7 @@ export const shareAcross = (
       const duplicate = found[1];
       if (duplicate !== undefined) {
         throw new SceneError(
-          `<Series share="${key}"> finds ${found.length} nodes keyed "${key}" in child ${i + 1}, and tweens one per child.`,
+          `series({ share: "${key}" }) finds ${found.length} nodes keyed "${key}" in child ${i + 1}, and tweens one per child.`,
           "Key the node that carries over apart from the rest.",
           names.whereOf(duplicate.node.key),
         );
@@ -356,8 +356,8 @@ export const shareAcross = (
 
     if (copies.filter(Boolean).length < 2) {
       throw new SceneError(
-        `<Series share="${key}"> finds a node keyed "${key}" in ${copies.some(Boolean) ? "only one child" : "no child"}, so nothing carries over.`,
-        `Give the node each child draws key="${key}".`,
+        `series({ share: "${key}" }) finds a node keyed "${key}" in ${copies.some(Boolean) ? "only one child" : "no child"}, so nothing carries over.`,
+        `Give the node each child draws key: "${key}".`,
       );
     }
 
@@ -383,7 +383,7 @@ export const shareAcross = (
 
       if (start < leaving.start - EPSILON || start + duration > into.end + EPSILON) {
         throw new SceneError(
-          `<Series share="${key}"> tweens over ${num(duration)}s at the seam after child ${i + 1}, from ${num(start)}s to ${num(start + duration)}s, past the two children it joins.`,
+          `series({ share: "${key}" }) tweens over ${num(duration)}s at the seam after child ${i + 1}, from ${num(start)}s to ${num(start + duration)}s, past the two children it joins.`,
           "Give share a shorter over.",
         );
       }
@@ -392,7 +392,7 @@ export const shareAcross = (
 
       if (earlier && start < earlier.start + earlier.duration - EPSILON) {
         throw new SceneError(
-          `<Series share="${key}">'s tween into child ${i + 2} starts at ${num(start)}s, before the one into child ${i + 1} ends at ${num(earlier.start + earlier.duration)}s.`,
+          `series({ share: "${key}" })'s tween into child ${i + 2} starts at ${num(start)}s, before the one into child ${i + 1} ends at ${num(earlier.start + earlier.duration)}s.`,
           "Give share a shorter over, or the child between them a longer length.",
         );
       }
@@ -476,7 +476,7 @@ export const shareAcross = (
           const into = before ? i : i + 1;
 
           throw new SceneError(
-            `<Series share="${key}"> can't tween "${key}" from child ${into} into child ${into + 1}: ${error.problem}`,
+            `series({ share: "${key}" }) can't tween "${key}" from child ${into} into child ${into + 1}: ${error.problem}`,
             error.fix ??
               `Draw "${key}" as the same kind of node, with the same parts, in both children.`,
             names.whereOf(own),

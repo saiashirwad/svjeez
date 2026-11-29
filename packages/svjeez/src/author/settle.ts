@@ -88,6 +88,8 @@ interface Note {
   readonly pin?: TextAnchorPlace;
   readonly pinned?: true;
   readonly origin: Origin | undefined;
+  /** Its own still `scale`, `rotate` and `skew`, which a layout measures it with. */
+  readonly pose?: Pose;
   readonly settle?: Settle;
   readonly backdrop?: BackdropOf;
   /** The anchors of a shader's point fields, by field name. */
@@ -164,19 +166,124 @@ export const noteResized = (
   }
 };
 
+/** What a morph's first state wrote about its nodes' own transform: the state visible at rest, which later states overwrite. */
+export const restPoses = (
+  into: Notes,
+  list: ReadonlyArray<SceneNode>,
+): Array<[string, Pick<Note, "pose" | "origin">]> =>
+  list.flatMap((node) => {
+    const note = into.nodes.get(node.key);
+    const own: Array<[string, Pick<Note, "pose" | "origin">]> = note
+      ? [[node.key, { ...(note.pose && { pose: note.pose }), origin: note.origin }]]
+      : [];
+
+    return node.kind === "group" ? [...own, ...restPoses(into, node.children)] : own;
+  });
+
+/** Puts back the transforms `restPoses` kept, so a layout around the morph measures its children as they rest. */
+export const keepPoses = (
+  into: Notes,
+  kept: ReadonlyArray<[string, Pick<Note, "pose" | "origin">]>,
+): void => {
+  for (const [key, { pose, origin }] of kept) {
+    const note = into.nodes.get(key);
+
+    if (note) {
+      const { pose: _later, ...rest } = note;
+      into.nodes.set(key, { ...rest, origin, ...(pose && { pose }) });
+    }
+  }
+};
+
 const sameBox = (a: Box, b: Box): boolean =>
   [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].every(
     (d) => Math.abs(d) <= EPSILON,
   );
 
+const DEG = Math.PI / 180;
+
+/** A node's own still transform: what a layout container measures it with. */
+export interface Pose {
+  readonly scale: Vec;
+  readonly rotate: number;
+  readonly skew: number;
+}
+
 interface Written {
   readonly ref?: Ref;
+  readonly scale?: unknown;
+  readonly rotate?: unknown;
+  readonly skew?: unknown;
   readonly at?: unknown;
   readonly offset?: unknown;
   readonly still?: boolean;
   readonly anchor?: TextAnchorPlace;
   readonly origin?: Origin;
 }
+
+/**
+ * The part of a node's own `scale`, `rotate` and `skew` that holds still. A track is motion, like a motion layer,
+ * so layout measures it as if it were not there; undefined when nothing still turns or scales it.
+ */
+const poseOf = ({ scale, rotate, skew }: Written): Pose | undefined => {
+  const [sx, sy] = typeof scale === "number" ? [scale, scale] : isPoint(scale) ? scale : [1, 1];
+  const turn = typeof rotate === "number" ? rotate : 0;
+  const lean = typeof skew === "number" ? skew : 0;
+
+  return sx === 1 && sy === 1 && turn === 0 && lean === 0
+    ? undefined
+    : { scale: [sx, sy], rotate: turn, skew: lean };
+};
+
+/** The box `box` covers once `pose` turns and scales it about `origin`: its corners' bounds, in the same frame. */
+export const posedBox = (box: Box, origin: Vec, pose: Pose | undefined): Box => {
+  if (!pose) {
+    return box;
+  }
+  const corners = [
+    [box.x, box.y],
+    [box.x + box.width, box.y],
+    [box.x, box.y + box.height],
+    [box.x + box.width, box.y + box.height],
+  ].map(([x = 0, y = 0]) => posedPoint([x, y], origin, pose));
+  const xs = corners.map(([x]) => x);
+  const ys = corners.map(([, y]) => y);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+};
+
+const posedPoint = ([x, y]: Vec, origin: Vec, { scale, rotate, skew }: Pose): Vec => {
+  const angle = rotate * DEG;
+  const lean = Math.tan(skew * DEG);
+  const [px, py] = [x - origin[0], y - origin[1]];
+  const [dx, dy] = [(px + lean * py) * scale[0], py * scale[1]];
+
+  return [
+    origin[0] + dx * Math.cos(angle) - dy * Math.sin(angle),
+    origin[1] + dx * Math.sin(angle) + dy * Math.cos(angle),
+  ];
+};
+
+/** The box a layout container places for a child: its box as its own still transform shows it. */
+const seenBox = (
+  names: Names,
+  key: string,
+  box: Box,
+  origin: Vec,
+  note: Note | undefined,
+  label: string,
+): Box => {
+  if (note?.pose && note.origin && isFrameOrigin(note.origin)) {
+    throw new SceneError(
+      `${names.named(key)} turns or scales about { frame: [...] }, a point in its parent's coordinates, but the ${label} it sits in places it, so that point moves with where it lands.`,
+      'Give origin a place such as "center", or a point from its box\'s top-left, such as [0, 0].',
+      names.whereOf(key),
+    );
+  }
+
+  return posedBox(box, origin, note?.pose);
+};
 
 export const note = (
   into: Notes,
@@ -190,6 +297,7 @@ export const note = (
   const { ref } = props;
   const { names } = into;
   const point = props.at ?? props.offset;
+  const pose = poseOf(props);
 
   if (ref) {
     if (ref.named) {
@@ -227,6 +335,7 @@ export const note = (
     kind,
     ...(props.anchor !== undefined && { pin: props.anchor }),
     origin: props.origin,
+    ...(pose && { pose }),
     ...(settle && { settle }),
     ...(backdrop && { backdrop }),
     ...(points && { points }),
@@ -298,17 +407,30 @@ const draft = (node: SceneNode, parent: Draft | undefined, nodes: Notes["nodes"]
   return own;
 };
 
-export const around = (
-  children: ReadonlyArray<{ readonly at: Animated<Vec>; readonly box: Box }>,
-): Box => {
+interface Spanned {
+  readonly at: Animated<Vec>;
+  readonly box: Box;
+  readonly origin?: Vec;
+  readonly note?: { readonly pose?: Pose; readonly origin: Origin | undefined } | undefined;
+}
+
+/** The box around children as their at places them and their own still transform shows them, in their parent's frame. */
+export const around = (children: ReadonlyArray<Spanned>): Box => {
   if (children.length === 0) {
     return { x: 0, y: 0, width: 0, height: 0 };
   }
   const xs: Array<number> = [];
   const ys: Array<number> = [];
 
-  for (const { at, box } of children) {
-    const [x, y] = atRest(at);
+  for (const child of children) {
+    const [x, y] = atRest(child.at);
+    const { pose, origin: written } = child.note ?? {};
+    // A frame origin is a point in the parent's frame; in the child's own it is that point less its at.
+    const origin: Vec =
+      written && isFrameOrigin(written)
+        ? [written.frame[0] - x, written.frame[1] - y]
+        : (child.origin ?? [0, 0]);
+    const box = posedBox(child.box, origin, pose);
 
     xs.push(x + box.x, x + box.x + box.width);
     ys.push(y + box.y, y + box.y + box.height);
@@ -318,6 +440,23 @@ export const around = (
 
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 };
+
+/** `around`, for nodes whose notes are kept in `notes`. */
+export const aroundNodes = (list: ReadonlyArray<SceneNode>, { nodes }: Notes): Box =>
+  around(list.map((node) => ({ ...node, note: nodes.get(node.key) })));
+
+/** A group's measured box with the axes its `width` or `height` fixes set from its own 0 to that length. */
+export const sizedBox = (box: Box, size: Size | undefined): Box =>
+  size === undefined
+    ? box
+    : {
+        ...(size.width === undefined
+          ? { x: box.x, width: box.width }
+          : { x: 0, width: size.width }),
+        ...(size.height === undefined
+          ? { y: box.y, height: box.height }
+          : { y: 0, height: size.height }),
+      };
 
 /**
  * What a node with a `clip` contributes to layout: its content box cut to the clip's bounds, in its own frame.
@@ -427,8 +566,6 @@ const turns = (layer: Layer): boolean =>
   layer.rotate !== 0 ||
   layer.scale[0] !== 1 ||
   layer.scale[1] !== 1;
-
-const DEG = Math.PI / 180;
 
 export const outward = (
   p: Vec,
@@ -668,8 +805,8 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
 
         if (changing !== undefined) {
           throw new SceneError(
-            `${names.named(d.node.key)} lays out ${names.named(changing)}, which a morph() resizes, brings in or takes away inside a <Sequence>, so the ${asked.label} can't make room for it.`,
-            `Put the ${asked.label} inside the <Sequence>, or inside the morph's states, so each state is laid out on its own.`,
+            `${names.named(d.node.key)} lays out ${names.named(changing)}, which a morph() resizes, brings in or takes away inside a sequence(), so the ${asked.label} can't make room for it.`,
+            `Put the ${asked.label} inside the sequence(), or inside the morph's states, so each state is laid out on its own.`,
             names.whereOf(d.node.key),
           );
         }
@@ -678,20 +815,25 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
         measure(child);
       }
 
+      const seen = (child: Draft): Box =>
+        seenBox(names, child.node.key, child.box, child.origin, child.note, asked.label);
+
       const meta: Array<ChildMeta> = d.children.map((child) => ({
         name: names.named(child.node.key),
         ...(child.node.kind === "text" &&
           child.node.lines[0] !== undefined && {
-            baseline: child.node.lines[0].at[1] - child.box.y,
+            baseline:
+              posedPoint([child.box.x, child.node.lines[0].at[1]], child.origin, {
+                scale: [1, 1],
+                rotate: 0,
+                skew: 0,
+                ...child.note?.pose,
+              })[1] - seen(child).y,
           }),
       }));
 
       const { slots, box, sizes } = laidOut(names, d.node.key, () =>
-        asked.arrange(
-          d.children.map((child) => child.box),
-          names.named(d.node.key),
-          meta,
-        ),
+        asked.arrange(d.children.map(seen), names.named(d.node.key), meta),
       );
 
       d.children.forEach((child, i) => {
@@ -701,6 +843,14 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
 
         if (!want || !childNote || own?.kind !== "arrange" || !own.resize) {
           return;
+        }
+
+        if (childNote.pose) {
+          throw new SceneError(
+            `${names.named(d.node.key)} stretches ${names.named(child.node.key)}, but it is scaled, turned or skewed, so stretching its box would not fill the ${asked.label}.`,
+            `Drop stretch and give ${names.named(child.node.key)} its own width or height, or drop its scale, rotate and skew.`,
+            names.whereOf(child.node.key),
+          );
         }
         child.note = { ...childNote, settle: { ...own, arrange: own.resize(want) } };
         child.children = child.children.filter((each) => !each.node.authored?.backdrop);
@@ -724,7 +874,8 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
 
       d.children.forEach((child, i) => {
         const slot = slotAt(slots, i);
-        child.at = [x + slot[0] - child.box.x, y + slot[1] - child.box.y];
+        const shown = seen(child);
+        child.at = [x + slot[0] - shown.x, y + slot[1] - shown.y];
         child.placing = 2;
       });
       d.box = { ...box, x: box.x + x, y: box.y + y };
@@ -750,7 +901,7 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       d.box =
         d.note?.arranged || d.node.authored?.count || d.node.authored?.frame
           ? d.node.box
-          : clippedBox(around(d.children), d.node.clip);
+          : clippedBox(sizedBox(around(d.children), d.node.authored?.size), d.node.clip);
     }
 
     d.origin = originOf(
@@ -1090,7 +1241,13 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
       const box =
         node.authored?.count || node.authored?.frame
           ? node.box
-          : clippedBox(around(children), node.clip);
+          : clippedBox(
+              sizedBox(
+                around(children.map((child) => ({ ...child, note: into.nodes.get(child.key) }))),
+                node.authored?.size,
+              ),
+              node.clip,
+            );
 
       return {
         ...node,
@@ -1116,11 +1273,11 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
       }
     }
 
+    const seen = (child: SceneNode): Box =>
+      seenBox(names, child.key, child.box, child.origin, into.nodes.get(child.key), asked.label);
+
     const { slots, box, sizes } = laidOut(names, node.key, () =>
-      asked.arrange(
-        children.map((child) => child.box),
-        names.named(node.key),
-      ),
+      asked.arrange(children.map(seen), names.named(node.key)),
     );
 
     if (note === undefined) {
@@ -1137,6 +1294,18 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
         return child;
       }
       const raw = node.children.find((each) => each.key === child.key);
+      const own = first.get(child.key)?.settle;
+
+      if (own?.kind !== "arrange" || !own.resize) {
+        return child;
+      }
+      if (into.nodes.get(child.key)?.pose) {
+        throw new SceneError(
+          `${names.named(node.key)} stretches ${names.named(child.key)}, but it is scaled, turned or skewed, so stretching its box would not fill the ${asked.label}.`,
+          `Drop stretch and give ${names.named(child.key)} its own width or height, or drop its scale, rotate and skew.`,
+          names.whereOf(child.key),
+        );
+      }
       if (raw === undefined) {
         throw new Error("An arranged child must belong to its source group.");
       }
@@ -1154,9 +1323,10 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
         ...behind(backdrop, node, box),
         ...placed.map((child, i) => {
           const slot = slotAt(slots, i);
+          const shown = seen(child);
           return {
             ...child,
-            at: [slot[0] - child.box.x, slot[1] - child.box.y] as const,
+            at: [slot[0] - shown.x, slot[1] - shown.y] as const,
           };
         }),
       ],
@@ -1169,10 +1339,10 @@ export const arrangeState = (list: ReadonlyArray<SceneNode>, into: Notes): Array
 const unmoved = (note: Note | undefined): boolean => note?.framed === true || note?.still === true;
 
 const placedInside = (names: Names, key: string, note: Note | undefined, label: string): void => {
-  if (note?.placed && note.settle?.label === "<Align>") {
+  if (note?.placed && note.settle?.label === "align()") {
     throw new SceneError(
       `${names.named(key)} places itself against the canvas or a ref, so it can't sit inside the ${label}, which places its children.`,
-      `Move the <Align> out of the ${label} into a <Group>, and put what it centers inside the <Align>.`,
+      `Move the align() out of the ${label} into a group(), and put what it centers inside the align().`,
       names.whereOf(key),
     );
   }
@@ -1226,7 +1396,7 @@ export const sameAnchors = (
       if (!alike) {
         throw new SceneError(
           `${names.named(node.key)} is placed ${placing(names, before, refs)} in one morph() state and ${placing(names, anchor, refs)} in another. A morph blends points, not anchors.`,
-          "Place it the same way in every state, or put it in a <Group> placed at the anchor in every state and move it inside.",
+          "Place it the same way in every state, or put it in a group() placed at the anchor in every state and move it inside.",
           names.whereOf(node.key),
         );
       }

@@ -5,7 +5,7 @@ The Cloudflare preset still supplies the general quality rules.
 
 | Rule | Checks |
 | --- | --- |
-| `api/options-last` | An `options` parameter, or one typed with a name ending in `Options`/`Props`, comes last. `scene(options, build)` and `ogScene(options, build)` are explicit two-parameter exceptions. |
+| `api/options-last` | An `options` parameter, or one typed with a name ending in `Options`/`Props`, comes last. `scene(options, build)`, `ogScene(options, build)`, and two-parameter node factories `(props: *Props, children?)` are explicit exceptions. |
 | `api/no-legacy-option-names` | Exported `*Options`/`*Props` declarations do not declare `over`, `ease`, `ramp`, `workers`, `playTime`, `shareOfA`, `colorScheme`, or `spacing`. |
 | `api/no-inline-options` | A parameter named `options` uses a named type instead of an inline object type, including inline union/intersection members. |
 | `api/export-option-types` | Locally declared `*Options`/`*Props` types referenced directly by exported function parameters are also exported. |

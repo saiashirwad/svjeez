@@ -155,7 +155,7 @@ const parentOf = (key: string): string => key.slice(0, Math.max(0, key.lastIndex
 
 const placeNote = (nodes: ReadonlyArray<SceneNode>): string =>
   nodes.some(isPlaced)
-    ? ` It has no key, so it is matched by its place among its siblings: give each version a key, as in <Shape key="…" />.`
+    ? ` It has no key, so it is matched by its place among its siblings: give each version a key, as in shape({ key: "…" }).`
     : ` Give the two versions different keys, so one exits as the other enters.`;
 
 const entries = (names: Names, lists: ReadonlyArray<ReadonlyArray<SceneNode>>): Array<Entry> => {
@@ -166,7 +166,7 @@ const entries = (names: Names, lists: ReadonlyArray<ReadonlyArray<SceneNode>>): 
     const parent = parentOf(where.key);
 
     throw new SceneError(
-      `morph() matches nodes by key, and ${parent ? `inside ${names.named(parent)}` : "at the top"} the states have ${counts.join(", ")} nodes with no key, so they would pair up by their place. Give each node that comes, goes or changes a key, as in <Shape key="…" />.`,
+      `morph() matches nodes by key, and ${parent ? `inside ${names.named(parent)}` : "at the top"} the states have ${counts.join(", ")} nodes with no key, so they would pair up by their place. Give each node that comes, goes or changes a key, as in shape({ key: "…" }).`,
     );
   }
 
@@ -1038,7 +1038,7 @@ const countIn = (plan: Plan, entry: Entry): Authored["count"] => {
   if (counts.some((count) => !same(count, counts[0]))) {
     throw new SceneError(
       `morph() can't blend ${plan.names.named(entry.key)}: it counts, and what it counts differs between states.`,
-      "Give its count() the same track in every state, or key the <Text> differently in each state so they crossfade.",
+      "Give its count() the same track in every state, or key the text() differently in each state so they crossfade.",
       plan.names.whereOf(entry.key),
     );
   }

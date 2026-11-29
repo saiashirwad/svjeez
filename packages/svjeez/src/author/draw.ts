@@ -2,7 +2,8 @@ import type { Cubic, Geometry as Outline, Vec } from "../model/ir";
 import { SceneError } from "../model/scene-error";
 import { isArray } from "../model/guards";
 import { merge, moved, pointAt, reversed, rotated, scaled, spline } from "./geometry";
-import { Group } from "./nodes";
+import { traced } from "./identity";
+import { group } from "./nodes";
 import type { Child, SceneElement } from "./nodes";
 import { sampled } from "./recipes";
 import type { Interval } from "./span";
@@ -212,24 +213,6 @@ export const brush = Object.assign(brushOutline, {
   },
 });
 
-export interface BlobOptions {
-  /** 0 joins the points with straight lines, 0.5 (default) is smooth, 1 bulges. */
-  readonly round?: number;
-}
-
-/** A smooth closed shape through `points`, for bodies, heads, leaves, clouds, pots and stones. */
-export const blob = (
-  points: ReadonlyArray<Vec>,
-  { round: tension = 0.5 }: BlobOptions = {},
-): Outline => {
-  if (points.length < 3) {
-    throw new SceneError(`blob() needs three points or more, got ${points.length}.`);
-  }
-  finitePoints(points, "blob()");
-
-  return spline(points, { closed: true, tension });
-};
-
 export interface LimbOptions {
   /**
    * Which side of the line from root to target the joints bow toward, looking from the root: `1` (default) its
@@ -366,7 +349,7 @@ export interface LimbPoseProps extends LimbOptions {
   readonly reach: (t: number) => Vec;
 }
 
-export interface LimbProps extends LimbPoseProps {
+export interface RigProps extends LimbPoseProps {
   /**
    * The window `reach`, `root` and `aim` are sampled over. They receive scene time (`when.start` to
    * `when.start + when.duration`), the same `t` that `limb.pose` takes, so a window that starts late needs no offset.
@@ -405,7 +388,7 @@ const fixed = (root: LimbPoseProps["root"]): root is Vec => Array.isArray(root);
 const rootAt = (root: LimbPoseProps["root"], t: number): Vec => (fixed(root) ? root : root(t));
 
 /**
- * The pose `<Limb>` draws at time `t`: its joints and each bone's world angle in degrees. One source of truth, so
+ * The pose `rig()` draws at time `t`: its joints and each bone's world angle in degrees. One source of truth, so
  * your own code (a light cone, a shadow, a hand) can never disagree with the chain. Angles are not unwrapped.
  */
 const pose =
@@ -445,7 +428,7 @@ export const limb = Object.assign(solveLimb, { pose });
  * `rotate` track. Tiny next to `brush(limb(...))`, which stores every outline; use that for bending, organic shapes.
  * With a function `root` the whole chain moves, and `reach` stays in the parent's frame.
  */
-export const Limb = (props: LimbProps): SceneElement => {
+export const rig = (props: RigProps): SceneElement => {
   const { root, bones, when, aim, tolerance = 0.2, step, bone, joint } = props;
   const solve = pose(props);
   const sampling = { tolerance, ...(step !== undefined && { step }) };
@@ -495,35 +478,43 @@ export const Limb = (props: LimbProps): SceneElement => {
 
     if (!content) {
       throw new SceneError(
-        `<Limb> has an aim and nothing to turn: aim turns the tip joint's content, so return something from joint(${bones.length}) or drop aim.`,
+        `rig() has an aim and nothing to turn: aim turns the tip joint's content, so return something from joint(${bones.length}) or drop aim.`,
       );
     }
 
-    return Group({
-      rotate: sampled(angle(bones.length), when, sampling),
-      origin: { frame: [0, 0] },
-      children: content,
-    });
+    return group(
+      {
+        rotate: sampled(angle(bones.length), when, sampling),
+        origin: { frame: [0, 0] },
+      },
+      content,
+    );
   };
 
   const chain = (index: number): SceneElement =>
-    Group({
-      rotate: sampled(angle(index), when, sampling),
-      origin: { frame: [0, 0] },
-      children: [
+    group(
+      {
+        rotate: sampled(angle(index), when, sampling),
+        origin: { frame: [0, 0] },
+      },
+      [
         bone(sampleAt(bones, index), index),
         joint?.(index),
-        Group({
-          offset: [sampleAt(bones, index), 0],
-          children: [index + 1 < bones.length ? chain(index + 1) : tip()],
-        }),
+        group({ offset: [sampleAt(bones, index), 0] }, [
+          index + 1 < bones.length ? chain(index + 1) : tip(),
+        ]),
       ],
-    });
+    );
 
-  return Group({
-    offset: fixed(root) ? root : sampled((local) => root(when.start + local), when, sampling),
-    children: chain(0),
-  });
+  return traced(
+    group(
+      {
+        offset: fixed(root) ? root : sampled((local) => root(when.start + local), when, sampling),
+      },
+      chain(0),
+    ),
+    "rig",
+  );
 };
 
 export interface ScatterOptions {

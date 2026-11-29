@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { costOf } from "../src/svg/cost";
+import { costOf } from "svjeez/render";
 
 const svg = (body: string, css = "") =>
   `<svg xmlns="http://www.w3.org/2000/svg"><style>${css}</style>${body}</svg>`;

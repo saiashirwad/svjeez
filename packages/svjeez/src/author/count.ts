@@ -54,7 +54,7 @@ export interface Count {
   readonly rate: number;
 }
 
-/** What a <Text> holds: strings and runs; a count(), typed() or string track, alone; or a list of these. */
+/** What a `text()` holds: strings and runs; a count(), typed() or string track, alone; or a list of these. */
 export type TextContent = TextChild | Count | Typed | Track<string> | ReadonlyArray<TextContent>;
 
 export const count = (value: Anim<number>, options: CountOptions = {}): Count => ({
@@ -76,7 +76,7 @@ const mark = (value: string): boolean =>
   // eslint-disable-next-line typescript/no-misused-spread -- A count separator is one Unicode code point, matching the font's glyph lookup.
   [...value].length === 1 && !DIGITS.includes(value) && value !== "-" && !/\s/.test(value);
 
-/** The rate of a count(), checked, naming the <Text> it sits in. */
+/** The rate of a count(), checked, naming the `text()` it sits in. */
 export const rateOf = ({ rate }: Count, where: string): number => {
   if (!(rate > 0 && Number.isFinite(rate))) {
     throw new SceneError(
@@ -141,10 +141,10 @@ export const isWords = (content: TextContent): content is string | number =>
 export const isElement = (content: TextContent): content is SceneElement =>
   isObject(content) && !isArray(content) && !isCount(content) && !isTyped(content);
 
-/** One piece of a <Text>'s content once it is flattened. */
+/** One piece of a `text()`'s content once it is flattened. */
 export type Item = string | Count | Typed | Track<string> | Derived<string> | SceneElement;
 
-/** A <Text>'s content as one list: its strings, elements, count()s and typed()s, in order. */
+/** A `text()`'s content as one list: its strings, elements, count()s and typed()s, in order. */
 export const flatten = (content: TextContent): Array<Item> => {
   if (content === undefined || content === null || content === false) {
     return [];
@@ -172,22 +172,22 @@ export const countingIn = (content: TextContent, where: string): Counting | unde
 
   if (counts.length > 1) {
     throw new SceneError(
-      `${where} holds ${counts.length} count()s, and a <Text> counts one number.`,
-      'Give each number a <Text> of its own, side by side in a <Stack direction="row">.',
+      `${where} holds ${counts.length} count()s, and a text() counts one number.`,
+      'Give each number a text() of its own, side by side in a stack({ direction: "row" }).',
     );
   }
 
   if (items.some(isTyped)) {
     throw new SceneError(
-      `${where} both counts and types. A <Text> does one or the other.`,
-      "Style the whole <Text>, or put the styled words in a <Text> beside it.",
+      `${where} both counts and types. A text() does one or the other.`,
+      "Style the whole text(), or put the styled words in a text() beside it.",
     );
   }
 
   if (items.some((item) => !isString(item) && !isCount(item))) {
     throw new SceneError(
-      `${where} counts, so it holds strings around its count() and no <Run>s.`,
-      "Style the whole <Text>, or put the styled words in a <Text> beside it.",
+      `${where} counts, so it holds strings around its count() and no run()s.`,
+      "Style the whole text(), or put the styled words in a text() beside it.",
     );
   }
   const at = items.indexOf(count);
@@ -195,8 +195,8 @@ export const countingIn = (content: TextContent, where: string): Counting | unde
 
   if (/\n/.test(before + after)) {
     throw new SceneError(
-      `${where} counts, and a counting <Text> draws one line, but its words hold a line break.`,
-      "Put the other lines in a <Text> of their own.",
+      `${where} counts, and a counting text() draws one line, but its words hold a line break.`,
+      "Put the other lines in a text() of their own.",
     );
   }
 

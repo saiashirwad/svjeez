@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { isScene, svg as backend } from "svjeez/tools";
-import type { Scene } from "svjeez/tools";
+import { emitSvg, isScene } from "svjeez/render";
+import type { Scene } from "svjeez/render";
 import { register, ROUTE } from "./assets.ts";
 import { imageName, imageType, renderOg } from "@svjeez/og/render";
 import type { RenderOptions as StillOptions } from "@svjeez/og/render";
@@ -80,7 +80,7 @@ const compile = (scene: SceneSource, prefix?: string) => {
     return known;
   }
   const made = isScene(scene) ? scene : scene();
-  const svg = isSvgText(made) ? made : backend.emit(made, { prefix });
+  const svg = isSvgText(made) ? made : emitSvg(made, { prefix });
 
   if (prefix === undefined) {
     compiled.set(scene, svg);

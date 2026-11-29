@@ -1,18 +1,20 @@
 ---
 import type { SceneImage } from "@svjeez/astro/scene";
-import LiveScene from "./LiveScene.astro";
+import Window from "./Window.astro";
 
 interface Props {
   scene: SceneImage;
   alt: string;
+  size: readonly [number, number];
+  title: string;
 }
 
-const { scene, alt } = Astro.props;
+const { scene, alt, size, title } = Astro.props;
 ---
 
-<div class="daynight intro">
-  <div class="layer light"><LiveScene scene={scene} scheme="light" manual alt={alt} /></div>
-  <div class="layer dark" aria-hidden="true"><LiveScene scene={scene} scheme="dark" manual alt="" /></div>
+<div class="daynight intro" style={`aspect-ratio: ${size[0]} / ${size[1]}`}>
+  <div class="layer light"><Window scene={scene} size={size} title={title} scheme="light" manual alt={alt} /></div>
+  <div class="layer dark" aria-hidden="true"><Window scene={scene} size={size} title={title} scheme="dark" manual alt="" /></div>
   <span class="tag l">light</span><span class="tag d">dark</span>
   <div class="handle"></div>
   <input type="range" min="0" max="100" value="50" aria-label="Compare the light and dark versions of the scene" />

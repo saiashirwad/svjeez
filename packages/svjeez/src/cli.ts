@@ -15,8 +15,10 @@ import { checkPixels, formatPerf, measurePerf, renderFrames } from "./frames";
 import type { FrameTimes } from "./frames";
 import { isRecord, parse } from "./params";
 import type { Json, Param, Schema, Values } from "./params";
-import { describe, isScene, svg } from "./tools";
-import type { Diagnostic, LaneReport, Model, Problem, Scene, Severity } from "./tools";
+import { isStandardJsonSchema } from "./author/standard";
+import type { StandardSchemaV1 } from "./author/standard";
+import { describe, emitSvg, isScene } from "./render";
+import type { LaneReport, Model, Problem, Scene, Severity, SvgWarning } from "./render";
 import { momentsOf, namesOf, sourcesOf } from "./check/survey";
 import { startTrace, stopTrace, traceOf } from "./svg/traced";
 import { validateSvg } from "./svg/validate";
@@ -40,7 +42,7 @@ const USAGE = `usage:
 <file> is an .svg, or a module whose default export is a scene from svjeez, an SVG string, or a function
 returning either.
 [params] is --params data.json and any number of --param key=value. They fill the module's exported \`params\` schema
-(built with param from svjeez), are checked against it, and are passed to the default export; a key left out keeps its default.
+(built with param from svjeez/params or a Standard Schema), are checked against it, and are passed to the default export; a key left out keeps its default.
 --param sets one value that is not a list, and wins over the file.
 Times are scene seconds, or the names of the scene's markers (scene({ markers: { handoff: 4.5 } }), then --times handoff,10). Without --times, frames takes --count frames (default 6) across one loop, or from 0 to the end of a scene that plays once (loop: false).
 dev serves a preview with a scrubber and a timeline, and rebuilds it when a file beside it changes.
@@ -49,7 +51,7 @@ video encodes --loops loops of the scene, through @svjeez/video. Its format foll
 --background transparent keeps alpha, in webm only.
 video --pages N captures frames in N browser tabs at once (default 4): more is faster and uses more memory.
 video --preview is a fast, small render for review loops: fps 12, scale 1, quality low. --fps, --scale and --quality still win over it.
-On Node, .tsx files load through tsx when it is installed.
+On Node, .ts files load through tsx when it is installed.
 check reads the scene model and emits its SVG once, with no browser, and prints one problem per line,
 file:line:column  code  severity: message, with what to change on a fix: line below, then the count and the animated
 lanes (css, or smil when a scene animates geometry, a filter or a gradient). --browser also measures the scene in
@@ -60,7 +62,7 @@ the loop, just before the end, and the scene's keys.
 perf plays the scene in headless Chromium for --ms in each of --windows windows spread across its duration, and prints fps, p95 frame ms, dropped %,
 animations per frame, main-thread ms/s (style, smil, paint), the worst task, sizes, and the slowest window with its time range. --fail-under 55 exits 1 when fps is below 55.
 --json prints the same as { fps, p95, dropped, main, style, smil, paint, worst, animations, duration, loops, size, windows, slowest }.
-skill prints the agent skill for writing svjeez scenes; --install copies it and its examples into <dir>/svjeez.${host.usage ? `\n\n${host.usage}` : ""}`;
+skill prints the agent skill for writing svjeez scenes; --install copies the svjeez and svjeez-taste skills into <dir>.${host.usage ? `\n\n${host.usage}` : ""}`;
 
 const SCHEMES = ["system", "light", "dark"] as const;
 
@@ -83,7 +85,9 @@ type Built = string | Scene;
 
 type Source = Model.Source;
 
-type Build = (values?: Values<Schema>) => Built | Promise<Built>;
+type LoadedParams = Json | Values<Schema>;
+
+type Build = (values?: LoadedParams) => Built | Promise<Built>;
 
 interface TsxApi {
   register(): void;
@@ -102,10 +106,70 @@ const importModule = async (url: string): Promise<object> => {
 
 const isBuild = (value: unknown): value is Build => typeof value === "function";
 
+type ParamsSchema = Schema | StandardSchemaV1;
+
 const isParam = (p: unknown): p is Param => typeof p === "object" && p !== null && "kind" in p;
 
-const isSchema = (value: unknown): value is Schema =>
-  typeof value === "object" && value !== null && Object.values(value).every(isParam);
+const isParamSchema = (value: unknown): value is Schema =>
+  isObject(value) && Object.values(value).every(isParam);
+
+/** A Standard Schema may be callable (ArkType's are), so a function can carry `~standard` too. */
+const isRawStandardSchema = (value: unknown): value is StandardSchemaV1 => {
+  if (!(isObject(value) || typeof value === "function") || !("~standard" in value)) {
+    return false;
+  }
+  const std = value["~standard"];
+
+  return (
+    isObject(std) &&
+    "version" in std &&
+    std.version === 1 &&
+    "validate" in std &&
+    typeof std.validate === "function"
+  );
+};
+
+const isParamsSchema = (value: unknown): value is ParamsSchema =>
+  isParamSchema(value) || isRawStandardSchema(value);
+
+const isStandardSchema = (schema: ParamsSchema): schema is StandardSchemaV1 =>
+  "~standard" in schema;
+
+const jsonSchemaPropertyTypes = (schema: StandardSchemaV1): Map<string, string> | undefined => {
+  if (!isStandardJsonSchema(schema)) {
+    return undefined;
+  }
+
+  try {
+    const doc: unknown = schema["~standard"].jsonSchema.input({ target: "draft-2020-12" });
+
+    if (isObject(doc) && "properties" in doc && isObject(doc.properties)) {
+      const types = new Map<string, string>();
+
+      for (const [key, prop] of Object.entries(doc.properties)) {
+        if (isObject(prop) && "type" in prop && isString(prop.type)) {
+          types.set(key, prop.type);
+        }
+      }
+
+      return types;
+    }
+  } catch {
+    return undefined;
+  }
+
+  return undefined;
+};
+
+const formatIssuePath = (path: StandardSchemaV1.Issue["path"]): string => {
+  if (!path || path.length === 0) {
+    return "";
+  }
+
+  return `${path
+    .map((part) => (isObject(part) && "key" in part ? String(part.key) : String(part)))
+    .join(".")}: `;
+};
 
 interface ParamFlags {
   readonly params?: string;
@@ -122,11 +186,52 @@ const paramArgs = ({ params, param = [] }: ParamFlags): Array<string> => [
   ...param.flatMap((pair) => ["--param", pair]),
 ];
 
+const paramValue = (
+  key: string,
+  raw: string,
+  schema: ParamsSchema,
+  propertyTypes: Map<string, string> | undefined,
+): Json => {
+  const asNumber = raw.trim() === "" ? Number.NaN : Number(raw);
+
+  if (!isStandardSchema(schema)) {
+    const declared = Object.hasOwn(schema, key) ? schema[key] : undefined;
+
+    if (declared?.kind === "list") {
+      fail(`--param ${key} is a list. Put lists in a JSON file and pass it with --params.`);
+    }
+
+    return declared?.kind === "number" && Number.isFinite(asNumber) ? asNumber : raw;
+  }
+
+  const kind = propertyTypes?.get(key);
+
+  if (kind === "array") {
+    fail(`--param ${key} is a list. Put lists in a JSON file and pass it with --params.`);
+  }
+
+  if ((kind === "number" || kind === "integer") && Number.isFinite(asNumber)) {
+    return asNumber;
+  }
+
+  if (kind === "boolean") {
+    if (raw === "true") {
+      return true;
+    }
+
+    if (raw === "false") {
+      return false;
+    }
+  }
+
+  return raw;
+};
+
 const valuesFor = async (
   file: string,
-  schema: Schema,
+  schema: ParamsSchema,
   flags: ParamFlags,
-): Promise<Values<Schema>> => {
+): Promise<LoadedParams | undefined> => {
   const text =
     flags.params === undefined
       ? "{}"
@@ -148,6 +253,8 @@ const valuesFor = async (
     }
   })();
 
+  const propertyTypes = isStandardSchema(schema) ? jsonSchemaPropertyTypes(schema) : undefined;
+
   const pairs = (flags.param ?? []).map((pair): [string, Json] => {
     const equals = pair.indexOf("=");
 
@@ -156,25 +263,35 @@ const valuesFor = async (
     }
     const key = pair.slice(0, equals);
     const raw = pair.slice(equals + 1);
-    const declared = Object.hasOwn(schema, key) ? schema[key] : undefined;
 
-    if (declared?.kind === "list") {
-      fail(`--param ${key} is a list. Put lists in a JSON file and pass it with --params.`);
-    }
-    const asNumber = raw.trim() === "" ? Number.NaN : Number(raw);
-
-    return [key, declared?.kind === "number" && Number.isFinite(asNumber) ? asNumber : raw];
+    return [key, paramValue(key, raw, schema, propertyTypes)];
   });
 
   const given = isRecord(json)
     ? json
     : fail(`--params ${flags.params} needs a JSON object keyed by param name.`);
 
-  try {
-    return parse(schema, { ...given, ...Object.fromEntries(pairs) });
-  } catch (error) {
-    return fail(`${file}: ${error instanceof Error ? error.message : String(error)}`);
+  const merged = { ...given, ...Object.fromEntries(pairs) };
+
+  if (!isStandardSchema(schema)) {
+    try {
+      return parse(schema, merged);
+    } catch (error) {
+      return fail(`${file}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
+
+  const result = await schema["~standard"].validate(merged);
+
+  if (result.issues) {
+    return fail(
+      `${file}: ${result.issues.map((issue) => `${formatIssuePath(issue.path)}${issue.message}`).join("; ")}`,
+    );
+  }
+
+  // SAFETY: schema["~standard"].validate() validated the input into the module's own params output type.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return result.value as LoadedParams;
 };
 
 const sceneDir = (file: string): string => {
@@ -277,11 +394,13 @@ const loadValue = async (
   });
 
   const schema =
-    isObject(module) && "params" in module && isSchema(module.params) ? module.params : undefined;
+    isObject(module) && "params" in module && isParamsSchema(module.params)
+      ? module.params
+      : undefined;
 
   if (given && !schema) {
     fail(
-      `${file} has no \`export const params\` schema, so --params and --param have nothing to fill. Declare one with param from svjeez, or drop the flags.`,
+      `${file} has no \`export const params\` schema, so --params and --param have nothing to fill. Declare one with param from svjeez/params or a Standard Schema, or drop the flags.`,
     );
   }
 
@@ -304,14 +423,14 @@ const loadValue = async (
 const loadBuilt = async (
   file: string,
   flags: ParamFlags = {},
-  onWarning = (warning: Diagnostic): void => warn(`warning: ${warning.message}`),
+  onWarning = (warning: SvgWarning): void => warn(`warning: ${warning.message}`),
   onLane?: (lane: LaneReport) => void,
 ): Promise<{ readonly svg: string; readonly scene?: Scene }> => {
   const value = await loadValue(file, flags);
 
   if (isScene(value)) {
     return {
-      svg: svg.emit(value, {
+      svg: emitSvg(value, {
         onWarning,
         ...(onLane && { onLane }),
         sources: Boolean(traceOf()?.within ?? traceOf()?.sources),
@@ -696,7 +815,8 @@ const perfCommand = async (args: Array<string>): Promise<void> => {
   }
 };
 
-const SKILL = fileURLToPath(new URL("../skills/svjeez", import.meta.url));
+const SKILLS = fileURLToPath(new URL("../skills", import.meta.url));
+const SKILL = join(SKILLS, "svjeez");
 
 const skillCommand = async (args: Array<string>): Promise<void> => {
   const { values } = parseArgs({
@@ -711,23 +831,38 @@ const skillCommand = async (args: Array<string>): Promise<void> => {
 
   if (!values.install) {
     process.stdout.write(
-      carried?.get("SKILL.md") ?? (await readFile(join(SKILL, "SKILL.md"), "utf8")),
+      carried?.get("svjeez/SKILL.md") ??
+        carried?.get("SKILL.md") ??
+        (await readFile(join(SKILL, "SKILL.md"), "utf8")),
     );
 
     return;
   }
 
-  const target = resolve(values.dir, "svjeez");
+  const root = resolve(values.dir);
 
   if (carried) {
+    const base = carried.has("svjeez/SKILL.md") ? root : resolve(root, "svjeez");
+
     for (const [path, text] of carried) {
-      await mkdir(dirname(join(target, path)), { recursive: true });
-      await writeFile(join(target, path), text);
+      await mkdir(dirname(join(base, path)), { recursive: true });
+      await writeFile(join(base, path), text);
     }
   } else {
-    await cp(SKILL, target, { recursive: true, force: true });
+    const entries = await readdir(SKILLS, { withFileTypes: true });
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) {
+        continue;
+      }
+
+      await cp(join(SKILLS, entry.name), resolve(root, entry.name), {
+        recursive: true,
+        force: true,
+      });
+    }
   }
-  print(`installed the svjeez skill in ${relative(process.cwd(), target) || "."}`);
+  print(`installed the svjeez skills in ${relative(process.cwd(), root) || "."}`);
 };
 
 const CUES = 48;

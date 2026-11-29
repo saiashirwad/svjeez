@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawMindmap, parseMindmap } from "../src/mindmap.ts";
 import type { MindmapDoc } from "../src/mindmap.ts";
@@ -123,7 +123,7 @@ describe("draw mindmap", () => {
     const doc = parse("mindmap\n  Root\n    A\n      A1\n    B");
     const map = drawMindmap(doc, { font: mono, reveal: span(0, 1) });
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: [800, 400], duration: 4, title: "Mind", loop: false }, () => map.node),
     );
 

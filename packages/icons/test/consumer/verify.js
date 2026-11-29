@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { Icon } from "@svjeez/icons";
+import { icon } from "@svjeez/icons";
 // eslint-disable-next-line import/no-namespace -- Verify that the published package includes the entire generated catalog.
 import * as lucide from "@svjeez/icons/lucide";
 // eslint-disable-next-line import/no-namespace -- Verify that the published package includes the entire generated catalog.
 import * as tabler from "@svjeez/icons/tabler";
 import { scene } from "svjeez";
-import { svg } from "svjeez/tools";
+import { emitSvg } from "svjeez/render";
 
 assert.equal(tabler.rocket.paths.length, 3);
 
@@ -15,9 +15,9 @@ assert.equal(Object.keys(tabler).length > 6000, true);
 
 assert.equal(Object.keys(lucide).length > 2000, true);
 
-const markup = svg.emit(
+const markup = emitSvg(
   scene({ size: [64, 64], duration: 1, title: "Rocket" }, () =>
-    Icon({ icon: tabler.rocket, color: "#000000", size: 48 }),
+    icon({ icon: tabler.rocket, color: "#000000", size: 48 }),
   ),
 );
 

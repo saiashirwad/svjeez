@@ -1,4 +1,4 @@
-export { Chart } from "./chart.tsx";
+export { chart } from "./chart.ts";
 
 export { curve, type CurveFactory } from "./curve.ts";
 

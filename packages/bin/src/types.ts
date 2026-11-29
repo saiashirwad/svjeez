@@ -2,9 +2,9 @@ import { existsSync } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
-import type { Problem } from "svjeez/tools";
-import { typeErrors } from "svjeez/typecheck";
-import type { Compiler, Hint } from "svjeez/typecheck";
+import type { Problem } from "svjeez/render";
+import { typeErrors } from "svjeez/type-errors";
+import type { Hint } from "svjeez/type-errors";
 import tsc from "../.build/tsc.bin" with { type: "file" };
 import { assets } from "./assets";
 import type { Assets } from "./assets";
@@ -77,8 +77,6 @@ export const COMPILER_OPTIONS = {
   moduleResolution: "bundler",
   allowImportingTsExtensions: true,
   resolveJsonModule: true,
-  jsx: "react-jsx",
-  jsxImportSource: "svjeez",
   strict: true,
   skipLibCheck: true,
   noEmit: true,
@@ -93,7 +91,7 @@ const hint =
       ? `The svjeez binary carries ${carried.join(", ")}; any other package needs a node_modules beside the scene.`
       : undefined;
 
-let typescript: Promise<Compiler> | undefined;
+let typescript: Promise<Parameters<typeof typeErrors>[0]> | undefined;
 
 /** Type errors in a scene file and the local files it imports, as check problems. */
 export const typeProblems = async (file: string): Promise<ReadonlyArray<Problem>> => {
@@ -142,6 +140,6 @@ export const tsconfigFor = (given: Assets, folder: string, home: string) => ({
       ]),
     ),
   },
-  include: ["**/*.ts", "**/*.tsx"],
+  include: ["**/*.ts"],
   exclude: [".svjeez", "node_modules"],
 });

@@ -1,4 +1,4 @@
-import { Chart, area, bars, curve, line } from "@svjeez/charts";
+import { area, bars, chart, curve, line } from "@svjeez/charts";
 import type { ChartProps, Series } from "@svjeez/charts";
 import { font } from "svjeez";
 
@@ -34,4 +34,4 @@ export const props: ChartProps = {
 // @ts-expect-error a series needs a color
 export const colorless = bars({ Q1: 1 }, {});
 
-export { Chart };
+export { chart };

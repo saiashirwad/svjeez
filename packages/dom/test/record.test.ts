@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { ease, scene } from "svjeez";
-import { svg } from "svjeez/tools";
+import { emitSvg } from "svjeez/render";
 import { compile, inlineAssets, openPage, record } from "../src/index.ts";
 import { PNG } from "./fixtures.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
@@ -83,7 +83,7 @@ describe("record", () => {
 
     expect(diagnostics.map((d) => d.what)).toEqual([]);
 
-    const out = svg.emit(scene({ size, duration, title: "app" }, () => element));
+    const out = emitSvg(scene({ size, duration, title: "app" }, () => element));
 
     expect(out).toContain("@font-face");
     expect(out).toContain("data:image/png;base64");

@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-const EXTENSIONS = ["tsx", "ts", "jsx", "js"];
+const EXTENSIONS = ["ts", "js"];
 
 const first = (candidates: Array<string>) => candidates.find((candidate) => existsSync(candidate));
 
 /**
- * A page's card: the file beside it (`_<page>.og.tsx`), else the nearest `_default.og.tsx` in its folder or a parent
+ * A page's card: the file beside it (`_<page>.og.ts`), else the nearest `_default.og.ts` in its folder or a parent
  * folder, up to `pages`.
  */
 export const cardBeside = (file: string, pages: string): string | undefined => {

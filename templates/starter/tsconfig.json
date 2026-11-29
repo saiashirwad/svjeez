@@ -3,13 +3,11 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "jsx": "react-jsx",
-    "jsxImportSource": "svjeez",
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
     "lib": ["ESNext"],
     "types": ["node"]
   },
-  "include": ["*.ts", "*.tsx"]
+  "include": ["*.ts"]
 }

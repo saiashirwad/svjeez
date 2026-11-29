@@ -15,9 +15,9 @@ export const trimmed = (file: string): string => {
 };
 
 const TOKENS =
-  /(\/\*\*[\s\S]*?\*\/|\/\/[^\n]*)|("use gpu")|("(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|(<\/?[A-Z][\w.]*|\/>)|\b(const|return|export|default|type|import|from|as)\b|\b(\d+(?:\.\d+)?)\b/g;
+  /(\/\*\*[\s\S]*?\*\/|\/\/[^\n]*)|("use gpu")|("(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|\b(const|return|export|default|type|import|from|as)\b|\b(\d+(?:\.\d+)?)\b/g;
 
-const KINDS = ["comment", "gpu", "string", "tag", "keyword", "number"] as const;
+const KINDS = ["comment", "gpu", "string", "keyword", "number"] as const;
 
 /** One line's text as spans, each token wrapped in a class that names its kind. */
 const painted = (text: string): Array<ReactNode> => {

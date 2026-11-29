@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  Limb,
-  Shape,
-  blob,
   bounds,
   brush,
   circle,
@@ -10,16 +7,17 @@ import {
   line,
   merge,
   polygon,
+  rig,
   sampled,
   scatter,
   scene,
+  shape,
   span,
+  spline,
 } from "svjeez";
 import type { Vec } from "svjeez";
-import { boxesOf } from "svjeez/tools";
-import type { Model } from "svjeez/tools";
-import { isLane } from "../src/model/lane";
-import { SceneError } from "../src/model/scene-error";
+import { boxesOf, isLane, SceneError } from "svjeez/render";
+import type { Model } from "svjeez/render";
 
 const apart = (a: Vec, b: Vec): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -159,35 +157,6 @@ describe("brush.at", () => {
   });
 });
 
-describe("blob", () => {
-  test("is a closed shape around its points", () => {
-    const shape = blob(
-      [
-        [0, 0],
-        [40, 0],
-        [40, 30],
-        [0, 30],
-      ],
-      { round: 0 },
-    );
-
-    const box = bounds(shape);
-
-    expect(box.width).toBeCloseTo(40, 5);
-    expect(box.height).toBeCloseTo(30, 5);
-    expect(shape.kind === "path" && shape.contours[0]!.closed).toBe(true);
-  });
-
-  test("refuses fewer than three points", () => {
-    expect(() =>
-      blob([
-        [0, 0],
-        [1, 1],
-      ]),
-    ).toThrow("three points or more");
-  });
-});
-
 describe("limb", () => {
   test("two bones keep their lengths and land on the target", () => {
     const [root, knee, tip] = limb([0, 0], [30, 30], [40, 10]);
@@ -226,12 +195,15 @@ describe("limb", () => {
 });
 
 describe("scatter", () => {
-  const dot = blob([
-    [0, -1],
-    [1, 0],
-    [0, 1],
-    [-1, 0],
-  ]);
+  const dot = spline(
+    [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ],
+    { closed: true },
+  );
 
   test("places one copy per count along the line", () => {
     const shape = scatter(dot, { along: line([0, 0], [100, 0]), count: 5 });
@@ -262,7 +234,7 @@ describe("scatter", () => {
   });
 });
 
-describe("<Limb>", () => {
+describe("rig()", () => {
   const ROOT: Vec = [100, 100];
   const BONES = [60, 50];
 
@@ -271,22 +243,22 @@ describe("<Limb>", () => {
     ROOT[1] + (70 + 25 * Math.cos(Math.PI * t)) * Math.sin((2 * Math.PI * t) / 4),
   ];
 
-  const made = scene({ size: [300, 300], duration: 4, title: "Limb" }, () =>
-    Limb({
+  const made = scene({ size: [300, 300], duration: 4, title: "Rig" }, () =>
+    rig({
       root: ROOT,
       bones: BONES,
       reach: around,
       when: span(0, 4),
       bend: -1,
       bone: (length, index) =>
-        Shape({
+        shape({
           key: `bone-${index}`,
           geometry: line([0, 0], [length, 0]),
           stroke: { paint: "#000000" },
         }),
       joint: (index) =>
         index === BONES.length
-          ? Shape({ key: "tip", geometry: circle(1), fill: "#FF0000" })
+          ? shape({ key: "tip", geometry: circle(1), fill: "#FF0000" })
           : undefined,
     }),
   );
@@ -338,7 +310,7 @@ const tipBoxLimbPoseAimAndAMovingRoot = (made: ReturnType<typeof scene>, t: numb
   Object.entries(boxesOf(made, t)).find(([key]) => key.endsWith("/tip"))![1];
 
 const spotLimbPoseAimAndAMovingRoot = (key: string) => (length: number, index: number) =>
-  Shape({
+  shape({
     key: `${key}-${index}`,
     geometry: line([0, 0], [length, 0]),
     stroke: { paint: "#000000" },
@@ -372,7 +344,7 @@ describe("limb.pose, aim and a moving root", () => {
 
   test("with aim, the tip content faces the aim point", () => {
     const made = scene({ size: [400, 300], duration: 6, title: "Aim" }, () =>
-      Limb({
+      rig({
         root: [20, 20],
         bones,
         reach: reachLimbPoseAimAndAMovingRoot,
@@ -383,7 +355,7 @@ describe("limb.pose, aim and a moving root", () => {
         bone: spotLimbPoseAimAndAMovingRoot("bone"),
         joint: (index) =>
           index === bones.length
-            ? Shape({ key: "tip", geometry: line([0, 0], [40, 0]), stroke: { paint: "#FF0000" } })
+            ? shape({ key: "tip", geometry: line([0, 0], [40, 0]), stroke: { paint: "#FF0000" } })
             : undefined,
       }),
     );
@@ -403,7 +375,7 @@ describe("limb.pose, aim and a moving root", () => {
 
   test("a function root keeps the tip on reach in the parent frame", () => {
     const made = scene({ size: [400, 300], duration: 6, title: "Moving root" }, () =>
-      Limb({
+      rig({
         root: hipLimbPoseAimAndAMovingRoot,
         bones: [60, 50],
         reach: (t) => [130 + 10 * Math.cos(t), 100],
@@ -412,7 +384,7 @@ describe("limb.pose, aim and a moving root", () => {
         step: 0.05,
         bone: spotLimbPoseAimAndAMovingRoot("bone"),
         joint: (index) =>
-          index === 2 ? Shape({ key: "tip", geometry: circle(1), fill: "#FF0000" }) : undefined,
+          index === 2 ? shape({ key: "tip", geometry: circle(1), fill: "#FF0000" }) : undefined,
       }),
     );
 
@@ -463,17 +435,17 @@ const signedAreaReviewFindings = (outline: ReturnType<typeof scatter>): Array<nu
     : [];
 
 const attemptAimWithoutTipContentThrowsAFixItError = () =>
-  Limb({
+  rig({
     root: [0, 0],
     bones: [10, 10],
     reach: () => [10, 5],
     aim: () => [50, 50],
     when: span(0, 1),
-    bone: (length) => Shape({ geometry: line([0, 0], [length, 0]), stroke: { paint: "#000000" } }),
+    bone: (length) => shape({ geometry: line([0, 0], [length, 0]), stroke: { paint: "#000000" } }),
   });
 
 describe("review findings", () => {
-  test("<Limb> over a window that does not start at 0 reads reach at scene time and never jumps a turn", () => {
+  test("rig() over a window that does not start at 0 reads reach at scene time and never jumps a turn", () => {
     const root: Vec = [100, 100];
 
     const around = (t: number): Vec => [
@@ -481,8 +453,8 @@ describe("review findings", () => {
       root[1] + (70 + 10 * Math.sin((t - 3) * 9)) * Math.sin((t - 3) * 2 * Math.PI * 1.2),
     ];
 
-    const made = scene({ size: [300, 300], duration: 5, title: "Late limb" }, () =>
-      Limb({
+    const made = scene({ size: [300, 300], duration: 5, title: "Late rig" }, () =>
+      rig({
         root,
         bones: [60, 50],
         reach: around,
@@ -490,13 +462,13 @@ describe("review findings", () => {
         tolerance: 0.05,
         step: 0.02,
         bone: (length, index) =>
-          Shape({
+          shape({
             key: `bone-${index}`,
             geometry: line([0, 0], [length, 0]),
             stroke: { paint: "#000000" },
           }),
         joint: (index) =>
-          index === 2 ? Shape({ key: "tip", geometry: circle(1), fill: "#FF0000" }) : undefined,
+          index === 2 ? shape({ key: "tip", geometry: circle(1), fill: "#FF0000" }) : undefined,
       }),
     );
 
@@ -524,12 +496,15 @@ describe("review findings", () => {
   });
 
   test("scatter with alternate keeps one winding so overlapping copies do not cancel", () => {
-    const leaf = blob([
-      [0, -6],
-      [20, -3],
-      [20, 3],
-      [0, 6],
-    ]);
+    const leaf = spline(
+      [
+        [0, -6],
+        [20, -3],
+        [20, 3],
+        [0, 6],
+      ],
+      { closed: true },
+    );
 
     const areas = signedAreaReviewFindings(
       scatter(leaf, { along: line([0, 0], [60, 0]), count: 6, alternate: true, angle: 30 }),

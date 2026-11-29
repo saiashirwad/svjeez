@@ -234,7 +234,7 @@ export const workOf = (survey: Survey): Work => {
     }
   }
 
-  /** When the SVG stops drawing `node`, as svg.emit culls it. */
+  /** When the SVG stops drawing `node`, as emitSvg() culls it. */
   const culled = (node: SceneNode, chain: ReadonlyArray<SceneNode>): Array<Stretch> => {
     const known = culls.get(node);
 

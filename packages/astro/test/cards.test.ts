@@ -13,10 +13,10 @@ test("cardBeside prefers a page's own card, else walks up to _default.og.* insid
     const nested = join(blog, "2026");
     mkdirSync(nested, { recursive: true });
 
-    const rootFallback = join(pages, "_default.og.tsx");
-    const blogFallback = join(blog, "_default.og.tsx");
-    const ownCard = join(nested, "_post.og.tsx");
-    const outsideFallback = join(root, "src/_default.og.tsx");
+    const rootFallback = join(pages, "_default.og.ts");
+    const blogFallback = join(blog, "_default.og.ts");
+    const ownCard = join(nested, "_post.og.ts");
+    const outsideFallback = join(root, "src/_default.og.ts");
 
     writeFileSync(outsideFallback, "");
     writeFileSync(rootFallback, "");

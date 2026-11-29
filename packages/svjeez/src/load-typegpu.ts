@@ -107,9 +107,9 @@ const install = async (from: string, include: RegExp): Promise<void> => {
 };
 
 /**
- * Loads the TypeGPU that the project at `from` has installed and gives it to svjeez, so `<Shader>` can turn its
+ * Loads the TypeGPU that the project at `from` has installed and gives it to svjeez, so `shader()` can turn its
  * function into WGSL, once the scene's modules are loaded by a runtime that compiles `"use gpu"`. Does nothing, and
- * resolves false, in a project without typegpu: its scenes without a `<Shader>` need none.
+ * resolves false, in a project without typegpu: its scenes without a `shader()` need none.
  *
  * The transform is installed for modules imported after this call. Bun runs one plugin per file, the first that answers,
  * so a bunfig preload that handles every source file must come after one that loads TypeGPU.

@@ -1,5 +1,5 @@
 import { scaleBand, scaleLinear } from "d3-scale";
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import type { Datum, Plot, Series, XScale, YScale } from "./types.ts";
 
 export const TICK = 4;

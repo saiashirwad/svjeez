@@ -1,4 +1,4 @@
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import type { MermaidDirection, Place } from "./types.ts";
 
 export interface Line {

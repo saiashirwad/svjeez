@@ -356,3 +356,37 @@ test("builder exceptions use public aliases and cannot hide nonexempt or default
     "renamed.ts: draw(): put the options parameter last.",
   ]);
 });
+
+test("options-last allows two-parameter (props, children?) node factories including overloads", async () => {
+  expect(
+    await lint({
+      "valid.ts": `
+      export interface GroupProps { id?: string }
+      export interface TextProps { size?: number }
+      export function group(props: GroupProps, children?: string): string;
+      export function group(children?: string): string;
+      export function group(propsOrChildren?: GroupProps | string, children?: string) {
+        return String(children ?? propsOrChildren ?? "");
+      }
+      export const text = ({ size }: TextProps, children?: string) => String(size ?? 0) + String(children ?? "");
+      export const stack = (props: GroupProps, children?: Array<string>) => [props, children];
+    `,
+    }),
+  ).toEqual([]);
+
+  const diagnostics = await lint({
+    "invalid.ts": `
+      export interface DrawOptions { duration?: number }
+      export interface BoxProps { width?: number }
+      export const badOptionsParam = (options: DrawOptions, children?: string) => children;
+      export const badOptionsType = (props: DrawOptions, children?: string) => children;
+      export const badThirdParam = (props: BoxProps, children: string, extra: number) => extra;
+    `,
+  });
+  expect(diagnostics.every(({ code }) => code === "api(options-last)")).toBe(true);
+  expect(diagnostics.map(({ message }) => message).sort()).toEqual([
+    "badOptionsParam(): put the options parameter last.",
+    "badOptionsType(): put the options parameter last.",
+    "badThirdParam(): put the options parameter last.",
+  ]);
+});

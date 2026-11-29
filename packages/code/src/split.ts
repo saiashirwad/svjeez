@@ -1,8 +1,8 @@
-import { SceneError } from "svjeez/tools";
+import { SceneError } from "svjeez/render";
 import { sourceLines } from "./highlight.ts";
 import type { Highlighted, Piece } from "./highlight.ts";
 
-/** One node `<Code>` draws: its pieces, set at a 0-based line and column of the source. */
+/** One node `code()` draws: its pieces, set at a 0-based line and column of the source. */
 export interface CodePart {
   readonly key: string;
   readonly line: number;
@@ -10,7 +10,7 @@ export interface CodePart {
   readonly pieces: ReadonlyArray<Piece>;
 }
 
-/** How `<Code>` cuts highlighted lines into the nodes it draws, and what it keys them by, so a morph can match them. */
+/** How `code()` cuts highlighted lines into the nodes it draws, and what it keys them by, so a morph can match them. */
 export type Split = (code: Highlighted) => ReadonlyArray<CodePart>;
 
 interface Token {
@@ -209,8 +209,8 @@ const across = (...sources: ReadonlyArray<string>): Split => {
 
     if (keys === undefined) {
       throw new SceneError(
-        "This <Code>'s source is not one of the sources given to codeTokens.across().",
-        "Pass every source the morph goes through, in order: by={codeTokens.across(before, after)}.",
+        "This code()'s source is not one of the sources given to codeTokens.across().",
+        "Pass every source the morph goes through, in order: by: codeTokens.across(before, after).",
       );
     }
 

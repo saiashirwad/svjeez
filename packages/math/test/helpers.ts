@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { font, scene } from "svjeez";
 import type { SceneElement } from "svjeez";
-import type { Model } from "svjeez/tools";
+import type { Model } from "svjeez/render";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 
 export const mono = font(readFileSync(fontFixture("JetBrainsMono")));

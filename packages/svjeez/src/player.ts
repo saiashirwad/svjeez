@@ -102,6 +102,20 @@ type Frame = { readonly url: string; readonly live?: string; readonly at?: numbe
 const systemScheme = (): Scheme =>
   matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
+/**
+ * The OS's scheme when the page started playing scenes. WebKit keeps an SVG img in the scheme it first loaded in and
+ * shares that copy among every img of the URL, so once the OS leaves this scheme a plain file can't follow it: the
+ * scene is pinned instead.
+ */
+let firstScheme: Scheme | undefined;
+
+/** Whether the plain file shows `scheme` by itself. */
+const follows = (scheme: Scheme) => {
+  firstScheme ??= systemScheme();
+
+  return scheme === systemScheme() && scheme === firstScheme;
+};
+
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const sources = new Map<string, Promise<string | undefined>>();
@@ -174,6 +188,29 @@ const letGo = (img: HTMLImageElement) => {
     .forEach((one) => one.remove());
 };
 
+/**
+ * Loads and decodes `url` in an img inside the document. WebKit shares one SVG document per URL among all imgs, and an
+ * SVG first loaded without a rendered img (a detached `new Image()`, a preload) stays in the light scheme for all of them.
+ */
+const preload = async (url: string) => {
+  const probe = document.createElement("img");
+  probe.alt = "";
+  probe.setAttribute("aria-hidden", "true");
+  Object.assign(probe.style, {
+    position: "fixed",
+    left: "0",
+    top: "0",
+    width: "1px",
+    height: "1px",
+    opacity: "0",
+    pointerEvents: "none",
+  });
+  document.body.append(probe);
+  probe.src = url;
+  await probe.decode().catch(() => {});
+  probe.remove();
+};
+
 /** Show `next` in the img once it has decoded, unless a later call got there first. */
 const show = async (
   img: HTMLImageElement,
@@ -186,9 +223,7 @@ const show = async (
   const old = img.getAttribute("src");
 
   if (frame.url !== old) {
-    const probe = new Image();
-    probe.src = frame.url;
-    await probe.decode().catch(() => {});
+    await preload(frame.url);
   }
 
   if (turns.get(img) !== turn) {
@@ -249,6 +284,7 @@ const watch = (img: HTMLImageElement, margin: number, change: (near: boolean) =>
  * is another theme), a copy of the scene restyled for it. A scene keeps its time when its look changes under it.
  */
 export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Player => {
+  firstScheme ??= systemScheme();
   const embedded = embeddedIn(img);
   const live = options.live ?? embedded.live ?? img.dataset.live ?? img.getAttribute("src");
   if (live === null) {
@@ -274,7 +310,7 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   let near = false;
   let shown: Look = { scheme: systemScheme() };
 
-  const pinTo = (now: Look) => (now.scheme === systemScheme() ? undefined : now.scheme);
+  const pinTo = (now: Look) => (follows(now.scheme) ? undefined : now.scheme);
 
   const paint = async (now: Look, { at = 0, still = false } = {}) => {
     const svg = await source(live);
@@ -297,8 +333,8 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
     return url ? { url, live, at } : { url: live, live, at: 0 };
   };
 
-  const frozen = async (now: Look, withPoster: boolean): Promise<Frame> => {
-    const known = withPoster ? poster(now.scheme, img) : undefined;
+  const frozen = async (now: Look): Promise<Frame> => {
+    const known = poster(now.scheme, img);
 
     if (!now.theme && (known || !pinTo(now))) {
       return { url: known ?? live };
@@ -325,7 +361,7 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
     mark("still");
     const now = look(img);
 
-    return settle(now, await show(img, frozen(now, true), { fade, duration }));
+    return settle(now, await show(img, frozen(now), { fade, duration }));
   };
 
   const play = async () => {
@@ -398,12 +434,8 @@ export const player = (img: HTMLImageElement, options: PlayerOptions = {}): Play
   const follow = async (fade: boolean) => {
     const now = look(img);
 
-    if (calm() && now.theme) {
-      return settle(now, await show(img, frozen(now, false), { duration }));
-    }
-
     if (calm()) {
-      return settle(now, await show(img, pinTo(now) ? playing(now) : { url: live }, { duration }));
+      return settle(now, await show(img, frozen(now), { duration }));
     }
 
     return clocks.has(img)

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import { drawClass, parseClass } from "../src/class.ts";
 import type { ClassDoc } from "../src/class.ts";
 import type { Line } from "../src/errors.ts";
@@ -191,7 +191,7 @@ describe("drawClass", () => {
       note for A "hello\\nworld"
       note "floating"`);
 
-    const markup = svg.emit(
+    const markup = emitSvg(
       scene(
         { size: [600, 600], duration: 1, title: "Class", loop: false },
         () => drawClass(doc, { font: mono }).node,
@@ -212,7 +212,7 @@ describe("drawClass", () => {
 
     const diagram = drawClass(doc, { font: mono });
 
-    const markup = svg.emit(
+    const markup = emitSvg(
       scene({ size: [600, 600], duration: 1, title: "Class", loop: false }, () => diagram.node),
     );
 

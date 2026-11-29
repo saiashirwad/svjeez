@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene, span } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawQuadrant, parseQuadrant } from "../src/quadrant.ts";
 import type { QuadrantDoc } from "../src/quadrant.ts";
@@ -83,7 +83,7 @@ describe("drawQuadrant", () => {
   test("draws the doc, and reveals points in order", () => {
     const doc = parse("quadrantChart\ntitle T\nquadrant-1 Q\nA: [0.3, 0.6]\nB: [0.9, 0.1]");
     const chart = drawQuadrant(doc, { font: mono, reveal: span(0, 0.5) });
-    const markup = svg.emit(scene({ size: [700, 700], duration: 3, title: "q" }, () => chart.node));
+    const markup = emitSvg(scene({ size: [700, 700], duration: 3, title: "q" }, () => chart.node));
 
     expect(markup).toContain("@keyframes");
     expect(chart.when("point-2")).toEqual(span(0.5, 0.5));

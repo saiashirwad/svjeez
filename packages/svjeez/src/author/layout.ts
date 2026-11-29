@@ -1,7 +1,8 @@
 import { SceneError } from "../model/scene-error";
 import type { Box, Vec } from "../model/ir";
-import { flat } from "./nodes";
+import { flat, splitArgs, withCommon } from "./nodes";
 import type { Backdrop, Child, Common, SceneElement } from "./nodes";
+import { traced } from "./identity";
 import { restOf } from "./derived";
 import { Anchor, canvasAnchor, fractionOf, placeIn, Ref } from "./refs";
 import type { Place } from "./refs";
@@ -17,8 +18,8 @@ export type StackAlignment = Alignment | "baseline";
 /** Each child's extra offset along the stack, given the free length and the child count; added to its packed position. */
 export type Distribute = (free: number, count: number) => ReadonlyArray<number>;
 
-/** Where children sit along the stack: an Alignment shifts them together, a function places each. */
-export type Justify = Alignment | Distribute;
+/** Where children sit along the stack: an Alignment shifts them together, `"spread"` spaces them edge to edge, a function places each. */
+export type Justify = Alignment | "spread" | Distribute;
 
 /** Every child moves by the same share of the free room. */
 const together =
@@ -41,8 +42,27 @@ const share = (value: Alignment, what: string): number => {
 };
 
 /** The first child at the start and the last at the end, with equal gaps between. */
-export const spread: Distribute = (free, count) =>
+const spread: Distribute = (free, count) =>
   Array.from({ length: count }, (_, i) => (count > 1 ? (free * i) / (count - 1) : 0));
+
+const stackJustify = (value: Justify): Distribute => {
+  if (typeof value === "function") {
+    return value;
+  }
+
+  if (value === "spread") {
+    return spread;
+  }
+  const found = typeof value === "string" ? NAMED[value] : value;
+
+  if (!(found === Number(found) && Number(found) >= 0 && Number(found) <= 1)) {
+    throw new SceneError(
+      `stack() justify takes "start", "center", "end", "spread" or a number from 0 to 1, got ${JSON.stringify(value)}.`,
+    );
+  }
+
+  return together(Number(found));
+};
 
 const room = (value: number | Vec, what: string): Vec => {
   const [x, y] = isArray(value) ? value : [value, value];
@@ -119,7 +139,7 @@ const fits = (
 
   if (given <= need - SUBPIXEL) {
     throw new SceneError(
-      `${where} is ${given} ${side}, but its children${label === "<Stack>" ? ", gaps" : ""} and padding need ${Math.ceil(need * 100) / 100}.`,
+      `${where} is ${given} ${side}, but its children${label === "stack()" ? ", gaps" : ""} and padding need ${Math.ceil(need * 100) / 100}.`,
       `Make it ${side === "wide" ? "wider" : "taller"}, or leave out ${side === "wide" ? "width" : "height"} so it fits them.${culprit ? ` (${culprit})` : ""}`,
     );
   }
@@ -137,47 +157,48 @@ export interface StackProps extends Common, Backdrop {
   readonly padding?: number | Vec;
   readonly width?: number;
   readonly height?: number;
-  readonly children?: Child;
 }
 
-export const Stack = ({
-  direction = "column",
-  gap = 0,
-  align = "start",
-  stretch = false,
-  justify = "start",
-  padding = 0,
-  width,
-  height,
-  fill,
-  stroke,
-  radius,
-  children,
-  ...props
-}: StackProps): SceneElement => {
-  const label = "<Stack>";
+export function stack(props?: StackProps, children?: Child): SceneElement;
+export function stack(children?: Child): SceneElement;
+export function stack(propsOrChildren?: StackProps | Child, children?: Child): SceneElement {
+  const args = splitArgs<StackProps, Child>(propsOrChildren, children);
+  const {
+    direction = "column",
+    gap = 0,
+    align = "start",
+    stretch = false,
+    justify = "start",
+    padding = 0,
+    width,
+    height,
+    fill,
+    stroke,
+    radius,
+    ...props
+  } = args.props;
+  const label = "stack()";
 
   if (direction !== "row" && direction !== "column") {
-    throw new SceneError(`<Stack> takes direction "row" or "column", got "${String(direction)}".`);
+    throw new SceneError(`stack() takes direction "row" or "column", got "${String(direction)}".`);
   }
 
   if (!Number.isFinite(gap)) {
-    throw new SceneError(`<Stack> gap needs a finite length, got ${gap}.`);
+    throw new SceneError(`stack() gap needs a finite length, got ${gap}.`);
   }
   const space = gap;
   const { backdrop, inset } = paint(label, { fill, stroke, radius }, padding);
   const row = direction === "row";
 
   if (align === "baseline" && !row) {
-    throw new SceneError('<Stack> align="baseline" only applies when direction="row".');
+    throw new SceneError('stack() align: "baseline" only applies when direction is "row".');
   }
   const baseline = align === "baseline";
-  const cross = baseline ? 0 : share(align, "<Stack> align");
+  const cross = baseline ? 0 : share(align, "stack() align");
 
-  const distribute =
-    typeof justify === "function" ? justify : together(share(justify, "<Stack> justify"));
+  const distribute = stackJustify(justify);
 
-  const [wide, tall] = [size(width, "<Stack> width"), size(height, "<Stack> height")];
+  const [wide, tall] = [size(width, "stack() width"), size(height, "stack() height")];
 
   const sized = (given: Size): Arrange => {
     const [fixedMain, fixedCross] = row ? [given.width, given.height] : [given.height, given.width];
@@ -244,7 +265,7 @@ export const Stack = ({
 
       if (shifts.length !== boxes.length || !shifts.every(Number.isFinite)) {
         throw new SceneError(
-          `<Stack> justify gave ${shifts.length} offsets for ${boxes.length} children; it needs one finite number for each.`,
+          `stack() justify gave ${shifts.length} offsets for ${boxes.length} children; it needs one finite number for each.`,
         );
       }
       const { starts } = run(mains, lead, space);
@@ -272,20 +293,23 @@ export const Stack = ({
     ...(tall !== undefined && { height: tall }),
   };
 
-  return {
-    type: "group",
-    props: { ...props, ...backdrop },
-    children: flat(children),
-    settle: {
-      kind: "arrange",
-      label,
-      arrange: sized(own),
-      resize: (size) => sized({ ...size, ...own }),
+  return traced(
+    {
+      type: "group",
+      props: { ...withCommon(props), ...backdrop },
+      children: flat(args.children),
+      settle: {
+        kind: "arrange",
+        label,
+        arrange: sized(own),
+        resize: (size) => sized({ ...size, ...own }),
+      },
+      layout: { container: "stack", direction, gap: row ? [space, 0] : [0, space] },
+      paints: true,
     },
-    layout: { container: "stack", direction, gap: row ? [space, 0] : [0, space] },
-    paints: true,
-  };
-};
+    "stack",
+  );
+}
 
 export interface GridProps extends Common, Backdrop {
   readonly columns: number;
@@ -293,28 +317,29 @@ export interface GridProps extends Common, Backdrop {
   readonly justify?: Alignment;
   readonly align?: Alignment;
   readonly padding?: number | Vec;
-  readonly children?: Child;
 }
 
-export const Grid = ({
-  columns,
-  gap = 0,
-  justify = "start",
-  align = "start",
-  padding = 0,
-  fill,
-  stroke,
-  radius,
-  children,
-  ...props
-}: GridProps): SceneElement => {
+export const grid = (
+  {
+    columns,
+    gap = 0,
+    justify = "start",
+    align = "start",
+    padding = 0,
+    fill,
+    stroke,
+    radius,
+    ...props
+  }: GridProps,
+  children?: Child,
+): SceneElement => {
   if (!(Number.isInteger(columns) && columns >= 1)) {
-    throw new SceneError(`<Grid> needs a whole number of columns, 1 or more, got ${columns}.`);
+    throw new SceneError(`grid() needs a whole number of columns, 1 or more, got ${columns}.`);
   }
-  const [gx, gy] = room(gap, "<Grid> gap");
-  const { backdrop, inset } = paint("<Grid>", { fill, stroke, radius }, padding);
+  const [gx, gy] = room(gap, "grid() gap");
+  const { backdrop, inset } = paint("grid()", { fill, stroke, radius }, padding);
   const [px, py] = inset;
-  const [u, v] = [share(justify, "<Grid> justify"), share(align, "<Grid> align")];
+  const [u, v] = [share(justify, "grid() justify"), share(align, "grid() align")];
 
   const arrange: Arrange = (boxes) => {
     const widths = Array.from({ length: Math.min(columns, boxes.length) }, () => 0);
@@ -343,101 +368,108 @@ export const Grid = ({
     };
   };
 
-  return {
-    type: "group",
-    props: { ...props, ...backdrop },
-    children: flat(children),
-    settle: { kind: "arrange", label: "<Grid>", arrange },
-    layout: { container: "grid", gap: [gx, gy] },
-    paints: true,
-  };
+  return traced(
+    {
+      type: "group",
+      props: { ...withCommon(props), ...backdrop },
+      children: flat(children),
+      settle: { kind: "arrange", label: "grid()", arrange },
+      layout: { container: "grid", gap: [gx, gy] },
+      paints: true,
+    },
+    "grid",
+  );
 };
 
 export interface CenterProps extends Common, Backdrop {
   readonly padding?: number | Vec;
   readonly width?: number;
   readonly height?: number;
-  readonly children?: Child;
 }
 
-/** A box that centers its children, named `label` in errors: a <Center>, or a container built on one. */
-export const centered = (
-  label: string,
-  { padding = 0, width, height, fill, stroke, radius, children, ...props }: CenterProps,
-): Extract<SceneElement, { readonly type: "group" }> => {
-  const { backdrop, inset } = paint(label, { fill, stroke, radius }, padding);
+/** A box that centers its children, named `label` in errors: a `center()`, or a container built on one. */
+export const centered =
+  (label: string) =>
+  (
+    { padding = 0, width, height, fill, stroke, radius, ...props }: CenterProps,
+    children?: Child,
+  ): Extract<SceneElement, { readonly type: "group" }> => {
+    const { backdrop, inset } = paint(label, { fill, stroke, radius }, padding);
 
-  const own: Size = {
-    ...(width !== undefined && { width: size(width, `${label} width`) }),
-    ...(height !== undefined && { height: size(height, `${label} height`) }),
-  };
-
-  const sized =
-    (given: Size): Arrange =>
-    (boxes, where) => {
-      const w = fits(
-        label,
-        where,
-        "wide",
-        given.width,
-        Math.max(0, ...boxes.map((box) => box.width)) + inset[0] * 2,
-      );
-
-      const h = fits(
-        label,
-        where,
-        "tall",
-        given.height,
-        Math.max(0, ...boxes.map((box) => box.height)) + inset[1] * 2,
-      );
-
-      return {
-        slots: boxes.map((box): Vec => [(w - box.width) / 2, (h - box.height) / 2]),
-        box: { x: 0, y: 0, width: w, height: h },
-      };
+    const own: Size = {
+      ...(width !== undefined && { width: size(width, `${label} width`) }),
+      ...(height !== undefined && { height: size(height, `${label} height`) }),
     };
 
-  return {
-    type: "group",
-    props: { ...props, ...backdrop },
-    children: flat(children),
-    settle: {
-      kind: "arrange",
-      label,
-      arrange: sized(own),
-      resize: (size) => sized({ ...size, ...own }),
-    },
-    layout: { container: "center" },
-    paints: true,
-  };
-};
+    const sized =
+      (given: Size): Arrange =>
+      (boxes, where) => {
+        const w = fits(
+          label,
+          where,
+          "wide",
+          given.width,
+          Math.max(0, ...boxes.map((box) => box.width)) + inset[0] * 2,
+        );
 
-export const Center = (props: CenterProps): SceneElement => centered("<Center>", props);
+        const h = fits(
+          label,
+          where,
+          "tall",
+          given.height,
+          Math.max(0, ...boxes.map((box) => box.height)) + inset[1] * 2,
+        );
+
+        return {
+          slots: boxes.map((box): Vec => [(w - box.width) / 2, (h - box.height) / 2]),
+          box: { x: 0, y: 0, width: w, height: h },
+        };
+      };
+
+    return {
+      type: "group",
+      props: { ...withCommon(props), ...backdrop },
+      children: flat(children),
+      settle: {
+        kind: "arrange",
+        label,
+        arrange: sized(own),
+        resize: (size) => sized({ ...size, ...own }),
+      },
+      layout: { container: "center" },
+      paints: true,
+    };
+  };
+
+export function center(props?: CenterProps, children?: Child): SceneElement;
+export function center(children?: Child): SceneElement;
+export function center(propsOrChildren?: CenterProps | Child, children?: Child): SceneElement {
+  const args = splitArgs<CenterProps, Child>(propsOrChildren, children);
+
+  return traced(centered("center()")(args.props, args.children), "center");
+}
 
 export interface AlignProps extends Omit<Common, "at" | "anchor" | "offset"> {
   readonly to?: "canvas" | Box | Ref;
   readonly place?: Place;
   readonly inset?: number | Vec;
-  readonly children?: Child;
 }
 
-export const Align = ({
-  to = "canvas",
-  place = "center",
-  inset = 0,
-  children,
-  ...props
-}: AlignProps): SceneElement => {
+export function align(props?: AlignProps, children?: Child): SceneElement;
+export function align(children?: Child): SceneElement;
+export function align(propsOrChildren?: AlignProps | Child, children?: Child): SceneElement {
+  const args = splitArgs<AlignProps, Child>(propsOrChildren, children);
+  const { to = "canvas", place = "center", inset = 0, ...props } = args.props;
   const given = (["at", "offset", "anchor"] as const).find((name) => name in props);
 
   if (given) {
     throw new SceneError(
-      `<Align> places itself against its to, so it takes no ${given}. Move it in with inset, and say which point lands where with place.`,
+      `align() places itself against its to, so it takes no ${given}. Move it in with inset, and say which point lands where with place.`,
     );
   }
-  const [u, v] = fractionOf(place, "<Align>");
-  const gap = room(inset, "<Align> inset");
-  const label = `<Align place="${place}">`;
+  const [u, v] = fractionOf(place, "align()");
+  const gap = room(inset, "align() inset");
+  const label = `align({ place: "${place}" })`;
 
   const at =
     to === "canvas"
@@ -461,11 +493,14 @@ export const Align = ({
     return { slots, box: { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y } };
   };
 
-  return {
-    type: "group",
-    props: { ...props, offset: at },
-    children: flat(children),
-    settle: { kind: "arrange", label: "<Align>", arrange },
-    layout: { container: "align" },
-  };
-};
+  return traced(
+    {
+      type: "group",
+      props: { ...withCommon(props), offset: at },
+      children: flat(args.children),
+      settle: { kind: "arrange", label: "align()", arrange },
+      layout: { container: "align" },
+    },
+    "align",
+  );
+}

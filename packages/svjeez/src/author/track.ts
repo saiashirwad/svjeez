@@ -11,8 +11,9 @@ import type { Anchor } from "./refs";
 import type { Geometry } from "./values";
 import { Passage } from "../model/steps";
 import type { LoopOptions, Timing } from "../model/steps";
-import { mappedTrack, together } from "./derived";
+import { mappedTrack, through, together, within } from "./derived";
 import type { Derived, MapOptions, Source, Together, ValuesOf } from "./derived";
+import { timeAt as findTimeAt } from "./window";
 import { isString } from "../model/guards";
 
 /** What a step of a track can go to: a point track can also go to an anchor, resolved after layout. */
@@ -53,6 +54,8 @@ export interface Track<T> {
     this: T extends number | Vec ? Track<T> : never,
     ...others: S
   ): Together<[T, ...ValuesOf<S>]>;
+  window(this: T extends number ? Track<T> : never, from: number, to: number): Derived<number>;
+  timeAt(this: T extends number ? Track<T> : never, target: number): Seconds | undefined;
 }
 
 export type Anim<T> = T | Track<T> | Derived<T>;
@@ -123,14 +126,26 @@ class ValueTrack<T> implements Track<T> {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return together([this as Track<number>, ...others]) as Together<[T, ...ValuesOf<S>]>;
   }
+
+  window(from: number, to: number): Derived<number> {
+    // SAFETY: Track<T>.window's `this` constraint restricts receivers to Track<number>.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return within(this as Track<number>, from, to);
+  }
+
+  timeAt(target: number): Seconds | undefined {
+    // SAFETY: Track<T>.timeAt's `this` constraint restricts receivers to Track<number>.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return findTimeAt(this as Track<number>, target);
+  }
 }
 
-export function track(initial: number): Track<number>;
-export function track(initial: string): Track<string>;
-export function track(initial: Vec): Track<Vec>;
-export function track(initial: Geometry): Track<Geometry>;
-export function track<T>(initial: T): Track<T>;
-export function track<T>(initial: T): Track<T> {
+function makeTrack(initial: number): Track<number>;
+function makeTrack(initial: string): Track<string>;
+function makeTrack(initial: Vec): Track<Vec>;
+function makeTrack(initial: Geometry): Track<Geometry>;
+function makeTrack<T>(initial: T): Track<T>;
+function makeTrack<T>(initial: T): Track<T> {
   if (isAnchor(initial)) {
     throw new SceneError(
       `A track starts at a value, but track(${initial.label}) starts at an anchor.`,
@@ -145,33 +160,33 @@ export function track<T>(initial: T): Track<T> {
 export type Keyframe<T> = readonly [time: Seconds, value: Goal<T>, curve?: Curve];
 
 /**
- * A track through keyframes at absolute times, in increasing order: `keyframes([[0, 0], [0.4, -30, ease.out], [1, 0, ease.in]])`.
+ * A track through keyframes at absolute times, in increasing order: `track.keyframes([[0, 0], [0.4, -30, ease.out], [1, 0, ease.in]])`.
  * It starts at the first frame's value (held until the first time), then each later frame is a `.to()` that begins at
  * the previous frame's time and arrives at its own, with its own curve (the default one when left out; the first
  * frame's curve has no leg to shape and is ignored). It is an ordinary track: chain `.loop()`, `.set()` and the rest.
  */
-export function keyframes(frames: ReadonlyArray<Keyframe<number>>): Track<number>;
-export function keyframes(frames: ReadonlyArray<Keyframe<string>>): Track<string>;
-export function keyframes(frames: ReadonlyArray<Keyframe<Vec>>): Track<Vec>;
-export function keyframes<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T>;
-export function keyframes<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T> {
+function keyframes(frames: ReadonlyArray<Keyframe<number>>): Track<number>;
+function keyframes(frames: ReadonlyArray<Keyframe<string>>): Track<string>;
+function keyframes(frames: ReadonlyArray<Keyframe<Vec>>): Track<Vec>;
+function keyframes<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T>;
+function keyframes<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T> {
   const [head, ...rest] = frames;
 
   if (!head) {
     throw new SceneError(
-      "keyframes() needs at least one frame.",
-      "Write keyframes([[0, start], [1, end]]), each frame [time, value, curve?].",
+      "track.keyframes() needs at least one frame.",
+      "Write track.keyframes([[0, start], [1, end]]), each frame [time, value, curve?].",
     );
   }
 
-  checkWindow(head[0], 0, "keyframes()", true);
-  let result = track<T>(stored(head[1]));
+  checkWindow(head[0], 0, "track.keyframes()", true);
+  let result = makeTrack<T>(stored(head[1]));
   let previous = head[0];
 
   for (const [time, value, curve] of rest) {
     if (!(time > previous)) {
       throw new SceneError(
-        `keyframes() takes times in increasing order, but ${num(time)}s comes after ${num(previous)}s.`,
+        `track.keyframes() takes times in increasing order, but ${num(time)}s comes after ${num(previous)}s.`,
         "Sort the frames by time and give each its own time; use .set() for a cut.",
       );
     }
@@ -181,6 +196,24 @@ export function keyframes<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T> {
 
   return result;
 }
+
+const trackMap: typeof through = (value, fn) => through(value, fn);
+
+function trackWindow(
+  value: Track<number> | Derived<number>,
+  from: number,
+  to: number,
+): Derived<number>;
+function trackWindow(value: Anim<number>, from: number, to: number): Anim<number>;
+function trackWindow(value: Anim<number>, from: number, to: number): Anim<number> {
+  return within(value, from, to);
+}
+
+export const track = Object.assign(makeTrack, {
+  keyframes,
+  map: trackMap,
+  window: trackWindow,
+});
 
 // Tracks must carry ValueTrack's implementation, not merely a matching public shape.
 // oxlint-disable-next-line @nkzw/no-instanceof
@@ -232,7 +265,7 @@ export const readGoals = <T>(
     ) {
       throw new SceneError(
         `${first.where} and ${where} read the same track, but they count time on different clocks: ${clockOf(first.offset, first.clock)} and ${clockOf(clock.offset, named)}.`,
-        "A track's spans mean one clock. Make a track for each clock, or put both nodes in the same <Sequence>.",
+        "A track's spans mean one clock. Make a track for each clock, or put both nodes in the same sequence().",
       );
     }
 

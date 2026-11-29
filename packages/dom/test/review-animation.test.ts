@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chromium } from "playwright-core";
 import type { Browser } from "playwright-core";
 import { scene } from "svjeez";
-import { placements } from "svjeez/tools";
+import { placements } from "svjeez/render";
 import { captureScript, compile, mergeSchemes } from "../src/index.ts";
 import type { Animation, Snapshot } from "../src/index.ts";
 import { box, snapshot } from "./fixtures.ts";

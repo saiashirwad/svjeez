@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mix, scene, tokens } from "svjeez";
 import { restyle } from "svjeez/page";
-import { svg } from "svjeez/tools";
+import { emitSvg } from "svjeez/render";
 import { fromTheme } from "../src/compile/theme.ts";
 import { compile, film, mergeSchemes, themeCss } from "../src/index.ts";
 import type { Target } from "../src/index.ts";
@@ -50,7 +50,7 @@ describe("compile with a theme", () => {
       { theme },
     );
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: compiled.size, duration: 1, title: "t" }, () => compiled.element),
     );
 
@@ -68,7 +68,7 @@ describe("compile with a theme", () => {
   test("without a theme the pair stays its own token", () => {
     const compiled = compile(mergeSchemes(paint("rgb(255, 255, 255)"), paint("rgb(9, 10, 12)")));
 
-    const out = svg.emit(
+    const out = emitSvg(
       scene({ size: compiled.size, duration: 1, title: "t" }, () => compiled.element),
     );
 
@@ -101,7 +101,7 @@ const target = (): Target => ({
 
 describe("film with a theme", () => {
   test("gives the page the tokens and draws its colors with them", async () => {
-    const out = svg.emit(
+    const out = emitSvg(
       await film(
         target(),
         async ({ snap }) => {

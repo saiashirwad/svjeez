@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { font, scene } from "svjeez";
-import { SceneError, svg } from "svjeez/tools";
+import { SceneError, emitSvg } from "svjeez/render";
 import type { Line } from "../src/errors.ts";
 import { drawRequirement, parseRequirement } from "../src/requirement.ts";
 import type { RequirementDoc } from "../src/requirement.ts";
@@ -158,7 +158,7 @@ describe("drawRequirement", () => {
 
     const diagram = drawRequirement(doc, { font: mono });
 
-    const markup = svg.emit(
+    const markup = emitSvg(
       scene({ size: [600, 600], duration: 1, title: "Req", loop: false }, () => diagram.node),
     );
 

@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": { "jsxImportSource": "react" },
+  "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "react" },
   "include": ["."],
   "exclude": []
 }

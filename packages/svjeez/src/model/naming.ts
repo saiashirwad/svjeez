@@ -1,13 +1,13 @@
 import type { SceneNode } from "./ir";
 
 const KINDS = {
-  group: "Group",
-  shape: "Shape",
-  text: "Text",
-  picture: "Picture",
+  group: "group",
+  shape: "shape",
+  text: "text",
+  picture: "picture",
 } as const;
 
-export const tagOf = (kind: SceneNode["kind"]): string => `<${KINDS[kind]}>`;
+export const tagOf = (kind: SceneNode["kind"]): string => `${KINDS[kind]}()`;
 
 export const nodeName = (node: SceneNode): string => {
   if (node.name !== undefined) {

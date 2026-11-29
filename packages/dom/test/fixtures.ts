@@ -1,5 +1,5 @@
-import { valueAt } from "svjeez/tools";
-import type { Model } from "svjeez/tools";
+import { valueAt } from "svjeez/render";
+import type { Model } from "svjeez/render";
 import type { ElementNode, Snapshot, TextNode } from "../src/index.ts";
 
 export const box = (props: Partial<ElementNode> = {}): ElementNode => ({

@@ -1,8 +1,6 @@
 {
   "extends": "astro/tsconfigs/strict",
   "compilerOptions": {
-    "jsx": "react-jsx",
-    "jsxImportSource": "svjeez",
     "noUncheckedIndexedAccess": true,
     "types": ["bun"],
     "customConditions": ["@svjeez/source"],
