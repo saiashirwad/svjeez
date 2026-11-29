@@ -24,15 +24,18 @@
     "build:bin": "cd packages/bin && bun scripts/build.ts",
     "scene": "bun scripts/scene.ts",
     "dev": "bun run --filter svjeez-site dev",
-    "deploy": "bun run --filter svjeez-site deploy"
+    "deploy": "bun run --filter svjeez-site deploy",
+    "deploy:apps": "cd apps && bun --bun alchemy deploy --stage prod"
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
     "@cloudflare/oxlint-config": "^0.2.0",
     "@effect/platform-bun": "^4.1.4",
     "@effect/tsgo": "0.74.1",
     "@oxlint/plugins": "^1.95.0",
     "@types/bun": "latest",
     "@types/node": "^26.6.11",
+    "alchemy": "2.0.0-beta.87",
     "effect": "^4.1.4",
     "oxfmt": "0.75.0",
     "oxlint": "^1.95.0",
