@@ -1,6 +1,6 @@
 import type { GroupedControl, StateView } from "../workspace.ts";
 import type { CircleCenter } from "../code.ts";
-import type { ControlValue } from "./api.ts";
+import type { SignalValue } from "./api.ts";
 import { el, isNumber, shown } from "./dom.ts";
 
 /*
@@ -11,8 +11,8 @@ import { el, isNumber, shown } from "./dom.ts";
 
 /** What a handle asks of the page; the same things a control in the code asks. */
 export interface StageHost {
-  readonly preview: (key: string, value: ControlValue) => void;
-  readonly commit: (key: string, value: ControlValue) => void;
+  readonly preview: (key: string, value: SignalValue) => void;
+  readonly commit: (key: string, value: SignalValue) => void;
   readonly dragging: (on: boolean) => void;
   readonly hover: (control: GroupedControl | undefined) => void;
   readonly select: (control: GroupedControl) => void;
@@ -47,7 +47,7 @@ const isPlace = (control: GroupedControl) =>
   control.group !== "derived" &&
   control.sites.length === 2 &&
   Array.isArray(control.value) &&
-  (control.prominence !== "deep" || PLACE.test(control.key));
+  (!("prominence" in control) || control.prominence !== "deep" || PLACE.test(control.key));
 
 const places = (text: string) => text.split(".")[1]?.length ?? 0;
 
@@ -55,14 +55,17 @@ const places = (text: string) => text.split(".")[1]?.length ?? 0;
 const precision = (control: GroupedControl, which: number) =>
   Math.min(
     10,
-    Math.max(places(control.sites[which]?.text ?? ""), places(String(control.range?.step ?? 0))),
+    Math.max(
+      places(control.sites[which]?.text ?? ""),
+      places(String(("range" in control && control.range?.step) || 0)),
+    ),
   );
 
 const round = (value: number, at: number) => Number(value.toFixed(at));
 
 const SVG = "http://www.w3.org/2000/svg";
 
-const pointOf = (value: ControlValue): Point | undefined =>
+const pointOf = (value: SignalValue): Point | undefined =>
   Array.isArray(value) && value.length === 2 ? [Number(value[0]), Number(value[1])] : undefined;
 
 /** Hangs the handles on the stage, over whatever SVG `svg()` says it is showing. */
@@ -75,7 +78,7 @@ export const wireStage = (
   const rings = document.createElementNS(SVG, "svg");
   const dots: Array<Dot> = [];
   /** What a handle was last dragged to, until a newer state arrives with it written. */
-  const live = new Map<string, { readonly value: ControlValue; readonly version: number }>();
+  const live = new Map<string, { readonly value: SignalValue; readonly version: number }>();
   let version = 0;
   let angles = new Map<string, number>();
 
@@ -189,7 +192,7 @@ export const wireStage = (
     const around = dot.around?.key;
     let rx = start?.[0] ?? Number(from);
     let ry = start?.[1] ?? 0;
-    let value: ControlValue = from;
+    let value: SignalValue = from;
     let last = { x: down.clientX, y: down.clientY };
     let moved = false;
 
@@ -325,7 +328,7 @@ export const wireStage = (
       if (
         control.kind !== "number" ||
         control.group === "derived" ||
-        control.prominence === "deep"
+        ("prominence" in control && control.prominence === "deep")
       ) {
         continue;
       }

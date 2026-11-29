@@ -1,4 +1,4 @@
-import type { ControlValue } from "@svjeez/live";
+import type { SignalValue } from "@svjeez/live";
 import type { GroupedControl, LaneEase, LaneView } from "../workspace.ts";
 import { curvePath } from "./ease.ts";
 import { el, isElement, shown } from "./dom.ts";
@@ -7,8 +7,8 @@ import type { LaneGroup, Row } from "./lanes.ts";
 
 export interface TimelineHost {
   readonly jump: (time: number) => void;
-  readonly preview: (key: string, value: ControlValue) => void;
-  readonly commit: (key: string, value: ControlValue) => void;
+  readonly preview: (key: string, value: SignalValue) => void;
+  readonly commit: (key: string, value: SignalValue) => void;
   /** The pointer is over a lane written on this line, or over none. */
   readonly line: (line: number | undefined) => void;
   /** The pointer is over a move written with these signals, or over none: their literals light up. */
@@ -261,7 +261,7 @@ const live = (
   }
 
   const keys = [move.key, ...[move.target, move.ease].flatMap((part) => (part ? [part.key] : []))];
-  const line = move.control?.line;
+  const line = move.control && "line" in move.control ? move.control.line : undefined;
 
   bar.addEventListener("pointerenter", () => {
     host.literals(keys);
@@ -430,7 +430,7 @@ const goalOf = (target: GroupedControl, unit: string, host: TimelineHost): HTMLE
 
   const from = Number(target.value);
 
-  const { min, max, step } = target.range ?? {
+  const { min, max, step } = ("range" in target && target.range) || {
     min: 0,
     max: Math.max(1, Math.abs(from) * 2),
     step: 0.01,

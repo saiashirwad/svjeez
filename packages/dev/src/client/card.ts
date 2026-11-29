@@ -193,8 +193,9 @@ export const showCard = (
 
   if (use) {
     const file = control.sites[0]?.file.split("/").pop() ?? "";
-    const where = file + (control.line === undefined ? "" : ":" + control.line);
-    const uses = control.uses?.length ?? 0;
+    const line = "line" in control ? control.line : undefined;
+    const where = file + (line === undefined ? "" : ":" + line);
+    const uses = ("uses" in control && control.uses?.length) || 0;
     const link = el("button", "tip-link", where);
 
     link.type = "button";

@@ -1,4 +1,4 @@
-import type { ControlValue } from "@svjeez/live";
+import type { SignalValue } from "@svjeez/live";
 import type { Token } from "../code.ts";
 import type { GroupedControl, Mark } from "../workspace.ts";
 import { hideCard, showCard } from "./card.ts";
@@ -16,8 +16,8 @@ import { el, escapeHtml, isBoolean, isElement, isNumber, isSpan, isText } from "
  */
 
 export interface CodeHost {
-  readonly preview: (key: string, value: ControlValue) => void;
-  readonly commit: (key: string, value: ControlValue) => void;
+  readonly preview: (key: string, value: SignalValue) => void;
+  readonly commit: (key: string, value: SignalValue) => void;
   readonly dragging: (on: boolean) => void;
   /** A literal was clicked without dragging: show it in the inspector. */
   readonly select: (control: GroupedControl, at: HTMLElement) => void;
@@ -150,7 +150,7 @@ const literalHtml = (text: string, tokens: ReadonlyArray<Token>, literal: Litera
     '" data-kind="' +
     kind +
     '" data-prom="' +
-    (control?.prominence ?? "named") +
+    ((control && "prominence" in control && control.prominence) || "named") +
     '"';
 
   return '<span class="' + (use ? "lit use" : "lit") + '"' + attrs + ">" + inside + "</span>";
@@ -262,9 +262,12 @@ const crossGlyph = (): SVGSVGElement => {
   return svg;
 };
 
+const isDeep = (control: GroupedControl) =>
+  "prominence" in control && control.prominence === "deep";
+
 /** Adds a color's swatch, an ease's curve or a point's crosshair in front of its literal. */
 const decorate = (node: HTMLElement, control: GroupedControl) => {
-  const deep = control.prominence === "deep" ? " deep" : "";
+  const deep = isDeep(control) ? " deep" : "";
   const use = isUse(node);
 
   if (control.kind === "color" && isText(control.value)) {
@@ -329,7 +332,7 @@ const snap = (value: number, step: number): number => {
 const written = (value: number, was: string, step: number): string =>
   value.toFixed(Math.min(6, Math.max(decimalsOf(was), decimalsOf(String(step)))));
 
-const isPoint = (value: ControlValue): value is readonly [number, number] => Array.isArray(value);
+const isPoint = (value: SignalValue): value is readonly [number, number] => Array.isArray(value);
 
 /** The number at one site of a control: the value, a span's start or length, or a point's x or y. */
 const numberAt = (control: GroupedControl, site: number): number | undefined => {
@@ -350,7 +353,7 @@ const numberAt = (control: GroupedControl, site: number): number | undefined => 
   return undefined;
 };
 
-const withNumber = (value: ControlValue, site: number, next: number): ControlValue => {
+const withNumber = (value: SignalValue, site: number, next: number): SignalValue => {
   if (isSpan(value)) {
     return site === 1 ? { ...value, duration: next } : { ...value, start: next };
   }
@@ -385,7 +388,7 @@ const axisOf = (control: GroupedControl, site: number, vertical: boolean): Axis 
   const was = control.sites[site]?.text ?? String(from);
   const point = control.kind === "vec";
   const guess = { min: 0, max: Math.max(point ? 10 : 1, Math.abs(from) * 2), step: 0.01 };
-  const range = control.range ?? guess;
+  const range = ("range" in control && control.range) || guess;
   const step = control.kind === "span" ? 0.01 : point ? 10 ** -decimalsOf(was) : range.step;
 
   const rate = point
@@ -510,7 +513,7 @@ export const wireSource = (
     host.hover(found?.control);
     window.clearTimeout(dwell);
 
-    if (!found || !(found.use || found.control.prominence === "deep")) {
+    if (!found || !(found.use || isDeep(found.control))) {
       hideCard();
 
       return;
@@ -534,7 +537,7 @@ export const wireSource = (
   container.addEventListener("contextmenu", (event) => {
     const found = target(event);
 
-    if (!found || found.control.prominence !== "deep") {
+    if (!found || !isDeep(found.control)) {
       return;
     }
     event.preventDefault();
@@ -609,7 +612,7 @@ export const wireSource = (
     const echoes = nodesOf(control.key).filter((node) => node !== lit);
     let moved = false;
     let changed = false;
-    let value: ControlValue = control.value;
+    let value: SignalValue = control.value;
 
     down.preventDefault();
     grab.setPointerCapture(down.pointerId);

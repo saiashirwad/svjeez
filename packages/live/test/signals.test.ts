@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import {
   InvalidValue,
+  Signal,
   StaleSource,
   applySplices,
   assign,
@@ -16,7 +17,7 @@ import {
   write,
   writeAll,
 } from "../src/index.ts";
-import type { Files, Signal, SignalKind, SignalValue, Signals } from "../src/index.ts";
+import type { Files, SignalKind, SignalValue, Signals } from "../src/index.ts";
 
 const example = (name: string): Promise<Files> => {
   const path = new URL("../../../examples/" + name + "/index.ts", import.meta.url).pathname;
@@ -105,9 +106,22 @@ const ofKind = (found: Signals, kind: SignalKind): Signal => {
 const written = (signal: Signal, value: SignalValue, source: Files = files) =>
   Effect.runPromise(
     write(signal, value).pipe(Effect.flatMap((splices) => applySplices(source, splices))),
-  ).then((out) => out[signal.file] ?? "");
+  ).then((out) => out[signal.sites[0].file] ?? "");
 
 describe("discover", () => {
+  test("every signal it finds is a valid Signal", () => {
+    expect(Object.values(signals).every(Schema.is(Signal))).toBe(true);
+  });
+
+  test("a signal's value and sites are fixed by its kind", () => {
+    const named = { key: "x", label: "x", origin: "const", prominence: "named", line: 1 } as const;
+    const body = { kind: "boolean", value: { start: 0, duration: 1 }, sites: [] } as const;
+    // @ts-expect-error a boolean signal holds a boolean, at one site
+    const wrong: Signal = { ...named, ...body };
+
+    expect(Schema.is(Signal)(wrong)).toBe(false);
+  });
+
   test("finds top-level constants first, then params, spans and props, in source order", () => {
     const named = Object.values(signals).filter((signal) => signal.prominence === "named");
 
@@ -528,12 +542,12 @@ describe("across files", () => {
       value: "#0A6CFF",
       origin: "field",
       prominence: "named",
-      file: colors,
     });
     expect(blue?.sites[0]?.file).toBe(colors);
     expect(blue?.uses).toHaveLength(1);
     expect(blue?.uses?.[0]).toMatchObject({ file: entry, text: "theme.blue" });
-    expect(found["theme.dark.blue"]).toMatchObject({ value: "#5EA0FF", file: colors });
+    expect(found["theme.dark.blue"]).toMatchObject({ value: "#5EA0FF" });
+    expect(found["theme.dark.blue"]?.sites[0]?.file).toBe(colors);
   });
 
   test("a write to it lands in colors.ts and leaves the scene alone", async () => {
@@ -545,8 +559,10 @@ describe("across files", () => {
     );
 
     expect(after[entry]).toBe(derived[entry]);
-    expect(after[blue.file]).toBe(
-      (derived[blue.file] ?? "").replace('blue: "#0A6CFF"', 'blue: "#112233"'),
+    const colors = blue.sites[0].file;
+
+    expect(after[colors]).toBe(
+      (derived[colors] ?? "").replace('blue: "#0A6CFF"', 'blue: "#112233"'),
     );
   });
 
@@ -563,25 +579,58 @@ describe("motion chains", () => {
   test("each step of a track is a span with its target and curve", async () => {
     const [derived, entry] = await project("derived", "theme.ts", "colors.ts");
     const found = discover(derived, entry);
-    const text = derived[entry] ?? "";
 
     expect(found["theta.step0"]).toMatchObject({
       kind: "span",
       origin: "chain",
       prominence: "named",
       value: { start: 0.3, duration: 4 },
-      step: { index: 0, chain: "theta" },
+      step: {
+        index: 0,
+        chain: "theta",
+        kind: "to",
+        target: "theta.step0.target",
+        ease: "theta.step0.ease",
+      },
     });
     expect(found["theta.step0"]?.sites.map((site) => site.text)).toEqual(["0.3", "4"]);
-    expect(found["theta.step0"]?.step?.target?.text).toBe("360");
-    expect(found["theta.step0"]?.step?.target?.from).toBe(text.indexOf("360"));
-    expect(found["theta.step0"]?.step?.ease?.text).toBe("ease.inOut");
     expect(found["theta.step1"]).toMatchObject({
       kind: "number",
       value: 1.2,
-      step: { index: 1, chain: "theta" },
+      step: { index: 1, chain: "theta", kind: "rewind", ease: "theta.step1.ease" },
     });
-    expect(found["theta.step1"]?.step?.ease?.text).toBe("ease.inOut");
+    expect(found["theta.step1"]?.step?.target).toBeUndefined();
+  });
+
+  test("a step's target and curve are deep signals of their own, labelled by the step", async () => {
+    const [derived, entry] = await project("derived", "theme.ts", "colors.ts");
+    const found = discover(derived, entry);
+    const text = derived[entry] ?? "";
+
+    expect(found["theta.step0.target"]).toMatchObject({
+      kind: "number",
+      value: 360,
+      origin: "chain",
+      prominence: "deep",
+      label: "theta step 1 target",
+      range: { min: 0, max: 720, step: 1 },
+    });
+    expect(found["theta.step0.target"]?.sites[0]?.from).toBe(text.indexOf("360"));
+    expect(found["theta.step0.ease"]).toMatchObject({
+      kind: "ease",
+      value: "ease.inOut",
+      label: "theta step 1 ease",
+    });
+    expect(found["theta.step0.ease"]?.step).toBeUndefined();
+
+    const color = discover(
+      { "a.ts": 'const c = track("#000").to("#FFAA00", span(0, 1)).to(`x`, span(1, 1));' },
+      "a.ts",
+    );
+
+    expect(color["c.step0.target"]).toMatchObject({ kind: "color", value: "#FFAA00" });
+    expect(color["c.step1"]?.step?.target).toBeUndefined();
+    expect(Object.keys(color).some((key) => key.startsWith("c.step1."))).toBe(false);
   });
 
   test("the pieces of a step are edited at their own sites", async () => {
@@ -605,11 +654,12 @@ describe("motion chains", () => {
       "a.ts",
     );
 
-    expect(Object.keys(found).filter((key) => found[key]?.origin === "chain")).toEqual(["t.step1"]);
-    expect(found["t.step1"]?.step?.target?.text).toBe("7");
+    expect(Object.keys(found).filter((key) => found[key]?.step)).toEqual(["t.step1"]);
+    expect(found["t.step1"]?.step?.target).toBe("t.step1.target");
+    expect(found["t.step1.target"]?.sites[0]?.text).toBe("7");
     expect(
       Object.values(found)
-        .filter((s) => s.prominence === "deep")
+        .filter((s) => s.prominence === "deep" && s.origin !== "chain")
         .map((s) => s.value),
     ).toEqual([{ start: 2, duration: 1 }, 0, 5, 1, "ease.out"]);
   });
@@ -624,10 +674,17 @@ describe("motion chains", () => {
       kind: "number",
       value: 0.4,
       origin: "chain",
-      step: { index: 1, chain: "k" },
+      step: {
+        index: 1,
+        chain: "k",
+        kind: "frame",
+        target: "k.frame1.target",
+        ease: "k.frame1.ease",
+      },
     });
-    expect(found["k.frame1"]?.step?.target?.text).toBe("-30");
-    expect(found["k.frame1"]?.step?.ease?.text).toBe("ease.out");
+    expect(found["k.frame1.target"]).toMatchObject({ kind: "number", value: -30 });
+    expect(found["k.frame1.target"]?.sites[0]?.text).toBe("-30");
+    expect(found["k.frame1.ease"]).toMatchObject({ kind: "ease", value: "ease.out" });
   });
 });
 

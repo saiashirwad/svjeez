@@ -4,7 +4,7 @@ import type { HttpClient } from "effect/http";
 import { loopLength, seek } from "svjeez/page";
 import type { GroupedControl, Preview, StateView, Variant } from "../workspace.ts";
 import { api, isError } from "./api.ts";
-import type { ControlValue } from "./api.ts";
+import type { SignalValue } from "./api.ts";
 import { renderControls, sweeps } from "./controls.ts";
 import type { Host } from "./controls.ts";
 import {
@@ -647,7 +647,7 @@ reset.addEventListener("click", () => run(resetAll()));
 
 /** At most one preview in flight; while one builds, only the newest value waits to go next. */
 let inflight = false;
-let queued: { readonly key: string; readonly value: ControlValue } | undefined;
+let queued: { readonly key: string; readonly value: SignalValue } | undefined;
 
 const showPreview = (preview: Preview) => {
   stale = true;
@@ -707,13 +707,13 @@ const pump = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HttpC
   }
 });
 
-const preview = (key: string, value: ControlValue) => {
+const preview = (key: string, value: SignalValue) => {
   gesture = gesture ?? performance.now();
   queued = { key, value };
   run(pump());
 };
 
-const commit = Effect.fnUntraced(function* (key: string, value: ControlValue) {
+const commit = Effect.fnUntraced(function* (key: string, value: SignalValue) {
   queued = undefined;
   gesture = undefined;
   epoch++;
@@ -768,7 +768,7 @@ const drawVariants = () => {
     return;
   }
   const { control, list } = shownVariants;
-  const keep = (value: ControlValue) => () => run(commit(control.key, value));
+  const keep = (value: SignalValue) => () => run(commit(control.key, value));
 
   variantsTitle.textContent = across
     ? "Across its range and the scene's time · click one to keep it"
@@ -827,9 +827,9 @@ for (const button of acrossBox.querySelectorAll<HTMLElement>("button")) {
   });
 }
 
-const isPoint = (value: ControlValue): value is readonly [number, number] => Array.isArray(value);
+const isPoint = (value: SignalValue): value is readonly [number, number] => Array.isArray(value);
 
-const labelOf = (value: ControlValue): string => {
+const labelOf = (value: SignalValue): string => {
   if (isPoint(value)) {
     return value.map(shown).join(", ");
   }
@@ -849,11 +849,7 @@ const showInspector = (control: GroupedControl, ask: boolean) => {
   inspector.hidden = false;
   inspectTitle.replaceChildren(
     el("h2", "", "Selected"),
-    el(
-      "span",
-      "",
-      control.line === undefined ? control.kind : control.kind + " · line " + control.line,
-    ),
+    el("span", "", "line" in control ? control.kind + " · line " + control.line : control.kind),
   );
   renderControls(inspectControl, [control], { ...host, focus: () => {} });
 
@@ -1098,7 +1094,7 @@ Object.assign(window, {
   svjeezDev: {
     jump,
     preview,
-    commit: (key: string, value: ControlValue) => runtime.runPromise(commit(key, value)),
+    commit: (key: string, value: SignalValue) => runtime.runPromise(commit(key, value)),
     state: () => state,
     stale: () => stale,
   },

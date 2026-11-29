@@ -5,7 +5,6 @@ import {
   candidatesFor,
   discover,
   extract,
-  guessRange,
   importsOf,
   isSpan,
   valuesOf,
@@ -14,14 +13,13 @@ import {
 } from "@svjeez/live";
 import type {
   Control,
-  ControlValue,
   ControlView,
   Controls,
   Files,
   InvalidValue,
   Signal,
+  SignalValue,
   Signals,
-  Site,
   Splice,
   StaleSource,
 } from "@svjeez/live";
@@ -109,9 +107,7 @@ export interface LaneView extends Omit<LaneReport, "spans"> {
 
 export type Group = "derived" | "const" | "field" | "param" | "span" | "prop" | "chain" | "literal";
 
-export interface GroupedControl extends ControlView {
-  readonly group: Group;
-}
+export type GroupedControl = ControlView & { readonly group: Group };
 
 export interface Mark {
   readonly key: string;
@@ -160,7 +156,7 @@ export interface Preview {
 }
 
 export interface Variant {
-  readonly value: ControlValue;
+  readonly value: SignalValue;
   readonly svg?: string;
   readonly error?: string;
 }
@@ -183,56 +179,12 @@ const groupOf = (control: Control): Group =>
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
-const HEX = /^(["'])(#[0-9A-Fa-f]{3}|#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{8})\1$/;
-
-/** A chain step's target or curve literal as a signal of its own, so it can be written like any other. */
-const partOf = (owner: Signal, part: "target" | "ease", site: Site): Signal | undefined => {
-  const base = {
-    key: owner.key + "." + part,
-    origin: "chain",
-    prominence: "deep",
-    sites: [site],
-    file: site.file,
-    line: owner.line,
-  } as const;
-
-  const label =
-    (owner.step?.chain ?? owner.key) + " step " + ((owner.step?.index ?? 0) + 1) + " " + part;
-
-  if (part === "ease") {
-    return { ...base, kind: "ease", value: site.text, label };
-  }
-  const number = Number(site.text.replaceAll("_", ""));
-
-  if (site.text.trim() !== "" && Number.isFinite(number)) {
-    return { ...base, kind: "number", value: number, label, range: guessRange(number, site.text) };
-  }
-
-  const hex = HEX.exec(site.text)?.[2];
-
-  return hex ? { ...base, kind: "color", value: hex, label } : undefined;
-};
-
-/** The signals with each chain step's target and curve added: `theta.step0.target`, `theta.step0.ease`. */
-const withParts = (signals: Signals): Signals => {
-  const parts = Object.values(signals).flatMap((signal) =>
-    signal.step
-      ? [
-          signal.step.target && partOf(signal, "target", signal.step.target),
-          signal.step.ease && partOf(signal, "ease", signal.step.ease),
-        ].flatMap((part) => (part ? [part] : []))
-      : [],
-  );
-
-  return { ...signals, ...Object.fromEntries(parts.map((part) => [part.key, part])) };
-};
-
 /** A chain step is a time, not a keyframe's: those make no moves of their own. */
 const stepsOf = (signals: Signals): Map<string, Array<Signal>> => {
   const chains = new Map<string, Array<Signal>>();
 
   for (const signal of Object.values(signals)) {
-    if (signal.step && signal.origin === "chain" && !/\.frame\d+(?:@|$)/.test(signal.key)) {
+    if (signal.step && signal.step.kind !== "frame") {
       chains.set(signal.step.chain, [...(chains.get(signal.step.chain) ?? []), signal]);
     }
   }
@@ -261,7 +213,7 @@ const alignChain = (
     const found = new Map<number, string>();
     let from = 0;
 
-    if (lane.source && steps[0]?.file !== lane.source.file) {
+    if (lane.source && steps[0]?.sites[0].file !== lane.source.file) {
       continue;
     }
 
@@ -321,7 +273,7 @@ const lanesOf = (
             (signal) =>
               signal.origin !== "chain" &&
               fits(signal, span) &&
-              (lane.source === undefined || signal.file === lane.source.file),
+              (lane.source === undefined || signal.sites[0].file === lane.source.file),
           )
           .sort((a, b) => Math.abs(a.line - line) - Math.abs(b.line - line));
 
@@ -336,7 +288,7 @@ const lanesOf = (
   });
 };
 
-const isNumberValue = (value: ControlValue): value is number => typeof value === "number";
+const isNumberValue = (value: SignalValue): value is number => typeof value === "number";
 
 const round = (value: number, step: number) => {
   const places = Math.max(0, Math.ceil(-Math.log10(step)));
@@ -345,7 +297,7 @@ const round = (value: number, step: number) => {
 };
 
 /** A control value as the person wrote it, for a log label. */
-const shown = (value: ControlValue): string =>
+const shown = (value: SignalValue): string =>
   isSpan(value)
     ? "span(" + value.start + ", " + value.duration + ")"
     : Array.isArray(value)
@@ -357,8 +309,9 @@ export const sweep = (
   control: ControlView,
   signals: Signals,
   count = 5,
-): ReadonlyArray<ControlValue> => {
-  const { value, range } = control;
+): ReadonlyArray<SignalValue> => {
+  const { value } = control;
+  const range = "range" in control ? control.range : undefined;
 
   if (control.kind === "ease") {
     return EASES;
@@ -368,7 +321,7 @@ export const sweep = (
     return [false, true];
   }
 
-  if (control.options) {
+  if ("options" in control && control.options) {
     return control.options;
   }
 
@@ -419,7 +372,7 @@ const viewsOf = (open: Open): Array<GroupedControl> => {
 /** What the source says, rendered: the signals and controls it declares, and what it builds to. */
 const read = (file: string, text: string, built: Built | BuildFailed, others: Files): Open => {
   const files = { ...others, [file]: text };
-  const signals = withParts(discover(files, file));
+  const signals = discover(files, file);
   const failed = isBuildFailed(built) ? built : undefined;
   const made = isBuildFailed(built) ? undefined : built;
   let controls: Controls = signals;
@@ -455,9 +408,9 @@ export interface WorkspaceShape {
   readonly open: (file: string) => Effect.Effect<StateView, Failure>;
   readonly preview: (
     key: string,
-    value: ControlValue,
+    value: SignalValue,
   ) => Effect.Effect<Preview | { readonly stale: true }, Failure>;
-  readonly commit: (key: string, value: ControlValue) => Effect.Effect<StateView, Failure>;
+  readonly commit: (key: string, value: SignalValue) => Effect.Effect<StateView, Failure>;
   /** Turns a literal into a constant named `name`: both edits are one entry in the log. */
   readonly extract: (key: string, name: string) => Effect.Effect<StateView, Failure>;
   readonly variants: (key: string) => Effect.Effect<ReadonlyArray<Variant>, Failure>;
@@ -650,7 +603,7 @@ const makeWorkspace = (
         : refuse("The scene has no control " + key + " now. It may have been renamed.");
 
     /** The files a control set to `value` would change, by path, with the text each would have. */
-    const changesFor = (open: Open, key: string, value: ControlValue) =>
+    const changesFor = (open: Open, key: string, value: SignalValue) =>
       Effect.gen(function* () {
         const control = yield* controlOf(open, key);
 

@@ -11,7 +11,20 @@ export type { Allowlist, CompileOptions } from "./compile.ts";
 export { describe } from "./describe.ts";
 
 export {
+  ControlView,
   EASES,
+  Hint,
+  Origin,
+  Point,
+  Prominence,
+  Signal,
+  SignalKind,
+  SignalValue,
+  Signals,
+  Site,
+  Span,
+  Splice,
+  Step,
   applySplices,
   asEdits,
   assign,
@@ -33,25 +46,11 @@ export {
 
 export type {
   Control,
-  ControlValue,
-  ControlView,
   Controls,
   DeriveOptions,
   Derived,
-  Hint,
   NumberControl,
-  Origin,
   Pad,
-  Point,
-  Prominence,
-  Signal,
-  SignalKind,
-  SignalValue,
-  Signals,
-  Site,
-  Span,
-  Splice,
-  Step,
   Values,
 } from "./signals.ts";
 
@@ -86,4 +85,4 @@ export type {
   WorkerLoaderOptions,
 } from "./worker-loader.ts";
 
-export type * from "./types.ts";
+export * from "./types.ts";

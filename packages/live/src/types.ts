@@ -1,3 +1,5 @@
+import { Schema } from "effect";
+
 /** Plain data only: everything here survives `JSON.stringify`, so a facade, an MCP server or another language can use it. */
 
 export type Json = string | number | boolean | null | ReadonlyArray<Json> | JsonObject;
@@ -6,45 +8,59 @@ export interface JsonObject {
   readonly [key: string]: Json;
 }
 
+export const Json: Schema.Codec<Json> = Schema.Json;
+
 /** A JSON Schema document. */
 export type JsonSchema = JsonObject;
 
 /** An element's id: `"note"`, or `"card.ts#NoteCard/note"` when written inside the component `NoteCard` of `card.ts`. */
 export type Id = string;
 
-export type Files = Readonly<Record<string, string>>;
+export const Files = Schema.Record(Schema.String, Schema.String);
+export type Files = typeof Files.Type;
 
 /** Offsets are UTF-16 code units into the file's text, as `String.prototype.slice` counts them. */
-export interface Range {
-  readonly file: string;
-  readonly from: number;
-  readonly to: number;
-}
+export const Range = Schema.Struct({ file: Schema.String, from: Schema.Int, to: Schema.Int });
+export type Range = typeof Range.Type;
 
-export type Position = number | { readonly after: Id };
+export const Position = Schema.Union([Schema.Int, Schema.Struct({ after: Schema.String })]);
+export type Position = typeof Position.Type;
 
-export type Edit =
-  | { readonly op: "set"; readonly target: Id; readonly prop: string; readonly value: Json }
-  | { readonly op: "unset"; readonly target: Id; readonly prop: string }
-  | {
-      readonly op: "insert";
-      readonly parent: Id;
-      readonly at: Position;
-      readonly element: {
-        readonly component: string;
-        readonly id: Id;
-        readonly props?: Readonly<Record<string, Json>>;
-        /** The module that exports `component`. When the file does not import it yet, `import { component } from "from"` is added. */
-        readonly from?: string;
-      };
-    }
-  | { readonly op: "remove"; readonly target: Id }
-  | { readonly op: "move"; readonly target: Id; readonly parent: Id; readonly at: Position }
-  | { readonly op: "rename"; readonly target: Id; readonly to: Id }
+export const Edit = Schema.Union([
+  Schema.Struct({
+    op: Schema.Literal("set"),
+    target: Schema.String,
+    prop: Schema.String,
+    value: Json,
+  }),
+  Schema.Struct({ op: Schema.Literal("unset"), target: Schema.String, prop: Schema.String }),
+  Schema.Struct({
+    op: Schema.Literal("insert"),
+    parent: Schema.String,
+    at: Position,
+    element: Schema.Struct({
+      component: Schema.String,
+      id: Schema.String,
+      props: Schema.optionalKey(Schema.Record(Schema.String, Json)),
+      /** The module that exports `component`. When the file does not import it yet, `import { component } from "from"` is added. */
+      from: Schema.optionalKey(Schema.String),
+    }),
+  }),
+  Schema.Struct({ op: Schema.Literal("remove"), target: Schema.String }),
+  Schema.Struct({
+    op: Schema.Literal("move"),
+    target: Schema.String,
+    parent: Schema.String,
+    at: Position,
+  }),
+  Schema.Struct({ op: Schema.Literal("rename"), target: Schema.String, to: Schema.String }),
   /** Replaces a whole file, or creates it. */
-  | { readonly op: "replaceFile"; readonly file: string; readonly text: string };
+  Schema.Struct({ op: Schema.Literal("replaceFile"), file: Schema.String, text: Schema.String }),
+]);
+export type Edit = typeof Edit.Type;
 
-export type ReadOnlyReason = "param" | "expression" | "spread";
+export const ReadOnlyReason = Schema.Literals(["param", "expression", "spread"]);
+export type ReadOnlyReason = typeof ReadOnlyReason.Type;
 
 export type Prop =
   | {

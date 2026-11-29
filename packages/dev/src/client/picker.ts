@@ -1,4 +1,4 @@
-import type { ControlValue } from "@svjeez/live";
+import type { SignalValue } from "@svjeez/live";
 import type { GroupedControl } from "../workspace.ts";
 import { NAMED, bezierOf, bezierText, curveGlyph, curvePath } from "./ease.ts";
 import type { Bezier } from "./ease.ts";
@@ -10,8 +10,8 @@ import { el, isElement } from "./dom.ts";
  */
 
 export interface PickerHost {
-  readonly preview: (key: string, value: ControlValue) => void;
-  readonly commit: (key: string, value: ControlValue) => void;
+  readonly preview: (key: string, value: SignalValue) => void;
+  readonly commit: (key: string, value: SignalValue) => void;
   /** Back to what the file says: the picker closed without choosing. */
   readonly revert: () => void;
   /** Show this text in the literal while it previews. */

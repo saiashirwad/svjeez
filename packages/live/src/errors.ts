@@ -1,66 +1,96 @@
-import { Data } from "effect";
-import type { Id, Range, ReadOnlyReason } from "./types.ts";
+import { Schema } from "effect";
+import { Range, ReadOnlyReason } from "./types.ts";
 
-export class ParseError extends Data.TaggedError("ParseError")<{
-  readonly file: string;
-  readonly line: number;
-  readonly col: number;
-  readonly message: string;
-}> {}
+const Located = {
+  file: Schema.String,
+  line: Schema.Int,
+  col: Schema.Int,
+  message: Schema.String,
+};
 
-export class CompileError extends Data.TaggedError("CompileError")<{
-  readonly file: string;
-  readonly line: number;
-  readonly col: number;
-  readonly message: string;
-}> {}
+export class ParseError extends Schema.TaggedError<ParseError, { readonly brand: unique symbol }>()(
+  "ParseError",
+  Located,
+) {}
 
-export class RenderError extends Data.TaggedError("RenderError")<{
-  readonly message: string;
-  readonly node?: Id;
-}> {}
+export class CompileError extends Schema.TaggedError<
+  CompileError,
+  { readonly brand: unique symbol }
+>()("CompileError", Located) {}
 
-export class UnknownId extends Data.TaggedError("UnknownId")<{
-  readonly target: Id;
-}> {}
+export class RenderError extends Schema.TaggedError<
+  RenderError,
+  { readonly brand: unique symbol }
+>()("RenderError", {
+  message: Schema.String,
+  node: Schema.optionalKey(Schema.String),
+}) {}
 
-export class NotEditable extends Data.TaggedError("NotEditable")<{
-  readonly target: Id;
-  readonly prop: string;
-  readonly reason: ReadOnlyReason;
-}> {}
+export class UnknownId extends Schema.TaggedError<UnknownId, { readonly brand: unique symbol }>()(
+  "UnknownId",
+  {
+    target: Schema.String,
+  },
+) {}
 
-export class InvalidValue extends Data.TaggedError("InvalidValue")<{
-  readonly target: Id;
-  readonly prop: string;
-  readonly issue: string;
-}> {}
+export class NotEditable extends Schema.TaggedError<
+  NotEditable,
+  { readonly brand: unique symbol }
+>()("NotEditable", {
+  target: Schema.String,
+  prop: Schema.String,
+  reason: ReadOnlyReason,
+}) {}
 
-export class DuplicateId extends Data.TaggedError("DuplicateId")<{
-  readonly id: Id;
-  readonly ranges: readonly [Range, Range];
-}> {}
+export class InvalidValue extends Schema.TaggedError<
+  InvalidValue,
+  { readonly brand: unique symbol }
+>()("InvalidValue", {
+  target: Schema.String,
+  prop: Schema.String,
+  issue: Schema.String,
+}) {}
 
-export class StaleSource extends Data.TaggedError("StaleSource")<{
-  readonly file: string;
-  readonly expected: string;
-  readonly actual: string;
-}> {}
+export class DuplicateId extends Schema.TaggedError<
+  DuplicateId,
+  { readonly brand: unique symbol }
+>()("DuplicateId", {
+  id: Schema.String,
+  ranges: Schema.Tuple([Range, Range]),
+}) {}
+
+export class StaleSource extends Schema.TaggedError<
+  StaleSource,
+  { readonly brand: unique symbol }
+>()("StaleSource", {
+  file: Schema.String,
+  expected: Schema.String,
+  actual: Schema.String,
+}) {}
 
 /** A `beforeEdit` hook refused an edit. */
-export class Denied extends Data.TaggedError("Denied")<{
-  readonly reason: string;
-}> {}
+export class Denied extends Schema.TaggedError<Denied, { readonly brand: unique symbol }>()(
+  "Denied",
+  {
+    reason: Schema.String,
+  },
+) {}
 
 /** A `validate` hook refused the state an edit would produce. */
-export class Rejected extends Data.TaggedError("Rejected")<{
-  readonly reason: string;
-  readonly node?: Id;
-}> {}
+export class Rejected extends Schema.TaggedError<Rejected, { readonly brand: unique symbol }>()(
+  "Rejected",
+  {
+    reason: Schema.String,
+    node: Schema.optionalKey(Schema.String),
+  },
+) {}
 
 /** An `afterEdit` hook could not keep an edit, so the session keeps its old state. */
-export class StorageError extends Data.TaggedError("StorageError")<{
-  readonly reason: string;
-}> {}
+export class StorageError extends Schema.TaggedError<
+  StorageError,
+  { readonly brand: unique symbol }
+>()("StorageError", {
+  reason: Schema.String,
+}) {}
 
 export type EditError = UnknownId | NotEditable | InvalidValue | DuplicateId | StaleSource;

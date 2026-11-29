@@ -1,4 +1,5 @@
 import { BunHttpServer } from "@effect/platform-bun";
+import { SignalValue } from "@svjeez/live";
 import { Cause, Duration, Effect, Schema, Stream } from "effect";
 import type { Scope } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -6,15 +7,7 @@ import type { HttpServerError } from "effect/http/HttpServerError";
 import { messageOf } from "./workspace.ts";
 import type { Failure, WorkspaceShape } from "./workspace.ts";
 
-const Value = Schema.Union([
-  Schema.Finite,
-  Schema.String,
-  Schema.Boolean,
-  Schema.Struct({ start: Schema.Finite, duration: Schema.Finite }),
-  Schema.Tuple([Schema.Finite, Schema.Finite]),
-]);
-
-const SetBody = Schema.Struct({ key: Schema.String, value: Value });
+const SetBody = Schema.Struct({ key: Schema.String, value: SignalValue });
 const KeyBody = Schema.Struct({ key: Schema.String });
 const OpenBody = Schema.Struct({ file: Schema.String });
 const ExtractBody = Schema.Struct({ key: Schema.String, name: Schema.String });

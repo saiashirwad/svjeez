@@ -1,14 +1,14 @@
-import type { ControlValue, Span } from "@svjeez/live";
+import type { SignalValue, Span } from "@svjeez/live";
 
 /** Small DOM helpers for the page. */
 
-export const isNumber = (value: ControlValue): value is number => typeof value === "number";
+export const isNumber = (value: SignalValue): value is number => typeof value === "number";
 
-export const isText = (value: ControlValue): value is string => typeof value === "string";
+export const isText = (value: SignalValue): value is string => typeof value === "string";
 
-export const isBoolean = (value: ControlValue): value is boolean => typeof value === "boolean";
+export const isBoolean = (value: SignalValue): value is boolean => typeof value === "boolean";
 
-export const isSpan = (value: ControlValue): value is Span =>
+export const isSpan = (value: SignalValue): value is Span =>
   typeof value === "object" && "duration" in value;
 
 /** Whether a DOM value is an element: `nodeType` is 1, without `instanceof`. */

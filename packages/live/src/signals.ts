@@ -1,12 +1,12 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { Effect, Result } from "effect";
-import type { Interval } from "svjeez";
+import { Effect, Result, Schema } from "effect";
 import { InvalidValue, StaleSource } from "./errors.ts";
 import { canonical, isRelative, resolveRelative } from "./paths.ts";
 import { importsIn, keyOf, literalOf, parseTrees, syntax, textOf } from "./source.ts";
 import type { Literal } from "./source.ts";
 import { isNumber, isString } from "./text.ts";
-import type { Edit, Files, Json, JsonObject, Range } from "./types.ts";
+import { Range } from "./types.ts";
+import type { Edit, Files, Json, JsonObject } from "./types.ts";
 
 /*
  * Signals: every constant a scene is written with, found in its source text and written back as the smallest edit.
@@ -14,72 +14,121 @@ import type { Edit, Files, Json, JsonObject, Range } from "./types.ts";
  * composes them into controls, and turns a control's new value into text edits.
  */
 
-export type SignalKind = "number" | "color" | "text" | "boolean" | "ease" | "span" | "vec";
+export const SignalKind = Schema.Literals([
+  "number",
+  "color",
+  "text",
+  "boolean",
+  "ease",
+  "span",
+  "vec",
+]);
+export type SignalKind = typeof SignalKind.Type;
 
 /**
  * Where a signal came from: a top-level `const`, the scene's `params`, a `span(…)` call, a literal prop, a field
  * of an object or list const, a literal anywhere else, or a step of a `track(…)` chain.
  */
-export type Origin = "const" | "param" | "span" | "prop" | "literal" | "field" | "chain";
+export const Origin = Schema.Literals([
+  "const",
+  "param",
+  "span",
+  "prop",
+  "literal",
+  "field",
+  "chain",
+]);
+export type Origin = typeof Origin.Type;
 
 /** Named: written with a name, or an id. Deep: a literal found anywhere else in the code. */
-export type Prominence = "named" | "deep";
+export const Prominence = Schema.Literals(["named", "deep"]);
+export type Prominence = typeof Prominence.Type;
 
 /** A point: `[x, y]`. */
-export type Point = readonly [number, number];
+export const Point = Schema.Tuple([Schema.Finite, Schema.Finite]);
+export type Point = typeof Point.Type;
 
-/** A `span(start, duration)` written with two number literals. */
-export type Span = Interval;
+/** A `span(start, duration)` written with two number literals: svjeez's `Interval`. */
+export const Span = Schema.Struct({ start: Schema.Finite, duration: Schema.Finite });
+export type Span = typeof Span.Type;
 
-export type SignalValue = number | string | boolean | Span | Point;
+export const SignalValue = Schema.Union([
+  Schema.Finite,
+  Schema.String,
+  Schema.Boolean,
+  Span,
+  Point,
+]);
+export type SignalValue = typeof SignalValue.Type;
 
 /** A literal in the source: its offsets in UTF-16 code units, and its text as written. */
-export interface Site extends Range {
-  readonly text: string;
-}
+export const Site = Schema.Struct({ ...Range.fields, text: Schema.String });
+export type Site = typeof Site.Type;
 
 /** The range a control can sweep. Declared by a param, otherwise guessed from the value as written. */
-export interface Hint {
-  readonly min: number;
-  readonly max: number;
-  readonly step: number;
-}
+export const Hint = Schema.Struct({ min: Schema.Finite, max: Schema.Finite, step: Schema.Finite });
+export type Hint = typeof Hint.Type;
 
-/** The literals a step of a track chain is written with, beside its span. */
-export interface Step {
-  /** The value the step goes to, when it is a number, a color or a string literal. */
-  readonly target?: Site;
-  /** The curve, when it is a literal `ease.x` or `ease.bezier(…)`. */
-  readonly ease?: Site;
-  /** Its place among the steps of its chain, from 0. */
-  readonly index: number;
+/** Where a signal sits in a track chain: a `.to`/`.set`, a `.rewind` or a keyframe. */
+export const Step = Schema.Struct({
   /** The chain's name: the `const` it is bound to, else where it is written. */
-  readonly chain: string;
-}
+  chain: Schema.String,
+  /** Its place among the steps of its chain, from 0. */
+  index: Schema.Int,
+  kind: Schema.Literals(["to", "rewind", "frame"]),
+  /** The key of the signal for the value it goes to, when that is a number or color literal. */
+  target: Schema.optionalKey(Schema.String),
+  /** The key of the signal for its curve, when that is a literal `ease.x` or `ease.bezier(…)`. */
+  ease: Schema.optionalKey(Schema.String),
+});
+export type Step = typeof Step.Type;
 
-/** One value the source is written with. Plain JSON. */
-export interface Signal {
-  readonly key: string;
-  readonly kind: SignalKind;
-  readonly value: SignalValue;
-  readonly label: string;
-  readonly origin: Origin;
-  readonly prominence: Prominence;
-  /** One site, or two for a span or a point: its start then its length, or x then y. */
-  readonly sites: ReadonlyArray<Site>;
-  /** Every place the source reads a named signal, not counting where it is written. */
-  readonly uses?: ReadonlyArray<Site>;
-  /** For a step of a track chain: its target and curve literals, and where it is. */
-  readonly step?: Step;
-  readonly file: string;
+const shared = {
+  key: Schema.String,
+  label: Schema.String,
+  origin: Origin,
+  prominence: Prominence,
   /** The 1-based line of the first site. */
-  readonly line: number;
-  readonly range?: Hint;
-  /** The values a `param.choice` may take. */
-  readonly options?: ReadonlyArray<string>;
-}
+  line: Schema.Int,
+  /** Every place the source reads a named signal, not counting where it is written. */
+  uses: Schema.optionalKey(Schema.Array(Site)),
+  /** For a step of a track chain: where it is, and the keys of its target and curve. */
+  step: Schema.optionalKey(Step),
+};
 
-export type Signals = Readonly<Record<string, Signal>>;
+const One = Schema.Tuple([Site]);
+
+/** A span's start then its length, or a point's x then y. */
+const Two = Schema.Tuple([Site, Site]);
+
+/** One value the source is written with, its value and sites fixed by its kind. Plain JSON. */
+export const Signal = Schema.Union([
+  Schema.Struct({
+    ...shared,
+    kind: Schema.Literal("number"),
+    value: Schema.Finite,
+    sites: One,
+    range: Hint,
+  }),
+  Schema.Struct({ ...shared, kind: Schema.Literal("span"), value: Span, sites: Two, range: Hint }),
+  Schema.Struct({ ...shared, kind: Schema.Literal("vec"), value: Point, sites: Two, range: Hint }),
+  Schema.Struct({ ...shared, kind: Schema.Literal("color"), value: Schema.String, sites: One }),
+  Schema.Struct({
+    ...shared,
+    kind: Schema.Literal("text"),
+    value: Schema.String,
+    sites: One,
+    /** The values a `param.choice` may take. */
+    options: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
+  Schema.Struct({ ...shared, kind: Schema.Literal("boolean"), value: Schema.Boolean, sites: One }),
+  /** Its value is the curve's source text, `ease.out` or `ease.bezier(…)`. */
+  Schema.Struct({ ...shared, kind: Schema.Literal("ease"), value: Schema.String, sites: One }),
+]);
+export type Signal = typeof Signal.Type;
+
+export const Signals = Schema.Record(Schema.String, Signal);
+export type Signals = typeof Signals.Type;
 
 /** The named curves a literal ease can be. `ease.bezier(…)` with literal numbers is one too. */
 export const EASES: ReadonlyArray<string> = [
@@ -93,15 +142,15 @@ export const EASES: ReadonlyArray<string> = [
 const COLOR = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
 const BEZIER = /^ease\.bezier\(\s*-?[\d.]+(?:\s*,\s*-?[\d.]+){3}\s*\)$/;
 
-export const isSpan = (value: ControlValue | undefined): value is Span =>
+export const isSpan = (value: SignalValue | undefined): value is Span =>
   typeof value === "object" && "start" in value && "duration" in value;
 
-const isNum = (value: ControlValue | undefined): value is number => typeof value === "number";
+const isNum = (value: SignalValue | undefined): value is number => typeof value === "number";
 
-const isPoint = (value: ControlValue): value is Point =>
+const isPoint = (value: SignalValue): value is Point =>
   Array.isArray(value) && value.length === 2 && value.every(isNum);
 
-const isText = (value: ControlValue | undefined): value is string => typeof value === "string";
+const isText = (value: SignalValue | undefined): value is string => typeof value === "string";
 
 const isJsonObject = (value: Json | undefined): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -171,10 +220,24 @@ const itemsOf = (list: SyntaxNode | null): Array<SyntaxNode> => {
 
 const calleeOf = (src: string, call: SyntaxNode): string => textOf(src, call.firstChild);
 
-interface Scalar {
-  readonly kind: SignalKind;
-  readonly value: SignalValue;
-}
+/** What sets each kind of signal apart: its kind, value, sites, and range or options. */
+type Body = Signal extends infer S
+  ? S extends Signal
+    ? Omit<S, keyof typeof shared>
+    : never
+  : never;
+
+/** A literal one control edits at one site. */
+type Scalar =
+  | { readonly kind: "number"; readonly value: number }
+  | { readonly kind: "color" | "text" | "ease"; readonly value: string }
+  | { readonly kind: "boolean"; readonly value: boolean };
+
+/** The body of the signal a scalar written at `site` makes. */
+const single = (scalar: Scalar, site: Site): Body =>
+  scalar.kind === "number"
+    ? { ...scalar, sites: [site], range: guessRange(scalar.value, site.text) }
+    : { ...scalar, sites: [site] };
 
 /** A literal a control can edit, with its kind, or undefined for one none does (null, arrays, objects). */
 const scalar = (literal: Literal | undefined): Scalar | undefined => {
@@ -214,12 +277,23 @@ const fresh = (found: Found, key: string): string => {
   return unique;
 };
 
-type Draft = Omit<Signal, "label"> & { readonly label?: string };
+/** The fields every signal has, its label defaulting to its key. */
+interface Base {
+  readonly key: string;
+  readonly label?: string;
+  readonly origin: Origin;
+  readonly prominence: Prominence;
+  readonly line: number;
+  readonly step?: Step;
+}
 
-const add = (found: Found, draft: Draft) => {
-  const key = fresh(found, draft.key);
+/** Adds a signal under a key nobody has taken yet, and returns that key. */
+const add = (found: Found, base: Base, body: Body): string => {
+  const key = fresh(found, base.key);
 
-  found.set(key, { ...draft, key, label: draft.label ?? key });
+  found.set(key, { ...base, ...body, key, label: base.label ?? key });
+
+  return key;
 };
 
 const numberSignal = (
@@ -235,17 +309,11 @@ const numberSignal = (
 ) => {
   const site = siteOf(file, src, node);
 
-  add(found, {
-    key,
-    kind: "number",
-    value,
-    origin,
-    prominence,
-    sites: [site],
-    file,
-    line: lineOf(src, site.from),
-    range: range ?? guessRange(value, site.text),
-  });
+  add(
+    found,
+    { key, origin, prominence, line: lineOf(src, site.from) },
+    { kind: "number", value, sites: [site], range: range ?? guessRange(value, site.text) },
+  );
 };
 
 /** Each name a top-level `const` declares, with what it is initialised with. */
@@ -282,7 +350,7 @@ const declarations = (src: string, root: SyntaxNode): Array<[SyntaxNode, SyntaxN
 };
 
 /** The kind of signal each `param.*` constructor makes. Lists have no single literal, so they make none. */
-const PARAMS = new Map<string, SignalKind>([
+const PARAMS = new Map<string, "number" | "color" | "ease" | "text">([
   ["number", "number"],
   ["count", "number"],
   ["seconds", "number"],
@@ -325,20 +393,25 @@ const paramSignals = (found: Found, file: string, src: string, object: SyntaxNod
       continue;
     }
 
+    if (kind === "number" || !isText(scalar.value)) {
+      continue;
+    }
     const site = siteOf(file, src, first);
+    const base: Base = { key, origin: "param", prominence: "named", line: lineOf(src, site.from) };
 
-    add(found, {
-      key,
-      kind,
-      value: scalar.value,
-      origin: "param",
-      prominence: "named",
-      sites: [site],
-      file,
-      line: lineOf(src, site.from),
-      ...(constructor === "choice" &&
-        Array.isArray(declared) && { options: declared.filter(isString) }),
-    });
+    add(
+      found,
+      base,
+      kind === "text"
+        ? {
+            kind,
+            value: scalar.value,
+            sites: [site],
+            ...(constructor === "choice" &&
+              Array.isArray(declared) && { options: declared.filter(isString) }),
+          }
+        : { kind, value: scalar.value, sites: [site] },
+    );
   }
 };
 
@@ -359,17 +432,16 @@ const spanSignal = (
     return false;
   }
 
-  add(found, {
-    key,
-    kind: "span",
-    value: { start, duration: over },
-    origin: "span",
-    prominence,
-    sites: [siteOf(file, src, startNode), siteOf(file, src, overNode)],
-    file,
-    line: lineOf(src, call.from),
-    range: { min: 0, max: Math.max(2 * (start + over), 1), step: 0.01 },
-  });
+  add(
+    found,
+    { key, origin: "span", prominence, line: lineOf(src, call.from) },
+    {
+      kind: "span",
+      value: { start, duration: over },
+      sites: [siteOf(file, src, startNode), siteOf(file, src, overNode)],
+      range: rangeOfSpan(start, over),
+    },
+  );
 
   return true;
 };
@@ -428,16 +500,16 @@ const propSignals = (found: Found, loaded: Loaded) => {
         continue;
       }
 
-      add(found, {
-        key: id + "." + property.name,
-        ...read,
-        origin: "prop",
-        prominence: "named",
-        sites: [site],
-        file: site.file,
-        line: lineOf(src, site.from),
-        ...(isNum(read.value) && { range: guessRange(read.value, site.text) }),
-      });
+      add(
+        found,
+        {
+          key: id + "." + property.name,
+          origin: "prop",
+          prominence: "named",
+          line: lineOf(src, site.from),
+        },
+        single(read, site),
+      );
     }
   }
 };
@@ -524,20 +596,17 @@ const vecSignal = (
   origin: Origin,
   [x, y]: readonly [SyntaxNode, SyntaxNode],
   prominence: Prominence,
-  label?: string,
 ) => {
-  add(found, {
-    key,
-    kind: "vec",
-    value: [numberAt(src, x) ?? 0, numberAt(src, y) ?? 0],
-    origin,
-    prominence,
-    sites: [siteOf(file, src, x), siteOf(file, src, y)],
-    file,
-    line: lineOf(src, x.from),
-    range: rangeOfPair(src, x, y),
-    ...(label !== undefined && { label }),
-  });
+  add(
+    found,
+    { key, origin, prominence, line: lineOf(src, x.from) },
+    {
+      kind: "vec",
+      value: [numberAt(src, x) ?? 0, numberAt(src, y) ?? 0],
+      sites: [siteOf(file, src, x), siteOf(file, src, y)],
+      range: rangeOfPair(src, x, y),
+    },
+  );
 };
 
 /** A literal a control can edit, as one signal. False when the node is not one. */
@@ -555,24 +624,13 @@ const scalarSignal = (
     return false;
   }
 
-  if (isNum(scalar.value)) {
-    numberSignal(found, file, src, key, origin, node, scalar.value);
-
-    return true;
-  }
-
   const site = siteOf(file, src, node);
 
-  add(found, {
-    key,
-    kind: scalar.kind,
-    value: scalar.value,
-    origin,
-    prominence: "named",
-    sites: [site],
-    file,
-    line: lineOf(src, site.from),
-  });
+  add(
+    found,
+    { key, origin, prominence: "named", line: lineOf(src, site.from) },
+    single(scalar, site),
+  );
 
   return true;
 };
@@ -1018,11 +1076,11 @@ const transitionCurve = (src: string, options: SyntaxNode | undefined) => {
   return undefined;
 };
 
-/** The value a step goes to, when it is a number, a color or a string written out. */
+/** The value a step goes to, when it is a number or a color written out. */
 const targetNode = (src: string, node: SyntaxNode | undefined): SyntaxNode | undefined => {
   const kind = node && scalarOf(src, node)?.kind;
 
-  return node && (kind === "number" || kind === "color" || kind === "text") ? node : undefined;
+  return node && (kind === "number" || kind === "color") ? node : undefined;
 };
 
 const rangeOfSpan = (start: number, over: number): Hint => ({
@@ -1033,8 +1091,9 @@ const rangeOfSpan = (start: number, over: number): Hint => ({
 
 /**
  * A signal per step of a `track(…).to(v, span(a, b), { curve: ease.out }).rewind(d)` and per frame of `track.keyframes(…)`: a `to` or
- * `set` with a literal span is a span with the literal sites of its target and curve beside it, a `rewind` is its
- * duration, a frame is its time. A step with anything but literals for its time makes none.
+ * `set` with a literal span is a span, a `rewind` is its duration, a frame is its time. A literal number or color
+ * target and a literal curve are deep signals of their own, `<step>.target` and `<step>.ease`, named by the step.
+ * A step with anything but literals for its time makes none.
  */
 const chainSignals = (
   found: Found,
@@ -1058,38 +1117,48 @@ const chainSignals = (
     const prominence: Prominence = bound === undefined ? "deep" : "named";
     let index = 0;
 
+    /** A step's target or curve literal as a deep signal of its own, keyed `<step>.target` or `<step>.ease`. */
+    const part = (owner: string, name: "target" | "ease", node: SyntaxNode | undefined) => {
+      const read = node && scalarOf(src, node);
+
+      if (!node || !read) {
+        return undefined;
+      }
+      const base: Base = {
+        key: owner + "." + name,
+        label: chain + tag + " step " + (index + 1) + " " + name,
+        origin: "chain",
+        prominence: "deep",
+        line: lineAt(starts, node.from),
+      };
+
+      return add(found, base, single(read, siteOf(file, src, node)));
+    };
+
     const emit = (
       key: string,
-      kind: SignalKind,
-      value: SignalValue,
-      sites: ReadonlyArray<SyntaxNode>,
+      kind: Step["kind"],
+      body: Extract<Body, { readonly kind: "number" | "span" }>,
       target: SyntaxNode | undefined,
       curve: SyntaxNode | undefined,
-      range: Hint,
     ) => {
-      const [first] = sites;
+      const step: Step = { chain: chain + tag, index, kind };
+      const line = lineAt(starts, body.sites[0].from);
+      const owner = add(found, { key, origin: "chain", prominence, line, step }, body);
+      const goal = part(owner, "target", target);
+      const ease = part(owner, "ease", curve);
+      const signal = found.get(owner);
 
-      if (!first) {
-        return;
+      if (signal && (goal !== undefined || ease !== undefined)) {
+        found.set(owner, {
+          ...signal,
+          step: {
+            ...step,
+            ...(goal !== undefined && { target: goal }),
+            ...(ease !== undefined && { ease }),
+          },
+        });
       }
-
-      add(found, {
-        key,
-        kind,
-        value,
-        origin: "chain",
-        prominence,
-        sites: sites.map((site) => siteOf(file, src, site)),
-        file,
-        line: lineAt(starts, first.from),
-        range,
-        step: {
-          index,
-          chain: chain + tag,
-          ...(target && { target: siteOf(file, src, target) }),
-          ...(curve && { ease: siteOf(file, src, curve) }),
-        },
-      });
     };
 
     if (callee === "track.keyframes") {
@@ -1105,12 +1174,15 @@ const chainSignals = (
         index = i;
         emit(
           chain + ".frame" + i + tag,
-          "number",
-          seconds,
-          [time],
+          "frame",
+          {
+            kind: "number",
+            value: seconds,
+            sites: [siteOf(file, src, time)],
+            range: rangeOfSpan(seconds, 0),
+          },
           targetNode(src, value),
           easeNode(src, curve),
-          rangeOfSpan(seconds, 0),
         );
       });
     }
@@ -1125,12 +1197,15 @@ const chainSignals = (
         if (over && seconds !== undefined) {
           emit(
             chain + ".step" + index + tag,
-            "number",
-            seconds,
-            [over],
+            "rewind",
+            {
+              kind: "number",
+              value: seconds,
+              sites: [siteOf(file, src, over)],
+              range: rangeOfSpan(0, seconds),
+            },
             undefined,
             transitionCurve(src, curve),
-            rangeOfSpan(0, seconds),
           );
         }
         index++;
@@ -1148,12 +1223,15 @@ const chainSignals = (
         if (startNode && overNode && !extra && start !== undefined && over !== undefined) {
           emit(
             chain + ".step" + index + tag,
-            "span",
-            { start, duration: over },
-            [startNode, overNode],
+            "to",
+            {
+              kind: "span",
+              value: { start, duration: over },
+              sites: [siteOf(file, src, startNode), siteOf(file, src, overNode)],
+              range: rangeOfSpan(start, over),
+            },
             targetNode(src, target),
             transitionCurve(src, curve),
-            rangeOfSpan(start, over),
           );
         }
         index++;
@@ -1266,29 +1344,22 @@ const deepSignals = (
     return true;
   };
 
-  const add1 = (
-    node: SyntaxNode,
-    kind: SignalKind,
-    value: SignalValue,
-    sites: ReadonlyArray<Site>,
-    range?: Hint,
-  ) => {
+  const add1 = (node: SyntaxNode, body: Body) => {
     const line = lineAt(starts, node.from);
     const column = node.from - (starts[line - 1] ?? 0) + 1;
     const where = pathOf(src, node);
 
-    add(found, {
-      key: where.path + "@" + line + ":" + column,
-      kind,
-      value,
-      origin: "literal",
-      prominence: "deep",
-      sites,
-      file,
-      line,
-      label: where.label,
-      ...(range && { range }),
-    });
+    add(
+      found,
+      {
+        key: where.path + "@" + line + ":" + column,
+        label: where.label,
+        origin: "literal",
+        prominence: "deep",
+        line,
+      },
+      body,
+    );
   };
 
   for (const [name, value] of declarations(src, root)) {
@@ -1325,7 +1396,7 @@ const deepSignals = (
         }
 
         if (take(node)) {
-          add1(node, "ease", textOf(src, node), [siteOf(file, src, node)]);
+          add1(node, { kind: "ease", value: textOf(src, node), sites: [siteOf(file, src, node)] });
         }
 
         return false;
@@ -1339,7 +1410,7 @@ const deepSignals = (
         }
 
         if (take(node)) {
-          add1(node, "ease", textOf(src, node), [siteOf(file, src, node)]);
+          add1(node, { kind: "ease", value: textOf(src, node), sites: [siteOf(file, src, node)] });
         }
 
         return false;
@@ -1356,13 +1427,12 @@ const deepSignals = (
 
         take(x);
         take(y);
-        add1(
-          node,
-          "vec",
-          [numberAt(src, x) ?? 0, numberAt(src, y) ?? 0],
-          [siteOf(file, src, x), siteOf(file, src, y)],
-          rangeOfPair(src, x, y),
-        );
+        add1(node, {
+          kind: "vec",
+          value: [numberAt(src, x) ?? 0, numberAt(src, y) ?? 0],
+          sites: [siteOf(file, src, x), siteOf(file, src, y)],
+          range: rangeOfPair(src, x, y),
+        });
 
         return false;
       }
@@ -1378,7 +1448,7 @@ const deepSignals = (
         const site = siteOf(file, src, node);
 
         if (take(node)) {
-          add1(node, "number", value, [site], guessRange(value, site.text));
+          add1(node, single({ kind: "number", value }, site));
         }
 
         return false;
@@ -1394,7 +1464,7 @@ const deepSignals = (
         const site = siteOf(file, src, node);
 
         if (take(node)) {
-          add1(node, "color", body, [site]);
+          add1(node, { kind: "color", value: body, sites: [site] });
         }
 
         return false;
@@ -1446,8 +1516,8 @@ export const discover = (files: Files, entry: string): Signals => {
   const covered = new Set<string>();
 
   for (const signal of found.values()) {
-    for (const site of [...signal.sites, signal.step?.target, signal.step?.ease]) {
-      if (site?.file === entry) {
+    for (const site of signal.sites) {
+      if (site.file === entry) {
         covered.add(site.from + ":" + site.to);
       }
     }
@@ -1459,10 +1529,8 @@ export const discover = (files: Files, entry: string): Signals => {
 };
 
 /** A text change: the source between `from` and `to`, which read `was` when it was planned, becomes `text`. */
-export interface Splice extends Range {
-  readonly was: string;
-  readonly text: string;
-}
+export const Splice = Schema.Struct({ ...Range.fields, was: Schema.String, text: Schema.String });
+export type Splice = typeof Splice.Type;
 
 const invalid = (signal: Signal, issue: string) =>
   Effect.fail(new InvalidValue({ target: signal.key, prop: "", issue }));
@@ -1513,34 +1581,33 @@ export const write = (
   signal: Signal,
   value: SignalValue,
 ): Effect.Effect<ReadonlyArray<Splice>, InvalidValue> => {
-  const [site, second] = signal.sites;
-
-  if (!site) {
-    return invalid(signal, "it has no place in the source to write to");
-  }
+  const [site] = signal.sites;
 
   switch (signal.kind) {
     case "number":
       return isNum(value) && Number.isFinite(value)
-        ? Effect.succeed([splice(site, formatNumber(value, site.text, signal.range?.step))])
+        ? Effect.succeed([splice(site, formatNumber(value, site.text, signal.range.step))])
         : invalid(signal, "it takes a finite number");
-    case "span":
-      return isSpan(value) &&
-        second &&
-        Number.isFinite(value.start) &&
-        Number.isFinite(value.duration)
+    case "span": {
+      const [, second] = signal.sites;
+
+      return isSpan(value) && Number.isFinite(value.start) && Number.isFinite(value.duration)
         ? Effect.succeed([
             splice(site, formatNumber(value.start, site.text, 0.01)),
             splice(second, formatNumber(value.duration, second.text, 0.01)),
           ])
         : invalid(signal, "it takes { start, duration }, two finite numbers");
-    case "vec":
-      return isPoint(value) && second && value.every(Number.isFinite)
+    }
+    case "vec": {
+      const [, second] = signal.sites;
+
+      return isPoint(value) && value.every(Number.isFinite)
         ? Effect.succeed([
-            splice(site, formatNumber(value[0], site.text, signal.range?.step)),
-            splice(second, formatNumber(value[1], second.text, signal.range?.step)),
+            splice(site, formatNumber(value[0], site.text, signal.range.step)),
+            splice(second, formatNumber(value[1], second.text, signal.range.step)),
           ])
         : invalid(signal, "it takes [x, y], two finite numbers");
+    }
     case "boolean":
       return value === true || value === false
         ? Effect.succeed([splice(site, String(value))])
@@ -1598,22 +1665,17 @@ const RESERVED = new Set(
 
 /** The node a signal is written as: its one site, or the array or call that holds its two. */
 const writtenAs = (src: string, signal: Signal): { from: number; to: number } | undefined => {
-  const [first, second] = signal.sites;
-
-  if (!first) {
-    return undefined;
-  }
-
   if (signal.kind !== "vec" && signal.kind !== "span") {
-    return first;
+    return signal.sites[0];
   }
+  const [first, second] = signal.sites;
   const wanted = signal.kind === "vec" ? "ArrayExpression" : "CallExpression";
   for (let at: SyntaxNode | null = syntax(src).resolveInner(first.from, 1); at; at = at.parent) {
     if (at.name !== wanted) {
       continue;
     }
     const [x, y] = itemsOf(signal.kind === "vec" ? at : at.getChild("ArgList"));
-    if (x?.from === first.from && y?.from === second?.from) {
+    if (x?.from === first.from && y?.from === second.from) {
       return at;
     }
   }
@@ -1632,7 +1694,8 @@ export const extract = (
   name: string,
 ): Effect.Effect<ReadonlyArray<Splice>, InvalidValue> =>
   Effect.suspend(() => {
-    const src = files[signal.file];
+    const file = signal.sites[0].file;
+    const src = files[file];
     const place = src === undefined ? undefined : writtenAs(src, signal);
 
     if (signal.origin === "chain" || signal.origin === "param") {
@@ -1647,7 +1710,7 @@ export const extract = (
       return invalid(signal, name + " is not a name: use UPPER_SNAKE or camelCase");
     }
 
-    if (src === undefined || !place || !signal.sites[0]) {
+    if (src === undefined || !place) {
       return invalid(signal, "it has no place in the source to extract from");
     }
     const root = syntax(src).topNode;
@@ -1665,7 +1728,7 @@ export const extract = (
     });
 
     if (taken) {
-      return invalid(signal, name + " is already declared in " + signal.file);
+      return invalid(signal, name + " is already declared in " + file);
     }
     const literal = src.slice(place.from, place.to);
     let after = -1;
@@ -1683,9 +1746,9 @@ export const extract = (
 
     const insert: Splice =
       after === -1
-        ? { file: signal.file, from: start, to: start, was: "", text: line + "\n" }
+        ? { file, from: start, to: start, was: "", text: line + "\n" }
         : {
-            file: signal.file,
+            file,
             from: start,
             to: start,
             was: "",
@@ -1698,7 +1761,7 @@ export const extract = (
 
     return Effect.succeed([
       {
-        file: signal.file,
+        file,
         from: place.from,
         to: place.to,
         was: literal,
@@ -1751,9 +1814,6 @@ export type NumberControl = Signal | Derived<number>;
 export type Control = Signal | Derived | Pad;
 
 export type Controls = Readonly<Record<string, Control>>;
-
-/** A control's value: a signal's or a derived control's, or `[x, y]` for a pad. */
-export type ControlValue = SignalValue | readonly [number, number];
 
 export interface DeriveOptions<V extends SignalValue> {
   readonly kind: SignalKind;
@@ -1821,25 +1881,28 @@ export const pad = (
 const read = (values: Values, keys: ReadonlyArray<string>): Array<SignalValue> =>
   keys.map((key) => values[key] ?? 0);
 
+/** Where a pad is now: its x and y controls' values. */
+const pointOf = (pad: Pad, values: Values): Point => {
+  const x = valueOf(pad.x, values);
+  const y = valueOf(pad.y, values);
+
+  return [isNum(x) ? x : 0, isNum(y) ? y : 0];
+};
+
 /** What a control reads now. */
-export const valueOf = (control: Control, values: Values): ControlValue => {
+export const valueOf = (control: Control, values: Values): SignalValue => {
   switch (control.origin) {
     case "derived":
       return control.get(read(values, control.from));
-    case "pad": {
-      const x = valueOf(control.x, values);
-      const y = valueOf(control.y, values);
-
-      return [isNum(x) ? x : 0, isNum(y) ? y : 0];
-    }
-
+    case "pad":
+      return pointOf(control, values);
     default:
       return values[control.key] ?? control.value;
   }
 };
 
 /** The signal values that make a control read `value`, by key. Only the signals it changes are listed. */
-export const assign = (control: Control, value: ControlValue, values: Values): Values => {
+export const assign = (control: Control, value: SignalValue, values: Values): Values => {
   switch (control.origin) {
     case "derived": {
       if (isPoint(value)) {
@@ -1889,36 +1952,78 @@ export const sourcesOf = (control: Control): ReadonlyArray<string> => {
   }
 };
 
-/** A control as plain JSON for a renderer: what it is, what it reads now, its range and where it is written. */
-export interface ControlView {
-  readonly key: string;
-  readonly origin: Control["origin"];
-  readonly kind: SignalKind | "pad";
-  readonly label: string;
-  readonly value: ControlValue;
-  readonly range?: Hint;
-  readonly options?: ReadonlyArray<string>;
+const Viewed = {
+  key: Schema.String,
+  label: Schema.String,
   /** The keys of the signals it is made of. */
-  readonly from: ReadonlyArray<string>;
-  readonly sites: ReadonlyArray<Site>;
-  readonly line?: number;
-  readonly prominence?: Prominence;
-  readonly uses?: ReadonlyArray<Site>;
-  readonly step?: Step;
-  readonly x?: ControlView;
-  readonly y?: ControlView;
-}
+  from: Schema.Array(Schema.String),
+  sites: Schema.Array(Site),
+};
 
-const rangeOf = (control: Control, value: ControlValue): Hint | undefined => {
-  if (control.origin === "pad") {
-    return undefined;
+const SignalView = Schema.Struct({
+  ...Viewed,
+  origin: Origin,
+  kind: SignalKind,
+  value: SignalValue,
+  range: Schema.optionalKey(Hint),
+  options: Schema.optionalKey(Schema.Array(Schema.String)),
+  line: Schema.Int,
+  prominence: Prominence,
+  uses: Schema.optionalKey(Schema.Array(Site)),
+  step: Schema.optionalKey(Step),
+});
+
+const DerivedView = Schema.Struct({
+  ...Viewed,
+  origin: Schema.Literal("derived"),
+  kind: SignalKind,
+  value: SignalValue,
+  range: Schema.optionalKey(Hint),
+});
+
+const NumberView = Schema.Union([SignalView, DerivedView]);
+
+const PadView = Schema.Struct({
+  ...Viewed,
+  origin: Schema.Literal("pad"),
+  kind: Schema.Literal("pad"),
+  value: Point,
+  x: NumberView,
+  y: NumberView,
+});
+
+/** A control as plain JSON for a renderer: what it is, what it reads now, its range and where it is written. */
+export const ControlView = Schema.Union([SignalView, DerivedView, PadView]);
+export type ControlView = typeof ControlView.Type;
+
+const numberView = (
+  key: string,
+  control: Signal | Derived,
+  signals: Signals,
+  values: Values,
+): typeof NumberView.Type => {
+  const value = valueOf(control, values);
+  const from = sourcesOf(control);
+  const sites = from.flatMap((source) => signals[source]?.sites ?? []);
+  const shown = { key, label: control.label, from, sites, value };
+
+  if (control.origin === "derived") {
+    const range = control.range ?? (isNum(value) ? guessRange(value) : undefined);
+
+    return { ...shown, origin: "derived", kind: control.kind, ...(range && { range }) };
   }
 
-  if (control.range) {
-    return control.range;
-  }
-
-  return isNum(value) ? guessRange(value) : undefined;
+  return {
+    ...shown,
+    origin: control.origin,
+    kind: control.kind,
+    line: control.line,
+    prominence: control.prominence,
+    ...("range" in control && { range: control.range }),
+    ...(control.kind === "text" && control.options && { options: control.options }),
+    ...(control.uses && { uses: control.uses }),
+    ...(control.step && { step: control.step }),
+  };
 };
 
 /** A control as JSON, its key given by the record it is in. */
@@ -1927,32 +2032,17 @@ export const view = (
   control: Control,
   signals: Signals,
   values: Values,
-): ControlView => {
-  const value = valueOf(control, values);
-  const from = sourcesOf(control);
-  const range = rangeOf(control, value);
-  const sites = from.flatMap((source) => signals[source]?.sites ?? []);
-
-  return {
-    key,
-    origin: control.origin,
-    kind: control.kind,
-    label: control.label,
-    value,
-    from,
-    sites,
-    ...(range && { range }),
-    ...(control.origin !== "derived" &&
-      control.origin !== "pad" && {
-        line: control.line,
-        ...(control.options && { options: control.options }),
-        prominence: control.prominence,
-        ...(control.uses && { uses: control.uses }),
-        ...(control.step && { step: control.step }),
-      }),
-    ...(control.origin === "pad" && {
-      x: view(key + ".x", control.x, signals, values),
-      y: view(key + ".y", control.y, signals, values),
-    }),
-  };
-};
+): ControlView =>
+  control.origin === "pad"
+    ? {
+        key,
+        origin: "pad",
+        kind: "pad",
+        label: control.label,
+        value: pointOf(control, values),
+        from: sourcesOf(control),
+        sites: sourcesOf(control).flatMap((source) => signals[source]?.sites ?? []),
+        x: numberView(key + ".x", control.x, signals, values),
+        y: numberView(key + ".y", control.y, signals, values),
+      }
+    : numberView(key, control, signals, values);

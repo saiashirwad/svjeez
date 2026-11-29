@@ -52,7 +52,7 @@ describe("a scene that imports its constants", () => {
     expect(view.svg).toContain('r="24"');
     expect(dot).toMatchObject({ group: "field", value: 24 });
     expect(dot?.sites[0]?.file).toBe(tokens);
-    expect(dot?.uses).toHaveLength(1);
+    expect(dot && "uses" in dot && dot.uses).toHaveLength(1);
     expect(view.marks.some((mark) => mark.key === "palette.dot" && !mark.use)).toBe(false);
     expect(view.marks.filter((mark) => mark.key === "palette.dot" && mark.use)).toHaveLength(1);
     expect(view.marks.some((mark) => mark.key.startsWith("shape.rect[0]"))).toBe(true);

@@ -1,11 +1,11 @@
-import type { ControlValue, Span } from "@svjeez/live";
+import type { SignalValue, Span } from "@svjeez/live";
 import type { GroupedControl } from "../workspace.ts";
 import { el, isBoolean, isNumber, isSpan, isText, shown } from "./dom.ts";
 
 /** What a control asks of the page: show a value while dragging, keep one on release, and show where it lives. */
 export interface Host {
-  readonly preview: (key: string, value: ControlValue) => void;
-  readonly commit: (key: string, value: ControlValue) => void;
+  readonly preview: (key: string, value: SignalValue) => void;
+  readonly commit: (key: string, value: SignalValue) => void;
   readonly focus: (control: GroupedControl, asked: boolean) => void;
   readonly dragging: (on: boolean) => void;
 }
@@ -23,7 +23,7 @@ const TITLES: Readonly<Record<GroupedControl["group"], string>> = {
   literal: "Literals",
 };
 
-const isPoint = (value: ControlValue): value is readonly [number, number] => Array.isArray(value);
+const isPoint = (value: SignalValue): value is readonly [number, number] => Array.isArray(value);
 
 const snap = (value: number, step: number): number => {
   const places = Math.max(0, Math.ceil(-Math.log10(step)));
@@ -149,7 +149,11 @@ const numberField = (
 };
 
 const numberControl = (control: GroupedControl, value: number, host: Host): HTMLElement => {
-  const range = control.range ?? { min: 0, max: Math.max(1, Math.abs(value) * 2), step: 0.01 };
+  const range = ("range" in control && control.range) || {
+    min: 0,
+    max: Math.max(1, Math.abs(value) * 2),
+    step: 0.01,
+  };
 
   return numberField(
     control.label,
@@ -170,7 +174,8 @@ const spanControl = (control: GroupedControl, value: Span, host: Host): HTMLElem
   const start = el("input");
   const stretch = el("span", "label", "↔");
   const duration = el("input");
-  const max = control.range?.max ?? Math.max(1, (value.start + value.duration) * 2);
+  const max =
+    ("range" in control && control.range?.max) || Math.max(1, (value.start + value.duration) * 2);
   let span = value;
 
   for (const [input, part] of [
@@ -327,8 +332,9 @@ const padControl = (
   const area = el("div", "pad");
   const dot = el("i");
   const readout = el("span", "dim");
-  const x = control.x?.range ?? { min: 0, max: Math.max(1, value[0] * 2), step: 1 };
-  const y = control.y?.range ?? { min: 0, max: Math.max(1, value[1] * 2), step: 1 };
+  const pad = control.origin === "pad" ? control : undefined;
+  const x = pad?.x.range ?? { min: 0, max: Math.max(1, value[0] * 2), step: 1 };
+  const y = pad?.y.range ?? { min: 0, max: Math.max(1, value[1] * 2), step: 1 };
   let point = value;
 
   const place = (next: readonly [number, number]) => {
@@ -411,7 +417,7 @@ const controlOf = (
     return selectControl(control, value, EASES, host);
   }
 
-  if (control.options) {
+  if ("options" in control && control.options) {
     return selectControl(control, value, control.options, host);
   }
 
@@ -420,7 +426,7 @@ const controlOf = (
 
 /** Variants make sense for a control whose range a few values can stand for. */
 export const sweeps = (control: GroupedControl): boolean =>
-  control.kind !== "text" || control.options !== undefined;
+  control.kind !== "text" || ("options" in control && control.options !== undefined);
 
 /** The controls, grouped: composed ones first, then constants, params, spans and props. */
 export const renderControls = (
@@ -459,7 +465,7 @@ export const renderControls = (
     }
 
     const node = controlOf(control, palette, host);
-    const line = control.line === undefined ? "" : " · line " + control.line;
+    const line = "line" in control ? " · line " + control.line : "";
 
     node.dataset["key"] = control.key;
     node.title =
