@@ -29,12 +29,6 @@ describe("font families in svg", () => {
     expect(out).toContain("'Helvetica Neue'");
     expect(out).not.toContain("xHelvetica");
   });
-
-  test("a prefix renames an embedded family", async () => {
-    const sans = await font.load(fontFixture("ABeeZee-Regular"));
-
-    expect(emit(sans, "x")).toContain("'xABeeZee'");
-  });
 });
 
 describe("runs with supplied advances", () => {

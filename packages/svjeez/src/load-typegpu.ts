@@ -2,6 +2,7 @@ import nodeModule from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { cantCompile, provideTypeGpu } from "./author/typegpu";
+import { resolveInstalled } from "./installed";
 
 export interface LoadTypeGpuOptions {
   /**
@@ -34,13 +35,8 @@ const runtime: Runtime = globalThis;
 const installed = new Set<string>();
 
 /** The path of `name` as a project at `from` (a directory) would import it, or undefined when it is not installed. */
-const found = (name: string, from: string): string | undefined => {
-  try {
-    return nodeModule.createRequire(join(from, "package.json")).resolve(name);
-  } catch {
-    return undefined;
-  }
-};
+const found = (name: string, from: string): string | undefined =>
+  resolveInstalled(name, join(from, "package.json"));
 
 /** What unplugin-typegpu makes for `kind`, as the project at `from` has it installed; undefined without the package. */
 const typegpuPlugin = async (

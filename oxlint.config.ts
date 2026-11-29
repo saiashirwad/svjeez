@@ -15,6 +15,7 @@ export default defineConfig({
     ...(cloudflare.ignorePatterns ?? []),
     "packages/icons/src/lucide.ts",
     "packages/icons/src/tabler.ts",
+    ".agents/**",
     ".claude/**",
     ".opencode/**",
     ".preview/**",
@@ -88,6 +89,12 @@ export default defineConfig({
         "typescript/no-unsafe-member-access": "off",
         "typescript/no-unsafe-return": "off",
       },
+    },
+    {
+      // bun-types declares expect().rejects and .resolves matchers as returning void, but they return a promise the
+      // test must await, or the assertion may never run.
+      files: ["**/test/**", "**/tests/**", "**/*.test.ts", "**/*.test.tsx"],
+      rules: { "typescript/await-thenable": "off" },
     },
     {
       // A void expression discards a promise; it does not handle its rejection.

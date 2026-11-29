@@ -386,7 +386,7 @@ describe("film", () => {
   }, 60_000);
 
   test("fails loudly when the page throws", async () => {
-    expect(
+    await expect(
       film(serve(index, { selector: "#app" }), async ({ page }) => {
         await page.evaluate(() =>
           setTimeout(() => {

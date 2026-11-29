@@ -16,6 +16,8 @@ export { isScene } from "./model/is-scene";
 
 export { SceneError, type Where } from "./model/scene-error";
 
+export { UsageError } from "./usage-error";
+
 export {
   RULES,
   type Code,

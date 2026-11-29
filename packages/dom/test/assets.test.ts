@@ -109,8 +109,8 @@ describe("inlineAssets", () => {
   test("a URL that cannot be fetched throws and names it", async () => {
     const { fetch } = fake();
 
-    expect(inlineAssets([snapshot(image("http://x/missing.png"))], { fetch })).rejects.toThrow(
-      /http:\/\/x\/missing\.png: 404/,
-    );
+    await expect(
+      inlineAssets([snapshot(image("http://x/missing.png"))], { fetch }),
+    ).rejects.toThrow(/http:\/\/x\/missing\.png: 404/);
   });
 });

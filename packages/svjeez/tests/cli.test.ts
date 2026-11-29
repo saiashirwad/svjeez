@@ -55,7 +55,7 @@ test("--help and -h print usage for every command and the bare CLI, and exit 0",
   ]) {
     const result = cli(...args);
     expect(result.exitCode).toBe(0);
-    expect(result.stdout.toString()).toContain("usage:");
+    expect(result.stdout.toString()).toContain("USAGE");
   }
 });
 
@@ -65,18 +65,17 @@ test("svjeez frames rejects an unknown --color-scheme before launching a browser
   writeFileSync(file, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>');
   const result = cli("frames", file, "--color-scheme", "sepia");
   expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toContain(
-    '--color-scheme is system, light or dark, got "sepia".',
-  );
+  expect(result.stderr.toString()).toContain('Invalid value for flag --color-scheme: "sepia"');
 });
 
+// Without --no-install, so Bun's auto-install would fetch @svjeez/video from the registry if the CLI let it.
 test("svjeez video names the package to install when @svjeez/video is missing", () => {
   const dir = mkdtempSync(join(tmpdir(), "svjeez-video-"));
   const file = join(dir, "scene.svg");
   writeFileSync(file, '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');
 
   const result = Bun.spawnSync(
-    [process.execPath, "--no-install", join(import.meta.dir, "../src/cli.ts"), "video", file],
+    [process.execPath, join(import.meta.dir, "../src/cli.ts"), "video", file],
     { cwd: dir },
   );
 
@@ -84,6 +83,17 @@ test("svjeez video names the package to install when @svjeez/video is missing", 
   expect(result.stderr.toString()).toContain(
     "svjeez video needs @svjeez/video. Install it with `npm i -D @svjeez/video`.",
   );
+});
+
+test("a scene file that does not exist is named, not a resolver error", () => {
+  const svg = cli("svg", "missing-scene.ts");
+  expect(svg.exitCode).toBe(1);
+  expect(svg.stderr.toString().trim()).toBe("missing-scene.ts: no such file.");
+
+  const checked = cli("check", "missing-scene.ts", "--json");
+  expect(checked.exitCode).toBe(1);
+  expect(checked.stdout.toString()).toBe("");
+  expect(checked.stderr.toString().trim()).toBe("missing-scene.ts: no such file.");
 });
 
 test("svjeez video rejects a --format that contradicts --out", () => {
@@ -146,7 +156,7 @@ test("svjeez video --fps, --scale and --quality win over --preview", () => {
 test("svjeez render is no longer a command", () => {
   const result = cli("render", "scene.svg");
   expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toContain("svjeez frames <file>");
+  expect(result.stderr.toString()).toContain('Unknown subcommand "render" for "svjeez"');
 });
 
 const TEMPLATE = `export const params = {
@@ -445,11 +455,11 @@ test("svjeez dev serves the scene with its params and rebuilds it when the scene
 }, 20_000);
 
 test("svjeez --help prints usage and exits 0, on its own or after a command", () => {
-  for (const args of [["--help"], ["frames", "--help"]]) {
+  for (const args of [["--help"], ["help"], ["frames", "--help"], ["help", "frames"]]) {
     const { exitCode, stdout } = cli(...args);
 
     expect(exitCode).toBe(0);
-    expect(stdout.toString()).toContain("usage:");
+    expect(stdout.toString()).toContain("USAGE");
   }
 });
 
@@ -458,8 +468,8 @@ test("svjeez names an unknown flag and prints the usage, with no stack trace", (
   const err = stderr.toString();
 
   expect(exitCode).toBe(1);
-  expect(err).toStartWith("svjeez svg: Unknown option '--nope'");
-  expect(err).toContain("usage:");
+  expect(err).toContain("Unrecognized flag: --nope in command svjeez svg");
+  expect(err).toContain("USAGE");
   expect(err).not.toContain("    at ");
 });
 
@@ -626,11 +636,11 @@ test("svjeez perf rejects bad flags before launching a browser", () => {
 
   const cases: Array<[Array<string>, string]> = [
     [["--ms", "0"], "--ms needs a positive number of milliseconds, got 0."],
-    [["--ms", "fast"], '--ms needs a number, got "fast".'],
-    [["--windows", "1.5"], "--windows needs a positive whole number, got 1.5."],
+    [["--ms", "fast"], 'Invalid value for flag --ms: "fast"'],
+    [["--windows", "1.5"], 'Invalid value for flag --windows: "1.5"'],
     [["--windows", "0"], "--windows needs a positive whole number, got 0."],
     [["--fail-under=-3"], "--fail-under needs a positive fps, got -3."],
-    [["--color-scheme", "sepia"], '--color-scheme is system, light or dark, got "sepia".'],
+    [["--color-scheme", "sepia"], 'Invalid value for flag --color-scheme: "sepia"'],
   ];
 
   for (const [flags, message] of cases) {
