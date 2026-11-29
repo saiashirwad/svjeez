@@ -93,4 +93,16 @@ export class StorageError extends Schema.TaggedError<
   reason: Schema.String,
 }) {}
 
+/** `undo` with no kept batch before the session's place in its history. */
+export class NothingToUndo extends Schema.TaggedError<
+  NothingToUndo,
+  { readonly brand: unique symbol }
+>()("NothingToUndo", {}) {}
+
+/** `redo` with no undone batch after the session's place in its history. */
+export class NothingToRedo extends Schema.TaggedError<
+  NothingToRedo,
+  { readonly brand: unique symbol }
+>()("NothingToRedo", {}) {}
+
 export type EditError = UnknownId | NotEditable | InvalidValue | DuplicateId | StaleSource;

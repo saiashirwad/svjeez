@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from "svjeez";
 import type { Fields, Param, ScalarParam, Schema } from "svjeez/params";
-import type { SvgWarning } from "svjeez/render";
+import type { LaneReport } from "svjeez/render";
 import { isJsonObject } from "./param-schema.ts";
 import type { Json, JsonObject, JsonSchema } from "./types.ts";
 
@@ -13,7 +13,9 @@ export interface Described {
 
 export interface Reply {
   readonly svg?: string;
-  readonly warnings?: ReadonlyArray<SvgWarning>;
+  readonly warnings?: ReadonlyArray<string>;
+  readonly lanes?: ReadonlyArray<LaneReport>;
+  readonly clock?: { readonly duration: number; readonly loop: boolean };
   readonly error?: { readonly message: string; readonly node?: string };
 }
 
@@ -137,32 +139,35 @@ const isDescription = (value: unknown): value is Described => {
   );
 };
 
-const isWarning = (value: Json): value is JsonObject & SvgWarning => {
-  if (!isObject(value)) {
-    return false;
-  }
-  const source = value["source"];
-  return (
-    value["severity"] === "warning" &&
-    typeof value["key"] === "string" &&
-    typeof value["message"] === "string" &&
-    (source === undefined ||
-      (isObject(source) &&
-        typeof source["file"] === "string" &&
-        typeof source["line"] === "number" &&
-        (source["column"] === undefined || typeof source["column"] === "number")))
+/** A lane as the isolate reports it. An isolate is not traced, so it says nothing of sources; its eases pass as JSON. */
+const isLane = (value: Json): value is JsonObject & LaneReport =>
+  isObject(value) &&
+  typeof value["key"] === "string" &&
+  typeof value["lane"] === "string" &&
+  (value["backend"] === "css" || value["backend"] === "smil") &&
+  (value["period"] === undefined || typeof value["period"] === "number") &&
+  isArray(value["spans"]) &&
+  value["spans"].every(
+    (span) =>
+      isObject(span) && typeof span["start"] === "number" && typeof span["duration"] === "number",
   );
-};
+
+const isClock = (value: Json | undefined): value is JsonObject & NonNullable<Reply["clock"]> =>
+  isObject(value) && typeof value["duration"] === "number" && typeof value["loop"] === "boolean";
 
 const isReply = (value: unknown): value is Reply => {
   if (!isJsonObject(value)) {
     return false;
   }
   const warnings = value["warnings"];
+  const lanes = value["lanes"];
   const error = value["error"];
   return (
     (value["svg"] === undefined || typeof value["svg"] === "string") &&
-    (warnings === undefined || (isArray(warnings) && warnings.every(isWarning))) &&
+    (warnings === undefined ||
+      (isArray(warnings) && warnings.every((warning) => typeof warning === "string"))) &&
+    (lanes === undefined || (isArray(lanes) && lanes.every(isLane))) &&
+    (value["clock"] === undefined || isClock(value["clock"])) &&
     (error === undefined ||
       (isObject(error) &&
         typeof error["message"] === "string" &&

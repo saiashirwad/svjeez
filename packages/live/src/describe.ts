@@ -1,5 +1,8 @@
 import { definitionOf, elementOf } from "./source.ts";
 import type { Program } from "./program.ts";
+
+/** What a description reads from a program: its components' schemas and its params. */
+type Declared = Pick<Program, "components" | "params">;
 import type {
   Description,
   Element,
@@ -38,7 +41,7 @@ const inferred = (property: Property & { readonly kind: "literal" }): JsonSchema
 
 /** What the component's JSON Schema says about one prop, if it says anything. */
 const declared = (
-  program: Program,
+  program: Declared,
   definition: string | undefined,
   name: string,
 ): JsonSchema | undefined => {
@@ -59,7 +62,7 @@ const declared = (
   return isObject(property) ? property : undefined;
 };
 
-const propOf = (program: Program, definition: string | undefined, property: Property): Prop => {
+const propOf = (program: Declared, definition: string | undefined, property: Property): Prop => {
   if (property.kind !== "literal") {
     return {
       editable: false,
@@ -80,7 +83,7 @@ const propOf = (program: Program, definition: string | undefined, property: Prop
   };
 };
 
-const nodeOf = (parsed: Parsed, program: Program, element: Element): Node => {
+const nodeOf = (parsed: Parsed, program: Declared, element: Element): Node => {
   const definition = definitionOf(parsed, element)?.key;
 
   return {
@@ -101,7 +104,7 @@ const nodeOf = (parsed: Parsed, program: Program, element: Element): Node => {
  * What a host needs to build a form: every addressable element with its props, each marked editable (a literal, with
  * its schema) or read-only (a param, an expression, a spread), plus the scene's params.
  */
-export const describe = (parsed: Parsed, program: Program): Description => {
+export const describe = (parsed: Parsed, program: Declared): Description => {
   const elements = parsed.order.flatMap((id) => elementOf(parsed, id) ?? []);
 
   return {

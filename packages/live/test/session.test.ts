@@ -2,19 +2,31 @@ import { describe, expect, test } from "bun:test";
 import { Deferred, Effect, Fiber, Layer, Stream, SubscriptionRef } from "effect";
 import type { StandardSchemaV1 } from "svjeez";
 import {
+  Builder,
   BunRunner,
   Denied,
+  CompileError,
   InvalidValue,
+  NothingToRedo,
+  NothingToUndo,
+  ParseError,
   Rejected,
   RenderError,
-  Runner,
   Session,
   StaleSource,
   StorageError,
   UnknownId,
   defineEdit,
 } from "../src/index.ts";
-import type { ApplyOptions, Edit, Hooks, Limits, RawInput, State } from "../src/index.ts";
+import type {
+  ApplyOptions,
+  Edit,
+  Hooks,
+  Limits,
+  RawInput,
+  SessionOptions,
+  State,
+} from "../src/index.ts";
 import { issueText } from "../src/props-check.ts";
 
 const SOURCE = `import { group, rect, scene, shape } from "svjeez";
@@ -28,6 +40,26 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
 );
 `;
 
+const builder = Builder.compiled().pipe(Layer.provide(BunRunner));
+
+/** The state's source, which every test here expects to parse. */
+const sourceAt = (state: State) => {
+  if (state.source._tag !== "Parsed") {
+    throw new Error(`The source does not parse: ${state.source.error.message}`);
+  }
+
+  return state.source;
+};
+
+/** The state's program, which every test here expects to build. */
+const programOf = (state: State) => {
+  if (state.build._tag !== "Built") {
+    throw new Error(`The scene does not build: ${state.build.error.message}`);
+  }
+
+  return state.build.program;
+};
+
 const recolor = (id: string, fill: string): Edit => ({
   op: "set",
   target: id,
@@ -38,15 +70,17 @@ const recolor = (id: string, fill: string): Edit => ({
 interface Setup {
   readonly limits?: Limits;
   readonly hooks?: Hooks;
+  readonly onBuildFailure?: SessionOptions["onBuildFailure"];
 }
 
-const layer = ({ limits, hooks }: Setup = {}) =>
+const layer = ({ limits, hooks, onBuildFailure }: Setup = {}) =>
   Session.layer({
     files: { "scene.ts": SOURCE },
     entry: "scene.ts",
     ...(limits && { limits }),
     ...(hooks && { hooks }),
-  }).pipe(Layer.provide(BunRunner));
+    ...(onBuildFailure && { onBuildFailure }),
+  }).pipe(Layer.provide(builder));
 
 const run = <A, E>(effect: Effect.Effect<A, E, Session>, setup?: Setup) =>
   Effect.runPromise(effect.pipe(Effect.provide(layer(setup))));
@@ -111,7 +145,7 @@ const open = (source: string) =>
             files: { "scene.ts": source },
             entry: "scene.ts",
             limits: { maxTreeDepth: 4 },
-          }).pipe(Layer.provide(BunRunner)),
+          }).pipe(Layer.provide(builder)),
         ),
       ),
     ),
@@ -122,8 +156,10 @@ describe("Session", () => {
     const state = await run(current);
 
     expect(state.revision).toBe(0);
-    expect(state.describe.root).toBe("all");
-    expect(state.describe.nodes["box"]?.props["fill"]).toMatchObject({ value: "#ff0000" });
+    expect(sourceAt(state).describe.root).toBe("all");
+    expect(sourceAt(state).describe.nodes["box"]?.props["fill"]).toMatchObject({
+      value: "#ff0000",
+    });
   });
 
   test("a set edit rewrites only the literal", async () => {
@@ -131,7 +167,9 @@ describe("Session", () => {
 
     expect(state.revision).toBe(1);
     expect(sourceOf(state)).toBe(SOURCE.replace('"#ff0000"', '"#00ff00"'));
-    expect(state.describe.nodes["box"]?.props["fill"]).toMatchObject({ value: "#00ff00" });
+    expect(sourceAt(state).describe.nodes["box"]?.props["fill"]).toMatchObject({
+      value: "#00ff00",
+    });
   });
 
   test("render draws the current source", async () => {
@@ -258,7 +296,7 @@ describe("Session", () => {
             revision: first.revision,
             requestIds: first.requestIds,
             hooks: { afterEdit: (_, change) => Effect.sync(() => void calls.push(change.diff)) },
-          }).pipe(Layer.provide(BunRunner)),
+          }).pipe(Layer.provide(builder)),
         ),
       ),
     );
@@ -279,15 +317,15 @@ describe("Session", () => {
             hooks: {
               validate: (next) =>
                 Effect.gen(function* () {
-                  const runner = yield* Runner;
+                  const found = yield* Builder;
 
-                  expect(runner).toBeDefined();
-                  yield* next.program
+                  expect(found).toBeDefined();
+                  yield* programOf(next)
                     .render()
                     .pipe(Effect.mapError((e) => new Rejected({ reason: e.message })));
                 }),
             },
-          }).pipe(Layer.provide(BunRunner)),
+          }).pipe(Layer.provide(builder)),
         ),
       ),
     );
@@ -303,7 +341,9 @@ describe("Session", () => {
 
         yield* session.apply([recolor("box", "#111111")]);
 
-        return yield* session.apply([recolor("dot", "#222222")], { hashes: before.parsed.hashes });
+        return yield* session.apply([recolor("dot", "#222222")], {
+          hashes: sourceAt(before).parsed.hashes,
+        });
       }),
     );
 
@@ -317,7 +357,9 @@ describe("Session", () => {
         const session = yield* Session;
         const now = yield* SubscriptionRef.get(session.state);
 
-        return yield* session.apply([recolor("dot", "#222222")], { hashes: now.parsed.hashes });
+        return yield* session.apply([recolor("dot", "#222222")], {
+          hashes: sourceAt(now).parsed.hashes,
+        });
       }),
     );
 
@@ -335,9 +377,12 @@ describe("hooks", () => {
         : Effect.succeed(edit),
     validate: (state) =>
       Effect.gen(function* () {
-        yield* Effect.mapError(state.program.render(), (e) => new Rejected({ reason: e.message }));
+        yield* Effect.mapError(
+          programOf(state).render(),
+          (e) => new Rejected({ reason: e.message }),
+        );
 
-        const width = state.describe.nodes["box"]?.props["width"];
+        const width = sourceAt(state).describe.nodes["box"]?.props["width"];
 
         if (width?.editable && Number(width.value) > 100) {
           return yield* new Rejected({ reason: "overflow", node: "box" });
@@ -496,7 +541,7 @@ describe("defineEdit", () => {
     input,
     expand: ({ color }, state) =>
       Effect.succeed(
-        Object.values(state.describe.nodes).flatMap((node) =>
+        Object.values(sourceAt(state).describe.nodes).flatMap((node) =>
           node.props["fill"]?.editable ? [recolor(node.id, color)] : [],
         ),
       ),
@@ -652,19 +697,25 @@ describe("limits", () => {
     expect((await run(render, { limits: { maxSvgBytes: 1_000_000 } })).svg).toStartWith("<svg");
   });
 
-  test("maxSvgBytes also holds for the program a validate hook renders", async () => {
-    const hooks: Hooks = {
-      validate: (state) =>
-        Effect.mapError(state.program.render(), (e) => new Rejected({ reason: e.message })),
-    };
+  test("maxSvgBytes refuses a batch whose picture draws more, and the state stays", async () => {
+    const { svg } = await run(Session.use((session) => session.render()));
+    const limits = { maxSvgBytes: new TextEncoder().encode(svg).length + 4 };
 
-    const error = await failure(applying([recolor("box", "#00ff00")]), {
-      limits: { maxSvgBytes: 50 },
-      hooks,
-    });
+    const outcome = await run(
+      Effect.gen(function* () {
+        const session = yield* Session;
+        const error = yield* Effect.flip(
+          session.apply([{ op: "set", target: "box", prop: "opacity", value: 0.5 }]),
+        );
 
-    expect(error).toBeInstanceOf(Rejected);
-    expect(error).toHaveProperty("reason", expect.stringContaining("over the limit of 50"));
+        return { error, state: yield* SubscriptionRef.get(session.state) };
+      }),
+      { limits },
+    );
+
+    expect(outcome.error).toBeInstanceOf(RenderError);
+    expect(outcome.error).toHaveProperty("message", expect.stringContaining("over the limit"));
+    expect(outcome.state.revision).toBe(0);
   });
 });
 
@@ -749,7 +800,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
       files: { "scene.ts": SCENE, "card.ts": CARD },
       entry: "scene.ts",
       hooks,
-    }).pipe(Layer.provide(BunRunner));
+    }).pipe(Layer.provide(builder));
 
   test("refuses a set value the component's props schema rejects, and keeps the state", async () => {
     const outcome = await Effect.runPromise(
@@ -788,7 +839,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
       Session.use((session) => session.apply([insert("Hi")])).pipe(Effect.provide(both())),
     );
 
-    expect(state.parsed.order).toContain("two");
+    expect(sourceAt(state).parsed.order).toContain("two");
   });
 
   test("a failing afterEdit keeps the old state from every observer", async () => {
@@ -854,7 +905,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
         Session.use((session) => session.apply(edits)).pipe(
           Effect.provide(
             Session.layer({ files, entry: "scene.ts", ...(limits && { limits }) }).pipe(
-              Layer.provide(BunRunner),
+              Layer.provide(builder),
             ),
           ),
         ),
@@ -864,7 +915,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
   const succeed = (edits: ReadonlyArray<Edit>) =>
     Effect.runPromise(
       Session.use((session) => session.apply(edits)).pipe(
-        Effect.provide(Session.layer({ files, entry: "scene.ts" }).pipe(Layer.provide(BunRunner))),
+        Effect.provide(Session.layer({ files, entry: "scene.ts" }).pipe(Layer.provide(builder))),
       ),
     );
 
@@ -887,7 +938,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
       element: { component: "gauge", id: "h", props: { label: "H", min: 0, max: 5 } },
     };
 
-    expect((await succeed([insert, set("h", "max", 9)])).parsed.order).toContain("h");
+    expect(sourceAt(await succeed([insert, set("h", "max", 9)])).parsed.order).toContain("h");
     const error = await apply([insert, set("h", "min", 9)]);
     expect(error).toBeInstanceOf(InvalidValue);
     expect(error).toMatchObject({ target: "h", prop: "min" });
@@ -924,5 +975,186 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
 
   test("maxTreeDepth counts nested node calls that have no id", async () => {
     expect(await open(nest(10))).toBeInstanceOf(Denied);
+  });
+});
+
+describe("Session history", () => {
+  const green = SOURCE.replace('"#ff0000"', '"#00ff00"');
+
+  test("undo then redo restores the files exactly, and moves the place in the history", async () => {
+    const [applied, undone, redone] = await run(
+      Effect.gen(function* () {
+        const session = yield* Session;
+        const applied = yield* session.apply([recolor("box", "#00ff00")], { label: "green box" });
+
+        return [applied, yield* session.undo, yield* session.redo] as const;
+      }),
+    );
+
+    expect(applied.history).toMatchObject({ entries: [{ label: "green box" }], at: 1 });
+    expect(applied.history.entries[0]).toMatchObject({
+      before: { "scene.ts": SOURCE },
+      after: { "scene.ts": green },
+    });
+    expect(sourceOf(undone)).toBe(SOURCE);
+    expect(undone.history.at).toBe(0);
+    expect(sourceOf(redone)).toBe(green);
+    expect(redone.history.at).toBe(1);
+    expect(redone.revision).toBe(3);
+  });
+
+  test("nothing to undo or redo fails with a tagged error", async () => {
+    expect(await failure(Session.use((session) => session.undo))).toBeInstanceOf(NothingToUndo);
+    expect(await failure(Session.use((session) => session.redo))).toBeInstanceOf(NothingToRedo);
+  });
+
+  test("a new batch after an undo drops what was there to redo", async () => {
+    const state = await run(
+      Effect.gen(function* () {
+        const session = yield* Session;
+
+        yield* session.apply([recolor("box", "#111111")], { label: "one" });
+        yield* session.apply([recolor("box", "#222222")], { label: "two" });
+        yield* session.undo;
+
+        return yield* session.apply([recolor("dot", "#333333")], { label: "three" });
+      }),
+    );
+
+    expect(state.history.entries.map((entry) => entry.label)).toEqual(["one", "three"]);
+    expect(state.history.at).toBe(2);
+  });
+
+  test("undo after a sync changed the file fails with StaleSource, and nothing changes", async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const session = yield* Session;
+
+        yield* session.apply([recolor("box", "#00ff00")]);
+        const synced = yield* session.sync({ "scene.ts": SOURCE.replace("#0000ff", "#00ffff") });
+        const error = yield* Effect.flip(session.undo);
+
+        return { synced, error, after: yield* SubscriptionRef.get(session.state) };
+      }),
+    );
+
+    expect(outcome.error).toBeInstanceOf(StaleSource);
+    expect(outcome.after).toBe(outcome.synced);
+  });
+
+  test("afterEdit runs for apply, undo and redo, not for sync", async () => {
+    const seen: Array<string> = [];
+
+    const hooks: Hooks = {
+      afterEdit: (next) => Effect.sync(() => void seen.push(sourceOf(next) ?? "")),
+    };
+
+    await run(
+      Effect.gen(function* () {
+        const session = yield* Session;
+
+        yield* session.apply([recolor("box", "#00ff00")]);
+        yield* session.undo;
+        yield* session.redo;
+        yield* session.sync({ "scene.ts": SOURCE });
+      }),
+      { hooks },
+    );
+
+    expect(seen).toEqual([green, SOURCE, green]);
+  });
+});
+
+describe("Session builds", () => {
+  const THROWS = `import { scene } from "svjeez";
+
+throw new Error("boom");
+`;
+
+  const breaking: Edit = { op: "replaceFile", file: "scene.ts", text: THROWS };
+
+  test('onBuildFailure "keep" keeps a batch that does not build, with the last good picture', async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const session = yield* Session;
+        const before = yield* SubscriptionRef.get(session.state);
+
+        return { before, after: yield* session.apply([breaking]) };
+      }),
+      { onBuildFailure: "keep" },
+    );
+
+    expect(sourceOf(outcome.after)).toBe(THROWS);
+    expect(outcome.after.revision).toBe(1);
+    expect(outcome.after.build).toMatchObject({ _tag: "Failed" });
+    expect(outcome.after.build._tag === "Failed" && outcome.after.build.error).toBeInstanceOf(
+      CompileError,
+    );
+    expect(outcome.after.build).toHaveProperty(
+      "lastGood",
+      outcome.before.build._tag === "Built" ? outcome.before.build.rendered : undefined,
+    );
+  });
+
+  test('onBuildFailure "reject" fails the batch and keeps the old state', async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const session = yield* Session;
+        const error = yield* Effect.flip(session.apply([breaking]));
+
+        return { error, state: yield* SubscriptionRef.get(session.state) };
+      }),
+    );
+
+    expect(outcome.error).toBeInstanceOf(CompileError);
+    expect(outcome.state.revision).toBe(0);
+    expect(sourceOf(outcome.state)).toBe(SOURCE);
+  });
+
+  test("a synced file that does not parse records the ParseError and keeps the last good picture", async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const session = yield* Session;
+        const before = yield* SubscriptionRef.get(session.state);
+
+        return { before, after: yield* session.sync({ "scene.ts": "export default scene({" }) };
+      }),
+    );
+
+    expect(outcome.after.revision).toBe(1);
+    expect(outcome.after.source).toMatchObject({ _tag: "Unparsed" });
+    expect(outcome.after.source._tag === "Unparsed" && outcome.after.source.error).toBeInstanceOf(
+      ParseError,
+    );
+    expect(outcome.after.build).toMatchObject({
+      _tag: "Failed",
+      lastGood: outcome.before.build._tag === "Built" ? outcome.before.build.rendered : {},
+    });
+    expect(outcome.after.history.entries).toHaveLength(0);
+  });
+
+  test("the state carries the picture at default params, with its clock", async () => {
+    const state = await run(current);
+
+    expect(state.build).toMatchObject({ _tag: "Built", rendered: { clock: { duration: 1 } } });
+    expect(state.build._tag === "Built" && state.build.rendered.svg).toContain('data-svz-id="box"');
+  });
+
+  test("preview draws edits without keeping them", async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const session = yield* Session;
+        const before = yield* SubscriptionRef.get(session.state);
+        const preview = yield* session.preview([recolor("box", "#00ff00")]);
+
+        return { before, preview, after: yield* SubscriptionRef.get(session.state) };
+      }),
+    );
+
+    expect(outcome.preview.rendered.svg).toContain("#00FF00");
+    expect(Object.values(outcome.preview.signals).map((signal) => signal.value)).toContain(
+      "#00ff00",
+    );
+    expect(outcome.after).toBe(outcome.before);
   });
 });

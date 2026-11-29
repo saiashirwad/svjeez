@@ -5,15 +5,16 @@ import type { Schema } from "svjeez/params";
 import {
   SceneError,
   componentMeta,
-  emitSvg,
+  emitBuild,
   isComponent,
   isScene,
   isStandardJsonSchema,
 } from "svjeez/render";
-import type { Scene, SvgWarning } from "svjeez/render";
+import type { Scene, SvgBuild } from "svjeez/render";
 
 import { RenderError } from "./errors.ts";
 import { NO_PARAMS, schemaOf, toJson } from "./param-schema.ts";
+import type { Controls, Signals } from "./signals.ts";
 import type { JsonObject, JsonSchema } from "./types.ts";
 
 /** A component a scene file exports: its props as a Standard Schema, and as JSON Schema when the schema can write itself as one. */
@@ -22,11 +23,11 @@ export interface ComponentEntry {
   readonly jsonSchema?: JsonSchema;
 }
 
-/** What a render makes: the SVG, and what the SVG backend warns it cannot draw faithfully. */
-export interface Rendered {
-  readonly svg: string;
-  readonly warnings: ReadonlyArray<SvgWarning>;
-}
+/** What a render makes: the SVG, what the backend warns it cannot draw faithfully, every animated lane, and the clock. */
+export type Rendered = SvgBuild;
+
+/** `export const controls = (signals) => ({ ...signals, rhythm: derive(…) })`: a scene's own controls, made from its signals. */
+export type ControlsOf = (signals: Signals) => Controls;
 
 /** A compiled scene: draw it with params, and what it declares for a host to build a form from. */
 export interface Program {
@@ -35,6 +36,8 @@ export interface Program {
   readonly components: Readonly<Record<string, ComponentEntry>>;
   /** The params the entry takes, as JSON Schema. */
   readonly params: JsonSchema;
+  /** The entry's `export const controls`, when it has one. */
+  readonly controls?: ControlsOf;
 }
 
 /** A module's exports by name: whatever its author wrote, which a guard checks before the value is used. */
@@ -49,6 +52,8 @@ type SceneFunction = (entered: unknown) => unknown;
 type ComponentFunction = Parameters<typeof componentMeta>[0];
 
 const isFunction = (value: unknown): value is SceneFunction => typeof value === "function";
+
+const isControlsOf = (value: unknown): value is ControlsOf => typeof value === "function";
 
 const isRecord = (value: unknown): value is Namespace =>
   typeof value === "object" && value !== null;
@@ -175,17 +180,11 @@ export const programOf = (
       try: () => {
         reset();
 
-        const warnings: Array<SvgWarning> = [];
-
-        const drawn = emitSvg(sceneOf(entry, params), {
-          ids,
-          onWarning: (warning) => warnings.push(warning),
-        });
-
-        return { svg: drawn, warnings };
+        return emitBuild(sceneOf(entry, params), { ids });
       },
       catch: (thrown) => renderError(thrown instanceof Error ? thrown : new Error(String(thrown))),
     }),
   components: componentsOf(namespaces),
   params: paramsOf(entry["params"]),
+  ...(isControlsOf(entry["controls"]) && { controls: entry["controls"] }),
 });

@@ -631,8 +631,7 @@ export default scene({ size: [200, 100], duration: 1, title: "T" }, () =>
 
   const parsed = read({ "scene.ts": main, "card.ts": card });
 
-  const program: Program = {
-    render: () => Effect.succeed({ svg: "", warnings: [] }),
+  const program: Pick<Program, "components" | "params"> = {
     components: {
       "/card.ts#noteCard": { jsonSchema: { properties: { label: { type: "string" } } } },
     },
@@ -685,8 +684,7 @@ export default scene({ size: [10, 10], duration: 1, title: "T" }, () =>
 `,
   });
 
-  const program: Program = {
-    render: () => Effect.succeed({ svg: "", warnings: [] }),
+  const program: Pick<Program, "components" | "params"> = {
     components: {
       "/a.ts#card": { jsonSchema: { properties: { label: { title: "from a" } } } },
       "/b.ts#card": { jsonSchema: { properties: { label: { title: "from b" } } } },

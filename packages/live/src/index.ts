@@ -62,15 +62,27 @@ export { defineEdit } from "./define-edit.ts";
 
 export type { CustomEdit, RawInput } from "./define-edit.ts";
 
-export { Session } from "./session.ts";
+export { Session, renderBuild } from "./session.ts";
 
-export type { ApplyOptions, Limits, SessionOptions, State } from "./session.ts";
+export type {
+  ApplyOptions,
+  Build,
+  Entry,
+  History,
+  Limits,
+  Preview,
+  SessionOptions,
+  Source,
+  State,
+} from "./session.ts";
+
+export { Builder } from "./builder.ts";
 
 export { Runner } from "./runner.ts";
 
 export type { Modules, RunOptions } from "./runner.ts";
 
-export type { ComponentEntry, Program, Rendered } from "./program.ts";
+export type { ComponentEntry, ControlsOf, Program, Rendered } from "./program.ts";
 
 export { BunRunner, bunRunner } from "./bun-runner.ts";
 

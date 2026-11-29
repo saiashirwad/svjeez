@@ -16,6 +16,8 @@ export interface SvgBuild {
 
 export interface BuildOptions {
   readonly within?: string;
+  /** Emit `data-svz-id` on every element that has an id. */
+  readonly ids?: boolean;
 }
 
 /**
@@ -29,12 +31,16 @@ export const trace = ({ within }: BuildOptions = {}): (() => void) => {
 };
 
 /** Emits a scene, or passes an SVG string through, with its warnings and lanes. Run it while `trace` is on. */
-export const emitBuild = (value: Scene | string, { within }: BuildOptions = {}): SvgBuild => {
+export const emitBuild = (
+  value: Scene | string,
+  { within, ids = false }: BuildOptions = {},
+): SvgBuild => {
   const diagnosed: Array<string> = [];
   const lanes: Array<LaneReport> = [];
 
   const out = isScene(value)
     ? emitSvg(value, {
+        ids,
         onWarning: (warning) => diagnosed.push(warning.message),
         onLane: (lane) => lanes.push(lane),
         sources: within !== undefined,
