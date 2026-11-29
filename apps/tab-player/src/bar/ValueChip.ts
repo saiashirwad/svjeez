@@ -5,8 +5,8 @@ import { TrackPointer } from "../ui/pointer.ts";
 import { stepOf } from "../ui/keys.ts";
 
 export const ValueChipMessage = UiSchema.TaggedEnum({
-  PressedChip: { x: Schema.Number },
-  DraggedChip: { x: Schema.Number },
+  PressedChip: { x: Schema.Finite },
+  DraggedChip: { x: Schema.Finite },
   DoubleClickedChip: {},
   PressedChipKey: { key: Schema.String, shift: Schema.Boolean },
   UpdatedField: { value: Schema.String },
@@ -15,7 +15,7 @@ export const ValueChipMessage = UiSchema.TaggedEnum({
 });
 
 /** `Adjusted` asks for a new value, from a drag, an arrow key or typing one in. */
-export const ValueChipEvents = UiSchema.TaggedEnum({ Adjusted: { value: Schema.Number } });
+export const ValueChipEvents = UiSchema.TaggedEnum({ Adjusted: { value: Schema.Finite } });
 
 /** Selects the field's text as it appears, so typing replaces the value. */
 const SelectField = Mount.make("SelectField", {}, (node: HTMLInputElement) =>
@@ -27,16 +27,16 @@ const ValueChipDef = Html.component({
   props: Schema.Struct({
     label: Schema.String,
     unit: Schema.String,
-    value: Schema.Number,
-    min: Schema.Number,
-    max: Schema.Number,
+    value: Schema.Finite,
+    min: Schema.Finite,
+    max: Schema.Finite,
   }),
   model: Schema.Struct({
     editing: Schema.Boolean,
     draft: Schema.String,
     /** Where a drag started: the value then, and the pointer's x. */
-    from: Schema.Number,
-    startX: Schema.Number,
+    from: Schema.Finite,
+    startX: Schema.Finite,
   }),
   message: ValueChipMessage,
   events: ValueChipEvents,

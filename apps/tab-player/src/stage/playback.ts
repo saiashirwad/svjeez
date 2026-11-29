@@ -2,17 +2,17 @@ import { Command, UiSchema } from "@effect/ui";
 import type { PlayerState, TabPlayer } from "@svjeez/tab/page";
 import { Context, Effect, Layer, PubSub, Schema, Stream } from "effect";
 
-const Span = Schema.Tuple([Schema.Number, Schema.Number]);
+const Span = Schema.Tuple([Schema.Finite, Schema.Finite]);
 
 /** The player's state as the page shows it: plain data, so it can live in a Model. */
 export const Transport = Schema.Struct({
-  time: Schema.Number,
-  duration: Schema.Number,
+  time: Schema.Finite,
+  duration: Schema.Finite,
   playing: Schema.Boolean,
-  rate: Schema.Number,
+  rate: Schema.Finite,
   loop: Schema.NullOr(Span),
   beat: Schema.NullOr(
-    Schema.Struct({ index: Schema.Number, measure: Schema.Number, line: Schema.Number }),
+    Schema.Struct({ index: Schema.Finite, measure: Schema.Finite, line: Schema.Finite }),
   ),
 });
 export type Transport = typeof Transport.Type;
@@ -32,10 +32,10 @@ const noop = () => {};
 export const Control = UiSchema.TaggedEnum({
   Play: {},
   Toggle: {},
-  Seek: { time: Schema.Number },
-  PlayFrom: { time: Schema.Number },
-  Step: { by: Schema.Number },
-  SetRate: { rate: Schema.Number },
+  Seek: { time: Schema.Finite },
+  PlayFrom: { time: Schema.Finite },
+  Step: { by: Schema.Finite },
+  SetRate: { rate: Schema.Finite },
   SetLoop: { loop: Schema.NullOr(Span) },
   LoopFromHere: {},
   LoopToHere: {},

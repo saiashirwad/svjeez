@@ -12,8 +12,8 @@ export type Hex = typeof Hex.Type;
 
 export const PartLook = Schema.Struct({
   color: Schema.optionalKey(Hex),
-  opacity: Schema.optionalKey(Schema.Number),
-  width: Schema.optionalKey(Schema.Number),
+  opacity: Schema.optionalKey(Schema.Finite),
+  width: Schema.optionalKey(Schema.Finite),
 });
 
 /**
@@ -31,7 +31,7 @@ export const Look = Schema.Struct({
   ),
   style: Schema.optionalKey(Schema.Record(Schema.String, PartLook)),
   selection: Schema.optionalKey(
-    Schema.Struct({ color: Schema.optionalKey(Hex), opacity: Schema.optionalKey(Schema.Number) }),
+    Schema.Struct({ color: Schema.optionalKey(Hex), opacity: Schema.optionalKey(Schema.Finite) }),
   ),
 });
 export type Look = typeof Look.Type;

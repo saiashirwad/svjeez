@@ -9,9 +9,9 @@ import { Icon } from "../ui/icons.ts";
 import { ValueChip } from "./ValueChip.ts";
 import { stepOf } from "../ui/keys.ts";
 
-const Span = Schema.Tuple([Schema.Number, Schema.Number]);
+const Span = Schema.Tuple([Schema.Finite, Schema.Finite]);
 
-const Measure = Schema.Struct({ index: Schema.Number, start: Schema.Number, end: Schema.Number });
+const Measure = Schema.Struct({ index: Schema.Finite, start: Schema.Finite, end: Schema.Finite });
 type Measure = typeof Measure.Type;
 
 export const TransportBarMessage = UiSchema.TaggedEnum({
@@ -20,11 +20,11 @@ export const TransportBarMessage = UiSchema.TaggedEnum({
   ClickedPreviousBeat: {},
   ClickedPlayButton: {},
   ClickedNextBeat: {},
-  PressedScrubber: { share: Schema.Number },
-  MovedOverScrubber: { share: Schema.Number, held: Schema.Boolean },
+  PressedScrubber: { share: Schema.Finite },
+  MovedOverScrubber: { share: Schema.Finite, held: Schema.Boolean },
   LeftScrubber: {},
   PressedScrubberKey: { key: Schema.String, shift: Schema.Boolean },
-  AdjustedTempoChip: { value: Schema.Number },
+  AdjustedTempoChip: { value: Schema.Finite },
   ClickedLoop: {},
   ClickedClearLoop: {},
 });
@@ -41,7 +41,7 @@ export const TransportBar = Html.component({
     /** The selection's span in seconds, for the loop button, when there is a selection. */
     selection: Schema.NullOr(Span),
   }),
-  model: Schema.Struct({ transport: Transport, hover: Schema.NullOr(Schema.Number) }),
+  model: Schema.Struct({ transport: Transport, hover: Schema.NullOr(Schema.Finite) }),
   message: TransportBarMessage,
   slots: ["selection", "size", "settings"],
 }).make({

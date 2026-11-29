@@ -23,7 +23,7 @@ export const History = Schema.Struct({
   past: Schema.Array(Doc),
   future: Schema.Array(Doc),
   typing: Schema.Boolean,
-  keystrokes: Schema.Number,
+  keystrokes: Schema.Finite,
 });
 export type History = typeof History.Type;
 
@@ -69,13 +69,13 @@ export const TabPlayerModel = Schema.Struct({
   configError: Schema.NullOr(Schema.String),
   configOpen: Schema.Boolean,
   tuning: Schema.String,
-  size: Schema.Number,
+  size: Schema.Finite,
   /** The width the tab is drawn at; 0 until the page has measured it. */
-  width: Schema.Number,
+  width: Schema.Finite,
   fonts: Schema.Boolean,
   /** Whether a drawing is on the page yet. Until then and the fonts, the page is hidden, so nothing shifts. */
   drawn: Schema.Boolean,
-  rate: Schema.Number,
+  rate: Schema.Finite,
   popup: Schema.NullOr(Popup),
   menu: ContextMenuState,
   ask: Schema.NullOr(Ask),
@@ -88,11 +88,11 @@ const Key = { key: Schema.String };
 
 export const TabPlayerMessage = UiSchema.TaggedEnum({
   CompletedLoadFonts: {},
-  ResizedFrame: { width: Schema.Number },
+  ResizedFrame: { width: Schema.Finite },
   DrewTab: {},
   DraggedSelection: { range: BeatRange },
   ContextClickedTab: { range: Schema.NullOr(BeatRange) },
-  ChangedTempo: { rate: Schema.Number },
+  ChangedTempo: { rate: Schema.Finite },
   PressedKey: {
     key: Schema.String,
     shift: Schema.Boolean,
@@ -115,7 +115,7 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   RequestedOpenHighlightMenu: {},
   RequestedCloseHighlightMenu: {},
   PickedHighlightMenuItem: { value: Schema.String },
-  AdjustedSizeChip: { value: Schema.Number },
+  AdjustedSizeChip: { value: Schema.Finite },
   RequestedOpenTuningPopover: {},
   RequestedCloseTuningPopover: {},
   ClickedTuningPreset: { notes: Schema.String },
@@ -123,11 +123,11 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   PressedCustomTuningKey: Key,
   RequestedOpenLookPopover: {},
   RequestedCloseLookPopover: {},
-  MovedLookSlider: { slider: LookSlider, value: Schema.Number },
+  MovedLookSlider: { slider: LookSlider, value: Schema.Finite },
   PickedSwatchColor: { swatch: Swatch, color: Schema.String },
   ClickedResetSwatch: { swatch: Swatch },
   ClickedAddLayer: { id: Schema.String },
-  ClickedRemoveLayer: { index: Schema.Number },
+  ClickedRemoveLayer: { index: Schema.Finite },
   ClickedConfigFold: {},
   UpdatedConfig: { text: Schema.String },
   RequestedOpenScorePopover: {},

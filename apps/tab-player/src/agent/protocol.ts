@@ -41,8 +41,8 @@ export const Snapshot = Schema.Struct({
   selection: Schema.NullOr(BeatRange),
   selectionText: Schema.NullOr(Schema.String),
   selectionMeasures: Schema.NullOr(Measures),
-  measures: Schema.Number,
-  bpm: Schema.Number,
+  measures: Schema.Finite,
+  bpm: Schema.Finite,
   tools: Schema.Array(
     Schema.Struct({
       id: Schema.String,
@@ -53,7 +53,7 @@ export const Snapshot = Schema.Struct({
   highlighters: Schema.Array(Schema.Struct({ id: Schema.String, title: Schema.String })),
   highlights: Schema.Array(
     Schema.Struct({
-      index: Schema.Number,
+      index: Schema.Finite,
       id: Schema.String,
       title: Schema.String,
       range: Schema.Union([BeatRange, Schema.Literal("all")]),

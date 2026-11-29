@@ -4,11 +4,13 @@ import { defineConfig } from "oxlint";
 
 /** The packages written on Effect. Their tsconfig extends tsconfig.effect.json, for the same rules in the editor. */
 const EFFECT = [
+  "apps/tab-player/**",
   "packages/bin/**",
   "packages/dev/**",
   "packages/icons/**",
   "packages/live/**",
   "packages/svjeez/**",
+  "packages/tab/**",
   "site/**",
 ];
 
@@ -48,6 +50,12 @@ export default defineConfig({
         // effect marks FileSystem, Path, ChildProcess and BunRuntime unstable; this repo is built on them.
         "effecttsgo/unstable-api-usage": "off",
       },
+    },
+    {
+      // The tab player is built on @effect/ui, which marks its whole API experimental.
+      files: ["apps/tab-player/**"],
+      plugins: [...(cloudflare.plugins ?? []), ...(recommended.plugins ?? [])],
+      rules: { "effecttsgo/experimental-api-usage": "off" },
     },
     {
       files: ["packages/*/src/**/*.{ts,tsx}"],

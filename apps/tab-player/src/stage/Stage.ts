@@ -22,7 +22,7 @@ const TabArgs = {
   drawing: Drawing,
   selection: Schema.NullOr(BeatRange),
   color: Schema.String,
-  opacity: Schema.Number,
+  opacity: Schema.Finite,
 };
 
 type TabArgs = Schema.Struct.Type<typeof TabArgs>;

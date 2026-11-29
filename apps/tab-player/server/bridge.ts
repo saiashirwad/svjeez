@@ -164,18 +164,18 @@ export class Bridge extends Context.Service<
           }),
         take: (wait) =>
           claim.pipe(
-            Effect.flatMap((taken) =>
-              Option.isSome(taken) || Duration.isZero(wait)
-                ? Effect.succeed(taken)
-                : // Waits until some ask is waiting. Interruptible, so a client that hangs up stops it.
-                  SubscriptionRef.changes(asks).pipe(
-                    Stream.filter((list) => list.some((ask) => ask.status === "waiting")),
-                    Stream.runHead,
-                    Effect.interruptible,
-                    Effect.andThen(claim),
-                    Effect.timeoutOption(wait),
-                    Effect.map(Option.flatten),
-                  ),
+            Effect.filterOrElse(
+              (taken) => Option.isSome(taken) || Duration.isZero(wait),
+              // Waits until some ask is waiting. Interruptible, so a client that hangs up stops it.
+              () =>
+                SubscriptionRef.changes(asks).pipe(
+                  Stream.filter((list) => list.some((ask) => ask.status === "waiting")),
+                  Stream.runHead,
+                  Effect.interruptible,
+                  Effect.andThen(claim),
+                  Effect.timeoutOption(wait),
+                  Effect.map(Option.flatten),
+                ),
             ),
           ),
         finish: (id, status, message) =>

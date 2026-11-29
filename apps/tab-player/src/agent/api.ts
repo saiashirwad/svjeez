@@ -14,27 +14,25 @@ import {
   UnhighlightArgs,
 } from "./protocol.ts";
 
-export class NoPage extends Schema.TaggedError<NoPage>()(
+export class NoPage extends Schema.TaggedError<NoPage, { readonly brand: unique symbol }>()(
   "NoPage",
   { message: Schema.String },
   { httpApiStatus: 503 },
 ) {}
 
 /** The page never answered a command. Is it open on this server? */
-export class PageTimeout extends Schema.TaggedError<PageTimeout>()(
-  "PageTimeout",
-  { message: Schema.String },
-  { httpApiStatus: 504 },
-) {}
+export class PageTimeout extends Schema.TaggedError<
+  PageTimeout,
+  { readonly brand: unique symbol }
+>()("PageTimeout", { message: Schema.String }, { httpApiStatus: 504 }) {}
 
 /** The page could not apply a command, and says why. */
-export class PageRefused extends Schema.TaggedError<PageRefused>()(
-  "PageRefused",
-  { message: Schema.String },
-  { httpApiStatus: 422 },
-) {}
+export class PageRefused extends Schema.TaggedError<
+  PageRefused,
+  { readonly brand: unique symbol }
+>()("PageRefused", { message: Schema.String }, { httpApiStatus: 422 }) {}
 
-export class NoSuchAsk extends Schema.TaggedError<NoSuchAsk>()(
+export class NoSuchAsk extends Schema.TaggedError<NoSuchAsk, { readonly brand: unique symbol }>()(
   "NoSuchAsk",
   { message: Schema.String },
   { httpApiStatus: 404 },

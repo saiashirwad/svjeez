@@ -25,8 +25,8 @@ export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
   args: {
     score: Schema.String,
     tuning: Schema.Array(Schema.String),
-    size: Schema.Number,
-    width: Schema.Number,
+    size: Schema.Finite,
+    width: Schema.Finite,
     look: Look,
     layers: Schema.Array(HighlightLayer),
   },
