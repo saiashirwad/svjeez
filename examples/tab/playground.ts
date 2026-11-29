@@ -50,8 +50,6 @@ const Request = Schema.Struct({
   bpm: Schema.Number,
 });
 
-const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Request));
-
 const MARGIN = 24;
 
 const render = ({ score, width, size, bpm, tuning }: typeof Request.Type): string => {
@@ -167,7 +165,9 @@ Bun.serve({
 
     if (url.pathname === "/render" && request.method === "POST") {
       try {
-        const svg = render(decode(await request.text()));
+        const svg = render(
+          Schema.decodeUnknownSync(Schema.fromJsonString(Request))(await request.text()),
+        );
 
         return new Response(svg, { headers: { "content-type": "image/svg+xml" } });
       } catch (error) {

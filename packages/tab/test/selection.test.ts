@@ -10,7 +10,7 @@ import {
   spanOf,
   tabTimeline,
 } from "../src/index.ts";
-import type { Score, TabProps } from "../src/index.ts";
+import type { TabProps } from "../src/index.ts";
 import { caseOf, fonts } from "./arbitrary.ts";
 import type { Case } from "./arbitrary.ts";
 
@@ -28,14 +28,12 @@ const propsOf = (score: TabProps["score"], extra: Partial<TabProps> = {}): TabPr
   ...extra,
 });
 
-/** A score as parse() would give it: tied notes take the fret before them on their string. */
-const settled = (score: Score) => parse(format(score));
-
 describe("format", () => {
   test("writes text that parses back to the same score", () => {
     fc.assert(
       fc.property(caseOf, ({ score }) => {
-        const once = settled(score);
+        // The score as parse() would give it: tied notes take the fret before them on their string.
+        const once = parse(format(score));
 
         expect(parse(format(once))).toEqual(once);
       }),

@@ -21,7 +21,8 @@ import {
   transpose,
   tuningPitches,
 } from "../src/index.ts";
-import type { Beat, Score } from "../src/index.ts";
+import type { Beat } from "../src/index.ts";
+import { SceneError } from "svjeez/render";
 
 const STANDARD = ["E", "B", "G", "D", "A", "E"];
 const OPEN = tuningPitches(STANDARD);
@@ -34,10 +35,6 @@ const pitchesOf = (beat: Beat | undefined) =>
       return pitch === undefined ? [] : [pitch];
     })
     .sort((a, b) => a - b);
-
-const all = (s: Score) => s.measures.flatMap((m) => m.beats);
-
-const classes = (pitches: ReadonlyArray<number>) => new Set(pitches.map(classOf));
 
 const run = (text: string, tool: Parameters<typeof applyTool>[3], from = 0, to?: number) => {
   const score = parse(text);
@@ -106,6 +103,25 @@ describe("fingerings", () => {
 });
 
 describe("tools", () => {
+  test("a tool that throws fails as a SceneError naming it, with what it threw as the cause", () => {
+    const thrown = new TypeError("boom");
+    const broken = {
+      id: "broken",
+      title: "Broken",
+      run: () => {
+        throw thrown;
+      },
+    };
+
+    try {
+      run("q 0/1 |", broken);
+      expect.unreachable();
+    } catch (error_) {
+      expect(error_).toBeInstanceOf(SceneError);
+      expect(error_).toMatchObject({ message: 'The tool "Broken" failed.', cause: thrown });
+    }
+  });
+
   const chords =
     "q 0/6+2/5+2/4+1/3+0/2+0/1 q 3/5+2/4+0/3+1/2+0/1 h 0/5+2/4+2/3+1/2+0/1 | h 3/6+2/5+0/4+0/3+0/2+3/1 h 5/4+4/3+5/2 |";
 
@@ -116,9 +132,13 @@ describe("tools", () => {
       fc.property(fc.integer({ min: -3, max: 7 }), (n) => {
         const { before, score } = run(closed, transpose(n));
 
-        all(before).forEach((beat, i) => {
-          expect(pitchesOf(all(score)[i])).toEqual(pitchesOf(beat).map((p) => p + n));
-        });
+        before.measures
+          .flatMap((m) => m.beats)
+          .forEach((beat, i) => {
+            expect(pitchesOf(score.measures.flatMap((m) => m.beats)[i])).toEqual(
+              pitchesOf(beat).map((p) => p + n),
+            );
+          });
       }),
     );
   });
@@ -128,11 +148,19 @@ describe("tools", () => {
       fc.property(fc.integer({ min: -7, max: 7 }), (n) => {
         const { before, score } = run(chords, transpose(n));
 
-        all(before).forEach((beat, i) => {
-          expect(classes(pitchesOf(all(score)[i]))).toEqual(
-            classes(pitchesOf(beat).map((p) => p + n)),
-          );
-        });
+        before.measures
+          .flatMap((m) => m.beats)
+          .forEach((beat, i) => {
+            expect(
+              new Set(pitchesOf(score.measures.flatMap((m) => m.beats)[i]).map(classOf)),
+            ).toEqual(
+              new Set(
+                pitchesOf(beat)
+                  .map((p) => p + n)
+                  .map(classOf),
+              ),
+            );
+          });
       }),
     );
   });

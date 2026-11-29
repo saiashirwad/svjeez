@@ -3,7 +3,6 @@ import { Html } from "@effect/ui/html";
 import { Effect, Schema, Stream, Number as Num } from "effect";
 import { ControlPlayer, Control, IDLE, Playback, Transport } from "../stage/playback.ts";
 import { TrackPointer } from "../ui/pointer.ts";
-import type { PointerFact } from "../ui/pointer.ts";
 import { BASE_BPM, clock } from "../doc/score.ts";
 import { IconButton } from "../ui/IconButton.ts";
 import { Icon } from "../ui/icons.ts";
@@ -30,24 +29,6 @@ export const TransportBarMessage = UiSchema.TaggedEnum({
   ClickedClearLoop: {},
 });
 
-const measureAt = (measures: ReadonlyArray<Measure>, time: number) =>
-  measures.findLast((m) => m.start <= time) ?? measures[0];
-
-const fromPointer = (fact: PointerFact) =>
-  fact._tag === "Pressed"
-    ? TransportBarMessage.PressedScrubber({ share: fact.share })
-    : fact._tag === "Moved"
-      ? TransportBarMessage.MovedOverScrubber({ share: fact.share, held: fact.held })
-      : fact._tag === "Left"
-        ? TransportBarMessage.LeftScrubber()
-        : Component.noop;
-
-const playerStates = Stream.unwrap(
-  Effect.map(Effect.service(Playback), (playback) => playback.changes),
-).pipe(Stream.map((transport) => TransportBarMessage.ChangedPlayer({ transport })));
-
-const control = (value: Control) => ControlPlayer.make({ control: value });
-
 /**
  * The top bar and everything in it that follows the player: transport, time, measure, scrubber, tempo and loop. It
  * hears the player itself, so playing re-renders the bar and not the page. The page fills the slots with its own
@@ -67,17 +48,19 @@ export const TransportBar = Html.component({
   init: () => ({ transport: IDLE, hover: null }),
   update: {
     ChangedPlayer: ($, { transport }) => $.evolve({ transport }),
-    ClickedSkipBack: ($) => $.run(control(Control.Seek({ time: 0 }))),
-    ClickedPreviousBeat: ($) => $.run(control(Control.Step({ by: -1 }))),
-    ClickedPlayButton: ($) => $.run(control(Control.Toggle())),
-    ClickedNextBeat: ($) => $.run(control(Control.Step({ by: 1 }))),
+    ClickedSkipBack: ($) => $.run(ControlPlayer.make({ control: Control.Seek({ time: 0 }) })),
+    ClickedPreviousBeat: ($) => $.run(ControlPlayer.make({ control: Control.Step({ by: -1 }) })),
+    ClickedPlayButton: ($) => $.run(ControlPlayer.make({ control: Control.Toggle() })),
+    ClickedNextBeat: ($) => $.run(ControlPlayer.make({ control: Control.Step({ by: 1 }) })),
     PressedScrubber: ($, { share }) =>
-      $.run(control(Control.Seek({ time: share * $.model.transport.duration }))),
+      $.run(
+        ControlPlayer.make({ control: Control.Seek({ time: share * $.model.transport.duration }) }),
+      ),
     MovedOverScrubber: ($, { share, held }) => {
       const time = share * $.model.transport.duration;
       const hovered = $.evolve({ hover: time });
 
-      return held ? hovered.run(control(Control.Seek({ time }))) : hovered;
+      return held ? hovered.run(ControlPlayer.make({ control: Control.Seek({ time }) })) : hovered;
     },
     LeftScrubber: ($) => $.evolve({ hover: null }),
     PressedScrubberKey: ($, { key, shift }) => {
@@ -87,10 +70,10 @@ export const TransportBar = Html.component({
         maximum: duration,
       });
 
-      return $.run(control(Control.Seek({ time: next })));
+      return $.run(ControlPlayer.make({ control: Control.Seek({ time: next }) }));
     },
     AdjustedTempoChip: ($, { value }) =>
-      $.run(control(Control.SetRate({ rate: value / BASE_BPM }))),
+      $.run(ControlPlayer.make({ control: Control.SetRate({ rate: value / BASE_BPM }) })),
     ClickedLoop: ($) => {
       const { loop, beat } = $.model.transport;
       const measure = $.props.measures.find((m) => m.index === beat?.measure);
@@ -98,18 +81,28 @@ export const TransportBar = Html.component({
       // On again, it stops; otherwise it loops the selection, or else the measure under the cursor.
       const span = loop ? null : ($.props.selection ?? whole);
 
-      return span === undefined ? $.model : $.run(control(Control.SetLoop({ loop: span })));
+      return span === undefined
+        ? $.model
+        : $.run(ControlPlayer.make({ control: Control.SetLoop({ loop: span }) }));
     },
-    ClickedClearLoop: ($) => $.run(control(Control.SetLoop({ loop: null }))),
+    ClickedClearLoop: ($) =>
+      $.run(ControlPlayer.make({ control: Control.SetLoop({ loop: null }) })),
   },
-  subscriptions: () => [Subscription.make("player", playerStates)],
+  subscriptions: () => [
+    Subscription.make(
+      "player",
+      Stream.unwrap(Effect.map(Effect.service(Playback), (playback) => playback.changes)).pipe(
+        Stream.map((transport) => TransportBarMessage.ChangedPlayer({ transport })),
+      ),
+    ),
+  ],
   view: (h, { transport, hover }) => {
     const { time, duration, playing, rate, loop, beat } = transport;
     const { measures, selection } = h.props;
-    const share = (value: number) =>
-      duration > 0 ? Num.clamp(value / duration, { minimum: 0, maximum: 1 }) : 0;
-    const pct = (value: number) => `${share(value) * 100}%`;
-    const tipMeasure = hover === null ? undefined : measureAt(measures, hover);
+    const pct = (value: number) =>
+      `${(duration > 0 ? Num.clamp(value / duration, { minimum: 0, maximum: 1 }) : 0) * 100}%`;
+    const tipMeasure =
+      hover === null ? undefined : (measures.findLast((m) => m.start <= hover) ?? measures[0]);
     const loopLabel = loop
       ? "Stop looping"
       : selection
@@ -180,7 +173,19 @@ export const TransportBar = Html.component({
                 : TransportBarMessage.PressedScrubberKey({ key, shift }),
             { preventDefault: true },
           )
-          .onMount(TrackPointer().pipe(Mount.map(fromPointer)))
+          .onMount(
+            TrackPointer().pipe(
+              Mount.map((fact) =>
+                fact._tag === "Pressed"
+                  ? TransportBarMessage.PressedScrubber({ share: fact.share })
+                  : fact._tag === "Moved"
+                    ? TransportBarMessage.MovedOverScrubber({ share: fact.share, held: fact.held })
+                    : fact._tag === "Left"
+                      ? TransportBarMessage.LeftScrubber()
+                      : Component.noop,
+              ),
+            ),
+          )
           .children(
             loop &&
               h.div

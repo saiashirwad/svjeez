@@ -7,7 +7,6 @@ import type { Drawing } from "../queries/DrawTab.ts";
 import { Icon } from "../ui/icons.ts";
 import { customTools, highlighters, tools } from "../registry.ts";
 import { Stage } from "../stage/Stage.ts";
-import type { TabFact } from "../stage/Stage.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 import { targetLabel } from "./targets.ts";
@@ -41,13 +40,6 @@ const Row = (h: H, action: Action, iconless: boolean) => [
   action.shortcut !== undefined && h.kbd.class("cm-kbd").children(action.shortcut),
   action.children && h.span.class("cm-chev").children(Icon(h, "chevronRight")),
 ];
-
-const factOf = (fact: TabFact): TabPlayerMessage =>
-  fact._tag === "Drew"
-    ? TabPlayerMessage.DrewTab()
-    : fact._tag === "Selected"
-      ? TabPlayerMessage.DraggedSelection({ range: fact.range })
-      : TabPlayerMessage.ContextClickedTab({ range: fact.range });
 
 /**
  * The tab, and the menu a right click on it opens, in the style of a command palette: rows with icons and shortcut
@@ -156,7 +148,12 @@ export const TabMenu = (
             selection: range,
             color,
             opacity: model.look.selection?.opacity ?? 0.16,
-            onFact: factOf,
+            onFact: (fact): TabPlayerMessage =>
+              fact._tag === "Drew"
+                ? TabPlayerMessage.DrewTab()
+                : fact._tag === "Selected"
+                  ? TabPlayerMessage.DraggedSelection({ range: fact.range })
+                  : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
           }),
         ),
         contextMenu

@@ -12,8 +12,6 @@ import { Number as Num } from "effect";
 
 type H = Html.H<TabPlayerMessage>;
 
-const tidy = (value: number) => Number(value.toFixed(4));
-
 interface SliderRow {
   readonly slider: LookSlider;
   readonly label: string;
@@ -24,10 +22,6 @@ interface SliderRow {
   readonly show: (value: number) => string;
 }
 
-const opacity = (part: string, fallback: number) => (look: Look) =>
-  look.style?.[part]?.opacity ?? fallback;
-const fixed = (value: number) => value.toFixed(2);
-
 const ROWS: ReadonlyArray<SliderRow> = [
   {
     slider: "strings",
@@ -35,8 +29,8 @@ const ROWS: ReadonlyArray<SliderRow> = [
     min: 0.1,
     max: 1,
     step: 0.05,
-    value: opacity("strings", 1),
-    show: fixed,
+    value: (look) => look.style?.["strings"]?.opacity ?? 1,
+    show: (value) => value.toFixed(2),
   },
   {
     slider: "bars",
@@ -44,8 +38,8 @@ const ROWS: ReadonlyArray<SliderRow> = [
     min: 0.1,
     max: 1,
     step: 0.05,
-    value: opacity("bars", 1),
-    show: fixed,
+    value: (look) => look.style?.["bars"]?.opacity ?? 1,
+    show: (value) => value.toFixed(2),
   },
   {
     slider: "rhythm",
@@ -53,8 +47,8 @@ const ROWS: ReadonlyArray<SliderRow> = [
     min: 0.1,
     max: 1,
     step: 0.05,
-    value: opacity("stems", 1),
-    show: fixed,
+    value: (look) => look.style?.["stems"]?.opacity ?? 1,
+    show: (value) => value.toFixed(2),
   },
   {
     slider: "measure",
@@ -62,8 +56,8 @@ const ROWS: ReadonlyArray<SliderRow> = [
     min: 0,
     max: 0.3,
     step: 0.01,
-    value: opacity("measure", 0),
-    show: fixed,
+    value: (look) => look.style?.["measure"]?.opacity ?? 0,
+    show: (value) => value.toFixed(2),
   },
   {
     slider: "cursor",
@@ -81,7 +75,7 @@ const ROWS: ReadonlyArray<SliderRow> = [
     max: 0.5,
     step: 0.01,
     value: (look) => look.selection?.opacity ?? 0.16,
-    show: fixed,
+    show: (value) => value.toFixed(2),
   },
 ];
 
@@ -104,7 +98,10 @@ const Slider = (h: H, row: SliderRow, look: Look) => {
       })
       .value(String(value))
       .on("input", ({ value: text }) =>
-        TabPlayerMessage.MovedLookSlider({ slider: row.slider, value: tidy(Number(text)) }),
+        TabPlayerMessage.MovedLookSlider({
+          slider: row.slider,
+          value: Number(Number(text).toFixed(4)),
+        }),
       )
       // The arrow keys step the slider here, so the page's own arrow keys (beat stepping) don't also hear them.
       .on(
@@ -116,7 +113,9 @@ const Slider = (h: H, row: SliderRow, look: Look) => {
             ? undefined
             : TabPlayerMessage.MovedLookSlider({
                 slider: row.slider,
-                value: tidy(Num.clamp(value + by, { minimum: row.min, maximum: row.max })),
+                value: Number(
+                  Num.clamp(value + by, { minimum: row.min, maximum: row.max }).toFixed(4),
+                ),
               });
         },
         { preventDefault: true },

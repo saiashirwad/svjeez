@@ -1,18 +1,21 @@
 import { format, parse, select } from "@svjeez/tab";
-import { Option } from "effect";
+import { Option, Result } from "effect";
+import { fromTab } from "../doc/errors.ts";
 import type { TabPlayerModel } from "../app/state.ts";
-import { beatCount, measuresOfRange } from "../doc/edits.ts";
+import { measuresOfRange } from "../doc/edits.ts";
 import { BASE_BPM, words } from "../doc/score.ts";
-import { highlighterOf, highlighters, tools } from "../registry.ts";
+import { highlighters, tools } from "../registry.ts";
 import type { Snapshot } from "./protocol.ts";
-
-const parsed = Option.liftThrowable(parse);
 
 /** What an agent is told about the page. A score mid-edit that doesn't parse still shows, with no selection. */
 export const snapshot = ({ doc, tuning, rate }: TabPlayerModel): Snapshot => {
-  const score = Option.getOrUndefined(parsed(doc.score));
+  const score = Option.getOrUndefined(Result.getSuccess(fromTab(() => parse(doc.score))));
   const selection =
-    score && doc.selected && doc.selected.to < beatCount(score) ? doc.selected : undefined;
+    score &&
+    doc.selected &&
+    doc.selected.to < score.measures.reduce((sum, measure) => sum + measure.beats.length, 0)
+      ? doc.selected
+      : undefined;
 
   return {
     score: doc.score,
@@ -31,7 +34,7 @@ export const snapshot = ({ doc, tuning, rate }: TabPlayerModel): Snapshot => {
     highlights: doc.layers.map(({ id, range }, i) => ({
       index: i + 1,
       id,
-      title: highlighterOf(id)?.title ?? id,
+      title: highlighters.find((h) => h.id === id)?.title ?? id,
       range,
       measures: range === "all" || !score ? null : measuresOfRange(score, range),
     })),

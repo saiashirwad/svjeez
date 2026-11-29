@@ -198,12 +198,14 @@ export const changed = (
   };
 };
 
-const beatTotal = (text: string) =>
-  parse(text).measures.reduce((sum, measure) => sum + measure.beats.length, 0);
-
 /** An edit of `old`: the score, the new selection, and the layers moved to follow. Throws for a bad score. */
 export const edited = (model: TabPlayerModel, edit: Edit, old: BeatRange): TabPlayerModel => {
-  const written = old.to - old.from + 1 + beatTotal(edit.score) - beatTotal(model.doc.score);
+  const written =
+    old.to -
+    old.from +
+    1 +
+    parse(edit.score).measures.reduce((sum, measure) => sum + measure.beats.length, 0) -
+    parse(model.doc.score).measures.reduce((sum, measure) => sum + measure.beats.length, 0);
 
   return changed(model, {
     score: edit.score,

@@ -12,11 +12,6 @@ export const BridgeEvent = Schema.Union([
 ]);
 export type BridgeEvent = typeof BridgeEvent.Type;
 
-const commandOf = Schema.decodeUnknownOption(CommandEnvelope);
-const askOf = Schema.decodeUnknownOption(AskUpdate);
-
-const noop = () => {};
-
 /** Events from the bridge, for as long as the page listens; nothing outside the dev server. */
 export const bridgeEvents: Stream.Stream<BridgeEvent> = Stream.callback<BridgeEvent>((queue) => {
   const offer = (event: Option.Option<BridgeEvent>) => {
@@ -25,9 +20,19 @@ export const bridgeEvents: Stream.Stream<BridgeEvent> = Stream.callback<BridgeEv
     }
   };
   const commanded = (data: unknown) =>
-    offer(Option.map(commandOf(data), (envelope) => ({ _tag: "Command", ...envelope })));
+    offer(
+      Option.map(Schema.decodeUnknownOption(CommandEnvelope)(data), (envelope) => ({
+        _tag: "Command",
+        ...envelope,
+      })),
+    );
   const asked = (data: unknown) =>
-    offer(Option.map(askOf(data), (update) => ({ _tag: "Ask", ...update })));
+    offer(
+      Option.map(Schema.decodeUnknownOption(AskUpdate)(data), (update) => ({
+        _tag: "Ask",
+        ...update,
+      })),
+    );
   const connected = () => offer(Option.some({ _tag: "Connected" }));
 
   return Effect.acquireRelease(
@@ -35,7 +40,7 @@ export const bridgeEvents: Stream.Stream<BridgeEvent> = Stream.callback<BridgeEv
       const hot = import.meta.hot;
 
       if (!hot) {
-        return noop;
+        return () => {};
       }
       hot.on("tab:command", commanded);
       hot.on("tab:ask", asked);
@@ -50,9 +55,6 @@ export const bridgeEvents: Stream.Stream<BridgeEvent> = Stream.callback<BridgeEv
     (off) => Effect.sync(off),
   );
 });
-
-/** Whether the page runs on the dev server, where the bridge is. */
-export const bridged = (): boolean => import.meta.hot !== undefined;
 
 export class BridgeUnreachable extends Data.TaggedError("BridgeUnreachable") {}
 

@@ -59,17 +59,6 @@ const BEND = new Map([
 /** Flags past a quarter note: 1 for an eighth, 3 for a thirty-second. */
 const flagsOf = (duration: number) => Math.max(0, Math.log2(duration) - 2);
 
-/** The middle of a pixel, so a 1px line covers one row of pixels instead of blurring across two. */
-const crisp = (v: number) => Math.floor(v) + 0.5;
-
-const labelOf = (note: Note): string => {
-  const fret = String(note.fret);
-
-  return note.ghost || note.tied ? `(${fret})` : note.harmonic ? `<${fret}>` : fret;
-};
-
-const bendLabelOf = (bend: number) => BEND.get(bend) ?? String(bend);
-
 /** The bend amounts in a beat, smallest first: each gets its own arrow. */
 const amountsOf = (beat: Beat) =>
   [...new Set(beat.notes.flatMap((n) => (n.bend === undefined ? [] : [n.bend])))].sort(
@@ -78,7 +67,8 @@ const amountsOf = (beat: Beat) =>
 
 /** How far apart side-by-side bend arrows sit: the widest label and a little air. */
 const bendStepOf = (face: Font, size: number, amounts: ReadonlyArray<number>) =>
-  Math.max(0, ...amounts.map((a) => face.measure(bendLabelOf(a), 0.6 * size))) + 0.4 * size;
+  Math.max(0, ...amounts.map((a) => face.measure(BEND.get(a) ?? String(a), 0.6 * size))) +
+  0.4 * size;
 
 const segments = (rows: ReadonlyArray<readonly [Vec, Vec]>): PathBuilder =>
   rows.reduce((p, [from, to]) => p.moveTo(from).lineTo(to), path());
@@ -353,7 +343,14 @@ export const lookOf = (props: TabProps): Look => {
   }
   const metrics = metricsOf(size, tuning.length, face);
   const decor = decorOf(score, tuning, props.notes);
-  const label = (note: Note) => decor.get(note)?.label ?? labelOf(note);
+  const label = (note: Note) => {
+    const fret = String(note.fret);
+
+    return (
+      decor.get(note)?.label ??
+      (note.ghost || note.tied ? `(${fret})` : note.harmonic ? `<${fret}>` : fret)
+    );
+  };
   // A marked note's mark reaches a little past its number.
   // A mark reaches a little past its number; a circle at least as wide as it is tall.
   const markHeight = Math.min((face.metrics.capHeight ?? 0.72) * size + 6, metrics.gap - 3);
@@ -734,7 +731,7 @@ const beatOf = (look: Look, slots: ReadonlyArray<Slot>, slot: Slot): SceneElemen
         fill: inks.bendLabels.paint,
         opacity: inks.bendLabels.opacity,
       },
-      bendLabelOf(amount),
+      BEND.get(amount) ?? String(amount),
     ),
   ]);
 
@@ -1077,7 +1074,8 @@ const rhythmOf = (look: Look, system: System): SceneElement => {
       const a = (run[0]?.x ?? 0) + 0.5;
       const b = (run.at(-1)?.x ?? 0) + 0.5;
       const mid = (a + b) / 2;
-      const by = crisp(beamY + 0.75 * size);
+      // The middle of a pixel, so a 1px line covers one row of pixels instead of blurring across two.
+      const by = Math.floor(beamY + 0.75 * size) + 0.5;
       const label = String(run[0]?.beat.tuplet?.count ?? 3);
       const gap = look.face.measure(label, 0.65 * size) / 2 + 3;
       const hook = 0.3 * size;

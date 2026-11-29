@@ -88,9 +88,6 @@ const overlap = (a: Box, b: Box, pad: number) =>
   a.y < b.y + b.height + pad &&
   b.y < a.y + a.height + pad;
 
-/** The beat a mark belongs to, `measure.beat`, when it has one. */
-const beatOf = (mark: Mark) => mark.id.split(".").slice(0, 2).join(".");
-
 const describe = (mark: Mark) =>
   `${mark.kind}.${mark.id} [${mark.box.x.toFixed(1)}, ${mark.box.y.toFixed(1)} ${mark.box.width.toFixed(1)}×${mark.box.height.toFixed(1)}]`;
 
@@ -169,7 +166,8 @@ export const problemsOf = (props: TabProps, face: Font): ReadonlyArray<string> =
         if (
           a !== b &&
           (one !== other || a.id < b.id) &&
-          beatOf(a) !== beatOf(b) &&
+          // Marks of one beat, `measure.beat`, may touch.
+          a.id.split(".").slice(0, 2).join(".") !== b.id.split(".").slice(0, 2).join(".") &&
           overlap(a.box, b.box, 0.5)
         ) {
           problems.push(`${one} on ${other}: ${describe(a)} and ${describe(b)}`);

@@ -51,10 +51,8 @@ export interface Edited {
 const flatten = (score: Score) =>
   score.measures.flatMap(({ beats }, measure) => beats.map((beat) => ({ beat, measure })));
 
-const beatCount = (score: Score) => score.measures.reduce((sum, m) => sum + m.beats.length, 0);
-
 const checkRange = (score: Score, { from, to }: BeatRange) => {
-  const count = beatCount(score);
+  const count = score.measures.reduce((sum, m) => sum + m.beats.length, 0);
 
   if (!(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from && to < count)) {
     throw new SceneError(
@@ -183,18 +181,22 @@ export const replaceBeats = (
  */
 export const replaceText = (score: Score, range: BeatRange, text: string): Edited => {
   const context = harmonyAt(score, range.from);
-  // Text from `select()` opens by restating the harmony it starts in; writing it back shouldn't mark it again.
-  const unstated = (beat: Beat): Beat => {
-    const { chord, key, ...bare } = beat;
-
-    return {
-      ...bare,
-      ...(chord !== undefined && chord !== context.chord && { chord }),
-      ...(key !== undefined && key !== context.key && { key }),
-    };
-  };
   const groups = parse(text).measures.map(({ beats }, m) =>
-    m === 0 ? beats.map((beat, i) => (i === 0 ? unstated(beat) : beat)) : beats,
+    m === 0
+      ? beats.map((beat, i): Beat => {
+          if (i > 0) {
+            return beat;
+          }
+          // Text from `select()` opens by restating the harmony it starts in; writing it back shouldn't mark it again.
+          const { chord, key, ...bare } = beat;
+
+          return {
+            ...bare,
+            ...(chord !== undefined && chord !== context.chord && { chord }),
+            ...(key !== undefined && key !== context.key && { key }),
+          };
+        })
+      : beats,
   );
 
   return splice(score, range, groups);
@@ -208,13 +210,23 @@ export const applyTool = (
   tool: TabTool,
 ): Edited => {
   checkRange(score, range);
-  const output = tool.run({
-    score,
-    range,
-    beats: beatsIn(score, range),
-    tuning,
-    open: tuningPitches(tuning),
-  });
+  let output: ToolOutput;
+
+  try {
+    output = tool.run({
+      score,
+      range,
+      beats: beatsIn(score, range),
+      tuning,
+      open: tuningPitches(tuning),
+    });
+  } catch (error) {
+    // A tool that throws anything but a SceneError has a bug: that fails as a SceneError naming it.
+    if (error instanceof SceneError) {
+      throw error;
+    }
+    throw new SceneError(`The tool "${tool.title}" failed.`, undefined, {}, { cause: error });
+  }
 
   if (typeof output === "string") {
     return replaceText(score, range, output);

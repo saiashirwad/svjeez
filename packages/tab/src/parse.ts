@@ -58,9 +58,15 @@ export const parse = (source: string): Score => {
     try {
       read();
     } catch (error) {
+      if (!(error instanceof SceneError)) {
+        throw error;
+      }
       throw new SceneError(
-        `"${token}" ${where()}: ${error instanceof Error ? error.message : String(error)}`,
-        "Write @ before a chord symbol, like @Am7, or @key: before a key, like @key:F#m.",
+        `"${token}" ${where()}: ${error.problem}`,
+        error.fix ??
+          "Write @ before a chord symbol, like @Am7, or @key: before a key, like @key:F#m.",
+        {},
+        { cause: error },
       );
     }
   };

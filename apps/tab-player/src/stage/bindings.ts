@@ -7,17 +7,16 @@ export interface KeyPress {
   readonly alt: boolean;
 }
 
-const mod = (press: KeyPress) => press.meta || press.ctrl;
-const key = (press: KeyPress) => press.key.toLowerCase();
-
 /** Every key and pointer gesture the player answers to. Swap a binding here and the rest of the code follows. */
 export const bindings = {
   /** The pointer gesture that starts a selection on the tab instead of a scrub. */
   select: (event: { readonly shiftKey: boolean }): boolean => event.shiftKey,
   /** History. */
-  undo: (press: KeyPress): boolean => mod(press) && !press.shift && key(press) === "z",
+  undo: (press: KeyPress): boolean =>
+    (press.meta || press.ctrl) && !press.shift && press.key.toLowerCase() === "z",
   redo: (press: KeyPress): boolean =>
-    mod(press) && ((press.shift && key(press) === "z") || key(press) === "y"),
+    (press.meta || press.ctrl) &&
+    ((press.shift && press.key.toLowerCase() === "z") || press.key.toLowerCase() === "y"),
   keys: {
     togglePlay: " ",
     stepBack: "ArrowLeft",
@@ -31,13 +30,17 @@ export const bindings = {
   hints: { loopSelection: "L", undo: "⌘Z", redo: "⇧⌘Z" },
   /** Keys that run a tool on the selection, by tool id. */
   tools: [
-    { id: "invert-up", hint: "I", match: (press: KeyPress) => key(press) === "i" && !press.shift },
+    {
+      id: "invert-up",
+      hint: "I",
+      match: (press: KeyPress) => press.key.toLowerCase() === "i" && !press.shift,
+    },
     {
       id: "invert-down",
       hint: "Shift I",
-      match: (press: KeyPress) => key(press) === "i" && press.shift,
+      match: (press: KeyPress) => press.key.toLowerCase() === "i" && press.shift,
     },
-    { id: "refinger-next", hint: "F", match: (press: KeyPress) => key(press) === "f" },
+    { id: "refinger-next", hint: "F", match: (press: KeyPress) => press.key.toLowerCase() === "f" },
     {
       id: "transpose+1",
       hint: "=",
@@ -46,6 +49,3 @@ export const bindings = {
     { id: "transpose-1", hint: "-", match: (press: KeyPress) => press.key === "-" },
   ],
 };
-
-export const hintOf = (id: string): string | undefined =>
-  bindings.tools.find((tool) => tool.id === id)?.hint;

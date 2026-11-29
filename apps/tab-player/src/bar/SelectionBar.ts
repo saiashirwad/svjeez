@@ -1,7 +1,7 @@
 import type { Html } from "@effect/ui/html";
 import { Menu } from "@effect/ui-kit";
 import type { BeatRange, Timeline } from "@svjeez/tab";
-import { hintOf } from "../stage/bindings.ts";
+import { bindings } from "../stage/bindings.ts";
 import { Icon } from "../ui/icons.ts";
 import { highlighters, tools } from "../registry.ts";
 import { TabPlayerMessage } from "../app/state.ts";
@@ -62,7 +62,12 @@ const ToolsMenu = (h: H, open: boolean) =>
                     .children(
                       h.span
                         .class("title")
-                        .children(tool.title, h.kbd.children(hintOf(tool.id) ?? "")),
+                        .children(
+                          tool.title,
+                          h.kbd.children(
+                            bindings.tools.find((key) => key.id === tool.id)?.hint ?? "",
+                          ),
+                        ),
                     ),
                 ),
               ),

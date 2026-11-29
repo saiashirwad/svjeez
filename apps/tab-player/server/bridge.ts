@@ -32,23 +32,6 @@ export class PageSocket extends Context.Service<
 
 const ACK_TIMEOUT = Duration.seconds(5);
 
-const isWaiting = (ask: Ask) => ask.status === "waiting";
-
-const newId = Effect.sync((): string => crypto.randomUUID());
-
-/** The first waiting ask, now working, and the list with it marked. */
-const claimFirst = (asks: ReadonlyArray<Ask>): [Option.Option<Ask>, ReadonlyArray<Ask>] => {
-  const index = asks.findIndex(isWaiting);
-  const ask = asks[index];
-
-  if (ask === undefined) {
-    return [Option.none(), asks];
-  }
-  const taken: Ask = { ...ask, status: "working" };
-
-  return [Option.some(taken), asks.with(index, taken)];
-};
-
 /**
  * The bridge between the page and agents. It holds the page's latest state, passes commands to the page and waits
  * for each answer, and keeps the asks the user typed until an agent takes and finishes them.
@@ -93,7 +76,7 @@ export class Bridge extends Context.Service<
         );
 
       const command = Effect.fn("Bridge.command")(function* (sent: AgentCommand) {
-        const id = yield* newId;
+        const id: string = crypto.randomUUID();
         const answer = yield* Deferred.make<Ack>();
         yield* Ref.update(answers, HashMap.set(id, answer));
         const envelope = yield* Schema.encodeEffect(CommandEnvelope)({ id, command: sent }).pipe(
@@ -114,7 +97,21 @@ export class Bridge extends Context.Service<
         return "state" in ack ? ack.state : yield* new PageRefused({ message: ack.error });
       });
 
-      const claim = SubscriptionRef.modify(asks, claimFirst).pipe(
+      // The first waiting ask, now working, and the list with it marked.
+      const claim = SubscriptionRef.modify(
+        asks,
+        (list): [Option.Option<Ask>, ReadonlyArray<Ask>] => {
+          const index = list.findIndex((ask) => ask.status === "waiting");
+          const ask = list[index];
+
+          if (ask === undefined) {
+            return [Option.none(), list];
+          }
+          const taken: Ask = { ...ask, status: "working" };
+
+          return [Option.some(taken), list.with(index, taken)];
+        },
+      ).pipe(
         Effect.tap(
           Option.match({
             onNone: () => Effect.void,
@@ -132,13 +129,6 @@ export class Bridge extends Context.Service<
               ),
           }),
         ),
-      );
-
-      /** Waits until some ask is waiting. Interruptible, so a client that hangs up stops it. */
-      const someWaiting = SubscriptionRef.changes(asks).pipe(
-        Stream.filter((list) => list.some(isWaiting)),
-        Stream.runHead,
-        Effect.interruptible,
       );
 
       return Bridge.of({
@@ -166,7 +156,7 @@ export class Bridge extends Context.Service<
           }),
         ask: (instruction, state) =>
           Effect.gen(function* () {
-            const ask: Ask = { id: yield* newId, instruction, state, status: "waiting" };
+            const ask: Ask = { id: crypto.randomUUID(), instruction, state, status: "waiting" };
             yield* SubscriptionRef.update(asks, (list) => [...list, ask]);
             yield* announce(ask);
 
@@ -177,7 +167,11 @@ export class Bridge extends Context.Service<
             Effect.flatMap((taken) =>
               Option.isSome(taken) || Duration.isZero(wait)
                 ? Effect.succeed(taken)
-                : someWaiting.pipe(
+                : // Waits until some ask is waiting. Interruptible, so a client that hangs up stops it.
+                  SubscriptionRef.changes(asks).pipe(
+                    Stream.filter((list) => list.some((ask) => ask.status === "waiting")),
+                    Stream.runHead,
+                    Effect.interruptible,
                     Effect.andThen(claim),
                     Effect.timeoutOption(wait),
                     Effect.map(Option.flatten),

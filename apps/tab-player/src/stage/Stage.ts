@@ -93,21 +93,6 @@ const mountDrawing = (node: HTMLElement, args: TabArgs, before: TabPlayer | unde
   return { svg, player, marks: overlay(svg), unfollow };
 };
 
-const drawSelection = ({ args, marks }: Shown) => {
-  if (args.selection) {
-    marks.draw(areasOf(args.timeline, args.selection, 10), {
-      fill: args.color,
-      opacity: args.opacity,
-      radius: 3,
-      stroke: args.color,
-      strokeWidth: 1,
-      strokeOpacity: 0.6,
-    });
-  } else {
-    marks.clear();
-  }
-};
-
 /** Drag to scrub, the select gesture to mark beats, and a right click to say what the menu acts on. */
 const listen = (
   node: HTMLElement,
@@ -207,12 +192,14 @@ export const AttachTab = Mount.makeStream(
       Effect.gen(function* () {
         const playback = yield* Playback;
 
-        return Stream.callback<TabFact>((queue) => {
-          const report = (fact: TabFact) => Queue.offerUnsafe(queue, fact);
-
-          return Effect.gen(function* () {
+        return Stream.callback<TabFact>((queue) =>
+          Effect.gen(function* () {
             let shown: Shown | undefined;
-            const stop = listen(node, () => shown, report);
+            const stop = listen(
+              node,
+              () => shown,
+              (fact) => Queue.offerUnsafe(queue, fact),
+            );
             yield* Effect.addFinalizer(() =>
               Effect.gen(function* () {
                 stop();
@@ -224,7 +211,7 @@ export const AttachTab = Mount.makeStream(
                 }
               }),
             );
-            const show = (args: TabArgs) =>
+            yield* Stream.runForEach(changes, (args) =>
               Effect.gen(function* () {
                 if (shown?.args.svg !== args.svg || shown.args.timeline !== args.timeline) {
                   shown?.unfollow();
@@ -237,15 +224,26 @@ export const AttachTab = Mount.makeStream(
                   }
                   shown = { args, ...mounted };
                   yield* playback.attach(mounted.player);
-                  report({ _tag: "Drew" });
+                  Queue.offerUnsafe(queue, { _tag: "Drew" });
                 } else {
                   shown = { ...shown, args };
                 }
-                drawSelection(shown);
-              });
-            yield* Stream.runForEach(changes, show).pipe(Effect.forkScoped);
-          });
-        });
+                if (args.selection) {
+                  shown.marks.draw(areasOf(args.timeline, args.selection, 10), {
+                    fill: args.color,
+                    opacity: args.opacity,
+                    radius: 3,
+                    stroke: args.color,
+                    strokeWidth: 1,
+                    strokeOpacity: 0.6,
+                  });
+                } else {
+                  shown.marks.clear();
+                }
+              }),
+            ).pipe(Effect.forkScoped);
+          }),
+        );
       }),
     ),
 );

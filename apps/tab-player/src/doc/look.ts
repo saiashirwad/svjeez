@@ -1,8 +1,14 @@
 import type { TabColors } from "@svjeez/tab";
 import { Schema } from "effect";
 
-const Hex = Schema.TemplateLiteral(["#", Schema.String]);
-type Hex = typeof Hex.Type;
+/** A hex color such as "#e8751a". */
+export const Hex = Schema.String.pipe(
+  Schema.refine(
+    (value): value is `#${string}` => /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value),
+    { message: 'Give a hex color such as "#e8751a".' },
+  ),
+);
+export type Hex = typeof Hex.Type;
 
 export const PartLook = Schema.Struct({
   color: Schema.optionalKey(Hex),
@@ -48,71 +54,10 @@ export const DEFAULT_LOOK: Look = {
 
 export const RHYTHM = ["stems", "beams", "flags", "dots"] as const;
 
-const COLORS: ReadonlyArray<keyof TabColors> = ["ink", "line", "muted", "accent"];
-
-const isHex = (value: string): value is Hex =>
-  /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
-
-const Config = Schema.Struct({
-  colors: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
-  selection: Schema.optionalKey(
-    Schema.Struct({
-      color: Schema.optionalKey(Schema.String),
-      opacity: Schema.optionalKey(Schema.Number),
-    }),
-  ),
-  style: Schema.optionalKey(
-    Schema.Record(
-      Schema.String,
-      Schema.Struct({
-        color: Schema.optionalKey(Schema.String),
-        opacity: Schema.optionalKey(Schema.Number),
-        width: Schema.optionalKey(Schema.Number),
-      }),
-    ),
-  ),
+/** Reads a look from JSON text. Unknown palette colors are errors; the library checks part names when it draws. */
+export const parseLook = Schema.decodeUnknownResult(Schema.fromJsonString(Look), {
+  onExcessProperty: "error",
 });
-
-const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Config));
-
-const hexOf = (where: string, value: string): Hex => {
-  if (!isHex(value)) {
-    throw new Error(`${where} is "${value}"; give a hex color such as "#e8751a".`);
-  }
-
-  return value;
-};
-
-/** Reads a look from JSON text. The library checks the part names and ranges when it draws. */
-export const parseLook = (text: string): Look => {
-  const { colors = {}, style = {}, selection } = decode(text);
-  const palette: Partial<Record<keyof TabColors, Hex>> = {};
-
-  for (const [name, value] of Object.entries(colors)) {
-    const key = COLORS.find((c) => c === name);
-
-    if (!key) {
-      throw new Error(`colors.${name} is not a palette color; use ${COLORS.join(", ")}.`);
-    }
-    palette[key] = hexOf(`colors.${name}`, value);
-  }
-
-  return {
-    colors: palette,
-    ...(selection && {
-      selection: {
-        ...(selection.opacity !== undefined && { opacity: selection.opacity }),
-        ...(selection.color !== undefined && { color: hexOf("selection.color", selection.color) }),
-      },
-    }),
-    style: Object.fromEntries(
-      Object.entries(style).map(([name, { color, ...rest }]): [string, PartLook] => [
-        name,
-        { ...rest, ...(color !== undefined && { color: hexOf(`style.${name}.color`, color) }) },
-      ]),
-    ),
-  };
-};
 
 /** The look with one part's style changed. */
 export const withPart = (look: Look, names: ReadonlyArray<string>, change: PartLook): Look => ({
@@ -128,9 +73,3 @@ export const withColor = (look: Look, name: keyof TabColors, color: Hex | undefi
 
   return { ...look, colors: color ? { ...rest, [name]: color } : rest };
 };
-
-/** The look with the selection's color or opacity changed. */
-export const withSelection = (look: Look, change: NonNullable<Look["selection"]>): Look => ({
-  ...look,
-  selection: { ...look.selection, ...change },
-});

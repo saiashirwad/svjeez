@@ -2,7 +2,6 @@ import { Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema, Number as Num } from "effect";
 import { TrackPointer } from "../ui/pointer.ts";
-import type { PointerFact } from "../ui/pointer.ts";
 import { stepOf } from "../ui/keys.ts";
 
 export const ValueChipMessage = UiSchema.TaggedEnum({
@@ -22,13 +21,6 @@ export const ValueChipEvents = UiSchema.TaggedEnum({ Adjusted: { value: Schema.N
 const SelectField = Mount.make("SelectField", {}, (node: HTMLInputElement) =>
   Effect.sync(() => node.select()).pipe(Effect.as(Component.noop)),
 );
-
-const fromPointer = (fact: PointerFact) =>
-  fact._tag === "Pressed"
-    ? ValueChipMessage.PressedChip({ x: fact.x })
-    : fact._tag === "Moved" && fact.held
-      ? ValueChipMessage.DraggedChip({ x: fact.x })
-      : Component.noop;
 
 const ValueChipDef = Html.component({
   name: "ValueChip",
@@ -63,16 +55,9 @@ const snap = ({ value, min, max }: Range, next: number): number | undefined => {
   return snapped === value || !Number.isFinite(snapped) ? undefined : snapped;
 };
 
-/** The typed value, when the field holds a number. */
-const typedOf = (draft: string): number | undefined =>
-  draft.trim() === "" || !Number.isFinite(Number(draft)) ? undefined : Number(draft);
-
 /** What was typed, as a value to ask for, when it is a number other than the value. */
-const typedValue = (range: Range, draft: string): number | undefined => {
-  const typed = typedOf(draft);
-
-  return typed === undefined ? undefined : snap(range, typed);
-};
+const typedValue = (range: Range, draft: string): number | undefined =>
+  draft.trim() === "" || !Number.isFinite(Number(draft)) ? undefined : snap(range, Number(draft));
 
 /** A number with a unit: drag sideways on it to change it, arrow keys step it, and a double click types it in. */
 export const ValueChip = ValueChipDef.make({
@@ -147,7 +132,17 @@ export const ValueChip = ValueChipDef.make({
               stepOf(key) === 0 ? undefined : ValueChipMessage.PressedChipKey({ key, shift }),
             { preventDefault: true },
           )
-          .onMount(TrackPointer().pipe(Mount.map(fromPointer)))
+          .onMount(
+            TrackPointer().pipe(
+              Mount.map((fact) =>
+                fact._tag === "Pressed"
+                  ? ValueChipMessage.PressedChip({ x: fact.x })
+                  : fact._tag === "Moved" && fact.held
+                    ? ValueChipMessage.DraggedChip({ x: fact.x })
+                    : Component.noop,
+              ),
+            ),
+          )
           .children(
             h.span.class("num").children(String(value)),
             h.span.class("unit").children(unit),

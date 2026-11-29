@@ -90,7 +90,6 @@ interface Draft {
 }
 
 const sum = (values: ReadonlyArray<number>) => values.reduce((a, b) => a + b, 0);
-const leastOf = (draft: Draft) => sum(draft.least);
 const naturalOf = (draft: Draft) => sum(draft.least) + sum(draft.slack);
 
 export interface LayoutOptions {
@@ -158,21 +157,20 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
   let y = 0;
 
   const systems = lines.map((line, row): System => {
-    const least = sum(line.map(leastOf));
+    const least = sum(line.map((draft) => sum(draft.least)));
     const natural = sum(line.map(naturalOf));
     const last = row === lines.length - 1;
     // Stretch everything to fill the line, or give back slack until it fits; never squeeze below the least.
     const grow = natural >= room ? 1 : last && natural < 0.75 * room ? 1 : room / natural;
     const keep = natural <= room ? 1 : Math.max(0, (room - least) / (natural - least));
-    const span = (least: number, slack: number) => (least + slack * keep) * grow;
     let x = left;
 
     const measures = line.map(({ index, beats, starts, least, slack }): PlacedMeasure => {
       const start = x;
-      let at = x + span(least[0] ?? 0, 0);
+      let at = x + (least[0] ?? 0) * grow;
 
       const placed = beats.map((beat, i): PlacedBeat => {
-        const w = span(least[i + 1] ?? 0, slack[i + 1] ?? 0);
+        const w = ((least[i + 1] ?? 0) + (slack[i + 1] ?? 0) * keep) * grow;
         const b = { beat, x: Math.round(at), width: w, start: starts[i] ?? 0 };
         at += w;
 

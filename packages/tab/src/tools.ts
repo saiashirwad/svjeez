@@ -132,13 +132,6 @@ export const octave = (direction: 1 | -1): TabTool => ({
   title: direction > 0 ? "Octave up" : "Octave down",
 });
 
-/** A chord's pitch classes in chord-tone order, root first: root, third, fifth, seventh. */
-const toneOrder = (pitches: ReadonlyArray<Pitch>): ReadonlyArray<number> => {
-  const root = chordOf(pitches)?.root ?? classOf(Math.min(...pitches));
-
-  return [...new Set(pitches.map(classOf))].sort((a, b) => classOf(a - root) - classOf(b - root));
-};
-
 /**
  * The next inversion of every chord: up (1) puts the next chord tone in the bass (root, then third, then fifth), down
  * (-1) the one before. The other notes stay where they are unless they'd sit under the new bass, in which case they
@@ -150,7 +143,11 @@ export const invert = (direction: 1 | -1): TabTool => ({
   run: ({ beats, open }) =>
     beats.map((beat) => {
       const pitches = soundingOf(beat, open).map(({ pitch }) => pitch);
-      const order = toneOrder(pitches);
+      // The chord's pitch classes in chord-tone order, root first: root, third, fifth, seventh.
+      const root = chordOf(pitches)?.root ?? classOf(Math.min(...pitches));
+      const order = [...new Set(pitches.map(classOf))].sort(
+        (a, b) => classOf(a - root) - classOf(b - root),
+      );
       const low = pitches[0];
 
       if (low === undefined || order.length < 2) {
@@ -188,10 +185,6 @@ export const invert = (direction: 1 | -1): TabTool => ({
     }),
 });
 
-const sameFingering = (a: ReadonlyArray<Fretted>, b: ReadonlyArray<Fretted>) =>
-  a.length === b.length &&
-  a.every((n) => b.some((m) => m.string === n.string && m.fret === n.fret));
-
 /** Plays the same pitches with the next fingering (1) or the one before (-1), easiest first. */
 export const refinger = (step: 1 | -1 = 1): TabTool => ({
   id: step > 0 ? "refinger-next" : "refinger-previous",
@@ -203,7 +196,11 @@ export const refinger = (step: 1 | -1 = 1): TabTool => ({
 
       return revoice(beat, open, pitches, current, (p) => {
         const options = fingerings(p, open);
-        const at = options.findIndex((o) => sameFingering(o, current));
+        const at = options.findIndex(
+          (o) =>
+            o.length === current.length &&
+            o.every((n) => current.some((m) => m.string === n.string && m.fret === n.fret)),
+        );
 
         return options[
           (((at < 0 ? 0 : at + step) % options.length) + options.length) % options.length

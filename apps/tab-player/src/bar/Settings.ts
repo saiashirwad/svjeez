@@ -9,10 +9,10 @@ import type { TabPlayerModel } from "../app/state.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
-const sameTuning = (a: string, b: string) => words(a).join(" ") === words(b).join(" ");
-
 const TuningPopover = (h: H, model: TabPlayerModel) => {
-  const preset = TUNINGS.find((tuning) => sameTuning(tuning.notes, model.tuning));
+  const preset = TUNINGS.find(
+    (tuning) => words(tuning.notes).join(" ") === words(model.tuning).join(" "),
+  );
 
   return Popover(h, {
     key: "tuning",

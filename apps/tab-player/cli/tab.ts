@@ -13,15 +13,6 @@ class Usage extends Data.TaggedError("Usage")<{ readonly message: string }> {}
 const USAGE =
   "Usage: tab.ts state | wait | select <from> <to> | measures <a> <b> | write [file|-] | score <file|-> | tool <id> | highlight <id> [all|selection|measures a b] | highlights | unhighlight <n|all> | undo | done <askId> <message> | fail <askId> <message>";
 
-const read = (source: string | undefined) =>
-  Effect.promise(() =>
-    source === undefined || source === "-" ? Bun.stdin.text() : Bun.file(source).text(),
-  );
-
-/** A value as the JSON the CLI prints. */
-const json = <S extends Schema.Top & { readonly EncodingServices: never }>(schema: S) =>
-  Schema.encodeEffect(Schema.fromJsonString(schema));
-
 const Highlights = Schema.Struct({
   highlights: Snapshot.fields.highlights,
   highlighters: Snapshot.fields.highlighters,
@@ -29,56 +20,64 @@ const Highlights = Schema.Struct({
 const Done = Schema.Struct({ ok: Schema.Literal(true) });
 const Failure = Schema.Struct({ error: Schema.String, kind: Schema.String });
 
-/** A command's answer, the page's new state, as JSON. */
-const state = <E, R>(sent: Effect.Effect<Snapshot, E, R>) => Effect.flatMap(sent, json(Snapshot));
-
 const [command, ...args] = process.argv.slice(2);
 
 const run = Effect.gen(function* () {
   const { agent } = yield* HttpApiClient.make(TabApi, { baseUrl: base });
+  let state: Snapshot;
+
   switch (command) {
     case "state":
-      return yield* state(agent.state());
+      state = yield* agent.state();
+      break;
     case "wait": {
       for (;;) {
         const ask = yield* agent.next({ query: { wait: 55 } });
 
         if (ask !== undefined) {
-          return yield* json(AskTaken)(ask);
+          return yield* Schema.encodeEffect(Schema.fromJsonString(AskTaken))(ask);
         }
       }
     }
     case "select":
-      return yield* state(
-        agent.select({ payload: { from: Number(args[0]), to: Number(args[1]) } }),
-      );
+      state = yield* agent.select({ payload: { from: Number(args[0]), to: Number(args[1]) } });
+      break;
     case "measures":
-      return yield* state(
-        agent.select({ payload: { measures: [Number(args[0]), Number(args[1])] } }),
-      );
+      state = yield* agent.select({ payload: { measures: [Number(args[0]), Number(args[1])] } });
+      break;
     case "write":
-      return yield* state(agent.selection({ payload: { text: yield* read(args[0]) } }));
-    case "score":
-      return yield* state(agent.score({ payload: { text: yield* read(args[0]) } }));
+    case "score": {
+      const source = args[0];
+      const text = yield* Effect.promise(() =>
+        source === undefined || source === "-" ? Bun.stdin.text() : Bun.file(source).text(),
+      );
+      state =
+        command === "write"
+          ? yield* agent.selection({ payload: { text } })
+          : yield* agent.score({ payload: { text } });
+      break;
+    }
     case "tool":
-      return yield* state(agent.tool({ payload: { id: args[0] ?? "" } }));
+      state = yield* agent.tool({ payload: { id: args[0] ?? "" } });
+      break;
     case "highlight":
-      return yield* state(
-        agent.highlight({
-          payload:
-            args[1] === "measures"
-              ? { id: args[0] ?? "", measures: [Number(args[2]), Number(args[3])] }
-              : { id: args[0] ?? "", range: args[1] === "all" ? "all" : "selection" },
-        }),
-      );
+      state = yield* agent.highlight({
+        payload:
+          args[1] === "measures"
+            ? { id: args[0] ?? "", measures: [Number(args[2]), Number(args[3])] }
+            : { id: args[0] ?? "", range: args[1] === "all" ? "all" : "selection" },
+      });
+      break;
     case "highlights":
-      return yield* json(Highlights)(yield* agent.state());
+      return yield* Schema.encodeEffect(Schema.fromJsonString(Highlights))(yield* agent.state());
     case "unhighlight":
-      return yield* state(
-        agent.unhighlight({ payload: { index: args[0] === "all" ? "all" : Number(args[0]) } }),
-      );
+      state = yield* agent.unhighlight({
+        payload: { index: args[0] === "all" ? "all" : Number(args[0]) },
+      });
+      break;
     case "undo":
-      return yield* state(agent.undo());
+      state = yield* agent.undo();
+      break;
     case "done":
     case "fail":
       yield* agent.finish({
@@ -89,21 +88,25 @@ const run = Effect.gen(function* () {
         },
       });
 
-      return yield* json(Done)({ ok: true });
+      return yield* Schema.encodeEffect(Schema.fromJsonString(Done))({ ok: true });
     default:
       return yield* new Usage({ message: USAGE });
   }
-});
 
-const printed = (text: string) => Effect.promise(() => Bun.write(Bun.stdout, `${text}\n`));
+  // The other commands answer with the page's new state.
+  return yield* Schema.encodeEffect(Schema.fromJsonString(Snapshot))(state);
+});
 
 const main = run.pipe(
   Effect.matchEffect({
-    onSuccess: printed,
+    onSuccess: (text) => Effect.promise(() => Bun.write(Bun.stdout, `${text}\n`)),
     onFailure: (error) =>
-      json(Failure)({ error: error.message, kind: error._tag }).pipe(
+      Schema.encodeEffect(Schema.fromJsonString(Failure))({
+        error: error.message,
+        kind: error._tag,
+      }).pipe(
         Effect.orDie,
-        Effect.flatMap(printed),
+        Effect.flatMap((text) => Effect.promise(() => Bun.write(Bun.stdout, `${text}\n`))),
         Effect.andThen(Effect.sync(() => process.exit(1))),
       ),
   }),

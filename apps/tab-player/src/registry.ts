@@ -46,8 +46,3 @@ export const tools: ReadonlyArray<TabTool> = [...TOOLS, ...collect(toolFiles)];
 export const customTools: ReadonlyArray<TabTool> = collect(toolFiles);
 
 export const highlighters: ReadonlyArray<Highlighter> = collect(highlightFiles);
-
-export const highlighterOf = (id: string | null | undefined) =>
-  highlighters.find((h) => h.id === id);
-
-export const toolOf = (id: string) => tools.find((t) => t.id === id);

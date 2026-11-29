@@ -1,5 +1,5 @@
 import type { TabTool } from "@svjeez/tab";
-import { bindings, hintOf } from "../stage/bindings.ts";
+import { bindings } from "../stage/bindings.ts";
 import type { IconName } from "../ui/icons.ts";
 import type { Highlighter } from "../registry.ts";
 
@@ -84,7 +84,7 @@ const toolAction = (
   if (!offer.tools.some((tool) => tool.id === id)) {
     return [];
   }
-  const shortcut = hintOf(id);
+  const shortcut = bindings.tools.find((tool) => tool.id === id)?.hint;
 
   return [
     {
@@ -164,29 +164,21 @@ export const actionsFor = (offer: Offer): ReadonlyArray<Action> => [
   { id: "clear", label: "Clear selection", group: "history", icon: "x", intent: { _tag: "Clear" } },
 ];
 
-const enabled = (action: Action) => action.disabled !== true;
-
-/** Every runnable entry of the tree as one list, with its path in the label: "Invert Up". */
-const flatten = (actions: ReadonlyArray<Action>): ReadonlyArray<Action> =>
-  actions.flatMap((action) =>
-    action.children
-      ? action.children.map((child) => ({ ...child, label: `${action.label} ${child.label}` }))
-      : [action],
-  );
-
 /** The runnable entries whose label holds every word of `query`, for typing to filter. */
 export const matching = (actions: ReadonlyArray<Action>, query: string): ReadonlyArray<Action> => {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 
-  return flatten(actions).filter(
-    (action) =>
-      enabled(action) &&
-      action.intent?._tag !== "Ask" &&
-      words.every((word) => action.label.toLowerCase().includes(word)),
-  );
+  // Every runnable entry of the tree as one list, with its path in the label: "Invert Up".
+  return actions
+    .flatMap((action) =>
+      action.children
+        ? action.children.map((child) => ({ ...child, label: `${action.label} ${child.label}` }))
+        : [action],
+    )
+    .filter(
+      (action) =>
+        action.disabled !== true &&
+        action.intent?._tag !== "Ask" &&
+        words.every((word) => action.label.toLowerCase().includes(word)),
+    );
 };
-
-/** The entry with `id`, at any depth. */
-export const actionOf = (actions: ReadonlyArray<Action>, id: string): Action | undefined =>
-  actions.find((action) => action.id === id) ??
-  actions.flatMap((action) => action.children ?? []).find((action) => action.id === id);

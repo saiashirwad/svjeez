@@ -71,8 +71,6 @@ const GLYPHS = {
 
 export type IconName = keyof typeof GLYPHS;
 
-const glyphOf = (name: IconName): Glyph => GLYPHS[name];
-
 const shapeOf = <M>(h: Html.H<M>, shape: Shape) => {
   if ("path" in shape) {
     return h.path.attr("d", shape.path);
@@ -94,7 +92,7 @@ const shapeOf = <M>(h: Html.H<M>, shape: Shape) => {
 };
 
 export const Icon = <M>(h: Html.H<M>, name: IconName) => {
-  const glyph = glyphOf(name);
+  const glyph: Glyph = GLYPHS[name];
 
   return h.svg
     .class("icon")

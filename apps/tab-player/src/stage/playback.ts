@@ -28,17 +28,6 @@ export const IDLE: Transport = {
 
 const noop = () => {};
 
-const transportOf = (state: PlayerState): Transport => ({
-  time: state.time,
-  duration: state.duration,
-  playing: state.playing,
-  rate: state.rate,
-  loop: state.loop ? [state.loop[0], state.loop[1]] : null,
-  beat: state.beat
-    ? { index: state.beat.index, measure: state.beat.measure, line: state.beat.line }
-    : null,
-});
-
 /** What can be asked of the player. `LoopFromHere` and `LoopToHere` set one end of the loop at the cursor. */
 export const Control = UiSchema.TaggedEnum({
   Play: {},
@@ -104,7 +93,16 @@ export class Playback extends Context.Service<
       let latest = IDLE;
       let stop = noop;
       const publish = (state: PlayerState) => {
-        latest = transportOf(state);
+        latest = {
+          time: state.time,
+          duration: state.duration,
+          playing: state.playing,
+          rate: state.rate,
+          loop: state.loop ? [state.loop[0], state.loop[1]] : null,
+          beat: state.beat
+            ? { index: state.beat.index, measure: state.beat.measure, line: state.beat.line }
+            : null,
+        };
         PubSub.publishUnsafe(states, latest);
       };
 
