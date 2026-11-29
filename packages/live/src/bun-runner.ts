@@ -2,6 +2,7 @@ import vm from "node:vm";
 import { Effect, Layer } from "effect";
 import { asError, compileFailure, load } from "./commonjs.ts";
 import type { Body, Define } from "./commonjs.ts";
+import type { CompileError } from "./schema.ts";
 
 import type { Namespace } from "./program.ts";
 import { Runner } from "./runner.ts";
@@ -16,15 +17,24 @@ const engine: Define = {
   },
 };
 
-const importLibraries = async (
+const importLibraries = (
   modules: Modules,
   given: Readonly<Record<string, Namespace>>,
-): Promise<Readonly<Record<string, Namespace>>> =>
-  Object.fromEntries(
-    await Promise.all(
-      modules.libraries.map(async (name) => [name, given[name] ?? (await import(name))] as const),
-    ),
-  );
+): Effect.Effect<Readonly<Record<string, Namespace>>, CompileError> =>
+  Effect.forEach(
+    modules.libraries,
+    (name) =>
+      Effect.map(
+        given[name] !== undefined
+          ? Effect.succeed(given[name])
+          : Effect.tryPromise({
+              try: (): Promise<Namespace> => import(name),
+              catch: (thrown) => compileFailure(modules)(asError(thrown)),
+            }),
+        (namespace) => [name, namespace] as const,
+      ),
+    { concurrency: "unbounded" },
+  ).pipe(Effect.map((entries): Readonly<Record<string, Namespace>> => Object.fromEntries(entries)));
 
 /**
  * Runs scenes in this process, for tests and a CLI. The files run in this process's realm with its globals: the
@@ -37,10 +47,14 @@ export const bunRunner = (
 ): Layer.Layer<Runner> =>
   Layer.succeed(Runner, {
     run: (modules, { ids = true } = {}) =>
-      Effect.tryPromise({
-        try: async () => load(modules, await importLibraries(modules, libraries), engine, ids),
-        catch: (thrown) => compileFailure(modules)(asError(thrown)),
-      }),
+      importLibraries(modules, libraries).pipe(
+        Effect.flatMap((namespaces) =>
+          Effect.try({
+            try: () => load(modules, namespaces, engine, ids),
+            catch: (thrown) => compileFailure(modules)(asError(thrown)),
+          }),
+        ),
+      ),
   });
 
 export const BunRunner: Layer.Layer<Runner> = bunRunner();

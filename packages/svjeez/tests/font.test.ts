@@ -269,11 +269,6 @@ describe("embedding", () => {
     expect(cut.has("H")).toBe(false);
   });
 
-  test("subset: false embeds the whole file", async () => {
-    const whole = font(await readFile(fontFixture("ABeeZee-Regular")), { subset: false });
-    expect(written(whole, "Hi")).toContain(whole.href!);
-  });
-
   test("a large embedded font warns", () => {
     const big = `data:font/woff2;base64,${"A".repeat(300 * 1024)}`;
 

@@ -49,11 +49,11 @@ describe("google", () => {
     });
 
     for (const weight of [0, -1, 1001, Number.NaN, Infinity]) {
-      expect(google("ABeeZee", { weight })).rejects.toThrow("weight between 1 and 1000");
+      await expect(google("ABeeZee", { weight })).rejects.toThrow("weight between 1 and 1000");
     }
-    expect(google(" ")).rejects.toThrow("non-empty");
+    await expect(google(" ")).rejects.toThrow("non-empty");
     // @ts-expect-error a family needs a non-empty list even for untyped callers
-    expect(google.family("ABeeZee", [])).rejects.toThrow("at least one face");
+    await expect(google.family("ABeeZee", [])).rejects.toThrow("at least one face");
     expect(calls).toBe(0);
   });
 
@@ -72,7 +72,7 @@ describe("google", () => {
   });
 
   test.skipIf(!online)("an unknown family names itself and carries Google's message", async () => {
-    expect(google("Nopeface Not A Font")).rejects.toThrow(
+    await expect(google("Nopeface Not A Font")).rejects.toThrow(
       /"Nopeface Not A Font" at weight 400.*400.*Font family not found/,
     );
     expect(readdirSync(cache)).toEqual([]);
@@ -180,7 +180,7 @@ describe("google", () => {
       { preconnect: realFetch.preconnect },
     );
 
-    expect(google("ABeeZee")).rejects.toThrow(
+    await expect(google("ABeeZee")).rejects.toThrow(
       /not a font, and the TTF fallback https:\/\/cdn\.jsdelivr\.net\/fontsource\/fonts\/abeezee@latest\/latin-400-normal\.ttf answered HTTP 404/,
     );
     expect(readdirSync(cache)).toEqual([]);
@@ -189,7 +189,7 @@ describe("google", () => {
   test("a failed network on a cold cache names the family and the cache path", async () => {
     stubFetch(() => Promise.reject(new TypeError("fetch failed")));
 
-    expect(google("ABeeZee")).rejects.toThrow(
+    await expect(google("ABeeZee")).rejects.toThrow(
       new RegExp(
         `"ABeeZee".*${join(cache, "ABeeZee-400-normal.ttf").replaceAll(".", String.raw`\.`)}`,
       ),

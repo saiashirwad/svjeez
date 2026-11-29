@@ -106,7 +106,7 @@ describe("video", () => {
   });
 
   test("an mp4 can't be transparent", async () => {
-    expect(video(slide, { background: "transparent" })).rejects.toThrow(
+    await expect(video(slide, { background: "transparent" })).rejects.toThrow(
       'video() can\'t keep a transparent background in mp4. Use format: "webm"',
     );
   });
@@ -135,18 +135,18 @@ describe("video", () => {
   }, 30_000);
 
   test("bad options are rejected by name", async () => {
-    expect(video(slide, { fps: 0 })).rejects.toThrow(
+    await expect(video(slide, { fps: 0 })).rejects.toThrow(
       "video() needs a positive, finite fps, got 0.",
     );
-    expect(video(slide, { loops: 1.5 })).rejects.toThrow("loops, got 1.5.");
-    expect(video(slide, { pages: 0 })).rejects.toThrow(
+    await expect(video(slide, { loops: 1.5 })).rejects.toThrow("loops, got 1.5.");
+    await expect(video(slide, { pages: 0 })).rejects.toThrow(
       "video() needs a positive whole number of pages, got 0.",
     );
-    expect(video(slide, { scale: 0 })).rejects.toThrow(
+    await expect(video(slide, { scale: 0 })).rejects.toThrow(
       "video() needs a positive, finite scale, got 0.",
     );
     // @ts-expect-error mp4 cannot hold VP8
-    expect(video(slide, { format: "mp4", codec: "vp8" })).rejects.toThrow(
+    await expect(video(slide, { format: "mp4", codec: "vp8" })).rejects.toThrow(
       "video() needs a mp4 codec of avc, hevc, vp9, av1, got vp8.",
     );
   });

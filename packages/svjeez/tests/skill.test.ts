@@ -67,6 +67,9 @@ describe("skill examples", () => {
   }
 });
 
+const help = (...args: Array<string>): string =>
+  Bun.spawnSync([process.execPath, cli, ...args]).stdout.toString();
+
 const fences = (source: string): Array<string> =>
   [...source.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((match) => match[1]!);
 
@@ -212,20 +215,12 @@ describe("skill docs", () => {
   });
 
   test("every svjeez command and flag in the docs is in the CLI usage, and every command is documented", () => {
-    const usage = Bun.spawnSync([process.execPath, cli]).stderr.toString();
-    expect(usage).toContain("usage:");
-
-    const commands = [...usage.matchAll(/^ {2}svjeez (\w+)/gm)].map((match) => match[1]!);
+    const usage = help("--help");
+    const subcommands = /\nSUBCOMMANDS\n([\s\S]*?)(?:\n\n|$)/.exec(usage)?.[1] ?? "";
+    const commands = [...subcommands.matchAll(/^ {2}(\w+)/gm)].map((match) => match[1]!);
     expect(commands.length).toBeGreaterThanOrEqual(6);
 
-    const help = (...args: Array<string>): string =>
-      Bun.spawnSync([process.execPath, cli, ...args]).stdout.toString();
-
-    const everyHelp = [
-      usage,
-      help("--help"),
-      ...commands.map((command) => help(command, "--help")),
-    ].join("\n");
+    const everyHelp = [usage, ...commands.map((command) => help(command, "--help"))].join("\n");
 
     // init and browser belong to the standalone binary (@svjeez/bin), not to this CLI.
     const skill = read("SKILL.md")

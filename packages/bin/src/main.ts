@@ -1,7 +1,9 @@
+import { BunFileSystem } from "@effect/platform-bun";
 import { plugin } from "bun";
+import { Effect } from "effect";
 import { setHost } from "svjeez/render";
 import { assets } from "./assets";
-import { USAGE, browserCommand, downloadChild, initCommand } from "./commands";
+import { browserCommand, downloadChild, initCommand } from "./commands";
 import { MODULES } from "./modules";
 import { typeProblems } from "./types";
 
@@ -33,12 +35,10 @@ if (!(await downloadChild(process.argv))) {
       ]);
     },
     module: (name) => MODULES.get(name)?.(),
-    check: typeProblems,
-    commands: new Map([
-      ["init", initCommand],
-      ["browser", browserCommand],
-    ]),
-    usage: USAGE,
+    // FileSystem is all it needs; BunServices.layer is undefined at startup in the compiled bundle.
+    check: (file) =>
+      Effect.runPromise(typeProblems(file).pipe(Effect.provide(BunFileSystem.layer))),
+    commands: [initCommand, browserCommand],
     installBrowser: "svjeez browser install",
   });
 

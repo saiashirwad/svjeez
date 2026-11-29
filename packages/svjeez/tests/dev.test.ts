@@ -11,11 +11,18 @@ test("a rejected dev check replies with an error, clears its task and can retry"
     ? { problems: [] }
     : { svg: "<svg/>", warnings: [], lanes: [] }));`;
   const script = `
+    import { NodeServices } from "@effect/platform-node";
+    import { Effect, Scope } from "effect";
     import { dev } from ${JSON.stringify(join(import.meta.dir, "../src/dev.ts"))};
     const unhandled = [];
     process.on("unhandledRejection", (error) => unhandled.push(String(error)));
     const command = [process.execPath, "-e", ${JSON.stringify(command)}];
-    const url = await dev({ file: ${JSON.stringify(file)}, command, port: 0 });
+    const url = await Effect.runPromise(
+      dev({ file: ${JSON.stringify(file)}, command, port: 0 }).pipe(
+        Scope.provide(Scope.makeUnsafe()),
+        Effect.provide(NodeServices.layer),
+      ),
+    );
     const check = async () => (await fetch(url + "/check?version=1", {
       signal: AbortSignal.timeout(2000)
     })).json();
@@ -36,7 +43,7 @@ test("a rejected dev check replies with an error, clears its task and can retry"
       retried: { problems: Array<unknown> };
       unhandled: Array<string>;
     } = JSON.parse(result.stdout.toString().trim().split("\n").at(-1)!);
-    expect(output.failed.error).toContain("null bytes");
+    expect(output.failed.error).toContain("NUL character");
     expect(output.retried).toEqual({ problems: [] });
     expect(output.unhandled).toEqual([]);
   } finally {

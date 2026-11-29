@@ -173,5 +173,6 @@ All 21 codes from `RULES`:
 | `@svjeez/vite` | Importing scenes in a Vite app so they ship as static SVG assets. | [modules/vite.md](modules/vite.md) |
 | `@svjeez/astro` | Embedding scenes in Astro pages and generating per-route `og:image` cards. | [modules/astro.md](modules/astro.md) |
 | `@svjeez/og` | Authoring 1200×630 `ogScene` link-preview cards and rasterizing to JPEG/PNG/WebP. | [modules/og.md](modules/og.md) |
+| `@svjeez/dev` | Tuning a scene's constants in a local editor that writes each kept change back to the file. | [modules/dev.md](modules/dev.md) |
 | `@svjeez/live` | Building an editor, MCP server, or CLI that edits scenes by `id`. | [modules/live.md](modules/live.md) |
 | `@svjeez/bin` | Running standalone `svjeez` single-file binary (`svjeez init`, `svjeez browser install`). | [modules/bin.md](modules/bin.md) |

@@ -1,6 +1,6 @@
 import { BunRuntime } from "@effect/platform-bun";
 import { tmpdir } from "node:os";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Stdio } from "effect";
 import { Argument, Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Exited, ScriptError } from "./errors.ts";
@@ -67,12 +67,23 @@ const svjeez = Effect.fn("svjeez")(function* (
   }
 });
 
-Command.make("scene").pipe(
+const COMMANDS = ["svg", "dev", "check", "frames", "perf", "video"];
+
+/** Everything after the scene is the svjeez CLI's, so `bun scene svg pendulum --out x.svg` needs no `--`. */
+const separated = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const [command = "", scene = "-", ...rest] = args;
+
+  return COMMANDS.includes(command) && !scene.startsWith("-") && rest[0] !== "--"
+    ? [command, scene, "--", ...rest]
+    : args;
+};
+
+const root = Command.make("scene").pipe(
   Command.withDescription(
     `Runs the svjeez CLI from source on one scene. frames writes to ${tmpdir()}/svjeez/<scene> unless you pass --out.`,
   ),
   Command.withSubcommands(
-    ["svg", "dev", "check", "frames", "video"].map((command) =>
+    COMMANDS.map((command) =>
       Command.make(command, {
         scene: Argument.String("scene").pipe(
           Argument.withDescription(
@@ -82,16 +93,17 @@ Command.make("scene").pipe(
         flags: Argument.String("flags").pipe(
           Argument.variadic(),
           Argument.withDescription(
-            "after --, passed to the svjeez CLI (bun packages/svjeez/src/cli.ts --help)",
+            `flags for svjeez ${command}; see bun scene ${command} <scene> --help`,
           ),
         ),
       }).pipe(
-        Command.withDescription(`svjeez ${command} <scene> -- [flags]`),
+        Command.withDescription(`svjeez ${command} <scene> [flags]`),
         Command.withHandler(({ scene, flags }) => svjeez(command, scene, flags)),
       ),
     ),
   ),
-  Command.run({ version: "internal" }),
-  Effect.provide(services),
-  BunRuntime.runMain,
 );
+
+Stdio.Stdio.use(({ args }) =>
+  Effect.flatMap(args, (given) => Command.runWith(root, { version: "internal" })(separated(given))),
+).pipe(Effect.provide(services), BunRuntime.runMain);

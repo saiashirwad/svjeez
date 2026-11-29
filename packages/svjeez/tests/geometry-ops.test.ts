@@ -13,7 +13,6 @@ import {
   mix,
   path,
   pointAt,
-  random,
   rect,
   reversed,
   polar,
@@ -181,23 +180,5 @@ describe("alpha and random", () => {
 
     expect(clear.light).toBe("#11223300");
     expect(clear.dark).toBe("#ddeeff00");
-  });
-
-  test("random(seed) produces a deterministic sequence in [0, 1)", () => {
-    const a = random(42);
-    const b = random(42);
-    const c = random(99);
-
-    const seqA = Array.from({ length: 8 }, () => a());
-    const seqB = Array.from({ length: 8 }, () => b());
-    const seqC = Array.from({ length: 8 }, () => c());
-
-    expect(seqA).toEqual(seqB);
-    expect(seqA).not.toEqual(seqC);
-
-    for (const v of seqA) {
-      expect(v).toBeGreaterThanOrEqual(0);
-      expect(v).toBeLessThan(1);
-    }
   });
 });

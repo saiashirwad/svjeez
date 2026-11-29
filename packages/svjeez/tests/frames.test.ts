@@ -305,12 +305,16 @@ describe.if(browser)("renderFrames", () => {
   });
 
   test("a non-positive scale or column count is rejected", async () => {
-    expect(renderFrames(fade, { times: [0], scale: 0 })).rejects.toThrow("scale");
-    expect(renderFrames(fade, { times: [0], sheet: { columns: 1.5 } })).rejects.toThrow("columns");
+    await expect(renderFrames(fade, { times: [0], scale: 0 })).rejects.toThrow("scale");
+    await expect(renderFrames(fade, { times: [0], sheet: { columns: 1.5 } })).rejects.toThrow(
+      "columns",
+    );
   });
 
   test("an empty list of times is rejected before a sheet is sized", async () => {
-    expect(renderFrames(fade, { times: [], sheet: true })).rejects.toThrow("at least one time");
+    await expect(renderFrames(fade, { times: [], sheet: true })).rejects.toThrow(
+      "at least one time",
+    );
   });
 
   test("an open scene captures what renderFrames renders, in a secure context, until closed", async () => {
@@ -354,13 +358,13 @@ describe.if(browser)("renderFrames", () => {
   });
 
   test("openScene() rejects pages that are not a positive whole number", async () => {
-    expect(openScene(fade, { pages: 0, caller: "video()" })).rejects.toThrow(
+    await expect(openScene(fade, { pages: 0, caller: "video()" })).rejects.toThrow(
       "video() needs a positive whole number of pages, got 0.",
     );
   });
 
   test("openScene() rejects a bad scale under the caller's name, before launching", async () => {
-    expect(openScene(fade, { scale: -1, caller: "video()" })).rejects.toThrow(
+    await expect(openScene(fade, { scale: -1, caller: "video()" })).rejects.toThrow(
       "video() needs a positive, finite scale, got -1.",
     );
   });
@@ -385,7 +389,7 @@ describe.if(browser)("renderFrames", () => {
   });
 
   test("an SVG without a numeric size is rejected", async () => {
-    expect(
+    await expect(
       renderFrames('<svg xmlns="http://www.w3.org/2000/svg"/>', { times: [0] }),
     ).rejects.toThrow("numeric width and height");
   });
@@ -476,11 +480,11 @@ describe("renderFrames input", () => {
   const probe = emit([4, 4], 1, () => shape({ geometry: rect(4, 4), fill: "#000000" }));
 
   test("rejects a bad count or time before launching a browser", async () => {
-    expect(renderFrames(probe, { count: -1 })).rejects.toThrow(
+    await expect(renderFrames(probe, { count: -1 })).rejects.toThrow(
       "renderFrames() needs a positive whole count, got -1.",
     );
-    expect(renderFrames(probe, { count: 1.5 })).rejects.toThrow("got 1.5.");
-    expect(renderFrames(probe, { times: [0, -2] })).rejects.toThrow(
+    await expect(renderFrames(probe, { count: 1.5 })).rejects.toThrow("got 1.5.");
+    await expect(renderFrames(probe, { times: [0, -2] })).rejects.toThrow(
       "renderFrames() needs finite, non-negative times, got -2.",
     );
   });

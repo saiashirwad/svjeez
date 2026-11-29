@@ -123,7 +123,7 @@ describe("film with a theme", () => {
   }, 60_000);
 
   test("a theme is filmed in both schemes", async () => {
-    expect(film(target(), async () => {}, { theme, scheme: "light" })).rejects.toThrow(
+    await expect(film(target(), async () => {}, { theme, scheme: "light" })).rejects.toThrow(
       /both schemes/,
     );
   });

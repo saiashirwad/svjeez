@@ -1,13 +1,25 @@
-import { spawn } from "node:child_process";
-import { watch } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import type { ServerResponse } from "node:http";
 import { basename, dirname, resolve } from "node:path";
+import { NodeHttpServer } from "@effect/platform-node";
+import {
+  Console,
+  Data,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  FileSystem,
+  PubSub,
+  Queue,
+  Schema,
+  Stream,
+} from "effect";
+import type { Scope } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import type { HttpServer, HttpServerError } from "effect/http";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { loopLength, seek } from "./page";
 import { escapeText } from "./model/format";
-import type { LaneReport } from "./model/backend";
-import { isNumber, isObject, isString } from "./model/guards";
 
 export interface DevOptions {
   readonly file: string;
@@ -25,60 +37,46 @@ interface Build {
   readonly error?: string;
 }
 
-interface Preview {
-  readonly svg: string;
-  readonly warnings: ReadonlyArray<string>;
-  readonly lanes: ReadonlyArray<LaneReport>;
-  readonly clock?: { readonly duration: number; readonly loop: boolean };
-}
+const Source = Schema.Struct({
+  file: Schema.String,
+  line: Schema.Finite,
+  column: Schema.optional(Schema.Finite),
+});
 
-const isSpan = (value: unknown): value is LaneReport["spans"][number] =>
-  isObject(value) &&
-  "start" in value &&
-  isNumber(value.start) &&
-  "duration" in value &&
-  isNumber(value.duration);
+const LaneReport = Schema.Struct({
+  key: Schema.String,
+  lane: Schema.String,
+  backend: Schema.Literals(["css", "smil"]),
+  spans: Schema.Array(Schema.Struct({ start: Schema.Finite, duration: Schema.Finite })),
+  period: Schema.optional(Schema.Finite),
+  source: Schema.optional(Source),
+});
 
-const isSource = (value: unknown): value is LaneReport["source"] =>
-  value === undefined ||
-  (isObject(value) &&
-    "file" in value &&
-    isString(value.file) &&
-    "line" in value &&
-    isNumber(value.line) &&
-    (!("column" in value) || value.column === undefined || isNumber(value.column)));
+const Preview = Schema.Struct({
+  svg: Schema.String,
+  warnings: Schema.Array(Schema.String),
+  lanes: Schema.Array(LaneReport),
+  clock: Schema.optional(Schema.Struct({ duration: Schema.Finite, loop: Schema.Boolean })),
+});
 
-const isLaneReport = (value: unknown): value is LaneReport =>
-  isObject(value) &&
-  "key" in value &&
-  isString(value.key) &&
-  "lane" in value &&
-  isString(value.lane) &&
-  "backend" in value &&
-  (value.backend === "css" || value.backend === "smil") &&
-  "spans" in value &&
-  Array.isArray(value.spans) &&
-  value.spans.every(isSpan) &&
-  (!("period" in value) || value.period === undefined || isNumber(value.period)) &&
-  (!("source" in value) || isSource(value.source));
+type Preview = typeof Preview.Type;
 
-const isPreview = (value: unknown): value is Preview =>
-  isObject(value) &&
-  "svg" in value &&
-  isString(value.svg) &&
-  "warnings" in value &&
-  Array.isArray(value.warnings) &&
-  value.warnings.every(isString) &&
-  "lanes" in value &&
-  Array.isArray(value.lanes) &&
-  value.lanes.every(isLaneReport) &&
-  (!("clock" in value) ||
-    value.clock === undefined ||
-    (isObject(value.clock) &&
-      "duration" in value.clock &&
-      isNumber(value.clock.duration) &&
-      "loop" in value.clock &&
-      typeof value.clock.loop === "boolean"));
+/** Checks the shape without decoding, so /build passes on the svg command's JSON as it came. */
+const isPreview = Schema.is(Preview);
+
+/** Throws JSON.parse's own error for text that is not JSON, so the page shows it as the CLI printed it. */
+const parsePreview = (output: string): Preview => {
+  const next: unknown = JSON.parse(output);
+
+  if (!isPreview(next)) {
+    throw new Error("The SVG command returned an invalid preview.");
+  }
+
+  return next;
+};
+
+/** Why a rebuild failed, printed and shown on the page as it is. */
+class BuildFailed extends Data.TaggedError("BuildFailed")<{ readonly message: string }> {}
 
 const page = (title: string) => `<!doctype html>
 <meta charset="utf-8">
@@ -233,228 +231,233 @@ const page = (title: string) => `<!doctype html>
   requestAnimationFrame(frame);
 </script>`;
 
-const run = (
+interface Ran {
+  readonly output: string;
+  readonly log: string;
+  readonly code: number | null;
+}
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/** Runs the CLI again with --json. A process that cannot start, or ends on a signal, gives no output and a null code. */
+const run = Effect.fn("run")(function* (
   cli: ReadonlyArray<string>,
   command: string,
   file: string,
   args: ReadonlyArray<string>,
   extra: ReadonlyArray<string> = [],
-) =>
-  new Promise<{ output: string; log: string; code: number | null }>((done) => {
-    const [executable = process.execPath, ...prefix] = cli;
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const [executable = process.execPath, ...prefix] = cli;
 
-    const child = spawn(executable, [...prefix, command, file, "--json", ...extra, ...args], {
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+  return yield* Effect.scoped(
+    Effect.gen(function* () {
+      const child = yield* spawner.spawn(
+        ChildProcess.make(executable, [...prefix, command, file, "--json", ...extra, ...args], {
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+        }),
+      );
+      const [output, log, code] = yield* Effect.all(
+        [
+          Stream.mkString(Stream.decodeText(child.stdout)),
+          Stream.mkString(Stream.decodeText(child.stderr)),
+          child.exitCode.pipe(
+            Effect.map(Number),
+            Effect.orElseSucceed(() => null),
+          ),
+        ],
+        { concurrency: "unbounded" },
+      );
 
-    const out: Array<Buffer> = [];
-    const err: Array<Buffer> = [];
-    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
-    child.on("error", (error) => done({ output: "", log: error.message, code: null }));
-    child.on("close", (code) =>
-      done({
-        output: Buffer.concat(out).toString("utf8"),
-        log: Buffer.concat(err).toString("utf8").trim(),
-        code,
-      }),
-    );
-  });
+      return { output, log: log.trim(), code } satisfies Ran;
+    }),
+  ).pipe(
+    Effect.catch((error) => Effect.succeed<Ran>({ output: "", log: messageOf(error), code: null })),
+  );
+});
 
 const IGNORED = /(^|[\\/])(node_modules|\.[^\\/]*)([\\/]|$)|\.svg$/;
 
-export const dev = async (options: DevOptions): Promise<string> => {
+const CHANGED = "The scene changed. Check the new build.";
+
+const isBusy = (cause: unknown): boolean =>
+  cause instanceof Error && "code" in cause && cause.code === "EADDRINUSE";
+
+/**
+ * Builds the scene, then serves the preview and rebuilds it on every change until the scope closes. Succeeds with
+ * the preview's URL once it is listening.
+ */
+export const dev = Effect.fn("dev")(function* (options: DevOptions) {
+  const fs = yield* FileSystem.FileSystem;
+  const scope = yield* Effect.scope;
   const source = resolve(options.file);
   const out = options.out === undefined ? undefined : resolve(options.out);
   const args = options.args ?? [];
-  const clients = new Set<ServerResponse>();
+  const builds = yield* PubSub.unbounded<number>();
   let state: Build = { version: 0 };
   let preview: Preview = { svg: "", warnings: [], lanes: [] };
-  let checking: { version: string; run: ReturnType<typeof run> } | undefined;
+  let checking: { readonly version: string; readonly done: Deferred.Deferred<Ran> } | undefined;
 
-  const once = async () => {
-    let problem: string | undefined;
+  const attempt = Effect.gen(function* () {
+    const built = yield* run(options.command, "svg", source, args);
 
-    try {
-      const built = await run(options.command, "svg", source, args);
+    if (built.code !== 0) {
+      return yield* new BuildFailed({ message: built.log || `exited with ${built.code}` });
+    }
+    const next = yield* Effect.try({
+      try: () => parsePreview(built.output),
+      catch: (error) => new BuildFailed({ message: messageOf(error) }),
+    });
 
-      if (built.code !== 0) {
-        throw new Error(built.log || `exited with ${built.code}`);
-      }
-      const next: unknown = JSON.parse(built.output);
-      if (!isPreview(next)) {
-        throw new Error("The SVG command returned an invalid preview.");
-      }
-
-      if (out) {
-        await writeFile(out, next.svg);
-      }
-
-      preview = next;
-      process.stdout.write(
-        `✓ ${basename(source)} (${(preview.svg.length / 1024).toFixed(1)} KB)\n`,
-      );
-    } catch (error) {
-      problem = error instanceof Error ? error.message : String(error);
-      process.stdout.write(`✗ ${problem}\n`);
+    if (out) {
+      yield* fs
+        .writeFileString(out, next.svg)
+        .pipe(Effect.mapError((error) => new BuildFailed({ message: error.message })));
     }
 
-    state = { version: state.version + 1, ...(problem && { error: problem }) };
+    preview = next;
+    yield* Console.log(`✓ ${basename(source)} (${(preview.svg.length / 1024).toFixed(1)} KB)`);
+  });
 
-    for (const client of clients) {
-      client.write(`data: ${state.version}\n\n`);
-    }
-  };
+  const once = attempt.pipe(
+    Effect.as(undefined),
+    Effect.catchTag("BuildFailed", ({ message }) =>
+      Console.log(`✗ ${message}`).pipe(Effect.as(message)),
+    ),
+    Effect.flatMap((problem) => {
+      state = { version: state.version + 1, ...(problem && { error: problem }) };
 
-  let building: Promise<void> | undefined;
-  let again = false;
+      return PubSub.publish(builds, state.version);
+    }),
+  );
 
-  const build = async (): Promise<void> => {
-    if (building) {
-      again = true;
-
-      return building;
-    }
-
-    building = once();
-    await building;
-    building = undefined;
-
-    if (again) {
-      again = false;
-      await build();
-    }
-  };
-
-  let pending: ReturnType<typeof setTimeout> | undefined;
-
-  const rebuild = (name: string | Buffer | null) => {
-    if (name && IGNORED.test(String(name))) {
-      return;
-    }
-    clearTimeout(pending);
-    pending = setTimeout(() => void build(), 60);
-  };
-
-  for (const dir of new Set([dirname(source), ...(options.dirs ?? [])].map((d) => resolve(d)))) {
-    watch(dir, { recursive: true }, (_event, name) => rebuild(name));
-  }
+  const watches = [
+    ...new Set([dirname(source), ...(options.dirs ?? [])].map((dir) => resolve(dir))),
+  ].map((dir) => ({ dir, recursive: true, keep: (name: string) => !IGNORED.test(name) }));
 
   for (const extra of options.files ?? []) {
     const path = resolve(extra);
-    watch(dirname(path), (_event, name) => name === basename(path) && rebuild(null));
+    watches.push({ dir: dirname(path), recursive: false, keep: (name) => name === basename(path) });
   }
 
-  await build();
+  // One slot: changes during a build queue a single build after it.
+  const dirty = yield* Queue.sliding<void>(1);
+  const watchers = yield* Effect.forEach(watches, (watch) =>
+    Effect.map(Deferred.make<void>(), (ready) => ({ ...watch, ready })),
+  );
+  const watching = yield* Stream.mergeAll(
+    watchers.map(({ dir, recursive, keep, ready }) =>
+      fs
+        .watch(dir, { recursive, onReady: () => Deferred.doneUnsafe(ready, Exit.void) })
+        .pipe(Stream.filter((event) => keep(event.path))),
+    ),
+    { concurrency: "unbounded" },
+  ).pipe(
+    Stream.debounce("60 millis"),
+    Stream.runForEach(() => Queue.offer(dirty, undefined)),
+    Effect.forkScoped,
+  );
+
+  // Every watcher is in place before the first build, so no change is missed, and one that cannot start fails dev.
+  yield* Effect.raceFirst(
+    Effect.forEach(watchers, ({ ready }) => Deferred.await(ready)),
+    Fiber.join(watching),
+  );
+  yield* once;
+  yield* Queue.take(dirty).pipe(Effect.andThen(once), Effect.forever, Effect.forkScoped);
 
   const html = page(basename(source));
+  const headers = { "cache-control": "no-store" };
+  const json = (body: string) =>
+    HttpServerResponse.text(body, { headers, contentType: "application/json" });
 
-  const server = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://localhost");
-    const headers = { "cache-control": "no-store" };
+  /** One check per build: requests for the same version share it, and it runs on if they leave. */
+  const check = Effect.fn("check")(function* (version: string) {
+    const task =
+      checking?.version === version ? checking : { version, done: yield* Deferred.make<Ran>() };
+
+    if (task !== checking) {
+      checking = task;
+      yield* run(options.command, "check", source, args, ["--browser"]).pipe(
+        Effect.flatMap((ran) => Deferred.succeed(task.done, ran)),
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (checking === task) {
+              checking = undefined;
+            }
+          }),
+        ),
+        Effect.forkIn(scope),
+      );
+    }
+
+    const { output, log } = yield* Deferred.await(task.done);
+    const message =
+      version !== String(state.version)
+        ? CHANGED
+        : !output
+          ? log || "The check returned no report."
+          : undefined;
+
+    return json(message ? JSON.stringify({ error: message }) : output);
+  });
+
+  const app = Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const url = new URL(request.url, "http://localhost");
 
     switch (url.pathname) {
       case "/":
-        response
-          .writeHead(200, { ...headers, "content-type": "text/html; charset=utf-8" })
-          .end(html);
-
-        return;
+        return HttpServerResponse.text(html, { headers, contentType: "text/html; charset=utf-8" });
       case "/state":
-        response
-          .writeHead(200, { ...headers, "content-type": "application/json" })
-          .end(JSON.stringify(state));
-
-        return;
+        return json(JSON.stringify(state));
       case "/svg":
-        response.writeHead(200, { ...headers, "content-type": "image/svg+xml" }).end(preview.svg);
-
-        return;
+        return HttpServerResponse.text(preview.svg, { headers, contentType: "image/svg+xml" });
       case "/build":
-        response
-          .writeHead(200, { ...headers, "content-type": "application/json" })
-          .end(JSON.stringify({ ...preview, ...state }));
-
-        return;
+        return json(JSON.stringify({ ...preview, ...state }));
       case "/check": {
         const version = String(state.version);
 
-        const reply = (json: string) =>
-          response.writeHead(200, { ...headers, "content-type": "application/json" }).end(json);
-
-        if (version !== url.searchParams.get("version") || state.error) {
-          reply(JSON.stringify({ error: "The scene changed. Check the new build." }));
-
-          return;
-        }
-
-        if (checking?.version !== version) {
-          const task = run(options.command, "check", source, args, ["--browser"]).finally(() => {
-            if (checking?.run === task) {
-              checking = undefined;
-            }
-          });
-          checking = { version, run: task };
-        }
-
-        checking.run.then(
-          ({ output, log }) => {
-            const message =
-              version !== String(state.version)
-                ? "The scene changed. Check the new build."
-                : !output
-                  ? log || "The check returned no report."
-                  : undefined;
-
-            reply(message ? JSON.stringify({ error: message }) : output);
-          },
-          (error: unknown) =>
-            reply(
-              JSON.stringify({ error: error instanceof Error ? error.message : String(error) }),
-            ),
-        );
-
-        return;
+        return version !== url.searchParams.get("version") || state.error
+          ? json(JSON.stringify({ error: CHANGED }))
+          : yield* check(version);
       }
-
       case "/events":
-        response.writeHead(200, {
-          ...headers,
-          "content-type": "text/event-stream",
-          connection: "keep-alive",
-        });
-        response.write(": connected\n\n");
-        clients.add(response);
-        request.on("close", () => clients.delete(response));
-
-        return;
+        return HttpServerResponse.stream(
+          Stream.make(": connected\n\n").pipe(
+            Stream.concat(
+              Stream.fromPubSub(builds).pipe(Stream.map((version) => `data: ${version}\n\n`)),
+            ),
+            Stream.encodeText,
+          ),
+          { headers: { ...headers, connection: "keep-alive" }, contentType: "text/event-stream" },
+        );
       default:
-        response.writeHead(404).end();
+        return HttpServerResponse.empty({ status: 404 });
     }
   });
 
   const first = options.port ?? 5173;
 
-  const listen = (port: number): Promise<number> =>
-    new Promise((done, reject) => {
-      const busy = (error: Error & { code?: string }) => {
-        if (error.code === "EADDRINUSE" && port !== 0 && port < first + 20) {
-          done(listen(port + 1));
-        } else {
-          reject(error);
-        }
-      };
+  // A taken port tries the next one, up to 20 past the first; port 0 lets the system pick.
+  const listen = (
+    port: number,
+  ): Effect.Effect<HttpServer.HttpServer["Service"], HttpServerError.ServeError, Scope.Scope> =>
+    NodeHttpServer.make(() => createServer(), { port, disablePreemptiveShutdown: true }).pipe(
+      Effect.catchIf(
+        (error) => isBusy(error.cause) && port !== 0 && port < first + 20,
+        () => listen(port + 1),
+      ),
+    );
 
-      server.once("error", busy);
-      server.listen(port, () => {
-        server.off("error", busy);
-        const address = server.address();
-        done(typeof address === "object" && address !== null ? address.port : port);
-      });
-    });
+  const server = yield* listen(first);
+  yield* server.serve(app);
 
-  const url = `http://localhost:${await listen(first)}`;
-  process.stdout.write(`previewing ${source} at ${url}\n`);
+  const url = `http://localhost:${"port" in server.address ? server.address.port : first}`;
+  yield* Console.log(`previewing ${source} at ${url}`);
 
   return url;
-};
+});
