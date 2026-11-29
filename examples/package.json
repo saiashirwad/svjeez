@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p dom-react && tsc --noEmit -p dom-react-vite && tsc --noEmit -p dom-component && tsc --noEmit -p live-editor && tsc --noEmit -p clocks && tsc --noEmit -p gpu-card && svelte-check --workspace dom-svelte --fail-on-warnings --tsgo"
   },
   "devDependencies": {
+    "@cooklang/cooklang": "^0.23.0",
     "@effect/atom-react": "4.1.4",
     "@effect/platform-bun": "^4.1.4",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",

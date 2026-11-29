@@ -37,6 +37,7 @@
     "examples": {
       "name": "svjeez-examples",
       "devDependencies": {
+        "@cooklang/cooklang": "^0.23.0",
         "@effect/atom-react": "4.1.4",
         "@effect/platform-bun": "^4.1.4",
         "@sveltejs/vite-plugin-svelte": "^7.3.1",
@@ -615,6 +616,8 @@
     "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261119.1", "", {}, "sha512-TSAVVAUehPUN1idYKaUwJTUhrdKBdlb1jdbA0+OaLQgHHCnOT32oAexu/Aw48CG2NpzSZ7kqi6nIFcO/+t6k5w=="],
 
     "@colors/colors": ["@colors/colors@1.5.0", "", {}, "sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ=="],
+
+    "@cooklang/cooklang": ["@cooklang/cooklang@0.23.0", "", {}, "sha512-TEYiK+c13S14YCH0rTrxLki4eItNBps/UVGoY9QYtAznYRL/uAHDZVxLogcNHWhWgoOP4Th3r9j224YTMQItSA=="],
 
     "@distilled.cloud/acme": ["@distilled.cloud/acme@1.0.0-rc.20", "", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.20" }, "peerDependencies": { "effect": "^4.1.2" } }, "sha512-+rLrcJaCJJGOWDmF0cIN47fu6Gjt0QbKV4U5rX5KbYZpSe6qhE6h5ZVo8yfQYIlLkqal7r3Lt/eplDMidqK7pw=="],
 
