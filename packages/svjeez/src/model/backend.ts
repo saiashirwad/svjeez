@@ -1,4 +1,4 @@
-import type { Animated, Scene, SceneNode, Source } from "./ir";
+import type { Animated, Ease, Scene, SceneNode, Source } from "./ir";
 import { nodeName } from "./naming";
 import { isLane } from "./lane";
 import { walkScene } from "./walk";
@@ -13,10 +13,18 @@ export interface SvgWarning {
 /** One animated lane emitted in the SVG: what moves, where it was written, how it is driven, when. */
 export interface LaneReport {
   readonly key: string;
+  /** The node's author-facing name, when the scene carries it. */
+  readonly name?: string;
   readonly source?: Source;
   readonly lane: string;
   readonly backend: "css" | "smil";
-  readonly spans: ReadonlyArray<{ readonly start: number; readonly duration: number }>;
+  readonly spans: ReadonlyArray<{
+    readonly start: number;
+    readonly duration: number;
+    readonly ease?: Ease;
+    /** Where the `span(…)` or track call that made it was written, when tracing. */
+    readonly source?: Source;
+  }>;
   readonly period?: number;
 }
 

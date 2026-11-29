@@ -1,11 +1,11 @@
 import { Effect } from "effect";
 import type { StandardSchemaV1 } from "svjeez";
-import { InvalidValue } from "./errors.ts";
-import type { Denied } from "./errors.ts";
+import { InvalidValue } from "./schema.ts";
+import type { Denied } from "./schema.ts";
 import { issueText } from "./props-check.ts";
 
 import type { State } from "./session.ts";
-import type { Edit } from "./types.ts";
+import type { Edit } from "./schema.ts";
 
 /** Whatever a client sent, before the input schema has checked it. */
 // eslint-disable-next-line quality/no-unknown-type-aliases -- Keep the published RawInput name; its schema validation boundary must accept unknown input.
@@ -44,18 +44,10 @@ export const defineEdit = <
     name: definition.name,
     input: definition.input,
     expand: (raw, state) => {
-      return Effect.try({
-        try: () => definition.input["~standard"].validate(raw),
+      return Effect.tryPromise({
+        try: async () => await definition.input["~standard"].validate(raw),
         catch: (thrown) => message(thrown instanceof Error ? thrown : String(thrown)),
       }).pipe(
-        Effect.flatMap((result) =>
-          "then" in result
-            ? Effect.tryPromise({
-                try: () => result,
-                catch: (thrown) => message(thrown instanceof Error ? thrown : String(thrown)),
-              })
-            : Effect.succeed(result),
-        ),
         Effect.flatMap((result): Effect.Effect<ReadonlyArray<Edit>, InvalidValue | Failure> =>
           result.issues
             ? Effect.fail(invalid(result.issues.map(issueText).join("; ")))

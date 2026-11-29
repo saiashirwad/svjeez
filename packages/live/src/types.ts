@@ -1,50 +1,10 @@
-/** Plain data only: everything here survives `JSON.stringify`, so a facade, an MCP server or another language can use it. */
-
-export type Json = string | number | boolean | null | ReadonlyArray<Json> | JsonObject;
-
-export interface JsonObject {
-  readonly [key: string]: Json;
-}
+import type { Files, Json, JsonObject, Range, ReadOnlyReason } from "./schema.ts";
 
 /** A JSON Schema document. */
 export type JsonSchema = JsonObject;
 
 /** An element's id: `"note"`, or `"card.ts#NoteCard/note"` when written inside the component `NoteCard` of `card.ts`. */
 export type Id = string;
-
-export type Files = Readonly<Record<string, string>>;
-
-/** Offsets are UTF-16 code units into the file's text, as `String.prototype.slice` counts them. */
-export interface Range {
-  readonly file: string;
-  readonly from: number;
-  readonly to: number;
-}
-
-export type Position = number | { readonly after: Id };
-
-export type Edit =
-  | { readonly op: "set"; readonly target: Id; readonly prop: string; readonly value: Json }
-  | { readonly op: "unset"; readonly target: Id; readonly prop: string }
-  | {
-      readonly op: "insert";
-      readonly parent: Id;
-      readonly at: Position;
-      readonly element: {
-        readonly component: string;
-        readonly id: Id;
-        readonly props?: Readonly<Record<string, Json>>;
-        /** The module that exports `component`. When the file does not import it yet, `import { component } from "from"` is added. */
-        readonly from?: string;
-      };
-    }
-  | { readonly op: "remove"; readonly target: Id }
-  | { readonly op: "move"; readonly target: Id; readonly parent: Id; readonly at: Position }
-  | { readonly op: "rename"; readonly target: Id; readonly to: Id }
-  /** Replaces a whole file, or creates it. */
-  | { readonly op: "replaceFile"; readonly file: string; readonly text: string };
-
-export type ReadOnlyReason = "param" | "expression" | "spread";
 
 export type Prop =
   | {

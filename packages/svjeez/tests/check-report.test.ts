@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { blur, circle, group, morph, rect, scene, shape, span, track } from "svjeez";
 import { check, emitSvg } from "svjeez/render";
@@ -64,6 +65,34 @@ describe("check(scene)", () => {
         join(import.meta.dir, "check-report.test.ts"),
       );
     }
+  });
+
+  test("each span reports the line of the call that wrote it", () => {
+    const { lanes } = traced(() =>
+      check(
+        scene({ size: [100, 100], duration: 2, title: "Spans" }, () =>
+          group([
+            shape({
+              key: "one",
+              geometry: rect(10, 10),
+              fill: "#FFFFFF",
+              opacity: track(0).to(1, span(0, 1)), //@one
+            }),
+            shape({
+              key: "two",
+              geometry: rect(10, 10),
+              fill: "#FFFFFF",
+              opacity: track(0).to(1, span(0, 1)), //@two
+            }),
+          ]),
+        ),
+      ),
+    );
+    const own = readFileSync(import.meta.filename, "utf8").split("\n");
+    const lineOf = (tag: string) => own.findIndex((text) => text.endsWith("//@" + tag)) + 1;
+
+    expect(find(lanes, "one", "opacity")?.spans[0]?.source?.line).toBe(lineOf("one"));
+    expect(find(lanes, "two", "opacity")?.spans[0]?.source?.line).toBe(lineOf("two"));
   });
 
   test("a lane written twice is reported once, and a still scene has none", () => {

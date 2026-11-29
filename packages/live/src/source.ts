@@ -1,22 +1,20 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { parser as js } from "@lezer/javascript";
 import { Effect } from "effect";
-import { ParseError } from "./errors.ts";
+import { ParseError } from "./schema.ts";
 import { canonical, isRelative, resolveRelative } from "./paths.ts";
 import { hash, isNumber, isString, unescape } from "./text.ts";
 import type {
   Definition,
   Duplicate,
   Element,
-  Files,
   Id,
-  Json,
   LiteralKind,
   Parsed,
   Property,
-  Range,
   Ref,
 } from "./types.ts";
+import type { Files, Json, Range } from "./schema.ts";
 
 const parser = js.configure({ dialect: "ts" });
 
@@ -53,7 +51,7 @@ const COLOR = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
 const COMMENTS = new Set(["LineComment", "BlockComment"]);
 const PUNCTUATION = new Set(["(", ")", ",", "[", "]", "{", "}"]);
 
-const textOf = (src: string, node: SyntaxNode | null | undefined) =>
+export const textOf = (src: string, node: SyntaxNode | null | undefined) =>
   node ? src.slice(node.from, node.to) : "";
 
 /** The children of a list, brackets, commas and comments left out. */
@@ -114,12 +112,12 @@ const arrayItems = (list: SyntaxNode): Array<SyntaxNode> | undefined => {
   return out;
 };
 
-interface Literal {
+export interface Literal {
   readonly value: Json;
   readonly lit: LiteralKind;
 }
 
-const keyOf = (src: string, property: SyntaxNode): string | undefined => {
+export const keyOf = (src: string, property: SyntaxNode): string | undefined => {
   const key = property.firstChild;
 
   if (key?.name === "PropertyDefinition") {
@@ -133,7 +131,8 @@ const keyOf = (src: string, property: SyntaxNode): string | undefined => {
   return key?.name === "Number" ? textOf(src, key) : undefined;
 };
 
-const literalOf = (src: string, node: SyntaxNode): Literal | undefined => {
+/** The JSON value a literal expression is written as, or undefined when it is not one. */
+export const literalOf = (src: string, node: SyntaxNode): Literal | undefined => {
   switch (node.name) {
     case "String": {
       const value = unescape(textOf(src, node).slice(1, -1));
@@ -268,49 +267,59 @@ interface Facts {
   readonly imports: Map<string, { readonly imported: string; readonly from: string }>;
 }
 
+/** Names imported by this module, including default, named, aliased and namespace imports. */
+export const importsIn = (src: string, root: SyntaxNode): Facts["imports"] => {
+  const imports: Facts["imports"] = new Map();
+  for (let node = root.firstChild; node; node = node.nextSibling) {
+    if (node.name !== "ImportDeclaration") {
+      continue;
+    }
+    const from = node.getChild("String");
+    const specifier = from ? unescape(textOf(src, from).slice(1, -1)) : undefined;
+
+    if (specifier === undefined) {
+      continue;
+    }
+
+    for (let at = node.firstChild; at; at = at.nextSibling) {
+      if (at.name === "VariableDefinition" && at.prevSibling?.name !== "as") {
+        imports.set(textOf(src, at), { imported: DEFAULT, from: specifier });
+      }
+
+      if (at.name === "Star") {
+        const local = at.nextSibling?.nextSibling;
+
+        if (local) {
+          imports.set(textOf(src, local), { imported: "*", from: specifier });
+        }
+      }
+
+      if (at.name !== "ImportGroup") {
+        continue;
+      }
+      let imported: string | undefined;
+
+      for (let name = at.firstChild; name; name = name.nextSibling) {
+        if (name.name === "VariableName") {
+          imported = textOf(src, name);
+        } else if (name.name === "VariableDefinition") {
+          imports.set(textOf(src, name), {
+            imported: imported ?? textOf(src, name),
+            from: specifier,
+          });
+          imported = undefined;
+        }
+      }
+    }
+  }
+  return imports;
+};
+
 const factsOf = (src: string, root: SyntaxNode): Facts => {
-  const facts: Facts = { components: new Set(), exports: new Map(), imports: new Map() };
+  const facts: Facts = { components: new Set(), exports: new Map(), imports: importsIn(src, root) };
 
   const visit = (node: SyntaxNode) => {
-    if (node.name === "ImportDeclaration") {
-      const from = node.getChild("String");
-      const specifier = from ? unescape(textOf(src, from).slice(1, -1)) : undefined;
-
-      if (specifier === undefined) {
-        return;
-      }
-
-      for (let at = node.firstChild; at; at = at.nextSibling) {
-        if (at.name === "VariableDefinition" && at.prevSibling?.name !== "as") {
-          facts.imports.set(textOf(src, at), { imported: DEFAULT, from: specifier });
-        }
-
-        if (at.name === "Star") {
-          const local = at.nextSibling?.nextSibling;
-
-          if (local) {
-            facts.imports.set(textOf(src, local), { imported: "*", from: specifier });
-          }
-        }
-
-        if (at.name !== "ImportGroup") {
-          continue;
-        }
-        let imported: string | undefined;
-
-        for (let name = at.firstChild; name; name = name.nextSibling) {
-          if (name.name === "VariableName") {
-            imported = textOf(src, name);
-          } else if (name.name === "VariableDefinition") {
-            facts.imports.set(textOf(src, name), {
-              imported: imported ?? textOf(src, name),
-              from: specifier,
-            });
-            imported = undefined;
-          }
-        }
-      }
-    } else if (node.name === "VariableDeclaration") {
+    if (node.name === "VariableDeclaration") {
       const local = node.getChild("VariableDefinition");
       const binding = bindingOf(src, node.getChild("CallExpression"));
 
@@ -463,8 +472,13 @@ interface Read {
   readonly depth: number;
 }
 
-const parseFile = (file: string, src: string, found: Array<Found>, refs: Array<Ref>): Read => {
-  const tree = syntax(src);
+const parseFile = (
+  file: string,
+  src: string,
+  tree: Tree,
+  found: Array<Found>,
+  refs: Array<Ref>,
+): Read => {
   let failure: ParseError | undefined;
   let depth = 0;
   let deepest = 0;
@@ -514,7 +528,7 @@ const parseFile = (file: string, src: string, found: Array<Found>, refs: Array<R
       }
       const object = propsObject(node);
 
-      if (!object) {
+      if (!object?.getChildren("Property").some((property) => keyOf(src, property) === "id")) {
         return undefined;
       }
       const params = paramsAround(src, node);
@@ -630,6 +644,13 @@ const definitionsOf = (
  * read-only: `param`, `expression` or `spread`.
  */
 export const parse = (files: Files): Effect.Effect<Parsed, ParseError> =>
+  parseTrees(files, (_file, src) => syntax(src));
+
+/** Reuse a discovery pass's syntax trees when indexing the same files by id. */
+export const parseTrees = (
+  files: Files,
+  treeOf: (file: string, src: string) => Tree,
+): Effect.Effect<Parsed, ParseError> =>
   Effect.suspend(() => {
     const found: Array<Found> = [];
     const refs: Array<Ref> = [];
@@ -637,7 +658,7 @@ export const parse = (files: Files): Effect.Effect<Parsed, ParseError> =>
     let maxDepth = 0;
 
     for (const [file, src] of Object.entries(files)) {
-      const read = parseFile(file, src, found, refs);
+      const read = parseFile(file, src, treeOf(file, src), found, refs);
 
       if (read.failure) {
         return Effect.fail(read.failure);

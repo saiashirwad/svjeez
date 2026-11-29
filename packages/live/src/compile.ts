@@ -3,14 +3,14 @@ import { transform } from "sucrase";
 import { analyze, applied, placeOf } from "./analyze.ts";
 import type { Change } from "./analyze.ts";
 
-import { CompileError } from "./errors.ts";
+import { CompileError } from "./schema.ts";
 import { canonical, isRelative, resolveRelative } from "./paths.ts";
 import { GUARD, Runner, isGenerated, libraryPath } from "./runner.ts";
 import type { Modules } from "./runner.ts";
 
 import { guardImport, guardSource } from "./guard.ts";
 import type { Program } from "./program.ts";
-import type { Files } from "./types.ts";
+import type { Files } from "./schema.ts";
 
 /** Which packages a scene may import by name. A function, so a host can allow what it ships. */
 export type Allowlist = (specifier: string) => boolean;

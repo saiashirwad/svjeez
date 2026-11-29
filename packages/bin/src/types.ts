@@ -42,7 +42,7 @@ const unpack = Effect.fn("unpack")(function* (
 
         // Another process renamed its copy in first, and that copy is as good as this one.
         if (!(yield* fs.exists(dir))) {
-          return yield* Effect.fail(error);
+          return yield* error;
         }
       }),
     ),

@@ -2,7 +2,7 @@ import vm from "node:vm";
 import { Effect, Layer } from "effect";
 import { asError, compileFailure, load } from "./commonjs.ts";
 import type { Body, Define } from "./commonjs.ts";
-import type { CompileError } from "./errors.ts";
+import type { CompileError } from "./schema.ts";
 
 import type { Namespace } from "./program.ts";
 import { Runner } from "./runner.ts";

@@ -3,7 +3,7 @@ import type { MouseEvent } from "react";
 
 import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react";
 import { locate } from "@svjeez/live";
-import type { Json, JsonObject, Range, State } from "@svjeez/live";
+import type { Json, JsonObject, Range } from "@svjeez/live";
 
 import {
   apply,
@@ -31,9 +31,10 @@ import {
 } from "./atoms.ts";
 import { ValueControl, PropField } from "./controls.tsx";
 import { colorsIn } from "./engine.ts";
+import type { Editing } from "./engine.ts";
 import { isObject } from "./guards.ts";
 
-const depthOf = (state: State, id: string): number => {
+const depthOf = (state: Editing, id: string): number => {
   const parent = state.parsed.elements[id]?.parent;
 
   return parent === undefined ? 0 : 1 + depthOf(state, parent);

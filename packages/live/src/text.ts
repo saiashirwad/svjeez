@@ -1,4 +1,5 @@
-import type { Json, Property } from "./types.ts";
+import type { Property } from "./types.ts";
+import type { Json } from "./schema.ts";
 
 export const isString = (value: Json | undefined): value is string => typeof value === "string";
 export const isNumber = (value: Json | undefined): value is number => typeof value === "number";

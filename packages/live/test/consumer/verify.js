@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { BrowserRunner, Session, compile, edit, parse } from "@svjeez/live";
+import { BrowserRunner, Builder, Session, compile, edit, parse } from "@svjeez/live";
 import { Effect } from "effect";
 
 const scene = `import { scene, shape } from "svjeez";
@@ -15,7 +15,7 @@ const { files } = Effect.runSync(
 
 assert.equal(files["scene.ts"], scene.replace("width: 30", "width: 40"));
 
-for (const value of [BrowserRunner, Session, compile]) {
+for (const value of [BrowserRunner, Builder, Session, compile]) {
   assert.ok(value);
 }
 

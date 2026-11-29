@@ -1,9 +1,10 @@
 import { Effect } from "effect";
 import type { StandardSchemaV1 } from "svjeez";
-import { InvalidValue } from "./errors.ts";
+import { InvalidValue } from "./schema.ts";
 import type { Program } from "./program.ts";
 import { definitionOf, elementOf } from "./source.ts";
-import type { Edit, Json, Parsed } from "./types.ts";
+import type { Parsed } from "./types.ts";
+import type { Edit, Json } from "./schema.ts";
 
 type Issue = StandardSchemaV1.Issue;
 
@@ -43,7 +44,7 @@ const propOf = (issue: Issue): string | undefined => {
  * expression in the source is none of its business. A schema that validates asynchronously is awaited.
  */
 const checkProps = (
-  program: Program,
+  program: Pick<Program, "components">,
   target: string,
   definition: string | undefined,
   known: Readonly<Record<string, Json>>,
@@ -106,7 +107,7 @@ const renamedTo = (target: string, to: string): string =>
  */
 export const checkEdits = (
   candidate: Parsed,
-  program: Program,
+  program: Pick<Program, "components">,
   edits: ReadonlyArray<Edit>,
 ): Effect.Effect<void, InvalidValue> => {
   const written = new Map<string, Set<string>>();

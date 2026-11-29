@@ -59,7 +59,7 @@ jobs:
       matrix:
         packages:
           - fonts icons charts code geo math og
-          - diagrams mermaid vite video astro live bin
+          - diagrams mermaid vite video astro live dev bin
     steps:
       - uses: actions/checkout@v4
       - run: npm install --global bun
