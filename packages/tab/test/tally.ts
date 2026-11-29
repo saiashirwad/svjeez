@@ -1,7 +1,7 @@
 // Hill-climbing aid, not a test: tallies problems over many random tabs.
 // bun --conditions @svjeez/source test/tally.ts [runs] [seed]
 import fc from "fast-check";
-import { caseOf, fonts } from "./arbitrary.ts";
+import { caseOf, decorOf, fonts } from "./arbitrary.ts";
 import { problemsOf, textOf } from "./inspect.ts";
 
 const runs = Number(process.argv[2] ?? 300);
@@ -24,6 +24,7 @@ for (const c of fc.sample(caseOf, { numRuns: runs, seed: Number(process.argv[3] 
         size: c.size,
         width: c.width,
         tuning: c.tuning,
+        notes: decorOf(c.decor),
         colors: { line: "#8e8e93", ink: "#1d1d1f", muted: "#6e6e73", accent: "#e8751a" },
       },
       face,

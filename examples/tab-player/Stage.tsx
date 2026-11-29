@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import type { Look } from "./look.ts";
 import { bindings } from "./bindings.ts";
+import { targetAt } from "./targets.ts";
 import type { Loaded } from "./useTabPlayer.ts";
 import { usePlayerState } from "./useTabPlayer.ts";
 
@@ -38,12 +39,15 @@ export const Stage = ({
   selection,
   look,
   onSelect,
+  onContext,
 }: {
   host: RefObject<HTMLDivElement | null>;
   loaded: Loaded | undefined;
   selection: BeatRange | undefined;
   look: Look;
   onSelect: (range: BeatRange | undefined) => void;
+  /** A right click: the beats it acts on, and where the pointer is. */
+  onContext: (range: BeatRange, x: number, y: number) => void;
 }) => {
   const gesture = useRef<Gesture | undefined>(undefined);
   const marks = useRef<Overlay>(undefined);
@@ -90,14 +94,27 @@ export const Stage = ({
     }
   }, [loaded, selection, look]);
 
-  const point = (event: React.PointerEvent) =>
+  const point = (event: { clientX: number; clientY: number }) =>
     loaded ? pointIn(loaded.svg, event.clientX, event.clientY) : undefined;
 
   return (
     <div
       className="tab"
       ref={host}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        const at = point(event);
+        const target = loaded && at && targetAt(loaded.timeline, at, selection, event.shiftKey);
+
+        if (target) {
+          onContext(target, event.clientX, event.clientY);
+        }
+      }}
       onPointerDown={(event) => {
+        // A right click, or a control click on a Mac, opens the menu instead.
+        if (event.button !== 0 || event.ctrlKey) {
+          return;
+        }
         const at = point(event);
 
         if (!loaded || !at) {

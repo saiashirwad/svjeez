@@ -18,7 +18,7 @@ interface Mark {
   readonly box: Box;
 }
 
-const TEXT = new Set(["fret", "num", "tune", "bendlabel", "tuplet"]);
+const TEXT = new Set(["fret", "num", "tune", "bendlabel", "tuplet", "chordname"]);
 /** Groups, whose boxes are the union of their marks. */
 const GROUPS = new Set(["line", "beat", "notes"]);
 
@@ -37,6 +37,8 @@ const CLEAR_OF_TEXT = new Map([
   ["bend", 0.5],
   ["arrow", 0.5],
   ["vib", 0.5],
+  ["mark", 0.5],
+  ["markedge", 0.5],
 ]);
 
 /** Pairs of marks that must not touch; a mark never collides with its own beat's marks. */
@@ -61,6 +63,11 @@ const APART: ReadonlyArray<readonly [string, string]> = [
   ["arrow", "bar"],
   ["arrow", "arrow"],
   ["bracket", "bracket"],
+  ["mark", "bar"],
+  ["mark", "mark"],
+  ["markedge", "markedge"],
+  ["markedge", "bar"],
+  ["mark", "rest"],
   ["tie", "stem"],
   ["tie", "beam"],
   ["bend", "beam"],
@@ -143,7 +150,11 @@ export const problemsOf = (props: TabProps, face: Font): ReadonlyArray<string> =
     for (const b of marks) {
       const pad = CLEAR_OF_TEXT.get(b.kind);
 
-      if (pad !== undefined && overlap(a.box, b.box, pad)) {
+      // A note's own mark sits behind it by design.
+      const own =
+        (b.kind === "mark" || b.kind === "markedge") && a.kind === "fret" && b.id === a.id;
+
+      if (pad !== undefined && !own && overlap(a.box, b.box, pad)) {
         problems.push(`text on ${b.kind}: ${describe(a)} and ${describe(b)}`);
       }
     }

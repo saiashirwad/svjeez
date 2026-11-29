@@ -16,14 +16,38 @@ import {
 import type { Anim, Font, Geometry, Paint, PathBuilder, SceneElement, Vec } from "svjeez";
 import { SceneError } from "svjeez/render";
 import { GLYPHS } from "./glyphs.ts";
+import { isMarkStyle } from "./highlight.ts";
 import { inksOf, snapOf } from "./style.ts";
 import type { Inks } from "./style.ts";
 import { SPACING, gapOf, layoutOf } from "./layout.ts";
 import type { Extent, Layout, PlacedBeat, PlacedMeasure, System } from "./layout.ts";
 import { lengthOf, parse } from "./parse.ts";
-import type { Beat, Note, TabMeasure, TabProps } from "./types.ts";
+import {
+  chordNamed,
+  chordOf,
+  degreeOf,
+  keyNamed,
+  nameOf,
+  scaleDegreeOf,
+  soundOf,
+  tuningPitches,
+} from "./theory.ts";
+import type { Chord, Key } from "./theory.ts";
+import type {
+  Beat,
+  MarkStyle,
+  Note,
+  NoteInfo,
+  NoteLook,
+  Score,
+  TabMeasure,
+  TabProps,
+} from "./types.ts";
 
 const STANDARD = ["E", "B", "G", "D", "A", "E"] as const;
+
+/** Where a chord name on a rest lines up: as if the rest were a one-digit note. */
+const REST_NOTE: Note = { string: 1, fret: 0 };
 
 const BEND = new Map([
   [0.25, "¼"],
@@ -107,6 +131,12 @@ export interface Look {
   readonly origin: number;
   /** How each part is painted. */
   readonly inks: Inks;
+  /** What the `notes` callback asked for this note. */
+  readonly decor: (note: Note) => NoteLook | undefined;
+  /** The text a note shows: its fret, or the callback's label. */
+  readonly label: (note: Note) => string;
+  /** Half the room a note's number, and its mark, take across. */
+  readonly halfOf: (note: Note) => number;
   /** The whole tab, in whole notes. */
   readonly length: number;
 }
@@ -132,11 +162,18 @@ const metricsOf = (size: number, strings: number, face: Font): Metrics => {
 
 /** How far a beat's marks reach either side of its x: fret labels, rests, dots, flags and bends. */
 const extentOf =
-  (face: Font, m: Metrics) =>
+  (face: Font, m: Metrics, halfOf: (note: Note) => number) =>
   (beat: Beat): Extent => {
     const { size } = m;
-    const halves = beat.notes.map((note) => face.measure(labelOf(note), size) / 2);
+    const halves = beat.notes.map(halfOf);
     const half = Math.max(0, ...halves);
+    // A chord name starts at the first number's left edge and needs its width, and some air, to the right.
+    const nameReach =
+      beat.chord === undefined || beat.chord === "-"
+        ? 0
+        : face.measure(beat.chord, SPACING.chord * 0.8 * size) -
+          halfOf(beat.notes[0] ?? REST_NOTE) +
+          0.4 * size;
 
     if (beat.notes.length === 0) {
       const rest =
@@ -145,7 +182,7 @@ const extentOf =
           : (GLYPHS[restGlyphOf(beat.duration)].width * m.restSpace(restGlyphOf(beat.duration))) /
             2;
 
-      return { left: rest, right: rest };
+      return { left: rest, right: Math.max(rest, nameReach) };
     }
     const dots = beat.dots > 0 ? (0.38 + 0.3 * (beat.dots - 1) + 0.15) * size : 0;
     const flags = flagsOf(beat.duration);
@@ -163,8 +200,139 @@ const extentOf =
         : 0;
     const tied = beat.notes.some((n) => n.tied) ? 0.5 * size : 0;
 
-    return { left: half + tied, right: Math.max(half + joins, dots, flag, bend, vibrato) };
+    return {
+      left: half + tied,
+      right: Math.max(half + joins, dots, flag, bend, vibrato, nameReach),
+    };
   };
+
+/** The mark behind a note's number, `width` wide and `height` tall, centered on `at`. */
+const markOf = (
+  mark: Paint | MarkStyle,
+  id: string,
+  at: Vec,
+  width: number,
+  height: number,
+  cap: number,
+): ReadonlyArray<SceneElement> => {
+  const style: MarkStyle = isMarkStyle(mark) ? mark : { fill: mark };
+  const fill = style.fill ?? style.edge;
+  const edge = style.edge ?? style.fill;
+  const edgeOpacity = style.edgeOpacity ?? 0.6;
+  const edgeWidth = style.edgeWidth ?? 1;
+  const shapeOf = style.shape ?? "pill";
+
+  if (fill === undefined || edge === undefined) {
+    return [];
+  }
+  if (shapeOf === "underline") {
+    const y = at[1] + cap / 2 + 2 + edgeWidth / 2;
+
+    return [
+      shape({
+        key: `mark.${id}`,
+        geometry: segments([
+          [
+            [at[0] - width / 2, y],
+            [at[0] + width / 2, y],
+          ],
+        ]),
+        stroke: { paint: edge, width: edgeWidth, cap: "round" },
+        opacity: edgeOpacity,
+      }),
+    ];
+  }
+  const w = shapeOf === "circle" ? Math.max(width, height) : width;
+  const radius =
+    shapeOf === "box" ? 1.5 : shapeOf === "circle" ? height / 2 : Math.min(4, height / 2);
+  const geometry = rect(w, height, { radius: Math.min(radius, w / 2) });
+
+  return [
+    shape({
+      key: `mark.${id}`,
+      geometry,
+      at,
+      anchor: "center",
+      fill,
+      opacity: style.fillOpacity ?? 0.22,
+    }),
+    ...(edgeOpacity > 0 && edgeWidth > 0
+      ? [
+          shape({
+            key: `markedge.${id}`,
+            geometry: rect(w - edgeWidth, height - edgeWidth, {
+              radius: Math.max(0, Math.min(radius, w / 2) - edgeWidth / 2),
+            }),
+            at,
+            anchor: "center",
+            stroke: { paint: edge, width: edgeWidth },
+            opacity: edgeOpacity,
+          }),
+        ]
+      : []),
+  ];
+};
+
+/** What the `notes` callback asks of each note, worked out once before layout so sizes and drawing agree. */
+const decorOf = (
+  score: Score,
+  tuning: ReadonlyArray<string>,
+  paint: ((info: NoteInfo) => NoteLook | undefined) | undefined,
+): ReadonlyMap<Note, NoteLook> => {
+  const looks = new Map<Note, NoteLook>();
+
+  if (!paint) {
+    return looks;
+  }
+  const open = tuningPitches(tuning);
+  let index = 0;
+  // The harmony the score names, carried forward from beat to beat.
+  let named: Chord | undefined;
+  let key: Key | undefined;
+
+  for (const [measure, { beats }] of score.measures.entries()) {
+    for (const beat of beats) {
+      if (beat.chord !== undefined) {
+        named = beat.chord === "-" ? undefined : chordNamed(beat.chord);
+      }
+      if (beat.key !== undefined) {
+        key = keyNamed(beat.key);
+      }
+      const pitches = beat.notes.flatMap((n) => {
+        const pitch = soundOf(open, n.string, n.fret);
+
+        return pitch === undefined ? [] : [pitch];
+      });
+      const spelled = chordOf(pitches);
+      const chord = named ?? spelled;
+
+      for (const note of beat.notes) {
+        const pitch = soundOf(open, note.string, note.fret);
+        const look = paint({
+          note,
+          beat,
+          index,
+          measure,
+          pitch,
+          name: pitch === undefined ? undefined : nameOf(pitch, { octave: false }),
+          chord,
+          spelled,
+          degree: chord && pitch !== undefined ? degreeOf(pitch, chord.root) : undefined,
+          key,
+          scaleDegree: key && pitch !== undefined ? scaleDegreeOf(pitch, key) : undefined,
+          tuning: open,
+        });
+
+        if (look) {
+          looks.set(note, look);
+        }
+      }
+      index++;
+    }
+  }
+
+  return looks;
+};
 
 export const lookOf = (props: TabProps): Look => {
   const size = props.size ?? 12;
@@ -184,13 +352,29 @@ export const lookOf = (props: TabProps): Look => {
     );
   }
   const metrics = metricsOf(size, tuning.length, face);
+  const decor = decorOf(score, tuning, props.notes);
+  const label = (note: Note) => decor.get(note)?.label ?? labelOf(note);
+  // A marked note's mark reaches a little past its number.
+  // A mark reaches a little past its number; a circle at least as wide as it is tall.
+  const markHeight = Math.min((face.metrics.capHeight ?? 0.72) * size + 6, metrics.gap - 3);
+  const halfOf = (note: Note) => {
+    const mark = decor.get(note)?.mark;
+    const text = face.measure(label(note), size) / 2;
+
+    if (mark === undefined) {
+      return text;
+    }
+    const circle = isMarkStyle(mark) && mark.shape === "circle";
+
+    return circle ? Math.max(text + 2, markHeight / 2) : text + 2;
+  };
   const widestName = Math.max(0, ...tuning.map((name) => face.measure(name, 0.7 * size)));
   const layout = layoutOf(score, {
     size,
     width: props.width,
     strings: tuning.length,
     gutter: widestName + 0.6 * size,
-    extentOf: extentOf(face, metrics),
+    extentOf: extentOf(face, metrics, halfOf),
   });
   const whole = props.play && (4 * 60) / props.play.bpm;
   const length = score.measures
@@ -201,7 +385,20 @@ export const lookOf = (props: TabProps): Look => {
 
   const inks = inksOf(props.colors, props.style);
 
-  return { props, face, metrics, strings: tuning.length, layout, whole, length, origin, inks };
+  return {
+    props,
+    face,
+    metrics,
+    strings: tuning.length,
+    layout,
+    whole,
+    length,
+    origin,
+    inks,
+    decor: (note) => decor.get(note),
+    label,
+    halfOf,
+  };
 };
 
 /** The tab's size, and when playing, the second its cursor reaches the end. */
@@ -271,7 +468,7 @@ const gaps = (
       beat.notes
         .filter((note) => note.string === string)
         .map((note): readonly [number, number] => {
-          const half = look.face.measure(labelOf(note), look.metrics.size) / 2 + 1.5;
+          const half = look.halfOf(note) + 1.5;
 
           return [x + 0.5 - half, x + 0.5 + half];
         }),
@@ -435,21 +632,44 @@ const beatOf = (look: Look, slots: ReadonlyArray<Slot>, slot: Slot): SceneElemen
   const { placed, system, measure } = slot;
   const { beat, x } = placed;
   const id = `${measure.index}.${measure.beats.indexOf(placed)}`;
+  const named =
+    beat.chord === undefined || beat.chord === "-" || system.lanes.chord === undefined
+      ? []
+      : [
+          text(
+            {
+              key: `chordname.${id}`,
+              font: look.props.font,
+              size: SPACING.chord * 0.8 * look.metrics.size,
+              at: [
+                x + 0.5 - look.halfOf(beat.notes[0] ?? REST_NOTE),
+                system.top - system.lanes.chord,
+              ],
+              anchor: "baseline-left",
+              fill: look.inks.chordNames.paint,
+              opacity: look.inks.chordNames.opacity,
+            },
+            beat.chord,
+          ),
+        ];
 
   if (beat.notes.length === 0) {
     const alone = measure.beats.length === 1;
 
-    return restOf(
-      look,
-      system,
-      alone ? Math.round((measure.left + measure.right) / 2) : x,
-      beat.duration,
-      id,
-    );
+    return group([
+      ...named,
+      restOf(
+        look,
+        system,
+        alone ? Math.round((measure.left + measure.right) / 2) : x,
+        beat.duration,
+        id,
+      ),
+    ]);
   }
   const { face, props, inks } = look;
   const { size } = look.metrics;
-  const halves = beat.notes.map((note) => face.measure(labelOf(note), size) / 2);
+  const halves = beat.notes.map(look.halfOf);
   const widest = Math.max(...halves);
   const amounts = amountsOf(beat);
   const step = bendStepOf(face, size, amounts);
@@ -548,6 +768,7 @@ const beatOf = (look: Look, slots: ReadonlyArray<Slot>, slot: Slot): SceneElemen
     ...beat.notes.map((note, i) =>
       noteOf(look, slots, slot, note, halves[i] ?? 0, `${id}.${note.string}`),
     ),
+    ...named,
     ...bends,
     ...labels,
     ...vibrato(),
@@ -573,12 +794,19 @@ const noteOf = (
     opacity: inks[part].opacity,
   });
 
+  const own = look.decor(note);
+  const color = own?.color ?? inks.frets.paint;
   const fill: Anim<Paint> =
     play && whole !== undefined
-      ? track<Paint>(inks.frets.paint)
+      ? track<Paint>(color)
           .set(inks.playing.paint, span(look.origin + placed.start * whole))
-          .set(inks.frets.paint, span(look.origin + (placed.start + lengthOf(placed.beat)) * whole))
-      : inks.frets.paint;
+          .set(color, span(look.origin + (placed.start + lengthOf(placed.beat)) * whole))
+      : color;
+  const cap = (face.metrics.capHeight ?? 0.72) * size;
+  // The mark sits in the string's gap, and never reaches the next string's numbers.
+  const markHeight = Math.min(cap + 6, look.metrics.gap - 3);
+  const marker =
+    own?.mark === undefined ? [] : markOf(own.mark, id, [x, y], 2 * half, markHeight, cap);
 
   const previous = note.tied ? neighbor(slots, slot.index, note.string, -1) : undefined;
   const next = note.to ? neighbor(slots, slot.index, note.string, 1) : undefined;
@@ -615,7 +843,7 @@ const noteOf = (
       return [];
     }
     const nx = joined.slot.placed.x + 0.5;
-    const nhalf = face.measure(labelOf(joined.note), size) / 2;
+    const nhalf = look.halfOf(joined.note);
 
     if (note.to === "slur") {
       return [arc("slurs", `slur.${id}`, x + 0.25 * half, nx - 0.25 * nhalf, -1)];
@@ -643,18 +871,19 @@ const noteOf = (
       : [];
 
   return group([
+    ...marker,
     // Pinned by its baseline so the digits, not the line box, center on the string in any font.
     text(
       {
         key: `fret.${id}`,
         font: props.font,
         size,
-        at: [x, y + ((face.metrics.capHeight ?? 0.72) * size) / 2],
+        at: [x, y + cap / 2],
         anchor: "baseline-center",
         fill,
-        opacity: inks.frets.opacity,
+        opacity: own?.opacity ?? inks.frets.opacity,
       },
-      labelOf(note),
+      look.label(note),
     ),
     ...connector(),
     ...tie,

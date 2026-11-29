@@ -22,7 +22,7 @@ export const useTabPlayer = (host: RefObject<HTMLDivElement | null>, input: Rend
   const [loaded, setLoaded] = useState<Loaded>();
   const [error, setError] = useState<string>();
   const current = useRef<TabPlayer>(undefined);
-  const { score, tuning, size, width, look } = input;
+  const { score, tuning, size, width, look, notes } = input;
   const tuningKey = tuning.join(" ");
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export const useTabPlayer = (host: RefObject<HTMLDivElement | null>, input: Rend
       return;
     }
 
-    render({ score, tuning: tuningKey.split(" "), size, width, look }).then(
+    render({ score, tuning: tuningKey.split(" "), size, width, look, notes }).then(
       ({ svg: markup, timeline }) => {
         const element = host.current;
 
@@ -73,7 +73,7 @@ export const useTabPlayer = (host: RefObject<HTMLDivElement | null>, input: Rend
     return () => {
       stale = true;
     };
-  }, [host, score, tuningKey, size, width, look]);
+  }, [host, score, tuningKey, size, width, look, notes]);
 
   useEffect(
     () => () => {

@@ -1,7 +1,7 @@
 import { format, parse, select, spanOf } from "@svjeez/tab";
-import type { BeatRange, Timeline } from "@svjeez/tab";
+import type { BeatRange, TabTool, Timeline } from "@svjeez/tab";
 import type { TabPlayer } from "@svjeez/tab/page";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import {
   CheckIcon,
@@ -13,9 +13,15 @@ import {
   PrevIcon,
   RepeatIcon,
   SkipBackIcon,
+  HighlightIcon,
+  SparkleIcon,
+  WandIcon,
   XIcon,
 } from "./icons.tsx";
+import { bindings } from "./bindings.ts";
+import type { Highlighter } from "./registry.ts";
 import { RHYTHM, withColor, withPart, withSelection } from "./look.ts";
+import type { Layer } from "./layers.ts";
 import type { Look } from "./look.ts";
 import { BASE_BPM, TUNINGS, clock, words } from "./score.ts";
 import { IconButton, Popover, Slider, ValueChip, clamp, stepKey } from "./ui.tsx";
@@ -261,21 +267,76 @@ const measuresOf = (timeline: Timeline, { from, to }: BeatRange) => {
   return a === b ? `m. ${a}` : `m. ${a}–${b}`;
 };
 
+const hintOf = (id: string) => bindings.tools.find((t) => t.id === id)?.hint;
+
+/** A one-line field that sends what is typed on Enter and closes on Escape. */
+const AskField = ({
+  onSend,
+  onCancel,
+}: {
+  onSend: (text: string) => void;
+  onCancel: () => void;
+}) => {
+  const [text, setText] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+
+  useEffect(() => field.current?.focus(), []);
+
+  return (
+    <input
+      ref={field}
+      className="ask"
+      aria-label="Ask agent"
+      placeholder="Ask an agent…"
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={() => text === "" && onCancel()}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+
+        if (event.key === "Enter" && text.trim() !== "") {
+          onSend(text.trim());
+        } else if (event.key === "Escape") {
+          onCancel();
+        }
+      }}
+    />
+  );
+};
+
+/** An ask sent to an agent, as the page last heard of it. */
+export interface AskState {
+  readonly status: "sending" | "waiting" | "working";
+}
+
 /** What can be done with the selected beats. */
 export const Selection = ({
   player,
   timeline,
   range,
   score,
+  tools,
+  highlighters,
+  ask,
+  onTool,
+  onHighlight,
+  onAsk,
   onClear,
 }: {
   player: TabPlayer;
   timeline: Timeline;
   range: BeatRange;
   score: string;
+  tools: ReadonlyArray<TabTool>;
+  highlighters: ReadonlyArray<Highlighter>;
+  ask: AskState | undefined;
+  onTool: (tool: TabTool) => void;
+  onHighlight: (id: string) => void;
+  onAsk: (instruction: string) => void;
   onClear: () => void;
 }) => {
   const [copied, setCopied] = useState(false);
+  const [asking, setAsking] = useState(false);
   const copy = () => {
     try {
       navigator.clipboard.writeText(format(select(parse(score), range))).then(
@@ -311,6 +372,82 @@ export const Selection = ({
       <IconButton label="Copy as tab text" onClick={copy}>
         {copied ? <CheckIcon /> : <CopyIcon />}
       </IconButton>
+      <Popover
+        width={300}
+        align="start"
+        trigger={(open, toggle) => (
+          <IconButton label="Tools" active={open} onClick={toggle}>
+            <WandIcon />
+          </IconButton>
+        )}
+      >
+        {(close) => (
+          <div className="menu" role="menu" aria-label="Tools">
+            {tools.map((tool) => (
+              <button
+                key={tool.id}
+                role="menuitem"
+                className="tool"
+                data-tool={tool.id}
+                onClick={() => {
+                  onTool(tool);
+                  close();
+                }}
+              >
+                <span className="title">
+                  {tool.title}
+                  <kbd>{hintOf(tool.id)}</kbd>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Popover>
+      <Popover
+        width={220}
+        align="start"
+        trigger={(open, toggle) => (
+          <IconButton label="Highlight" active={open} onClick={toggle}>
+            <HighlightIcon />
+          </IconButton>
+        )}
+      >
+        {(close) => (
+          <div className="menu" role="menu" aria-label="Highlight">
+            {highlighters.map((h) => (
+              <button
+                key={h.id}
+                role="menuitem"
+                className="tool"
+                data-highlight={h.id}
+                onClick={() => {
+                  onHighlight(h.id);
+                  close();
+                }}
+              >
+                <span className="title">{h.title}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Popover>
+      {ask ? (
+        <span className="ask-status muted">
+          {ask.status === "working" ? "Working…" : "Waiting for an agent…"}
+        </span>
+      ) : asking ? (
+        <AskField
+          onSend={(instruction) => {
+            onAsk(instruction);
+            setAsking(false);
+          }}
+          onCancel={() => setAsking(false)}
+        />
+      ) : (
+        <IconButton label="Ask an agent" onClick={() => setAsking(true)}>
+          <SparkleIcon />
+        </IconButton>
+      )}
       <IconButton label="Clear selection (Esc)" onClick={onClear}>
         <XIcon />
       </IconButton>
@@ -318,7 +455,15 @@ export const Selection = ({
   );
 };
 
-type LookProps = { look: Look; onChange: (look: Look) => void };
+interface LookProps {
+  readonly look: Look;
+  readonly onChange: (look: Look) => void;
+  readonly layers: ReadonlyArray<Layer>;
+  readonly timeline: Timeline | undefined;
+  readonly highlighters: ReadonlyArray<Highlighter>;
+  readonly onAddLayer: (id: string) => void;
+  readonly onRemoveLayer: (index: number) => void;
+}
 
 const Row = ({
   label,
@@ -371,7 +516,15 @@ const Swatch = ({
 );
 
 /** Sliders and swatches over the look: each one edits a part of the `style` or `colors` config. */
-export const Appearance = ({ look, onChange }: LookProps) => {
+export const Appearance = ({
+  look,
+  onChange,
+  layers,
+  timeline,
+  highlighters,
+  onAddLayer,
+  onRemoveLayer,
+}: LookProps) => {
   const opacity = (part: string, fallback: number) => look.style?.[part]?.opacity ?? fallback;
   const cursor = look.style?.["cursor"]?.width ?? 2;
 
@@ -437,6 +590,34 @@ export const Appearance = ({ look, onChange }: LookProps) => {
           onChange={(value) => onChange(withSelection(look, { opacity: value }))}
         />
       </Row>
+      <div className="highlights">
+        <span className="muted">Highlights</span>
+        {layers.map((l, i) => (
+          <div className="layer" key={`${l.id}-${i}`}>
+            <span>
+              {highlighters.find((h) => h.id === l.id)?.title ?? l.id}
+              <span className="muted">
+                {" · "}
+                {l.range === "all" || !timeline ? "all" : measuresOf(timeline, l.range)}
+              </span>
+            </span>
+            <button
+              className="ib small"
+              aria-label={`Remove ${l.id}`}
+              onClick={() => onRemoveLayer(i)}
+            >
+              <XIcon />
+            </button>
+          </div>
+        ))}
+        <div className="picks">
+          {highlighters.map((h) => (
+            <button key={h.id} className="pick" onClick={() => onAddLayer(h.id)}>
+              + {h.title}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="swatches">
         <Swatch
           label="Notes"

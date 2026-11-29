@@ -182,7 +182,7 @@ export const ValueChip = ({
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}
-      title={`${label}: drag, arrow keys, or double click to type`}
+      title={`${label}: drag or double-click to edit`}
       onDoubleClick={() => setEditing(true)}
       onKeyDown={(event) => stepKey(event, value, step, set)}
       onPointerDown={(event) => {

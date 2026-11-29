@@ -1,7 +1,16 @@
 import fc from "fast-check";
 import { font } from "svjeez";
 import type { Font } from "svjeez";
-import type { Beat, Duration, Measure, Note, Score, Tuplet } from "../src/index.ts";
+import type {
+  Beat,
+  Duration,
+  Measure,
+  Note,
+  NoteInfo,
+  NoteLook,
+  Score,
+  Tuplet,
+} from "../src/index.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
 import type { FixtureFont } from "../../../fixtures/fonts.ts";
 
@@ -83,8 +92,23 @@ const beatOf = (strings: number): fc.Arbitrary<ReadonlyArray<Beat>> =>
       duration: fc.constantFrom(...DURATIONS),
       dots: fc.constantFrom(0, 0, 0, 0, 1, 1, 2),
       notes: notesOf(strings),
+      chord: fc.constantFrom(
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        "Am7",
+        "C",
+        "F#m7b5",
+        "Bbmaj7",
+        "G/B",
+        "-",
+      ),
+      key: fc.constantFrom(undefined, undefined, undefined, undefined, undefined, "E", "F#m"),
     })
-    .map((beat) => [beat]);
+    .map(({ chord, key, ...beat }) => [
+      { ...beat, ...(chord !== undefined && { chord }), ...(key !== undefined && { key }) },
+    ]);
 
 const tupletOf = (strings: number): fc.Arbitrary<ReadonlyArray<Beat>> =>
   fc.constantFrom(3, 5, 6).chain((count) => {
@@ -120,7 +144,34 @@ export interface Case {
   readonly width: number;
   readonly font: number;
   readonly tuning: ReadonlyArray<string>;
+  /** Which `notes` callback restyles the tab: none, degree labels, note names, or a marker on every note. */
+  readonly decor: 0 | 1 | 2 | 3;
 }
+
+/** A `notes` callback for each `Case.decor`, so random tabs also try custom labels and markers. */
+export const decorOf = (
+  decor: Case["decor"],
+): ((info: NoteInfo) => NoteLook | undefined) | undefined =>
+  decor === 0
+    ? undefined
+    : (info) =>
+        decor === 1
+          ? info.degree && { label: info.degree, mark: "#e8751a" }
+          : decor === 2
+            ? info.name === undefined
+              ? undefined
+              : {
+                  label: info.name,
+                  color: "#0a6cff",
+                  mark: { edge: "#0a6cff", shape: "underline" },
+                }
+            : {
+                mark: {
+                  fill: "#2fa84f",
+                  shape: (["pill", "box", "circle"] as const)[info.index % 3] ?? "pill",
+                  edgeWidth: 1.5,
+                },
+              };
 
 export const caseOf: fc.Arbitrary<Case> = fc
   .record({
@@ -128,6 +179,7 @@ export const caseOf: fc.Arbitrary<Case> = fc
     width: fc.integer({ min: 160, max: 1400 }),
     font: fc.integer({ min: 0, max: FONTS.length - 1 }),
     tuning: fc.array(fc.constantFrom(...NAMES), { minLength: 1, maxLength: 9 }),
+    decor: fc.constantFrom<Case["decor"]>(0, 0, 1, 2, 3),
   })
   .chain((c) =>
     fc

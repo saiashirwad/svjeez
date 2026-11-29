@@ -31,6 +31,7 @@ const DEFAULTS = {
   cursor: ["accent", 0.85, 2],
   playing: ["accent", 1, 0],
   measure: ["accent", 0, 0],
+  chordNames: ["ink", 1, 0],
 } as const satisfies {
   readonly [P in TabPart]: readonly [color: keyof TabColors, opacity: number, width: number];
 };
@@ -94,6 +95,7 @@ export const inksOf = (colors: TabColors, style: TabStyle = {}): Inks => {
     cursor: ink("cursor"),
     playing: ink("playing"),
     measure: ink("measure"),
+    chordNames: ink("chordNames"),
   };
 };
 

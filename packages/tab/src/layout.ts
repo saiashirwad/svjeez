@@ -18,6 +18,7 @@ export const SPACING = {
   floor: 0.75,
   number: 0.55,
   bend: 0.65,
+  chord: 1.15,
   above: 0.3,
   below: 4.2,
   between: 0.9,
@@ -55,6 +56,8 @@ export interface Lanes {
   readonly vibrato?: number;
   /** Where the lowest bend arrow ends; each further bend amount in a beat ends one lane higher. */
   readonly bend?: number;
+  /** The baseline of chord names, highest of all, so bends never reach into them. */
+  readonly chord?: number;
 }
 
 export interface System {
@@ -196,6 +199,9 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
     floor += vibrato ? 0.3 * size + 6 : 0;
     const bendAt = bends > 0 ? floor + 0.1 * size + 4 : undefined;
     floor += bends > 0 ? SPACING.bend * size + 4 : 0;
+    const named = beats.some((beat) => beat.chord !== undefined && beat.chord !== "-");
+    const chordAt = named ? floor + 0.45 * size + 1 : undefined;
+    floor += named ? SPACING.chord * size : 0;
     const top = Math.round(y + floor + SPACING.above * size);
     y = top + staff + Math.round((SPACING.below + SPACING.between) * size);
 
@@ -205,6 +211,7 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
         number,
         ...(vibratoAt !== undefined && { vibrato: vibratoAt }),
         ...(bendAt !== undefined && { bend: bendAt }),
+        ...(chordAt !== undefined && { chord: chordAt }),
       },
       measures,
     };

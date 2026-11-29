@@ -1,4 +1,5 @@
 import { SceneError } from "svjeez/render";
+import { chordNamed, keyNamed } from "./theory.ts";
 import type { Beat, Duration, Measure, Note, Score, Tuplet } from "./types.ts";
 
 const DURATIONS = new Map<string, Duration>([
@@ -27,12 +28,14 @@ const SUFFIX = /^(?:[hp^]|s|~|b(\d*\.?\d+)?)/;
  * -/3                tied from the last note on string 3
  * 5/3h 7/3           h, p or ^ slurs to the next note on the string; s slides
  * 7/3b 7/3b.5 5/2~   bend a full step or a half, vibrato
- * # ...              a comment to the end of the line
+ * @Am7 @C/E @-       the chord in effect from the next beat on, drawn above the staff; @- ends it
+ * @key:F#m           the key from the next beat on
+ * # ...              a comment to the end of the line (a # inside a word, as in C#m, is not one)
  * ```
  */
 export const parse = (source: string): Score => {
   const tokens = source
-    .replaceAll(/#.*$/gm, "")
+    .replaceAll(/(^|\s)#.*$/gm, "$1")
     .replaceAll(/(\d+)\{/g, " $1{ ")
     .replaceAll(/[}|]/g, " $& ")
     .split(/\s+/)
@@ -43,9 +46,24 @@ export const parse = (source: string): Score => {
   let duration: Duration = 4;
   let dots = 0;
   let tuplet: Tuplet | undefined;
+  // Markers wait for the beat they belong to.
+  let chord: string | undefined;
+  let key: string | undefined;
   const last = new Map<number, number | "x">();
 
   const where = () => `in measure ${measures.length + 1}`;
+
+  /** Says where a bad marker is, keeping the reason. */
+  const checked = (read: () => void, token: string) => {
+    try {
+      read();
+    } catch (error) {
+      throw new SceneError(
+        `"${token}" ${where()}: ${error instanceof Error ? error.message : String(error)}`,
+        "Write @ before a chord symbol, like @Am7, or @key: before a key, like @key:F#m.",
+      );
+    }
+  };
 
   const close = () => {
     if (beats.length > 0) {
@@ -152,14 +170,42 @@ export const parse = (source: string): Score => {
         throw new SceneError(`A "}" ${where()} closes no tuplet.`, "Open one with 3{ first.");
       }
       tuplet = undefined;
+    } else if (token.startsWith("@key:")) {
+      key = token.slice(5);
+      checked(() => {
+        keyNamed(key ?? "");
+      }, token);
+    } else if (token.startsWith("@")) {
+      chord = token.slice(1);
+
+      if (chord !== "-") {
+        checked(() => {
+          chordNamed(chord ?? "");
+        }, token);
+      }
     } else {
       const notes = token === "r" ? [] : token.split("+").map(note);
-      beats.push({ duration, dots, ...(tuplet && { tuplet }), notes });
+      beats.push({
+        duration,
+        dots,
+        ...(tuplet && { tuplet }),
+        notes,
+        ...(chord !== undefined && { chord }),
+        ...(key !== undefined && { key }),
+      });
+      chord = undefined;
+      key = undefined;
     }
   }
 
   if (tuplet) {
     throw new SceneError(`A tuplet ${where()} is never closed.`, "Close it with }.");
+  }
+  if (chord !== undefined || key !== undefined) {
+    throw new SceneError(
+      `A marker ${where()} comes after the last beat.`,
+      "Put @ markers before the beat they start on.",
+    );
   }
   close();
 

@@ -226,21 +226,23 @@ export const spanOf = (
 ];
 
 /**
- * Where a range lies on the tab, one area a line. Each beat owns the space halfway to its neighbors on the line, so
- * areas of touching ranges meet without gaps. `margin` grows each area above and below the staff, in pixels.
+ * Where a range lies on the tab, one area a line. Each beat owns the space halfway to its neighbors in its measure, and
+ * the beats at a measure's ends reach its barlines, so areas of touching ranges meet without gaps and never cross into a
+ * measure the range doesn't hold. `margin` grows each area above and below the staff, in pixels.
  */
 export const areasOf = (timeline: Timeline, range: BeatRange, margin = 0): ReadonlyArray<Area> => {
   const { beats, lines } = timeline;
+  // A beat owns the space halfway to its neighbor in the same measure, and up to the barline otherwise, so a range
+  // never spills into a measure it doesn't hold.
   const edge = (beat: TimelineBeat, side: -1 | 1) => {
     const neighbor = beats[beat.index + side];
-    const line = lines[beat.line];
     const measure = timeline.measures.find((m) => m.index === beat.measure);
 
-    if (neighbor && neighbor.line === beat.line) {
+    if (neighbor && neighbor.measure === beat.measure) {
       return (beat.x + neighbor.x) / 2;
     }
 
-    return side < 0 ? (measure?.left ?? line?.left ?? beat.x) : (line?.right ?? beat.x);
+    return side < 0 ? (measure?.left ?? beat.x) + 1 : (measure?.right ?? beat.x);
   };
 
   return lines.flatMap((line): ReadonlyArray<Area> => {

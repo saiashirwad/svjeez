@@ -82,3 +82,74 @@ export const CheckIcon = () => (
     <path d="M3.5 8.5l3 3 6-7" />
   </Icon>
 );
+
+export const WandIcon = () => (
+  <Icon>
+    <path d="M3 13l6.5-6.5M8 5.5l2.5 2.5M12 2.5v2M11 3.5h2M13.5 8v1.5M12.75 8.75h1.5" />
+  </Icon>
+);
+export const SparkleIcon = () => (
+  <Icon>
+    <path d="M7.5 2.5c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4zM12.5 10.5v3M11 12h3" />
+  </Icon>
+);
+
+export const ChevronRightIcon = () => (
+  <Icon>
+    <path d="M6 4l4 4-4 4" />
+  </Icon>
+);
+
+export const HighlightIcon = () => (
+  <Icon>
+    <path d="M9.5 3l3.5 3.5-5.5 5.5H4v-3.5zM3 14h10" />
+  </Icon>
+);
+
+export const TransposeIcon = () => (
+  <Icon>
+    <path d="M5.5 13V3M3 5.5l2.5-2.5L8 5.5M10.5 3v10M8 10.5l2.5 2.5 2.5-2.5" />
+  </Icon>
+);
+
+export const OctaveIcon = () => (
+  <Icon>
+    <path d="M3 5h4M3 8h4M3 11h4M10 4v8M8.5 5.5L10 4l1.5 1.5" />
+  </Icon>
+);
+
+export const InvertIcon = () => (
+  <Icon>
+    <path d="M3 5.5h8.5M9.5 3.5l2 2-2 2M13 10.5H4.5M6.5 8.5l-2 2 2 2" />
+  </Icon>
+);
+
+export const FingeringIcon = () => (
+  <Icon>
+    <path d="M3 3h10v10H3zM3 6.5h10M3 9.75h10M7 3v10M10 3v10" />
+  </Icon>
+);
+
+export const NameIcon = () => (
+  <Icon>
+    <path d="M2.5 8.5V3.5h5l6 6-5 5zM5.5 6.5h.01" />
+  </Icon>
+);
+
+export const ReverseIcon = () => (
+  <Icon>
+    <path d="M13 8H3.5M6.5 5l-3 3 3 3" />
+  </Icon>
+);
+
+export const UndoIcon = () => (
+  <Icon>
+    <path d="M4 6.5h5.5a3 3 0 0 1 0 6H6M6.5 3.5l-3 3 3 3" />
+  </Icon>
+);
+
+export const RedoIcon = () => (
+  <Icon>
+    <path d="M12 6.5H6.5a3 3 0 0 0 0 6H10M9.5 3.5l3 3-3 3" />
+  </Icon>
+);

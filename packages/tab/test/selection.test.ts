@@ -12,6 +12,7 @@ import {
 } from "../src/index.ts";
 import type { Score, TabProps } from "../src/index.ts";
 import { caseOf, fonts } from "./arbitrary.ts";
+import type { Case } from "./arbitrary.ts";
 
 const face = fonts[0];
 
@@ -115,6 +116,84 @@ describe("selection geometry", () => {
           }
         },
       ),
+    );
+  });
+});
+
+/** A random tab, laid out, with a random range of its beats. */
+const rangedOf = fc
+  .tuple(caseOf, fc.nat(), fc.nat())
+  .map(([c, a, b]: readonly [Case, number, number]) => {
+    const timeline = tabTimeline(
+      propsOf(c.score, {
+        size: c.size,
+        width: c.width,
+        tuning: c.tuning,
+        font: fonts[c.font] ?? face,
+      }),
+    );
+    const count = timeline.beats.length;
+
+    return { timeline, range: rangeOf(a % count, b % count) };
+  });
+
+describe("selection areas, on random tabs", () => {
+  test("cover every selected beat and no other", () => {
+    fc.assert(
+      fc.property(rangedOf, ({ timeline, range }) => {
+        const areas = areasOf(timeline, range);
+
+        for (const beat of timeline.beats) {
+          const covered = areas.some(
+            (a) => a.line === beat.line && a.left < beat.x && beat.x < a.right,
+          );
+
+          expect([beat.index, covered]).toEqual([
+            beat.index,
+            beat.index >= range.from && beat.index <= range.to,
+          ]);
+        }
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  test("stay inside the barlines of the measures they hold", () => {
+    fc.assert(
+      fc.property(rangedOf, ({ timeline, range }) => {
+        for (const area of areasOf(timeline, range)) {
+          const held = timeline.beats.filter(
+            (b) => b.line === area.line && b.index >= range.from && b.index <= range.to,
+          );
+          const measures = timeline.measures.filter((m) => held.some((b) => b.measure === m.index));
+          const left = Math.min(...measures.map((m) => m.left));
+          const right = Math.max(...measures.map((m) => m.right));
+
+          expect(area.left).toBeGreaterThanOrEqual(left);
+          expect(area.right).toBeLessThanOrEqual(right);
+        }
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  test("of two ranges side by side meet without overlapping", () => {
+    fc.assert(
+      fc.property(rangedOf, fc.nat(), ({ timeline, range }, cut) => {
+        if (range.to === range.from) {
+          return;
+        }
+        const split = range.from + (cut % (range.to - range.from));
+        const before = areasOf(timeline, { from: range.from, to: split });
+        const after = areasOf(timeline, { from: split + 1, to: range.to });
+
+        for (const a of before) {
+          for (const b of after.filter((b) => b.line === a.line)) {
+            expect(a.right).toBeLessThanOrEqual(b.left + 1e-9);
+          }
+        }
+      }),
+      { numRuns: 150 },
     );
   });
 });

@@ -1,4 +1,5 @@
 import type { FontValue, Paint, Vec } from "svjeez";
+import type { Chord, Degree, Key, Pitch, ScaleDegree } from "./theory.ts";
 
 /** A note value: 1 is a whole note, 4 a quarter, 32 a thirty-second. */
 export type Duration = 1 | 2 | 4 | 8 | 16 | 32;
@@ -32,6 +33,13 @@ export interface Beat {
   readonly dots: number;
   readonly tuplet?: Tuplet;
   readonly notes: ReadonlyArray<Note>;
+  /**
+   * A chord symbol, such as "Am7", in effect from this beat until the next beat that names one; "-" ends it. Written
+   * `@Am7` in tab text and drawn above the staff.
+   */
+  readonly chord?: string;
+  /** A key, such as "E" or "F#m", in effect from this beat until the next that names one. Written `@key:F#m`. */
+  readonly key?: string;
 }
 
 export interface Measure {
@@ -86,7 +94,8 @@ export type TabPart =
   | "tuplets"
   | "cursor"
   | "playing"
-  | "measure";
+  | "measure"
+  | "chordNames";
 
 export interface PartStyle {
   readonly color?: Paint;
@@ -98,6 +107,64 @@ export interface PartStyle {
 
 export type TabStyle = { readonly [P in TabPart]?: PartStyle };
 
+/** What a `notes` callback knows about one note. */
+export interface NoteInfo {
+  readonly note: Note;
+  readonly beat: Beat;
+  /** The beat's number across the whole tab, from 0, as selections and the timeline count. */
+  readonly index: number;
+  /** The measure's number, from 0. */
+  readonly measure: number;
+  /** The pitch it sounds, as a MIDI number; none for a dead note. */
+  readonly pitch: Pitch | undefined;
+  /** Its name without the octave, such as "A" or "C#". */
+  readonly name: string | undefined;
+  /** The chord in effect: the last `@` chord marker before this beat, or else the chord the beat's notes spell. */
+  readonly chord: Chord | undefined;
+  /** The chord this beat's own notes spell, when they spell one. */
+  readonly spelled: Chord | undefined;
+  /** This note's degree over the chord in effect: "R", "b3", "5" and so on. */
+  readonly degree: Degree | undefined;
+  /** The key in effect: the last `@key:` marker before this beat. */
+  readonly key: Key | undefined;
+  /** This note's degree in that key, counted from the tonic: "1", "b3", "5" and so on. */
+  readonly scaleDegree: ScaleDegree | undefined;
+  /** Open-string pitches, highest string first. */
+  readonly tuning: ReadonlyArray<Pitch>;
+}
+
+/** A mark drawn behind a note's number. Every part is optional. */
+export interface MarkStyle {
+  /** Default: the edge's color. */
+  readonly fill?: Paint;
+  /** Default 0.22: a tint the number stays readable over. */
+  readonly fillOpacity?: number;
+  /** Default: the fill's color. */
+  readonly edge?: Paint;
+  /** Default 0.6; 0 draws no edge. */
+  readonly edgeOpacity?: number;
+  /** In pixels. Default 1. */
+  readonly edgeWidth?: number;
+  /** Default "pill". An underline draws only the edge, under the number. */
+  readonly shape?: "pill" | "box" | "circle" | "underline";
+}
+
+/**
+ * How one note is drawn, as a `notes` callback asks. Each part is separate and anything left out keeps the tab's
+ * style: `{ color }` recolors only the number, `{ mark: "#e8751a" }` only tints behind it, `{ label: "R" }` only
+ * renames it.
+ */
+export interface NoteLook {
+  /** The number's color. */
+  readonly color?: Paint;
+  /** The number's opacity. */
+  readonly opacity?: number;
+  /** Shown in place of the fret, such as "R" or "b3". */
+  readonly label?: string;
+  /** A mark behind the number: a color for the default translucent pill, or a full style. */
+  readonly mark?: Paint | MarkStyle;
+}
+
 export interface TabProps {
   /** The tab, in the text form `parse()` reads, or a parsed score. */
   readonly score: string | Score;
@@ -108,6 +175,11 @@ export interface TabProps {
   readonly colors: TabColors;
   /** Per-part color, opacity and line width; see `TabPart` for the parts and what each defaults to. */
   readonly style?: TabStyle;
+  /**
+   * Restyles single notes: called once per note with its pitch, the chord its beat spells and its degree, it returns a
+   * color, a marker behind the number, or a label in place of the fret. Mark every root, color thirds, or show degrees.
+   */
+  readonly notes?: (info: NoteInfo) => NoteLook | undefined;
   readonly at?: Vec;
   /** Fret number size; everything else scales with it. Default 12. */
   readonly size?: number;

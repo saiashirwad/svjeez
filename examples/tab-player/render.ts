@@ -1,5 +1,5 @@
 import { measureTab, tab, tabTimeline } from "@svjeez/tab";
-import type { Timeline } from "@svjeez/tab";
+import type { TabProps, Timeline } from "@svjeez/tab";
 import { font, group, scene, shape } from "svjeez";
 import { emitSvg } from "svjeez/render";
 import { theme } from "../colors.ts";
@@ -16,6 +16,8 @@ export interface RenderInput {
   /** The width of the whole drawing, in pixels. */
   readonly width: number;
   readonly look: Look;
+  /** Restyles single notes; the chosen highlighter's `notes`. */
+  readonly notes?: TabProps["notes"];
 }
 
 export interface Rendered {
@@ -44,6 +46,7 @@ export const render = async (input: RenderInput): Promise<Rendered> => {
       ...input.look.colors,
     },
     style: input.look.style,
+    notes: input.notes,
     play: { start: 0, bpm: BASE_BPM, clock: CLOCK },
   };
   const {

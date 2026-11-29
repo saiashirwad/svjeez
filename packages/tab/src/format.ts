@@ -35,6 +35,12 @@ const measureText = ({ beats }: Measure, played: Set<number>): string => {
       open = beat.tuplet;
       value = "";
     }
+    if (beat.key !== undefined) {
+      tokens.push(`@key:${beat.key}`);
+    }
+    if (beat.chord !== undefined) {
+      tokens.push(`@${beat.chord}`);
+    }
     const next = `${VALUES[Math.log2(beat.duration)] ?? "q"}${".".repeat(beat.dots)}`;
 
     if (next !== value) {
@@ -63,22 +69,61 @@ export const format = (score: Score): string => {
   return score.measures.map((m) => `${measureText(m, played)} |`).join("\n");
 };
 
+/** The chord and key in effect at a beat: the last markers before it, or nothing. */
+/** The chord symbol and key in effect at a point, as markers name them. */
+export interface Harmony {
+  readonly chord: string | undefined;
+  readonly key: string | undefined;
+}
+
+export const harmonyAt = (score: Score, index: number): Harmony => {
+  let chord: string | undefined;
+  let key: string | undefined;
+  let at = 0;
+
+  for (const { beats } of score.measures) {
+    for (const beat of beats) {
+      if (at++ >= index) {
+        return { chord, key };
+      }
+      chord = beat.chord === "-" ? undefined : (beat.chord ?? chord);
+      key = beat.key ?? key;
+    }
+  }
+
+  return { chord, key };
+};
+
 /**
- * The beats of a range, in their measures: what `format()` writes for a selection. Beats are counted across the whole
+ * The beats of a range, in their measures: what `format()` writes for a selection. Its first beat carries the chord and
+ * key in effect there, as markers, so the text says what it plays over. Beats are counted across the whole
  * score from 0, as `tabTimeline()` numbers them.
  */
 export const select = (score: Score, range: BeatRange): Score => {
+  const context = harmonyAt(score, range.from);
   let index = 0;
 
-  return {
-    measures: score.measures.flatMap((measure) => {
-      const beats = measure.beats.filter(() => {
-        const at = index++;
+  const measures = score.measures.flatMap((measure) => {
+    const beats = measure.beats.filter(() => {
+      const at = index++;
 
-        return at >= range.from && at <= range.to;
-      });
+      return at >= range.from && at <= range.to;
+    });
 
-      return beats.length > 0 ? [{ beats }] : [];
-    }),
+    return beats.length > 0 ? [{ beats }] : [];
+  });
+  const [first, ...rest] = measures;
+  const opening = first?.beats[0];
+
+  if (!first || !opening) {
+    return { measures };
+  }
+  // The selection opens with the harmony it starts in, so its text says what it plays over.
+  const withContext = {
+    ...opening,
+    ...(opening.chord === undefined && context.chord !== undefined && { chord: context.chord }),
+    ...(opening.key === undefined && context.key !== undefined && { key: context.key }),
   };
+
+  return { measures: [{ beats: [withContext, ...first.beats.slice(1)] }, ...rest] };
 };
