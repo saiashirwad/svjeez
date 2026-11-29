@@ -1,18 +1,10 @@
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
-import { parseArgs } from "node:util";
+import { Effect } from "effect";
+import { Argument, Command, Flag } from "effect/cli";
 import { assets } from "./assets";
 import { tsconfigFor } from "./types";
-
-export const USAGE = `  svjeez init [dir] [--force]
-  svjeez browser install
-
-init readies a folder for scenes: it copies the types of everything the binary carries into <dir>/.svjeez/types,
-writes a tsconfig.json that points at them (--force replaces one already there), and a scene.ts when the folder has
-no scene yet. Editors then know svjeez; svjeez check reports type errors without it.
-browser install downloads the headless Chromium that frames, video and check --browser render with. Without it they
-use an installed Google Chrome.`;
 
 const STARTER = `import { google } from "@svjeez/fonts";
 import { circle, ease, enter, group, scene, shape, span, text, track } from "svjeez";
@@ -47,19 +39,21 @@ export default scene(
 );
 `;
 
-const fail = (message: string): never => {
-  console.error(message);
-  process.exit(1);
+const initFlags = {
+  dir: Argument.String("dir").pipe(
+    Argument.withDefault("."),
+    Argument.withDescription("the folder to ready"),
+  ),
+  force: Flag.Boolean("force").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("replace a tsconfig.json already there"),
+  ),
 };
 
-export const initCommand = async (args: Array<string>): Promise<void> => {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: { force: { type: "boolean" } },
-  });
-
-  const folder = resolve(positionals[0] ?? ".");
+const initScenes = async (
+  values: Command.Command.Config.Infer<typeof initFlags>,
+): Promise<void> => {
+  const folder = resolve(values.dir);
   const given = await assets();
   const home = join(folder, ".svjeez");
   const types = join(home, "types");
@@ -110,13 +104,28 @@ export const initCommand = async (args: Array<string>): Promise<void> => {
 
 const registry = async () => (await import("playwright-core/lib/coreBundle")).registry;
 
-export const browserCommand = async (args: Array<string>): Promise<void> => {
-  if (args[0] !== "install") {
-    fail(`usage:\n  svjeez browser install`);
-  }
+export const initCommand = Command.make("init", initFlags, (values) =>
+  Effect.promise(() => initScenes(values)),
+).pipe(
+  Command.withDescription(
+    "Ready a folder for scenes: copy the types of everything the binary carries into <dir>/.svjeez/types, write a tsconfig.json that points at them, and a scene.ts when the folder has no scene yet. Editors then know svjeez; svjeez check reports type errors without it.",
+  ),
+);
 
-  await (await registry()).installBrowsersForNpmInstall(["chromium-headless-shell"]);
-};
+export const browserCommand = Command.make("browser").pipe(
+  Command.withDescription("Manage the browser that frames, video and check --browser render with."),
+  Command.withSubcommands([
+    Command.make("install", {}, () =>
+      Effect.promise(async () =>
+        (await registry()).installBrowsersForNpmInstall(["chromium-headless-shell"]),
+      ),
+    ).pipe(
+      Command.withDescription(
+        "Download the headless Chromium to render with. Without it, rendering uses an installed Google Chrome.",
+      ),
+    ),
+  ]),
+);
 
 /**
  * Playwright downloads a browser in a child process: it forks its oopBrowserDownload.js, which a compiled binary

@@ -1,7 +1,7 @@
 import { plugin } from "bun";
 import { setHost } from "svjeez/render";
 import { assets } from "./assets";
-import { USAGE, browserCommand, downloadChild, initCommand } from "./commands";
+import { browserCommand, downloadChild, initCommand } from "./commands";
 import { MODULES } from "./modules";
 import { typeProblems } from "./types";
 
@@ -34,11 +34,7 @@ if (!(await downloadChild(process.argv))) {
     },
     module: (name) => MODULES.get(name)?.(),
     check: typeProblems,
-    commands: new Map([
-      ["init", initCommand],
-      ["browser", browserCommand],
-    ]),
-    usage: USAGE,
+    commands: [initCommand, browserCommand],
     installBrowser: "svjeez browser install",
   });
 

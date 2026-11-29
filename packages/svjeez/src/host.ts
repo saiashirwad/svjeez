@@ -15,10 +15,8 @@ export interface Host {
   readonly module?: (name: string) => Promise<object> | undefined;
   /** More problems for `check` to report about a scene file, such as type errors. */
   readonly check?: (file: string) => Promise<ReadonlyArray<Problem>>;
-  /** More commands, by name. */
-  readonly commands?: ReadonlyMap<string, (args: Array<string>) => Promise<void>>;
-  /** Usage lines for those commands, appended to the CLI's own. */
-  readonly usage?: string;
+  /** More subcommands, as effect/cli Commands. Typed loosely so these published types don't need effect installed. */
+  readonly commands?: ReadonlyArray<unknown>;
   /** The command that installs a Chromium to render with, for the error when there is none. */
   readonly installBrowser?: string;
 }

@@ -5,7 +5,9 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { Cause, Console, Effect, Layer, Option } from "effect";
+import { Argument, CliConfig, CliError, CliOutput, Command, Flag, GlobalFlag } from "effect/cli";
 import { examine } from "./check/report";
 import { projectTypeProblems } from "./check/type-errors";
 import { costOf } from "./svg/cost";
@@ -27,49 +29,11 @@ import { hostOf } from "./host";
 import { isObject, isString } from "./model/guards";
 import { loadTypeGpu } from "./load-typegpu";
 import { resolveInstalled } from "./installed";
-import { isSetupError } from "./setup-error";
+import { UsageError, isUsageError } from "./usage-error";
 
 const host = hostOf();
 
-const USAGE = `usage:
-  svjeez svg <file> [--out file.svg] [--json] [params]
-  svjeez dev <file> [--port 5173] [--out file.svg] [params]
-  svjeez frames <file> [--times 0,0.5,1 | --count 6] [--out frames/] [--sheet] [--columns 4 (implies --sheet)] [--scale 2] [--color-scheme system|light|dark] [--background css] [params]
-  svjeez check <file> [--json | --format json|text] [--fail-on error|warning] [--browser] [--at 0,1.5] [--times 0,0.5,1] [--color-scheme system|light|dark] [params]
-  svjeez perf <file> [--ms 3000] [--windows 4] [--fail-under <fps>] [--json] [--color-scheme system|light|dark] [params]
-  svjeez video <file> [--out scene.mp4] [--format mp4|webm] [--fps 30] [--loops 1] [--quality low|medium|high] [--pages 4] [--scale 2] [--preview] [--color-scheme system|light|dark] [--background css] [params]
-  svjeez skill [--install [--dir .claude/skills]]
-  svjeez version
-
-<file> is an .svg, or a module whose default export is a scene from svjeez, an SVG string, or a function
-returning either.
-[params] is --params data.json and any number of --param key=value. They fill the module's exported \`params\` schema
-(built with param from svjeez/params or a Standard Schema), are checked against it, and are passed to the default export; a key left out keeps its default.
---param sets one value that is not a list, and wins over the file.
-Times are scene seconds, or the names of the scene's markers (scene({ markers: { handoff: 4.5 } }), then --times handoff,10). Without --times, frames takes --count frames (default 6) across one loop, or from 0 to the end of a scene that plays once (loop: false).
-dev serves a preview with a scrubber and a timeline, and rebuilds it when a file beside it changes.
-svg --json prints { svg, warnings, lanes }: the SVG, its warnings and every animated lane, in scene seconds.
-video encodes --loops loops of the scene, through @svjeez/video. Its format follows --out's extension, else mp4.
---background transparent keeps alpha, in webm only.
-video --pages N captures frames in N browser tabs at once (default 4): more is faster and uses more memory.
-video --preview is a fast, small render for review loops: fps 12, scale 1, quality low. --fps, --scale and --quality still win over it.
-On Node, .ts files load through tsx when it is installed.
-check reads the scene model and emits its SVG once, with no browser, and prints one problem per line,
-file:line:column  code  severity: message, with what to change on a fix: line below, then the count and the animated
-lanes (css, or smil when a scene animates geometry, a filter or a gradient). --browser also measures the scene in
-headless Chromium. --at 0,1.5 also describes what is on screen at those times. --times 0,0.5 adds moments to sample.
---json prints { ok, file, scene?, problems, lanes, cost?, measured?, frames?, timeline? }, cost being { animations, repaint, filters? }, filters the predicted filter raster a frame in millions of units² (21 fits a 60 fps frame). It exits 1 when any problem is an
-error, the scene failing to build included. With --browser and no --times the browser measures 0, seven times across
-the loop, just before the end, and the scene's keys.
-perf plays the scene in headless Chromium for --ms in each of --windows windows spread across its duration, and prints fps, p95 frame ms, dropped %,
-animations per frame, main-thread ms/s (style, smil, paint), the worst task, sizes, and the slowest window with its time range. --fail-under 55 exits 1 when fps is below 55.
---json prints the same as { fps, p95, dropped, main, style, smil, paint, worst, animations, duration, loops, size, windows, slowest }.
-skill prints the agent skill for writing svjeez scenes; --install copies the svjeez and svjeez-taste skills into <dir>.${host.usage ? `\n\n${host.usage}` : ""}`;
-
 const SCHEMES = ["system", "light", "dark"] as const;
-
-const isScheme = (value: string): value is (typeof SCHEMES)[number] =>
-  SCHEMES.some((scheme) => scheme === value);
 
 const print = (message: string): void => {
   process.stdout.write(`${message}\n`);
@@ -78,9 +42,9 @@ const warn = (message: string): void => {
   process.stderr.write(`${message}\n`);
 };
 
+/** Stops the command with a message for the caller, shown without a stack: something they passed or have to install. */
 const fail = (message: string): never => {
-  warn(message);
-  process.exit(1);
+  throw new UsageError(message);
 };
 
 type Built = string | Scene;
@@ -178,10 +142,49 @@ interface ParamFlags {
   readonly param?: ReadonlyArray<string>;
 }
 
-const PARAM_OPTIONS = {
-  params: { type: "string" },
-  param: { type: "string", multiple: true },
-} as const;
+type Input<Config extends Command.Command.Config> = Command.Command.Config.Infer<Config>;
+
+/** A flag that may be left out, as undefined rather than an Option, so command bodies read it like a plain option. */
+const optional = <A>(flag: Flag.Flag<A>): Flag.Flag<A | undefined> =>
+  flag.pipe(Flag.optional, Flag.map(Option.getOrUndefined));
+
+const sceneFile = Argument.String("file").pipe(
+  Argument.withDescription(
+    "an .svg, or a module whose default export is a scene from svjeez, an SVG string, or a function returning either. On Node, .ts files load through tsx when it is installed.",
+  ),
+);
+
+const PARAM_FLAGS = {
+  params: optional(
+    Flag.String("params").pipe(
+      Flag.withDescription(
+        "a JSON file of values for the module's exported `params` schema (built with param from svjeez/params or a Standard Schema). They are checked against it and passed to the default export; a key left out keeps its default.",
+      ),
+    ),
+  ),
+  param: Flag.String("param").pipe(
+    Flag.atLeast(0),
+    Flag.withDescription(
+      "key=value for one param that is not a list, any number of times; wins over --params.",
+    ),
+  ),
+};
+
+const colorScheme = optional(Flag.Literals("color-scheme", SCHEMES));
+
+const background = optional(
+  Flag.String("background").pipe(
+    Flag.withDescription(
+      "a CSS color behind the scene; transparent keeps alpha (video: webm only)",
+    ),
+  ),
+);
+
+const scale = (what: string) =>
+  optional(Flag.Finite("scale").pipe(Flag.withDescription(`pixels per SVG unit in the ${what}`)));
+
+const TIMES =
+  "comma-separated scene seconds, or the names of the scene's markers (scene({ markers: { handoff: 4.5 } }), then --times handoff,10)";
 
 const paramArgs = ({ params, param = [] }: ParamFlags): Array<string> => [
   ...(params === undefined ? [] : ["--params", params]),
@@ -487,7 +490,7 @@ const timeOf = (flag: string, text: string, markers: Markers): number | undefine
 
 const when = (
   times: string | undefined,
-  count: string | undefined,
+  count: number | undefined,
   markers: Markers = {},
 ): FrameTimes => {
   if (times !== undefined && count !== undefined) {
@@ -507,7 +510,7 @@ const when = (
         ),
     };
   }
-  const frames = number("count", count) ?? 6;
+  const frames = count ?? 6;
 
   return Number.isInteger(frames) && frames > 0
     ? { count: frames }
@@ -555,18 +558,25 @@ const loadBuild = async (file: string, flags: ParamFlags, sources = false): Prom
   }
 };
 
-const svgCommand = async (args: Array<string>): Promise<void> => {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      out: { type: "string", short: "o" },
-      json: { type: "boolean" },
-      ...PARAM_OPTIONS,
-    },
-  });
+const svgFlags = {
+  file: sceneFile,
+  out: optional(
+    Flag.String("out").pipe(
+      Flag.withAlias("o"),
+      Flag.withDescription("the file to write; without it, the SVG goes to stdout"),
+    ),
+  ),
+  json: Flag.Boolean("json").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription(
+      "print { svg, warnings, lanes }: the SVG, its warnings and every animated lane, in scene seconds",
+    ),
+  ),
+  ...PARAM_FLAGS,
+};
 
-  const built = await loadBuild(positionals[0] ?? fail(USAGE), values, values.json);
+const svgCommand = async (values: Input<typeof svgFlags>): Promise<void> => {
+  const built = await loadBuild(values.file, values, values.json);
 
   if (!values.json) {
     reportWarnings(built.warnings);
@@ -583,13 +593,6 @@ const svgCommand = async (args: Array<string>): Promise<void> => {
     process.stdout.write(built.svg);
   }
 };
-
-const parseScheme = (value: string | undefined) =>
-  value === undefined
-    ? undefined
-    : isScheme(value)
-      ? value
-      : fail(`--color-scheme is system, light or dark, got "${value}".`);
 
 type VideoFn = (
   svg: string,
@@ -632,26 +635,43 @@ const loadOptional = async (name: string, command: string): Promise<object> => {
   return importModule(pathToFileURL(path).href);
 };
 
-const videoCommand = async (args: Array<string>): Promise<void> => {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      out: { type: "string", short: "o" },
-      format: { type: "string" },
-      fps: { type: "string" },
-      loops: { type: "string" },
-      quality: { type: "string" },
-      pages: { type: "string" },
-      scale: { type: "string" },
-      preview: { type: "boolean" },
-      "color-scheme": { type: "string" },
-      background: { type: "string" },
-      ...PARAM_OPTIONS,
-    },
-  });
+const videoFlags = {
+  file: sceneFile,
+  out: optional(
+    Flag.String("out").pipe(
+      Flag.withAlias("o"),
+      Flag.withDescription("the file to write; the format follows its extension, else mp4"),
+    ),
+  ),
+  format: optional(Flag.Literals("format", ["mp4", "webm"])),
+  fps: optional(Flag.Finite("fps")),
+  loops: optional(
+    Flag.Int("loops").pipe(
+      Flag.withDescription("how many loops of the scene to encode (default 1)"),
+    ),
+  ),
+  quality: optional(Flag.Literals("quality", ["low", "medium", "high"])),
+  pages: optional(
+    Flag.Int("pages").pipe(
+      Flag.withDescription(
+        "browser tabs that capture frames at once (default 4): more is faster and uses more memory",
+      ),
+    ),
+  ),
+  scale: scale("video"),
+  preview: Flag.Boolean("preview").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription(
+      "a fast, small render for review loops: fps 12, scale 1, quality low. --fps, --scale and --quality still win over it.",
+    ),
+  ),
+  "color-scheme": colorScheme,
+  background,
+  ...PARAM_FLAGS,
+};
 
-  const file = positionals[0] ?? fail(USAGE);
+const videoCommand = async (values: Input<typeof videoFlags>): Promise<void> => {
+  const file = values.file;
   const extension = values.out ? extname(values.out).slice(1) : "";
   const named = extension === "mp4" || extension === "webm" ? extension : undefined;
   const format = values.format ?? named ?? "mp4";
@@ -660,7 +680,7 @@ const videoCommand = async (args: Array<string>): Promise<void> => {
     fail(`--format ${format} doesn't match --out ${values.out}. Pass one, or make them agree.`);
   }
   const out = values.out ?? `${basename(file, extname(file))}.${format}`;
-  const scheme = parseScheme(values["color-scheme"]);
+  const scheme = values["color-scheme"];
   const loaded: VideoModule = await loadOptional(VIDEO, "video");
   const encode = loaded.video ?? fail(`${VIDEO} has no video().`);
   const svg = await loadSvg(file, values);
@@ -668,11 +688,11 @@ const videoCommand = async (args: Array<string>): Promise<void> => {
 
   const video = await encode(svg, {
     format,
-    fps: number("fps", values.fps) ?? (values.preview ? 12 : undefined),
-    loops: number("loops", values.loops),
+    fps: values.fps ?? (values.preview ? 12 : undefined),
+    loops: values.loops,
     quality: values.quality ?? (values.preview ? "low" : undefined),
-    pages: number("pages", values.pages),
-    scale: number("scale", values.scale) ?? (values.preview ? 1 : undefined),
+    pages: values.pages,
+    scale: values.scale ?? (values.preview ? 1 : undefined),
     scheme,
     background: values.background,
   });
@@ -684,25 +704,38 @@ const videoCommand = async (args: Array<string>): Promise<void> => {
   );
 };
 
-const framesCommand = async (args: Array<string>): Promise<void> => {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      times: { type: "string", short: "t" },
-      count: { type: "string", short: "n" },
-      out: { type: "string", short: "o", default: "frames" },
-      sheet: { type: "boolean" },
-      columns: { type: "string" },
-      scale: { type: "string" },
-      "color-scheme": { type: "string" },
-      background: { type: "string" },
-      ...PARAM_OPTIONS,
-    },
-  });
+const framesFlags = {
+  file: sceneFile,
+  times: optional(Flag.String("times").pipe(Flag.withAlias("t"), Flag.withDescription(TIMES))),
+  count: optional(
+    Flag.Int("count").pipe(
+      Flag.withAlias("n"),
+      Flag.withDescription(
+        "without --times, this many frames (default 6) across one loop, or from 0 to the end of a scene that plays once (loop: false)",
+      ),
+    ),
+  ),
+  out: Flag.String("out").pipe(
+    Flag.withAlias("o"),
+    Flag.withDefault("frames"),
+    Flag.withDescription("the folder for the PNGs"),
+  ),
+  sheet: Flag.Boolean("sheet").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("also write sheet.png, every frame in a grid"),
+  ),
+  columns: optional(
+    Flag.Int("columns").pipe(Flag.withDescription("the sheet's columns; implies --sheet")),
+  ),
+  scale: scale("PNGs"),
+  "color-scheme": colorScheme,
+  background,
+  ...PARAM_FLAGS,
+};
 
-  const scheme = parseScheme(values["color-scheme"]);
-  const built = await loadBuilt(positionals[0] ?? fail(USAGE), values);
+const framesCommand = async (values: Input<typeof framesFlags>): Promise<void> => {
+  const scheme = values["color-scheme"];
+  const built = await loadBuilt(values.file, values);
   const svg = built.svg;
   report(svg);
 
@@ -715,13 +748,10 @@ const framesCommand = async (args: Array<string>): Promise<void> => {
   } = await renderFrames(svg, {
     ...when(values.times, values.count, built.scene?.markers),
     duration: built.scene?.duration,
-    scale: number("scale", values.scale),
+    scale: values.scale,
     scheme,
     background: values.background,
-    sheet:
-      values.sheet || values.columns !== undefined
-        ? { columns: number("columns", values.columns) }
-        : false,
+    sheet: values.sheet || values.columns !== undefined ? { columns: values.columns } : false,
   });
 
   await mkdir(values.out, { recursive: true });
@@ -757,25 +787,33 @@ const framesCommand = async (args: Array<string>): Promise<void> => {
   );
 };
 
-const perfCommand = async (args: Array<string>): Promise<void> => {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      ms: { type: "string" },
-      windows: { type: "string" },
-      "fail-under": { type: "string" },
-      json: { type: "boolean" },
-      "color-scheme": { type: "string" },
-      ...PARAM_OPTIONS,
-    },
-  });
+const perfFlags = {
+  file: sceneFile,
+  ms: Flag.Finite("ms").pipe(
+    Flag.withDefault(3000),
+    Flag.withDescription("how long to play each window, in milliseconds"),
+  ),
+  windows: Flag.Int("windows").pipe(
+    Flag.withDefault(4),
+    Flag.withDescription("how many windows to measure, spread across the scene's duration"),
+  ),
+  "fail-under": optional(
+    Flag.Finite("fail-under").pipe(Flag.withDescription("exit 1 when the fps is below this")),
+  ),
+  json: Flag.Boolean("json").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription(
+      "print { fps, p95, dropped, main, style, smil, paint, worst, animations, duration, loops, size, windows, slowest }",
+    ),
+  ),
+  "color-scheme": colorScheme,
+  ...PARAM_FLAGS,
+};
 
-  const file = positionals[0] ?? fail(USAGE);
-  const scheme = parseScheme(values["color-scheme"]);
-  const ms = number("ms", values.ms) ?? 3000;
-  const windows = number("windows", values.windows) ?? 4;
-  const under = number("fail-under", values["fail-under"]);
+const perfCommand = async (values: Input<typeof perfFlags>): Promise<void> => {
+  const { file, ms, windows } = values;
+  const scheme = values["color-scheme"];
+  const under = values["fail-under"];
 
   if (!(ms > 0)) {
     fail(`--ms needs a positive number of milliseconds, got ${ms}.`);
@@ -816,15 +854,18 @@ const perfCommand = async (args: Array<string>): Promise<void> => {
 const SKILLS = fileURLToPath(new URL("../skills", import.meta.url));
 const SKILL = join(SKILLS, "svjeez");
 
-const skillCommand = async (args: Array<string>): Promise<void> => {
-  const { values } = parseArgs({
-    args,
-    options: {
-      install: { type: "boolean" },
-      dir: { type: "string", default: join(".claude", "skills") },
-    },
-  });
+const skillFlags = {
+  install: Flag.Boolean("install").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("copy the svjeez and svjeez-taste skills into --dir instead of printing"),
+  ),
+  dir: Flag.String("dir").pipe(
+    Flag.withDefault(join(".claude", "skills")),
+    Flag.withDescription("where --install puts the skills, such as .agents/skills"),
+  ),
+};
 
+const skillCommand = async (values: Input<typeof skillFlags>): Promise<void> => {
   const carried = await host.skill?.();
 
   if (!values.install) {
@@ -931,38 +972,49 @@ interface Report {
   readonly timeline?: ReturnType<typeof describe>["timeline"];
 }
 
-const checkCommand = async (args: Array<string>): Promise<void> => {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      times: { type: "string", short: "t" },
-      at: { type: "string" },
-      json: { type: "boolean" },
-      format: { type: "string" },
-      "fail-on": { type: "string" },
-      browser: { type: "boolean" },
-      "color-scheme": { type: "string" },
-      ...PARAM_OPTIONS,
-    },
-  });
+const checkFlags = {
+  file: sceneFile,
+  times: optional(
+    Flag.String("times").pipe(
+      Flag.withAlias("t"),
+      Flag.withDescription(`moments to sample beside the scene's own: ${TIMES}`),
+    ),
+  ),
+  at: optional(
+    Flag.String("at").pipe(
+      Flag.withDescription(`also describe what is on screen at these times: ${TIMES}`),
+    ),
+  ),
+  json: Flag.Boolean("json").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("the same as --format json"),
+  ),
+  format: optional(
+    Flag.Literals("format", ["json", "text"]).pipe(
+      Flag.withDescription(
+        "json prints { ok, file, scene?, problems, lanes, cost?, measured?, frames?, timeline? }, cost being { animations, repaint, filters? }, filters the predicted filter raster a frame in millions of units² (21 fits a 60 fps frame)",
+      ),
+    ),
+  ),
+  "fail-on": Flag.Literals("fail-on", ["error", "warning"]).pipe(
+    Flag.withDefault("error"),
+    Flag.withDescription("the lowest severity that makes check exit 1"),
+  ),
+  browser: Flag.Boolean("browser").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription(
+      "also measure the scene in headless Chromium: without --times at 0, seven times across the loop, just before the end, and the scene's keys",
+    ),
+  ),
+  "color-scheme": colorScheme,
+  ...PARAM_FLAGS,
+};
 
-  const format = values.format ?? (values.json ? "json" : "text");
-
-  if (format !== "json" && format !== "text") {
-    fail(`--format is text or json, got "${format}".`);
-  }
-
-  const failOn = values["fail-on"] ?? "error";
-
-  if (failOn !== "error" && failOn !== "warning") {
-    fail(`--fail-on is error or warning, got "${failOn}".`);
-  }
-
-  const asJson = format === "json";
-
-  const file = positionals[0] ?? fail(USAGE);
-  const scheme = parseScheme(values["color-scheme"]);
+const checkCommand = async (values: Input<typeof checkFlags>): Promise<void> => {
+  const asJson = (values.format ?? (values.json ? "json" : "text")) === "json";
+  const failOn = values["fail-on"];
+  const { file } = values;
+  const scheme = values["color-scheme"];
   let times: Array<number> | undefined;
   let at: Array<number> | undefined;
   const found: Array<Problem> = [];
@@ -1006,6 +1058,10 @@ const checkCommand = async (args: Array<string>): Promise<void> => {
       }
     }
   } catch (error) {
+    if (isUsageError(error)) {
+      throw error;
+    }
+
     found.push(compileError(error instanceof Error ? error : new Error(String(error)), file));
   } finally {
     stopTrace();
@@ -1145,15 +1201,23 @@ const checkCommand = async (args: Array<string>): Promise<void> => {
   }
 };
 
-const devCommand = async (args: Array<string>): Promise<void> => {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: { port: { type: "string" }, out: { type: "string", short: "o" }, ...PARAM_OPTIONS },
-  });
+const devFlags = {
+  file: sceneFile,
+  port: optional(
+    Flag.Int("port").pipe(Flag.withDescription("the port to serve on (default 5173, or $PORT)")),
+  ),
+  out: optional(
+    Flag.String("out").pipe(
+      Flag.withAlias("o"),
+      Flag.withDescription("also write the SVG here on every rebuild"),
+    ),
+  ),
+  ...PARAM_FLAGS,
+};
 
-  const file = positionals[0] ?? fail(USAGE);
-  const port = number("port", values.port ?? process.env.PORT);
+const devCommand = async (values: Input<typeof devFlags>): Promise<void> => {
+  const { file } = values;
+  const port = values.port ?? number("port", process.env.PORT);
 
   if (port !== undefined && !(Number.isInteger(port) && port >= 0 && port < 65_536)) {
     fail(`--port needs a whole number from 0 to 65535, got ${port}.`);
@@ -1172,9 +1236,9 @@ const devCommand = async (args: Array<string>): Promise<void> => {
   });
 };
 
-const versionCommand = async (): Promise<void> => {
+const versionOf = async (): Promise<string> => {
   if (host.version) {
-    return print(host.version);
+    return host.version;
   }
 
   for (const at of ["./package.json", "../package.json"]) {
@@ -1183,47 +1247,113 @@ const versionCommand = async (): Promise<void> => {
     if (text !== undefined) {
       const metadata: unknown = JSON.parse(text);
       if (isObject(metadata) && "version" in metadata && isString(metadata.version)) {
-        return print(metadata.version);
+        return metadata.version;
       }
     }
   }
 
-  print("unknown");
+  return "unknown";
 };
 
-const COMMANDS = new Map([
-  ["svg", svgCommand],
-  ["dev", devCommand],
-  ["check", checkCommand],
-  ["frames", framesCommand],
-  ["perf", perfCommand],
-  ["video", videoCommand],
-  ["skill", skillCommand],
-  ["version", versionCommand],
-  ...(host.commands ?? []),
-]);
+const version = await versionOf();
 
-const [command = "", ...args] = process.argv.slice(2);
-const HELP = new Set(["help", "--help", "-h"]);
+/** Runs a command body. A UsageError is the caller's to fix, so Command.run shows its message alone; anything else keeps its stack. */
+const handle =
+  <A>(body: (input: A) => Promise<void>) =>
+  (input: A) =>
+    Effect.tryPromise({
+      try: () => body(input),
+      catch: (error) => (isUsageError(error) ? new CliError.UserError({ cause: error }) : error),
+    });
 
-if (HELP.has(command) || args.some((arg) => arg === "--help" || arg === "-h")) {
-  print(USAGE);
-  process.exit(0);
-}
+type HostCommand = Command.Command<
+  string,
+  unknown,
+  Record<never, never>,
+  unknown,
+  Command.Environment
+>;
 
-const run = COMMANDS.get(command) ?? (() => fail(USAGE));
+/** Host types these loosely to keep effect out of svjeez's published types; they need only what Command.run provides. */
+const isHostCommand = (command: unknown): command is HostCommand => Command.isCommand(command);
 
-/** A flag the command doesn't take is the caller's slip, not a crash: say which, and how the command is called. */
-const isArgError = (error: Error): boolean =>
-  "code" in error && String(error.code).startsWith("ERR_PARSE_ARGS");
+const hostCommands = (host.commands ?? []).filter(isHostCommand);
 
-await run(args).catch((error_: unknown) => {
-  const error = error_ instanceof Error ? error_ : new Error(String(error_));
-  return fail(
-    isArgError(error)
-      ? `svjeez ${command}: ${error.message}\n\n${USAGE}`
-      : isSetupError(error)
-        ? error.message
-        : (error.stack ?? error.message),
-  );
+const svjeez = Command.make("svjeez").pipe(
+  Command.withDescription(
+    "Animated SVGs in TypeScript: one file out, no JavaScript. Each command takes a scene file and prints what it made.",
+  ),
+  Command.withSubcommands([
+    Command.make("svg", svgFlags, handle(svgCommand)).pipe(
+      Command.withDescription("Render a scene to one SVG file, or to stdout."),
+    ),
+    Command.make("dev", devFlags, handle(devCommand)).pipe(
+      Command.withDescription(
+        "Serve a preview with a scrubber and a timeline, and rebuild it when a file beside the scene changes.",
+      ),
+    ),
+    Command.make("frames", framesFlags, handle(framesCommand)).pipe(
+      Command.withDescription(
+        "Render PNG frames of a scene in headless Chromium, and a sheet of them.",
+      ),
+    ),
+    Command.make("check", checkFlags, handle(checkCommand)).pipe(
+      Command.withDescription(
+        "Read the scene model and emit its SVG once, with no browser, and print one problem per line: file:line:column  code  severity: message, with what to change on a fix: line below, then the count and the animated lanes (css, or smil when a scene animates geometry, a filter or a gradient). Exits 1 when any problem is an error, the scene failing to build included.",
+      ),
+    ),
+    Command.make("perf", perfFlags, handle(perfCommand)).pipe(
+      Command.withDescription(
+        "Play the scene in headless Chromium in windows spread across its duration, and print fps, p95 frame ms, dropped %, animations per frame, main-thread ms/s (style, smil, paint), the worst task, sizes, and the slowest window with its time range.",
+      ),
+    ),
+    Command.make("video", videoFlags, handle(videoCommand)).pipe(
+      Command.withDescription("Encode loops of the scene as MP4 or WebM, through @svjeez/video."),
+    ),
+    Command.make("skill", skillFlags, handle(skillCommand)).pipe(
+      Command.withDescription(
+        "Print the agent skill for writing svjeez scenes, or install it with --install.",
+      ),
+    ),
+    Command.make("version", {}, () => Console.log(version)).pipe(
+      Command.withDescription("Print the svjeez version."),
+    ),
+    ...hostCommands,
+  ]),
+);
+
+/** Help that comes with a mistake in the invocation goes to stderr, so stdout carries only what a command prints. */
+const presenter = CliOutput.layerPresenter({
+  present: (event) =>
+    event._tag === "InvalidInvocation"
+      ? Effect.gen(function* () {
+          const formatter = yield* CliOutput.Formatter;
+          yield* Console.error(formatter.formatHelpDoc(event.helpDoc));
+          yield* Console.error(formatter.formatErrors(event.errors));
+        })
+      : CliOutput.defaultPresenter.present(event),
 });
+
+/**
+ * Writes an unexpected failure's stack to stderr, as the CLI always has, so stdout stays the command's output.
+ * Command.run has already shown its own errors: help with what was wrong, and UserError messages.
+ */
+const reportUnexpected = Effect.tapCause((cause: Cause.Cause<unknown>) => {
+  const error = Cause.squash(cause);
+
+  return Cause.hasInterruptsOnly(cause) || CliError.isCliError(error)
+    ? Effect.void
+    : Console.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
+});
+
+Command.run(svjeez, { version }).pipe(
+  reportUnexpected,
+  Effect.provide(
+    Layer.mergeAll(
+      NodeServices.layer,
+      presenter,
+      CliConfig.layer({ builtIns: [GlobalFlag.Help, GlobalFlag.Version] }),
+    ),
+  ),
+  NodeRuntime.runMain({ disableErrorReporting: true }),
+);

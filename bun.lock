@@ -320,6 +320,7 @@
       "devDependencies": {
         "@arethetypeswrong/cli": "^0.18.5",
         "@effect/platform-bun": "^4.1.4",
+        "@effect/platform-node": "^4.1.4",
         "@svjeez/charts": "workspace:*",
         "@svjeez/code": "workspace:*",
         "@svjeez/diagrams": "workspace:*",

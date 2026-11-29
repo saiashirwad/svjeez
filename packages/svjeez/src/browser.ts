@@ -1,11 +1,11 @@
 /** Launching Chromium and reading an SVG's size, shared by `renderFrames` and `measurePerf`. Internal: its types name playwright-core, which consumers may not have. */
 import { hostOf } from "./host";
-import { SetupError } from "./setup-error";
+import { UsageError } from "./usage-error";
 
 /** `full` prefers a full Chrome or Chromium over the headless shell, which composites in software and so misjudges playback. */
 export const launch = async (caller: string, executablePath?: string, full = false) => {
   const { chromium } = await import("playwright-core").catch(() => {
-    throw new SetupError(
+    throw new UsageError(
       `${caller} needs playwright-core. Install it with \`npm i -D playwright-core\`, then \`npx playwright-core install chromium-headless-shell\`.`,
     );
   });
@@ -28,7 +28,7 @@ export const launch = async (caller: string, executablePath?: string, full = fal
     }
 
     return chromium.launch({ channel: "chrome" }).catch(() => {
-      throw new SetupError(
+      throw new UsageError(
         `No Chromium to render with. Run \`${hostOf().installBrowser ?? "npx playwright-core install chromium-headless-shell"}\`, or pass executablePath.\n${error instanceof Error ? error.message : error}`,
         { cause: error },
       );

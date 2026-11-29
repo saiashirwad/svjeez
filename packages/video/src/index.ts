@@ -15,6 +15,7 @@ import type {
 } from "mediabunny";
 import type { Seconds } from "svjeez";
 import { openScene } from "svjeez/frames";
+import { UsageError } from "svjeez/render";
 import type { Scheme, CaptureOptions } from "svjeez/frames";
 
 const FORMATS = {
@@ -86,38 +87,38 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
   const format = options.format ?? "mp4";
 
   if (!isFormat(format)) {
-    throw new Error(`video() needs a format of mp4 or webm, got ${format}.`);
+    throw new UsageError(`video() needs a format of mp4 or webm, got ${format}.`);
   }
   const { mime, codecs, alpha } = FORMATS[format];
   const codec = options.codec ?? codecs[0];
 
   if (!allows(format, codec)) {
-    throw new Error(`video() needs a ${format} codec of ${codecs.join(", ")}, got ${codec}.`);
+    throw new UsageError(`video() needs a ${format} codec of ${codecs.join(", ")}, got ${codec}.`);
   }
   const fps = options.fps ?? 30;
 
   if (!(fps > 0 && Number.isFinite(fps))) {
-    throw new Error(`video() needs a positive, finite fps, got ${fps}.`);
+    throw new UsageError(`video() needs a positive, finite fps, got ${fps}.`);
   }
   const loops = options.loops ?? 1;
 
   if (!(Number.isInteger(loops) && loops > 0)) {
-    throw new Error(`video() needs a positive whole number of loops, got ${loops}.`);
+    throw new UsageError(`video() needs a positive whole number of loops, got ${loops}.`);
   }
   const quality = options.quality ?? "high";
 
   if (!isQuality(quality)) {
-    throw new Error(`video() needs a quality of low, medium or high, got ${quality}.`);
+    throw new UsageError(`video() needs a quality of low, medium or high, got ${quality}.`);
   }
   const pages = options.pages ?? 4;
 
   if (!(Number.isInteger(pages) && pages > 0)) {
-    throw new Error(`video() needs a positive whole number of pages, got ${pages}.`);
+    throw new UsageError(`video() needs a positive whole number of pages, got ${pages}.`);
   }
   const transparent = options.background === "transparent";
 
   if (transparent && !alpha) {
-    throw new Error(
+    throw new UsageError(
       `video() can't keep a transparent background in ${format}. Use format: "webm", or pass a background color.`,
     );
   }
@@ -126,7 +127,7 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
 
   try {
     if (!(scene.duration > 0)) {
-      throw new Error(
+      throw new UsageError(
         "video() needs an animated scene, got one whose loop lasts 0s. Use renderFrames() for a still.",
       );
     }
@@ -168,7 +169,7 @@ export const video = async (svg: string, options: VideoOptions = {}): Promise<Vi
     );
 
     if (!supported) {
-      throw new Error(
+      throw new UsageError(
         `video() needs a Chromium that can encode ${codec} at ${width} by ${height}, and this one can't. Try another codec or format: "webm", or pass executablePath to Google Chrome.`,
       );
     }
