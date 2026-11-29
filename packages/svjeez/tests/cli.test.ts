@@ -16,24 +16,30 @@ const cli = (...args: Array<string>) =>
   Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), ...args]);
 
 const skill = readFileSync(join(import.meta.dir, "../skills/svjeez/SKILL.md"), "utf8");
+const tasteSkill = readFileSync(join(import.meta.dir, "../skills/svjeez-taste/SKILL.md"), "utf8");
 
 test("svjeez skill prints the skill", () => {
   expect(cli("skill").stdout.toString()).toBe(skill);
 });
 
-test("svjeez skill --install copies the skill, its examples and its modules, and can run again", () => {
+test("svjeez skill --install copies svjeez and svjeez-taste with their examples, modules, and references, and can run again", () => {
   const dir = mkdtempSync(join(tmpdir(), "svjeez-skill-"));
 
   for (let run = 0; run < 2; run++) {
     expect(cli("skill", "--install", "--dir", dir).exitCode).toBe(0);
   }
   expect(readFileSync(join(dir, "svjeez/SKILL.md"), "utf8")).toBe(skill);
+  expect(readFileSync(join(dir, "svjeez-taste/SKILL.md"), "utf8")).toBe(tasteSkill);
 
   for (const folder of ["examples", "modules"]) {
     const shipped = readdirSync(join(import.meta.dir, "../skills/svjeez", folder)).sort();
     expect(shipped.length).toBeGreaterThan(0);
     expect(readdirSync(join(dir, "svjeez", folder)).sort()).toEqual(shipped);
   }
+
+  const references = readdirSync(join(import.meta.dir, "../skills/svjeez-taste/references")).sort();
+  expect(references.length).toBeGreaterThan(0);
+  expect(readdirSync(join(dir, "svjeez-taste/references")).sort()).toEqual(references);
 });
 
 test("--help and -h print usage for every command and the bare CLI, and exit 0", () => {

@@ -282,3 +282,69 @@ describe("skill docs", () => {
     expect(found).toEqual([]);
   });
 });
+
+describe("svjeez-taste skill", () => {
+  const tasteRoot = join(import.meta.dir, "../skills/svjeez-taste");
+  const refsDir = join(tasteRoot, "references");
+  const refFiles = readdirSync(refsDir)
+    .filter((name) => name.endsWith(".md"))
+    .sort();
+  const tasteDocs = ["SKILL.md", ...refFiles.map((name) => `references/${name}`)];
+  const readTaste = (file: string): string => readFileSync(join(tasteRoot, file), "utf8");
+  const tasteText = tasteDocs.map((file) => ({ file, source: readTaste(file) }));
+
+  test("SKILL.md has frontmatter, stays concise, and links every reference", () => {
+    const taste = readTaste("SKILL.md");
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(taste)?.[1] ?? "";
+
+    expect(front).toMatch(/^name: svjeez-taste$/m);
+    expect(front).toMatch(/^description: \S/m);
+    expect(taste.split("\n").length).toBeLessThanOrEqual(100);
+    expect(refFiles).toEqual(["copy.md", "design.md", "motion.md", "subject.md"]);
+
+    const unlinked = refFiles.filter((file) => !taste.includes(`](references/${file})`));
+    expect(unlinked).toEqual([]);
+  });
+
+  test("every relative link in svjeez-taste points to a file that exists", () => {
+    const broken: Array<string> = [];
+
+    for (const { file, source } of tasteText) {
+      for (const [, target] of source.matchAll(/\]\(([^)\s]+)\)/g)) {
+        if (/^(https?:|mailto:|#)/.test(target!)) {
+          continue;
+        }
+
+        const targetPath = resolve(dirname(join(tasteRoot, file)), target!.split("#")[0]!);
+
+        if (!existsSync(targetPath)) {
+          broken.push(`${file}: ${target}`);
+        }
+      }
+    }
+
+    expect(broken).toEqual([]);
+  });
+
+  test("svjeez-taste uses the plain-TS API with no JSX or removed APIs", () => {
+    const removed = [
+      "motion(",
+      "sampled.motion",
+      "inspect(",
+      "--no-browser",
+      "svjeez/tools",
+      "svjeez/typecheck",
+      "svg.emit",
+      "jsxImportSource",
+      "linear.across",
+      "radial.across",
+    ];
+
+    const found = tasteText.flatMap(({ file, source }) => [
+      ...removed.flatMap((name) => (source.includes(name) ? [`${file}: ${name}`] : [])),
+      ...[...source.matchAll(/<[A-Z]\w*/g)].map(([tag]) => `${file}: JSX ${tag}`),
+    ]);
+
+    expect(found).toEqual([]);
+  });
+});

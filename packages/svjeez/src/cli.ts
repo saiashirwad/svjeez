@@ -62,7 +62,7 @@ the loop, just before the end, and the scene's keys.
 perf plays the scene in headless Chromium for --ms in each of --windows windows spread across its duration, and prints fps, p95 frame ms, dropped %,
 animations per frame, main-thread ms/s (style, smil, paint), the worst task, sizes, and the slowest window with its time range. --fail-under 55 exits 1 when fps is below 55.
 --json prints the same as { fps, p95, dropped, main, style, smil, paint, worst, animations, duration, loops, size, windows, slowest }.
-skill prints the agent skill for writing svjeez scenes; --install copies it and its examples into <dir>/svjeez.${host.usage ? `\n\n${host.usage}` : ""}`;
+skill prints the agent skill for writing svjeez scenes; --install copies the svjeez and svjeez-taste skills into <dir>.${host.usage ? `\n\n${host.usage}` : ""}`;
 
 const SCHEMES = ["system", "light", "dark"] as const;
 
@@ -815,7 +815,8 @@ const perfCommand = async (args: Array<string>): Promise<void> => {
   }
 };
 
-const SKILL = fileURLToPath(new URL("../skills/svjeez", import.meta.url));
+const SKILLS = fileURLToPath(new URL("../skills", import.meta.url));
+const SKILL = join(SKILLS, "svjeez");
 
 const skillCommand = async (args: Array<string>): Promise<void> => {
   const { values } = parseArgs({
@@ -830,23 +831,38 @@ const skillCommand = async (args: Array<string>): Promise<void> => {
 
   if (!values.install) {
     process.stdout.write(
-      carried?.get("SKILL.md") ?? (await readFile(join(SKILL, "SKILL.md"), "utf8")),
+      carried?.get("svjeez/SKILL.md") ??
+        carried?.get("SKILL.md") ??
+        (await readFile(join(SKILL, "SKILL.md"), "utf8")),
     );
 
     return;
   }
 
-  const target = resolve(values.dir, "svjeez");
+  const root = resolve(values.dir);
 
   if (carried) {
+    const base = carried.has("svjeez/SKILL.md") ? root : resolve(root, "svjeez");
+
     for (const [path, text] of carried) {
-      await mkdir(dirname(join(target, path)), { recursive: true });
-      await writeFile(join(target, path), text);
+      await mkdir(dirname(join(base, path)), { recursive: true });
+      await writeFile(join(base, path), text);
     }
   } else {
-    await cp(SKILL, target, { recursive: true, force: true });
+    const entries = await readdir(SKILLS, { withFileTypes: true });
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) {
+        continue;
+      }
+
+      await cp(join(SKILLS, entry.name), resolve(root, entry.name), {
+        recursive: true,
+        force: true,
+      });
+    }
   }
-  print(`installed the svjeez skill in ${relative(process.cwd(), target) || "."}`);
+  print(`installed the svjeez skills in ${relative(process.cwd(), root) || "."}`);
 };
 
 const CUES = 48;

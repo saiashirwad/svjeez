@@ -14,7 +14,7 @@ Follow these steps in order. A scene is **done** only when `svjeez check` report
 1. **Write the scene.** Author plain `.ts` modules (no JSX). Default-export `scene(options, (canvas) => tree)` with a full-canvas background `shape({ geometry: canvas.rect, fill: theme.background })`, a `tokens({ light, dark })` theme, and `loop: false` for one-shot animations. See [examples/basic.ts](examples/basic.ts).
 2. **Check the model.** Run `svjeez check <file>` (fast, no browser). Use `--at 0,1.5,3` to inspect boxes, opacity, fills, and active lanes at specific times. Fix every error and warning (`--fail-on warning` enforces zero warnings).
 3. **Check rendered pixels.** Run `svjeez check <file> --browser` to measure rendered text bounds, overlap, and contrast in headless Chromium.
-4. **Inspect frames.** Run `svjeez frames <file> --sheet --out <dir>` and view `<dir>/sheet.png`. Passing `check` verifies constraints, not composition or visual timing.
+4. **Inspect frames.** Run `svjeez frames <file> --sheet --out <dir>` and view `<dir>/sheet.png`. Passing `check` verifies constraints, not composition or visual timing. Use the companion `svjeez-taste` skill for what to show, copy, framing, motion restraint, and reviewing `sheet.png`.
 5. **Emit the output.** Run `svjeez svg <file> --out scene.svg` (or `svjeez video <file> --out scene.mp4`).
 6. **Measure playback (optional, for long or heavy scenes).** Run `svjeez perf <file>` to play the scene in headless Chromium across its whole duration and report fps, p95 frame time, dropped frames, and the slowest stretch. `check` only predicts filter cost (see Performance); add `--fail-under 50` to gate on measured fps.
 
