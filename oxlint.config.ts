@@ -4,6 +4,7 @@ import { defineConfig } from "oxlint";
 
 /** The packages written on Effect. Their tsconfig extends tsconfig.effect.json, for the same rules in the editor. */
 const EFFECT = [
+  "apps/embroidery/**",
   "apps/tab-player/**",
   "packages/bin/**",
   "packages/dev/**",
@@ -52,8 +53,8 @@ export default defineConfig({
       },
     },
     {
-      // The tab player is built on @effect/ui, which marks its whole API experimental.
-      files: ["apps/tab-player/**"],
+      // The apps are built on @effect/ui, which marks its whole API experimental.
+      files: ["apps/embroidery/**", "apps/tab-player/**"],
       plugins: [...(cloudflare.plugins ?? []), ...(recommended.plugins ?? [])],
       rules: { "effecttsgo/experimental-api-usage": "off" },
     },
