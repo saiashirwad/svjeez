@@ -30,8 +30,8 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
 .m9{animation-name:k9}
 @keyframes k10{0%,65%{scale:1 0}80%,100%{scale:1 1}}
 .m10{animation-name:k10}
-@keyframes k11{0%,100%{scale:1;opacity:1}50%{scale:1.5;opacity:0.5}}
-.m11{animation-name:k11;animation-duration:1.333s;animation-iteration-count:3;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k11{0%,33.333%,66.667%,100%{scale:1;opacity:1}16.667%,50%,83.333%{scale:1.5;opacity:0.5}}
+.m11{animation-name:k11;animation-timing-function:cubic-bezier(.77,0,.175,1)}
 @media (prefers-reduced-motion:reduce){.a{animation-delay:-3.4s!important;animation-play-state:paused!important}}
 ]]></style>
   <rect width="480" height="300" fill="var(--background)"/>
