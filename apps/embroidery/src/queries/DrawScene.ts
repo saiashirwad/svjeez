@@ -11,13 +11,20 @@ const CardLook = Schema.Struct({
   seed: Schema.optionalKey(Schema.Finite),
   finish: FinishName,
   weave: WeaveName,
+  /** Which imported image the pattern "image" is; each is a new drawing. */
+  image: Schema.Finite,
 });
 
 /** What to draw: the card, at rest or worked in at a pace, a pattern's thumbnail, or a patch of cloth. */
 const Spec = Schema.Union([
   Schema.TaggedStruct("Card", { look: CardLook }),
   Schema.TaggedStruct("Stitch", { look: CardLook, pace: PaceName, masked: Schema.Boolean }),
-  Schema.TaggedStruct("Thumbnail", { pattern: PatternName, finish: FinishName, weave: WeaveName }),
+  Schema.TaggedStruct("Thumbnail", {
+    pattern: PatternName,
+    finish: FinishName,
+    weave: WeaveName,
+    image: Schema.Finite,
+  }),
   Schema.TaggedStruct("Swatch", {
     weave: WeaveName,
     size: Schema.Tuple([Schema.Finite, Schema.Finite]),

@@ -5,7 +5,7 @@
  * from about (70, 120) to (650, 630).
  */
 import { band, baghLozenge, scalePatch, shiftPatch } from "./phulkari.ts";
-import type { Patch, Pt } from "./phulkari.ts";
+import type { Patch, Pt, Silk } from "./phulkari.ts";
 import {
   groundRow,
   leaf,
@@ -24,8 +24,8 @@ export interface Pattern {
   readonly hero: Array<Patch>;
   /** Small pieces, worked in the fine weave. */
   readonly fine: Array<Patch>;
-  /** Stem-stitch lines: path data, where its origin sits, and its scale. */
-  readonly lines?: ReadonlyArray<{ d: string; at: Pt; scale: number }>;
+  /** Stem-stitch lines: path data, where its origin sits, and its scale; in the deep tone of a silk (gold's if none), and a width (2.4 if none). */
+  readonly lines?: ReadonlyArray<{ d: string; at: Pt; scale: number; silk?: Silk; width?: number }>;
 }
 
 const at = (ps: Array<Patch>, [x, y]: Pt, k = 1) =>

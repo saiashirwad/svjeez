@@ -4,6 +4,7 @@
  */
 import { UiSchema } from "@effect/ui";
 import { Effect, Option, Schema, SchemaTransformation } from "effect";
+import { imported, restoreImported } from "../work/imported.ts";
 import { patterns } from "../work/patterns.ts";
 import { GROUNDS, PACES, SLOTS, WAYS, WEAVES, YARNS } from "../work/materials.ts";
 
@@ -18,7 +19,8 @@ export const groundIds = keysOf(GROUNDS);
 export const weaveIds = keysOf(WEAVES);
 export const paceIds = keysOf(PACES);
 
-export const PatternName = Schema.Literals(patternIds);
+/** The patterns, and the person's own image once they have imported one. */
+export const PatternName = Schema.Literals([...patternIds, "image"]);
 const YarnName = Schema.Literals(yarnIds);
 const WayName = Schema.Literals(wayIds);
 const GroundName = Schema.Literals(groundIds);
@@ -93,6 +95,10 @@ export const StudioModel = Schema.Struct({
   copies: Schema.Finite,
   /** The colour whose skein picker is open under its colourway. Not part of the look, so not in the address. */
   open: Schema.NullOr(SlotName),
+  /** How many images have been imported; each is a new drawing, so the count is part of what a drawing is cached by. */
+  image: Schema.Finite,
+  /** Why the last import failed. */
+  note: Schema.NullOr(Schema.String),
 });
 export type StudioModel = typeof StudioModel.Type;
 
@@ -119,22 +125,32 @@ export const StudioMessage = UiSchema.TaggedEnum({
   ClickedCopy: { what: Schema.Literals(["link", "code"]) },
   Copied: { what: Schema.Literals(["link", "code"]) },
   ExpiredCopied: {},
+  ChoseImage: { file: Schema.instanceOf(File) },
+  Imported: {},
+  FailedImport: { note: Schema.String },
 });
 export type StudioMessage = typeof StudioMessage.Type;
 
-/** The studio as a visit begins: the look in the address, and the pins kept before. */
-export const initialModel = (): StudioModel => ({
-  look: Schema.decodeSync(LookFromSearch)(new URLSearchParams(location.search)),
-  pins: Schema.decodeOption(PinsFromJson)(localStorage.getItem(PINS) ?? "[]").pipe(
-    Option.getOrElse(() => []),
-  ),
-  needle: "still",
-  run: 0,
-  seconds: 0,
-  copied: null,
-  copies: 0,
-  open: null,
-});
+/** The studio as a visit begins: the look in the address, and the pins and image kept before. */
+export const initialModel = (): StudioModel => {
+  restoreImported();
+  const look = Schema.decodeSync(LookFromSearch)(new URLSearchParams(location.search));
+  return {
+    // An address that asks for an image there is none of gets the first pattern.
+    look: look.pattern === "image" && !imported.pattern ? { ...look, pattern: "peafowl" } : look,
+    pins: Schema.decodeOption(PinsFromJson)(localStorage.getItem(PINS) ?? "[]").pipe(
+      Option.getOrElse(() => []),
+    ),
+    needle: "still",
+    run: 0,
+    seconds: 0,
+    copied: null,
+    copies: 0,
+    open: null,
+    image: imported.pattern ? 1 : 0,
+    note: null,
+  };
+};
 
 /** Where pins are kept. */
 export const PINS = "embroidery-pins";

@@ -2,6 +2,8 @@ import { Command, Component } from "@effect/ui";
 import { Effect, Schema } from "effect";
 import { emitSvg } from "svjeez/render";
 import { card, CARD_SIZE, swatch } from "../work/card.ts";
+import { fromImage, LONG_SIDE, subjectOf } from "../work/fromImage.ts";
+import { keepImported } from "../work/imported.ts";
 import { cardLook, labelOf, paintOf } from "./look.ts";
 import { Look, LookFromSearch, Pin, PINS, PinsFromJson, StudioMessage } from "./state.ts";
 
@@ -49,6 +51,42 @@ export const CopyCode = Command.make("CopyCode", { args: { text: Schema.String }
 /** Back to the top of the page, where the card is. */
 export const ScrollUp = Command.make("ScrollUp", {}, () =>
   Effect.sync(() => scrollTo({ top: 0, behavior: "smooth" })).pipe(Effect.as(Component.noop)),
+);
+
+/** Reads a picture, works it into a pattern, leaving its background as bare cloth, and keeps it as the imported one. */
+export const ImportImage = Command.make(
+  "ImportImage",
+  { args: { file: Schema.instanceOf(File) } },
+  ({ file }) =>
+    Effect.gen(function* () {
+      if (!file.type.startsWith("image/")) {
+        return yield* Effect.fail("That file is not an image.");
+      }
+      const bitmap = yield* Effect.tryPromise({
+        try: () => createImageBitmap(file),
+        catch: () => "That image could not be read.",
+      });
+      const scale = Math.min(1, LONG_SIDE / Math.max(bitmap.width, bitmap.height));
+      const [width, height] = [Math.round(bitmap.width * scale), Math.round(bitmap.height * scale)];
+      const context = Object.assign(document.createElement("canvas"), { width, height }).getContext(
+        "2d",
+        {
+          willReadFrequently: true,
+        },
+      );
+      if (!context) {
+        return yield* Effect.fail("That image could not be read.");
+      }
+      context.drawImage(bitmap, 0, 0, width, height);
+      bitmap.close();
+      const pixels = context.getImageData(0, 0, width, height);
+      const pattern = fromImage(pixels, subjectOf(pixels));
+      if (pattern.hero.length + pattern.fine.length === 0) {
+        return yield* Effect.fail("There is nothing in that image to stitch.");
+      }
+      yield* Effect.try(() => keepImported(pattern)).pipe(Effect.ignore);
+      return StudioMessage.Imported();
+    }).pipe(Effect.catch((error) => Effect.succeed(StudioMessage.FailedImport({ note: error })))),
 );
 
 /** Pins the look: its cloth and finished work as a small picture, its colours written in so the picture stands alone. */

@@ -7,27 +7,31 @@ import { CARD_SIZE, stitchSeconds } from "../work/card.ts";
 import { GROUNDS, WEAVES, YARNS } from "../work/materials.ts";
 import { Card } from "../controls/Card.ts";
 import { Cloths, dyeArgs, patchArgs } from "../controls/Cloths.ts";
-import { Patterns, thumbArgs } from "../controls/Patterns.ts";
+import { Patterns, shownPatterns, thumbArgs } from "../controls/Patterns.ts";
 import { Pins } from "../controls/Pins.ts";
 import { Ranges } from "../controls/Ranges.ts";
 import { Ways } from "../controls/Ways.ts";
 import { Yarns } from "../controls/Yarns.ts";
 import { RootStyle } from "../ui/Svg.ts";
-import { CopyCode, CopyLink, MakePin, SavePins, SaveLook, ScrollUp } from "./commands.ts";
-import { cardLook, codeOf, rootStyle, tuned } from "./look.ts";
 import {
-  groundIds,
-  initialModel,
-  patternIds,
-  StudioMessage,
-  StudioModel,
-  weaveIds,
-} from "./state.ts";
+  CopyCode,
+  CopyLink,
+  ImportImage,
+  MakePin,
+  SavePins,
+  SaveLook,
+  ScrollUp,
+} from "./commands.ts";
+import { cardLook, codeOf, rootStyle, tuned } from "./look.ts";
+import { groundIds, initialModel, StudioMessage, StudioModel, weaveIds } from "./state.ts";
 import type { Look } from "./state.ts";
 
 /** The card as the model has it: at rest, or worked in at the look's pace, its ids under this run. */
 const cardArgs = (model: StudioModel) => {
-  const look = cardLook(model.look);
+  const look = {
+    ...cardLook(model.look),
+    image: model.look.pattern === "image" ? model.image : 0,
+  };
   return model.needle === "still"
     ? { spec: { _tag: "Card" as const, look }, prefix: "card-" }
     : {
@@ -58,7 +62,7 @@ const StudioDef = Html.component({
     },
     thumbs: {
       queryMany: DrawScene,
-      args: ({ model }) => patternIds.map((id) => thumbArgs(model, id)),
+      args: ({ model }) => shownPatterns(model).map((id) => thumbArgs(model, id)),
     },
     patches: { queryMany: DrawScene, args: () => weaveIds.map((id) => patchArgs(id)) },
     dyes: { queryMany: DrawScene, args: ({ model }) => groundIds.map((id) => dyeArgs(model, id)) },
@@ -126,6 +130,19 @@ export const Studio = StudioDef.make({
         $.run(what === "link" ? CopyLink.make() : CopyCode.make({ text: codeOf(look) })),
       Copied: ({ what }) => $.evolve({ copied: what, copies: model.copies + 1 }),
       ExpiredCopied: () => $.evolve({ copied: null }),
+      ChoseImage: ({ file }) => $.evolve({ note: null }).run(ImportImage.make({ file })),
+      // A new image is a new drawing, and the first thing to see it on.
+      Imported: () => {
+        const next = { ...look, pattern: "image" as const };
+        return $.set({
+          ...model,
+          look: next,
+          needle: "still",
+          image: model.image + 1,
+          note: null,
+        }).run(SaveLook.make({ look: next }));
+      },
+      FailedImport: ({ note }) => $.evolve({ note }),
     });
   },
   subscriptions: ({ model }) => [

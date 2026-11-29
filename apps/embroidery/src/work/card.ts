@@ -11,12 +11,13 @@ import { cloth, worked } from "./cloth.ts";
 import { lozengeBand, sideBand, silk } from "./embroidery.ts";
 import { GROUNDS, PACES, SLOTS } from "./materials.ts";
 import type { Finish, Pace, Slot, WeaveId } from "./materials.ts";
+import { imported } from "./imported.ts";
 import { patterns } from "./patterns.ts";
 import type { Pattern } from "./patterns.ts";
 import { route } from "./phulkari.ts";
 import type { Patch, Pt, Silk, Weave } from "./phulkari.ts";
 
-type PatternId = keyof typeof patterns;
+type PatternId = keyof typeof patterns | "image";
 
 /** What the card's drawing depends on: its colours and dye are CSS variables, so they are left out. */
 export interface CardLook {
@@ -29,8 +30,11 @@ export interface CardLook {
 }
 
 /** Patterns are built once. */
-const built = new Map<PatternId, Pattern>();
+const built = new Map<keyof typeof patterns, Pattern>();
 export const patternOf = (id: PatternId): Pattern => {
+  if (id === "image") {
+    return imported.pattern ?? patternOf("peafowl");
+  }
   if (!built.has(id)) {
     built.set(id, patterns[id]());
   }
@@ -143,7 +147,11 @@ const lines = (of: Pattern, width: number, cap: boolean, drawn?: Span) =>
       { offset: l.at, scale: l.scale, origin: "own" },
       shape({
         geometry: path.parse(l.d),
-        stroke: { paint: painted.get(silk.gold)!.deep, width, ...(cap && { cap: "round" }) },
+        stroke: {
+          paint: painted.get(l.silk ?? silk.gold)!.deep,
+          width: l.width ?? width,
+          ...(cap && { cap: "round" }),
+        },
         ...(drawn && { draw: track(0).to(1, drawn, { curve: ease.linear }) }),
       }),
     ),
