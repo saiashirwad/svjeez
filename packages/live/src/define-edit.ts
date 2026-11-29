@@ -44,18 +44,10 @@ export const defineEdit = <
     name: definition.name,
     input: definition.input,
     expand: (raw, state) => {
-      return Effect.try({
-        try: () => definition.input["~standard"].validate(raw),
+      return Effect.tryPromise({
+        try: async () => await definition.input["~standard"].validate(raw),
         catch: (thrown) => message(thrown instanceof Error ? thrown : String(thrown)),
       }).pipe(
-        Effect.flatMap((result) =>
-          "then" in result
-            ? Effect.tryPromise({
-                try: () => result,
-                catch: (thrown) => message(thrown instanceof Error ? thrown : String(thrown)),
-              })
-            : Effect.succeed(result),
-        ),
         Effect.flatMap((result): Effect.Effect<ReadonlyArray<Edit>, InvalidValue | Failure> =>
           result.issues
             ? Effect.fail(invalid(result.issues.map(issueText).join("; ")))

@@ -412,8 +412,8 @@ describe("hooks", () => {
   });
 
   test("interrupting apply while afterEdit stores the change still publishes it, and a retry does not apply twice", async () => {
-    const started = Effect.runSync(Deferred.make<void>());
-    const release = Effect.runSync(Deferred.make<void>());
+    const started = Deferred.makeUnsafe<void>();
+    const release = Deferred.makeUnsafe<void>();
 
     const stored: Array<{
       readonly requestId: string | undefined;

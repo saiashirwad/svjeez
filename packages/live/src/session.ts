@@ -159,14 +159,14 @@ const makeSession = <R>({
         const program: Program = {
           ...compiled,
           render: (params) =>
-            Effect.flatMap(compiled.render(params), (rendered) =>
-              limits.maxSvgBytes !== undefined && bytes(rendered.svg) > limits.maxSvgBytes
-                ? Effect.fail(
-                    new RenderError({
-                      message: `The SVG is ${bytes(rendered.svg)} bytes, over the limit of ${limits.maxSvgBytes}.`,
-                    }),
-                  )
-                : Effect.succeed(rendered),
+            Effect.filterOrFail(
+              compiled.render(params),
+              (rendered) =>
+                limits.maxSvgBytes === undefined || bytes(rendered.svg) <= limits.maxSvgBytes,
+              (rendered) =>
+                new RenderError({
+                  message: `The SVG is ${bytes(rendered.svg)} bytes, over the limit of ${limits.maxSvgBytes}.`,
+                }),
             ),
         };
 
@@ -265,10 +265,11 @@ const makeSession = <R>({
       changes: SubscriptionRef.changes(ref),
       apply: (edits, opts = {}) =>
         lock.withPermit(
-          Effect.flatMap(SubscriptionRef.get(ref), (current) =>
-            opts.requestId !== undefined && current.requestIds.includes(opts.requestId)
-              ? Effect.succeed(current)
-              : attempt(edits, opts),
+          Effect.filterOrElse(
+            SubscriptionRef.get(ref),
+            (current) =>
+              opts.requestId !== undefined && current.requestIds.includes(opts.requestId),
+            () => attempt(edits, opts),
           ),
         ),
       render: (params) =>

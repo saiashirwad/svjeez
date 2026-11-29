@@ -1,5 +1,16 @@
 import cloudflare from "@cloudflare/oxlint-config";
+import { recommended } from "@effect/tsgo/oxlint-presets";
 import { defineConfig } from "oxlint";
+
+/** The packages written on Effect. Their tsconfig extends tsconfig.effect.json, for the same rules in the editor. */
+const EFFECT = [
+  "packages/bin/**",
+  "packages/dev/**",
+  "packages/icons/**",
+  "packages/live/**",
+  "packages/svjeez/**",
+  "site/**",
+];
 
 export default defineConfig({
   extends: [cloudflare],
@@ -27,6 +38,16 @@ export default defineConfig({
     "react-hooks/exhaustive-deps": "error",
   },
   overrides: [
+    {
+      // Effect's own rules, from the patched oxlint and tsrs that `bun install` sets up (see "prepare").
+      files: EFFECT,
+      plugins: [...(cloudflare.plugins ?? []), ...(recommended.plugins ?? [])],
+      rules: {
+        ...recommended.rules,
+        // effect marks FileSystem, Path, ChildProcess and BunRuntime unstable; this repo is built on them.
+        "effecttsgo/unstable-api-usage": "off",
+      },
+    },
     {
       files: ["packages/*/src/**/*.{ts,tsx}"],
       rules: {

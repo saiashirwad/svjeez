@@ -173,9 +173,7 @@ const setProp = (parsed: Parsed, e: Extract<Edit, { op: "set" }>) =>
     const existing = own(el.props, e.prop);
 
     if (existing && existing.kind !== "literal") {
-      return yield* Effect.fail(
-        new NotEditable({ target: e.target, prop: e.prop, reason: existing.kind }),
-      );
+      return yield* new NotEditable({ target: e.target, prop: e.prop, reason: existing.kind });
     }
     const value = yield* written(e.target, e.prop, e.value, existing);
 
@@ -198,9 +196,7 @@ const unsetProp = (parsed: Parsed, e: Extract<Edit, { op: "unset" }>) =>
     }
 
     if (existing.kind !== "literal") {
-      return yield* Effect.fail(
-        new NotEditable({ target: e.target, prop: e.prop, reason: existing.kind }),
-      );
+      return yield* new NotEditable({ target: e.target, prop: e.prop, reason: existing.kind });
     }
     const index = el.properties.indexOf(existing);
     const before = el.properties[index - 1];
@@ -298,20 +294,18 @@ const place = (
       const anchor = ids.includes(at.after) ? elementOf(parsed, at.after) : undefined;
 
       if (!anchor) {
-        return yield* Effect.fail(new UnknownId({ target: at.after }));
+        return yield* new UnknownId({ target: at.after });
       }
 
       return beside(direct(anchor), true);
     }
 
     if (!Number.isInteger(at) || at < 0 || at > ids.length) {
-      return yield* Effect.fail(
-        new InvalidValue({
-          target: parent.id,
-          prop: "",
-          issue: `at must be a whole number from 0 to ${ids.length}`,
-        }),
-      );
+      return yield* new InvalidValue({
+        target: parent.id,
+        prop: "",
+        issue: `at must be a whole number from 0 to ${ids.length}`,
+      });
     }
     const anchor = ids[at] ? elementOf(parsed, ids[at]) : undefined;
 
@@ -343,21 +337,25 @@ const insertElement = (parsed: Parsed, e: Extract<Edit, { op: "insert" }>) =>
     const { component, id, props = {}, from } = e.element;
 
     if (!COMPONENT.test(component)) {
-      return yield* Effect.fail(
-        new InvalidValue({ target: id, prop: "", issue: "this is not a function name" }),
-      );
+      return yield* new InvalidValue({
+        target: id,
+        prop: "",
+        issue: "this is not a function name",
+      });
     }
 
     if (!LOCAL_ID.test(id)) {
-      return yield* Effect.fail(
-        new InvalidValue({ target: id, prop: "id", issue: "an id is letters, digits, _ and -" }),
-      );
+      return yield* new InvalidValue({
+        target: id,
+        prop: "id",
+        issue: "an id is letters, digits, _ and -",
+      });
     }
     const full = parent.scope ? `${parent.scope}/${id}` : id;
     const clash = elementOf(parsed, full);
 
     if (clash) {
-      return yield* Effect.fail(new DuplicateId({ id: full, ranges: [clash.range, parent.range] }));
+      return yield* new DuplicateId({ id: full, ranges: [clash.range, parent.range] });
     }
     const text = yield* elementText(component, id, props, full);
 
@@ -418,13 +416,11 @@ const removeElement = (parsed: Parsed, e: Extract<Edit, { op: "remove" }>) =>
     const el = yield* need(parsed, e.target);
 
     if (el.parent === undefined) {
-      return yield* Effect.fail(
-        new InvalidValue({
-          target: e.target,
-          prop: "",
-          issue: "an element with no parent can't be removed",
-        }),
-      );
+      return yield* new InvalidValue({
+        target: e.target,
+        prop: "",
+        issue: "an element with no parent can't be removed",
+      });
     }
 
     return applyText(parsed.files, [yield* removal(parsed, el)]);
@@ -481,13 +477,11 @@ const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
     const el = yield* need(parsed, e.target);
 
     if (!LOCAL_ID.test(e.to)) {
-      return yield* Effect.fail(
-        new InvalidValue({
-          target: e.target,
-          prop: "id",
-          issue: "an id is letters, digits, _ and -",
-        }),
-      );
+      return yield* new InvalidValue({
+        target: e.target,
+        prop: "id",
+        issue: "an id is letters, digits, _ and -",
+      });
     }
 
     if (e.to === el.local) {
@@ -497,7 +491,7 @@ const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
     const clash = elementOf(parsed, full);
 
     if (clash) {
-      return yield* Effect.fail(new DuplicateId({ id: full, ranges: [clash.range, el.range] }));
+      return yield* new DuplicateId({ id: full, ranges: [clash.range, el.range] });
     }
     const code = src(parsed, el.idRange.file);
 
@@ -514,13 +508,11 @@ const renameElement = (parsed: Parsed, e: Extract<Edit, { op: "rename" }>) =>
       const head = rewritten.text.split("/")[0] ?? "";
 
       if (rewritten.fromScene && ref.scope && elementOf(parsed, `${ref.scope}/${head}`)) {
-        return yield* Effect.fail(
-          new InvalidValue({
-            target: e.target,
-            prop: "id",
-            issue: `ref("${ref.id}") in ${ref.scope} would point at that component's own "${head}", not at this element`,
-          }),
-        );
+        return yield* new InvalidValue({
+          target: e.target,
+          prop: "id",
+          issue: `ref("${ref.id}") in ${ref.scope} would point at that component's own "${head}", not at this element`,
+        });
       }
 
       edits.push({ ...ref.range, text: jsString(rewritten.text) });
@@ -622,9 +614,7 @@ export const edit = (
         const actual = text === undefined ? undefined : hash(text);
 
         if (expected !== actual) {
-          return yield* Effect.fail(
-            new StaleSource({ file, expected: expected ?? "", actual: actual ?? "" }),
-          );
+          return yield* new StaleSource({ file, expected: expected ?? "", actual: actual ?? "" });
         }
       }
     }
