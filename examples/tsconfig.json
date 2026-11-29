@@ -29,6 +29,7 @@
     "field-site",
     "dom-svelte",
     "live-editor",
+    "tab-player",
     "clocks/page.ts",
     "clocks/env.d.ts",
     "gpu-card/page.ts",
