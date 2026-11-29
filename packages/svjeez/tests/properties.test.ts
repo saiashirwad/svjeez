@@ -136,7 +136,7 @@ const timed = <T>(spec: TrackSpec<T>, duration: number) => {
   let setAt = -1;
 
   return spec.steps.flatMap((step) => {
-    // One set() an instant: several at one time crash emitSvg (the failing example at the end of this file).
+    // One set() an instant: several at one time crashed emitSvg (the example at the end of this file).
     const start = clock + Math.max(step.gap, step.ticks === 0 && setAt === clock ? 1 : 0) * TICK;
     const end = start + step.ticks * TICK;
 
@@ -532,8 +532,8 @@ test("FOUND: a looping scene shows the same picture five minutes in, whatever it
   holds(fc.property(sceneOf, (spec) => laps(spec, false)));
 });
 
-// FOUND: scene() takes this track, and emitSvg throws a bare Error ("Two keys of opacity are too close to tell apart").
-test.failing("FOUND: two set()s at the instant a loop wraps can be emitted", () => {
+// FOUND, now fixed: scene() takes this track, and emitSvg threw a bare Error ("Two keys of opacity are too close to tell apart").
+test("FOUND: two set()s at the instant a loop wraps can be emitted", () => {
   const model = scene({ size: [240, 160], duration: 0.25, title: "property" }, () =>
     shape({
       fill: "#3366cc",
