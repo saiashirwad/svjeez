@@ -35,6 +35,10 @@ Grounded in Emil Kowalski's and Jakub Krehel's motion principles, mapped to `svj
 ## Choreography and continuity
 
 - **One focal move per beat.** When code edits on the left and a graphic responds on the right, let the edit land *first*, wait `0.2s–0.4s`, then run the chart `morph()`. Moving both simultaneously splits attention.
+- **No premature spoilers.** Do not paint the winning item in accent color, add a special border to it, or visually single it out *before* the selection beat arrives. Keep sibling candidates at equal visual weight during divergence so convergence lands as an actual decision.
+- **Clean transition lanes (no crossing paths).** When items glide from one arrangement to another (such as a 1D row expanding into 2D quadrants), map neighbors to matching sides so moving objects never pass directly through or behind each other mid-flight.
+- **Stroke before fill.** When an outline draws onto the canvas, delay its under-curve or interior fill until the stroke finishes (or nears completion) so the fill never leaks ahead of the drawing pen.
+- **Avoid universal fade-up monotony.** Do not enter every shape, curve, and card with the same generic `offset: [0, 10]` fade-up. Match the entrance to the object's physical role (`draw` for paths, `ride()` for trajectories, `morph()` for transformations, `scale` from anchor for stems and bars).
 - **Prefer `morph()` over fade-swap.** When a chart reorders, an equation rearranges, or code edits in place, give shared nodes matching `key`s and call `morph()` (or `morph.between()`) so the eye tracks identity instead of re-parsing a new image.
 - **Preserve continuity across shots.** Use `series({ gap: -0.5, share: "stage" }, [...])` when an outer frame, pill, or element carries from one shot into the next.
 - **Move in reading order.** Left-to-right or top-to-bottom for pipelines, code, and equations; hub-to-destination for map routes.

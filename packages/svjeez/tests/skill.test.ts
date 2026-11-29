@@ -300,7 +300,14 @@ describe("svjeez-taste skill", () => {
     expect(front).toMatch(/^name: svjeez-taste$/m);
     expect(front).toMatch(/^description: \S/m);
     expect(taste.split("\n").length).toBeLessThanOrEqual(100);
-    expect(refFiles).toEqual(["copy.md", "design.md", "motion.md", "subject.md"]);
+    expect(refFiles).toEqual([
+      "aesthetics.md",
+      "copy.md",
+      "design.md",
+      "ideation.md",
+      "motion.md",
+      "subject.md",
+    ]);
 
     const unlinked = refFiles.filter((file) => !taste.includes(`](references/${file})`));
     expect(unlinked).toEqual([]);

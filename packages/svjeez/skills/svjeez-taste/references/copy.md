@@ -69,7 +69,8 @@ Copy earns screen time when the viewer genuinely cannot infer it from the pictur
 - **Concrete identifiers:** filenames (`sales.ts`), package names (`@svjeez/geo`), commands (`npm i svjeez`), code tokens.
 - **Invisible facts:** file size (`58 KB`), runtime cost (`0 bytes JS`), embed target (`<img src="film.svg" />`), build-measured diff counts.
 - **Direct labels on ambiguous parts:** naming a bar, node, or state (`Q1..Q4`, `total 61k`, `hit`, `miss`, `LIGHT`, `DARK`) right beside the geometry.
-- **A single plain opener or closer:** when a film needs one literal sentence to establish the premise (*"this whole film is one svg"*). One short clause, zero cleverness.
+- **Plain opener, chapter pivots, and closer:** when a film needs literal framing so a first-time viewer knows what the video is about (*"this whole film is one svg"*, *"Why models repeat the same idea"*). One short clause per slide, zero cleverness.
+- **Invisible-cause act subtitles (multi-act explainers):** one quiet line naming the non-visual mechanism behind a geometric shift (e.g. *"RLHF compresses wide pre-training into one peak"*), only when the picture alone cannot name the cause.
 
 ## Reading budget
 

@@ -27,19 +27,24 @@ From Edward Tufte: every visible stroke, fill, and glyph should carry informatio
 - **Strip chart junk.** When bars carry direct values above them, skip heavy gridlines, outer plot boxes, and redundant y-axis labels.
 - **Use `stack()`, `grid()`, `center()`, and `align()` for structure** instead of hand-nudging coordinates—layout stays honest when values or text change.
 
-## Typography
+## Micro-optical and geometric precision
 
-- **Two roles max per scene** (typically one sans for display/UI labels + one mono for code, filenames, numerals, and package names).
+Passing `svjeez check` guarantees shapes fit the canvas, not that they align optically. Inspect tight `@2x` or `@4x` crops for these craft failures:
+
+- **Bounding-box vs. optical alignment:** Do not place strikethroughs, underlines, arrows, or framing brackets blindly at a text node's nominal box center. Align strikethroughs to the actual x-height / cap-height optical midline (measured from the rendered SVG baseline), and optically center asymmetric glyph groups inside caliper brackets.
+- **Unnormalized specimen weight:** Sibling icons, badges, or geometric specimens must share one optical visual diameter (~36–40px, not a `50px` circle beside a `32px` square).
+- **Broken geometric relationships:** Keep arcs concentric with their pivots, taper math curves smoothly to the baseline instead of leaving vertical cliff walls at the canvas edges, align shaded region cutoffs to exact curve valleys/inflections, and match overlay stem endpoints to the exact pixel so underlying strokes never peek out.
+- **Accidental pareidolia:** Check dot clusters, node triads, and symmetric markers in `sheet.png` for unintended faces or awkward silhouettes; rearrange into deliberate grids, linear stacks, or honest coordinates.
+- **HiDPI / Retina rendering traps:** Always verify key frames at `--scale 2`. Short zero-width vertical `<line>` strokes animated via `pathLength="1"` / `stroke-dashoffset` (or vertical `<mask>` draws) can disappear in Chromium at `2×` DPR; prefer top-anchored `scale: [1, 0] → [1, 1]` hairline `rect()`s or discrete staggered dash pills for short vertical guides.
+
+## Typography and color
+
+For font pairing heuristics, 60 / 30 / 10 color balance, tinted dual-theme neutrals, and aesthetic registers, read [aesthetics.md](aesthetics.md). Keep these structural rules on every canvas:
+
+- **Two roles max per scene** (e.g. display/editorial face + mono for identifiers and numerals).
 - **Obvious scale steps.** Avoid pairing near-identical sizes (e.g. `16px` next to `18px`). Separate hero numerals/titles, primary labels, and quiet metadata clearly.
-- **Tune tracking by size.** Large display text (`>= 48px`) usually wants slight negative `letterSpacing` (`-0.03em` to `-0.05em` in px); small mono labels (`12–14px`) want `0` or slight positive tracking.
-- **Design for embed width, not canvas pixels.** A `1280×720` scene viewed at `640px` in a README halves every font size (`12px` becomes `6px`—unreadable). Check legibility scaled down to the real display size.
-
-## Color and dual-theme discipline
-
-- **Tight palette budget:** 1 `background`, 1 optional quiet `surface`, 1 primary `text`, 1 `muted`, 1 subtle `line`, and **1 primary accent** meaning "active / changed / look here." Add extra semantic accents only when distinct roles require them (syntax highlighting, equation variables, ok vs. error).
-- **Accent means attention.** Keep resting geometry neutral (`theme.strong` / `theme.muted`) so vivid color immediately marks the active bar, moving packet, or edited token.
-- **Keep color meanings stable.** If `theme.blue` marks the active bar in shot 1 and variable `a` in shot 2, keep semantic roles consistent within each graphic.
-- **Author `light` and `dark` tokens with care.** Never blindly invert hex codes. Verify contrast, line weight, and accent balance in both schemes with `svjeez check --browser` and `svjeez frames --color-scheme dark`.
+- **Tune tracking by size.** Large display text (`>= 28px`) usually wants slight negative `letterSpacing`; small mono labels (`11–13px`) want `0` or slight positive tracking.
+- **Design for embed width, not canvas pixels.** A `1280×720` scene viewed at `640px` in a README halves every font size (`12px` becomes `6px`—unreadable). Author at or near real display width (such as `720×420`) or size type explicitly for downscaling.
 
 ## Texture and depth
 
