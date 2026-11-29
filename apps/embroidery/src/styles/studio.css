@@ -750,6 +750,43 @@ button.ghost:hover {
   will-change: transform;
   contain: paint;
 }
+/* Age: layers drawn once, over the work, that show as the cloth gets older. */
+.aged {
+  pointer-events: none;
+}
+.age-fade {
+  opacity: calc(var(--age, 0) * 0.45);
+}
+/* Each wear event carries when it is born (--born), how fast it shows (--rate) and how far it spreads (--grow). */
+.age-wear .ev {
+  --on: calc(var(--age, 0) - var(--born));
+  opacity: clamp(0, calc(var(--on) * var(--rate)), 1);
+  transform: scale(calc(1 + var(--grow) * clamp(0, var(--on), 0.5)));
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.range.age {
+  margin: 12px 0 0 8px;
+}
+.chip.lamp {
+  padding-inline: 8px;
+}
+.chip.lamp svg {
+  width: 16px;
+  height: 16px;
+}
+/* The lamp's glow: a soft pool of light that follows the pointer over the cloth, under the work. */
+.glow {
+  align-self: start;
+  justify-self: start;
+  width: 70%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, #fff0c8, transparent);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
 .card svg {
   display: block;
   width: 100%;

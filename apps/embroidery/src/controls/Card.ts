@@ -2,7 +2,9 @@ import type { Html } from "@effect/ui/html";
 import { paceIds, StudioMessage } from "../app/state.ts";
 import type { StudioModel } from "../app/state.ts";
 import { pinked } from "../ui/pinked.ts";
+import { Lamp } from "../ui/Lamp.ts";
 import { WriteSvg } from "../ui/Svg.ts";
+import { HEIRLOOM } from "../work/card.ts";
 import { Actions } from "./Actions.ts";
 
 const PINKED = pinked(40, 0.9);
@@ -20,6 +22,8 @@ export const Card = (
     readonly svg: string;
     /** Whether the drawing is the one for the model, not the last while a newer one is on its way. */
     readonly settled: boolean;
+    /** The layers of age over the card, drawn once. */
+    readonly aged: ReadonlyArray<string>;
   },
 ) =>
   h.div.class("stage").children(
@@ -30,10 +34,20 @@ export const Card = (
           h.div
             .class("card")
             .style({ clipPath: PINKED })
+            .onMount(Lamp({ on: model.lamp }))
             .children(
               h.div.class("ground").onMount(WriteSvg({ svg: options.cloth })),
+              // The lamp's glow on the cloth, under the work.
+              h.div.class("glow"),
               // Its own layer, so the needle's repaints never raster the cloth.
               h.div.class("needlework").onMount(WriteSvg({ svg: options.svg })),
+              // Age over the work, as it shows through the thread too: each layer is shown by CSS.
+              HEIRLOOM.map((layer, i) =>
+                h.div
+                  .key(layer)
+                  .class("aged", `age-${layer}`)
+                  .onMount(WriteSvg({ svg: options.aged[i] ?? "" })),
+              ),
             ),
         ),
         h.i.class("dpin", "left"),
@@ -92,6 +106,26 @@ export const Card = (
               .on("click", StudioMessage.PickedPace({ pace }))
               .children(pace),
           ),
+          h.button
+            .class("chip", "lamp")
+            .attrs({
+              type: "button",
+              title: "Light the card with the cursor",
+              "aria-label": "lamp",
+              "aria-pressed": String(model.lamp),
+            })
+            .on("click", StudioMessage.ToggledLamp())
+            .children(
+              h.svg.attrs({ viewBox: "0 0 24 24", "aria-hidden": "true" }).children(
+                h.circle.attrs({ cx: "12", cy: "12", r: "4.2", fill: "currentColor" }),
+                h.path.attrs({
+                  d: "M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1",
+                  stroke: "currentColor",
+                  "stroke-width": "1.8",
+                  "stroke-linecap": "round",
+                }),
+              ),
+            ),
         ),
         Actions(h, model),
       ),

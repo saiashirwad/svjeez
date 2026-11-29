@@ -235,6 +235,24 @@ export type WeaveId = keyof typeof WEAVES;
 export const PACES = { slow: 30, steady: 16, quick: 8 } as const;
 export type Pace = keyof typeof PACES;
 
+/** How readily each thread fades with age: red dyes go first, greens turn, gold and ivory keep best. */
+export const FADES = {
+  gold: 0.8,
+  saffron: 1,
+  ivory: 0.5,
+  magenta: 1.2,
+  green: 1.1,
+} as const satisfies Record<Slot, number>;
+
+/** How readily the cloth's own dye fades. */
+export const GROUND_FADE = 0.7;
+
+/** A colour as CSS after `age` (0 new to 1 decades old) at a dye's `rate`: paler, duller and a little yellowed. */
+export const aged = (css: string, age: number, rate: number) =>
+  age === 0
+    ? css
+    : `color-mix(in oklab, ${css}, oklch(from ${css} calc(l + 0.1) calc(c * 0.45) 85) ${(age * rate * 42).toFixed(1)}%)`;
+
 /**
  * Each of a slot's tones as CSS: a skein's own tones, or tones derived from its base in OKLCH; then pulled toward
  * the base as the sheen drops, since matte yarn barely changes with the angle of its floats.
@@ -243,6 +261,7 @@ export const tonesOf = (
   skein: Skein,
   slot: Slot,
   sheen: number,
+  age = 0,
 ): Array<readonly [name: string, css: string]> => {
   const derive = (dl: number, dc: number) =>
     `oklch(from ${skein.base} calc(l + ${dl}) calc(c * ${dc}) h)`;
@@ -257,12 +276,16 @@ export const tonesOf = (
         };
   return TONES.map((tone) => [
     `${slot}-${tone}`,
-    `color-mix(in oklab, ${raw.base}, ${raw[tone]} ${Math.round(sheen * 100)}%)`,
+    aged(
+      `color-mix(in oklab, ${raw.base}, ${raw[tone]} ${Math.round(sheen * 100)}%)`,
+      age,
+      FADES[slot],
+    ),
   ]);
 };
 
 /** A slot's tones as custom properties, for a style attribute. */
-export const toneCSS = (skein: Skein, slot: Slot, sheen: number) =>
-  tonesOf(skein, slot, sheen)
+export const toneCSS = (skein: Skein, slot: Slot, sheen: number, age: number) =>
+  tonesOf(skein, slot, sheen, age)
     .map(([name, css]) => `--${name}: ${css};`)
     .join("");

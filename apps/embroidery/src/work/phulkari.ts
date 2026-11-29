@@ -17,7 +17,16 @@ export interface Silk {
   readonly base: Color;
   readonly light: Color;
   readonly glint: Color;
+  /** The same silk as each bin of float directions sees it, when a lamp lights them differently. */
+  readonly binned?: ReadonlyArray<Silk>;
 }
+
+/** The directions of floats are told apart in this many bins over 0-180 degrees. */
+export const BINS = 8;
+
+/** A float direction's bin: bin 0 runs across and bin BINS/2 down, so the common 0 and 90 degrees sit on a bin's centre. */
+export const binOf = (angle: number) =>
+  Math.round((((angle % 180) + 180) % 180) / (180 / BINS)) % BINS;
 
 /** An area filled with floats running at one angle (degrees; 0 runs across, 90 runs down). */
 export interface Patch {
@@ -49,12 +58,15 @@ const random = (seed: number) => {
   };
 };
 
-/** One float: from a to b, and how brightly it catches the light (0 deep to 3 glint). */
+/** One float: from a to b, and the tone the hand left it in (0 deep to 3 glint) before the light moves it. */
 interface Float {
   readonly a: Pt;
   readonly b: Pt;
   readonly tone: number;
 }
+
+/** The tone a float is scattered around: the light, which turns with its direction, lifts or sinks it from here. */
+const NEUTRAL = 1.35;
 
 /** The floats that fill one patch, row by row, alternating direction like the needle. */
 const floats = (patch: Patch, weave: Weave, salt: number): Array<Float> => {
@@ -68,8 +80,6 @@ const floats = (patch: Patch, weave: Weave, salt: number): Array<Float> => {
   const vs = rings.flat().map((p) => p[1]);
   const [top, bottom] = [Math.min(...vs), Math.max(...vs)];
   const width = weave.pitch * 0.86;
-  /** How the light falls: floats across the cloth catch it; floats down it fall into shadow. */
-  const lit = Math.abs(Math.cos(t)) * 1.5 + 0.6;
   const result: Array<Float> = [];
   let row = 0;
   for (let v = top + weave.pitch / 2; v < bottom; v += weave.pitch, row++) {
@@ -103,7 +113,7 @@ const floats = (patch: Patch, weave: Weave, salt: number): Array<Float> => {
         if (end - x > width * 0.5) {
           const mid = (x + end) / 2;
           const sheen = Math.sin((mid + v * 0.6) / 37 + salt) * 0.55;
-          const tone = Math.max(0, Math.min(3, Math.round(lit + sheen + (rng() - 0.5) * 0.9)));
+          const tone = Math.max(0, Math.min(3, Math.round(NEUTRAL + sheen + (rng() - 0.5) * 0.9)));
           rowFloats.push({ a: out([x, v]), b: out([end, v]), tone });
         }
         x = end + Math.max(0.9, width * 0.55);
@@ -126,7 +136,7 @@ const pathData = (fs: ReadonlyArray<Float>) =>
 
 const TONES = ["deep", "base", "light", "glint"] as const;
 
-/** Group patches by silk (worked one silk at a time, in the order given) and each silk's floats by tone. */
+/** Group patches by silk (worked one silk at a time, in the order given) and each silk's floats by tone and direction. */
 const layers = (patches: ReadonlyArray<Patch>, weave: Weave) => {
   const silks: Array<Silk> = [];
   for (const p of patches) {
@@ -136,12 +146,21 @@ const layers = (patches: ReadonlyArray<Patch>, weave: Weave) => {
   }
   return silks.flatMap((silk) => {
     const fs = patches.flatMap((p) =>
-      p.silk === silk ? floats(p, weave, patches.indexOf(p)) : [],
+      p.silk === silk
+        ? floats(p, weave, patches.indexOf(p)).map((f) => ({
+            ...f,
+            bin: silk.binned ? binOf(p.angle) : 0,
+          }))
+        : [],
     );
-    return TONES.flatMap((tone, k) => {
-      const own = fs.filter((f) => f.tone === k);
-      return own.length > 0 ? [{ silk, tone, d: pathData(own) }] : [];
-    });
+    return TONES.flatMap((tone, k) =>
+      Array.from({ length: silk.binned ? BINS : 1 }, (_, bin) => {
+        const own = fs.filter((f) => f.tone === k && f.bin === bin);
+        return own.length > 0
+          ? [{ paint: (silk.binned?.[bin] ?? silk)[tone], d: pathData(own) }]
+          : [];
+      }).flat(),
+    );
   });
 };
 
@@ -201,7 +220,7 @@ interface Ply {
   readonly widen?: number;
 }
 
-/** Patches of satin-darned silk: each silk's floats, one path per tone. */
+/** Patches of satin-darned silk: each silk's floats, one path per tone and float direction. */
 export const satin = ({ patches, weave, ply }: SatinProps): SceneElement => {
   const width = weave.pitch * 0.86;
   return group(
@@ -209,7 +228,7 @@ export const satin = ({ patches, weave, ply }: SatinProps): SceneElement => {
       group([
         shape({
           geometry: path.parse(l.d),
-          stroke: { paint: l.silk[l.tone], width: r1(width), cap: "round" },
+          stroke: { paint: l.paint, width: r1(width), cap: "round" },
         }),
         ply &&
           shape({

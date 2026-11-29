@@ -2,19 +2,36 @@
 /**
  * The studio's card as svjeez scenes: Dori's border of running-stitch rails and bagh lozenges, and a pattern inside
  * it, worked on a transparent canvas over a cloth (`swatch` at `CARD_SIZE`) that is drawn apart, so the needle's
- * repaints never reach the cloth. Every silk is painted with tokens named `<slot>-<tone>` and the cloth with
- * `ground`, so the page recolours a drawing by setting those CSS variables, without drawing it again.
+ * repaints never reach the cloth. Every silk is painted with tokens named `<slot>-<tone>-a<bin>` (the bin of its
+ * floats' direction, which the lamp lights) and the cloth with `ground`, so the page recolours a drawing by
+ * setting those CSS variables, without drawing it again.
  */
-import { ease, group, path, scene, shape, span, track } from "svjeez";
+import {
+  alpha,
+  ease,
+  group,
+  linear,
+  noise,
+  path,
+  polygon,
+  random,
+  rect,
+  scene,
+  shape,
+  span,
+  spline,
+  track,
+} from "svjeez";
 import type { Color, Span, Token } from "svjeez";
 import { cloth, worked } from "./cloth.ts";
 import { lozengeBand, sideBand, silk } from "./embroidery.ts";
+import { wearOf } from "./heirloom.ts";
 import { GROUNDS, PACES, SLOTS } from "./materials.ts";
-import type { Finish, Pace, Slot, WeaveId } from "./materials.ts";
+import type { Finish, Pace, Slot, TONES, WeaveId } from "./materials.ts";
 import { imported } from "./imported.ts";
 import { patterns } from "./patterns.ts";
 import type { Pattern } from "./patterns.ts";
-import { route } from "./phulkari.ts";
+import { BINS, route, shiftPatch } from "./phulkari.ts";
 import type { Patch, Pt, Silk, Weave } from "./phulkari.ts";
 
 type PatternId = keyof typeof patterns | "image";
@@ -49,15 +66,27 @@ export const ground: Token = {
   dark: GROUNDS.madder.c,
 };
 
-/** A slot's silk, each tone the CSS variable `--<slot>-<tone>`; Dori's own silk is what it shows unstyled. */
+/** A slot's silk, each tone in each bin the CSS variable `--<slot>-<tone>-a<bin>`; Dori's own silk is what it shows unstyled. */
 const tokened = (slot: Slot): Silk => {
-  const tone = (name: keyof Silk): Token => ({
+  const tone = (name: (typeof TONES)[number], bin = ""): Token => ({
     kind: "token",
-    name: `${slot}-${name}`,
+    name: `${slot}-${name}${bin}`,
     light: silk[slot][name],
     dark: silk[slot][name],
   });
-  return { deep: tone("deep"), base: tone("base"), light: tone("light"), glint: tone("glint") };
+  const bin = (at: number): Silk => ({
+    deep: tone("deep", `-a${at}`),
+    base: tone("base", `-a${at}`),
+    light: tone("light", `-a${at}`),
+    glint: tone("glint", `-a${at}`),
+  });
+  return {
+    deep: tone("deep"),
+    base: tone("base"),
+    light: tone("light"),
+    glint: tone("glint"),
+    binned: Array.from({ length: BINS }, (_, at) => bin(at)),
+  };
 };
 const painted = new Map<Silk, Silk>(SLOTS.map((slot) => [silk[slot], tokened(slot)]));
 const tint = (ps: ReadonlyArray<Patch>): Array<Patch> =>
@@ -277,6 +306,153 @@ export const thumbnail = (pattern: PatternId, finish: Finish, weave: WeaveId) =>
       ]),
   );
 };
+
+/** The layers age lays over the card: the sun's fade, and the wear that is born one event at a time. */
+export const HEIRLOOM = ["fade", "wear"] as const;
+
+/** Dull colours of old things: tea and its tide-mark, scorch of the dark, and thread worn pale. */
+const TEA = "#8F6A35";
+const TIDE = "#6E4A1E";
+const SHADE = "#20150D";
+const WORN = "#D9BE86";
+
+/** Points joined by lines, as path data. */
+const line = (pts: ReadonlyArray<Pt>) =>
+  `M${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}`;
+
+/** One layer of age on a transparent canvas, drawn once for a pattern and a hand: CSS shows it by how old the cloth is. */
+export const heirloom = (layer: (typeof HEIRLOOM)[number], pattern: PatternId, seed: number) =>
+  scene(
+    { size: CARD_SIZE, title: "Age", desc: `The ${layer} of an old cloth.`, duration: 1 },
+    () => {
+      const [width, height] = CARD_SIZE;
+      if (layer === "fade") {
+        // Sun finds some of the cloth more than the rest: the window the cloth hung by is on a side the hand picks.
+        const sun = random(`heirloom-${seed}-sun`);
+        return shape({
+          geometry: rect(width, height),
+          fill: noise({
+            frequency: [0.0045, 0.006],
+            seed: 14 + seed,
+            octaves: 3,
+            stops: [
+              [0, "#F4E8CF00"],
+              [0.5, "#F4E8CF00"],
+              [0.8, "#F4E8CF55"],
+              [1, "#F8EFDAB0"],
+            ],
+          }),
+          mask: shape({
+            geometry: rect(width, height),
+            fill: linear({
+              angle: sun() * 360,
+              stops: [
+                [0, "#FFFFFFFF"],
+                [1, "#FFFFFF38"],
+              ],
+            }),
+          }),
+        });
+      }
+      // Only the outlines of the work matter here, so the thread is any.
+      const placed = stagesOf({
+        pattern,
+        pitch: 2.3,
+        float: 15,
+        finish: "none",
+        weave: "khaddar",
+      })
+        .flat()
+        .flatMap((piece) => piece.patches.map((patch) => shiftPatch(patch, piece.at)));
+      return group(
+        wearOf({ patches: placed, size: CARD_SIZE, seed }).map((wear, i) => {
+          // The id carries when it is born and how it shows, which the page turns into CSS variables on it.
+          const id = `e${i}~${wear.born.toFixed(3)}~${wear.rate.toFixed(1)}~${wear.grow.toFixed(2)}`;
+          switch (wear.kind) {
+            case "stain": {
+              const geometry = spline(wear.outline, { closed: true });
+              return group({ id }, [
+                shape({ geometry, fill: alpha(TEA, 0.1 * wear.strength) }),
+                shape({
+                  geometry,
+                  stroke: {
+                    paint: alpha(TIDE, 0.55 * wear.strength),
+                    width: wear.rim,
+                    join: "round",
+                  },
+                }),
+              ]);
+            }
+            case "fold": {
+              const crease = path.parse(wear.segments.map(line).join(""));
+              return group({ id }, [
+                shape({
+                  geometry: crease,
+                  offset: [1.6, 0.8],
+                  stroke: { paint: alpha(SHADE, 0.26 * wear.strength), width: 1.4 },
+                }),
+                shape({
+                  geometry: crease,
+                  stroke: { paint: alpha("#FFF2D2", 0.22 * wear.strength), width: 1.6 },
+                }),
+              ]);
+            }
+            case "worn":
+              return group({ id }, [
+                shape({ geometry: polygon(wear.haze), fill: alpha(WORN, 0.4) }),
+                shape({
+                  geometry: path.parse(line(wear.gap)),
+                  stroke: { paint: alpha(SHADE, 0.55), width: 1.1, cap: "round" },
+                }),
+                shape({
+                  geometry: path.parse(wear.ends.map(line).join("")),
+                  stroke: { paint: alpha("#E6D3A0", 0.85), width: 0.9, cap: "round" },
+                }),
+              ]);
+            case "hole":
+              return group({ id }, [
+                shape({
+                  geometry: polygon(wear.halo),
+                  stroke: { paint: alpha("#E9D9B0", 0.4), width: 1.6, join: "round" },
+                  fill: alpha(SHADE, 0.12),
+                }),
+                shape({ geometry: polygon(wear.outline), fill: alpha("#1A0F08", 0.88) }),
+                shape({
+                  geometry: path.parse(wear.fray.map(line).join("")),
+                  stroke: { paint: alpha(WORN, 0.7), width: 0.7, cap: "round" },
+                }),
+              ]);
+            case "darn": {
+              const thread =
+                wear.thread === "cotton" ? "#BFAE8A" : painted.get(silk[wear.thread])!.base;
+              return group({ id }, [
+                shape({ geometry: polygon(wear.box), fill: alpha(SHADE, 0.3) }),
+                shape({
+                  geometry: path.parse(wear.warp.map(line).join("")),
+                  stroke: { paint: thread, width: 1.2 },
+                  opacity: 0.8,
+                }),
+                shape({
+                  geometry: path.parse(wear.weft.map(line).join("")),
+                  stroke: { paint: thread, width: 1.4, cap: "round" },
+                }),
+              ]);
+            }
+            default: {
+              const [from, ...rest] = wear.curve;
+              return shape({
+                id,
+                geometry: path.parse(
+                  `M${from[0].toFixed(1)} ${from[1].toFixed(1)}C${rest.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")}`,
+                ),
+                stroke: { paint: alpha(WORN, 0.9), width: 1.1, cap: "round" },
+              });
+            }
+          }
+        }),
+      );
+    },
+  );
 
 /** A patch of cloth for the picker, in a dye or, left out, the chosen ground. */
 export const swatch = (weave: WeaveId, size: readonly [number, number], dye: Color = ground) =>

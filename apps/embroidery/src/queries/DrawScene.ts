@@ -2,7 +2,7 @@ import { Query } from "@effect/ui";
 import { Effect, Schema } from "effect";
 import { emitSvg } from "svjeez/render";
 import { FinishName, HexText, PaceName, PatternName, WeaveName } from "../app/state.ts";
-import { card, stitched, swatch, thumbnail } from "../work/card.ts";
+import { card, HEIRLOOM, heirloom, stitched, swatch, thumbnail } from "../work/card.ts";
 
 const CardLook = Schema.Struct({
   pattern: PatternName,
@@ -15,7 +15,7 @@ const CardLook = Schema.Struct({
   image: Schema.Finite,
 });
 
-/** What to draw: the card, at rest or worked in at a pace, a pattern's thumbnail, or a patch of cloth. */
+/** What to draw: the card, at rest or worked in at a pace, a pattern's thumbnail, a layer of age, or a patch of cloth. */
 const Spec = Schema.Union([
   Schema.TaggedStruct("Card", { look: CardLook }),
   Schema.TaggedStruct("Stitch", { look: CardLook, pace: PaceName, masked: Schema.Boolean }),
@@ -23,6 +23,13 @@ const Spec = Schema.Union([
     pattern: PatternName,
     finish: FinishName,
     weave: WeaveName,
+    image: Schema.Finite,
+  }),
+  Schema.TaggedStruct("Heirloom", {
+    layer: Schema.Literals(HEIRLOOM),
+    pattern: PatternName,
+    seed: Schema.Finite,
+    /** Which imported image the pattern "image" is. */
     image: Schema.Finite,
   }),
   Schema.TaggedStruct("Swatch", {
@@ -53,11 +60,20 @@ export class DrawScene extends Query.Service<DrawScene>()("embroidery/DrawScene"
             ? stitched(spec.look, spec.pace, spec.masked)
             : spec._tag === "Thumbnail"
               ? thumbnail(spec.pattern, spec.finish, spec.weave)
-              : swatch(spec.weave, spec.size, spec.dye ?? undefined);
+              : spec._tag === "Heirloom"
+                ? heirloom(spec.layer, spec.pattern, spec.seed)
+                : swatch(spec.weave, spec.size, spec.dye ?? undefined);
       const resolve = Object.fromEntries(
         Object.keys(drawn.tokens).map((name) => [name, "inherit"]),
       );
-      return { svg: emitSvg(drawn, { prefix, resolve }) };
+      const svg = emitSvg(drawn, { prefix, resolve, ids: spec._tag === "Heirloom" });
+      // A wear event's id is `e<n>~<born>~<rate>~<grow>`: the page shows it from those, as CSS variables on it.
+      return {
+        svg: svg.replaceAll(
+          / data-svz-id="e\d+~([\d.]+)~([\d.]+)~([\d.]+)"/g,
+          ' class="ev" style="--born:$1;--rate:$2;--grow:$3"',
+        ),
+      };
     }),
   );
 }

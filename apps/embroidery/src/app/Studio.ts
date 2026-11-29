@@ -3,16 +3,17 @@ import { Html } from "@effect/ui/html";
 import { Effect, Option, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { DrawScene } from "../queries/DrawScene.ts";
-import { CARD_SIZE, stitchSeconds } from "../work/card.ts";
+import { CARD_SIZE, HEIRLOOM, stitchSeconds } from "../work/card.ts";
 import { GROUNDS, WEAVES, YARNS } from "../work/materials.ts";
 import { Card } from "../controls/Card.ts";
+import { Age } from "../controls/Age.ts";
 import { Cloths, dyeArgs, patchArgs } from "../controls/Cloths.ts";
 import { Patterns, shownPatterns, thumbArgs } from "../controls/Patterns.ts";
 import { Pins } from "../controls/Pins.ts";
 import { Ranges } from "../controls/Ranges.ts";
 import { Ways } from "../controls/Ways.ts";
 import { Yarns } from "../controls/Yarns.ts";
-import { RootStyle } from "../ui/Svg.ts";
+import { drawnFor, RootStyle } from "../ui/Svg.ts";
 import {
   CopyCode,
   CopyLink,
@@ -45,6 +46,21 @@ const cardArgs = (model: StudioModel) => {
       };
 };
 
+/** The layers of age for the card's pattern, each by the hand that worked it. */
+const agedArgs = (model: StudioModel) => {
+  const { pattern, seed } = cardLook(model.look);
+  return HEIRLOOM.map((layer) => ({
+    spec: {
+      _tag: "Heirloom" as const,
+      layer,
+      pattern,
+      seed: seed ?? 3,
+      image: pattern === "image" ? model.image : 0,
+    },
+    prefix: `age-${layer}-`,
+  }));
+};
+
 const StudioDef = Html.component({
   name: "Studio",
   model: StudioModel,
@@ -53,6 +69,8 @@ const StudioDef = Html.component({
   queries: {
     card: { query: DrawScene, args: ({ model }) => cardArgs(model) },
     // The cloth is drawn apart from the work, once per weave, so the needle never repaints it.
+    // The layers age lays over the card are drawn once per pattern and hand; CSS shows them as the cloth ages.
+    aged: { queryMany: DrawScene, args: ({ model }) => agedArgs(model) },
     cloth: {
       query: DrawScene,
       args: ({ model }) => ({
@@ -104,6 +122,13 @@ export const Studio = StudioDef.make({
       ToggledSlot: ({ slot }) => $.evolve({ open: model.open === slot ? null : slot }),
       DyedOwn: ({ slot, colour }) => choose({ ...look, [slot]: colour }),
       Tuned: ({ key, value }) => choose({ ...look, [key]: value }),
+      // Age only recolours and fades what is laid over the card, so the needle goes on.
+      PickedAge: ({ age }) => {
+        const { age: _, ...rest } = look;
+        const next = age > 0 ? { ...rest, age } : rest;
+        return $.set({ ...model, look: next }).run(SaveLook.make({ look: next }));
+      },
+      ToggledLamp: () => $.evolve({ lamp: !model.lamp }),
       PickedFinish: ({ finish }) => choose({ ...look, finish }),
       PickedWeave: ({ weave }) => choose({ ...look, weave }),
       PickedGround: ({ ground }) => choose({ ...look, ground }),
@@ -177,6 +202,7 @@ export const Studio = StudioDef.make({
           Card(h, model, {
             cloth: Option.getOrUndefined(AsyncResult.value(h.queries.cloth))?.svg ?? "",
             svg: Option.getOrUndefined(AsyncResult.value(h.queries.card))?.svg ?? "",
+            aged: agedArgs(model).map((args) => drawnFor(h.queries.aged, args)),
             settled:
               AsyncResult.isSuccess(h.queries.card) && !AsyncResult.isWaiting(h.queries.card),
           }),
@@ -194,6 +220,7 @@ export const Studio = StudioDef.make({
                 ),
             ),
             Cloths(h, model, h.queries.patches, h.queries.dyes),
+            Age(h, model),
             h.h2.children(
               "Thread",
               h.span

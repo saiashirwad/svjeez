@@ -62,6 +62,8 @@ export const Look = Schema.Struct({
   sheen: apart(Schema.Finite),
   finish: apart(FinishName),
   hand: apart(Schema.Finite),
+  /** How old the cloth looks, 0 new to 1 decades old; left out, it is new. */
+  age: apart(Schema.Finite),
   gold: apart(SlotSkein),
   saffron: apart(SlotSkein),
   ivory: apart(SlotSkein),
@@ -95,6 +97,8 @@ export const StudioModel = Schema.Struct({
   copies: Schema.Finite,
   /** The colour whose skein picker is open under its colourway. Not part of the look, so not in the address. */
   open: Schema.NullOr(SlotName),
+  /** Whether the cursor is a lamp over the card. Not part of the look, so not in the address. */
+  lamp: Schema.Boolean,
   /** How many images have been imported; each is a new drawing, so the count is part of what a drawing is cached by. */
   image: Schema.Finite,
   /** Why the last import failed. */
@@ -112,6 +116,8 @@ export const StudioMessage = UiSchema.TaggedEnum({
   ToggledSlot: { slot: SlotName },
   DyedOwn: { slot: SlotName, colour: HexText },
   Tuned: { key: Tuning, value: Schema.Finite },
+  PickedAge: { age: Schema.Finite },
+  ToggledLamp: {},
   PickedFinish: { finish: FinishName },
   PickedWeave: { weave: WeaveName },
   PickedGround: { ground: GroundName },
@@ -147,6 +153,7 @@ export const initialModel = (): StudioModel => {
     copied: null,
     copies: 0,
     open: null,
+    lamp: false,
     image: imported.pattern ? 1 : 0,
     note: null,
   };
