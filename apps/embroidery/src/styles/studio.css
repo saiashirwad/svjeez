@@ -1,0 +1,951 @@
+:root {
+  --ui: #2a0f16;
+  --panel: #3a1720;
+  --hair: #e9ba6238;
+  --stitch: #e9ba6280;
+  --txt: #fbebcf;
+  --mut: #dcc3a4;
+  --acc: #e9ba62;
+  --heart: #c6416e;
+  /* Khaddar: the hand-spun cotton the film is worked on. */
+  --khaddar:
+    repeating-linear-gradient(90deg, #12060a1a 0 1.1px, transparent 1.1px 5.5px),
+    repeating-linear-gradient(0deg, #f3c9a409 0 0.8px, transparent 0.8px 4.5px);
+  /* Running stitch: the gold dashes of the border rails. */
+  --run: repeating-linear-gradient(90deg, var(--acc) 0 8px, transparent 8px 12px);
+  --lozenge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath d='M10 0 20 12 10 24 0 12Z' fill='%23e9ba62'/%3E%3Cpath d='M10 1.5 18.5 12H10Z' fill='%23f8da8a'/%3E%3Cpath d='M10 22.5 1.5 12H10Z' fill='%23b07a2c'/%3E%3Cpath d='M10 7 14.2 12 10 17 5.8 12Z' fill='%23c6416e'/%3E%3C/svg%3E");
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--khaddar), var(--ui);
+  color: var(--txt);
+  font:
+    15px/1.4 "Alegreya Sans",
+    system-ui,
+    sans-serif;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+.app {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr) 310px;
+  min-height: 100vh;
+}
+aside.right {
+  border-right: 0;
+  border-left: 1.5px dashed var(--stitch);
+}
+aside {
+  background: var(--khaddar), var(--panel);
+  border-right: 1.5px dashed var(--stitch);
+  padding: 20px 18px 40px;
+  overflow: auto;
+  max-height: 100vh;
+  position: sticky;
+  top: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair) transparent;
+}
+main {
+  padding: 18px 22px 40px;
+}
+h2 {
+  font:
+    500 14px/18px "Alegreya Sans SC",
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+  color: var(--txt);
+  margin: 22px 0 10px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+h2::before {
+  content: "";
+  width: 8px;
+  height: 10px;
+  background: var(--lozenge) center / contain no-repeat;
+  flex: none;
+}
+/* The current choice, quiet and on one line: it truncates rather than wrap or push. */
+h2 .readout {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 14px "Alegreya Sans";
+  letter-spacing: 0;
+  color: var(--mut);
+}
+h2::after {
+  content: "";
+  flex: 1 0 12px;
+  height: 1.5px;
+  background: var(--run);
+  opacity: 0.35;
+}
+
+aside > h2:first-child {
+  margin-top: 0;
+}
+
+/* Chips: little stitched tags. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  border: 1px dashed var(--hair);
+  background: #00000022;
+  color: var(--txt);
+  border-radius: 3px;
+  padding: 4px 10px;
+  font-size: 14.5px;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.chip:hover {
+  border-color: var(--stitch);
+}
+.chip[aria-pressed="true"] {
+  border: 1.5px dashed var(--acc);
+  padding: 3.5px 9.5px;
+  background: #e9ba621c;
+  color: var(--acc);
+}
+
+/* Skeins: wound thread, with its paper band. */
+.dots {
+  display: inline-flex;
+  gap: 2px;
+}
+/* Swatches are always drawn as silk; only the thread tags show their own thread. */
+.tx {
+  --ply: 3px;
+  --halo: 0 0 0 transparent;
+  --wind: repeating-linear-gradient(
+    -62deg,
+    #ffffff30 0 calc(var(--ply) * 0.3),
+    transparent 0 var(--ply)
+  );
+  --gloss: linear-gradient(90deg, #00000055, #ffffff40 42%, transparent 56%, #00000055);
+}
+:root[data-finish="fuzz"] .tx:not([data-finish]),
+.tx[data-finish="fuzz"] {
+  --wind:
+    repeating-linear-gradient(-50deg, #ffffff16 0 calc(var(--ply) * 0.5), #0000001c 0 var(--ply)),
+    repeating-linear-gradient(40deg, #ffffff0d 0 1px, transparent 0 3px);
+  --gloss: linear-gradient(90deg, #00000038, transparent 40%, transparent 60%, #00000038);
+}
+:root[data-finish="twist"] .tx:not([data-finish]),
+.tx[data-finish="twist"] {
+  --wind: repeating-linear-gradient(
+    -38deg,
+    #ffffff48 0 calc(var(--ply) * 0.45),
+    #00000038 0 var(--ply)
+  );
+  --gloss: linear-gradient(90deg, #00000048, #ffffff22 45%, transparent 58%, #00000048);
+}
+:root[data-finish="couch"] .tx:not([data-finish]),
+.tx[data-finish="couch"] {
+  --wind:
+    repeating-linear-gradient(90deg, transparent 0 5px, #0000006a 5px 6.5px),
+    repeating-linear-gradient(0deg, #ffffff38 0 0.8px, transparent 0 1.8px);
+  --gloss: linear-gradient(90deg, #00000080, #ffffffa0 38%, #ffffff18 52%, #00000080);
+}
+.dots i,
+.skein,
+.strand {
+  background: var(--wind), var(--gloss), var(--c);
+  box-shadow: var(--halo);
+}
+.cloths {
+  display: grid;
+  grid-template-columns: repeat(3, 68px);
+  justify-content: space-between;
+  gap: 12px 10px;
+  padding: 4px 6px 2px;
+}
+.patch {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform: rotate(var(--tilt));
+  transition: transform 0.18s;
+}
+.patch .cut,
+.dyecloth .cut {
+  display: block;
+}
+.patch {
+  filter: drop-shadow(0 0 0.6px #e9ba6260) drop-shadow(0 4px 5px #000a);
+}
+.patch svg,
+.dyecloth svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.patch .cut svg {
+  filter: contrast(1.15);
+}
+.patch:hover {
+  transform: rotate(0deg) translateY(-2px);
+}
+/* The chosen cloth lifts and is tacked round in gold running stitch; the rest sit back. The stitch is on the
+   button, not the cut, so the pinking clip-path never trims it. */
+.patch {
+  position: relative;
+}
+.patch:not([aria-pressed="true"]) .cut {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.patch:hover .cut {
+  opacity: 1;
+}
+.patch[aria-pressed="true"] {
+  transform: rotate(0deg) translateY(-3px);
+}
+.patch[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1.5px dashed var(--acc);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.dyes {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 5px;
+  align-items: center;
+  margin-top: 12px;
+}
+.dyecloth {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.dyecloth {
+  filter: drop-shadow(0 0 0.6px #e9ba6260) drop-shadow(0 2px 2px #0009);
+}
+.dyecloth:hover {
+  transform: translateY(-2px);
+}
+.dyecloth {
+  position: relative;
+}
+.dyecloth[aria-pressed="true"] {
+  transform: translateY(-2px);
+}
+.dyecloth[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1.5px dashed var(--acc);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.ways {
+  display: grid;
+  gap: 6px;
+}
+.way {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 7px 12px;
+  border: 1px dashed var(--hair);
+  border-radius: 3px;
+  background: #00000022;
+  cursor: pointer;
+  font-size: 15.5px;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.way:hover {
+  border-color: var(--stitch);
+}
+.way .name {
+  flex: 1;
+  align-self: stretch;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font-size: 15.5px;
+  color: inherit;
+}
+.way .name:focus-visible,
+.spool:focus-visible {
+  outline: 1px dashed var(--acc);
+  outline-offset: 2px;
+}
+.way[aria-pressed="true"],
+.way[data-on="true"] {
+  border: 1.5px dashed var(--acc);
+  padding: 6.5px 11.5px;
+  background: #e9ba621c;
+  color: var(--acc);
+}
+.spools {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+/* A wooden spool: two turned flanges and the silk wound between them. */
+.spool {
+  position: relative;
+  width: 18px;
+  height: 30px;
+}
+button.spool {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.spool[aria-expanded="true"] {
+  outline: 1.5px dashed var(--acc);
+  outline-offset: 3px;
+}
+/* A colour worked apart from its colourway carries a gold bead on its spool. */
+.spool[data-apart="true"] i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: var(--acc);
+  box-shadow: 0 0 0 1px #0007;
+}
+.spool::before,
+.spool::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(#d7ad78, #9a6a3e);
+  box-shadow: 0 1px 1px #0006;
+}
+.spool::before {
+  top: 0;
+}
+.spool::after {
+  bottom: 0;
+}
+.spool i {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  top: 4px;
+  bottom: 4px;
+  background:
+    repeating-linear-gradient(-8deg, #ffffff2c 0 1px, transparent 1px 2.6px),
+    linear-gradient(90deg, #00000060, #ffffff40 40%, transparent 56%, #00000060), var(--c);
+}
+.way:hover .spool i,
+.spool:hover i {
+  filter: brightness(1.06);
+}
+.strand {
+  display: inline-block;
+  width: 16px;
+  border-radius: 999px;
+  flex: none;
+}
+.dots i {
+  width: 6px;
+  height: 13px;
+  border-radius: 3px;
+}
+.cloth {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--khaddar), var(--c);
+  box-shadow:
+    inset 0 0 0 1px #0000004d,
+    0 0 0 1px #e9ba6230;
+}
+.slot {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 4px 4px 2px;
+}
+.slot > span {
+  font-size: 14.5px;
+  color: var(--mut);
+}
+.skeins {
+  display: flex;
+  gap: 5px;
+}
+.skein {
+  position: relative;
+  width: 20px;
+  height: 26px;
+  border: 0;
+  padding: 0;
+  border-radius: 6px / 9px;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.skein::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: 10px;
+  height: 6px;
+  background: #f4e9ce;
+  opacity: 0.85;
+  border-radius: 1px;
+}
+.skein:hover {
+  transform: translateY(-2px);
+}
+.skein[aria-pressed="true"] {
+  transform: translateY(-2px);
+  outline: 1.5px dashed var(--acc);
+  outline-offset: 2px;
+}
+.skein.dye {
+  --c: conic-gradient(from 30deg, #c6416e, #d86e2f, #d9a243, #4c8259, #3e6e8c, #5b79b8, #c6416e);
+}
+.skein.dye[aria-pressed="true"] {
+  --c: var(--own);
+}
+.skein input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+}
+.tones {
+  grid-column: 2;
+  position: relative;
+  display: flex;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.tones i {
+  flex: 1;
+}
+.tones::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--wind);
+}
+
+/* The thread's tuning: set under the yarn chips, behind a hairline, and quieter than they are. */
+.tuning {
+  margin: 12px 0 0 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--hair);
+}
+/* Sliders: a line of running stitch, worked up to a lozenge. */
+.range {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 10px;
+  align-items: center;
+  font-size: 13.5px;
+  color: var(--mut);
+}
+.finishes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 6px;
+  border: 1px dashed var(--hair);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.finishes button {
+  padding: 3px 0;
+  border: 0;
+  background: #00000022;
+  color: var(--mut);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.finishes button + button {
+  border-left: 1px dashed var(--hair);
+}
+.finishes button[aria-pressed="true"] {
+  background: #e9ba621c;
+  color: var(--acc);
+  box-shadow: inset 0 0 0 1px var(--acc);
+}
+.again {
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--mut);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.again:hover {
+  color: var(--acc);
+}
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  background:
+    linear-gradient(var(--acc), var(--acc)) 0 0 / var(--p, 50%) 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--stitch) 0 5px, transparent 5px 9px);
+}
+input[type="range"]::-moz-range-track {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--stitch) 0 5px, transparent 5px 9px);
+}
+input[type="range"]::-moz-range-progress {
+  height: 2px;
+  background: var(--acc);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 18px;
+  margin-top: -8px;
+  border: 0;
+  background: var(--lozenge) center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px #0008);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 15px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--lozenge) center / contain no-repeat;
+}
+input[type="range"]:focus-visible {
+  outline: 1px dashed var(--acc);
+  outline-offset: 2px;
+}
+.work {
+  display: grid;
+  gap: 0;
+}
+.progress {
+  height: 2px;
+  margin: 14px 2px 0;
+  background: repeating-linear-gradient(90deg, var(--hair) 0 8px, transparent 8px 12px);
+}
+.progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--run);
+}
+.progress i.go {
+  animation: fill var(--dur) linear forwards;
+}
+@keyframes fill {
+  to {
+    width: 100%;
+  }
+}
+.frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.sew {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--acc);
+  color: var(--ui);
+  border: 0;
+  border-radius: 3px;
+  padding: 10px 22px 10px 16px;
+  font:
+    500 17px Fraunces,
+    serif;
+  cursor: pointer;
+  outline: 1.5px dashed #2a0f1680;
+  outline-offset: -6px;
+  box-shadow: 0 6px 18px #0006;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+.sew:hover {
+  background: #f4cc7e;
+  transform: translateY(-1px);
+}
+.sew svg {
+  width: 22px;
+  height: 22px;
+}
+.sew.busy svg {
+  animation: sew 0.9s ease-in-out infinite;
+}
+@keyframes sew {
+  50% {
+    transform: translate(2px, -2px);
+  }
+}
+.needle {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: needle var(--dur) linear var(--at) forwards;
+}
+@keyframes needle {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Keep and share: secondary to Stitch, set off from it by a stitched rule. */
+.actions {
+  display: flex;
+  gap: 6px;
+  padding-left: 18px;
+  border-left: 1.5px dashed var(--hair);
+}
+button.act {
+  background: var(--acc);
+  color: var(--ui);
+  border: 0;
+  border-radius: 3px;
+  padding: 7px 13px;
+  min-width: 86px;
+  text-align: center;
+  font-size: 14.5px;
+  cursor: pointer;
+  outline: 1px dashed #2a0f1690;
+  outline-offset: -4px;
+}
+button.act:hover {
+  background: #f4cc7e;
+}
+button.ghost {
+  background: transparent;
+  color: var(--acc);
+  border: 1px dashed var(--stitch);
+  outline: 0;
+}
+button.ghost:hover {
+  background: #e9ba6214;
+}
+
+.stage {
+  display: block;
+  max-width: calc((100vh - 120px) * 720 / 640);
+  margin: 0 auto;
+}
+/* The card is a cloth cut with pinking shears: the shadow is a filter on the wrapper, since clip-path clips box-shadow. */
+.pinned {
+  position: relative;
+}
+.cutout {
+  filter: drop-shadow(0 0 0.6px #e9ba6260) drop-shadow(0 10px 14px #000a);
+}
+/* A dressmaker's pin: a steel shaft under a round head, leaning in over the cloth. */
+.dpin {
+  position: absolute;
+  top: 4px;
+  width: 14px;
+  height: 42px;
+  transform-origin: 7px 7px;
+  transform: rotate(var(--lean));
+  filter: drop-shadow(2px 3px 1.5px #0008);
+  pointer-events: none;
+}
+.dpin::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  bottom: 0;
+  width: 2px;
+  border-radius: 0 0 1px 1px;
+  background: linear-gradient(90deg, #f4f6f8, #9aa3ad 50%, #4b535c);
+}
+.dpin::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, #ffffffb0 0 12%, transparent 34%),
+    radial-gradient(circle at 50% 50%, var(--head), color-mix(in srgb, var(--head) 60%, black));
+}
+.dpin.left {
+  left: 5%;
+  --lean: -24deg;
+  --head: var(--heart);
+}
+.dpin.right {
+  right: 5%;
+  --lean: 22deg;
+  --head: var(--acc);
+}
+.card {
+  background: var(--ui);
+}
+/* The cloth and the work share one box; the work is its own compositing layer. */
+.card {
+  display: grid;
+}
+.card > * {
+  grid-area: 1 / 1;
+}
+.needlework {
+  will-change: transform;
+  contain: paint;
+}
+/* Age: layers drawn once, over the work, that show as the cloth gets older. */
+.aged {
+  pointer-events: none;
+}
+.age-fade {
+  opacity: calc(var(--age, 0) * 0.45);
+}
+/* Each wear event carries when it is born (--born), how fast it shows (--rate) and how far it spreads (--grow). */
+.age-wear .ev {
+  --on: calc(var(--age, 0) - var(--born));
+  opacity: clamp(0, calc(var(--on) * var(--rate)), 1);
+  transform: scale(calc(1 + var(--grow) * clamp(0, var(--on), 0.5)));
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.range.age {
+  margin: 12px 0 0 8px;
+}
+.chip.lamp {
+  padding-inline: 8px;
+}
+.chip.lamp svg {
+  width: 16px;
+  height: 16px;
+}
+/* The lamp's glow: a soft pool of light that follows the pointer over the cloth, under the work. */
+.glow {
+  align-self: start;
+  justify-self: start;
+  width: 70%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, #fff0c8, transparent);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pins {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.pin {
+  border: 1px dashed var(--stitch);
+  border-radius: 3px;
+  padding: 5px;
+  cursor: pointer;
+  background: #00000022;
+  position: relative;
+}
+.pin img {
+  display: block;
+  width: 100%;
+  border-radius: 2px;
+}
+.pin span {
+  display: block;
+  font-size: 13.5px;
+  color: var(--mut);
+  padding: 5px 2px 1px;
+}
+.pin button {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 20px;
+  height: 20px;
+  background: var(--ui);
+  color: var(--acc);
+  border: 1px dashed var(--stitch);
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+}
+.patterns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.patterns button {
+  padding: 3px;
+  border: 1px dashed var(--hair);
+  border-radius: 3px;
+  background: #00000022;
+  cursor: pointer;
+  color: var(--mut);
+  font-size: 12.5px;
+}
+.patterns button:hover {
+  border-color: var(--stitch);
+}
+.patterns button[aria-pressed="true"] {
+  border: 1.5px dashed var(--acc);
+  padding: 2.5px;
+  color: var(--acc);
+}
+.patterns svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+}
+.patterns .tile {
+  position: relative;
+}
+.patterns .tile button {
+  width: 100%;
+}
+.patterns .add {
+  display: block;
+  padding: 3px;
+  border: 1px dashed var(--hair);
+  border-radius: 3px;
+  background: #00000022;
+  color: var(--mut);
+  text-align: center;
+  cursor: pointer;
+}
+.patterns .add:hover {
+  border-color: var(--stitch);
+}
+.patterns .add b {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 600 / 530;
+  font-size: 28px;
+  font-weight: 300;
+}
+.patterns .replace {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: #000000aa;
+  color: var(--mut);
+  font-size: 11px;
+  cursor: pointer;
+}
+.patterns input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.patterns .note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--mut);
+  font-size: 12px;
+}
+.patterns span {
+  display: block;
+  padding: 3px 0 1px;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+@media (max-width: 1180px) {
+  .app {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+  aside.right {
+    grid-column: 2;
+    position: static;
+    max-height: none;
+    border-left: 0;
+    border-top: 1.5px dashed var(--stitch);
+  }
+}
+@media (max-width: 860px) {
+  aside.right {
+    grid-column: 1;
+  }
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  aside {
+    min-width: 0;
+  }
+  aside {
+    position: static;
+    max-height: none;
+    border-right: 0;
+    border-bottom: 1.5px dashed var(--stitch);
+  }
+  .stage {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "embroidery",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5191",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --conditions @svjeez/source"
+  },
+  "dependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@4ac356c",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@4ac356c",
+    "d3-contour": "^4.0.2",
+    "effect": "^4.1.4",
+    "svjeez": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/d3-contour": "^3.0.6",
+    "@typescript/native": "npm:typescript@7.1.0-dev.20261128.1",
+    "vite": "8.3.5"
+  }
+}

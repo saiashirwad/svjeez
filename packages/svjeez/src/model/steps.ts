@@ -592,6 +592,14 @@ const heldOf = <T>(
     } else if (keys.length === 1 && segment.start === 0) {
       keys[0] = { ...last, value: segment.value };
     } else if (contiguous && last.t + nudge > period + EPSILON) {
+      const before = keys.at(-2);
+
+      // A set() already took the nudge before the end: this one at the same instant only replaces its value.
+      if (before && before.t >= last.t - nudge - EPSILON) {
+        keys[keys.length - 1] = { ...last, value: segment.value };
+        current = segment.value;
+        continue;
+      }
       keys[keys.length - 1] = { ...last, t: last.t - nudge, ease: ease.hold };
       keys.push({ t: period, value: segment.value, ease: DEFAULT_EASE });
     } else {

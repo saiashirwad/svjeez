@@ -35,7 +35,7 @@ interface Stops {
 
 /** `down` rounds each stop to the tick at or before its time, so a step that lands at t is already in force at t. */
 const percents = (lane: string, keys: ReadonlyArray<Key>, period: Seconds, down = false): Stops => {
-  for (const places of [3, 4]) {
+  for (const places of [3, 4, 5, 6]) {
     const at = keys.map((key) => (key.t / period) * 100);
 
     const out = at.map(
