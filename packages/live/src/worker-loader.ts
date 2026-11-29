@@ -1,13 +1,13 @@
 import { Effect, Layer } from "effect";
 import type { StandardSchemaV1 } from "svjeez";
 import { asError, failure } from "./commonjs.ts";
-import { CompileError, RenderError } from "./errors.ts";
+import { CompileError, RenderError } from "./schema.ts";
 import { schemaOf, NO_PARAMS } from "./param-schema.ts";
 import type { Program, Rendered } from "./program.ts";
 import { GUARD, HOST, Runner, isGenerated, libraryPath } from "./runner.ts";
 import type { Modules } from "./runner.ts";
 
-import type { JsonObject } from "./types.ts";
+import type { JsonObject } from "./schema.ts";
 import { descriptionOf, replyOf, validationOf } from "./worker-json.ts";
 import type { Described } from "./worker-json.ts";
 
@@ -70,7 +70,7 @@ const hostSource = (modules: Modules, ids: boolean): string => {
   const addons = modules.libraries.filter((name) => !name.startsWith("svjeez"));
 
   return `import { parse } from "${libraryPath("svjeez/params")}";
-import { isScene, isComponent, componentMeta, isStandardJsonSchema, emitSvg, SceneError } from "${libraryPath("svjeez/render")}";
+import { isScene, isComponent, componentMeta, isStandardJsonSchema, emitBuild, SceneError } from "${libraryPath("svjeez/render")}";
 import { reset } from "${GUARD}";
 import * as entry from ${JSON.stringify(modules.entry)};
 ${others.map((path, i) => `import * as other${i} from ${JSON.stringify(path)};`).join("\n")}
@@ -100,9 +100,7 @@ const valuesOf = (declared, given) => {
 const draw = (given) => {
   const made = typeof entry.default === "function" ? entry.default(valuesOf(entry.params, given)) : entry.default;
   if (!isScene(made)) throw new SceneError("The entry needs a scene as its default export.");
-  const warnings = [];
-  const drawn = emitSvg(made, { ids: ${ids}, onWarning: (warning) => warnings.push(warning) });
-  return { svg: drawn, warnings };
+  return emitBuild(made, { ids: ${ids} });
 };
 export default {
   async fetch(request) {
@@ -202,7 +200,12 @@ const render = (
         });
       }
 
-      return { svg: reply.svg, warnings: reply.warnings ?? [] };
+      return {
+        svg: reply.svg,
+        warnings: reply.warnings ?? [],
+        lanes: reply.lanes ?? [],
+        ...(reply.clock && { clock: reply.clock }),
+      };
     },
     catch: (thrown) =>
       thrown instanceof RenderError

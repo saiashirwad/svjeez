@@ -28,7 +28,7 @@ export const dev = Command.make(
 
     const { dev: serve } = yield* attempt(() => import("../dev"));
 
-    yield* Effect.scoped(
+    return yield* Effect.scoped(
       serve({
         file: values.file,
         command: hostOf().self ?? [process.execPath, ...process.execArgv, entry.file],

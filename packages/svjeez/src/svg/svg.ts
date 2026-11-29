@@ -254,11 +254,16 @@ const outline = (geometry: Geometry, at: Vec): Drawn => {
 const held = <T>(lane: Lane<T>, duration: number, values: (value: T) => ChannelValues) => {
   const period = lane.period ?? duration;
 
-  const keys = lane.keys.map((key, index): Held => ({
-    t: key.t,
-    values: values(key.value),
-    ease: lane.keys[index + 1]?.ease ?? DEFAULT_EASE,
-  }));
+  const keys = lane.keys.map((key, index): Held => {
+    const next = lane.keys[index + 1];
+
+    return {
+      t: key.t,
+      values: values(key.value),
+      ease: next?.ease ?? DEFAULT_EASE,
+      ...(next?.source && { source: next.source }),
+    };
+  });
 
   const first = indexed(keys, 0, "Animation keys");
   const last = indexed(keys, keys.length - 1, "Animation keys");
@@ -314,7 +319,14 @@ const report = (ctx: Ctx, slot: string, lane: CssLane): void => {
     }
     const start = (isHold(key.ease) ? next.t : key.t) * scale;
 
-    return [{ start, duration: Math.max(0, next.t * scale - start) }];
+    return [
+      {
+        start,
+        duration: Math.max(0, next.t * scale - start),
+        ease: key.ease ?? DEFAULT_EASE,
+        ...(key.source && { source: key.source }),
+      },
+    ];
   });
 
   if (spans.length === 0) {
@@ -323,6 +335,7 @@ const report = (ctx: Ctx, slot: string, lane: CssLane): void => {
 
   const record: LaneReport = {
     key: current.key,
+    ...(current.name !== undefined && { name: current.name }),
     ...(current.source && { source: current.source }),
     lane: slot,
     backend: lane.backend,

@@ -8,7 +8,9 @@ import type { TransitionOptions } from "../author/track";
 import { num } from "./format";
 import { isCurved, splitCurve } from "./curve";
 import type { Controls } from "./curve";
-import type { Animated, ClockMark, Key, Lane, Vec } from "./ir";
+import type { Animated, ClockMark, Key, Lane, Source, Vec } from "./ir";
+import { sourceFrom } from "../author/identity";
+import { caller } from "../svg/traced";
 import { isLane } from "./lane";
 import { endSlope, isCurveFn, isSpring, sampleCurve } from "../author/spring";
 import type { Curve, Spring } from "../author/spring";
@@ -22,6 +24,8 @@ export interface Step<V> {
   readonly values: Partial<V>;
   readonly restore?: ReadonlyArray<keyof V>;
   readonly until?: Seconds;
+  /** Where the call that wrote it was, when tracing. */
+  readonly source?: Source;
 }
 
 /** Options of `loop()`. */
@@ -36,11 +40,21 @@ export interface PassageData<V> {
   readonly period?: Seconds;
   /** Where in its cycle a loop starts: the lane at t shows the unshifted loop at t + phase. */
   readonly phase?: Seconds;
-  readonly rewind?: { readonly duration: Seconds; readonly ease: Curve };
+  readonly rewind?: {
+    readonly duration: Seconds;
+    readonly ease: Curve;
+    readonly source?: Source;
+  };
   readonly repeated?: boolean;
 }
 
 const MAX_UNROLLED = 20_000;
+
+const here = (): { readonly source?: Source } => {
+  const at = caller();
+
+  return at ? { source: sourceFrom(at) } : {};
+};
 
 const time = (value: Seconds, what: string): Seconds => {
   if (!Number.isFinite(value) || value < 0) {
@@ -99,7 +113,7 @@ export class Passage<V extends object> {
   to(values: Partial<V>, when: When, { curve = DEFAULT_EASE }: TransitionOptions = {}): Passage<V> {
     const interval = transitionInterval(when, curve, "to()");
 
-    return this.#push({ ...interval, ease: curve, values });
+    return this.#push({ ...interval, ease: curve, values, ...here() });
   }
 
   set(values: Partial<V>, when: When): Passage<V> {
@@ -109,7 +123,13 @@ export class Passage<V extends object> {
       );
     }
 
-    return this.#push({ start: time(when.start, "set()"), duration: 0, ease: ease.hold, values });
+    return this.#push({
+      start: time(when.start, "set()"),
+      duration: 0,
+      ease: ease.hold,
+      values,
+      ...here(),
+    });
   }
 
   loop(period: Seconds, options?: LoopOptions): Passage<V> {
@@ -217,7 +237,7 @@ export class Passage<V extends object> {
 
     this.#open("rewind()");
 
-    return this.#with({ rewind: { duration, ease: curve } });
+    return this.#with({ rewind: { duration, ease: curve, ...here() } });
   }
 
   #open(what: string): void {
@@ -278,6 +298,7 @@ export const mapped = <V extends object, K extends keyof V, U>(
               ease: step.ease,
               values: pick(step.values),
               ...(step.until !== undefined && { until: step.until }),
+              ...(step.source && { source: step.source }),
             },
       ),
   };
@@ -349,6 +370,7 @@ interface Held<T> {
   readonly value: T;
   readonly ease: Ease;
   readonly via?: Controls;
+  readonly source?: Source;
 }
 
 interface Segment<T> {
@@ -357,6 +379,7 @@ interface Segment<T> {
   readonly ease: Ease;
   readonly value: T;
   readonly via?: Controls;
+  readonly source?: Source;
 }
 
 interface Written<T> {
@@ -391,9 +414,11 @@ const segmentsOf = <T>(
   let current = initial;
   let moving: Moving | undefined;
   let last = 0;
+  let source: Source | undefined;
 
-  const apply = (segment: Segment<T>): void => {
+  const apply = (written: Segment<T>): void => {
     const from = current;
+    const segment = source ? { ...written, source } : written;
 
     out.push(segment);
     current = segment.value;
@@ -460,6 +485,7 @@ const segmentsOf = <T>(
         ease: key.ease ?? DEFAULT_EASE,
         value: parts.join(key.values),
         ...(key.via && { via: key.via }),
+        ...(source && { source }),
       });
     });
 
@@ -473,6 +499,8 @@ const segmentsOf = <T>(
   steps.forEach((step, index) => {
     const value = step.values.value;
     const curve = step.ease;
+
+    source = step.source;
 
     if (step.restore) {
       if (!same(current, initial)) {
@@ -507,6 +535,8 @@ const segmentsOf = <T>(
   if (data.rewind && !same(current, initial)) {
     const start = clockEnd - data.rewind.duration;
     const curve = data.rewind.ease;
+
+    source = data.rewind.source;
 
     if (start < last - EPSILON) {
       throw new SceneError(
@@ -545,11 +575,18 @@ const heldOf = <T>(
 
     if (segment.duration >= nudge) {
       const via = segment.via && { via: segment.via };
+      const from = segment.source && { source: segment.source };
 
       if (contiguous) {
-        keys[keys.length - 1] = { t: last.t, value: last.value, ease: segment.ease, ...via };
+        keys[keys.length - 1] = {
+          t: last.t,
+          value: last.value,
+          ease: segment.ease,
+          ...via,
+          ...from,
+        };
       } else {
-        keys.push({ t: segment.start, value: current, ease: segment.ease, ...via });
+        keys.push({ t: segment.start, value: current, ease: segment.ease, ...via, ...from });
       }
       keys.push({ t: segment.start + segment.duration, value: segment.value, ease: DEFAULT_EASE });
     } else if (keys.length === 1 && segment.start === 0) {
@@ -807,6 +844,7 @@ const written = <T>(
           value: key.value,
           ease: before.ease,
           ...(before.via && { via: before.via }),
+          ...(before.source && { source: before.source }),
         }
       : { t: key.t * scale, value: key.value };
   });

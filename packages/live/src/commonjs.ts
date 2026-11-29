@@ -1,5 +1,5 @@
 import { transform } from "sucrase";
-import { CompileError } from "./errors.ts";
+import { CompileError } from "./schema.ts";
 import { programOf } from "./program.ts";
 import type { Namespace, Program } from "./program.ts";
 

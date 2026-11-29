@@ -2,11 +2,14 @@ import { channelsOf, valueOf } from "./channels";
 import type { Channel, ChannelValue, ChannelValues } from "./channels";
 import { easeAt } from "../model/ease-at";
 import { EPSILON } from "../model/time";
+import type { Source } from "../model/ir";
 import type { Ease, Seconds } from "../model/time";
 import { blendPaths } from "../model/paths";
 import { isNumber } from "../model/guards";
 
 export interface Key {
+  /** Where the motion that starts at this key was written, when tracing. */
+  readonly source?: Source;
   readonly t: Seconds;
   readonly values: ChannelValues;
   readonly ease: Ease;

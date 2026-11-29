@@ -1,5 +1,5 @@
 import { BunRuntime } from "@effect/platform-bun";
-import { Console, Effect, FileSystem, Function, Path } from "effect";
+import { Console, Effect, FileSystem, Path } from "effect";
 import { emitSvg, isScene, validateSvg } from "svjeez/render";
 import { ScriptError } from "../../../scripts/errors";
 import { layer as services } from "../../../scripts/services";
@@ -36,7 +36,7 @@ Effect.gen(function* () {
             }
             throw new Error(`"${scene}" must export a scene, SVG string, or factory.`);
           },
-          catch: Function.identity,
+          catch: (cause) => new ScriptError({ message: `Loading "${scene}" threw.`, cause }),
         });
 
         const { errors } = validateSvg(svg);

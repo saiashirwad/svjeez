@@ -11,6 +11,7 @@
   "type": "module",
   "scripts": {
     "postinstall": "bun run --filter svjeez-site sync",
+    "prepare": "effect-tsgo patch --no-typescript --oxlint --tsrs",
     "check": "bun run lint && bun run format:check && bun run typecheck",
     "lint": "oxlint . --deny-warnings --report-unused-disable-directives",
     "lint:fix": "oxlint . --fix",
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@cloudflare/oxlint-config": "^0.2.0",
     "@effect/platform-bun": "^4.1.4",
+    "@effect/tsgo": "0.74.1",
     "@oxlint/plugins": "^1.95.0",
     "@types/bun": "latest",
     "@types/node": "^26.6.11",

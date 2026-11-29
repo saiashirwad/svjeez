@@ -431,7 +431,7 @@ const markerTime = (
   }
 
   if (name === "" || !Number.isNaN(Number(name))) {
-    return Effect.succeed(undefined);
+    return Effect.undefined;
   }
 
   const known = Object.keys(markers);

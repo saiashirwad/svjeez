@@ -13,3 +13,5 @@ examples/field-site/dist
 examples/field-site/.alchemy
 examples/dom-svelte/.svelte-check
 apps/*/dist
+packages/dev/test/.work-*
+packages/dev/test/.chains-*

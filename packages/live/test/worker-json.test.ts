@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { SvgWarning } from "svjeez/render";
+import type { LaneReport } from "svjeez/render";
 import { schemaOf, toJson } from "../src/param-schema.ts";
 import { descriptionOf, replyOf, validationOf } from "../src/worker-json.ts";
 
@@ -32,21 +32,28 @@ test("worker descriptions validate nested param declarations before conversion",
   ).toThrow("Invalid worker description");
 });
 
-test("worker replies preserve warnings and reject malformed warning fields", () => {
-  const warning = {
-    severity: "warning",
+test("worker replies preserve warnings, lanes and clock, and reject malformed fields", () => {
+  const lane = {
     key: "box",
-    message: "approximation",
-    source: { file: "scene.ts", line: 1, column: 2 },
-  } satisfies SvgWarning;
-  expect(replyOf({ svg: "<svg/>", warnings: [warning] })).toEqual({
+    lane: "opacity",
+    backend: "css",
+    spans: [{ start: 0, duration: 1 }],
+  } satisfies LaneReport;
+  const reply = {
     svg: "<svg/>",
-    warnings: [warning],
-  });
+    warnings: ["approximation"],
+    lanes: [lane],
+    clock: { duration: 1, loop: true },
+  };
+  expect(replyOf(reply)).toEqual(reply);
   expect(() => replyOf({ svg: 7 })).toThrow("Invalid worker render reply");
-  expect(() => replyOf({ warnings: [{ ...warning, severity: "error" }] })).toThrow(
+  expect(() => replyOf({ warnings: [{ message: "approximation" }] })).toThrow(
     "Invalid worker render reply",
   );
+  expect(() => replyOf({ lanes: [{ ...lane, backend: "canvas" }] })).toThrow(
+    "Invalid worker render reply",
+  );
+  expect(() => replyOf({ clock: { duration: "1" } })).toThrow("Invalid worker render reply");
 });
 
 test("worker validation decodes success and issue paths, and never accepts an error as success", () => {

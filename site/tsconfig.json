@@ -1,8 +1,8 @@
 {
-  "extends": "astro/tsconfigs/strict",
+  "extends": ["astro/tsconfigs/strict", "../tsconfig.effect.json"],
   "compilerOptions": {
     "noUncheckedIndexedAccess": true,
-    "types": ["bun"],
+    "types": ["bun", "vite/client"],
     "customConditions": ["@svjeez/source"],
     "paths": {
       "@examples/*": ["../examples/*"]

@@ -72,6 +72,8 @@ export interface Lane<T> {
 }
 
 export interface Key<T> {
+  /** Where the motion that ends at this key was written, when tracing. */
+  readonly source?: Source;
   readonly t: Seconds;
   readonly value: T;
   readonly ease?: Ease;

@@ -1,24 +1,29 @@
 import {
+  Builder,
   Denied,
   Rejected,
   Session,
   browserRunner,
+  renderBuild,
   defaultAllowlist,
   defineEdit,
 } from "@svjeez/live";
 import type {
   CompileError,
+  Description,
   Edit,
   EditError,
+  Files,
   JsonObject,
   ParseError,
+  Parsed,
   RawInput,
   RenderError,
   State,
   StorageError,
 } from "@svjeez/live";
 
-import { Effect, Layer, ManagedRuntime, Match, Result, SubscriptionRef } from "effect";
+import { Effect, Layer, ManagedRuntime, Match, Result, Stream, SubscriptionRef } from "effect";
 import { font } from "svjeez";
 import type { StandardSchemaV1 } from "svjeez";
 
@@ -89,24 +94,38 @@ const recolorInput: StandardSchemaV1<RecolorInput> = {
   },
 };
 
+/** What the editor draws from: a state whose source parses. A session that rejects a failed build holds no other. */
+export interface Editing {
+  readonly files: Files;
+  readonly revision: number;
+  readonly parsed: Parsed;
+  readonly describe: Description;
+}
+
+const editingOf = ({ files, revision, source }: State): Result.Result<Editing, ParseError> =>
+  source._tag === "Parsed"
+    ? Result.succeed({ files, revision, parsed: source.parsed, describe: source.describe })
+    : Result.fail(source.error);
+
 /** A custom edit: swap one hex color for another on every editable prop in the scene, in one batch. */
 export const recolor = defineEdit({
   name: "recolor",
   input: recolorInput,
   expand: ({ from, to }, state) =>
     Effect.succeed(
-      Object.values(state.describe.nodes).flatMap((node) =>
-        Object.entries(node.props).flatMap(([prop, p]): Array<Edit> =>
-          p.editable && isString(p.value) && p.value.toLowerCase() === from.toLowerCase()
-            ? [{ op: "set", target: node.id, prop, value: to }]
-            : [],
-        ),
+      (state.source._tag === "Parsed" ? Object.values(state.source.describe.nodes) : []).flatMap(
+        (node) =>
+          Object.entries(node.props).flatMap(([prop, p]): Array<Edit> =>
+            p.editable && isString(p.value) && p.value.toLowerCase() === from.toLowerCase()
+              ? [{ op: "set", target: node.id, prop, value: to }]
+              : [],
+          ),
       ),
     ),
 });
 
 /** The distinct hex colors written as literals anywhere in the scene. */
-export const colorsIn = (state: State): ReadonlyArray<string> => {
+export const colorsIn = (state: Editing): ReadonlyArray<string> => {
   const found = new Set<string>();
 
   for (const node of Object.values(state.describe.nodes)) {
@@ -121,7 +140,7 @@ export const colorsIn = (state: State): ReadonlyArray<string> => {
 };
 
 /** `note2`, `note3`, … the first id nothing uses yet. */
-export const freshId = (state: State, base: string): string => {
+export const freshId = (state: Editing, base: string): string => {
   let n = 2;
 
   while (state.describe.nodes[`${base}${n}`]) {
@@ -138,10 +157,10 @@ export interface Rendered {
 }
 
 export interface Engine {
-  /** The session's state: it changes whenever a batch is kept. */
-  readonly state: SubscriptionRef.SubscriptionRef<State>;
-  readonly apply: (edits: ReadonlyArray<Edit>) => Promise<Outcome<State>>;
-  readonly recolor: (from: string, to: string) => Promise<Outcome<State>>;
+  /** The session's state, then each one a kept batch makes. */
+  readonly changes: Stream.Stream<Editing>;
+  readonly apply: (edits: ReadonlyArray<Edit>) => Promise<Outcome<Editing>>;
+  readonly recolor: (from: string, to: string) => Promise<Outcome<Editing>>;
   readonly render: (params: JsonObject) => Promise<Outcome<Rendered>>;
   readonly dispose: () => Promise<void>;
 }
@@ -166,14 +185,13 @@ export const boot = async (
   const layer = Session.layer({
     files: INITIAL_FILES,
     entry: ENTRY,
-    compile: { modules: (name) => name === FONT_MODULE || defaultAllowlist(name) },
     hooks: {
       beforeEdit: (edit) =>
         isLocked() && touchesSeal(edit)
           ? Effect.fail(new Denied({ reason: "policy: the seal is locked." }))
           : Effect.succeed(edit),
       validate: (next) =>
-        next.program.render(paramsNow()).pipe(
+        renderBuild(next.build, paramsNow()).pipe(
           Effect.asVoid,
           Effect.mapError(
             (error) => new Rejected({ reason: `the scene would not render: ${messageOf(error)}` }),
@@ -181,11 +199,16 @@ export const boot = async (
         ),
       afterEdit: (_, change) => Effect.sync(() => onDiff(change.diff)),
     },
-  }).pipe(Layer.provide(browserRunner({ [FONT_MODULE]: { sans } })));
+  }).pipe(
+    Layer.provide(
+      Builder.compiled({ modules: (name) => name === FONT_MODULE || defaultAllowlist(name) }),
+    ),
+    Layer.provide(browserRunner({ [FONT_MODULE]: { sans } })),
+  );
 
   const runtime = ManagedRuntime.make(layer);
 
-  const attempt = async <A>(effect: Effect.Effect<A, Failure, Session>): Promise<Outcome<A>> => {
+  const attempt = async <A>(effect: Effect.Effect<A, Failure>): Promise<Outcome<A>> => {
     const result = await runtime.runPromise(Effect.result(effect));
 
     return Result.isSuccess(result)
@@ -193,30 +216,26 @@ export const boot = async (
       : { ok: false, message: messageOf(result.failure) };
   };
 
-  // Effect's service accessor is unrelated to React hooks.
-  // oxlint-disable-next-line react-hooks/rules-of-hooks
-  const state = await runtime.runPromise(Session.use((session) => Effect.succeed(session.state)));
+  const session = await runtime.runPromise(Effect.service(Session));
 
   return {
-    state,
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- Effect service accessor, not a React hook.
-    apply: (edits) => attempt(Session.use((session) => session.apply(edits))),
+    changes: Stream.filterMap(session.changes, editingOf),
+    apply: (edits) =>
+      attempt(Effect.flatMap(session.apply(edits), (state) => Effect.fromResult(editingOf(state)))),
     recolor: (from, to) =>
       attempt(
         Effect.gen(function* () {
-          const session = yield* Session;
           const state = yield* SubscriptionRef.get(session.state);
           const edits = yield* recolor.expand({ from, to }, state);
 
-          return yield* session.apply(edits);
+          return yield* Effect.fromResult(editingOf(yield* session.apply(edits)));
         }),
       ),
     render: (params) =>
       attempt(
         Effect.gen(function* () {
-          const session = yield* Session;
-          const { program, revision } = yield* SubscriptionRef.get(session.state);
-          const { svg } = yield* program.render(params);
+          const { build, revision } = yield* SubscriptionRef.get(session.state);
+          const { svg } = yield* renderBuild(build, params);
 
           return { svg, revision };
         }),

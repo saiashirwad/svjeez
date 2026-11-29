@@ -56,7 +56,14 @@ Effect.gen(function* () {
     ),
   )((yield* read(dir)).exports ?? {});
 
+  const bin = yield* Schema.decodeUnknownEffect(Schema.Record(Schema.String, Schema.String))(
+    (yield* read(dir)).bin ?? {},
+  );
+
   yield* writeManifest(dir, out, {
+    ...(Object.keys(bin).length > 0 && {
+      bin: Record.map(bin, (file) => file.replace(/^\.\/src\//, "./").replace(/\.tsx?$/, ".js")),
+    }),
     exports: yield* Effect.all(
       Record.map(exports, (target) => {
         if (!Predicate.isString(target)) {

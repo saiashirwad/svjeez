@@ -9,6 +9,7 @@ import * as params from "svjeez/params";
 import * as render from "svjeez/render";
 import {
   BrowserRunner,
+  Builder,
   BunRunner,
   CompileError,
   InvalidValue,
@@ -535,10 +536,26 @@ export default scene({ size: [100, 80], duration: 1, title: "T" }, () =>
     const { warnings } = await run(program.render());
 
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]?.message).toContain("blur under 1.5 units");
+    expect(warnings[0]).toContain("blur under 1.5 units");
     expect(
       (await run(compiled({ "scene.ts": SCENE }).pipe(Effect.flatMap((p) => p.render())))).warnings,
     ).toEqual([]);
+  });
+});
+
+describe("controls", () => {
+  test("a program carries the entry's controls, and draws lanes and its clock", async () => {
+    const program = await run(
+      compiled({
+        "scene.ts": `${SCENE}
+export const controls = (signals) => ({ ...signals });
+`,
+      }),
+    );
+
+    expect(program.controls?.({})).toEqual({});
+    expect(await run(program.render())).toMatchObject({ lanes: [], clock: { duration: 1 } });
+    expect((await run(compiled({ "scene.ts": SCENE }))).controls).toBeUndefined();
   });
 });
 
@@ -748,6 +765,7 @@ export default ({ width }) => scene({ size: [100, 80], duration: 1, title: "T" }
     const files = { ...MULTI, "components/note-card.ts": card };
 
     const layer = Session.layer({ files, entry: "scene.ts" }).pipe(
+      Layer.provide(Builder.compiled()),
       Layer.provide(WorkerLoaderRunner(loader, { libraries: BUNDLES })),
     );
 

@@ -39,16 +39,16 @@ interface Build {
 
 const Source = Schema.Struct({
   file: Schema.String,
-  line: Schema.Number,
-  column: Schema.optional(Schema.Number),
+  line: Schema.Finite,
+  column: Schema.optional(Schema.Finite),
 });
 
 const LaneReport = Schema.Struct({
   key: Schema.String,
   lane: Schema.String,
   backend: Schema.Literals(["css", "smil"]),
-  spans: Schema.Array(Schema.Struct({ start: Schema.Number, duration: Schema.Number })),
-  period: Schema.optional(Schema.Number),
+  spans: Schema.Array(Schema.Struct({ start: Schema.Finite, duration: Schema.Finite })),
+  period: Schema.optional(Schema.Finite),
   source: Schema.optional(Source),
 });
 
@@ -56,8 +56,7 @@ const Preview = Schema.Struct({
   svg: Schema.String,
   warnings: Schema.Array(Schema.String),
   lanes: Schema.Array(LaneReport),
-  duration: Schema.optional(Schema.Number),
-  loop: Schema.optional(Schema.Boolean),
+  clock: Schema.optional(Schema.Struct({ duration: Schema.Finite, loop: Schema.Boolean })),
 });
 
 type Preview = typeof Preview.Type;
@@ -192,8 +191,8 @@ const page = (title: string) => `<!doctype html>
     error.textContent = data.error ?? "";
     if (data.error) { check.disabled = true; return; }
     stage.innerHTML = data.svg;
-    duration = data.duration || loopLength(stage) || 1;
-    loop = data.loop ?? true;
+    duration = data.clock?.duration || loopLength(stage) || 1;
+    loop = data.clock?.loop ?? true;
     rate = Number(root()?.getAttribute("data-playback-rate")) || 1;
     scrub.max = duration;
     time = loop ? time % duration : Math.min(time, duration);

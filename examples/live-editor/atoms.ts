@@ -1,12 +1,12 @@
 import { elementAt, locate } from "@svjeez/live";
-import type { Edit, Json, JsonObject, State } from "@svjeez/live";
+import type { Edit, Json, JsonObject } from "@svjeez/live";
 
 import { Atom, AsyncResult } from "effect/reactivity";
 import type { AtomRegistry } from "effect/reactivity";
 
-import { Effect, Option, Stream, SubscriptionRef } from "effect";
+import { Effect, Option, Stream } from "effect";
 import { boot, freshId } from "./engine.ts";
-import type { Engine, Outcome, Rendered } from "./engine.ts";
+import type { Editing, Engine, Outcome, Rendered } from "./engine.ts";
 
 import { isObject } from "./guards.ts";
 
@@ -46,14 +46,12 @@ export const engineAtom = Atom.make((get) =>
 /** The session's state, following the session as it changes. */
 const sessionStateAtom = Atom.make((get) =>
   Stream.unwrap(
-    get
-      .result(engineAtom, { suspendOnWaiting: true })
-      .pipe(Effect.map((engine) => SubscriptionRef.changes(engine.state))),
+    get.result(engineAtom, { suspendOnWaiting: true }).pipe(Effect.map((engine) => engine.changes)),
   ),
 );
 
 /** The state, or nothing while a session is opening. A stream stays "waiting" for as long as it runs, so only the session's own waiting counts. */
-export const stateAtom = Atom.make((get): State | undefined =>
+export const stateAtom = Atom.make((get): Editing | undefined =>
   AsyncResult.isWaiting(get(engineAtom))
     ? undefined
     : Option.getOrUndefined(AsyncResult.value(get(sessionStateAtom))),
@@ -143,8 +141,8 @@ const engineOf = (registry: AtomRegistry.AtomRegistry): Engine | undefined => {
  */
 const commit = async (
   registry: AtomRegistry.AtomRegistry,
-  run: (engine: Engine) => Promise<Outcome<State>>,
-  after?: (state: State) => void,
+  run: (engine: Engine) => Promise<Outcome<Editing>>,
+  after?: (state: Editing) => void,
 ) => {
   const engine = engineOf(registry);
 
@@ -168,7 +166,7 @@ const commit = async (
 export const apply = (
   registry: AtomRegistry.AtomRegistry,
   edits: ReadonlyArray<Edit>,
-  after?: (state: State) => void,
+  after?: (state: Editing) => void,
 ) => commit(registry, (engine) => engine.apply(edits), after);
 
 export const recolor = (registry: AtomRegistry.AtomRegistry, from: string, to: string) =>
@@ -189,7 +187,7 @@ export const rename = (registry: AtomRegistry.AtomRegistry, id: string, to: stri
   );
 
 /** Selects what was clicked on the stage and opens its file. */
-export const pick = (registry: AtomRegistry.AtomRegistry, state: State, svgId: string) => {
+export const pick = (registry: AtomRegistry.AtomRegistry, state: Editing, svgId: string) => {
   const where = locate(state.parsed, svgId);
   const id = where && elementAt(state.parsed, where.file, where.from);
 
@@ -204,7 +202,7 @@ export const pick = (registry: AtomRegistry.AtomRegistry, state: State, svgId: s
 /** Selects a node from the list and opens its file. */
 export const select = (
   registry: AtomRegistry.AtomRegistry,
-  state: State | undefined,
+  state: Editing | undefined,
   id: string,
 ) => {
   registry.set(selectionAtom, { id });
@@ -215,7 +213,7 @@ export const select = (
   }
 };
 
-export const insertNote = (registry: AtomRegistry.AtomRegistry, state: State) => {
+export const insertNote = (registry: AtomRegistry.AtomRegistry, state: Editing) => {
   const root = state.describe.root;
   const id = freshId(state, "note");
 

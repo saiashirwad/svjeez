@@ -1,8 +1,8 @@
-export * from "./errors.ts";
+export * from "./schema.ts";
 
 export { edit, type Edited } from "./edit.ts";
 
-export { definitionOf, elementAt, elementOf, locate, parse } from "./source.ts";
+export { definitionOf, elementAt, elementOf, locate, parse, syntax } from "./source.ts";
 
 export { compile, defaultAllowlist } from "./compile.ts";
 
@@ -10,21 +10,75 @@ export type { Allowlist, CompileOptions } from "./compile.ts";
 
 export { describe } from "./describe.ts";
 
+export {
+  EASES,
+  applySplices,
+  asEdits,
+  assign,
+  derive,
+  discover,
+  extract,
+  formatNumber,
+  guessRange,
+  importsOf,
+  isSpan,
+  pad,
+  sourcesOf,
+  valueOf,
+  valuesOf,
+  view,
+  write,
+  writeAll,
+} from "./signals.ts";
+
+export type {
+  Control,
+  Controls,
+  DeriveOptions,
+  Derived,
+  NumberControl,
+  Pad,
+  Values,
+} from "./signals.ts";
+
+export { candidatesFor } from "./paths.ts";
+
 export type { Hooks } from "./hooks.ts";
 
 export { defineEdit } from "./define-edit.ts";
 
 export type { CustomEdit, RawInput } from "./define-edit.ts";
 
-export { Session } from "./session.ts";
+export { Session, renderBuild } from "./session.ts";
 
-export type { ApplyOptions, Limits, SessionOptions, State } from "./session.ts";
+export type {
+  ApplyOptions,
+  Build,
+  Entry,
+  History,
+  Limits,
+  Preview,
+  SessionOptions,
+  Source,
+  State,
+} from "./session.ts";
+
+export { Builder } from "./builder.ts";
 
 export { Runner } from "./runner.ts";
 
 export type { Modules, RunOptions } from "./runner.ts";
 
-export type { ComponentEntry, Program, Rendered } from "./program.ts";
+export { programOf } from "./program.ts";
+
+export type {
+  ComponentEntry,
+  ControlsOf,
+  Namespace,
+  Program,
+  ProgramOptions,
+  Rendered,
+} from "./program.ts";
 
 export { BunRunner, bunRunner } from "./bun-runner.ts";
 
@@ -39,4 +93,4 @@ export type {
   WorkerLoaderOptions,
 } from "./worker-loader.ts";
 
-export type * from "./types.ts";
+export * from "./types.ts";

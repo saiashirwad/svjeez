@@ -5,16 +5,19 @@ import type { Schema } from "svjeez/params";
 import {
   SceneError,
   componentMeta,
-  emitSvg,
+  emitBuild,
   isComponent,
   isScene,
   isStandardJsonSchema,
 } from "svjeez/render";
-import type { Scene, SvgWarning } from "svjeez/render";
+import type { Scene, SvgBuild } from "svjeez/render";
 
-import { RenderError } from "./errors.ts";
+import { RenderError } from "./schema.ts";
 import { NO_PARAMS, schemaOf, toJson } from "./param-schema.ts";
-import type { JsonObject, JsonSchema } from "./types.ts";
+import type { Controls } from "./signals.ts";
+import type { Signals } from "./schema.ts";
+import type { JsonSchema } from "./types.ts";
+import type { JsonObject } from "./schema.ts";
 
 /** A component a scene file exports: its props as a Standard Schema, and as JSON Schema when the schema can write itself as one. */
 export interface ComponentEntry {
@@ -22,11 +25,11 @@ export interface ComponentEntry {
   readonly jsonSchema?: JsonSchema;
 }
 
-/** What a render makes: the SVG, and what the SVG backend warns it cannot draw faithfully. */
-export interface Rendered {
-  readonly svg: string;
-  readonly warnings: ReadonlyArray<SvgWarning>;
-}
+/** What a render makes: the SVG, what the backend warns it cannot draw faithfully, every animated lane, and the clock. */
+export type Rendered = SvgBuild;
+
+/** `export const controls = (signals) => ({ ...signals, rhythm: derive(…) })`: a scene's own controls, made from its signals. */
+export type ControlsOf = (signals: Signals) => Controls;
 
 /** A compiled scene: draw it with params, and what it declares for a host to build a form from. */
 export interface Program {
@@ -35,6 +38,8 @@ export interface Program {
   readonly components: Readonly<Record<string, ComponentEntry>>;
   /** The params the entry takes, as JSON Schema. */
   readonly params: JsonSchema;
+  /** The entry's `export const controls`, when it has one. */
+  readonly controls?: ControlsOf;
 }
 
 /** A module's exports by name: whatever its author wrote, which a guard checks before the value is used. */
@@ -49,6 +54,8 @@ type SceneFunction = (entered: unknown) => unknown;
 type ComponentFunction = Parameters<typeof componentMeta>[0];
 
 const isFunction = (value: unknown): value is SceneFunction => typeof value === "function";
+
+const isControlsOf = (value: unknown): value is ControlsOf => typeof value === "function";
 
 const isRecord = (value: unknown): value is Namespace =>
   typeof value === "object" && value !== null;
@@ -137,17 +144,17 @@ const valuesOf = (declared: unknown, given: JsonObject): unknown => {
   return result.value;
 };
 
-const sceneOf = (entry: Namespace, given: JsonObject): Scene => {
+const sceneOf = (entry: Namespace, given: JsonObject): Scene | string => {
   const made = isFunction(entry["default"])
     ? entry["default"](valuesOf(entry["params"], given))
     : entry["default"];
 
-  if (isScene(made)) {
+  if (isScene(made) || typeof made === "string") {
     return made;
   }
 
   throw new SceneError(
-    "The entry needs a scene as its default export.",
+    "The entry needs a scene or an SVG string as its default export.",
     "Write `export default scene({ ... }, () => ...)`, or a function from params that returns one.",
   );
 };
@@ -158,34 +165,30 @@ const renderError = (thrown: Error): RenderError =>
     ...(thrown instanceof SceneError && thrown.node !== undefined && { node: thrown.node }),
   });
 
-export interface Hooks {
+export interface ProgramOptions {
   readonly ids: boolean;
   /** Called before each render, to restart the loop guard. */
   readonly reset: () => void;
+  /** The directory whose files lanes say they were written in, as `emitBuild` takes it. Render while `trace` is on. */
+  readonly within?: string;
 }
 
 /** The program a loaded entry makes. `namespaces` are all the modules (by path) and add-on libraries (by specifier), so a component is found wherever it is exported. */
 export const programOf = (
   entry: Namespace,
   namespaces: Readonly<Record<string, Namespace>>,
-  { ids, reset }: Hooks,
+  { ids, reset, within }: ProgramOptions,
 ): Program => ({
   render: (params = {}) =>
     Effect.try({
       try: () => {
         reset();
 
-        const warnings: Array<SvgWarning> = [];
-
-        const drawn = emitSvg(sceneOf(entry, params), {
-          ids,
-          onWarning: (warning) => warnings.push(warning),
-        });
-
-        return { svg: drawn, warnings };
+        return emitBuild(sceneOf(entry, params), { ids, ...(within !== undefined && { within }) });
       },
       catch: (thrown) => renderError(thrown instanceof Error ? thrown : new Error(String(thrown))),
     }),
   components: componentsOf(namespaces),
   params: paramsOf(entry["params"]),
+  ...(isControlsOf(entry["controls"]) && { controls: entry["controls"] }),
 });

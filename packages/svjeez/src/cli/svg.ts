@@ -34,7 +34,7 @@ export const svg = Command.make(
           svg: built.svg,
           warnings,
           lanes: built.lanes,
-          ...(built.scene && { duration: built.scene.duration, loop: built.scene.loop }),
+          ...(built.scene && { clock: { duration: built.scene.duration, loop: built.scene.loop } }),
         }),
       );
     } else if (!values.out) {
