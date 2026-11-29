@@ -25,7 +25,7 @@ export interface BuildOptions {
  * lane says where in the files under it it was written. Tracing is global, so trace one build at a time.
  */
 export const trace = ({ within }: BuildOptions = {}): (() => void) => {
-  startTrace({ within });
+  startTrace(within === undefined ? {} : { within });
 
   return stopTrace;
 };
