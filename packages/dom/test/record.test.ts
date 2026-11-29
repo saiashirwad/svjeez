@@ -96,7 +96,7 @@ describe("record", () => {
   }, 60_000);
 
   test("a selector that matches nothing says so", async () => {
-    expect(record(opened.page, "#nope", (snap) => snap("x").then(() => {}))).rejects.toThrow(
+    await expect(record(opened.page, "#nope", (snap) => snap("x").then(() => {}))).rejects.toThrow(
       /#nope/,
     );
   });

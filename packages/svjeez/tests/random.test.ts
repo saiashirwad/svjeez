@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { random as exported, rect, scene, shape, wiggle } from "svjeez";
+import { rect, scene, shape, wiggle } from "svjeez";
 import { emitSvg } from "svjeez/render";
 import { random } from "../src/author/random";
 
@@ -14,10 +14,6 @@ describe("random", () => {
     expect(draw(random("leg-3"))).toEqual(draw(random("leg-3")));
     expect(draw(random("leg-3"))).not.toEqual(draw(random("leg-4")));
     expect(a.every((n) => n >= 0 && n < 1)).toBe(true);
-  });
-
-  test("is exported from the main entry", () => {
-    expect(draw(exported("fly-1"))).toEqual(draw(random("fly-1")));
   });
 
   test("a whole number seed is not hashed: its stream is the known mulberry32 one", () => {

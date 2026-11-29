@@ -422,10 +422,10 @@ describe.if(browser)("checkPixels", () => {
 test("checkPixels rejects bad times before it starts a browser", async () => {
   const still = made(bg);
 
-  expect(checkPixels(still, { times: [-1] })).rejects.toThrow(
+  await expect(checkPixels(still, { times: [-1] })).rejects.toThrow(
     "checkPixels() needs finite, non-negative times, got -1.",
   );
-  expect(checkPixels(still, { times: [] })).rejects.toThrow(
+  await expect(checkPixels(still, { times: [] })).rejects.toThrow(
     "checkPixels() needs at least one time, got an empty list.",
   );
 });

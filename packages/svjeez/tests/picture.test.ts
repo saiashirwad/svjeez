@@ -300,7 +300,7 @@ describe("picture", () => {
     const server = Bun.serve({ port: 0, fetch: () => new Response("nope", { status: 404 }) });
 
     try {
-      expect(picture.load(`http://localhost:${server.port}/x.png`)).rejects.toThrow("404");
+      await expect(picture.load(`http://localhost:${server.port}/x.png`)).rejects.toThrow("404");
     } finally {
       await server.stop(true);
     }

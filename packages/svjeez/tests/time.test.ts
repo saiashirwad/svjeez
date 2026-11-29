@@ -94,7 +94,6 @@ describe("span()", () => {
     expect("then" in clock(1, 2)).toBe(false);
     expect("then" in clock(1)).toBe(false);
     // Awaiting this non-thenable is the regression: a span must not be assimilated as a promise.
-    // oxlint-disable-next-line typescript/await-thenable
     expect(await clock(1, 2)).toMatchObject({ start: 1, duration: 2 });
     expect(await (async () => clock(1, 2).next(1))()).toMatchObject({ start: 3, duration: 1 });
   });

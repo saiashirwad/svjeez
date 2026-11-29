@@ -73,7 +73,7 @@ describe("assets outside the Vite root", () => {
   }, 60_000);
 
   test("a stylesheet the server answers with HTML fails loudly, naming the URL", async () => {
-    expect(
+    await expect(
       film(
         serve({ root: join(outside, "missing"), selector: "#app" }),
         async ({ snap }) => void (await snap("a")),

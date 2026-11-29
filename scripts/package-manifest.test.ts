@@ -29,7 +29,7 @@ test("a field the package does not have is not added, and a workspace range to n
     version: "1",
   });
 
-  expect(
+  await expect(
     Effect.runPromise(
       publishedRanges(
         { name: "a", version: "1", peerDependencies: { nope: "workspace:*" } },
@@ -56,6 +56,6 @@ test("next, minor and major bump to a prerelease, stable drops it, and anything 
   expect(await bump("0.8.0-next.1", "major")).toBe("1.0.0-next.0");
   expect(await bump("0.8.0-next.1", "stable")).toBe("0.8.0");
   expect(await bump("0.8.0-next.1", "0.8.3")).toBe("0.8.3");
-  expect(bump("0.8.0", "stable")).rejects.toThrow("already stable");
-  expect(bump("0.8.0", "huge")).rejects.toThrow("huge");
+  await expect(bump("0.8.0", "stable")).rejects.toThrow("already stable");
+  await expect(bump("0.8.0", "huge")).rejects.toThrow("huge");
 });

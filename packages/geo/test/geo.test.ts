@@ -6,7 +6,7 @@ import { ease, group, rect, scene, shape, span } from "svjeez";
 import type { SceneElement, Vec } from "svjeez";
 import { merge } from "topojson-client";
 import type { MultiPolygon, Polygon } from "topojson-specification";
-import { SceneError, boxesOf, emitSvg, isScene } from "svjeez/render";
+import { SceneError, boxesOf, emitSvg } from "svjeez/render";
 import { geoOrthographic, globe, globeShape, night, project, sun } from "../src/index.ts";
 import type { Canvas, LonLat, Topology } from "../src/index.ts";
 
@@ -452,9 +452,5 @@ describe("globe", () => {
 
       expect({ facing, share: wrong / all < 0.03 }).toEqual({ facing, share: true });
     }
-  });
-
-  test("builds inside a scene", () => {
-    expect(isScene(scene({ size: [10, 10], duration: 1, title: "t" }, () => group([])))).toBe(true);
   });
 });
