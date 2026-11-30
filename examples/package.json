@@ -13,7 +13,7 @@
     "live": "vite live-editor",
     "test:browsers": "bun test ./scripts/browsers.ts",
     "test:node": "tsx scripts/node-check.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p dom-react && tsc --noEmit -p dom-react-vite && tsc --noEmit -p dom-component && tsc --noEmit -p live-editor && tsc --noEmit -p clocks && tsc --noEmit -p gpu-card && svelte-check --workspace dom-svelte --fail-on-warnings --tsgo"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p dom-react && tsc --noEmit -p dom-react-vite && tsc --noEmit -p dom-component && tsc --noEmit -p live-editor && tsc --noEmit -p clocks && tsc --noEmit -p gpu-card && tsc --noEmit -p gpu-gallery && svelte-check --workspace dom-svelte --fail-on-warnings --tsgo"
   },
   "devDependencies": {
     "@effect/atom-react": "4.1.4",
@@ -25,12 +25,14 @@
     "@svjeez/dom": "workspace:*",
     "@svjeez/fonts": "workspace:*",
     "@svjeez/geo": "workspace:*",
+    "@svjeez/gpu": "workspace:*",
     "@svjeez/icons": "workspace:*",
     "@svjeez/live": "workspace:*",
     "@svjeez/math": "workspace:*",
     "@svjeez/mermaid": "workspace:*",
     "@svjeez/tab": "workspace:*",
     "@svjeez/video": "workspace:*",
+    "@typegpu/kit": "0.1.1",
     "@types/bun": "latest",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -51,6 +53,7 @@
     "typescript": "~6.0.0",
     "unplugin-typegpu": "^0.12.8",
     "vite": "8.3.5",
+    "wgpu-matrix": "^3.4.2",
     "world-atlas": "^2.0.2"
   }
 }

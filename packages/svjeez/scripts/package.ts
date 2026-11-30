@@ -21,6 +21,7 @@ Effect.gen(function* () {
           "./src/type-errors.ts",
           "./src/frames.ts",
           "./src/page.ts",
+          "./src/canvas.ts",
           "./src/cli.ts",
         ],
         external: ["playwright-core"],

@@ -211,6 +211,7 @@ export { renderFrames };
         "svjeez/type-errors",
         "svjeez/frames",
         "svjeez/page",
+        "svjeez/canvas",
       ].map((entry) =>
         check(
           `import and require ${entry}`,

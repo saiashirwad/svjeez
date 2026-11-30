@@ -16,7 +16,8 @@
       "svjeez/render": ["../packages/svjeez/src/render.ts"],
       "svjeez/type-errors": ["../packages/svjeez/src/type-errors.ts"],
       "svjeez/page": ["../packages/svjeez/src/page.ts"],
-      "svjeez/frames": ["../packages/svjeez/src/frames.ts"]
+      "svjeez/frames": ["../packages/svjeez/src/frames.ts"],
+      "svjeez/canvas": ["../packages/svjeez/src/canvas.ts"]
     }
   },
   "include": [".", "../packages/*/src"],
@@ -32,6 +33,7 @@
     "clocks/page.ts",
     "clocks/env.d.ts",
     "gpu-card/page.ts",
-    "gpu-card/env.d.ts"
+    "gpu-card/env.d.ts",
+    "gpu-gallery"
   ]
 }

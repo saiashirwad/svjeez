@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "customConditions": ["@svjeez/source"],
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["bun", "@webgpu/types"],
+    "lib": ["ESNext", "DOM"],
+    "paths": {
+      "svjeez": ["../svjeez/src/index.ts"],
+      "svjeez/render": ["../svjeez/src/render.ts"],
+      "svjeez/canvas": ["../svjeez/src/canvas.ts"]
+    }
+  },
+  "include": ["src", "test"],
+  "exclude": ["test/consumer"]
+}

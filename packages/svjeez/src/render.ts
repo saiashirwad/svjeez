@@ -14,6 +14,29 @@ export { boxesOf, hitTest, placements, type Matrix, type Placed } from "./check/
 
 export { valueAt } from "./model/sample";
 
+export {
+  drawList,
+  type DrawEffect,
+  type DrawFace,
+  type DrawFont,
+  type DrawImage,
+  type DrawList,
+  type DrawListOptions,
+  type DrawOp,
+  type DrawOutline,
+  type DrawPaint,
+  type DrawPath,
+  type DrawPlace,
+  type DrawPop,
+  type DrawPush,
+  type DrawRun,
+  type DrawStop,
+  type DrawStroke,
+  type DrawText,
+  type DrawUnsupported,
+  type UnsupportedFeature,
+} from "./draw-list";
+
 export { isScene } from "./model/is-scene";
 
 export { SceneError, type Where } from "./model/scene-error";

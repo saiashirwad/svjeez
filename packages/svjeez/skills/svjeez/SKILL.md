@@ -102,7 +102,7 @@ Read a track's last step span with `t.span`, and when it hits a value with `t.ti
 | Time & motion | `span`, `clock`, `track`, `ease`, `enter`, `exit`, `ride`, `sampled`, `wiggle`, `sequence`, `series`, `durationOf`, `morph` |
 | Text & fonts | `font`, `count`, `numeral`, `typed` |
 
-Subpaths: `svjeez/render` (`emitSvg`, `check`, `describe`, `RULES`, `SceneError`, `expand`, `isScene`, `valueAt`, `boxesOf`, `costOf`, `validateSvg`), `svjeez/type-errors` (`typeErrors`), `svjeez/params` (`param`, `defaults`, `parse`), `svjeez/frames` (`renderFrames`, `openScene`, `checkPixels`, `measurePerf`, `formatPerf`), `svjeez/page` (`mount`, `player`, `scrolled`, `pointer`, `hovered`, `seen`, `restyle`, `seek`, `loopLength`).
+Subpaths: `svjeez/render` (`emitSvg`, `check`, `describe`, `RULES`, `SceneError`, `expand`, `isScene`, `valueAt`, `drawList`, `boxesOf`, `costOf`, `validateSvg`), `svjeez/type-errors` (`typeErrors`), `svjeez/params` (`param`, `defaults`, `parse`), `svjeez/frames` (`renderFrames`, `openScene`, `checkPixels`, `measurePerf`, `formatPerf`), `svjeez/page` (`mount`, `player`, `scrolled`, `pointer`, `hovered`, `seen`, `restyle`, `seek`, `loopLength`), `svjeez/canvas` (`drawCanvas`, `preload`).
 
 - **`count` / `typed`:** `text({ font, size, fill }, count(track, { format: numeral({ decimals: 2, suffix: " km" }) }))` and `typed(stringTrack, { by: "chars" | "words", caret })`. Gate `caret: { opacity: track(0).set(1, span(firstKeystroke)) }` to avoid `visible-at-zero`.
 - **`param` (`svjeez/params`):** `export const params = { gap: param.number(40, { min: 10, max: 80 }) }` (or a Standard Schema) and default-export `(values) => scene(...)`. Pass `--param key=value` or `--params file.json`.
@@ -170,6 +170,7 @@ All 21 codes from `RULES`:
 | `@svjeez/tab` | Guitar tablature with rhythm, chord names, per-note highlights, edit tools and page playback. | [modules/tab.md](modules/tab.md) |
 | `@svjeez/geo` | Projecting GeoJSON/TopoJSON flat maps, dot maps, routes, or rotating Earth globes. | [modules/geo.md](modules/geo.md) |
 | `@svjeez/dom` | Filming an existing HTML, React, or Svelte UI in headless Chromium into an animated SVG. | [modules/dom.md](modules/dom.md) |
+| `@svjeez/gpu` | Showing scenes as TypeGPU textures in a 3D WebGPU scene, sharp at any distance and angle. | [modules/gpu.md](modules/gpu.md) |
 | `@svjeez/video` | Encoding a finished scene/SVG to MP4 or WebM video via headless Chromium WebCodecs. | [modules/video.md](modules/video.md) |
 | `@svjeez/vite` | Importing scenes in a Vite app so they ship as static SVG assets. | [modules/vite.md](modules/vite.md) |
 | `@svjeez/astro` | Embedding scenes in Astro pages and generating per-route `og:image` cards. | [modules/astro.md](modules/astro.md) |
