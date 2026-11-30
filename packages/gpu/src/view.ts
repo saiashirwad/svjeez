@@ -48,21 +48,28 @@ const PLANES: ReadonlyArray<(c: Vec4) => number> = [
   (c) => c[3] - c[2],
 ];
 
-/**
- * Clips the quad against the view frustum. Undefined when none of it is on screen. Clip space is affine in uv, so the
- * polygon is clipped in uv and each corner's clip position, screen position and pixel density follow from it exactly.
- */
-export const visibleOf = (quad: Quad, viewProjection: Mat4, viewport: Size): Seen | undefined => {
+/** The quad in clip space, which is affine in uv: c(u, v) = origin + u * du + v * dv, uv (0, 0) at the top-left corner. */
+const clipFrame = (quad: Quad, viewProjection: Mat4) => {
   const [width, height] = quad.size;
   const clipOf = (x: number, y: number, z: number, w: number) => {
     const world = transform(quad.model, x, y, z, w);
 
     return transform(viewProjection, world[0], world[1], world[2], world[3]);
   };
-  // c(u, v) = origin + u * du + v * dv, with uv (0, 0) at the top-left corner
-  const origin = clipOf(-width / 2, height / 2, 0, 1);
-  const du = clipOf(width, 0, 0, 0);
-  const dv = clipOf(0, -height, 0, 0);
+
+  return {
+    origin: clipOf(-width / 2, height / 2, 0, 1),
+    du: clipOf(width, 0, 0, 0),
+    dv: clipOf(0, -height, 0, 0),
+  };
+};
+
+/**
+ * Clips the quad against the view frustum. Undefined when none of it is on screen. Clip space is affine in uv, so the
+ * polygon is clipped in uv and each corner's clip position, screen position and pixel density follow from it exactly.
+ */
+export const visibleOf = (quad: Quad, viewProjection: Mat4, viewport: Size): Seen | undefined => {
+  const { origin, du, dv } = clipFrame(quad, viewProjection);
   const at = ([u, v]: Uv): Vec4 => [
     origin[0] + u * du[0] + v * dv[0],
     origin[1] + u * du[1] + v * dv[1],
@@ -154,6 +161,47 @@ export const visibleOf = (quad: Quad, viewProjection: Mat4, viewport: Size): See
     nearest: density(nearest),
     depth,
   };
+};
+
+/** A point on a quad under the pointer. */
+export interface Picked {
+  /** Where on the quad, 0 to 1 over it from its top-left corner: times a scene's size, the point in the scene. */
+  readonly uv: readonly [u: number, v: number];
+  /** Its depth, clip w as in `Seen`: of several quads under the pointer, the nearest is the one seen. */
+  readonly depth: number;
+}
+
+/**
+ * The point on the quad under `pointer` (viewport pixels from the top-left, as `viewport` counts them), or undefined
+ * when the pointer is off the quad or the point is behind the camera or past the far plane. The pointer's ray meets
+ * the quad where clip x / w and y / w equal the pointer's: two equations linear in uv.
+ */
+export const uvAt = (
+  quad: Quad,
+  viewProjection: Mat4,
+  viewport: Size,
+  pointer: readonly [x: number, y: number],
+): Picked | undefined => {
+  const { origin, du, dv } = clipFrame(quad, viewProjection);
+  const x = (pointer[0] / viewport[0]) * 2 - 1;
+  const y = 1 - (pointer[1] / viewport[1]) * 2;
+  // (origin.x - x origin.w) + u (du.x - x du.w) + v (dv.x - x dv.w) = 0, and the same in y
+  const [a1, b1, c1] = [du[0] - x * du[3], dv[0] - x * dv[3], origin[0] - x * origin[3]];
+  const [a2, b2, c2] = [du[1] - y * du[3], dv[1] - y * dv[3], origin[1] - y * origin[3]];
+  const det = a1 * b2 - a2 * b1;
+
+  if (Math.abs(det) < 1e-12) {
+    return undefined;
+  }
+
+  const u = (b1 * c2 - b2 * c1) / det;
+  const v = (a2 * c1 - a1 * c2) / det;
+  const z = origin[2] + u * du[2] + v * dv[2];
+  const w = origin[3] + u * du[3] + v * dv[3];
+
+  return u >= 0 && u <= 1 && v >= 0 && v <= 1 && w > 0 && z >= 0 && z <= w
+    ? { uv: [u, v], depth: w }
+    : undefined;
 };
 
 export interface PanelWindow {

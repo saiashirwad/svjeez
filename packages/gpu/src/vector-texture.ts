@@ -102,6 +102,12 @@ export interface VectorTexture {
   readonly cost: number;
   /** What the last update did. */
   readonly stats: TextureStats;
+  /**
+   * The scene drawn. Set another of the same size to show a new state of it, such as a selection: the next update
+   * redraws. Its fonts and images must be loaded already, as the first scene's are; `preload` from svjeez/canvas loads
+   * new ones.
+   */
+  scene: Scene;
   /** Redraws what the camera sees when the visible window, its density or the scene time changed, and uploads it. Call once a frame. */
   update(view: View): TextureStats;
   destroy(): void;
@@ -229,6 +235,7 @@ export const vectorTexture = async (
     paint(main, first, [0, 0, 1, 1], [256, Math.max(16, Math.round(256 / aspect))], true);
   }
 
+  let current = scene;
   let shown = main.texture ? main : fallback;
   let cost = 0;
   let group: { readonly of: ReadonlyArray<unknown>; readonly value: TgpuBindGroup } | undefined;
@@ -263,6 +270,20 @@ export const vectorTexture = async (
     get stats() {
       return stats;
     },
+    get scene() {
+      return current;
+    },
+    set scene(next) {
+      if (next.size[0] !== scene.size[0] || next.size[1] !== scene.size[1]) {
+        throw new Error(
+          `A vector texture's scene keeps its size: this one is ${scene.size.join(" x ")}, not ${next.size.join(" x ")}.`,
+        );
+      }
+
+      current = next;
+      main.key = "";
+      fallback.key = "";
+    },
     get bindGroup() {
       const whole = fallback.texture ?? shown.texture;
 
@@ -287,10 +308,10 @@ export const vectorTexture = async (
     update: (view) => {
       const t =
         view.t === undefined
-          ? (scene.still ?? 0)
-          : scene.loop && scene.duration > 0
-            ? view.t % scene.duration
-            : Math.min(view.t, scene.duration);
+          ? (current.still ?? 0)
+          : current.loop && current.duration > 0
+            ? view.t % current.duration
+            : Math.min(view.t, current.duration);
       const seen = view.quads.flatMap((quad) => {
         const visible = visibleOf(quad, view.viewProjection, view.viewport);
 
@@ -301,7 +322,7 @@ export const vectorTexture = async (
         undefined,
       );
       let list: DrawList | undefined;
-      const listed = () => (list ??= drawList(scene, t, { scheme }));
+      const listed = () => (list ??= drawList(current, t, { scheme }));
       let ms: readonly [number, number] = [0, 0];
       const add = (more: readonly [number, number]) => {
         ms = [ms[0] + more[0], ms[1] + more[1]];

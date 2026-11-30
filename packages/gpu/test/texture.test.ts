@@ -73,4 +73,14 @@ describe.if(gpu === true)("vectorTexture in a browser", () => {
     expect(close?.size[0]).toBeGreaterThan(240);
     expect(close?.size[0]).toBeLessThan(1200);
   });
+
+  test("a new scene shows on the next update, from the same camera", async () => {
+    const [before] = (await page?.evaluate(() => globalThis.shown([[0, 4]]))) ?? [];
+    await page?.evaluate(() => globalThis.lighten());
+    const [after] = (await page?.evaluate(() => globalThis.shown([[0, 4]]))) ?? [];
+
+    expect(before?.paper).toBe(0);
+    // the quad covers about 138 x 104 px from here, all of it white now
+    expect(after?.paper).toBeGreaterThan(10_000);
+  });
 });

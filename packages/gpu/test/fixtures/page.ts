@@ -17,6 +17,10 @@ const dark = scene({ size: [800, 600], duration: 1, title: "Dark" }, (canvas) =>
   shape({ geometry: rect(700, 8), offset: [50, 100], fill: "#a8dadc" }),
 ]);
 
+const light = scene({ size: [800, 600], duration: 1, title: "Light" }, (canvas) => [
+  shape({ geometry: canvas.rect, fill: "#ffffff" }),
+]);
+
 const root = await tgpu.init();
 const canvas = new OffscreenCanvas(WIDTH, HEIGHT);
 const context = root.configureContext({ canvas, alphaMode: "premultiplied", format: "rgba8unorm" });
@@ -101,6 +105,11 @@ declare global {
   var shown: (
     poses: ReadonlyArray<readonly [x: number, z: number]>,
   ) => Array<ReturnType<typeof show>>;
+  /** Shows the white scene in place of the dark one. */
+  var lighten: () => void;
 }
 
 globalThis.shown = (poses) => poses.map(([x, z]) => show(x, z));
+globalThis.lighten = () => {
+  texture.scene = light;
+};

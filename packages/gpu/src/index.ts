@@ -8,5 +8,5 @@ export type {
   VectorTextureOptions,
   View,
 } from "./vector-texture.ts";
-export { budget } from "./view.ts";
-export type { BudgetOptions, Budgeted, Mat4, Quad, Size } from "./view.ts";
+export { budget, uvAt } from "./view.ts";
+export type { BudgetOptions, Budgeted, Mat4, Picked, Quad, Size } from "./view.ts";

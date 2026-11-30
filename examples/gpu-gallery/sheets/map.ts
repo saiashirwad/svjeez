@@ -13,7 +13,8 @@ import {
   text,
   track,
 } from "svjeez";
-import type { SceneElement, Vec } from "svjeez";
+import { span } from "svjeez";
+import type { Anim, Scene, SceneElement, Seconds, Vec } from "svjeez";
 import { geist, mono } from "../../fonts/faces";
 
 const SIZE = 1400;
@@ -190,227 +191,351 @@ const streetNames: ReadonlyArray<readonly [string, number, number, boolean]> = [
   ["BRIDGE ROAD", 1190, 440, true],
 ];
 
+/** What the map shows besides its city. */
+export interface Pick {
+  /** The station under the pointer. */
+  readonly hover?: string | undefined;
+  /** The station clicked: its lines stay lit, the others dim, and a card names it. */
+  readonly station?: string | undefined;
+  /** The last change of station, which animates from `from` at scene time `at`; undefined once it has settled. */
+  readonly change?: { readonly from: string | undefined; readonly at: Seconds } | undefined;
+}
+
+const SETTLE = 0.7;
+/** Every station with the lines that stop there: a hub stops every line through its point. */
+const STOPS: ReadonlyMap<string, { readonly at: Vec; readonly lines: ReadonlyArray<number> }> =
+  new Map([
+    ...stations.map(([name, at, , served]) => [name, { at, lines: served }] as const),
+    ...hubs.map(
+      ([name, at]) =>
+        [
+          name,
+          {
+            at,
+            lines: lines.flatMap((l, i) =>
+              l.points.some(([x, y]) => x === at[0] && y === at[1]) ? [i] : [],
+            ),
+          },
+        ] as const,
+    ),
+  ]);
+
 const vehicles = [
-  { points: lines[1].points, color: lines[1].color },
-  { points: lines[0].points, color: lines[0].color },
-  { points: lines[2].points, color: lines[2].color },
+  { line: 1, points: lines[1].points, color: lines[1].color },
+  { line: 0, points: lines[0].points, color: lines[0].color },
+  { line: 2, points: lines[2].points, color: lines[2].color },
 ] as const;
 
-export default scene(
-  {
-    size: [SIZE, SIZE],
-    duration: DURATION,
-    title: "Transit map",
-    desc: "A city street map with four colored transit lines, labelled stations and vehicles shuttling along three routes.",
-    loop: true,
-  },
-  () =>
-    group([
-      shape({ geometry: rect(SIZE, SIZE), fill: PAPER }),
-      shape({ geometry: blocks, fill: "#e6dfcf" }),
+/**
+ * The map in `state`. A change of station animates on the scene's own timeline, as the departures board's selection
+ * does: each value that changes holds its new value, jumps back at the change and eases to the new one.
+ */
+export default (state: Pick): Scene => {
+  const at = state.change && Math.min(state.change.at, DURATION - SETTLE);
+  const eased = (from: number, to: number): Anim<number> =>
+    at === undefined || from === to
+      ? to
+      : track(to).set(from, span(at, 0)).to(to, span(at, SETTLE), { curve: ease.out });
+  const was = state.change ? state.change.from : state.station;
+  /** 1 for a line lit with `station` picked (every line with none), 0.15 for one dimmed. */
+  const lit = (station: string | undefined, line: number) =>
+    station === undefined || STOPS.get(station)?.lines.includes(line) ? 1 : 0.15;
+  const lineOpacity = (line: number) => eased(lit(was, line), lit(state.station, line));
+  const stopOpacity = (served: ReadonlyArray<number>) =>
+    eased(
+      Math.max(...served.map((line) => lit(was, line))),
+      Math.max(...served.map((line) => lit(state.station, line))),
+    );
+  const picked = state.station === undefined ? undefined : STOPS.get(state.station);
 
-      // Streets: a fine grid with a wider arterial every fourth line.
-      shape({
-        geometry: merge(
-          ...columns.flatMap((c, i) =>
-            arterial(i) ? [] : [line([c, 0], [c, SIZE]), line([0, c], [SIZE, c])],
-          ),
-        ),
-        stroke: { paint: "#ffffff", width: 2.4 },
-      }),
-      shape({
-        geometry: merge(
-          ...columns.flatMap((c, i) =>
-            arterial(i) ? [line([c, 0], [c, SIZE]), line([0, c], [SIZE, c])] : [],
-          ),
-        ),
-        stroke: { paint: "#d4cbb7", width: 8.5 },
-      }),
-      shape({
-        geometry: merge(
-          ...columns.flatMap((c, i) =>
-            arterial(i) ? [line([c, 0], [c, SIZE]), line([0, c], [SIZE, c])] : [],
-          ),
-        ),
-        stroke: { paint: "#fffdf7", width: 6 },
-      }),
-      shape({
-        geometry: merge(
-          line([0, 1000], [820, 80]),
-          line([1400, 1100], [900, 1400]),
-          line([0, 300], [380, 0]),
-        ),
-        stroke: { paint: "#fffdf7", width: 5 },
-      }),
+  return scene(
+    {
+      size: [SIZE, SIZE],
+      duration: DURATION,
+      title: "Transit map",
+      desc: "A city street map with four colored transit lines, labelled stations and vehicles shuttling along three routes. Clicking a station lights its lines and names it.",
+      loop: true,
+    },
+    () =>
+      group([
+        shape({ geometry: rect(SIZE, SIZE), fill: PAPER }),
+        shape({ geometry: blocks, fill: "#e6dfcf" }),
 
-      // The river and two parks.
-      shape({
-        geometry: path()
-          .moveTo([-20, 1110])
-          .curveTo([260, 1010], [430, 1200], [700, 1210])
-          .curveTo([960, 1220], [1100, 1090], [1420, 1200]),
-        stroke: { paint: "#9fcbe8", width: 62, cap: "flat" },
-      }),
-      shape({
-        geometry: path()
-          .moveTo([-20, 1110])
-          .curveTo([260, 1010], [430, 1200], [700, 1210])
-          .curveTo([960, 1220], [1100, 1090], [1420, 1200]),
-        stroke: { paint: "#bfe0f4", width: 56, cap: "flat" },
-      }),
-      shape({
-        geometry: polygon([60, 380], [260, 330], [330, 460], [120, 520]),
-        fill: "#cfe6c1",
-        stroke: { paint: "#b5d6a5", width: 1.5 },
-      }),
-      shape({
-        geometry: polygon([1120, 380], [1290, 340], [1300, 480], [1130, 500]),
-        fill: "#cfe6c1",
-        stroke: { paint: "#b5d6a5", width: 1.5 },
-      }),
-      shape({
-        geometry: merge(
-          ...Array.from({ length: 60 }, (_, i) =>
-            moved(
-              circle(2.4 + rand() * 1.8),
-              i < 30
-                ? [100 + rand() * 180, 365 + rand() * 120]
-                : [1145 + rand() * 135, 375 + rand() * 110],
+        // Streets: a fine grid with a wider arterial every fourth line.
+        shape({
+          geometry: merge(
+            ...columns.flatMap((c, i) =>
+              arterial(i) ? [] : [line([c, 0], [c, SIZE]), line([0, c], [SIZE, c])],
             ),
           ),
-        ),
-        fill: "#a9cf98",
-      }),
-
-      // Street names, set on a paper-colored gap in the street.
-      ...streetNames.map(([name, x, y, vertical]) =>
-        group({ offset: [x, y], rotate: vertical ? -90 : 0 }, [
-          shape({
-            geometry: rect(name.length * 5.4 + 10, 11, { anchor: "center" }),
-            fill: "#fffdf7",
-          }),
-          text({ font: geist, size: 8.5, at: [0, 0], anchor: "center", fill: "#7b7466" }, name),
-        ]),
-      ),
-
-      // Transit lines on a white casing so parallel runs stay apart.
-      ...lines.map((l) =>
-        shape({
-          geometry: line(l.points),
-          stroke: { paint: "#fffdf7", width: 17, cap: "round", join: "round" },
+          stroke: { paint: "#ffffff", width: 2.4 },
         }),
-      ),
-      ...lines.map((l) =>
         shape({
-          geometry: line(l.points),
-          stroke: { paint: l.color, width: 10, cap: "round", join: "round" },
+          geometry: merge(
+            ...columns.flatMap((c, i) =>
+              arterial(i) ? [line([c, 0], [c, SIZE]), line([0, c], [SIZE, c])] : [],
+            ),
+          ),
+          stroke: { paint: "#d4cbb7", width: 8.5 },
         }),
-      ),
+        shape({
+          geometry: merge(
+            ...columns.flatMap((c, i) =>
+              arterial(i) ? [line([c, 0], [c, SIZE]), line([0, c], [SIZE, c])] : [],
+            ),
+          ),
+          stroke: { paint: "#fffdf7", width: 6 },
+        }),
+        shape({
+          geometry: merge(
+            line([0, 1000], [820, 80]),
+            line([1400, 1100], [900, 1400]),
+            line([0, 300], [380, 0]),
+          ),
+          stroke: { paint: "#fffdf7", width: 5 },
+        }),
 
-      ...stations.flatMap(([name, at, side, [index]]): Array<SceneElement> => [
+        // The river and two parks.
         shape({
-          geometry: circle(6.2),
-          offset: at,
-          fill: "#ffffff",
-          stroke: { paint: lines[index ?? 0]?.color ?? "#000000", width: 3.2 },
+          geometry: path()
+            .moveTo([-20, 1110])
+            .curveTo([260, 1010], [430, 1200], [700, 1210])
+            .curveTo([960, 1220], [1100, 1090], [1420, 1200]),
+          stroke: { paint: "#9fcbe8", width: 62, cap: "flat" },
         }),
-        text(
-          {
-            font: geist,
-            size: 13,
-            at: [at[0] + placements[side].dx, at[1] + placements[side].dy],
-            anchor: placements[side].anchor,
-            fill: INK,
-          },
-          name,
-        ),
-      ]),
-      ...hubs.flatMap(([name, at, side]): Array<SceneElement> => [
         shape({
-          geometry: circle(11),
-          offset: at,
-          fill: "#ffffff",
-          stroke: { paint: INK, width: 3.6 },
+          geometry: path()
+            .moveTo([-20, 1110])
+            .curveTo([260, 1010], [430, 1200], [700, 1210])
+            .curveTo([960, 1220], [1100, 1090], [1420, 1200]),
+          stroke: { paint: "#bfe0f4", width: 56, cap: "flat" },
         }),
-        text(
-          {
-            font: geist,
-            size: 15,
-            at: [at[0] + placements[side].dx, at[1] + placements[side].dy],
-            anchor: placements[side].anchor,
-            fill: INK,
-          },
-          name,
-        ),
-      ]),
-
-      // Vehicles shuttle along three of the lines.
-      ...vehicles.map((v) =>
-        group(
-          {
-            offset: track.keyframes(
-              shuttle(v.points).map(
-                ([t, p]) => [t, p, ease.linear] as [number, Vec, typeof ease.linear],
+        shape({
+          geometry: polygon([60, 380], [260, 330], [330, 460], [120, 520]),
+          fill: "#cfe6c1",
+          stroke: { paint: "#b5d6a5", width: 1.5 },
+        }),
+        shape({
+          geometry: polygon([1120, 380], [1290, 340], [1300, 480], [1130, 500]),
+          fill: "#cfe6c1",
+          stroke: { paint: "#b5d6a5", width: 1.5 },
+        }),
+        shape({
+          geometry: merge(
+            ...Array.from({ length: 60 }, (_, i) =>
+              moved(
+                circle(2.4 + rand() * 1.8),
+                i < 30
+                  ? [100 + rand() * 180, 365 + rand() * 120]
+                  : [1145 + rand() * 135, 375 + rand() * 110],
               ),
             ),
-          },
-          [
-            shape({ geometry: circle(15), fill: v.color, opacity: 0.28 }),
-            shape({ geometry: circle(8.5), fill: "#ffffff", stroke: { paint: v.color, width: 4 } }),
-          ],
-        ),
-      ),
-
-      // Title, legend and scale.
-      text(
-        { font: geist, size: 34, weight: 600, at: [40, 70], anchor: "baseline-left", fill: INK },
-        "METRO NORTH",
-      ),
-      text(
-        { font: mono, size: 11, at: [42, 92], anchor: "baseline-left", fill: "#7b7466" },
-        "RAPID TRANSIT AND STREET MAP  /  EDITION 14",
-      ),
-      shape({
-        geometry: rect(300, 78, { radius: 6 }),
-        at: [40, 1300],
-        fill: "#fffdf7",
-        stroke: { paint: "#d4cbb7", width: 1.2 },
-      }),
-      ...lines.flatMap((l, i) => [
-        shape({
-          geometry: line(
-            [56 + (i % 2) * 140, 1324 + Math.floor(i / 2) * 26],
-            [86 + (i % 2) * 140, 1324 + Math.floor(i / 2) * 26],
           ),
-          stroke: { paint: l.color, width: 9, cap: "round" },
+          fill: "#a9cf98",
+        }),
+
+        // Street names, set on a paper-colored gap in the street.
+        ...streetNames.map(([name, x, y, vertical]) =>
+          group({ offset: [x, y], rotate: vertical ? -90 : 0 }, [
+            shape({
+              geometry: rect(name.length * 5.4 + 10, 11, { anchor: "center" }),
+              fill: "#fffdf7",
+            }),
+            text({ font: geist, size: 8.5, at: [0, 0], anchor: "center", fill: "#7b7466" }, name),
+          ]),
+        ),
+
+        // Transit lines on a white casing so parallel runs stay apart.
+        // Dimmed lines go first, so the lit ones' casings cross over them.
+        ...lines
+          .map((l, i) => ({ l, i }))
+          .toSorted((a, b) => lit(state.station, a.i) - lit(state.station, b.i))
+          .map(({ l, i }) =>
+            group({ opacity: lineOpacity(i) }, [
+              shape({
+                geometry: line(l.points),
+                stroke: { paint: "#fffdf7", width: 17, cap: "round", join: "round" },
+              }),
+              shape({
+                geometry: line(l.points),
+                stroke: { paint: l.color, width: 10, cap: "round", join: "round" },
+              }),
+            ]),
+          ),
+
+        // Each stop is a keyed group with a wider invisible disc, so a pointer finds it from a little way off.
+        ...[
+          ...stations.map(([name, at, side, served]) => ({ name, at, side, served, hub: false })),
+          ...hubs.map(([name, at, side]) => ({
+            name,
+            at,
+            side,
+            served: STOPS.get(name)?.lines ?? [],
+            hub: true,
+          })),
+        ].map(({ name, at, side, served, hub }): SceneElement =>
+          group({ key: `station-${name}`, opacity: stopOpacity(served) }, [
+            shape({ geometry: circle(22), offset: at, fill: "#ffffff00" }),
+            ...(state.hover === name && state.station !== name
+              ? [
+                  shape({
+                    geometry: circle(hub ? 19 : 14),
+                    offset: at,
+                    stroke: { paint: INK, width: 2 },
+                  }),
+                ]
+              : []),
+            shape({
+              geometry: circle(hub ? 11 : 6.2),
+              offset: at,
+              fill: "#ffffff",
+              stroke: hub
+                ? { paint: INK, width: 3.6 }
+                : { paint: lines[served[0] ?? 0]?.color ?? INK, width: 3.2 },
+            }),
+            text(
+              {
+                font: geist,
+                size: hub ? 15 : 13,
+                at: [at[0] + placements[side].dx, at[1] + placements[side].dy],
+                anchor: placements[side].anchor,
+                fill: INK,
+              },
+              name,
+            ),
+          ]),
+        ),
+
+        // Vehicles shuttle along three of the lines.
+        ...vehicles.map((v) =>
+          group(
+            {
+              opacity: lineOpacity(v.line),
+              offset: track.keyframes(
+                shuttle(v.points).map(
+                  ([t, p]) => [t, p, ease.linear] as [number, Vec, typeof ease.linear],
+                ),
+              ),
+            },
+            [
+              shape({ geometry: circle(15), fill: v.color, opacity: 0.28 }),
+              shape({
+                geometry: circle(8.5),
+                fill: "#ffffff",
+                stroke: { paint: v.color, width: 4 },
+              }),
+            ],
+          ),
+        ),
+
+        // The picked station: a ring pulsing out of it and a card naming it and its lines.
+        ...(picked === undefined || state.station === undefined
+          ? []
+          : [
+              group({ offset: picked.at }, [
+                shape({
+                  geometry: circle(12),
+                  stroke: { paint: INK, width: 2.5 },
+                  scale: track<Vec>([1, 1])
+                    .to([2.6, 2.6], span(0, 1.6), { curve: ease.out })
+                    .loop(2),
+                  opacity: track(0.7).to(0, span(0, 1.6), { curve: ease.out }).loop(2),
+                }),
+                group(
+                  {
+                    key: "card",
+                    offset: [picked.at[0] > SIZE - 340 ? -330 : 30, picked.at[1] < 140 ? 30 : -110],
+                    opacity: eased(was === state.station ? 1 : 0, 1),
+                  },
+                  [
+                    shape({
+                      geometry: rect(300, 80, { radius: 8 }),
+                      fill: "#fffdf7",
+                      stroke: { paint: INK, width: 2 },
+                    }),
+                    text(
+                      {
+                        font: geist,
+                        size: 26,
+                        weight: 600,
+                        at: [18, 36],
+                        anchor: "baseline-left",
+                        fill: INK,
+                      },
+                      state.station,
+                    ),
+                    ...picked.lines.flatMap((index, k) => [
+                      shape({
+                        geometry: line([18 + k * 92, 58], [40 + k * 92, 58]),
+                        stroke: { paint: lines[index]?.color ?? INK, width: 8, cap: "round" },
+                      }),
+                      text(
+                        {
+                          font: geist,
+                          size: 13,
+                          at: [48 + k * 92, 63],
+                          anchor: "baseline-left",
+                          fill: INK,
+                        },
+                        lines[index]?.name ?? "",
+                      ),
+                    ]),
+                  ],
+                ),
+              ]),
+            ]),
+
+        // Title, legend and scale.
+        text(
+          { font: geist, size: 34, weight: 600, at: [40, 70], anchor: "baseline-left", fill: INK },
+          "METRO NORTH",
+        ),
+        text(
+          { font: mono, size: 11, at: [42, 92], anchor: "baseline-left", fill: "#7b7466" },
+          "RAPID TRANSIT AND STREET MAP  /  EDITION 14",
+        ),
+        shape({
+          geometry: rect(300, 78, { radius: 6 }),
+          at: [40, 1300],
+          fill: "#fffdf7",
+          stroke: { paint: "#d4cbb7", width: 1.2 },
+        }),
+        ...lines.flatMap((l, i) => [
+          shape({
+            geometry: line(
+              [56 + (i % 2) * 140, 1324 + Math.floor(i / 2) * 26],
+              [86 + (i % 2) * 140, 1324 + Math.floor(i / 2) * 26],
+            ),
+            stroke: { paint: l.color, width: 9, cap: "round" },
+          }),
+          text(
+            {
+              font: geist,
+              size: 13,
+              at: [98 + (i % 2) * 140, 1329 + Math.floor(i / 2) * 26],
+              anchor: "baseline-left",
+              fill: INK,
+            },
+            l.name + " line",
+          ),
+        ]),
+        shape({
+          geometry: merge(
+            line([1160, 1362], [1340, 1362]),
+            line([1160, 1356], [1160, 1368]),
+            line([1250, 1358], [1250, 1366]),
+            line([1340, 1356], [1340, 1368]),
+          ),
+          stroke: { paint: INK, width: 1.5 },
         }),
         text(
-          {
-            font: geist,
-            size: 13,
-            at: [98 + (i % 2) * 140, 1329 + Math.floor(i / 2) * 26],
-            anchor: "baseline-left",
-            fill: INK,
-          },
-          l.name + " line",
+          { font: mono, size: 10, at: [1250, 1346], anchor: "baseline", fill: INK },
+          "0        250 m",
+        ),
+        text(
+          { font: mono, size: 7, at: [1340, 1388], anchor: "baseline-right", fill: "#7b7466" },
+          "Map data illustrative. Routes, stations and street names are fictional.",
         ),
       ]),
-      shape({
-        geometry: merge(
-          line([1160, 1362], [1340, 1362]),
-          line([1160, 1356], [1160, 1368]),
-          line([1250, 1358], [1250, 1366]),
-          line([1340, 1356], [1340, 1368]),
-        ),
-        stroke: { paint: INK, width: 1.5 },
-      }),
-      text(
-        { font: mono, size: 10, at: [1250, 1346], anchor: "baseline", fill: INK },
-        "0        250 m",
-      ),
-      text(
-        { font: mono, size: 7, at: [1340, 1388], anchor: "baseline-right", fill: "#7b7466" },
-        "Map data illustrative. Routes, stations and street names are fictional.",
-      ),
-    ]),
-);
+  );
+};

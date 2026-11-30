@@ -1,7 +1,9 @@
 /**
  * Opens the gallery in Chrome with WebGPU at devicePixelRatio 1 and 2, takes overview, close-up, oblique, rug and wall
  * screenshots in both texture modes, prints draw ms and each tile's seam ratio, and fails (exit 1) when a panel shows a
- * paper-coloured band where its scene is dark, checked while flying back and forth near panels 1 and 3.
+ * paper-coloured band where its scene is dark, checked while flying back and forth near panels 1 and 3. At 2x it also
+ * clicks a flight on the departures board and a station on the map and wheels the cluster's throttle, with real mouse
+ * events, and takes each before and after; it fails when the pointer doesn't find the node it aimed at.
  * Run: bun examples/gpu-gallery/shots.ts [out dir, default $TMPDIR/svjeez-gpu-gallery] [close-up panels, default 1,3]
  */
 import { mkdir } from "node:fs/promises";
@@ -11,6 +13,8 @@ import { startServer } from "./serve.ts";
 
 interface Viewer {
   sheets: () => Array<{ name: string; title: string }>;
+  screenOf: (i: number, uv: [number, number]) => [number, number];
+  picked: () => { sheet: string | undefined; key: string | undefined } | undefined;
   goto: (i: number, closeness?: number) => void;
   overview: () => void;
   pose: (at: [number, number, number], yaw: number, pitch: number) => void;
@@ -40,6 +44,7 @@ const rows: Array<string> = [];
 const problems: Array<string> = [];
 const banded: Array<string> = [];
 const seams: Array<string> = [];
+const interactions: Array<string> = [];
 const median = (xs: Array<number>) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
 for (const dpr of [1, 2]) {
@@ -100,7 +105,8 @@ for (const dpr of [1, 2]) {
 
   // band check: short S/W key presses near panels 1 and 3 change the adaptive window size every few frames
   await page.evaluate(() => __viewer.setMode("adaptive"));
-  await page.mouse.click(720, 450);
+  // focus the page with a click on the floor, away from the sheets
+  await page.mouse.click(4, 896);
 
   for (const panel of [0, 2]) {
     await page.evaluate((i) => __viewer.goto(i, 0.8), panel);
@@ -153,6 +159,75 @@ for (const dpr of [1, 2]) {
     await shot(`wall-close-${mode}`);
   }
 
+  if (dpr === 2) {
+    await page.evaluate(() => __viewer.setMode("adaptive"));
+    /** Moves the mouse onto a point of sheet i, checks what the page picks there, and clicks when asked. */
+    const point = async (i: number, uv: [number, number], aim: string, click: boolean) => {
+      const [x, y] = await page.evaluate(([n, at]) => __viewer.screenOf(n, at), [i, uv] as const);
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(250);
+      const picked = await page.evaluate(() => __viewer.picked());
+      interactions.push(`${picked?.sheet} ${picked?.key ?? "-"}${click ? " (click)" : ""}`);
+
+      if (!picked?.key?.startsWith(aim)) {
+        problems.push(
+          `pointer at uv ${uv.join(", ")} on sheet ${i + 1} found ${picked?.key}, not ${aim}`,
+        );
+      }
+
+      if (click) {
+        await page.mouse.down();
+        await page.mouse.up();
+      }
+    };
+    const bandsAfter = async (what: string) => {
+      for (const p of await page.evaluate(() => __viewer.bands())) {
+        if (p.bands > 0) {
+          banded.push(`after ${what}: ${p.name} ${p.bands}/${p.checked} points in bands`);
+        }
+      }
+    };
+
+    // departures: click the third flight, then hover the seventh (rows are 41 px apart from y 226 on a 1600 x 900 board)
+    await page.mouse.move(4, 896);
+    await page.evaluate(() => __viewer.goto(0, 1));
+    await settle();
+    await shot("interact-departures-before");
+    await point(0, [0.4, (226 + 2 * 41) / 900], "row-2", true);
+    await point(0, [0.4, (226 + 6 * 41) / 900], "row-6", false);
+    await settle(1800);
+    await bandsAfter("selecting a flight");
+    await shot("interact-departures-after");
+
+    // map: click Central, the hub at (560, 520) on the 1400 x 1400 map
+    await page.mouse.move(4, 896);
+    await page.evaluate(() => __viewer.goto(4, 1));
+    await settle();
+    await shot("interact-map-before");
+    await point(4, [560 / 1400, 520 / 1400], "station-Central", true);
+    await page.mouse.move(4, 896);
+    await settle(1800);
+    await bandsAfter("picking a station");
+    await shot("interact-map-after");
+
+    // cluster: eight wheel notches up on it
+    await page.evaluate(() => __viewer.goto(2, 1));
+    await point(2, [0.5, 0.5], "", false);
+    await settle();
+    await shot("interact-dashboard-before");
+    // headless Chrome drops wheel events after a screenshot until the mouse moves again
+    await point(2, [0.5, 0.55], "", false);
+
+    for (let k = 0; k < 8; k++) {
+      await page.mouse.wheel(0, -100);
+      await page.waitForTimeout(60);
+    }
+
+    await settle(1800);
+    await bandsAfter("raising the throttle");
+    await shot("interact-dashboard-after");
+  }
+
   seams.push(`dpr ${dpr}: ${JSON.stringify(await page.evaluate(() => __viewer.seams()))}`);
 
   await browser.close();
@@ -167,6 +242,7 @@ await Bun.write(
     "| --- | --- | --- | --- |",
     ...rows,
     problems.length > 0 ? problems.join("\n") : "no console errors",
+    `picked: ${interactions.join(", ")}`,
     // wrap step over inner step per tile raster: near 1 tiles cleanly, well above 1 is a seam
     "tile seams (u, v):",
     ...seams,

@@ -3,24 +3,31 @@
  * panel in one of two modes: "adaptive" (only the part on screen, at screen density) or "baked-1024" (the whole sheet at
  * 1024, mipmapped). The room's floor, walls, wainscot and ceiling are svjeez tiles, and its rugs lie on the floor as
  * unframed panels. The camera, room, meshes and controls live here; the textures come from the package.
+ *
+ * Three sheets answer the pointer: the panel under it (or under the crosshair) is picked with uvAt, the node under it
+ * in the scene with svjeez's hitTest, and a click or the wheel rebuilds that sheet's scene from its new state, which
+ * animates the change on its own timeline. Only that panel redraws.
  */
-import { budget, vectorTexture } from "@svjeez/gpu";
+import { budget, uvAt, vectorTexture } from "@svjeez/gpu";
 import type { VectorTexture } from "@svjeez/gpu";
 import { custom, toClip } from "@typegpu/kit/cameras";
 import { animate, create } from "@typegpu/kit/frames";
 import { meshes } from "@typegpu/kit/geometry";
 import { surface } from "@typegpu/kit/web";
-import type { Scene } from "svjeez";
+import type { Scene, Seconds } from "svjeez";
 import { drawCanvas } from "svjeez/canvas";
-import { drawList } from "svjeez/render";
+import { drawList, hitTest } from "svjeez/render";
 import { d, std, tgpu } from "typegpu";
 import type { TgpuBindGroup } from "typegpu";
 import { mat4, vec3 } from "wgpu-matrix";
 import { required } from "../required.ts";
 import blueprint from "./sheets/blueprint.ts";
-import dashboard from "./sheets/dashboard.ts";
+import dashboard, { needlesAt, TOP } from "./sheets/dashboard.ts";
+import type { Drive } from "./sheets/dashboard.ts";
 import departures from "./sheets/departures.ts";
+import type { Board } from "./sheets/departures.ts";
 import map from "./sheets/map.ts";
+import type { Pick } from "./sheets/map.ts";
 import poster from "./sheets/poster.ts";
 import ceiling from "./surfaces/ceiling.ts";
 import floor from "./surfaces/floor.ts";
@@ -39,16 +46,119 @@ const params = new URLSearchParams(location.search);
 const BUDGET_MS = Number(params.get("budget") ?? 8);
 const PAPER = [0.98, 0.975, 0.96] as const;
 
+/**
+ * A sheet that answers the pointer. Its scene is `build(state)`, rebuilt when a handler returns a new state; the frame
+ * loop hands it to the sheet's textures. Handlers get the key path hitTest found under the pointer (undefined off the
+ * sheet's nodes) and the scene time, and return the state unchanged when nothing changed.
+ */
+const live = <S extends { readonly change?: unknown }>(
+  build: (state: S) => Scene,
+  initial: S,
+  handlers: {
+    readonly hint: string;
+    readonly hover?: (state: S, key: string | undefined) => S;
+    readonly click?: (state: S, key: string | undefined, t: Seconds) => S;
+    readonly wheel?: (state: S, steps: number, t: Seconds) => S;
+  },
+) => {
+  let state = initial;
+  let scene = build(state);
+  let changedAt = 0;
+  const set = (next: S) => {
+    if (next !== state) {
+      changedAt = next.change === state.change ? changedAt : performance.now();
+      state = next;
+      scene = build(state);
+    }
+  };
+  const { hover, click, wheel } = handlers;
+
+  return {
+    hint: handlers.hint,
+    get scene() {
+      return scene;
+    },
+    hover: (key: string | undefined) => hover && set(hover(state, key)),
+    click: (key: string | undefined, t: Seconds) => click && set(click(state, key, t)),
+    wheel: wheel && ((steps: number, t: Seconds) => set(wheel(state, steps, t))),
+    /** Drops a change once it has played, so the scene doesn't replay it a loop later. */
+    settle: () => {
+      if (state.change !== undefined && performance.now() - changedAt > 1500) {
+        set({ ...state, change: undefined });
+      }
+    },
+  };
+};
+
+const rowOf = (key: string | undefined) => {
+  const row = key?.match(/^row-(\d+)/)?.[1];
+
+  return row === undefined ? undefined : Number(row);
+};
+const stationOf = (key: string | undefined) => key?.match(/^station-([^/]+)/)?.[1];
+
+const board = live<Board>(
+  departures,
+  {},
+  {
+    hint: "hover the flights, click one for its gate and boarding",
+    hover: (state, key) => (rowOf(key) === state.hover ? state : { ...state, hover: rowOf(key) }),
+    click: (state, key, t) => {
+      // a click on the detail strip keeps it; on a row picks it, again drops it; elsewhere clears
+      const row = rowOf(key);
+      const selected = key?.startsWith("detail")
+        ? state.selected
+        : row === state.selected
+          ? undefined
+          : row;
+
+      return selected === state.selected
+        ? state
+        : { ...state, selected, change: { from: state.selected, at: t } };
+    },
+  },
+);
+const cluster = live<Drive>(
+  dashboard,
+  {},
+  {
+    hint: "wheel or +/- for throttle",
+    wheel: (state, steps, t) => {
+      const now = needlesAt(state, t);
+      const throttle = Math.max(0, Math.min(1, (state.throttle ?? now.speed / TOP) + steps * 0.05));
+
+      return throttle === state.throttle ? state : { throttle, change: { ...now, at: t } };
+    },
+  },
+);
+const metro = live<Pick>(
+  map,
+  {},
+  {
+    hint: "click a station to light its lines, empty map to clear",
+    hover: (state, key) =>
+      stationOf(key) === state.hover ? state : { ...state, hover: stationOf(key) },
+    click: (state, key, t) => {
+      const station = key?.startsWith("card") ? state.station : stationOf(key);
+
+      return station === state.station
+        ? state
+        : { ...state, station, change: { from: state.station, at: t } };
+    },
+  },
+);
+
 const SHEETS: ReadonlyArray<{
   readonly name: string;
   readonly title: string;
   readonly scene: Scene;
+  readonly live?: ReturnType<typeof live>;
 }> = [
-  { name: "departures", title: "Departures board", scene: departures },
+  { name: "departures", title: "Departures board", scene: board.scene, live: board },
   { name: "blueprint", title: "Gear train blueprint", scene: blueprint },
-  { name: "dashboard", title: "Instrument cluster", scene: dashboard },
+  { name: "dashboard", title: "Instrument cluster", scene: cluster.scene, live: cluster },
   { name: "poster", title: "Festival poster", scene: poster },
-  { name: "map", title: "Transit map", scene: map },
+  { name: "map", title: "Transit map", scene: metro.scene, live: metro },
 ];
 
 const RUGS: ReadonlyArray<{ readonly name: string; readonly scene: Scene }> = [
@@ -246,8 +356,12 @@ for (const [x, z] of [
 
 addBox([0, 0.23, 1.6], [3.2, 0.46, 0.9], [0.32, 0.25, 0.2, 1]);
 
+/** Each sheet's frame, by its index in `boxes`: the hovered one glows. */
+const frames: Array<number> = [];
+
 for (const sheet of sheets) {
   const [width, height] = sheet.size;
+  frames.push(boxes.length);
   const frame = mat4.translate(sheet.model, [0, 0, -0.04]);
   mat4.scale(frame, [width + 0.08, height + 0.08, 0.07], frame);
   boxes.push({ model: frame, color: [0.17, 0.15, 0.14, 1] });
@@ -273,7 +387,11 @@ for (const sheet of sheets) {
   }
 }
 
-const Globals = d.struct({ resolution: d.vec2f });
+const Globals = d.struct({
+  resolution: d.vec2f,
+  /** the solid to outline: the hovered sheet's frame, or -1 */
+  hover: d.i32,
+});
 const Solid = d.struct({ model: d.mat4x4f, color: d.vec4f });
 const Panel = d.struct({
   model: d.mat4x4f,
@@ -340,7 +458,10 @@ const solidVertex = tgpu.vertexFn({
   const corner = box.vertexAt(vertexIndex);
   const world = std.mul(solid.model, d.vec4f(corner.position, 1)).xyz;
   const normal = std.normalize(std.mul(solid.model, d.vec4f(corner.normal, 0)).xyz);
-  return { position: toClip(world), normal, world, color: d.vec4f(solid.color) };
+  // the hovered frame turns a warm emissive brass
+  const glow = d.vec4f(std.mix(solid.color.xyz, d.vec3f(1, 0.78, 0.42), 0.5), 3);
+  const color = std.select(d.vec4f(solid.color), glow, d.i32(instanceIndex) === globals.$.hover);
+  return { position: toClip(world), normal, world, color };
 });
 
 const solidFragment = tgpu.fragmentFn({
@@ -481,6 +602,24 @@ let mode: Mode = params.get("mode") === "baked-1024" ? "baked-1024" : "adaptive"
 let paused = false;
 let animTime = 0;
 let magnifier = false;
+/** The mouse over the canvas in CSS pixels, undefined off it; picking follows it unless dragging, else the crosshair. */
+let mouse: [number, number] | undefined;
+let dragging = false;
+let dragged = 0;
+/** A click not yet handled, where it was made (CSS pixels); wheel steps and +/- presses on the hovered sheet, summed. */
+let clicked: [number, number] | undefined;
+let steps = 0;
+/** The sheet under the pointer this frame, and its node: what clicks and the wheel go to. */
+let hovered:
+  | { readonly sheet: number; readonly key: string | undefined; readonly t: Seconds }
+  | undefined;
+let lastHit:
+  | {
+      readonly scene: Scene;
+      readonly point: readonly [number, number];
+      readonly key: string | undefined;
+    }
+  | undefined;
 
 const forwardOf = (y: number, p: number): Vec3 => [
   -Math.sin(y) * Math.cos(p),
@@ -544,6 +683,8 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
   } else if (event.code === "KeyM") {
     magnifier = !magnifier;
+  } else if (/^(Equal|Minus|NumpadAdd|NumpadSubtract)$/.test(event.code)) {
+    steps += event.code === "Equal" || event.code === "NumpadAdd" ? 1 : -1;
   } else if (event.code === "Digit0") {
     flyTo(OVERVIEW);
   } else if (/^Digit[1-9]$/.test(event.code) && Number(event.code.slice(5)) <= sheets.length) {
@@ -555,17 +696,38 @@ window.addEventListener("blur", () => held.clear());
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   flight = undefined;
+  dragging = true;
+  dragged = 0;
 });
 canvas.addEventListener("pointermove", (event) => {
+  mouse = [event.offsetX, event.offsetY];
+
   if (event.buttons) {
+    dragged += Math.abs(event.movementX) + Math.abs(event.movementY);
     yaw -= event.movementX * 0.0035;
     pitch = Math.max(-1.45, Math.min(1.45, pitch - event.movementY * 0.0035));
   }
+});
+canvas.addEventListener("pointerup", (event) => {
+  mouse = [event.offsetX, event.offsetY];
+  dragging = false;
+  // a press that barely moved the view is a click, handled where it was made even if the mouse moves on before a frame
+  clicked = dragged < 6 ? [event.offsetX, event.offsetY] : clicked;
+});
+canvas.addEventListener("pointerleave", () => {
+  mouse = undefined;
 });
 canvas.addEventListener(
   "wheel",
   (event) => {
     event.preventDefault();
+
+    // over a sheet that takes the wheel it turns that sheet's dial instead of moving
+    if (hovered && sheets[hovered.sheet]?.live?.wheel) {
+      steps -= event.deltaY / 100;
+      return;
+    }
+
     flight = undefined;
     vec3.addScaled(
       velocity,
@@ -632,6 +794,7 @@ const moveCamera = (dt: number) => {
 // ---------------------------------------------------------------- frame
 
 const hud = required(document.querySelector<HTMLPreElement>("#hud"));
+const hint = required(document.querySelector<HTMLDivElement>("#hint"));
 const mag = required(document.querySelector<HTMLCanvasElement>("#mag"));
 const magCtx = required(mag.getContext("2d"));
 let depth = root
@@ -696,12 +859,74 @@ const loop = create(root, (frame) => {
     depth = root.createTexture({ size: [width, height], format: "depth24plus" }).$usage("render");
   }
 
-  globals.write({ resolution: d.vec2f(width, height) });
   mat4.perspective(FOV, width / height, NEAR, 80, projection);
   mat4.lookAt(eye, vec3.add(eye, forwardOf(yaw, pitch)), [0, 1, 0], viewMatrix);
   view.write(viewMatrix, projection);
   mat4.multiply(projection, viewMatrix, viewProjection);
   const viewport = [width, height] as const;
+
+  // the nearest sheet under the pointer, then the node under it in that sheet's scene
+  const css = clicked ?? (dragging ? undefined : mouse);
+  const pointer = css
+    ? ([(css[0] * width) / canvas.clientWidth, (css[1] * height) / canvas.clientHeight] as const)
+    : ([width / 2, height / 2] as const);
+  const under = sheets
+    .values()
+    .map((sheet, i) => ({ i, sheet, at: uvAt(sheet, viewProjection, viewport, pointer) }))
+    .reduce<
+      | { i: number; sheet: (typeof sheets)[number]; uv: readonly [number, number]; depth: number }
+      | undefined
+    >(
+      (best, one) =>
+        one.at && (!best || one.at.depth < best.depth) ? { ...one, ...one.at } : best,
+      undefined,
+    );
+  const scene = under?.sheet.live?.scene;
+  const t = scene && (scene.loop ? animTime % scene.duration : Math.min(animTime, scene.duration));
+  const point = scene && ([under.uv[0] * scene.size[0], under.uv[1] * scene.size[1]] as const);
+
+  // hitTest places every node, ~1 ms on the map: test again only when the scene or the point under the pointer moved
+  if (
+    scene &&
+    point &&
+    (lastHit?.scene !== scene ||
+      Math.abs(point[0] - lastHit.point[0]) + Math.abs(point[1] - lastHit.point[1]) > 0.5)
+  ) {
+    lastHit = { scene, point, key: hitTest(scene, point, t)?.key };
+  }
+
+  hovered = under && { sheet: under.i, t: t ?? 0, key: scene && lastHit?.key };
+
+  for (const [i, sheet] of sheets.entries()) {
+    sheet.live?.hover(hovered?.sheet === i ? hovered.key : undefined);
+  }
+
+  if (clicked && hovered) {
+    sheets[hovered.sheet]?.live?.click(hovered.key, hovered.t);
+  }
+
+  if (Math.abs(steps) >= 0.5 && hovered) {
+    sheets[hovered.sheet]?.live?.wheel?.(Math.round(steps), hovered.t);
+  }
+
+  clicked = undefined;
+  steps = Math.abs(steps) >= 0.5 ? 0 : steps;
+
+  // a sheet whose state changed has a new scene: its textures redraw it on this update
+  for (const sheet of sheets) {
+    sheet.live?.settle();
+
+    for (const texture of Object.values(sheet.textures)) {
+      if (sheet.live && texture.scene !== sheet.live.scene) {
+        texture.scene = sheet.live.scene;
+      }
+    }
+  }
+
+  globals.write({
+    resolution: d.vec2f(width, height),
+    hover: hovered ? (frames[hovered.sheet] ?? -1) : -1,
+  });
 
   for (const panel of panels) {
     panel.textures[mode].update({
@@ -751,6 +976,16 @@ const loop = create(root, (frame) => {
   pass.end();
   frame.afterSubmit(afterFrame);
 
+  const hovering = hovered && sheets[hovered.sheet];
+  const hinted = hovering
+    ? hovering.title + (hovering.live ? "  ·  " + hovering.live.hint : "")
+    : "";
+
+  if (hint.textContent !== hinted) {
+    hint.textContent = hinted;
+    hint.style.display = hinted ? "block" : "none";
+  }
+
   if (now - hudAt > 200) {
     hudAt = now;
     const row = (label: string, name: string, texture: VectorTexture, extra: string) =>
@@ -793,6 +1028,25 @@ animate(loop, { onError: reportError });
 Object.assign(globalThis, {
   __viewer: {
     sheets: () => sheets.map((s) => ({ name: s.name, title: s.title })),
+    /** Where a point on sheet i (uv, 0 to 1 from its top-left) is on the page, in CSS pixels, for a scripted click. */
+    screenOf: (i: number, [u, v]: [number, number]) => {
+      const sheet = required(sheets[i]);
+      const [x = 0, y = 0, z = 0] = vec3.transformMat4(
+        [(u - 0.5) * sheet.size[0], (0.5 - v) * sheet.size[1], 0],
+        sheet.model,
+      );
+      const [cx = 0, cy = 0, , cw = 1] = [0, 1, 2, 3].map(
+        (k) =>
+          (viewProjection[k] ?? 0) * x +
+          (viewProjection[4 + k] ?? 0) * y +
+          (viewProjection[8 + k] ?? 0) * z +
+          (viewProjection[12 + k] ?? 0),
+      );
+
+      return [(cx / cw / 2 + 0.5) * canvas.clientWidth, (0.5 - cy / cw / 2) * canvas.clientHeight];
+    },
+    /** The sheet under the pointer and the node under it. */
+    picked: () => hovered && { sheet: sheets[hovered.sheet]?.name, key: hovered.key },
     goto: (i: number, closeness = 1) => flyTo(poseFor(i, closeness), true),
     pose: (at: Vec3, y: number, p: number) => flyTo([at, y, p], true),
     overview: () => flyTo(OVERVIEW, true),
@@ -859,7 +1113,7 @@ Object.assign(globalThis, {
         .values()
         .filter((panel) => panel.textures[mode].stats.visible)
         .map((panel) => {
-          const { scene } = panel;
+          const { scene } = panel.textures[mode];
           const t = scene.loop && scene.duration > 0 ? animTime % scene.duration : animTime;
           const rw = 128;
           const rh = Math.round((128 * scene.size[1]) / scene.size[0]);

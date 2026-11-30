@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { budget, bucket, panelWindow, tileSize, visibleOf } from "../src/view.ts";
+import { budget, bucket, panelWindow, tileSize, uvAt, visibleOf } from "../src/view.ts";
 import type { Mat4, Seen } from "../src/view.ts";
 
 /** WebGPU perspective (depth 0 to 1), 90 degrees high, looking down -z from the origin. */
@@ -99,6 +99,41 @@ const seenOf = (overrides: Partial<Seen>): Seen => ({
   nearest: [50, 50],
   depth: 1,
   ...overrides,
+});
+
+describe("uvAt", () => {
+  // a unit quad at depth 2 spans 50 px per unit around the centre: screen 75 to 125 on both axes
+  const facing = { model: translation(0, 0, -2), size: [1, 1] } as const;
+
+  test("the point under the pointer, from the top-left corner, and its depth", () => {
+    expect(uvAt(facing, camera, viewport, [100, 100])).toEqual({ uv: [0.5, 0.5], depth: 2 });
+    const corner = uvAt(facing, camera, viewport, [75, 75]);
+    expect(corner?.uv[0]).toBeCloseTo(0);
+    expect(corner?.uv[1]).toBeCloseTo(0);
+    const off = uvAt(facing, camera, viewport, [110, 90]);
+    expect(off?.uv[0]).toBeCloseTo(0.7);
+    expect(off?.uv[1]).toBeCloseTo(0.3);
+  });
+
+  test("undefined off the quad or behind the camera", () => {
+    expect(uvAt(facing, camera, viewport, [10, 10])).toBeUndefined();
+    expect(
+      uvAt({ model: translation(0, 0, 2), size: [1, 1] }, camera, viewport, [100, 100]),
+    ).toBeUndefined();
+  });
+
+  test("a floor seen in perspective: the pointer's ray meets it where it lands", () => {
+    // 50 px below the centre the ray drops 1 in 2, so it meets y = -1 at depth 2: the far edge of a 4 x 4 floor
+    const quad = { model: floor(-1), size: [4, 4] } as const;
+    const far = uvAt(quad, camera, viewport, [100, 150]);
+    expect(far?.uv[0]).toBeCloseTo(0.5);
+    expect(far?.uv[1]).toBeCloseTo(0);
+    expect(far?.depth).toBeCloseTo(2);
+    // nearer the horizon it lands past the far edge
+    expect(uvAt(quad, camera, viewport, [100, 140])).toBeUndefined();
+    // lower, nearer: 100 px below lands at depth 1, a quarter in from the far edge
+    expect(uvAt(quad, camera, viewport, [100, 200])?.uv[1]).toBeCloseTo(0.25);
+  });
 });
 
 describe("panelWindow", () => {
