@@ -56,6 +56,11 @@
       "@svjeez/source": "./src/page.ts",
       "types": "./package-dist/page.d.ts",
       "default": "./package-dist/page.js"
+    },
+    "./canvas": {
+      "@svjeez/source": "./src/canvas.ts",
+      "types": "./package-dist/canvas.d.ts",
+      "default": "./package-dist/canvas.js"
     }
   },
   "scripts": {

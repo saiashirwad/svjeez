@@ -16,7 +16,8 @@
       "svjeez/render": ["./src/render.ts"],
       "svjeez/type-errors": ["./src/type-errors.ts"],
       "svjeez/frames": ["./src/frames.ts"],
-      "svjeez/page": ["./src/page.ts"]
+      "svjeez/page": ["./src/page.ts"],
+      "svjeez/canvas": ["./src/canvas.ts"]
     }
   },
   "include": ["src", "scripts", "skills", "tests"]

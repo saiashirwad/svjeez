@@ -293,11 +293,12 @@ No JavaScript. Explicit `span(start, duration)` timing and seeded randomness mak
 | Import | What it gives you |
 | --- | --- |
 | `svjeez` | `scene()`, the node functions, tracks, spans, geometry, paint, effects, fonts |
-| `svjeez/render` | `emitSvg()`, `check()`, `describe()`, `costOf()`, `validateSvg()`, `SceneError` |
+| `svjeez/render` | `emitSvg()`, `check()`, `describe()`, `costOf()`, `validateSvg()`, `SceneError`, `drawList()` |
 | `svjeez/type-errors` | `typeErrors()`: type-checks a scene program with TypeScript 7 (optional peer) |
 | `svjeez/params` | `param.*` controls a scene exposes to the dev server and `@svjeez/live` |
 | `svjeez/frames` | Playwright capture: `openScene()`, `renderFrames()`, `checkPixels()`, `measurePerf()` |
 | `svjeez/page` | Browser runtime: `mount()`, `player()`, clocks, slots, `restyle()` |
+| `svjeez/canvas` | Canvas2D: `drawCanvas()` draws a `drawList()`, `preload()` loads its fonts and images |
 
 ```text
 @svjeez/
