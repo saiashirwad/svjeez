@@ -170,6 +170,7 @@ All 21 codes from `RULES`:
 | `@svjeez/tab` | Guitar tablature with rhythm, chord names, per-note highlights, edit tools and page playback. | [modules/tab.md](modules/tab.md) |
 | `@svjeez/geo` | Projecting GeoJSON/TopoJSON flat maps, dot maps, routes, or rotating Earth globes. | [modules/geo.md](modules/geo.md) |
 | `@svjeez/dom` | Filming an existing HTML, React, or Svelte UI in headless Chromium into an animated SVG. | [modules/dom.md](modules/dom.md) |
+| `@svjeez/gpu` | Showing scenes as TypeGPU textures in a 3D WebGPU scene, sharp at any distance and angle. | [modules/gpu.md](modules/gpu.md) |
 | `@svjeez/video` | Encoding a finished scene/SVG to MP4 or WebM video via headless Chromium WebCodecs. | [modules/video.md](modules/video.md) |
 | `@svjeez/vite` | Importing scenes in a Vite app so they ship as static SVG assets. | [modules/vite.md](modules/vite.md) |
 | `@svjeez/astro` | Embedding scenes in Astro pages and generating per-route `og:image` cards. | [modules/astro.md](modules/astro.md) |

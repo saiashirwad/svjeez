@@ -1,0 +1,43 @@
+{
+  "name": "@svjeez/gpu",
+  "version": "0.8.0-next.4",
+  "description": "svjeez scenes as TypeGPU textures that stay sharp at any distance and angle: each frame draws only what the camera sees, at the density it sees it.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saiashirwad/svjeez.git",
+    "directory": "packages/gpu"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "directory": "package-dist"
+  },
+  "scripts": {
+    "test": "bun test --timeout 30000 --conditions @svjeez/source",
+    "typecheck": "tsc --noEmit",
+    "build:package": "bun ../../scripts/package-plugin.ts",
+    "test:package": "bun ../../scripts/package-plugin-check.ts",
+    "prepublishOnly": "echo \"Publish package-dist instead: bun scripts/release.ts publishes it.\" >&2 && exit 1"
+  },
+  "devDependencies": {
+    "@typegpu/kit": "0.1.1",
+    "@types/bun": "latest",
+    "@webgpu/types": "^0.1.74",
+    "playwright-core": "^1.64.1",
+    "svjeez": "workspace:*",
+    "typegpu": "0.12.11",
+    "typescript": "7.1.0-dev.20261128.1",
+    "unplugin-typegpu": "0.12.9"
+  },
+  "peerDependencies": {
+    "@typegpu/kit": "^0.1.1",
+    "svjeez": "workspace:^",
+    "typegpu": "^0.12.11"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

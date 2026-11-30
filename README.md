@@ -315,7 +315,8 @@ No JavaScript. Explicit `span(start, duration)` timing and seeded randomness mak
 ├── vite        # Vite imports
 ├── astro       # Astro <Scene> component and per-route og:image cards
 ├── og          # OG image cards
-└── video       # MP4 and WebM export via `svjeez video`
+├── video       # MP4 and WebM export via `svjeez video`
+└── gpu         # vectorTexture(): scenes as TypeGPU textures, sharp at any distance
 ```
 
 ## API conventions
