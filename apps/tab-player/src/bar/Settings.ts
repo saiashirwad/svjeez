@@ -163,7 +163,6 @@ export const Settings = (
 
   return [
     TuningPopover(h, model),
-    h.span.class("divider"),
     LookPopover(h, model, timeline),
     ScorePopover(h, model, error),
     problem !== undefined &&

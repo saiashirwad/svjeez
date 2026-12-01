@@ -27,6 +27,11 @@
   --red: light-dark(#e5453b, #ff6961);
   --hair: color-mix(in srgb, var(--border) 30%, transparent);
   --tint: color-mix(in srgb, var(--accent) 16%, transparent);
+  --hover: color-mix(in srgb, var(--text) 6%, transparent);
+  --press: color-mix(in srgb, var(--text) 11%, transparent);
+  --shadow: 0 0 0 0.5px rgb(0 0 0 / 0.04), 0 2px 4px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.1);
+  --pad: 8px;
+  --radius-lg: 10px;
   --h: 28px;
   --radius: 6px;
   --ease: 120ms ease;
@@ -61,20 +66,20 @@ textarea {
   font-size: 12px;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
   outline-offset: 1px;
 }
 
-/* The bar: a hairline strip of the same surface as the tab. */
+/* The bar: the page's own surface, one hairline under it. Controls are ghosts: no outline at rest, a wash on hover. */
 .bar {
   position: sticky;
   top: 0;
   z-index: 10;
-  height: 49px;
-  padding: 0 24px;
+  height: 52px;
+  padding: 0 20px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 4px;
   background: var(--background);
   border-bottom: 1px solid var(--hair);
   white-space: nowrap;
@@ -84,11 +89,9 @@ textarea {
   align-items: center;
   gap: 2px;
 }
-.divider {
-  flex: none;
-  width: 1px;
-  height: 16px;
-  background: var(--hair);
+.bar > .group + .group,
+.bar > .popover:first-of-type {
+  margin-left: 12px;
 }
 
 .ib,
@@ -97,11 +100,14 @@ textarea {
   align-items: center;
   justify-content: center;
   height: var(--h);
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius);
   background: transparent;
+  color: var(--muted);
   cursor: pointer;
-  transition: background var(--ease);
+  transition:
+    background var(--ease),
+    color var(--ease);
 }
 .ib {
   width: var(--h);
@@ -110,15 +116,26 @@ textarea {
 .ib.small {
   width: 20px;
   height: 20px;
-  color: var(--muted);
 }
 .ib:hover:not(:disabled),
 .chip:hover {
-  background: var(--raised);
+  background: var(--hover);
+  color: var(--text);
+}
+.ib:active:not(:disabled),
+.chip:active,
+.popover .ib[aria-pressed="true"],
+.chip[aria-expanded="true"] {
+  background: var(--press);
+  color: var(--text);
 }
 .ib[aria-pressed="true"] {
   background: var(--tint);
   color: var(--accent);
+}
+.popover .ib[aria-pressed="true"] {
+  background: var(--press);
+  color: var(--text);
 }
 .ib:disabled {
   opacity: 0.4;
@@ -127,56 +144,61 @@ textarea {
 .play {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--h);
+  height: var(--h);
   margin: 0 2px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
+  border-radius: var(--radius);
+  background: var(--tint);
+  color: var(--accent);
   cursor: pointer;
-  transition: filter var(--ease);
+  transition: background var(--ease);
 }
 .play:hover {
-  filter: brightness(1.08);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 .chip {
-  gap: 6px;
-  padding: 0 8px;
-  border-color: var(--hair);
-  font-weight: 500;
+  gap: 4px;
+  padding: 0 var(--pad);
+  color: var(--text);
+  font-weight: 400;
+}
+.chip .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
 }
 .chip.value {
   cursor: ew-resize;
   touch-action: none;
   user-select: none;
-  gap: 4px;
-  min-width: 70px;
-  justify-content: flex-start;
 }
 .chip .unit {
   color: var(--muted);
-  font-weight: 400;
 }
 .chip.edit {
-  width: 70px;
-  background: var(--surface);
-  border-color: var(--accent);
+  width: 64px;
+  background: var(--press);
   outline: none;
+  text-align: center;
 }
 
 .time {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 12px;
+  margin: 0 12px;
 }
 .time output:first-child {
   width: 104px;
 }
 .time .now {
-  font-weight: 500;
+  color: var(--text);
+}
+.time .muted {
+  font-size: 12px;
 }
 .measure {
   width: 64px;
@@ -184,18 +206,23 @@ textarea {
 
 .sel {
   height: var(--h);
-  padding: 0 2px 0 10px;
+  padding: 0 2px 0 var(--pad);
   gap: 2px;
+  margin: 0 8px;
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--select) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--select) 60%, transparent);
+  background: color-mix(in srgb, var(--select) 12%, transparent);
+  color: var(--select);
 }
 .sel b {
   font-weight: 500;
   padding-right: 4px;
 }
+.sel .ib {
+  color: inherit;
+}
 .sel .ib:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--select) 20%, transparent);
+  background: color-mix(in srgb, var(--select) 16%, transparent);
+  color: var(--select);
 }
 
 .loop-range {
@@ -210,20 +237,20 @@ textarea {
   color: inherit;
 }
 
-/* The scrubber. */
+/* The scrubber: a thin progress track, a dot at the position, the loop as a stronger stretch of the track. */
 .scrub {
   position: relative;
   flex: 1;
   min-width: 80px;
   height: var(--h);
+  margin: 0 16px;
   cursor: pointer;
   touch-action: none;
-  outline-offset: 2px;
   border-radius: 4px;
 }
 .track {
   position: absolute;
-  inset: 12px 0;
+  inset: 12.5px 0;
   border-radius: 2px;
   background: var(--hair);
   overflow: hidden;
@@ -231,32 +258,30 @@ textarea {
 .elapsed {
   position: absolute;
   inset: 0 auto 0 0;
-  background: color-mix(in srgb, var(--text) 35%, transparent);
-}
-.track i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--background);
+  background: var(--accent);
 }
 .band {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
-  border: solid var(--accent);
-  border-width: 0 1px;
-  background: var(--tint);
+  top: 11px;
+  bottom: 11px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .head {
   position: absolute;
-  top: 7px;
-  width: 2px;
-  height: 14px;
-  margin-left: -1px;
-  border-radius: 1px;
+  top: 9px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
   background: var(--accent);
+  transform: scale(0.4);
+  transition: transform var(--ease);
   pointer-events: none;
+}
+.scrub:hover .head,
+.scrub:focus-visible .head {
+  transform: scale(1);
 }
 .tip {
   position: absolute;
@@ -267,7 +292,7 @@ textarea {
   border: 1px solid var(--hair);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow);
   font-size: 12px;
   pointer-events: none;
 }
@@ -292,9 +317,9 @@ textarea {
   overflow: auto;
   padding: 14px;
   border: 1px solid var(--hair);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow);
   white-space: normal;
 }
 .menu {
@@ -321,7 +346,7 @@ textarea {
 }
 .menu .row:hover,
 .menu .row:focus-visible {
-  background: var(--raised);
+  background: var(--hover);
 }
 .check {
   display: grid;
@@ -550,7 +575,7 @@ kbd {
   transition: background var(--ease);
 }
 .pick:hover {
-  background: var(--raised);
+  background: var(--hover);
 }
 .toasts {
   inset: auto 0 24px;
@@ -561,9 +586,9 @@ kbd {
 .toast {
   padding: 8px 14px;
   border: 1px solid var(--hair);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow);
 }
 .toast[data-type="error"] {
   color: color-mix(in srgb, var(--red) 85%, var(--muted));
@@ -591,14 +616,11 @@ kbd {
 .cm {
   min-width: 220px;
   padding: 4px;
-  border: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08));
-  border-radius: 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(12px);
-  box-shadow:
-    0 0 0 0.5px rgb(0 0 0 / 0.04),
-    0 2px 4px rgb(0 0 0 / 0.06),
-    0 8px 24px rgb(0 0 0 / 0.14);
+  box-shadow: var(--shadow);
   animation: cm-in 100ms ease-out;
   user-select: none;
 }
@@ -634,7 +656,7 @@ kbd {
 }
 .cm-item[data-highlighted],
 .cm-item[data-popup-open] {
-  background: var(--raised);
+  background: var(--hover);
   outline: none;
 }
 .cm-item[data-disabled] {
@@ -693,8 +715,9 @@ kbd {
   animation: cm-in 100ms ease-out;
 }
 .cmdk-input {
+  width: 100%;
   height: 36px;
-  padding: 0 10px;
+  padding: 0 var(--pad);
   border: 0;
   background: transparent;
   outline: none;
@@ -714,7 +737,9 @@ kbd {
   align-items: center;
   gap: 8px;
   height: var(--h);
-  padding: 0 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--pad) 0 12px;
   border: 0;
   background: transparent;
   font-weight: 500;
@@ -730,6 +755,7 @@ kbd {
   font-weight: 400;
 }
 .thread-head .icon {
+  color: var(--muted);
   transition: transform var(--ease);
 }
 .thread-head[aria-expanded="true"] .icon {

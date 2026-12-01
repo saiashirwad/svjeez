@@ -1064,28 +1064,37 @@ const noteOf = (
   const joined = next && next.slot.row === slot.row ? next : undefined;
 
   /**
-   * An arc from over one number to over the next, kept in the gap between this string's digits and the next string's.
-   * `side` is -1 above the string, 1 below it.
+   * A filled crescent from beside one number to beside the next, kept in the gap between this string's digits and the
+   * next string's. `side` is -1 above the string, 1 below it; the ink's width scales its thickness.
    */
   const arc = (part: "slurs" | "ties", key: string, from: number, to: number, side: 1 | -1) => {
-    const cap = ((face.metrics.capHeight ?? 0.72) * size) / 2;
-    const near = cap + 1.6;
+    const half = ((face.metrics.capHeight ?? 0.72) * size) / 2;
+    const near = 0.3 * size;
     // Over the top string the arc stays under the measure numbers; under the bottom one, above the stems.
     const outer =
       side < 0 && note.string === 1
         ? SPACING.floor * size - 2
         : side > 0 && note.string === look.strings
           ? look.metrics.stemGap - 2
-          : look.metrics.gap - cap - 1.6;
-    const far = Math.max(near + 0.5, Math.min(look.metrics.gap - cap - 1.6, outer));
+          : look.metrics.gap - half - Math.max(1.6, 0.1 * size);
+    const thick = (0.1 * size * inks[part].width) / 1.1;
+    const tip = 0.02 * size;
+    const room = Math.max(thick + tip + 0.1 * size, outer - near);
+    const wanted = Math.min(Math.max(0.18 * (to - from), 0.3 * size), 0.55 * look.metrics.gap);
+    const height = Math.min(room, wanted);
     const base = y + side * near;
+    const mid = (from + to) / 2;
 
     return shape({
       key,
       geometry: path()
         .moveTo([from, base])
-        .quadTo([(from + to) / 2, base + side * 2 * (far - near)], [to, base]),
-      ...lineOf(part),
+        .quadTo([mid, base + side * 2 * height], [to, base])
+        .lineTo([to, base + side * tip])
+        .quadTo([mid, base + side * (tip + 2 * (height - thick - tip))], [from, base + side * tip])
+        .close(),
+      fill: inks[part].paint,
+      opacity: inks[part].opacity,
     });
   };
 
@@ -1097,18 +1106,19 @@ const noteOf = (
     const nhalf = look.halfOf(joined.note);
 
     if (note.to === "slur") {
-      return [arc("slurs", `slur.${id}`, x + 0.25 * half, nx - 0.25 * nhalf, -1)];
+      return [arc("slurs", `slur.${id}`, x + half + 0.1 * size, nx - nhalf - 0.1 * size, -1)];
     }
     const up = joined.note.fret !== "x" && note.fret !== "x" && joined.note.fret > note.fret;
     const lift = 0.22 * size;
+    const clear = Math.max(2, 0.12 * size);
 
     return [
       shape({
         key: `slide.${id}`,
         geometry: segments([
           [
-            [x + half + 2, y + (up ? lift : -lift)],
-            [nx - nhalf - 2, y + (up ? -lift : lift)],
+            [x + half + clear, y + (up ? lift : -lift)],
+            [nx - nhalf - clear, y + (up ? -lift : lift)],
           ],
         ]),
         ...lineOf("slides"),
@@ -1118,7 +1128,15 @@ const noteOf = (
 
   const tie =
     previous && previous.slot.row === slot.row
-      ? [arc("ties", `tie.${id}`, previous.slot.placed.x + 0.5, x, 1)]
+      ? [
+          arc(
+            "ties",
+            `tie.${id}`,
+            previous.slot.placed.x + 0.5 + look.halfOf(previous.note) + 0.1 * size,
+            x - half - 0.1 * size,
+            1,
+          ),
+        ]
       : [];
 
   // A harmonic's small hollow diamond stands just left of its number, centered on it.

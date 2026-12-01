@@ -139,7 +139,6 @@ export const TransportBar = Html.component({
             onClick: TransportBarMessage.ClickedNextBeat(),
           }),
         ),
-        h.span.class("divider"),
         h.div.class("time").children(
           h.output
             .attr("aria-label", "Time")
@@ -191,12 +190,9 @@ export const TransportBar = Html.component({
               h.div
                 .class("band")
                 .attr("style", `left: ${pct(loop[0])}; width: ${pct(loop[1] - loop[0])}`),
-            h.div.class("track").children(
-              h.div.class("elapsed").attr("style", `width: ${pct(time)}`),
-              measures.map((measure) =>
-                h.i.key(String(measure.index)).attr("style", `left: ${pct(measure.start)}`),
-              ),
-            ),
+            h.div
+              .class("track")
+              .children(h.div.class("elapsed").attr("style", `width: ${pct(time)}`)),
             h.div.class("head").attr("style", `left: ${pct(time)}`),
             hover !== null &&
               h.div
@@ -219,7 +215,6 @@ export const TransportBar = Html.component({
           onEmit: { Adjusted: ({ value }) => TransportBarMessage.AdjustedTempoChip({ value }) },
         }),
         h.slots.size,
-        h.span.class("divider"),
         h.div.class("group").children(
           IconButton(h, {
             label: loopLabel,
