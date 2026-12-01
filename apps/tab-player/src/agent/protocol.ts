@@ -15,6 +15,8 @@ export const HighlightArgs = Schema.Struct({
   range: Schema.optionalKey(Schema.Literals(["all", "selection"])),
   measures: Schema.optionalKey(Measures),
 });
+/** Open-string names, highest string first, with or without octaves. */
+export const TuningArgs = Schema.Struct({ notes: Schema.Array(Schema.String) });
 export const UnhighlightArgs = Schema.Struct({
   index: Schema.Union([Schema.Int, Schema.Literal("all")]),
 });
@@ -27,6 +29,7 @@ export const AgentCommand = Schema.Union([
   Schema.Struct({ type: Schema.Literal("tool"), args: ToolArgs }),
   Schema.Struct({ type: Schema.Literal("highlight"), args: HighlightArgs }),
   Schema.Struct({ type: Schema.Literal("unhighlight"), args: UnhighlightArgs }),
+  Schema.Struct({ type: Schema.Literal("tuning"), args: TuningArgs }),
   Schema.Struct({ type: Schema.Literal("undo"), args: Schema.Struct({}) }),
 ]);
 export type AgentCommand = typeof AgentCommand.Type;
@@ -38,6 +41,8 @@ export const CommandEnvelope = Schema.Struct({ id: Schema.String, command: Agent
 export const Snapshot = Schema.Struct({
   score: Schema.String,
   tuning: Schema.Array(Schema.String),
+  /** The open strings' pitches with octaves, highest first, such as "F4" for the top string of all fourths. */
+  open: Schema.Array(Schema.String),
   selection: Schema.NullOr(BeatRange),
   selectionText: Schema.NullOr(Schema.String),
   selectionMeasures: Schema.NullOr(Measures),
@@ -97,6 +102,7 @@ export const AskTaken = Schema.Struct({
   selectionText: Schema.NullOr(Schema.String),
   score: Schema.String,
   tuning: Schema.Array(Schema.String),
+  open: Schema.Array(Schema.String),
 });
 
 /** An agent finishing an ask: done, or failed, with a message for the user. */

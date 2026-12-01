@@ -6,6 +6,7 @@ import type { Action } from "./actions.ts";
 import type { Drawing } from "../queries/DrawTab.ts";
 import { Icon } from "../ui/icons.ts";
 import { customTools } from "../registry.ts";
+import { words } from "../doc/score.ts";
 import { Stage } from "../stage/Stage.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
@@ -95,6 +96,8 @@ export const TabMenu = (
         contextMenu.contextTrigger(h.div.class("tab-area")).children(
           Stage(h, {
             drawing,
+            score: model.doc.score,
+            tuning: words(model.tuning),
             selection: range,
             color,
             opacity: model.look.selection?.opacity ?? 0.16,

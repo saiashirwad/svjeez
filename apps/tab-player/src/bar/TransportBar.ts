@@ -43,7 +43,7 @@ export const TransportBar = Html.component({
   }),
   model: Schema.Struct({ transport: Transport, hover: Schema.NullOr(Schema.Finite) }),
   message: TransportBarMessage,
-  slots: ["selection", "size", "settings"],
+  slots: ["selection", "size", "sound", "settings"],
 }).make({
   init: () => ({ transport: IDLE, hover: null }),
   update: {
@@ -233,6 +233,7 @@ export const TransportBar = Html.component({
               }),
             ),
         ),
+        h.slots.sound,
         h.slots.settings,
       );
   },

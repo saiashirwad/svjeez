@@ -28,9 +28,11 @@ export const bindings = {
     loopSelection: "l",
     loopStart: "[",
     loopEnd: "]",
+    /** Plays the backing and click and mutes the tab, so you play the part. */
+    practice: "b",
   },
   /** What menus show next to an action. */
-  hints: { loopSelection: "L", undo: "⌘Z", redo: "⇧⌘Z" },
+  hints: { loopSelection: "L", practice: "B", undo: "⌘Z", redo: "⇧⌘Z" },
   /** Keys that run a tool on the selection, by tool id. */
   tools: [
     {

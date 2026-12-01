@@ -1,4 +1,4 @@
-import { parse } from "@svjeez/tab";
+import { parse, tuningPitches } from "@svjeez/tab";
 import type { BeatRange } from "@svjeez/tab";
 import { Match, Result } from "effect";
 import type { AgentCommand } from "./protocol.ts";
@@ -66,6 +66,12 @@ export const applyAgentCommand = (model: TabPlayerModel, command: AgentCommand):
           Result.map(() => changed(model, { score: args.text })),
         ),
       tool: ({ args }) => withTool(model, args.id),
+      tuning: ({ args: { notes } }): Applied =>
+        notes.length < 1 || notes.length > 12
+          ? Result.fail(new EditRefused({ message: "A tuning has 1 to 12 strings." }))
+          : fromTab(() => tuningPitches(notes)).pipe(
+              Result.map(() => ({ ...model, tuning: notes.join(" ") })),
+            ),
       highlight: ({ args }): Applied => {
         if (!highlighters.some((h) => h.id === args.id)) {
           return Result.fail(

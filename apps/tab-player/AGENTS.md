@@ -10,9 +10,14 @@ It prints JSON and exits 1 on an error, with the reason in the JSON.
 `mcp/server.ts` is an MCP server (stdio) over the same bridge, with a code mode. Register it from `apps/tab-player/`:
 `claude mcp add tab -e TAB_URL=http://localhost:5190 -- bun mcp/server.ts` (use an absolute path elsewhere). The page must be open.
 
-- `tab_state`: tuning, bpm, measure count, selection and its text, tools, highlighters, highlight layers.
+- `tab_state`: tuning, open (the open strings' pitches with octaves), bpm, measure count, selection and its text, tools, highlighters, highlight layers.
 - `tab_read { from?, to?, as? }`: measures as text (one per line, `# m.N`) or JSON.
 - `tab_write { text, measures? }`: replace the selection, or those measures. Parse errors come back verbatim.
+- `tab_set_tuning { notes }`: the open strings, highest first, with or without octaves (`F C G D A E` is all fourths).
+- `tab_analyze { from?, to? }`: the harmony and every note as theory: chord, chord tones, key, and per note its pitch with
+  octave, MIDI number, degree over the chord and degree in the key. Defaults to the selection; at most 32 measures.
+- `tab_write_notes { lines, measures?, near?, strings? }`: like `tab_write`, but each note is a pitch (`D4`, `Bb3+F4`) and the
+  tool frets it for the current tuning. See Think in music, then fret.
 - `tab_run { code, measures? }`: run TypeScript on the score (`score`, `tab` = all of `@svjeez/tab`, `tuning`, `open`, `range`).
   Return a Score or tab text to apply it as one undo step; return nothing for a read-only query. Prefer it for multi-step edits.
   Keep each beat's `tuplet` object when rebuilding beats (spread the beat): tuplets are grouped by identity.
@@ -36,10 +41,33 @@ The CLI below does the same without MCP.
 3. `bun cli/tab.ts done <id> "what you did"` (or `fail <id> "why"`). The user sees the message in the thread panel.
 4. Go back to 1.
 
-Other commands: `state` (score, tuning, selection, selectionMeasures, bpm, tools, highlighters, highlights), `select <fromBeat> <toBeat>`,
+Other commands: `tuning [notes...]` (read or set the tuning), `state` (score, tuning, selection, selectionMeasures, bpm, tools, highlighters, highlights), `select <fromBeat> <toBeat>`,
 `measures <a> <b>` (1-based, inclusive), `score <file>` (replace everything), `tool <id>` (run a tool on the selection),
 `highlight <id> [all|selection|measures a b]` (add a highlight layer), `highlights` (list layers and highlighters),
 `unhighlight <n|all>` (remove layer n, numbered from 1), `undo`.
+
+## Think in music, then fret
+
+Players use other tunings (all fourths is common), so never assume standard: read `tuning` and `open` from `state`.
+Work out the music first and the frets last.
+
+1. Read the harmony: `tab_analyze` gives each beat's chord, chord tones, key, and every note's pitch and degree.
+2. Compose in pitches and degrees: chord tones on strong beats, guide tones (3rds and 7ths) that resolve by step to the
+   next chord. Write the line with `tab_write_notes`, which frets it for the current tuning. The CLI has no equivalent:
+   use `nameOf`, `pitchOf`, `fingeringNear` and `playable` from `@svjeez/tab`, or `parseNotes(text, open)`.
+3. Keep it playable: a hand spans 4 or 5 frets, so avoid big jumps unless asked. `near` fixes the position and
+   `strings` keeps a bass line on the low strings.
+4. When asked to write like a player (Tim Henson, Tom Quayle), say in the reply which techniques you borrowed.
+5. Licks over changes are for practice: suggest the user loop the selection and turn on Backing in the Sound menu.
+
+```text
+tab_write_notes { measures: [1, 2], lines: [
+  "@Dm7 e D4 F4 A4 C5 E5 C5 A4 F4 |",
+  "@G7 e F4 B4 D5 F5 E5 D5 B4 G4 |" ] }
+```
+
+A note is a name and an octave. Everything else is as in tab text (note values, `r`, tuplets, `@` markers, `h` `p` `s` `~`
+`b` after a note, `-D4` to tie). A note nothing can play comes back as an error naming it.
 
 ## Tab text
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // An MCP server for agents driving the tab player over stdio. See ../AGENTS.md. TAB_URL is the dev server.
 import { BunRuntime, BunStdio } from "@effect/platform-bun";
-import { format, parse, select } from "@svjeez/tab";
+import { format, parse, parseNotes, select, tuningPitches } from "@svjeez/tab";
 import { Effect, Layer, Logger, Schema } from "effect";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { TabApi } from "../src/agent/api.ts";
 import type { Snapshot } from "../src/agent/protocol.ts";
+import { ANALYZE_LIMIT, analyze } from "./analyze.ts";
 import { INSTRUCTIONS } from "./instructions.ts";
 import { changedMeasures, measureRange } from "./measures.ts";
 import { runSnippetIsolated, SnippetError } from "./snippet.ts";
@@ -30,7 +31,7 @@ const Measures = Schema.Tuple([Schema.Int, Schema.Int]).annotate({
 const tools = {
   state: Tool.make("tab_state", {
     description:
-      "The page's state without the score: tuning (highest string first), bpm, measure count, the selection (beats, measures and its text), tools, highlighters and highlight layers.",
+      "The page's state without the score: tuning (highest string first) and 'open', the open strings' pitches with octaves, bpm, measure count, the selection (beats, measures and its text), tools, highlighters and highlight layers.",
     success: Schema.String,
     failure: TabFailure,
   }).annotate(Tool.Readonly, true),
@@ -55,8 +56,42 @@ const tools = {
     success: Schema.String,
     failure: TabFailure,
   }),
+  setTuning: Tool.make("tab_set_tuning", {
+    description:
+      'Sets the tuning. \'notes\' are the open strings, highest string first, with or without octaves: all fourths is ["F", "C", "G", "D", "A", "E"]. Without octaves the highest string sits nearest E4 and each next one the closest pitch below; name octaves for anything else, such as a bass. Existing frets keep their numbers, so they sound different: rewrite the notes you want to keep with tab_write_notes. Returns the tuning and its open pitches.',
+    parameters: Schema.Struct({ notes: Schema.Array(Schema.String) }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  analyze: Tool.make("tab_analyze", {
+    description: `Reads measures as music theory: for every beat its measure, 'beat' (counted across the score from 0, as tab_select counts), 'at' (quarter notes into the measure), 'dur', the 'chord' in effect with its 'tones' and the 'key' where they begin to apply, and for every note its string 's', fret 'f', pitch with octave 'p' (such as "G#3"), MIDI number, 'deg' over the chord ("R", "b3", "b7") and 'sd', its degree in the key. Also the tuning and its open pitches. Default: the selection, else the score from measure 1; at most ${ANALYZE_LIMIT} measures at a time. Compose from this in pitches and degrees, then place them with tab_write_notes.`,
+    parameters: Schema.Struct({
+      from: Schema.optionalKey(Schema.Int),
+      to: Schema.optionalKey(Schema.Int),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }).annotate(Tool.Readonly, true),
+  writeNotes: Tool.make("tab_write_notes", {
+    description: `Writes music as pitches and frets it for the current tuning, so the same line works on any tuning. 'lines' are measures in tab text with a pitch (name and octave) where a note would have fret/string: "@Dm7 q D4+F4+A4+C5 e E5 F5 G5 A5 |". Note values, r, tuplets, @chord and @key markers and techniques (h p ^ s ~ b) are as in tab text; -D4 ties to the D4 before it. Each beat is fingered near the one before, within a hand's reach, so lines stay put; 'near' is a fret to start around, 'strings' [highest, lowest] limits the strings used (a bass line: [4, 6]). A note nothing can play comes back as an error naming it. Writes over 'measures' [a, b] (one line each) or the selection, like tab_write, and returns the selection's text: the fingering it chose. One undo step.`,
+    parameters: Schema.Struct({
+      lines: Schema.Array(Schema.String),
+      measures: Schema.optionalKey(Measures),
+      near: Schema.optionalKey(Schema.Int),
+      strings: Schema.optionalKey(
+        Schema.Tuple([Schema.Int, Schema.Int]).annotate({
+          description: "First and last string to use, 1 being the highest.",
+        }),
+      ),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
   run: Tool.make("tab_run", {
-    description: `Runs TypeScript against the score: the way to make multi-step edits. 'code' is the body of an async function with in scope: score (the IR: measures -> beats -> notes), tab (everything '@svjeez/tab' exports: parse, format, select, beatsIn, replaceBeats, transpose, fingeringNear, chordOf, tuningPitches, ...), tuning (names, highest string first), open (open-string pitches) and range (the beats {from, to} of 'measures' or else the current selection; null with neither). Return a new Score, or tab text for the whole score, to apply it as one undo step; the reply names the measures that changed. Return nothing (or any JSON value) for a read-only query. console.log output comes back. Beats of one tuplet share their 'tuplet' object: spread a beat ({ ...b, notes }) rather than rebuilding it. Runs in a Bun subprocess with a 10 second limit.
+    description: `Runs TypeScript against the score: the way to make multi-step edits. 'code' is the body of an async function with in scope: score (the IR: measures -> beats -> notes), tab (everything '@svjeez/tab' exports: parse, format, select, beatsIn, replaceBeats, transpose, ...), tuning (names, highest string first), open (open-string pitches as MIDI numbers, highest string first: tab.nameOf(open[0]) is "F4" in all fourths) and range (the beats {from, to} of 'measures' or else the current selection; null with neither). Return a new Score, or tab text for the whole score, to apply it as one undo step; the reply names the measures that changed. Return nothing (or any JSON value) for a read-only query. console.log output comes back. Beats of one tuplet share their 'tuplet' object: spread a beat ({ ...b, notes }) rather than rebuilding it. Runs in a Bun subprocess with a 10 second limit.
+Think in pitches, not frets, so a snippet works in any tuning: tab.pitchOf("D4") and tab.nameOf(pitch) convert names and MIDI numbers; tab.soundOf(open, string, fret) is what a fret sounds; tab.chordNamed("Dm7") has the chord's root and tones (pitch classes) and tab.degreeOf(pitch, root) names a pitch's degree over it; tab.fingeringNear(pitches, open, near) and tab.playable(pitches, open, near) place pitches for the current tuning near the hand at [{ string, fret }]; tab.parseNotes(text, open) frets whole lines written in pitches.
+Example, finger D4 F4 A4 for the current tuning, near fret 7 on string 3:
+  tab_run { code: "return tab.fingeringNear(['D4', 'F4', 'A4'].map(tab.pitchOf), open, [{ string: 3, fret: 7 }]) ?? 'not playable';" }
 Example, measures 5-8 up two frets:
   tab_run { measures: [5, 8], code: "const beats = tab.beatsIn(score, range).map((b) => ({ ...b, notes: b.notes.map((n) => n.fret === 'x' ? n : { ...n, fret: n.fret + 2 }) }));
   return tab.replaceBeats(score, range, beats).score;" }`,
@@ -115,7 +150,7 @@ Example, measures 5-8 up two frets:
   }),
   wait: Tool.make("tab_wait", {
     description:
-      "Waits for the next message the user sent with Cmd-K. Returns { id, instruction, selection, selectionText }; the page has selected that range. A null selection is a chat message: answer it with tab_reply and write nothing. Returns 'timeout' when none came within 'timeout' seconds (default 300): call again.",
+      "Waits for the next message the user sent with Cmd-K. Returns { id, instruction, selection, selectionText, tuning, open }; the page has selected that range. A null selection is a chat message: answer it with tab_reply and write nothing. Returns 'timeout' when none came within 'timeout' seconds (default 300): call again.",
     parameters: Schema.Struct({ timeout: Schema.optionalKey(Schema.Finite) }),
     success: Schema.String,
     failure: TabFailure,
@@ -218,6 +253,53 @@ const Handlers = Tools.toLayer(
 
       tab_write: ({ text, measures }) =>
         Effect.gen(function* () {
+          if (measures !== undefined) {
+            yield* failed(agent.select({ payload: { measures } }));
+          }
+
+          return outcome(yield* failed(agent.selection({ payload: { text } })));
+        }),
+
+      tab_set_tuning: ({ notes }) =>
+        failed(agent.tuning({ payload: { notes } })).pipe(
+          Effect.map(({ tuning, open }) => JSON.stringify({ tuning, open })),
+        ),
+
+      tab_analyze: ({ from, to }) =>
+        Effect.gen(function* () {
+          const state = yield* failed(agent.state());
+          const score = yield* attempt(() => parse(state.score));
+          const a = from ?? state.selectionMeasures?.[0] ?? 1;
+          const b = to ?? state.selectionMeasures?.[1] ?? score.measures.length;
+
+          if (!(1 <= a && a <= b && b <= score.measures.length)) {
+            return yield* new TabFailure({
+              message: `Measures ${a} to ${b} are not inside the score's ${score.measures.length}.`,
+            });
+          }
+
+          return clip(JSON.stringify(analyze(score, state.tuning, a, b)));
+        }),
+
+      tab_write_notes: ({ lines, measures, near, strings }) =>
+        Effect.gen(function* () {
+          const state = yield* failed(agent.state());
+
+          if (measures !== undefined && lines.length !== measures[1] - measures[0] + 1) {
+            return yield* new TabFailure({
+              message: `Measures ${measures[0]} to ${measures[1]} take ${measures[1] - measures[0] + 1} lines; got ${lines.length}.`,
+            });
+          }
+          const text = format(
+            yield* attempt(() =>
+              parseNotes(
+                lines.map((line) => (line.trimEnd().endsWith("|") ? line : `${line} |`)).join("\n"),
+                tuningPitches(state.tuning),
+                { ...(near !== undefined && { near }), ...(strings && { strings }) },
+              ),
+            ),
+          );
+
           if (measures !== undefined) {
             yield* failed(agent.select({ payload: { measures } }));
           }
@@ -328,9 +410,13 @@ const Handlers = Tools.toLayer(
             const ask = yield* failed(agent.next({ query: { wait: Math.min(55, left) } }));
 
             if (ask !== undefined) {
-              const { id, instruction, selection, selectionText } = ask;
+              const { id, instruction, selection, selectionText, tuning, open } = ask;
 
-              return JSON.stringify({ id, instruction, selection, selectionText }, null, 1);
+              return JSON.stringify(
+                { id, instruction, selection, selectionText, tuning, open },
+                null,
+                1,
+              );
             }
           }
         }),

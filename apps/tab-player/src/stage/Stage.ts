@@ -1,6 +1,6 @@
 import { Mount } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
-import { areasOf, beatNear, rangeOf } from "@svjeez/tab";
+import { areasOf, beatNear, parse, rangeOf } from "@svjeez/tab";
 import type { BeatRange as Range, Timeline } from "@svjeez/tab";
 import { overlay, pointIn, rowPlayer } from "@svjeez/tab/page";
 import type { Overlay, TabPlayer } from "@svjeez/tab/page";
@@ -10,6 +10,8 @@ import { Drawing } from "../queries/DrawTab.ts";
 import type { Row } from "../doc/render.ts";
 import { BeatRange } from "../doc/layers.ts";
 import { Playback } from "./playback.ts";
+import { Sound } from "../audio/Sound.ts";
+import { songOf } from "../audio/song.ts";
 import { targetAt } from "../menu/targets.ts";
 
 /** What happened on the tab: a drawing went in, a drag selected beats, or a right click picked what a menu acts on. */
@@ -20,6 +22,9 @@ export type TabFact =
 
 const TabArgs = {
   drawing: Drawing,
+  /** The score and tuning the page holds, which the sound is made from. */
+  score: Schema.String,
+  tuning: Schema.Array(Schema.String),
   selection: Schema.NullOr(BeatRange),
   color: Schema.String,
   opacity: Schema.Finite,
@@ -313,10 +318,12 @@ export const AttachTab = Mount.makeStream(
     Stream.unwrap(
       Effect.gen(function* () {
         const playback = yield* Playback;
+        const sound = yield* Sound;
 
         return Stream.callback<TabFact>((queue) =>
           Effect.gen(function* () {
             let shown: Shown | undefined;
+            let heard = "";
             const stack = stackIn(node);
             const marks = overlay(stack.over);
             const stop = listen(
@@ -343,6 +350,17 @@ export const AttachTab = Mount.makeStream(
                   stack.show(args.drawing);
                   shown = { args, marks, ...playDrawing(stack, args, shown?.player) };
                   yield* playback.attach(shown.player);
+                  // The sound follows the score: a new look or width of the same tab doesn't restart it, and a
+                  // score the drawing hasn't caught up with is left for the drawing that does.
+                  const key = JSON.stringify([args.score, args.tuning]);
+                  const song = yield* Effect.try(() =>
+                    songOf(args.drawing.timeline, parse(args.score), args.tuning),
+                  ).pipe(Effect.orElseSucceed(() => undefined));
+
+                  if (song && key !== heard) {
+                    heard = key;
+                    yield* sound.load(song);
+                  }
                   Queue.offerUnsafe(queue, { _tag: "Drew" });
                 } else {
                   shown = { ...shown, args };
@@ -396,6 +414,8 @@ export const Stage = <M>(
   h: Html.H<M>,
   options: {
     readonly drawing: Drawing | undefined;
+    readonly score: string;
+    readonly tuning: ReadonlyArray<string>;
     readonly selection: Range | null;
     readonly color: string;
     readonly opacity: number;
@@ -409,6 +429,8 @@ export const Stage = <M>(
     ? host.onMount(
         AttachTab({
           drawing,
+          score: options.score,
+          tuning: options.tuning,
           selection: options.selection,
           color: options.color,
           opacity: options.opacity,

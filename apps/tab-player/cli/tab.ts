@@ -11,7 +11,7 @@ const base = process.env["TAB_URL"] ?? "http://localhost:5190";
 class Usage extends Data.TaggedError("Usage")<{ readonly message: string }> {}
 
 const USAGE =
-  "Usage: tab.ts state | wait | select <from> <to> | measures <a> <b> | write [file|-] | score <file|-> | tool <id> | highlight <id> [all|selection|measures a b] | highlights | unhighlight <n|all> | undo | done <askId> <message> | fail <askId> <message>";
+  "Usage: tab.ts state | wait | select <from> <to> | measures <a> <b> | write [file|-] | score <file|-> | tuning [notes...] | tool <id> | highlight <id> [all|selection|measures a b] | highlights | unhighlight <n|all> | undo | done <askId> <message> | fail <askId> <message>";
 
 const Highlights = Schema.Struct({
   highlights: Snapshot.fields.highlights,
@@ -57,6 +57,13 @@ const run = Effect.gen(function* () {
           : yield* agent.score({ payload: { text } });
       break;
     }
+    case "tuning":
+      // Without notes, it reads the tuning; the state has it, with the open strings' octaves.
+      state =
+        args.length === 0
+          ? yield* agent.state()
+          : yield* agent.tuning({ payload: { notes: args } });
+      break;
     case "tool":
       state = yield* agent.tool({ payload: { id: args[0] ?? "" } });
       break;

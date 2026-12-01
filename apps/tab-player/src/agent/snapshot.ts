@@ -1,4 +1,4 @@
-import { format, parse, select } from "@svjeez/tab";
+import { format, nameOf, parse, select, tuningPitches } from "@svjeez/tab";
 import { Option, Result } from "effect";
 import { fromTab } from "../doc/errors.ts";
 import type { TabPlayerModel } from "../app/state.ts";
@@ -17,9 +17,17 @@ export const snapshot = ({ doc, tuning, rate }: TabPlayerModel): Snapshot => {
       ? doc.selected
       : undefined;
 
+  const names = words(tuning);
+  // A tuning mid-edit that isn't note names yet has no pitches to show.
+  const pitches = Result.getOrElse(
+    fromTab(() => tuningPitches(names)),
+    () => [],
+  );
+
   return {
     score: doc.score,
-    tuning: words(tuning),
+    tuning: names,
+    open: pitches.map((pitch, i) => nameOf(pitch, { flats: /^[A-Ga-g]b/.test(names[i] ?? "") })),
     selection: selection ?? null,
     selectionText: score && selection ? format(select(score, selection)) : null,
     selectionMeasures: score && selection ? measuresOfRange(score, selection) : null,

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Story } from "@effect/ui/testing";
 import { Effect } from "effect";
 import { edited, initialModel, redone, TabPlayerMessage, undone } from "./state.ts";
-import { LoadFonts, TabPlayer } from "./TabPlayer.ts";
+import { LoadFonts, RestoreSound, TabPlayer } from "./TabPlayer.ts";
 
 const SCORE = "q 0/6 2/6 3/6 5/6 |\nq 7/6 8/6 10/6 12/6 |\n";
 
@@ -11,6 +11,7 @@ describe("history", () => {
     Effect.gen(function* () {
       const s = yield* Story.make(TabPlayer, {});
       s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
+      s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
       s.send(TabPlayerMessage.UpdatedScore({ text: "a" }));
       s.send(TabPlayerMessage.UpdatedScore({ text: "ab" }));
       expect(s.model.history.past.length).toBe(1);

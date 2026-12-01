@@ -6,6 +6,7 @@ import type { Edit } from "../doc/edits.ts";
 import { BeatRange, HighlightLayer, shiftLayers } from "../doc/layers.ts";
 import { DEFAULT_LOOK, Look } from "../doc/look.ts";
 import { LONG_SONG, TUNINGS } from "../doc/score.ts";
+import { DEFAULT_SOUND, PresetId, SoundSettings, SourceName } from "../audio/settings.ts";
 
 /** What undo and redo move between: the score, what is selected, and the highlight layers. */
 export const Doc = Schema.Struct({
@@ -37,7 +38,7 @@ export const Ask = Schema.Struct({
 export type Ask = typeof Ask.Type;
 
 /** The bar's popups; one is open at a time. */
-export const Popup = Schema.Literals(["look", "score", "tuning"]);
+export const Popup = Schema.Literals(["look", "score", "tuning", "sound"]);
 export type Popup = typeof Popup.Type;
 
 /** The context menu: open or not, the beats it acts on, and what was typed to filter it. */
@@ -77,6 +78,8 @@ export const TabPlayerModel = Schema.Struct({
   /** Whether a drawing is on the page yet. Until then and the fonts, the page is hidden, so nothing shifts. */
   drawn: Schema.Boolean,
   rate: Schema.Finite,
+  /** What the page plays and how it is mixed; kept between visits. */
+  sound: SoundSettings,
   popup: Schema.NullOr(Popup),
   menu: ContextMenuState,
   /** Everything sent to agents since the page loaded, oldest first. */
@@ -97,6 +100,13 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   DraggedSelection: { range: BeatRange },
   ContextClickedTab: { range: Schema.NullOr(BeatRange) },
   ChangedTempo: { rate: Schema.Finite },
+  RestoredSound: { sound: Schema.NullOr(SoundSettings) },
+  RequestedOpenSoundPopover: {},
+  RequestedCloseSoundPopover: {},
+  ClickedSoundPreset: { preset: PresetId },
+  ToggledSoundSource: { source: SourceName },
+  MovedSoundVolume: { source: SourceName, volume: Schema.Finite },
+  ToggledSoundMute: {},
   PressedKey: {
     key: Schema.String,
     shift: Schema.Boolean,
@@ -160,6 +170,7 @@ export const initialModel = (): TabPlayerModel => ({
   fonts: false,
   drawn: false,
   rate: 1,
+  sound: DEFAULT_SOUND,
   popup: null,
   menu: { open: false, target: null, query: "" },
   asks: [],

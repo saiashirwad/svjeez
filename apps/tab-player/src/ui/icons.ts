@@ -57,6 +57,8 @@ const GLYPHS = {
   sparkle: line(
     "M7.5 2.5c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4zM12.5 10.5v3M11 12h3",
   ),
+  speaker: line("M3 6.5h2.5L9 3.75v8.5L5.5 9.5H3zM11.25 6a3 3 0 0 1 0 4"),
+  speakerOff: line("M3 6.5h2.5L9 3.75v8.5L5.5 9.5H3zM11 6.5l3 3M14 6.5l-3 3"),
   undo: line("M4 6.5h5.5a3 3 0 0 1 0 6H6M6.5 3.5l-3 3 3 3"),
   redo: line("M12 6.5H6.5a3 3 0 0 0 0 6H10M9.5 3.5l3 3-3 3"),
 } satisfies Record<string, Glyph>;

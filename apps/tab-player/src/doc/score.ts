@@ -8,6 +8,7 @@ export const TUNINGS: ReadonlyArray<{
   readonly notes: string;
 }> = [
   { name: "Standard", short: "E std", notes: "E B G D A E" },
+  { name: "All fourths", short: "4ths", notes: "F C G D A E" },
   { name: "Drop D", short: "Drop D", notes: "E B G D A D" },
   { name: "Half step down", short: "½ down", notes: "Eb Bb Gb Db Ab Eb" },
   { name: "DADGAD", short: "DADGAD", notes: "D A G D A D" },

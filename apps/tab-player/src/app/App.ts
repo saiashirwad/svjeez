@@ -3,6 +3,7 @@ import { Html } from "@effect/ui/html";
 import { ToastProvider } from "@effect/ui-kit";
 import { Layer, Schema } from "effect";
 import { DrawTab } from "../queries/DrawTab.ts";
+import { SoundLive } from "../audio/Sound.ts";
 import { PlaybackLive } from "../stage/playback.ts";
 import { TabPlayer } from "./TabPlayer.ts";
 
@@ -34,4 +35,6 @@ const AppNoDeps = Html.component({
     }),
 });
 
-export const App = AppNoDeps.pipe(Component.provide(Layer.merge(PlaybackLive, DrawTab.layer)));
+export const App = AppNoDeps.pipe(
+  Component.provide(Layer.merge(Layer.provideMerge(SoundLive, PlaybackLive), DrawTab.layer)),
+);

@@ -18,6 +18,9 @@ import { fromTab } from "../doc/errors.ts";
 import type { EditError } from "../doc/errors.ts";
 import type { Look } from "../doc/look.ts";
 import { Control, ControlPlayer, Playback } from "../stage/playback.ts";
+import { ApplySound, storedSound } from "../audio/Sound.ts";
+import { presetOf, withPreset, withSource } from "../audio/settings.ts";
+import type { SoundSettings } from "../audio/settings.ts";
 import { words } from "../doc/score.ts";
 import { CommandBar } from "../bar/CommandBar.ts";
 import { SelectionBar } from "../bar/SelectionBar.ts";
@@ -35,6 +38,7 @@ import {
 import type { Ask, ContextMenuState } from "./state.ts";
 import { snapshot } from "../agent/snapshot.ts";
 import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
+import { SoundPopover } from "../bar/Sound.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
 import { ValueChip } from "../bar/ValueChip.ts";
 
@@ -48,6 +52,11 @@ export const LoadFonts = Command.make("LoadFonts", {}, () =>
     Effect.ignore,
     Effect.as(TabPlayerMessage.CompletedLoadFonts()),
   ),
+);
+
+/** Reads the mix the page was left with. */
+export const RestoreSound = Command.make("RestoreSound", {}, () =>
+  Effect.map(storedSound, (sound) => TabPlayerMessage.RestoredSound({ sound })),
 );
 
 /** Tells the bridge what the page holds, so agents read it fresh. A newer state replaces one still on its way. */
@@ -113,6 +122,7 @@ const CopyText = Command.make("CopyText", { args: { text: Schema.String } }, ({ 
 const single = new Set([
   ...Object.values(bindings.keys),
   bindings.keys.loopSelection.toUpperCase(),
+  bindings.keys.practice.toUpperCase(),
 ]);
 
 /** The keys the page answers to anywhere: history and the command bar always, the rest unless typing or already taken. */
@@ -205,7 +215,7 @@ const closedMenu: Pick<ContextMenuState, "open" | "query"> = {
 };
 
 export const TabPlayerNoDeps = TabPlayerDef.make({
-  init: ($) => $.set(initialModel()).run(LoadFonts.make()),
+  init: ($) => $.set(initialModel()).run(LoadFonts.make()).run(RestoreSound.make()),
   update: ($, message) => {
     const { model } = $;
     // The drawing to show: what is being typed once it drew, else the latest, or the last good one while a newer one
@@ -261,6 +271,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
             }),
           )
         : $;
+    const hear = (sound: SoundSettings) => $.evolve({ sound }).run(ApplySound.make({ sound }));
     const perform = (intent: Intent, target: BeatRange | null) => {
       switch (intent._tag) {
         case "PlayFromHere":
@@ -293,6 +304,15 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           ? $.evolve({ doc: { ...model.doc, selected: target }, menu: { ...model.menu, target } })
           : $.evolve({ menu: { ...model.menu, ...closedMenu } }),
       ChangedTempo: ({ rate }) => $.evolve({ rate }),
+      RestoredSound: ({ sound }) => (sound ? hear(sound) : model),
+      RequestedOpenSoundPopover: () => $.evolve({ popup: "sound" }),
+      RequestedCloseSoundPopover: () =>
+        model.popup === "sound" ? $.evolve({ popup: null }) : model,
+      ClickedSoundPreset: ({ preset }) => hear(withPreset(model.sound, preset)),
+      ToggledSoundSource: ({ source }) =>
+        hear(withSource(model.sound, source, { on: !model.sound[source].on })),
+      MovedSoundVolume: ({ source, volume }) => hear(withSource(model.sound, source, { volume })),
+      ToggledSoundMute: () => hear({ ...model.sound, muted: !model.sound.muted }),
       PressedKey: (press) => {
         if (bindings.commandBar(press)) {
           return $.evolve({ asking: true });
@@ -324,6 +344,14 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
             return $.run(ControlPlayer.make({ control: Control.LoopFromHere() }));
           case keys.loopEnd:
             return $.run(ControlPlayer.make({ control: Control.LoopToHere() }));
+          case keys.practice:
+            // Backing and click alone, to play the part over; again, back to the tab.
+            return hear(
+              withPreset(
+                model.sound,
+                presetOf(model.sound)?.id === "backing" && !model.sound.muted ? "tab" : "backing",
+              ),
+            );
           default:
             return model;
         }
@@ -506,6 +534,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         },
         slots: {
           selection: timeline && range && SelectionBar(h, { timeline, range }),
+          sound: SoundPopover(h, model),
           size: ValueChip(h, {
             key: "size",
             props: { label: "Size", unit: "size", value: model.size, min: 9, max: 20 },

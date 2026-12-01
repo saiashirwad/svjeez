@@ -44,6 +44,7 @@ const AgentHandlers = HttpApiBuilder.group(
       tool: ({ payload }) => bridge.command({ type: "tool", args: payload }),
       highlight: ({ payload }) => bridge.command({ type: "highlight", args: payload }),
       unhighlight: ({ payload }) => bridge.command({ type: "unhighlight", args: payload }),
+      tuning: ({ payload }) => bridge.command({ type: "tuning", args: payload }),
       undo: () => bridge.command({ type: "undo", args: {} }),
       next: ({ query }) =>
         bridge.take(Duration.seconds(Num.clamp(query.wait ?? 0, { minimum: 0, maximum: 60 }))).pipe(
@@ -53,7 +54,7 @@ const AgentHandlers = HttpApiBuilder.group(
               onSome: ({
                 id,
                 instruction,
-                state: { selection, selectionText, score, tuning },
+                state: { selection, selectionText, score, tuning, open },
               }) => ({
                 id,
                 instruction,
@@ -61,6 +62,7 @@ const AgentHandlers = HttpApiBuilder.group(
                 selectionText,
                 score,
                 tuning,
+                open,
               }),
             }),
           ),

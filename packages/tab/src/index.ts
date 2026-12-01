@@ -1,6 +1,8 @@
 export { measureTab, tab, tabRows } from "./tab.ts";
 
-export { parse } from "./parse.ts";
+export { lengthOf, parse } from "./parse.ts";
+
+export { parseNotes, type NotesOptions } from "./notes.ts";
 
 export { format, harmonyAt, select } from "./format.ts";
 

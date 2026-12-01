@@ -11,6 +11,7 @@ import {
   Snapshot,
   TextArgs,
   ToolArgs,
+  TuningArgs,
   UnhighlightArgs,
 } from "./protocol.ts";
 
@@ -56,6 +57,7 @@ export class AgentApi extends HttpApiGroup.make("agent").add(
   HttpApiEndpoint.post("tool", "/tool", { payload: ToolArgs, ...sent }),
   HttpApiEndpoint.post("highlight", "/highlight", { payload: HighlightArgs, ...sent }),
   HttpApiEndpoint.post("unhighlight", "/unhighlight", { payload: UnhighlightArgs, ...sent }),
+  HttpApiEndpoint.post("tuning", "/tuning", { payload: TuningArgs, ...sent }),
   HttpApiEndpoint.post("undo", "/undo", sent),
   /** Long polls for the next ask a user typed, waiting up to `wait` seconds; nothing when none came. */
   HttpApiEndpoint.get("next", "/asks/next", {
