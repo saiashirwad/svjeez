@@ -37,9 +37,12 @@ import {
 } from "./state.ts";
 import type { Ask, ContextMenuState } from "./state.ts";
 import { snapshot } from "../agent/snapshot.ts";
+import { adopt, docOf, startSync, Sync, SubmitOps } from "../sync/sync.ts";
+import { diffOps } from "tab-sync/core";
 import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
 import { SoundPopover } from "../bar/Sound.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
+import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { ValueChip } from "../bar/ValueChip.ts";
 
 // ---------------------------------------------------------------------------
@@ -209,13 +212,22 @@ const TabPlayerDef = Html.component({
   },
 });
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 const closedMenu: Pick<ContextMenuState, "open" | "query"> = {
   open: false,
   query: "",
 };
 
 export const TabPlayerNoDeps = TabPlayerDef.make({
-  init: ($) => $.set(initialModel()).run(LoadFonts.make()).run(RestoreSound.make()),
+  init: ($) => {
+    const base = initialModel();
+    const sync = startSync();
+    // The copy the last visit left shows at once; the first Snapshot replaces it.
+    const start = sync?.shared ? adopt({ ...base, sync }, sync.shared) : { ...base, sync };
+
+    return $.set(start).run(LoadFonts.make()).run(RestoreSound.make());
+  },
   update: ($, message) => {
     const { model } = $;
     // The drawing to show: what is being typed once it drew, else the latest, or the last good one while a newer one
@@ -295,6 +307,40 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
 
     return TabPlayerMessage.match(message, {
       CompletedLoadFonts: () => $.evolve({ fonts: true }),
+      // Every change of the score or tuning, whoever made it, passes here: what differs from what the server
+      // holds is sent as ops. A score or tuning that does not read yet waits.
+      ChangedDoc: () => {
+        const current = docOf(model);
+        const ops = model.sync?.shared && current ? diffOps(model.sync.shared, current) : [];
+
+        return model.sync && current && ops.length > 0
+          ? $.evolve({ sync: { ...model.sync, shared: current } }).run(SubmitOps.make({ ops }))
+          : model;
+      },
+      ReceivedSyncedDoc: ({ doc }) => {
+        const { sync } = model;
+        const current = docOf(model);
+
+        // Not news: what this page sent, as the server has it. Or the page has an edit not sent yet; the view
+        // comes again once it is.
+        return !sync ||
+          (sync.shared && same(doc, sync.shared)) ||
+          (sync.shared && current && !same(current, sync.shared))
+          ? model
+          : $.set(adopt(model, doc));
+      },
+      ChangedSyncStatus: ({ status }) =>
+        model.sync ? $.evolve({ sync: { ...model.sync, status } }) : model,
+      DroppedEdit: ({ reason }) =>
+        $.send(
+          ToastProvider,
+          notice(
+            reason === "superseded by another edit"
+              ? "Your edit was replaced by another edit"
+              : `Your edit was not applied: ${reason}`,
+            true,
+          ),
+        ),
       ResizedFrame: ({ width }) => $.evolve({ width }),
       DrewTab: () => $.evolve({ drawn: true }),
       DraggedSelection: ({ range: dragged }) =>
@@ -505,6 +551,38 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         () =>
           Stream.fromEffect(Effect.as(Effect.sleep("150 millis"), TabPlayerMessage.SettledPage())),
       ),
+    model.sync &&
+      Subscription.make(
+        "sync",
+        Stream.unwrap(
+          Effect.map(Effect.service(Sync), (sync) =>
+            Stream.mergeAll(
+              [
+                sync.view.pipe(
+                  Stream.map((doc): TabPlayerMessage =>
+                    TabPlayerMessage.ReceivedSyncedDoc({ doc }),
+                  ),
+                ),
+                sync.dropped.pipe(
+                  Stream.map(({ reason }): TabPlayerMessage =>
+                    TabPlayerMessage.DroppedEdit({ reason }),
+                  ),
+                ),
+                sync.status.pipe(
+                  Stream.map((status): TabPlayerMessage =>
+                    TabPlayerMessage.ChangedSyncStatus({ status }),
+                  ),
+                ),
+              ],
+              { concurrency: 3 },
+            ),
+          ),
+        ),
+      ),
+    model.sync &&
+      Subscription.make("doc", Hash.string(JSON.stringify([model.doc.score, model.tuning])), () =>
+        Stream.make(TabPlayerMessage.ChangedDoc()),
+      ),
     model.history.typing &&
       Subscription.make("typing", model.history.keystrokes, () =>
         Stream.fromEffect(Effect.as(Effect.sleep("800 millis"), TabPlayerMessage.PausedTyping())),
@@ -524,33 +602,40 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       ? Option.getOrUndefined(AsyncResult.error(drawn))?.message
       : undefined;
 
-    return h.div.class("app", drawing && model.drawn && model.fonts ? "ready" : "loading").children(
-      TransportBar(h, {
-        props: {
-          measures: timeline
-            ? timeline.measures.map(({ index, start, end }) => ({ index, start, end }))
-            : [],
-          selection: timeline && range ? spanOf(timeline, range) : null,
-        },
-        slots: {
-          selection: timeline && range && SelectionBar(h, { timeline, range }),
-          sound: SoundPopover(h, model),
-          size: ValueChip(h, {
-            key: "size",
-            props: { label: "Size", unit: "size", value: model.size, min: 9, max: 20 },
-            onEmit: { Adjusted: ({ value }) => TabPlayerMessage.AdjustedSizeChip({ value }) },
-          }),
-          settings: Settings(h, { model, timeline, error }),
-        },
-      }),
-      h.main
-        .onMount(
-          MeasureFrame().pipe(Mount.map((width) => TabPlayerMessage.ResizedFrame({ width }))),
-        )
-        .children(TabMenu(h, { model, drawing, range })),
-      CommandBar(h, { model, timeline, range }),
-      Thread(h, model),
-    );
+    return h.div
+      .class(
+        "app",
+        drawing && model.drawn && model.fonts ? "ready" : "loading",
+        model.sync && !model.sync.shared && "waiting",
+      )
+      .children(
+        TransportBar(h, {
+          props: {
+            measures: timeline
+              ? timeline.measures.map(({ index, start, end }) => ({ index, start, end }))
+              : [],
+            selection: timeline && range ? spanOf(timeline, range) : null,
+          },
+          slots: {
+            selection: timeline && range && SelectionBar(h, { timeline, range }),
+            sync: model.sync && SyncIndicator(h, model.sync),
+            sound: SoundPopover(h, model),
+            size: ValueChip(h, {
+              key: "size",
+              props: { label: "Size", unit: "size", value: model.size, min: 9, max: 20 },
+              onEmit: { Adjusted: ({ value }) => TabPlayerMessage.AdjustedSizeChip({ value }) },
+            }),
+            settings: Settings(h, { model, timeline, error }),
+          },
+        }),
+        h.main
+          .onMount(
+            MeasureFrame().pipe(Mount.map((width) => TabPlayerMessage.ResizedFrame({ width }))),
+          )
+          .children(TabMenu(h, { model, drawing, range })),
+        CommandBar(h, { model, timeline, range }),
+        Thread(h, model),
+      );
   },
 });
 

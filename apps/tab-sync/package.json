@@ -1,0 +1,25 @@
+{
+  "name": "tab-sync",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./core": "./src/core.ts",
+    "./client": "./src/client.ts",
+    "./protocol": "./src/protocol.ts"
+  },
+  "scripts": {
+    "dev": "bun --bun alchemy dev",
+    "smoke": "bun test/smoke.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --conditions @svjeez/source"
+  },
+  "dependencies": {
+    "@svjeez/tab": "workspace:*",
+    "effect": "^4.1.4"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@typescript/native": "npm:typescript@7.1.0-dev.20261128.1",
+    "fast-check": "^4.3.0"
+  }
+}

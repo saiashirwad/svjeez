@@ -237,6 +237,28 @@ textarea {
   color: inherit;
 }
 
+/* The sync indicator: muted text and a dot, like the rest of the bar. */
+.sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sync .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sync.synced .dot {
+  background: var(--accent);
+}
+.sync.offline {
+  color: var(--text);
+}
+
 /* The scrubber: a thin progress track, a dot at the position, the loop as a stronger stretch of the track. */
 .scrub {
   position: relative;
@@ -612,7 +634,8 @@ main {
   content-visibility: auto;
 }
 
-.app.loading {
+.app.loading,
+.app.waiting > main {
   visibility: hidden;
 }
 .app.ready {

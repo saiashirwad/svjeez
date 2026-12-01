@@ -27,6 +27,16 @@ It prints JSON and exits 1 on an error, with the reason in the JSON.
 
 A measure can carry `@width:1.5`, its width as a multiple of the natural one.
 
+### Synced scores
+
+With `TAB_SYNC_URL` (the tab-sync Worker, `http://localhost:1337`) and `TAB_SCORE` (a score id) set, the score tools edit
+that score in its Durable Object and need no page: `claude mcp add tab -e TAB_SYNC_URL=http://localhost:1337 -e TAB_SCORE=<id> -- bun mcp/server.ts`.
+`tab_state`, `tab_read`, `tab_write`, `tab_write_notes`, `tab_set_tuning`, `tab_analyze` and `tab_run` take a `score` id to
+use another score. A synced score has no selection, so `tab_write` and `tab_write_notes` need `measures`. An edit is sent as ops
+at the seq it read; if the server rejects one, the tool reads again and retries once, then reports the reason. `tab_run` fails if
+the score moved while the code ran. `tab_select`, `tab_highlight`, `tab_unhighlight`, `tab_wait` and `tab_reply` need the page
+(`http://localhost:5192/?score=<id>`); `tab_undo` is not supported yet.
+
 The CLI below does the same without MCP.
 
 ## The loop

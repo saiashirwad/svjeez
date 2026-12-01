@@ -8,12 +8,16 @@ import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { apply } from "tab-sync/core";
+import type { Doc, Op } from "tab-sync/core";
 import { TabApi } from "../src/agent/api.ts";
 import type { Snapshot } from "../src/agent/protocol.ts";
 import { ANALYZE_LIMIT, analyze } from "./analyze.ts";
 import { INSTRUCTIONS } from "./instructions.ts";
 import { changedMeasures, measureRange } from "./measures.ts";
 import { runSnippetIsolated, SnippetError } from "./snippet.ts";
+import { makeSync, stateOf } from "./sync.ts";
+import type { Sync } from "./sync.ts";
 
 const base = process.env["TAB_URL"] ?? "http://localhost:5190";
 const OUTPUT_LIMIT = 30_000;
@@ -28,10 +32,16 @@ const Measures = Schema.Tuple([Schema.Int, Schema.Int]).annotate({
   description: "First and last measure, 1-based, inclusive.",
 });
 
+const ScoreId = Schema.String.annotate({
+  description:
+    "Synced mode (TAB_SYNC_URL and TAB_SCORE set): the id of the score to use instead of TAB_SCORE.",
+});
+
 const tools = {
   state: Tool.make("tab_state", {
     description:
       "The page's state without the score: tuning (highest string first) and 'open', the open strings' pitches with octaves, bpm, measure count, the selection (beats, measures and its text), tools, highlighters and highlight layers.",
+    parameters: Schema.Struct({ score: Schema.optionalKey(ScoreId) }),
     success: Schema.String,
     failure: TabFailure,
   }).annotate(Tool.Readonly, true),
@@ -42,6 +52,7 @@ const tools = {
       from: Schema.optionalKey(Schema.Int),
       to: Schema.optionalKey(Schema.Int),
       as: Schema.optionalKey(Schema.Literals(["text", "json"])),
+      score: Schema.optionalKey(ScoreId),
     }),
     success: Schema.String,
     failure: TabFailure,
@@ -52,6 +63,7 @@ const tools = {
     parameters: Schema.Struct({
       text: Schema.String,
       measures: Schema.optionalKey(Measures),
+      score: Schema.optionalKey(ScoreId),
     }),
     success: Schema.String,
     failure: TabFailure,
@@ -59,7 +71,10 @@ const tools = {
   setTuning: Tool.make("tab_set_tuning", {
     description:
       'Sets the tuning. \'notes\' are the open strings, highest string first, with or without octaves: all fourths is ["F", "C", "G", "D", "A", "E"]. Without octaves the highest string sits nearest E4 and each next one the closest pitch below; name octaves for anything else, such as a bass. Existing frets keep their numbers, so they sound different: rewrite the notes you want to keep with tab_write_notes. Returns the tuning and its open pitches.',
-    parameters: Schema.Struct({ notes: Schema.Array(Schema.String) }),
+    parameters: Schema.Struct({
+      notes: Schema.Array(Schema.String),
+      score: Schema.optionalKey(ScoreId),
+    }),
     success: Schema.String,
     failure: TabFailure,
   }),
@@ -68,6 +83,7 @@ const tools = {
     parameters: Schema.Struct({
       from: Schema.optionalKey(Schema.Int),
       to: Schema.optionalKey(Schema.Int),
+      score: Schema.optionalKey(ScoreId),
     }),
     success: Schema.String,
     failure: TabFailure,
@@ -83,6 +99,7 @@ const tools = {
           description: "First and last string to use, 1 being the highest.",
         }),
       ),
+      score: Schema.optionalKey(ScoreId),
     }),
     success: Schema.String,
     failure: TabFailure,
@@ -98,6 +115,7 @@ Example, measures 5-8 up two frets:
     parameters: Schema.Struct({
       code: Schema.String,
       measures: Schema.optionalKey(Measures),
+      score: Schema.optionalKey(ScoreId),
     }),
     success: Schema.String,
     failure: TabFailure,
@@ -219,17 +237,108 @@ const outcome = (state: Pick<Snapshot, "measures" | "selectionMeasures" | "selec
     selectionText: state.selectionText,
   });
 
+/** The doc `op` makes of `doc`, or why not. */
+const applied = (doc: Doc, op: Op) => {
+  const result = apply(doc, op);
+
+  return result.ok
+    ? Effect.succeed(result.doc)
+    : Effect.fail(new TabFailure({ message: result.reason }));
+};
+
+/** tab_write on a synced score: there is no selection, so the measures must be named. */
+const writeMeasures = (
+  sync: Sync,
+  score: string,
+  measures: readonly [number, number] | undefined,
+  text: string,
+) =>
+  Effect.gen(function* () {
+    if (measures === undefined) {
+      return yield* new TabFailure({
+        message: "A synced score has no selection: give 'measures' [a, b].",
+      });
+    }
+    const lines = format(yield* attempt(() => parse(text))).split("\n");
+    const { after } = yield* failed(
+      sync.edit(score, (doc) =>
+        applied(doc, {
+          _tag: "ReplaceMeasures",
+          from: measures[0] - 1,
+          count: measures[1] - measures[0] + 1,
+          lines,
+        }),
+      ),
+    );
+
+    return outcome({
+      measures: after.measures.length,
+      selectionMeasures: [measures[0], measures[0] + lines.length - 1],
+      selectionText: lines.join("\n"),
+    });
+  });
+
 const Handlers = Tools.toLayer(
   Effect.gen(function* () {
     const { agent } = yield* HttpApiClient.make(TabApi, { baseUrl: base });
+    const syncUrl = process.env["TAB_SYNC_URL"];
+    const syncScore = process.env["TAB_SCORE"];
+    const sync =
+      syncUrl !== undefined && syncScore !== undefined
+        ? { ...(yield* makeSync(syncUrl)), score: syncScore }
+        : undefined;
+
+    // Runs `page` against the page, or `synced` against the synced score: the one named by `score`, else TAB_SCORE.
+    const route = <A, E, R, B, E2, R2>(
+      score: string | undefined,
+      page: Effect.Effect<A, E, R>,
+      synced: (sync: Sync, score: string) => Effect.Effect<B, E2, R2>,
+    ) =>
+      sync !== undefined
+        ? synced(sync, score ?? sync.score)
+        : score === undefined
+          ? page
+          : Effect.fail(
+              new TabFailure({
+                message:
+                  "'score' needs TAB_SYNC_URL and TAB_SCORE: this server drives the page without them.",
+              }),
+            );
+
+    // For what only the page can do.
+    const pageOnly = <A, E, R>(tool: string, page: Effect.Effect<A, E, R>) =>
+      sync === undefined
+        ? page
+        : Effect.fail(
+            new TabFailure({
+              message: `${tool} needs the page: open http://localhost:5192/?score=${sync.score}`,
+            }),
+          );
+
+    // The score as the read tools see it: the page's state, or a synced doc in the same shape.
+    const view = (score: string | undefined) =>
+      route(score, failed(agent.state()), (sync, id) =>
+        failed(sync.load(id)).pipe(Effect.map(({ doc }) => stateOf(doc))),
+      );
 
     return Tools.of({
-      tab_state: () =>
-        failed(agent.state()).pipe(Effect.map(({ score: _, ...rest }) => JSON.stringify(rest))),
+      tab_state: ({ score }) =>
+        route(
+          score,
+          failed(agent.state()).pipe(Effect.map(({ score: _, ...rest }) => JSON.stringify(rest))),
+          (sync, id) =>
+            failed(sync.load(id)).pipe(
+              Effect.map(({ seq, doc }) => {
+                const { score: _, ...rest } = stateOf(doc);
 
-      tab_read: ({ from, to, as }) =>
+                return JSON.stringify({ score: id, seq, ...rest });
+              }),
+            ),
+        ),
+
+      tab_read: ({ from, to, as, score: id }) =>
         Effect.gen(function* () {
-          const state = yield* failed(agent.state());
+          const state = yield* view(id);
           const score = yield* attempt(() => parse(state.score));
           const a = from ?? 1;
           const b = to ?? score.measures.length;
@@ -251,23 +360,36 @@ const Handlers = Tools.toLayer(
           );
         }),
 
-      tab_write: ({ text, measures }) =>
-        Effect.gen(function* () {
-          if (measures !== undefined) {
-            yield* failed(agent.select({ payload: { measures } }));
-          }
+      tab_write: ({ text, measures, score }) =>
+        route(
+          score,
+          Effect.gen(function* () {
+            if (measures !== undefined) {
+              yield* failed(agent.select({ payload: { measures } }));
+            }
 
-          return outcome(yield* failed(agent.selection({ payload: { text } })));
-        }),
-
-      tab_set_tuning: ({ notes }) =>
-        failed(agent.tuning({ payload: { notes } })).pipe(
-          Effect.map(({ tuning, open }) => JSON.stringify({ tuning, open })),
+            return outcome(yield* failed(agent.selection({ payload: { text } })));
+          }),
+          (sync, id) => writeMeasures(sync, id, measures, text),
         ),
 
-      tab_analyze: ({ from, to }) =>
+      tab_set_tuning: ({ notes, score }) =>
+        route(
+          score,
+          failed(agent.tuning({ payload: { notes } })).pipe(
+            Effect.map(({ tuning, open }) => JSON.stringify({ tuning, open })),
+          ),
+          (sync, id) =>
+            failed(sync.edit(id, (doc) => applied(doc, { _tag: "SetTuning", notes }))).pipe(
+              Effect.map(({ after }) =>
+                JSON.stringify({ tuning: after.tuning, open: stateOf(after).open }),
+              ),
+            ),
+        ),
+
+      tab_analyze: ({ from, to, score: id }) =>
         Effect.gen(function* () {
-          const state = yield* failed(agent.state());
+          const state = yield* view(id);
           const score = yield* attempt(() => parse(state.score));
           const a = from ?? state.selectionMeasures?.[0] ?? 1;
           const b = to ?? state.selectionMeasures?.[1] ?? score.measures.length;
@@ -281,9 +403,9 @@ const Handlers = Tools.toLayer(
           return clip(JSON.stringify(analyze(score, state.tuning, a, b)));
         }),
 
-      tab_write_notes: ({ lines, measures, near, strings }) =>
+      tab_write_notes: ({ lines, measures, near, strings, score }) =>
         Effect.gen(function* () {
-          const state = yield* failed(agent.state());
+          const state = yield* view(score);
 
           if (measures !== undefined && lines.length !== measures[1] - measures[0] + 1) {
             return yield* new TabFailure({
@@ -300,16 +422,22 @@ const Handlers = Tools.toLayer(
             ),
           );
 
-          if (measures !== undefined) {
-            yield* failed(agent.select({ payload: { measures } }));
-          }
+          return yield* route(
+            score,
+            Effect.gen(function* () {
+              if (measures !== undefined) {
+                yield* failed(agent.select({ payload: { measures } }));
+              }
 
-          return outcome(yield* failed(agent.selection({ payload: { text } })));
+              return outcome(yield* failed(agent.selection({ payload: { text } })));
+            }),
+            (sync, id) => writeMeasures(sync, id, measures, text),
+          );
         }),
 
-      tab_run: ({ code, measures }) =>
+      tab_run: ({ code, measures, score: id }) =>
         Effect.gen(function* () {
-          const state = yield* failed(agent.state());
+          const state = yield* view(id);
           const score = yield* attempt(() => parse(state.score));
           const range = measures ? measureRange(score, measures[0], measures[1]) : state.selection;
           const { text, value, logs } = yield* Effect.tryPromise({
@@ -336,14 +464,32 @@ const Handlers = Tools.toLayer(
           if (changes.count === 0) {
             return clip(`No change.${logged}`);
           }
-          yield* failed(agent.score({ payload: { text } }));
+          yield* route(id, failed(agent.score({ payload: { text } })), (sync, name) =>
+            failed(
+              sync.edit(name, (doc) =>
+                // The snippet ran on the score as read: a score that moved since is not its to overwrite.
+                doc.measures.join("\n") === state.score
+                  ? applied(doc, {
+                      _tag: "ReplaceMeasures",
+                      from: 0,
+                      count: doc.measures.length,
+                      lines: format(next).split("\n"),
+                    })
+                  : Effect.fail(
+                      new TabFailure({
+                        message: "The score changed while the code ran. Run it again.",
+                      }),
+                    ),
+              ),
+            ),
+          );
 
           return clip(
             `Changed measures ${changes.text} (${changes.count} of ${next.measures.length}). ${
               next.measures.length === score.measures.length
                 ? ""
                 : `The score went from ${score.measures.length} to ${next.measures.length} measures. `
-            }One undo step.${logged}`,
+            }${sync === undefined ? "One undo step." : ""}${logged}`,
           );
         }),
 
@@ -370,64 +516,84 @@ const Handlers = Tools.toLayer(
         }),
 
       tab_select: ({ measures, from, to }) =>
-        Effect.gen(function* () {
-          if (measures === undefined && (from === undefined || to === undefined)) {
-            return yield* new TabFailure({
-              message: "Give 'measures' [a, b], or 'from' and 'to' beats.",
-            });
-          }
-          const state = yield* failed(
-            agent.select({ payload: measures ? { measures } : { from: from ?? 0, to: to ?? 0 } }),
-          );
+        pageOnly(
+          "tab_select",
+          Effect.gen(function* () {
+            if (measures === undefined && (from === undefined || to === undefined)) {
+              return yield* new TabFailure({
+                message: "Give 'measures' [a, b], or 'from' and 'to' beats.",
+              });
+            }
+            const state = yield* failed(
+              agent.select({ payload: measures ? { measures } : { from: from ?? 0, to: to ?? 0 } }),
+            );
 
-          return outcome(state);
-        }),
+            return outcome(state);
+          }),
+        ),
 
-      tab_undo: () => failed(agent.undo()).pipe(Effect.map(outcome)),
+      tab_undo: () =>
+        sync === undefined
+          ? failed(agent.undo()).pipe(Effect.map(outcome))
+          : Effect.fail(
+              new TabFailure({ message: "tab_undo is not supported on synced scores yet." }),
+            ),
 
       tab_highlight: ({ id, measures, range }) =>
-        failed(
-          agent.highlight({
-            payload: { id, ...(measures && { measures }), ...(range && { range }) },
-          }),
-        ).pipe(Effect.map((state) => JSON.stringify(state.highlights))),
+        pageOnly(
+          "tab_highlight",
+          failed(
+            agent.highlight({
+              payload: { id, ...(measures && { measures }), ...(range && { range }) },
+            }),
+          ).pipe(Effect.map((state) => JSON.stringify(state.highlights))),
+        ),
 
       tab_unhighlight: ({ index }) =>
-        failed(agent.unhighlight({ payload: { index } })).pipe(
-          Effect.map((state) => JSON.stringify(state.highlights)),
+        pageOnly(
+          "tab_unhighlight",
+          failed(agent.unhighlight({ payload: { index } })).pipe(
+            Effect.map((state) => JSON.stringify(state.highlights)),
+          ),
         ),
 
       tab_wait: ({ timeout }) =>
-        Effect.gen(function* () {
-          const deadline = Date.now() + (timeout ?? 300) * 1000;
+        pageOnly(
+          "tab_wait",
+          Effect.gen(function* () {
+            const deadline = Date.now() + (timeout ?? 300) * 1000;
 
-          for (;;) {
-            const left = Math.ceil((deadline - Date.now()) / 1000);
+            for (;;) {
+              const left = Math.ceil((deadline - Date.now()) / 1000);
 
-            if (left <= 0) {
-              return "timeout";
+              if (left <= 0) {
+                return "timeout";
+              }
+              const ask = yield* failed(agent.next({ query: { wait: Math.min(55, left) } }));
+
+              if (ask !== undefined) {
+                const { id, instruction, selection, selectionText, tuning, open } = ask;
+
+                return JSON.stringify(
+                  { id, instruction, selection, selectionText, tuning, open },
+                  null,
+                  1,
+                );
+              }
             }
-            const ask = yield* failed(agent.next({ query: { wait: Math.min(55, left) } }));
-
-            if (ask !== undefined) {
-              const { id, instruction, selection, selectionText, tuning, open } = ask;
-
-              return JSON.stringify(
-                { id, instruction, selection, selectionText, tuning, open },
-                null,
-                1,
-              );
-            }
-          }
-        }),
+          }),
+        ),
 
       tab_reply: ({ id, message, failed: couldNot }) =>
-        failed(
-          agent.finish({
-            params: { id },
-            payload: { status: couldNot === true ? "failed" : "done", message },
-          }),
-        ).pipe(Effect.as("Sent.")),
+        pageOnly(
+          "tab_reply",
+          failed(
+            agent.finish({
+              params: { id },
+              payload: { status: couldNot === true ? "failed" : "done", message },
+            }),
+          ).pipe(Effect.as("Sent.")),
+        ),
     });
   }),
 ).pipe(Layer.provide(FetchHttpClient.layer));
