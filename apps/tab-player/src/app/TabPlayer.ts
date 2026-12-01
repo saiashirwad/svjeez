@@ -19,7 +19,9 @@ import type { EditError } from "../doc/errors.ts";
 import type { Look } from "../doc/look.ts";
 import { Control, ControlPlayer, Playback } from "../stage/playback.ts";
 import { words } from "../doc/score.ts";
+import { CommandBar } from "../bar/CommandBar.ts";
 import { SelectionBar } from "../bar/SelectionBar.ts";
+import { Thread } from "../bar/Thread.ts";
 import { Settings } from "../bar/Settings.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
 import {
@@ -30,7 +32,7 @@ import {
   TabPlayerModel,
   undone,
 } from "./state.ts";
-import type { ContextMenuState } from "./state.ts";
+import type { Ask, ContextMenuState } from "./state.ts";
 import { snapshot } from "../agent/snapshot.ts";
 import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
@@ -77,18 +79,18 @@ export class AckAgentCommand extends Command.Service<AckAgentCommand>()("agent/A
 
 /** Hands what the user typed to an agent, with the page's state. */
 export class SendAsk extends Command.Service<SendAsk>()("agent/SendAsk", {
-  args: { instruction: Schema.String, state: Snapshot },
+  args: { id: Schema.String, instruction: Schema.String, state: Snapshot },
   success: TabPlayerMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const bridge = yield* AgentBridge;
 
-      return ({ instruction, state }) =>
-        bridge.ask(instruction, state).pipe(
+      return ({ id, instruction, state }) =>
+        bridge.ask(id, instruction, state).pipe(
           Effect.match({
-            onSuccess: (id) => TabPlayerMessage.SucceededSendAsk({ id }),
-            onFailure: () => TabPlayerMessage.FailedSendAsk(),
+            onSuccess: () => TabPlayerMessage.SucceededSendAsk({ id }),
+            onFailure: () => TabPlayerMessage.FailedSendAsk({ id }),
           }),
         );
     }),
@@ -113,7 +115,7 @@ const single = new Set([
   bindings.keys.loopSelection.toUpperCase(),
 ]);
 
-/** The keys the page answers to anywhere: history always, the rest unless typing or already taken. */
+/** The keys the page answers to anywhere: history and the command bar always, the rest unless typing or already taken. */
 const keyMessage = (
   press: KeyPress & { readonly editable: boolean; readonly defaultPrevented: boolean },
 ) => {
@@ -128,7 +130,7 @@ const keyMessage = (
     alt: press.alt,
   });
 
-  if (bindings.undo(press) || bindings.redo(press)) {
+  if (bindings.undo(press) || bindings.redo(press) || bindings.commandBar(press)) {
     return message;
   }
   if (press.editable || press.ctrl || press.meta || press.alt) {
@@ -197,9 +199,8 @@ const TabPlayerDef = Html.component({
   },
 });
 
-const closedMenu: Pick<ContextMenuState, "open" | "submenu" | "query"> = {
+const closedMenu: Pick<ContextMenuState, "open" | "query"> = {
   open: false,
-  submenu: null,
   query: "",
 };
 
@@ -231,10 +232,19 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           onFailure: ({ message }) => $.send(ToastProvider, notice(message, true)),
         },
       );
-    const sendAsk = (instruction: string) =>
-      $.evolve({ ask: { id: "", status: "sending" }, asking: false, askText: "" }).run(
-        SendAsk.make({ instruction, state: snapshot(model) }),
-      );
+    const sendAsk = (instruction: string) => {
+      const id = crypto.randomUUID();
+
+      return $.evolve({
+        asks: [...model.asks, { id, instruction, status: "sending" }],
+        asking: false,
+        askText: "",
+        threadOpen: true,
+      }).run(SendAsk.make({ id, instruction, state: snapshot(model) }));
+    };
+    // The ask `id` as the page last heard of it, changed by `patch`.
+    const asked = (id: string, patch: Partial<Ask>) =>
+      $.evolve({ asks: model.asks.map((ask) => (ask.id === id ? { ...ask, ...patch } : ask)) });
     const look = (next: Look) =>
       $.set({ ...model, look: next, config: JSON.stringify(next, null, 2), configError: null });
     const loopOver = (target: BeatRange | null) =>
@@ -259,16 +269,8 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           return loopOver(target);
         case "RunTool":
           return attempt(withTool(model, intent.id));
-        case "AddLayer":
-          return target
-            ? $.set(
-                changed(model, { layers: [...model.doc.layers, { id: intent.id, range: target }] }),
-              )
-            : $;
         case "Copy":
           return target ? copy(target) : $;
-        case "Ask":
-          return $.evolve({ asking: true, askText: "" });
         case "Undo":
         case "Redo": {
           const next = intent._tag === "Undo" ? undone(model) : redone(model);
@@ -292,6 +294,9 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           : $.evolve({ menu: { ...model.menu, ...closedMenu } }),
       ChangedTempo: ({ rate }) => $.evolve({ rate }),
       PressedKey: (press) => {
+        if (bindings.commandBar(press)) {
+          return $.evolve({ asking: true });
+        }
         if (bindings.undo(press) || bindings.redo(press)) {
           const next = bindings.undo(press) ? undone(model) : redone(model);
 
@@ -328,7 +333,6 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       ClickedPlaySelection: () => playFrom(range),
       ClickedCopySelection: () => (range ? copy(range) : model),
       ClickedClearSelection: () => $.evolve({ doc: { ...model.doc, selected: null } }),
-      ClickedAskAgent: () => $.evolve({ asking: true, askText: "" }),
       UpdatedAskText: ({ text: typed }) => $.evolve({ askText: typed }),
       PressedAskKey: ({ key }) =>
         key === "Escape"
@@ -336,20 +340,8 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           : model.askText.trim() === ""
             ? model
             : sendAsk(model.askText.trim()),
-      BlurredAskField: () => (model.askText === "" ? $.evolve({ asking: false }) : model),
-      RequestedOpenToolsMenu: () => $.evolve({ popup: "tools" }),
-      RequestedCloseToolsMenu: () => (model.popup === "tools" ? $.evolve({ popup: null }) : model),
-      PickedToolsMenuItem: ({ value }) => attempt(withTool(model, value)).evolve({ popup: null }),
-      RequestedOpenHighlightMenu: () => $.evolve({ popup: "highlight" }),
-      RequestedCloseHighlightMenu: () =>
-        model.popup === "highlight" ? $.evolve({ popup: null }) : model,
-      PickedHighlightMenuItem: ({ value }) =>
-        range
-          ? $.set({
-              ...changed(model, { layers: [...model.doc.layers, { id: value, range }] }),
-              popup: null,
-            })
-          : $.evolve({ popup: null }),
+      BlurredAskField: () => $.evolve({ asking: false }),
+      ClickedThreadFold: () => $.evolve({ threadOpen: !model.threadOpen }),
       AdjustedSizeChip: ({ value }) => $.evolve({ size: value }),
       RequestedOpenTuningPopover: () => $.evolve({ popup: "tuning" }),
       RequestedCloseTuningPopover: () =>
@@ -402,17 +394,12 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         model.popup === "score" ? $.evolve({ popup: null }) : model,
       UpdatedScore: ({ text: typed }) => $.set(changed(model, { score: typed }, true)),
       PausedTyping: () => $.evolve({ history: { ...model.history, typing: false } }),
-      RequestedOpenContextMenu: () =>
-        $.evolve({ menu: { ...model.menu, open: true, submenu: null, query: "" } }),
+      RequestedOpenContextMenu: () => $.evolve({ menu: { ...model.menu, open: true, query: "" } }),
       RequestedCloseContextMenu: () => $.evolve({ menu: { ...model.menu, ...closedMenu } }),
       PickedContextMenuItem: ({ value }) => {
         const target = model.menu.target ?? range;
         const query = model.menu.query.trim();
-        const actions = menuActions(model);
-        const intent = (
-          actions.find((action) => action.id === value) ??
-          actions.flatMap((action) => action.children ?? []).find((action) => action.id === value)
-        )?.intent;
+        const intent = menuActions(model).find((action) => action.id === value)?.intent;
         const step =
           value === ASK_TYPED && query !== ""
             ? sendAsk(query)
@@ -422,11 +409,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
 
         return step.evolve({ menu: { ...model.menu, ...closedMenu } });
       },
-      RequestedOpenContextSubmenu: ({ id }) => $.evolve({ menu: { ...model.menu, submenu: id } }),
-      RequestedCloseContextSubmenu: ({ id }) =>
-        model.menu.submenu === id ? $.evolve({ menu: { ...model.menu, submenu: null } }) : model,
-      RequestedContextMenuQuery: ({ query }) =>
-        $.evolve({ menu: { ...model.menu, query, submenu: null } }),
+      RequestedContextMenuQuery: ({ query }) => $.evolve({ menu: { ...model.menu, query } }),
       ConnectedBridge: () => $.run(PostState.make({ state: snapshot(model) })),
       ReceivedAgentCommand: ({ id, command }) =>
         Result.match(applyAgentCommand(model, command), {
@@ -434,27 +417,19 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
             $.set(next).run(AckAgentCommand.make({ ack: { id, state: snapshot(next) } })),
           onFailure: ({ message }) => $.run(AckAgentCommand.make({ ack: { id, error: message } })),
         }),
-      ReceivedAskStatus: ({ id, status, message: said }) => {
-        if (!model.ask || id !== model.ask.id || status === "waiting") {
-          return model;
-        }
-        if (status === "working") {
-          return $.evolve({ ask: { id, status: "working" } });
-        }
-        const fallback = status === "done" ? "The agent is done." : "The agent could not do it.";
-
-        return $.evolve({ ask: null }).send(
-          ToastProvider,
-          notice(said !== undefined && said !== "" ? said : fallback, status === "failed"),
-        );
-      },
+      ReceivedAskStatus: ({ id, status, message: said }) =>
+        // A "waiting" the page already knows of changes nothing.
+        status === "waiting"
+          ? model
+          : asked(id, { status, ...(said !== undefined && said !== "" && { message: said }) }),
       SettledPage: () => $.run(PostState.make({ state: snapshot(model) })),
-      SucceededSendAsk: ({ id }) => $.evolve({ ask: { id, status: "waiting" } }),
-      FailedSendAsk: () =>
-        $.evolve({ ask: null }).send(
-          ToastProvider,
-          notice("The agent bridge is not reachable.", true),
-        ),
+      // The agent's updates can arrive before the answer to the post, so only a still-sending ask moves to waiting.
+      SucceededSendAsk: ({ id }) =>
+        model.asks.some((ask) => ask.id === id && ask.status === "sending")
+          ? asked(id, { status: "waiting" })
+          : model,
+      FailedSendAsk: ({ id }) =>
+        asked(id, { status: "failed", message: "The agent bridge is not reachable." }),
       SucceededCopyText: () => $.send(ToastProvider, notice("Copied")),
       FailedCopyText: () => $.send(ToastProvider, notice("Could not copy", true)),
     });
@@ -530,7 +505,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           selection: timeline && range ? spanOf(timeline, range) : null,
         },
         slots: {
-          selection: timeline && range && SelectionBar(h, { model, timeline, range }),
+          selection: timeline && range && SelectionBar(h, { timeline, range }),
           size: ValueChip(h, {
             key: "size",
             props: { label: "Size", unit: "size", value: model.size, min: 9, max: 20 },
@@ -544,6 +519,8 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           MeasureFrame().pipe(Mount.map((width) => TabPlayerMessage.ResizedFrame({ width }))),
         )
         .children(TabMenu(h, { model, drawing, range })),
+      CommandBar(h, { model, timeline, range }),
+      Thread(h, model),
     );
   },
 });

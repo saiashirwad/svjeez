@@ -43,7 +43,7 @@ export interface Rendered {
 }
 
 const geist = font.load(
-  "https://cdn.jsdelivr.net/fontsource/fonts/geist@5.3.0/latin-400-normal.ttf",
+  "https://cdn.jsdelivr.net/fontsource/fonts/geist@5.3.0/latin-500-normal.ttf",
 );
 
 /** The Geist font didn't load, so nothing can be drawn. */

@@ -17,6 +17,9 @@ export const bindings = {
   redo: (press: KeyPress): boolean =>
     (press.meta || press.ctrl) &&
     ((press.shift && press.key.toLowerCase() === "z") || press.key.toLowerCase() === "y"),
+  /** Opens the command bar, anywhere. */
+  commandBar: (press: KeyPress): boolean =>
+    (press.meta || press.ctrl) && !press.shift && !press.alt && press.key.toLowerCase() === "k",
   keys: {
     togglePlay: " ",
     stepBack: "ArrowLeft",
@@ -32,20 +35,17 @@ export const bindings = {
   tools: [
     {
       id: "invert-up",
-      hint: "I",
       match: (press: KeyPress) => press.key.toLowerCase() === "i" && !press.shift,
     },
     {
       id: "invert-down",
-      hint: "Shift I",
       match: (press: KeyPress) => press.key.toLowerCase() === "i" && press.shift,
     },
-    { id: "refinger-next", hint: "F", match: (press: KeyPress) => press.key.toLowerCase() === "f" },
+    { id: "refinger-next", match: (press: KeyPress) => press.key.toLowerCase() === "f" },
     {
       id: "transpose+1",
-      hint: "=",
       match: (press: KeyPress) => press.key === "=" || press.key === "+",
     },
-    { id: "transpose-1", hint: "-", match: (press: KeyPress) => press.key === "-" },
+    { id: "transpose-1", match: (press: KeyPress) => press.key === "-" },
   ],
 };

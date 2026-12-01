@@ -524,50 +524,10 @@ main {
   }
 }
 
-.tool {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--ease);
-}
-.tool:hover,
-.tool[data-highlighted] {
-  background: var(--raised);
-  outline: none;
-}
-.tool .title {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  font-weight: 500;
-}
-.tool .muted {
-  font-size: 12px;
-}
 kbd {
   font: inherit;
   font-size: 11px;
   color: var(--muted);
-}
-.ask {
-  width: 180px;
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid color-mix(in srgb, var(--select) 50%, transparent);
-  border-radius: var(--radius);
-  background: var(--background);
-  outline: none;
-}
-.ask-status {
-  padding: 0 8px;
-  font-size: 12px;
 }
 .highlights {
   display: flex;
@@ -699,10 +659,6 @@ kbd {
   font: inherit;
   font-size: 11px;
 }
-.cm-chev {
-  display: grid;
-  color: var(--muted);
-}
 .cm-filter {
   flex: 1;
   min-width: 0;
@@ -723,4 +679,94 @@ kbd {
 .cm-empty {
   padding: 6px 8px;
   color: var(--muted);
+}
+
+/* The Cmd-K input, and the thread of what was sent to agents. */
+.cmdk {
+  position: fixed;
+  top: 18vh;
+  left: 50%;
+  z-index: 20;
+  width: min(520px, calc(100vw - 48px));
+  transform: translateX(-50%);
+  padding: 6px;
+  animation: cm-in 100ms ease-out;
+}
+.cmdk-input {
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 14px;
+}
+.thread {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  width: 300px;
+  gap: 0;
+  padding: 0;
+}
+.thread-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--h);
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  font-weight: 500;
+  cursor: pointer;
+}
+.thread-head .muted {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.thread-head .icon {
+  transition: transform var(--ease);
+}
+.thread-head[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+.thread-scroll {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: 280px;
+  overflow: auto;
+  border-top: 1px solid var(--hair);
+}
+.thread-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+.thread-ask p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.thread-ask .you {
+  width: fit-content;
+  max-width: 90%;
+  margin-left: auto;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--select) 16%, transparent);
+}
+.thread-ask .agent {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.thread-ask[data-status="done"] .agent {
+  color: var(--text);
+}
+.thread-ask .agent.failed {
+  color: color-mix(in srgb, var(--red) 85%, var(--muted));
 }

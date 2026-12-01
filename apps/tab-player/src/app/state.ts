@@ -27,22 +27,23 @@ export const History = Schema.Struct({
 });
 export type History = typeof History.Type;
 
-/** An ask sent to an agent, as the page last heard of it. */
+/** A message the user sent to an agent, as the page last heard of it, with the agent's reply once it finished. */
 export const Ask = Schema.Struct({
   id: Schema.String,
-  status: Schema.Literals(["sending", "waiting", "working"]),
+  instruction: Schema.String,
+  status: Schema.Literals(["sending", "waiting", "working", "done", "failed"]),
+  message: Schema.optionalKey(Schema.String),
 });
 export type Ask = typeof Ask.Type;
 
 /** The bar's popups; one is open at a time. */
-export const Popup = Schema.Literals(["look", "score", "tuning", "tools", "highlight"]);
+export const Popup = Schema.Literals(["look", "score", "tuning"]);
 export type Popup = typeof Popup.Type;
 
-/** The context menu: open or not, the beats it acts on, the submenu showing, and what was typed to filter it. */
+/** The context menu: open or not, the beats it acts on, and what was typed to filter it. */
 export const ContextMenuState = Schema.Struct({
   open: Schema.Boolean,
   target: Schema.NullOr(BeatRange),
-  submenu: Schema.NullOr(Schema.String),
   query: Schema.String,
 });
 export type ContextMenuState = typeof ContextMenuState.Type;
@@ -78,9 +79,12 @@ export const TabPlayerModel = Schema.Struct({
   rate: Schema.Finite,
   popup: Schema.NullOr(Popup),
   menu: ContextMenuState,
-  ask: Schema.NullOr(Ask),
+  /** Everything sent to agents since the page loaded, oldest first. */
+  asks: Schema.Array(Ask),
+  /** Whether the Cmd-K input is open, and what is typed in it. */
   asking: Schema.Boolean,
   askText: Schema.String,
+  threadOpen: Schema.Boolean,
 });
 export type TabPlayerModel = typeof TabPlayerModel.Type;
 
@@ -105,16 +109,10 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClickedPlaySelection: {},
   ClickedCopySelection: {},
   ClickedClearSelection: {},
-  ClickedAskAgent: {},
   UpdatedAskText: { text: Schema.String },
   PressedAskKey: Key,
   BlurredAskField: {},
-  RequestedOpenToolsMenu: {},
-  RequestedCloseToolsMenu: {},
-  PickedToolsMenuItem: { value: Schema.String },
-  RequestedOpenHighlightMenu: {},
-  RequestedCloseHighlightMenu: {},
-  PickedHighlightMenuItem: { value: Schema.String },
+  ClickedThreadFold: {},
   AdjustedSizeChip: { value: Schema.Finite },
   RequestedOpenTuningPopover: {},
   RequestedCloseTuningPopover: {},
@@ -137,15 +135,13 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   RequestedOpenContextMenu: {},
   RequestedCloseContextMenu: {},
   PickedContextMenuItem: { value: Schema.String },
-  RequestedOpenContextSubmenu: { id: Schema.String },
-  RequestedCloseContextSubmenu: { id: Schema.String },
   RequestedContextMenuQuery: { query: Schema.String },
   ConnectedBridge: {},
   ReceivedAgentCommand: { id: Schema.String, command: AgentCommand },
   ReceivedAskStatus: AskUpdate.fields,
   SettledPage: {},
   SucceededSendAsk: { id: Schema.String },
-  FailedSendAsk: {},
+  FailedSendAsk: { id: Schema.String },
   SucceededCopyText: {},
   FailedCopyText: {},
 });
@@ -159,16 +155,17 @@ export const initialModel = (): TabPlayerModel => ({
   configError: null,
   configOpen: false,
   tuning: TUNINGS[0]?.notes ?? "",
-  size: 12,
+  size: 17,
   width: 0,
   fonts: false,
   drawn: false,
   rate: 1,
   popup: null,
-  menu: { open: false, target: null, submenu: null, query: "" },
-  ask: null,
+  menu: { open: false, target: null, query: "" },
+  asks: [],
   asking: false,
   askText: "",
+  threadOpen: true,
 });
 
 const LIMIT = 200;

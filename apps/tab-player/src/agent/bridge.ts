@@ -66,11 +66,12 @@ export class AgentBridge extends Context.Service<
     readonly publish: (state: Snapshot) => Effect.Effect<void>;
     /** Answers a command. Best effort: the bridge times out an answer that never arrives. */
     readonly acknowledge: (ack: Ack) => Effect.Effect<void>;
-    /** Hands an ask to agents; its id names it in later status updates. */
+    /** Hands an ask to agents; `id` names it in later status updates. */
     readonly ask: (
+      id: string,
       instruction: string,
       state: Snapshot,
-    ) => Effect.Effect<string, BridgeUnreachable>;
+    ) => Effect.Effect<void, BridgeUnreachable>;
   }
 >()("tab-player/AgentBridge") {
   static readonly layer = Layer.effect(
@@ -81,9 +82,9 @@ export class AgentBridge extends Context.Service<
       return AgentBridge.of({
         publish: (state) => page.publish({ payload: state }).pipe(Effect.ignore),
         acknowledge: (ack) => page.acknowledge({ payload: ack }).pipe(Effect.ignore),
-        ask: (instruction, state) =>
-          page.ask({ payload: { instruction, state } }).pipe(
-            Effect.map(({ id }) => id),
+        ask: (id, instruction, state) =>
+          page.ask({ payload: { id, instruction, state } }).pipe(
+            Effect.asVoid,
             Effect.mapError(() => new BridgeUnreachable()),
           ),
       });

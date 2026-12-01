@@ -1,17 +1,39 @@
 # Working with the tab player
 
-The page at `http://localhost:5190` shows a tab. A user selects measures and asks you to change them. You answer with
+The page at `http://localhost:5190` shows a tab. A user selects measures and asks you to change them (Cmd-K), or just
+messages you. You answer with
 tab text. Everything goes through `bun cli/tab.ts` (run from `apps/tab-player/`; `TAB_URL` changes the host).
 It prints JSON and exits 1 on an error, with the reason in the JSON.
+
+## MCP
+
+`mcp/server.ts` is an MCP server (stdio) over the same bridge, with a code mode. Register it from `apps/tab-player/`:
+`claude mcp add tab -e TAB_URL=http://localhost:5190 -- bun mcp/server.ts` (use an absolute path elsewhere). The page must be open.
+
+- `tab_state`: tuning, bpm, measure count, selection and its text, tools, highlighters, highlight layers.
+- `tab_read { from?, to?, as? }`: measures as text (one per line, `# m.N`) or JSON.
+- `tab_write { text, measures? }`: replace the selection, or those measures. Parse errors come back verbatim.
+- `tab_run { code, measures? }`: run TypeScript on the score (`score`, `tab` = all of `@svjeez/tab`, `tuning`, `open`, `range`).
+  Return a Score or tab text to apply it as one undo step; return nothing for a read-only query. Prefer it for multi-step edits.
+  Keep each beat's `tuplet` object when rebuilding beats (spread the beat): tuplets are grouped by identity.
+- `tab_save_tool { id, title, description?, code, overwrite? }`: keep a snippet as `tools/<id>.ts` (see Add a tool).
+- `tab_select`, `tab_undo`, `tab_highlight`, `tab_unhighlight`: as the CLI commands.
+- `tab_wait { timeout? }` and `tab_reply { id, message, failed? }`: the loop below, for Cmd-K messages.
+
+A measure can carry `@width:1.5`, its width as a multiple of the natural one.
+
+The CLI below does the same without MCP.
 
 ## The loop
 
 1. `bun cli/tab.ts wait` blocks until the user asks. It prints
    `{ id, instruction, selection, selectionText, score, tuning }`. The page selects that range for you.
+   `selection` can be null: the user sent a chat message with nothing selected. Answer it with
+   `bun cli/tab.ts done <id> "reply"`; there is nothing to write.
 2. Write the new text for `selectionText`, then replace the selection:
    `bun cli/tab.ts write file.txt` (or `write -` with the text on stdin).
    A parse error comes back in the JSON; fix it and write again. `undo` reverts the last edit.
-3. `bun cli/tab.ts done <id> "what you did"` (or `fail <id> "why"`). The user sees the message.
+3. `bun cli/tab.ts done <id> "what you did"` (or `fail <id> "why"`). The user sees the message in the thread panel.
 4. Go back to 1.
 
 Other commands: `state` (score, tuning, selection, selectionMeasures, bpm, tools, highlighters, highlights), `select <fromBeat> <toBeat>`,
@@ -57,10 +79,10 @@ fret gives which pitch.
 
 ## Add a tool
 
-Create `tools/<name>.ts`; it appears in the Tools menu at once. Default-export a `TabTool` or an array of them.
+Create `tools/<name>.ts`; it appears in the right-click menu at once. Default-export a `TabTool` or an array of them.
 `run` gets `{ score, range, beats, tuning, open }` (`open` = open-string pitches) and returns new beats for the range
 (same length keeps measures), tab text, or `{ score, range? }`. Give a `description` only when the title can't say what the
-tool does: the menu shows it under the title.
+tool does: agents read it in `state`.
 
 ```ts
 import type { TabTool } from "@svjeez/tab";
@@ -85,7 +107,7 @@ winning field by field, and move with edits. Add one for a stretch with `highlig
 with `highlights`, remove with `unhighlight 1` or `unhighlight all`. Different stretches can use different highlighters, which
 suits harmony that changes along the piece.
 
-Add a highlighter in `highlights/<name>.ts`; it appears in the highlight menus at once. Default-export
+Add a highlighter in `highlights/<name>.ts`; it is available to `highlight <id>` at once. Default-export
 `{ id, title, notes }`. `notes` is a `Highlight`: it gets `{ note, beat, index, measure, pitch, name, chord, spelled, degree, key, scaleDegree, tuning }`
 and returns a `NoteLook` or nothing. Every part of a `NoteLook` is independent, so use one or all:
 

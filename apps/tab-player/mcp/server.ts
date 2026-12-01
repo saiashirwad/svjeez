@@ -1,0 +1,358 @@
+#!/usr/bin/env bun
+// An MCP server for agents driving the tab player over stdio. See ../AGENTS.md. TAB_URL is the dev server.
+import { BunRuntime, BunStdio } from "@effect/platform-bun";
+import { format, parse, select } from "@svjeez/tab";
+import { Effect, Layer, Logger, Schema } from "effect";
+import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
+import { FetchHttpClient } from "effect/http";
+import { HttpApiClient } from "effect/http-api";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { TabApi } from "../src/agent/api.ts";
+import type { Snapshot } from "../src/agent/protocol.ts";
+import { INSTRUCTIONS } from "./instructions.ts";
+import { changedMeasures, measureRange } from "./measures.ts";
+import { runSnippetIsolated, SnippetError } from "./snippet.ts";
+
+const base = process.env["TAB_URL"] ?? "http://localhost:5190";
+const OUTPUT_LIMIT = 30_000;
+
+/** Why a tool failed, in words for the model. The client sees it as a tool error. */
+class TabFailure extends Schema.TaggedError<TabFailure, { readonly brand: unique symbol }>()(
+  "TabFailure",
+  { message: Schema.String },
+) {}
+
+const Measures = Schema.Tuple([Schema.Int, Schema.Int]).annotate({
+  description: "First and last measure, 1-based, inclusive.",
+});
+
+const tools = {
+  state: Tool.make("tab_state", {
+    description:
+      "The page's state without the score: tuning (highest string first), bpm, measure count, the selection (beats, measures and its text), tools, highlighters and highlight layers.",
+    success: Schema.String,
+    failure: TabFailure,
+  }).annotate(Tool.Readonly, true),
+  read: Tool.make("tab_read", {
+    description:
+      "Reads measures as tab text, one per line, each tagged with a '# m.N' comment, or as the score's JSON. Default: the whole score as text. Each line opens with the harmony in effect when it differs from the line before.",
+    parameters: Schema.Struct({
+      from: Schema.optionalKey(Schema.Int),
+      to: Schema.optionalKey(Schema.Int),
+      as: Schema.optionalKey(Schema.Literals(["text", "json"])),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }).annotate(Tool.Readonly, true),
+  write: Tool.make("tab_write", {
+    description:
+      "Replaces the selection with tab text, or with 'measures' [a, b] selects those measures first. Same number of measures in as out keeps each in place. A parse error comes back verbatim: fix it and write again. One undo step.",
+    parameters: Schema.Struct({
+      text: Schema.String,
+      measures: Schema.optionalKey(Measures),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  run: Tool.make("tab_run", {
+    description: `Runs TypeScript against the score: the way to make multi-step edits. 'code' is the body of an async function with in scope: score (the IR: measures -> beats -> notes), tab (everything '@svjeez/tab' exports: parse, format, select, beatsIn, replaceBeats, transpose, fingeringNear, chordOf, tuningPitches, ...), tuning (names, highest string first), open (open-string pitches) and range (the beats {from, to} of 'measures' or else the current selection; null with neither). Return a new Score, or tab text for the whole score, to apply it as one undo step; the reply names the measures that changed. Return nothing (or any JSON value) for a read-only query. console.log output comes back. Beats of one tuplet share their 'tuplet' object: spread a beat ({ ...b, notes }) rather than rebuilding it. Runs in a Bun subprocess with a 10 second limit.
+Example, measures 5-8 up two frets:
+  tab_run { measures: [5, 8], code: "const beats = tab.beatsIn(score, range).map((b) => ({ ...b, notes: b.notes.map((n) => n.fret === 'x' ? n : { ...n, fret: n.fret + 2 }) }));
+  return tab.replaceBeats(score, range, beats).score;" }`,
+    parameters: Schema.Struct({
+      code: Schema.String,
+      measures: Schema.optionalKey(Measures),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  saveTool: Tool.make("tab_save_tool", {
+    description:
+      "Keeps a snippet as a tool in the page's context menu: writes tools/<id>.ts. 'code' is the body of the tool's run function, with { score, range, beats, tuning, open } and tab (everything '@svjeez/tab' exports) in scope. Return new beats for the range, tab text for the range, or { score, range }. 'id' is kebab-case. Refuses an id that exists unless overwrite is true.",
+    parameters: Schema.Struct({
+      id: Schema.String,
+      title: Schema.String,
+      description: Schema.optionalKey(Schema.String),
+      code: Schema.String,
+      overwrite: Schema.optionalKey(Schema.Boolean),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  select: Tool.make("tab_select", {
+    description:
+      "Selects measures ('measures' [a, b], 1-based, inclusive) or beats ('from' and 'to', counted across the score from 0). Returns the selection's text.",
+    parameters: Schema.Struct({
+      measures: Schema.optionalKey(Measures),
+      from: Schema.optionalKey(Schema.Int),
+      to: Schema.optionalKey(Schema.Int),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  undo: Tool.make("tab_undo", {
+    description: "Undoes the last edit in the page.",
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  highlight: Tool.make("tab_highlight", {
+    description:
+      "Adds a highlight layer: highlighter 'id' (see tab_state) over measures [a, b], 'all' or the 'selection' (default). Layers stack; later ones win.",
+    parameters: Schema.Struct({
+      id: Schema.String,
+      measures: Schema.optionalKey(Measures),
+      range: Schema.optionalKey(Schema.Literals(["all", "selection"])),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  unhighlight: Tool.make("tab_unhighlight", {
+    description: "Removes highlight layer 'index' (numbered from 1, see tab_state) or 'all'.",
+    parameters: Schema.Struct({ index: Schema.Union([Schema.Int, Schema.Literal("all")]) }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  wait: Tool.make("tab_wait", {
+    description:
+      "Waits for the next message the user sent with Cmd-K. Returns { id, instruction, selection, selectionText }; the page has selected that range. A null selection is a chat message: answer it with tab_reply and write nothing. Returns 'timeout' when none came within 'timeout' seconds (default 300): call again.",
+    parameters: Schema.Struct({ timeout: Schema.optionalKey(Schema.Finite) }),
+    success: Schema.String,
+    failure: TabFailure,
+  }).annotate(Tool.Readonly, true),
+  reply: Tool.make("tab_reply", {
+    description:
+      "Finishes an ask from tab_wait. The user sees 'message' in the page's thread; 'failed' marks it as one you could not do.",
+    parameters: Schema.Struct({
+      id: Schema.String,
+      message: Schema.String,
+      failed: Schema.optionalKey(Schema.Boolean),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+};
+
+const Tools = Toolkit.make(...Object.values(tools));
+
+const toolsDir = join(import.meta.dir, "..", "tools");
+const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** A tool file's source: `code` is the body of `run`. */
+const toolSource = (p: {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string | undefined;
+  readonly code: string;
+}) =>
+  [
+    'import * as tab from "@svjeez/tab";',
+    'import type { TabTool } from "@svjeez/tab";',
+    "",
+    "const tool: TabTool = {",
+    `  id: ${JSON.stringify(p.id)},`,
+    `  title: ${JSON.stringify(p.title)},`,
+    ...(p.description === undefined ? [] : [`  description: ${JSON.stringify(p.description)},`]),
+    "  run: ({ score, range, beats, tuning, open }) => {",
+    p.code,
+    "  },",
+    "};",
+    "export default tool;",
+    "",
+  ].join("\n");
+
+const clip = (text: string) =>
+  text.length > OUTPUT_LIMIT
+    ? `${text.slice(0, OUTPUT_LIMIT)}\n... (cut: ${text.length} characters)`
+    : text;
+
+// Whatever went wrong, the model gets its message.
+const failed = <A, E extends { readonly message: string }, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.mapError((error) => new TabFailure({ message: error.message })));
+
+const attempt = <A>(run: () => A) =>
+  Effect.try({
+    try: run,
+    catch: (e) => new TabFailure({ message: e instanceof Error ? e.message : String(e) }),
+  });
+
+// The page's answer to a command, as the model needs it: where the selection is now.
+const outcome = (state: Pick<Snapshot, "measures" | "selectionMeasures" | "selectionText">) =>
+  JSON.stringify({
+    measures: state.measures,
+    selectionMeasures: state.selectionMeasures,
+    selectionText: state.selectionText,
+  });
+
+const Handlers = Tools.toLayer(
+  Effect.gen(function* () {
+    const { agent } = yield* HttpApiClient.make(TabApi, { baseUrl: base });
+
+    return Tools.of({
+      tab_state: () =>
+        failed(agent.state()).pipe(Effect.map(({ score: _, ...rest }) => JSON.stringify(rest))),
+
+      tab_read: ({ from, to, as }) =>
+        Effect.gen(function* () {
+          const state = yield* failed(agent.state());
+          const score = yield* attempt(() => parse(state.score));
+          const a = from ?? 1;
+          const b = to ?? score.measures.length;
+
+          if (!(1 <= a && a <= b && b <= score.measures.length)) {
+            return yield* new TabFailure({
+              message: `Measures ${a} to ${b} are not inside the score's ${score.measures.length}.`,
+            });
+          }
+          const measures = select(score, measureRange(score, a, b)).measures;
+
+          return clip(
+            as === "json"
+              ? JSON.stringify(measures)
+              : format({ measures })
+                  .split("\n")
+                  .map((line, i) => `${line} # m.${a + i}`)
+                  .join("\n"),
+          );
+        }),
+
+      tab_write: ({ text, measures }) =>
+        Effect.gen(function* () {
+          if (measures !== undefined) {
+            yield* failed(agent.select({ payload: { measures } }));
+          }
+
+          return outcome(yield* failed(agent.selection({ payload: { text } })));
+        }),
+
+      tab_run: ({ code, measures }) =>
+        Effect.gen(function* () {
+          const state = yield* failed(agent.state());
+          const score = yield* attempt(() => parse(state.score));
+          const range = measures ? measureRange(score, measures[0], measures[1]) : state.selection;
+          const { text, value, logs } = yield* Effect.tryPromise({
+            try: () => runSnippetIsolated(code, { text: state.score, tuning: state.tuning, range }),
+            catch: (e) =>
+              new TabFailure({
+                message:
+                  e instanceof SnippetError
+                    ? [
+                        e.message,
+                        ...(e.logs.length > 0 ? ["Logged before that:", ...e.logs] : []),
+                      ].join("\n")
+                    : String(e),
+              }),
+          });
+          const logged = logs.length > 0 ? `\n${logs.join("\n")}` : "";
+
+          if (text === undefined) {
+            return clip(`${value === undefined ? "No change." : JSON.stringify(value)}${logged}`);
+          }
+          const next = yield* attempt(() => parse(text));
+          const changes = changedMeasures(format(score).split("\n"), format(next).split("\n"));
+
+          if (changes.count === 0) {
+            return clip(`No change.${logged}`);
+          }
+          yield* failed(agent.score({ payload: { text } }));
+
+          return clip(
+            `Changed measures ${changes.text} (${changes.count} of ${next.measures.length}). ${
+              next.measures.length === score.measures.length
+                ? ""
+                : `The score went from ${score.measures.length} to ${next.measures.length} measures. `
+            }One undo step.${logged}`,
+          );
+        }),
+
+      tab_save_tool: ({ id, title, description, code, overwrite }) =>
+        Effect.gen(function* () {
+          const file = join(toolsDir, `${id}.ts`);
+
+          if (!KEBAB.test(id)) {
+            return yield* new TabFailure({
+              message: `The id "${id}" is not kebab-case, such as "drop-fifths".`,
+            });
+          }
+          if (existsSync(file) && overwrite !== true) {
+            return yield* new TabFailure({
+              message: `tools/${id}.ts exists. Pass overwrite: true to replace it.`,
+            });
+          }
+          const source = toolSource({ id, title, description, code });
+
+          yield* attempt(() => new Bun.Transpiler({ loader: "ts" }).transformSync(source));
+          yield* Effect.promise(() => Bun.write(file, source));
+
+          return `Wrote tools/${id}.ts. It is in the page's context menu.`;
+        }),
+
+      tab_select: ({ measures, from, to }) =>
+        Effect.gen(function* () {
+          if (measures === undefined && (from === undefined || to === undefined)) {
+            return yield* new TabFailure({
+              message: "Give 'measures' [a, b], or 'from' and 'to' beats.",
+            });
+          }
+          const state = yield* failed(
+            agent.select({ payload: measures ? { measures } : { from: from ?? 0, to: to ?? 0 } }),
+          );
+
+          return outcome(state);
+        }),
+
+      tab_undo: () => failed(agent.undo()).pipe(Effect.map(outcome)),
+
+      tab_highlight: ({ id, measures, range }) =>
+        failed(
+          agent.highlight({
+            payload: { id, ...(measures && { measures }), ...(range && { range }) },
+          }),
+        ).pipe(Effect.map((state) => JSON.stringify(state.highlights))),
+
+      tab_unhighlight: ({ index }) =>
+        failed(agent.unhighlight({ payload: { index } })).pipe(
+          Effect.map((state) => JSON.stringify(state.highlights)),
+        ),
+
+      tab_wait: ({ timeout }) =>
+        Effect.gen(function* () {
+          const deadline = Date.now() + (timeout ?? 300) * 1000;
+
+          for (;;) {
+            const left = Math.ceil((deadline - Date.now()) / 1000);
+
+            if (left <= 0) {
+              return "timeout";
+            }
+            const ask = yield* failed(agent.next({ query: { wait: Math.min(55, left) } }));
+
+            if (ask !== undefined) {
+              const { id, instruction, selection, selectionText } = ask;
+
+              return JSON.stringify({ id, instruction, selection, selectionText }, null, 1);
+            }
+          }
+        }),
+
+      tab_reply: ({ id, message, failed: couldNot }) =>
+        failed(
+          agent.finish({
+            params: { id },
+            payload: { status: couldNot === true ? "failed" : "done", message },
+          }),
+        ).pipe(Effect.as("Sent.")),
+    });
+  }),
+).pipe(Layer.provide(FetchHttpClient.layer));
+
+const server = McpServer.layerStdio({
+  name: "tab",
+  version: "0.1.0",
+  instructions: INSTRUCTIONS,
+  protocols: [McpProtocol.v2025_11_25],
+  registrations: McpServer.toolkit(Tools).pipe(Layer.provide(Handlers)),
+}).pipe(Layer.provide(BunStdio.layer));
+
+// stdout carries the protocol: logs go to stderr.
+Layer.launch(server).pipe(Effect.provideService(Logger.LogToStderr, true), BunRuntime.runMain);

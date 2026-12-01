@@ -43,7 +43,6 @@ const GLYPHS = {
   },
   doc: line("M4.5 2.5h5l3 3v8h-8zM9.5 2.5v3h3M6.5 8.5h3M6.5 11h3"),
   chevronDown: line("M4 6l4 4 4-4"),
-  chevronRight: line("M6 4l4 4-4 4"),
   x: line("M4.5 4.5l7 7M11.5 4.5l-7 7"),
   copy: {
     shapes: [
@@ -58,13 +57,6 @@ const GLYPHS = {
   sparkle: line(
     "M7.5 2.5c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4zM12.5 10.5v3M11 12h3",
   ),
-  highlight: line("M9.5 3l3.5 3.5-5.5 5.5H4v-3.5zM3 14h10"),
-  transpose: line("M5.5 13V3M3 5.5l2.5-2.5L8 5.5M10.5 3v10M8 10.5l2.5 2.5 2.5-2.5"),
-  octave: line("M3 5h4M3 8h4M3 11h4M10 4v8M8.5 5.5L10 4l1.5 1.5"),
-  invert: line("M3 5.5h8.5M9.5 3.5l2 2-2 2M13 10.5H4.5M6.5 8.5l-2 2 2 2"),
-  fingering: line("M3 3h10v10H3zM3 6.5h10M3 9.75h10M7 3v10M10 3v10"),
-  name: line("M2.5 8.5V3.5h5l6 6-5 5zM5.5 6.5h.01"),
-  reverse: line("M13 8H3.5M6.5 5l-3 3 3 3"),
   undo: line("M4 6.5h5.5a3 3 0 0 1 0 6H6M6.5 3.5l-3 3 3 3"),
   redo: line("M12 6.5H6.5a3 3 0 0 0 0 6H10M9.5 3.5l3 3-3 3"),
 } satisfies Record<string, Glyph>;

@@ -80,12 +80,16 @@ export const AskUpdate = Schema.Struct({
 });
 export type AskUpdate = typeof AskUpdate.Type;
 
-/** An ask the user typed, with the page's state when they typed it. */
-export const AskRequest = Schema.Struct({ instruction: Schema.String, state: Snapshot });
+/** An ask the user typed, with the page's state when they typed it. The page names it, so its updates can't outrun the answer. */
+export const AskRequest = Schema.Struct({
+  id: Schema.String,
+  instruction: Schema.String,
+  state: Snapshot,
+});
 
 export const AskCreated = Schema.Struct({ id: Schema.String });
 
-/** What an agent waiting for an ask gets. */
+/** What an agent waiting for an ask gets. With no selection, the ask is a chat message. */
 export const AskTaken = Schema.Struct({
   id: Schema.String,
   instruction: Schema.String,

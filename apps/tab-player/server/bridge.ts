@@ -46,9 +46,9 @@ export class Bridge extends Context.Service<
     readonly command: (sent: AgentCommand) => Effect.Effect<Snapshot, PageTimeout | PageRefused>;
     /** The page's answer to a command it was sent. */
     readonly acknowledge: (ack: Ack) => Effect.Effect<void>;
-    /** Queues an ask the user typed, and returns its id. */
-    readonly ask: (instruction: string, state: Snapshot) => Effect.Effect<string>;
-    /** Takes the oldest waiting ask, waiting up to `wait` for one. The page selects what it was about. */
+    /** Queues an ask the user typed, under the id the page gave it. */
+    readonly ask: (id: string, instruction: string, state: Snapshot) => Effect.Effect<void>;
+    /** Takes the oldest waiting ask, waiting up to `wait` for one. The page selects what it was about, if anything. */
     readonly take: (wait: Duration.Duration) => Effect.Effect<Option.Option<Ask>>;
     readonly finish: (
       id: string,
@@ -154,13 +154,11 @@ export class Bridge extends Context.Service<
               yield* Deferred.succeed(answer.value, ack);
             }
           }),
-        ask: (instruction, state) =>
+        ask: (id, instruction, state) =>
           Effect.gen(function* () {
-            const ask: Ask = { id: crypto.randomUUID(), instruction, state, status: "waiting" };
+            const ask: Ask = { id, instruction, state, status: "waiting" };
             yield* SubscriptionRef.update(asks, (list) => [...list, ask]);
             yield* announce(ask);
-
-            return ask.id;
           }),
         take: (wait) =>
           claim.pipe(

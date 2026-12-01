@@ -44,6 +44,11 @@ export interface Beat {
 
 export interface Measure {
   readonly beats: ReadonlyArray<Beat>;
+  /**
+   * A multiplier of the measure's natural width, 1 or more: 2 asks for twice the room it takes as laid out. A measure
+   * only grows, never shrinks, and stays on one line. Written `@width:1.5` in tab text.
+   */
+  readonly width?: number;
 }
 
 export interface Score {
@@ -71,7 +76,7 @@ export interface TabColors {
 /**
  * The parts of a tab `style` can change. Each takes its color from the palette (in brackets) unless styled:
  * strings, bars, stems, beams, flags, dots (line); frets, rests, slurs, ties, slides, bends, bendLabels, vibrato (ink);
- * measureNumbers, tuning, tuplets (muted); cursor, playing, measure (accent). `playing` colors the note under the
+ * measureNumbers, tuning, tuplets, harmonics (muted); cursor, playing, measure (accent). `playing` colors the note under the
  * cursor; `measure` shades the measure playing and is off until given an opacity.
  */
 export type TabPart =
@@ -92,6 +97,7 @@ export type TabPart =
   | "measureNumbers"
   | "tuning"
   | "tuplets"
+  | "harmonics"
   | "cursor"
   | "playing"
   | "measure"

@@ -136,7 +136,11 @@ const measureOf = (strings: number): fc.Arbitrary<Measure> =>
         maxLength: 8,
       },
     )
-    .map((groups) => ({ beats: groups.flat() }));
+    .chain((groups) =>
+      fc
+        .constantFrom(undefined, undefined, undefined, 1, 1.5, 2, 3.25)
+        .map((width) => ({ beats: groups.flat(), ...(width !== undefined && { width }) })),
+    );
 
 export interface Case {
   readonly score: Score;

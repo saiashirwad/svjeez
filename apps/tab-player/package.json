@@ -6,7 +6,8 @@
     "dev": "vite --port 5190",
     "build": "vite build",
     "agent": "bun cli/tab.ts",
-    "typecheck": "tsc --noEmit",
+    "mcp": "bun mcp/server.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p mcp",
     "test": "bun test --conditions @svjeez/source"
   },
   "dependencies": {

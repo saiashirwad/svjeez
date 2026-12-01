@@ -23,7 +23,9 @@ const PageHandlers = HttpApiBuilder.group(
       publish: ({ payload }) => bridge.publish(payload),
       acknowledge: ({ payload }) => bridge.acknowledge(payload),
       ask: ({ payload }) =>
-        bridge.ask(payload.instruction, payload.state).pipe(Effect.map((id) => ({ id }))),
+        bridge
+          .ask(payload.id, payload.instruction, payload.state)
+          .pipe(Effect.as({ id: payload.id })),
     });
   }),
 );

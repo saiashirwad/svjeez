@@ -15,6 +15,7 @@ import {
 } from "svjeez";
 import type { Anim, Font, Geometry, Paint, PathBuilder, SceneElement, Vec } from "svjeez";
 import { SceneError } from "svjeez/render";
+import { typeset } from "./chordset.ts";
 import { GLYPHS } from "./glyphs.ts";
 import { isMarkStyle } from "./highlight.ts";
 import { inksOf, snapOf } from "./style.ts";
@@ -76,13 +77,23 @@ const segments = (rows: ReadonlyArray<readonly [Vec, Vec]>): PathBuilder =>
   rows.reduce((p, [from, to]) => p.moveTo(from).lineTo(to), path());
 
 type GlyphName = keyof typeof GLYPHS;
-type RestName = "rest4" | "rest8" | "rest16" | "rest32";
+type RestName = "rest1" | "rest2" | "rest4" | "rest8" | "rest16" | "rest32";
 
 const flagGlyphOf = (duration: number): "flag8" | "flag16" | "flag32" =>
   duration >= 32 ? "flag32" : duration >= 16 ? "flag16" : "flag8";
 
 const restGlyphOf = (duration: number): RestName =>
-  duration >= 32 ? "rest32" : duration >= 16 ? "rest16" : duration >= 8 ? "rest8" : "rest4";
+  duration >= 32
+    ? "rest32"
+    : duration >= 16
+      ? "rest16"
+      : duration >= 8
+        ? "rest8"
+        : duration >= 4
+          ? "rest4"
+          : duration === 2
+            ? "rest2"
+            : "rest1";
 
 /** A glyph outline scaled from staff spaces to pixels and placed with its origin at `at`. */
 const glyph = (name: GlyphName, space: number, at: Vec): Geometry =>
@@ -101,7 +112,7 @@ interface Slot {
 interface Metrics {
   readonly size: number;
   readonly gap: number;
-  /** A staff space for a rest glyph: a rest never stands taller than the staff, or 1.2 gaps on a short one. */
+  /** A staff space for a rest glyph: one string gap, as in engraving, unless that stands taller than the staff (or 1.2 gaps on a short one). */
   readonly restSpace: (rest: RestName) => number;
   /** A staff space for flag glyphs. */
   readonly flagSpace: number;
@@ -127,6 +138,10 @@ export interface Look {
   readonly decor: (note: Note) => NoteLook | undefined;
   /** The text a note shows: its fret, or the callback's label. */
   readonly label: (note: Note) => string;
+  /** Whether a small diamond stands left of a note's number: a harmonic the callback did not relabel. */
+  readonly diamond: (note: Note) => boolean;
+  /** How far left of its number a note's diamond reaches, and 0 for a note without one. */
+  readonly lead: (note: Note) => number;
   /** Half the room a note's number, and its mark, take across. */
   readonly halfOf: (note: Note) => number;
   /** The whole tab, in whole notes. */
@@ -144,7 +159,7 @@ const metricsOf = (size: number, strings: number, face: Font): Metrics => {
     size,
     gap,
     restSpace: (rest) =>
-      Math.min(0.85 * gap, Math.max((strings - 1) * gap, 1.2 * gap) / GLYPHS[rest].height),
+      Math.min(gap, Math.max((strings - 1) * gap, 1.2 * gap) / GLYPHS[rest].height),
     flagSpace: stemLength / 3.6,
     // Stems start below the lowest a tie under the bottom string can bow.
     stemGap: Math.round(Math.max(0.75 * size, cap + 4.1 + 0.25 * size)),
@@ -154,9 +169,12 @@ const metricsOf = (size: number, strings: number, face: Font): Metrics => {
   };
 };
 
+/** A harmonic's diamond, as multiples of the type size: its height and width, and the gap to the number. */
+const DIAMOND = { height: 0.45, width: 0.36, gap: 0.14 } as const;
+
 /** How far a beat's marks reach either side of its x: fret labels, rests, dots, flags and bends. */
 const extentOf =
-  (face: Font, m: Metrics, halfOf: (note: Note) => number) =>
+  (face: Font, m: Metrics, halfOf: (note: Note) => number, lead: (note: Note) => number) =>
   (beat: Beat): Extent => {
     const { size } = m;
     const halves = beat.notes.map(halfOf);
@@ -165,16 +183,11 @@ const extentOf =
     const nameReach =
       beat.chord === undefined || beat.chord === "-"
         ? 0
-        : face.measure(beat.chord, SPACING.chord * 0.8 * size) -
-          halfOf(beat.notes[0] ?? REST_NOTE) +
-          0.4 * size;
+        : typeset(face, beat.chord, size).width - halfOf(beat.notes[0] ?? REST_NOTE) + 0.6 * size;
 
     if (beat.notes.length === 0) {
       const rest =
-        beat.duration <= 2
-          ? 0.75 * size
-          : (GLYPHS[restGlyphOf(beat.duration)].width * m.restSpace(restGlyphOf(beat.duration))) /
-            2;
+        (GLYPHS[restGlyphOf(beat.duration)].width * m.restSpace(restGlyphOf(beat.duration))) / 2;
 
       return { left: rest, right: Math.max(rest, nameReach) };
     }
@@ -195,7 +208,7 @@ const extentOf =
     const tied = beat.notes.some((n) => n.tied) ? 0.5 * size : 0;
 
     return {
-      left: half + tied,
+      left: Math.max(0, ...beat.notes.map((n) => halfOf(n) + lead(n))) + tied,
       right: Math.max(half + joins, dots, flag, bend, vibrato, nameReach),
     };
   };
@@ -220,7 +233,7 @@ const markOf = (
     return [];
   }
   if (shapeOf === "underline") {
-    const y = at[1] + cap / 2 + 2 + edgeWidth / 2;
+    const y = at[1] + cap / 2 + 1.5 + edgeWidth / 2;
 
     return [
       shape({
@@ -350,12 +363,10 @@ export const lookOf = (props: TabProps): Look => {
   const label = (note: Note) => {
     const fret = String(note.fret);
 
-    return (
-      decor.get(note)?.label ??
-      (note.ghost || note.tied ? `(${fret})` : note.harmonic ? `<${fret}>` : fret)
-    );
+    return decor.get(note)?.label ?? (note.ghost || note.tied ? `(${fret})` : fret);
   };
-  // A marked note's mark reaches a little past its number.
+  // A harmonic has a small diamond left of its number.
+  const diamond = (note: Note) => note.harmonic === true && label(note) === String(note.fret);
   // A mark reaches a little past its number; a circle at least as wide as it is tall.
   const markHeight = Math.min((face.metrics.capHeight ?? 0.72) * size + 6, metrics.gap - 3);
   const halfOf = (note: Note) => {
@@ -369,13 +380,14 @@ export const lookOf = (props: TabProps): Look => {
 
     return circle ? Math.max(text + 2, markHeight / 2) : text + 2;
   };
+  const lead = (note: Note) => (diamond(note) ? (DIAMOND.gap + DIAMOND.width) * size : 0);
   const widestName = Math.max(0, ...tuning.map((name) => face.measure(name, 0.7 * size)));
   const layout = layoutOf(score, {
     size,
     width: props.width,
     strings: tuning.length,
     gutter: widestName + 0.6 * size,
-    extentOf: extentOf(face, metrics, halfOf),
+    extentOf: extentOf(face, metrics, halfOf, lead),
   });
   const whole = props.play && (4 * 60) / props.play.bpm;
   const length = score.measures
@@ -398,6 +410,8 @@ export const lookOf = (props: TabProps): Look => {
     inks,
     decor: (note) => decor.get(note),
     label,
+    diamond,
+    lead,
     halfOf,
     ids: false,
   };
@@ -427,6 +441,7 @@ export const tab = (props: TabProps): SceneElement => {
         ...shadeOf(look, system),
         staffOf(look, system, row, row === layout.systems.length - 1),
         rhythmOf(look, system),
+        ...harmonicsOf(look, system),
         cursorOf(
           look,
           system,
@@ -562,6 +577,7 @@ export const tabRows = (props: TabProps): TabRows => {
           group({ key: `line.${row}` }, [
             staffOf(look, system, row, final),
             rhythmOf(look, system),
+            ...harmonicsOf(look, system),
           ]),
           group(
             { key: "notes" },
@@ -611,7 +627,7 @@ const gaps = (
         .map((note): readonly [number, number] => {
           const half = look.halfOf(note) + 1.5;
 
-          return [x + 0.5 - half, x + 0.5 + half];
+          return [x + 0.5 - half - look.lead(note), x + 0.5 + half];
         }),
     );
 
@@ -723,6 +739,92 @@ const staffOf = (look: Look, system: System, row: number, final: boolean): Scene
   ]);
 };
 
+/** "Harm." over each run of beats that hold harmonics, with a dashed line along the run that ends in a short tick. */
+const harmonicsOf = (look: Look, system: System): ReadonlyArray<SceneElement> => {
+  const at = system.lanes.harmonic;
+  const { face, props, inks } = look;
+  const { size } = look.metrics;
+  const runs: Array<Array<PlacedBeat>> = [];
+  let open = false;
+
+  for (const placed of system.measures.flatMap(({ beats }) => beats)) {
+    if (!placed.beat.notes.some((n) => n.harmonic)) {
+      open = false;
+    } else if (open) {
+      runs.at(-1)?.push(placed);
+    } else {
+      runs.push([placed]);
+      open = true;
+    }
+  }
+  const labelSize = 0.55 * size;
+  const labelWidth = face.measure("Harm.", labelSize);
+  const reach = (placed: PlacedBeat | undefined, sign: 1 | -1) =>
+    Math.max(
+      0,
+      ...(placed?.beat.notes ?? [])
+        .filter((n) => n.harmonic)
+        .map((n) => (sign < 0 ? look.halfOf(n) + look.lead(n) : look.halfOf(n))),
+    );
+
+  return at === undefined
+    ? []
+    : runs.flatMap((run, k) => {
+        const first = run[0];
+        const last = run.at(-1);
+        const left = (first?.x ?? 0) + 0.5 - reach(first, -1);
+        const y = system.top - at - 0.5 * labelSize;
+        const from = left + labelWidth + 0.3 * size;
+        // The line never runs past the staff's end; a run too near it has only its label.
+        const to = Math.min(
+          Math.max((last?.x ?? 0) + 0.5 + reach(last, 1), from + 0.6 * size),
+          (system.measures.at(-1)?.right ?? 0) - 2,
+        );
+        const line = { paint: inks.harmonics.paint, width: inks.harmonics.width };
+
+        return [
+          text(
+            {
+              key: `harm.${system.band}.${k}`,
+              font: props.font,
+              size: labelSize,
+              at: [left, system.top - at],
+              anchor: "bottom-left",
+              fill: inks.harmonics.paint,
+              opacity: inks.harmonics.opacity,
+            },
+            "Harm.",
+          ),
+          ...(to > from + 1
+            ? [
+                shape({
+                  key: `harmline.${system.band}.${k}`,
+                  geometry: segments([
+                    [
+                      [from, y],
+                      [to, y],
+                    ],
+                  ]),
+                  stroke: { ...line, dash: [3, 3] },
+                  opacity: inks.harmonics.opacity,
+                }),
+                shape({
+                  key: `harmtick.${system.band}.${k}`,
+                  geometry: segments([
+                    [
+                      [to, y],
+                      [to, y + 0.3 * size],
+                    ],
+                  ]),
+                  stroke: line,
+                  opacity: inks.harmonics.opacity,
+                }),
+              ]
+            : []),
+        ];
+      });
+};
+
 /** A band behind the measure playing, while it plays; drawn only when `style.measure` has an opacity. */
 const shadeOf = (look: Look, system: System): ReadonlyArray<SceneElement> => {
   const { inks, whole, layout } = look;
@@ -773,24 +875,38 @@ const beatOf = (look: Look, slots: ReadonlyArray<Slot>, slot: Slot): SceneElemen
   const { placed, system, measure } = slot;
   const { beat, x } = placed;
   const id = `${measure.index}.${measure.beats.indexOf(placed)}`;
+  const lane = system.lanes.chord;
   const named =
-    beat.chord === undefined || beat.chord === "-" || system.lanes.chord === undefined
+    beat.chord === undefined || beat.chord === "-" || lane === undefined
       ? []
       : [
-          text(
-            {
-              key: `chordname.${id}`,
-              font: look.props.font,
-              size: SPACING.chord * 0.8 * look.metrics.size,
-              at: [
-                x + 0.5 - look.halfOf(beat.notes[0] ?? REST_NOTE),
-                system.top - system.lanes.chord,
-              ],
-              anchor: "baseline-left",
-              fill: look.inks.chordNames.paint,
-              opacity: look.inks.chordNames.opacity,
-            },
-            beat.chord,
+          group(
+            { key: `chordname.${id}` },
+            typeset(look.face, beat.chord, look.metrics.size).pieces.map((piece) => {
+              const at: Vec = [
+                x + 0.5 - look.halfOf(beat.notes[0] ?? REST_NOTE) + piece.x,
+                system.top - lane - piece.rise,
+              ];
+              const { paint, opacity } = look.inks.chordNames;
+
+              return piece.kind === "text"
+                ? text(
+                    {
+                      font: look.props.font,
+                      size: piece.size,
+                      at,
+                      anchor: "baseline-left",
+                      fill: paint,
+                      opacity: piece.bass ? opacity * 0.7 : opacity,
+                    },
+                    piece.text,
+                  )
+                : shape({
+                    geometry: glyph(piece.mark, piece.space, at),
+                    fill: paint,
+                    opacity: piece.bass ? opacity * 0.7 : opacity,
+                  });
+            }),
           ),
         ];
 
@@ -883,26 +999,20 @@ const beatOf = (look: Look, slots: ReadonlyArray<Slot>, slot: Slot): SceneElemen
     if (!beat.notes.some((n) => n.vibrato) || system.lanes.vibrato === undefined) {
       return [];
     }
-    const wave = 0.42 * size;
-    const count = Math.max(2, 2 * Math.floor((placed.width - 0.5 * size) / (2 * wave)));
+    // Bravura's wiggle segments tile one advance apart, as many as fit before the next beat.
+    const space = 0.7 * size;
+    const step = GLYPHS.vibrato.advance * space;
+    const count = Math.max(2, Math.floor((placed.width - 0.5 * size) / step));
     const vy = system.top - system.lanes.vibrato;
-    const p = Array.from({ length: count }, (_, k) => k).reduce(
-      (p, k) =>
-        p.quadTo(
-          [cx + (k + 0.5) * wave, vy + (k % 2 === 0 ? -2.2 : 2.2)],
-          [cx + (k + 1) * wave, vy],
-        ),
-      path().moveTo([cx, vy]),
-    );
 
-    return [
+    return Array.from({ length: count }, (_, k) =>
       shape({
-        key: `vib.${id}`,
-        geometry: p,
-        stroke: { paint: inks.vibrato.paint, width: inks.vibrato.width, cap: "round" },
+        key: `vib.${id}.${k}`,
+        geometry: glyph("vibrato", space, [cx + k * step, vy]),
+        fill: inks.vibrato.paint,
         opacity: inks.vibrato.opacity,
       }),
-    ];
+    );
   };
 
   return group({ key: `beat.${id}` }, [
@@ -1011,8 +1121,32 @@ const noteOf = (
       ? [arc("ties", `tie.${id}`, previous.slot.placed.x + 0.5, x, 1)]
       : [];
 
+  // A harmonic's small hollow diamond stands just left of its number, centered on it.
+  const rhombus = look.diamond(note)
+    ? [
+        shape({
+          key: `harmonic.${id}`,
+          geometry: path()
+            .moveTo([x - half - DIAMOND.gap * size - DIAMOND.width * size, y])
+            .lineTo([
+              x - half - DIAMOND.gap * size - (DIAMOND.width * size) / 2,
+              y - (DIAMOND.height * size) / 2,
+            ])
+            .lineTo([x - half - DIAMOND.gap * size, y])
+            .lineTo([
+              x - half - DIAMOND.gap * size - (DIAMOND.width * size) / 2,
+              y + (DIAMOND.height * size) / 2,
+            ])
+            .close(),
+          stroke: { paint: fill, width: Math.max(1, Math.round(0.06 * size * 2) / 2) },
+          opacity: own?.opacity ?? inks.frets.opacity,
+        }),
+      ]
+    : [];
+
   return group([
     ...marker,
+    ...rhombus,
     // Pinned by its baseline so the digits, not the line box, center on the string in any font.
     text(
       {
@@ -1040,30 +1174,18 @@ const restOf = (
   id: string,
 ): SceneElement => {
   const { strings } = look;
-  const { gap, size, restSpace } = look.metrics;
+  const { gap, restSpace } = look.metrics;
   const key = `rest.${id}`;
 
-  if (duration <= 2) {
-    // A whole rest hangs from the line above the middle; a half rest sits on the line below it.
-    const line = system.top + Math.floor((strings - 1) / 2) * gap;
-    const height = Math.max(3, Math.round(0.45 * gap));
-    const width = Math.round(1.5 * size) - (Math.round(1.5 * size) % 2);
-
-    return shape({
-      key,
-      geometry: rect(width, height),
-      at: duration === 1 ? [x + 0.5, line + 1] : [x + 0.5, line + gap],
-      anchor: duration === 1 ? "top" : "bottom",
-      fill: look.inks.rests.paint,
-      opacity: look.inks.rests.opacity,
-    });
-  }
+  // A whole rest hangs from the line above the middle; a half rest sits on the line below it; shorter rests center on the staff.
+  const middle = system.top + ((strings - 1) * gap) / 2 + 0.5;
+  const line = system.top + Math.floor((strings - 1) / 2) * gap + 0.5;
 
   return shape({
     key,
     geometry: glyph(restGlyphOf(duration), restSpace(restGlyphOf(duration)), [
       x + 0.5,
-      system.top + ((strings - 1) * gap) / 2 + 0.5,
+      duration === 1 ? line : duration === 2 ? line + gap : middle,
     ]),
     fill: look.inks.rests.paint,
     opacity: look.inks.rests.opacity,
