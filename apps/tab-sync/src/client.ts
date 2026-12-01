@@ -31,8 +31,25 @@ export interface State {
 /** An edit that did not make it, and why. */
 export interface Dropped {
   readonly id: string;
+  readonly op: Op;
   readonly reason: string;
 }
+
+export const SyncStatus = Schema.Literals(["connecting", "synced", "syncing", "offline"]);
+export type SyncStatus = typeof SyncStatus.Type;
+
+/** The socket: not yet opened for the first time, open, or closed (and being reopened after a backoff). */
+export type Link = "connecting" | "open" | "closed";
+
+/** What the client reports: from its socket and its state alone. */
+export const statusOf = (state: State, link: Link): SyncStatus =>
+  link === "closed"
+    ? "offline"
+    : link === "connecting" || state.seq < 0
+      ? "connecting"
+      : state.pending.length > 0
+        ? "syncing"
+        : "synced";
 
 export const initial = (pending: ReadonlyArray<Pending> = []): State => ({
   confirmed: { measures: [], tuning: [] },
@@ -96,15 +113,15 @@ export const receive = (state: State, message: ServerMessage): Received => {
     };
   }
   if (message._tag === "Rejected") {
+    const rejected = state.pending.find(({ id }) => id === message.id);
+
     return {
       state: {
         ...state,
         pending: state.pending.filter(({ id }) => id !== message.id),
         sent: state.sent === message.id ? undefined : state.sent,
       },
-      dropped: state.pending.some(({ id }) => id === message.id)
-        ? [{ id: message.id, reason: message.reason }]
-        : [],
+      dropped: rejected ? [{ id: rejected.id, op: rejected.op, reason: message.reason }] : [],
     };
   }
   const mine = state.pending.some(({ id }) => id === message.id);
@@ -132,7 +149,7 @@ export const receive = (state: State, message: ServerMessage): Received => {
     const moved = transform(edit.op, message.op);
 
     if (moved === undefined) {
-      dropped.push({ id: edit.id, reason: "superseded by another edit" });
+      dropped.push({ id: edit.id, op: edit.op, reason: "superseded by another edit" });
     } else {
       pending.push({ id: edit.id, op: moved });
     }
@@ -157,6 +174,8 @@ export interface Connection {
   readonly view: Stream.Stream<Doc>;
   /** Edits that did not make it. */
   readonly dropped: Stream.Stream<Dropped>;
+  /** How the connection is, on each change: connecting until the first Snapshot, then synced, syncing while edits wait for the server, offline while the socket is down. */
+  readonly status: Stream.Stream<SyncStatus>;
   /** Makes an edit here and sends it. It is kept, and sent after a reconnect, until the server answers. */
   readonly submit: (op: Op) => Effect.Effect<void>;
 }
@@ -182,6 +201,7 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
   target.searchParams.set("client", options.clientId);
 
   const state = yield* SubscriptionRef.make(initial(restored));
+  const link = yield* SubscriptionRef.make<Link>("connecting");
   const inbox = yield* Queue.unbounded<string>();
   const failed = yield* Queue.unbounded<Dropped>();
   let socket: WebSocket | undefined;
@@ -244,6 +264,7 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
 
     ws.onopen = () => {
       socket = ws;
+      Effect.runSync(SubscriptionRef.set(link, "open"));
     };
     ws.onmessage = (event) => {
       if (typeof event.data === "string") {
@@ -253,6 +274,7 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
     ws.onerror = () => ws.close();
     ws.onclose = () => {
       socket = undefined;
+      Effect.runSync(SubscriptionRef.set(link, "closed"));
       resume(Effect.void);
     };
 
@@ -277,6 +299,10 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
       Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
     ),
     dropped: Stream.fromQueue(failed),
+    status: Stream.zipLatest(SubscriptionRef.changes(state), SubscriptionRef.changes(link)).pipe(
+      Stream.map(([current, open]) => statusOf(current, open)),
+      Stream.changes,
+    ),
     submit: (op) =>
       SubscriptionRef.update(state, (current) => local(current, crypto.randomUUID(), op)).pipe(
         Effect.andThen(flush),

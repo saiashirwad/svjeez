@@ -6,8 +6,9 @@ import type { Edit } from "../doc/edits.ts";
 import { BeatRange, HighlightLayer, shiftLayers } from "../doc/layers.ts";
 import { DEFAULT_LOOK, Look } from "../doc/look.ts";
 import { LONG_SONG, TUNINGS } from "../doc/score.ts";
-import { SyncState, SyncStatus } from "../sync/sync.ts";
-import { Doc as SyncDoc } from "tab-sync/core";
+import { SyncState } from "../sync/sync.ts";
+import { SyncStatus } from "tab-sync/client";
+import { Doc as SyncDoc, Op as SyncOp } from "tab-sync/core";
 import { DEFAULT_SOUND, PresetId, SoundSettings, SourceName } from "../audio/settings.ts";
 
 /** What undo and redo move between: the score, what is selected, and the highlight layers. */
@@ -102,7 +103,7 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ChangedDoc: {},
   ReceivedSyncedDoc: { doc: SyncDoc },
   ChangedSyncStatus: { status: SyncStatus },
-  DroppedEdit: { reason: Schema.String },
+  DroppedEdit: { op: SyncOp, reason: Schema.String },
   ResizedFrame: { width: Schema.Finite },
   DrewTab: {},
   DraggedSelection: { range: BeatRange },

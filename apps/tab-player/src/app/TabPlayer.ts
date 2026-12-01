@@ -331,12 +331,14 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       },
       ChangedSyncStatus: ({ status }) =>
         model.sync ? $.evolve({ sync: { ...model.sync, status } }) : model,
-      DroppedEdit: ({ reason }) =>
+      DroppedEdit: ({ op, reason }) =>
         $.send(
           ToastProvider,
           notice(
             reason === "superseded by another edit"
-              ? "Your edit was replaced by another edit"
+              ? op._tag === "ReplaceMeasures"
+                ? `Your edit to m. ${op.from + 1} was replaced by another edit`
+                : "Your edit was replaced by another edit"
               : `Your edit was not applied: ${reason}`,
             true,
           ),
@@ -564,8 +566,8 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
                   ),
                 ),
                 sync.dropped.pipe(
-                  Stream.map(({ reason }): TabPlayerMessage =>
-                    TabPlayerMessage.DroppedEdit({ reason }),
+                  Stream.map(({ op, reason }): TabPlayerMessage =>
+                    TabPlayerMessage.DroppedEdit({ op, reason }),
                   ),
                 ),
                 sync.status.pipe(

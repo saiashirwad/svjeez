@@ -4,7 +4,12 @@ import type { SyncState } from "../sync/sync.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
-const LABELS = { synced: "Synced", syncing: "Syncing…", offline: "Offline" } as const;
+const LABELS = {
+  connecting: "Connecting…",
+  synced: "Synced",
+  syncing: "Syncing…",
+  offline: "Offline",
+} as const;
 
 /** Where the score syncs and how it is going, in the bar. */
 export const SyncIndicator = (h: H, sync: SyncState) =>

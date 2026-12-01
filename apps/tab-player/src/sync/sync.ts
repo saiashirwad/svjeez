@@ -1,14 +1,11 @@
 import { Command } from "@effect/ui";
 import { format, parse, tuningPitches } from "@svjeez/tab";
 import { Context, Effect, Layer, Option, Schema, Stream } from "effect";
-import { connect } from "tab-sync/client";
+import { connect, SyncStatus } from "tab-sync/client";
 import type { Dropped } from "tab-sync/client";
 import { Doc, Op, textOf } from "tab-sync/core";
 import type { TabPlayerModel } from "../app/state.ts";
 import { words } from "../doc/score.ts";
-
-export const SyncStatus = Schema.Literals(["syncing", "synced", "offline"]);
-export type SyncStatus = typeof SyncStatus.Type;
 
 /** The score being synced: its id, how the connection looks, and the doc both sides last agreed on. */
 export const SyncState = Schema.Struct({
@@ -48,7 +45,7 @@ export const startSync = (): SyncState | null => {
       ? null
       : Option.getOrNull(Schema.decodeOption(Schema.fromJsonString(Doc))(cached));
 
-  return { id, status: "syncing", shared };
+  return { id, status: "connecting", shared };
 };
 
 /** Beats in the score, to keep a selection inside it. */
@@ -95,17 +92,6 @@ const clientId = () => {
   return made;
 };
 
-/** How many edits the client has kept for `id` because the server has not answered them (it persists them under this key). */
-const unconfirmed = (id: string): number => {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(`tab-sync:${id}`) ?? "[]");
-
-    return Array.isArray(stored) ? stored.length : 0;
-  } catch {
-    return 0;
-  }
-};
-
 /** The page's connection to a score's room. Without `?score=` its streams are empty and `submit` does nothing. */
 export class Sync extends Context.Service<
   Sync,
@@ -137,29 +123,15 @@ export class Sync extends Context.Service<
         scoreId: state.id,
         clientId: clientId(),
       });
-      let heard = false;
 
       return Sync.of({
         view: connection.view.pipe(
           Stream.tap((doc) =>
-            Effect.sync(() => {
-              heard = true;
-              localStorage.setItem(cacheKey(state.id), JSON.stringify(doc));
-            }),
+            Effect.sync(() => localStorage.setItem(cacheKey(state.id), JSON.stringify(doc))),
           ),
         ),
         dropped: connection.dropped,
-        // The client has no status of its own: no Snapshot yet, or an edit unanswered for 3 s, reads as offline.
-        status: Stream.tick("500 millis").pipe(
-          Stream.scan(
-            () => 0,
-            (stuck) => (!heard || unconfirmed(state.id) > 0 ? stuck + 1 : 0),
-          ),
-          Stream.map((stuck): SyncStatus =>
-            stuck === 0 ? "synced" : stuck < 6 ? "syncing" : "offline",
-          ),
-          Stream.changes,
-        ),
+        status: connection.status,
         submit: (ops) => Effect.forEach(ops, connection.submit, { discard: true }),
       });
     }),
