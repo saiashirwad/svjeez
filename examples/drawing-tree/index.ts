@@ -1,7 +1,6 @@
 import { required } from "../required.ts";
 /** A tree sways in the wind over a meadow: branches are brushes, leaves and grass are scatters. */
 import {
-  brush,
   circle,
   ease,
   group,
@@ -9,13 +8,13 @@ import {
   polar,
   polygon,
   random,
-  scatter,
   scene,
   shape,
   span,
   spline,
   track,
 } from "svjeez";
+import { brush, scatter } from "svjeez/draw";
 import type { Color, SceneElement, Vec } from "svjeez";
 
 const PERIOD = 6;

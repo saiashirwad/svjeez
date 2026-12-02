@@ -2,12 +2,10 @@ import {
   alpha,
   arc,
   blur,
-  displace,
   ease,
   group,
   linear,
   merge,
-  noise,
   path,
   polar,
   polygon,
@@ -21,6 +19,7 @@ import {
   track,
   wiggle,
 } from "svjeez";
+import { displace, noise } from "svjeez/fx";
 import type { Color, Geometry, SceneElement } from "svjeez";
 import { H, W, caption, chapter, horizon } from "../kit";
 import { pelican } from "../rig";

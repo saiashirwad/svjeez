@@ -14,6 +14,8 @@
     "lib": ["ESNext"],
     "paths": {
       "svjeez": ["../svjeez/src/index.ts"],
+      "svjeez/draw": ["../svjeez/src/draw.ts"],
+      "svjeez/fx": ["../svjeez/src/fx.ts"],
       "svjeez/params": ["../svjeez/src/params.ts"],
       "svjeez/render": ["../svjeez/src/render.ts"]
     }

@@ -16,7 +16,6 @@ import type { Effect } from "./effects";
 import type { Count, TextContent } from "./count";
 import type { Typed } from "./typed";
 import { isDerived } from "./derived";
-import { snapshotProvided, withProvided } from "./expand";
 import { scopeId, scopeNow, within } from "./scope";
 import type { TextFitOptions } from "./text";
 import type { Geometry, Paint } from "./values";
@@ -332,9 +331,8 @@ export const withCommon = <P extends Pick<Common, "id" | "mask">>(props: P): P =
 
   if (typeof mask === "function") {
     const scope = scopeNow();
-    const held = snapshotProvided();
 
-    boundMask = (own) => within(scope, () => withProvided(held, () => flat(mask(own))));
+    boundMask = (own) => within(scope, () => flat(mask(own)));
   }
 
   if (scopedId === undefined && boundMask === mask) {

@@ -9,13 +9,13 @@ import {
   group,
   line,
   morph,
-  pattern,
   rect,
   ref,
   shape,
   span,
   track,
 } from "svjeez";
+import { pattern } from "svjeez/fx";
 import type { Ref, Span, Anim, Color, SceneElement, Vec } from "svjeez";
 import { caption, chapter, H, W, horizon, slate } from "../kit";
 import { joints, pelican } from "../rig";

@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
-import { clock, enter, rect, scene, sequence, shader, shape, span } from "svjeez";
+import { clock, enter, rect, scene, sequence, shape, span } from "svjeez";
+import { shader } from "svjeez/fx";
 import type { SceneElement } from "svjeez";
 import { emitSvg, loadTypeGpu } from "svjeez/render";
 

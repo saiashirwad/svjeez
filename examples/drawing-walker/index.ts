@@ -1,19 +1,6 @@
 /** A four-legged robot trots in place on a scrolling floor: every leg, antenna and the tail is a rig(). */
-import {
-  brush,
-  circle,
-  ease,
-  group,
-  rect,
-  rig,
-  sampled,
-  scatter,
-  scene,
-  shape,
-  span,
-  spline,
-  track,
-} from "svjeez";
+import { circle, ease, group, rect, sampled, scene, shape, span, spline, track } from "svjeez";
+import { brush, rig, scatter } from "svjeez/draw";
 import type { Color, Vec } from "svjeez";
 
 const WALK = 1;

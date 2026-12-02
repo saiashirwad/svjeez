@@ -12,6 +12,8 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "paths": {
       "svjeez": ["../packages/svjeez/src/index.ts"],
+      "svjeez/draw": ["../packages/svjeez/src/draw.ts"],
+      "svjeez/fx": ["../packages/svjeez/src/fx.ts"],
       "svjeez/params": ["../packages/svjeez/src/params.ts"],
       "svjeez/render": ["../packages/svjeez/src/render.ts"],
       "svjeez/type-errors": ["../packages/svjeez/src/type-errors.ts"],

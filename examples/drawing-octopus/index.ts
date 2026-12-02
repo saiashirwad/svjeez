@@ -1,6 +1,5 @@
 /** A swimming octopus: spline mantle, brush tentacles rippling as travelling waves, scatter suckers, bubbles. */
 import {
-  brush,
   circle,
   polar,
   polygon,
@@ -10,13 +9,13 @@ import {
   exit,
   group,
   sampled,
-  scatter,
   scene,
   shape,
   span,
   spline,
   track,
 } from "svjeez";
+import { brush, scatter } from "svjeez/draw";
 import type { Vec } from "svjeez";
 
 const D = 4;

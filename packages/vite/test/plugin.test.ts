@@ -396,7 +396,8 @@ test('a scene with a shader() compiles its "use gpu" function with the app\'s ty
 
   writeFileSync(
     join(dir, "sky.ts"),
-    `import { rect, scene, shader, shape } from "svjeez";
+    `import { rect, scene, shape } from "svjeez";
+import { shader } from "svjeez/fx";
 import { d } from "typegpu";
 export default scene({ size: [100, 50], duration: 1, title: "Sky" }, () =>
   shader(

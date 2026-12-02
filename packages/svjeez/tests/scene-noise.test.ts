@@ -2,11 +2,9 @@ import { describe, expect, test } from "bun:test";
 import {
   circle,
   ease,
-  emboss,
   font,
   group,
   linear,
-  noise,
   rect,
   scene,
   shadow,
@@ -16,6 +14,7 @@ import {
   tokens,
   track,
 } from "svjeez";
+import { emboss, noise } from "svjeez/fx";
 import type { SceneElement, ShapeProps } from "svjeez";
 import { check, emitSvg, SceneError } from "svjeez/render";
 import type { Model } from "svjeez/render";

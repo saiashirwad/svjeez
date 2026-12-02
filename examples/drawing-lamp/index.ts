@@ -1,20 +1,7 @@
 import { required } from "../required.ts";
 /** A three-bone desk lamp keeps its head and light cone on a bouncing ball, drawn with rig(), brush and spline. */
-import {
-  brush,
-  circle,
-  group,
-  limb,
-  line,
-  polygon,
-  rect,
-  rig,
-  sampled,
-  scene,
-  shape,
-  span,
-  spline,
-} from "svjeez";
+import { circle, group, line, polygon, rect, sampled, scene, shape, span, spline } from "svjeez";
+import { brush, limb, rig } from "svjeez/draw";
 import type { Vec } from "svjeez";
 
 const PERIOD = 6;

@@ -10,13 +10,14 @@ import {
   ref,
   scene,
   sequence,
-  shader,
   shape,
   span,
   stack,
   tokens,
 } from "svjeez";
-import type { SceneElement, ShaderInputs } from "svjeez";
+import { shader } from "svjeez/fx";
+import type { SceneElement } from "svjeez";
+import type { ShaderInputs } from "svjeez/fx";
 import { d } from "typegpu";
 import { emitSvg, loadTypeGpu } from "svjeez/render";
 import type { Model } from "svjeez/render";

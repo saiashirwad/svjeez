@@ -33,7 +33,7 @@ Add `/// <reference types="@svjeez/vite/client" />` (or `"types": ["@svjeez/vite
 - **Dev vs build output:**
   - Dev: serves `/_svjeez/<hash>.svg` (`Cache-Control: no-store`), renders posters on first request, and triggers `full-reload` when the scene or its imports change.
   - Build: emits hashed `.svg` and `-light-<w>.webp` / `-dark-<w>.webp` files into `assets/`.
-- **Films & Shaders:** Files importing `@svjeez/dom/vite` run automatically as films; `shader()` scenes load `unplugin-typegpu` automatically when `typegpu` and `unplugin-typegpu` are installed.
+- **Films & Shaders:** Files importing `@svjeez/dom/vite` run automatically as films; `shader()` (`svjeez/fx`) scenes load `unplugin-typegpu` automatically when `typegpu` and `unplugin-typegpu` are installed.
 - **Server helpers (`@svjeez/vite/scene`):** `getScene(source, { posters?, prefix? })` and `getStill(source, StillOptions)` register `/_svjeez/` assets for SSR/Astro; call `writeScenes(distUrl)` at build end when not using `@svjeez/astro`.
 
 ## API map

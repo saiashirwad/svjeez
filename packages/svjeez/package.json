@@ -32,6 +32,16 @@
       "types": "./package-dist/index.d.ts",
       "default": "./package-dist/index.js"
     },
+    "./draw": {
+      "@svjeez/source": "./src/draw.ts",
+      "types": "./package-dist/draw.d.ts",
+      "default": "./package-dist/draw.js"
+    },
+    "./fx": {
+      "@svjeez/source": "./src/fx.ts",
+      "types": "./package-dist/fx.d.ts",
+      "default": "./package-dist/fx.js"
+    },
     "./params": {
       "@svjeez/source": "./src/params.ts",
       "types": "./package-dist/params.d.ts",

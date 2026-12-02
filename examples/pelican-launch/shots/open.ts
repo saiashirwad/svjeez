@@ -1,15 +1,11 @@
 import {
   alpha,
   blur,
-  displace,
   ease,
-  emboss,
   enter,
   exit,
   group,
   line,
-  noise,
-  pattern,
   radial,
   rect,
   shape,
@@ -17,6 +13,7 @@ import {
   span,
   track,
 } from "svjeez";
+import { displace, emboss, noise, pattern } from "svjeez/fx";
 import type { Paint, SceneElement, Vec } from "svjeez";
 import { H, W, caption, chapter, horizon, ivory, slate } from "../kit";
 import { pelican } from "../rig";

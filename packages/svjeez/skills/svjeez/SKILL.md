@@ -21,13 +21,23 @@ A scene is **done** only when `svjeez check` reports **0 errors and 0 warnings**
 ## Mental model
 
 - **Scene contract:** `scene({ size: [w, h], title, desc?, timeline? | duration?, speed?, theme?, loop?, still? }, (canvas) => child)`. `size` (inline `[w, h]` or `as [number, number]`) and `title` are required. Length comes from `timeline` (see Timing), or `duration > 0`, or the root `sequence({ when: span(0, n) }, ...)`; not both `timeline` and `duration`. `speed` (default 1) scales every time in the scene. `canvas` is a `Bounds` (`x, y, width, height, size, center, rect`). Callbacks return one element or an array of elements.
-- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `rig`. Factories with optional props can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ size, fill }, ...)`; styled spans use `run(...)` inside it, and `typed(...)` / `count(...)` go anywhere in it, next to strings and runs: `text({ size }, [run({ fill: green }, "$ "), typed("ship deploy", t.type)])`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
+- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `stack`, `grid`, `center`, `align`, `sequence`, plus `shader` (`svjeez/fx`) and `rig` (`svjeez/draw`). Factories with optional props can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ size, fill }, ...)`; styled spans use `run(...)` inside it, and `typed(...)` / `count(...)` go anywhere in it, next to strings and runs: `text({ size }, [run({ fill: green }, "$ "), typed("ship deploy", t.type)])`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
 - **Fonts are set once, by role:** `scene({ fonts: { sans: await google("Inter"), mono: await google("JetBrains Mono") } })`. `text({ size })` sets in `sans`; `text({ font: "mono", size })` picks a role (a font value also works). An undefined role is a `SceneError`. With no `fonts` (or `fonts: "system"`) nothing is embedded and text uses the system stacks with estimated widths. Embedded fonts are always subset to the glyphs the scene draws; load every weight/italic you use. A character the font lacks falls back to the system font with a `missing-glyph` check warning.
 - **Colors are hex or tokens:** `#rgb`, `#rrggbb`, `#rrggbbaa`, or `tokens({ light, dark })` (pass as `scene({ theme })`). Derive with `mix(from, to, progress)` and `alpha(c, 0..1)`; `scheme: "light" | "dark"` shows a node in one scheme only.
 - **Coordinates:** Top-left origin `[0, 0]`, y down. `at` puts a point of the node somewhere (default `[0, 0]`); `anchor` says which point: `"origin"` (default: the node's own `[0, 0]`, so `circle` is centered on `at` and `text` starts on its baseline) or a box point such as `"center"` or `"top-left"`. `circle({ r: 6, at: [120, 80] })`, `rect({ size: [80, 30], at: [400, 225], anchor: "center" })`.
 - **Layout:** `stack`, `grid`, `center`, `align` place children. Omit `at`/`anchor` on layout children; nudge via `motion: { offset }`.
 
-Organic shapes (brush, limb, rig, scatter) with cost table, textures/noise/layers/relief, gradients, transforms/clips/refs, components/context, geometry, and full layout details: see [reference.md](reference.md).
+Specialist tools sit on subpaths, so the root stays small: `import { brush, limb, rig, scatter } from "svjeez/draw"` (organic shapes and bone rigs, with a cost table) and `import { noise, pattern, emboss, displace, shader } from "svjeez/fx"` (textures, relief, GPU boxes). Details on those, gradients, transforms/clips/refs, components, geometry and full layout: [reference.md](reference.md).
+
+**Root `svjeez` index** (everything else imports from it):
+
+- **scene:** `scene`, `component`, `random`
+- **nodes:** `group`, `shape`, `text`, `run`, `picture`, `sequence`, `arrow`, `ref`
+- **layout:** `stack`, `grid`, `center`, `align`
+- **timing:** `span`, `clock`, `timeline`, `shown`, `track`, `ease`, `enter`, `exit`, `ride`, `sampled`, `wiggle`, `morph`
+- **text:** `count`, `numeral`, `typed`, `font`
+- **paint:** `tokens`, `mix`, `alpha`, `linear`, `radial`, `blur`, `shadow`, `adjust`
+- **geometry:** `rect`, `circle`, `ellipse`, `arc`, `line`, `polygon`, `path`, `spline`, `moved`, `rotated`, `scaled`, `mirrored`, `merge`, `subtract`, `around`, `reversed`, `bounds`, `length`, `pointAt`, `along`, `polar`
 
 ## Timing
 

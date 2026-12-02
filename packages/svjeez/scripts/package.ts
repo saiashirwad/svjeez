@@ -16,6 +16,8 @@ Effect.gen(function* () {
       Bun.build({
         entrypoints: [
           "./src/index.ts",
+          "./src/draw.ts",
+          "./src/fx.ts",
           "./src/params.ts",
           "./src/render.ts",
           "./src/type-errors.ts",

@@ -1,6 +1,10 @@
 import { Effect, Layer } from "effect";
 // eslint-disable-next-line import/no-namespace -- The scene module loader exposes the complete svjeez namespace to compiled user modules.
 import * as svjeez from "svjeez";
+// eslint-disable-next-line import/no-namespace -- Scenes import their drawing and effect tools from svjeez/draw and svjeez/fx, so the loader exposes them whole.
+import * as draw from "svjeez/draw";
+// eslint-disable-next-line import/no-namespace -- See svjeez/draw above.
+import * as fx from "svjeez/fx";
 // eslint-disable-next-line import/no-namespace -- Scenes import param declarations from svjeez/params, so the loader exposes it whole.
 import * as params from "svjeez/params";
 import { asError, compileFailure, load } from "./commonjs.ts";
@@ -19,7 +23,12 @@ const engine: Define = {
   },
 };
 
-const core = { svjeez, "svjeez/params": params } satisfies Readonly<Record<string, Namespace>>;
+const core = {
+  svjeez,
+  "svjeez/draw": draw,
+  "svjeez/fx": fx,
+  "svjeez/params": params,
+} satisfies Readonly<Record<string, Namespace>>;
 
 /**
  * Runs scenes where `new Function` is the only way to run text, a browser or a Web Worker. Libraries cannot be

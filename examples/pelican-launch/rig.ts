@@ -10,8 +10,6 @@ import {
   ease,
   ellipse,
   around,
-  brush,
-  limb,
   line,
   moved,
   rotated,
@@ -23,6 +21,7 @@ import {
   span,
   track,
 } from "svjeez";
+import { brush, limb } from "svjeez/draw";
 import type { Geometry, Anim, Color, Paint, SceneElement, Vec } from "svjeez";
 
 /**

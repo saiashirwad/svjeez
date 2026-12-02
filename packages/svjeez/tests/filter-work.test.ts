@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { blur, circle, ease, emboss, group, noise, rect, scene, shape, span, track } from "svjeez";
+import { blur, circle, ease, group, rect, scene, shape, span, track } from "svjeez";
+import { emboss, noise } from "svjeez/fx";
 import type { SceneElement, Vec } from "svjeez";
 import { check } from "svjeez/render";
 import type { Problem } from "svjeez/render";

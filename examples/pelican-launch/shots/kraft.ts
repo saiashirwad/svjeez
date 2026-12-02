@@ -5,7 +5,6 @@ import {
   ease,
   group,
   moved,
-  noise,
   path,
   polar,
   random,
@@ -14,6 +13,7 @@ import {
   span,
   track,
 } from "svjeez";
+import { noise } from "svjeez/fx";
 import type { Color, Paint, SceneElement, Vec } from "svjeez";
 import { H, W, caption, chapter, horizon } from "../kit";
 import { pelican } from "../rig";

@@ -11,7 +11,6 @@ import {
   ease,
   group,
   linear,
-  noise,
   path,
   polygon,
   random,
@@ -22,6 +21,7 @@ import {
   spline,
   track,
 } from "svjeez";
+import { noise } from "svjeez/fx";
 import type { Color, Span, Token } from "svjeez";
 import { cloth, worked } from "./cloth.ts";
 import { lozengeBand, sideBand, silk } from "./embroidery.ts";

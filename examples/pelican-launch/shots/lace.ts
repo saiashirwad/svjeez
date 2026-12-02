@@ -4,13 +4,10 @@ import {
   around,
   circle,
   ellipse,
-  emboss,
   group,
   line,
   merge,
   moved,
-  noise,
-  pattern,
   polar,
   polygon,
   radial,
@@ -20,6 +17,7 @@ import {
   shape,
   subtract,
 } from "svjeez";
+import { emboss, noise, pattern } from "svjeez/fx";
 import type { Color, Geometry, Paint, Paints, SceneElement, Vec } from "svjeez";
 import { caption, chapter, H, W, horizon } from "../kit";
 import { pelican } from "../rig";
