@@ -38,7 +38,10 @@ type TabArgs = Schema.Struct.Type<typeof TabArgs>;
 /** A press waits to see whether it is a click (the cursor goes there) or a drag (it selects from its beat). */
 type Gesture = { kind: "press"; anchor: number } | { kind: "select"; anchor: number };
 
-/** Keeps the window scrolled so line `line` of the tab is on screen, under the sticky bar. */
+/**
+ * Scrolls the window so line `line` of the tab sits in the middle of what the sticky bar and fretboard leave visible.
+ * A line taller than that space starts at its top.
+ */
 const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
   const extent = timeline.lines[line];
 
@@ -47,15 +50,18 @@ const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
   }
   const box = svg.getBoundingClientRect();
   const scale = box.height / svg.viewBox.baseVal.height;
-  const bar = document.querySelector(".bar")?.getBoundingClientRect().height ?? 0;
-  const top = box.top + extent.top * scale - bar - 16;
-  const bottom = box.top + extent.bottom * scale + 16;
+  const covered = Math.max(
+    0,
+    ...[...document.querySelectorAll(".bar, .fretboard:not([hidden])")].map(
+      (sticky) => sticky.getBoundingClientRect().bottom,
+    ),
+  );
+  const top = box.top + extent.top * scale;
+  const height = (extent.bottom - extent.top) * scale;
+  const room = window.innerHeight - covered;
+  const target = height > room ? covered + 16 : covered + (room - height) / 2;
 
-  if (top < 0) {
-    window.scrollBy({ top, behavior: "smooth" });
-  } else if (bottom > window.innerHeight) {
-    window.scrollBy({ top: bottom - window.innerHeight, behavior: "smooth" });
-  }
+  window.scrollBy({ top: top - target, behavior: "smooth" });
 };
 
 interface Shown {

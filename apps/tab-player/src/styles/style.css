@@ -601,8 +601,9 @@ textarea {
   background: var(--red);
 }
 
+/* Room past the last line, so playback can scroll it to the middle too. */
 main {
-  padding: 8px 0 96px;
+  padding: 8px 0 50vh;
 }
 .tab {
   cursor: ew-resize;
