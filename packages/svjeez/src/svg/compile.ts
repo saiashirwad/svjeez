@@ -15,7 +15,7 @@ import {
   slotOf,
 } from "../font/usage";
 import type { FontCtx, FontUse } from "../font/usage";
-import { channelsAt, moving } from "./keys";
+import { channelsAt, moving, thinKeys } from "./keys";
 import type { Key } from "./keys";
 import { animate, windowEnd } from "./smil";
 import type { Stretch } from "../model/dark";
@@ -241,7 +241,12 @@ const inStep = (canvas: Canvas, lane: Lane): Lane => {
 };
 
 const emitShell = (state: State, target: Element, written: ReadonlyArray<Lane>): SvgNode => {
-  const lanes = written.map((lane) => inStep(state.canvas, lane));
+  const lanes = written.map((lane) =>
+    inStep(
+      state.canvas,
+      lane.emit === "value" ? { ...lane, keys: thinKeys(lane.keys, lane.period, "linear") } : lane,
+    ),
+  );
   const attrs = { ...target.attrs };
   const still: Record<string, AttrValue> = {};
   const children = [...target.children];

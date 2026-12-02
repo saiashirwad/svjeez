@@ -2,7 +2,7 @@ import { channelsOf, formatValue, valueOf } from "./channels";
 import type { ChannelValues } from "./channels";
 import type { Canvas } from "./compile";
 import { num } from "../model/format";
-import { foldKeys, moving } from "./keys";
+import { foldKeys, moving, thinKeys } from "./keys";
 import type { Key } from "./keys";
 import { DEFAULT_EASE, ease, isHold } from "../model/time";
 import type { Ease, Seconds } from "../model/time";
@@ -144,7 +144,10 @@ const frames = (
   };
 };
 
-/** The stops of one lane. A hold is written as a stop just before the next key, unless saying steps(1) once is shorter. */
+/**
+ * The stops of one lane. A hold is written as a stop just before the next key, unless saying steps(1) once is shorter.
+ * Evenly spaced holds may be said as one steps(n) segment instead, when that is shorter.
+ */
 const cssFrames = (
   lane: string,
   emit: Emit,
@@ -152,19 +155,33 @@ const cssFrames = (
   period: Seconds,
   joins = false,
 ): Frames => {
-  const classic = frames(lane, emit, all, period, false, joins);
+  const shortest = (keys: ReadonlyArray<Key>): Frames => {
+    const classic = frames(lane, emit, keys, period, false, joins);
 
-  const said =
-    classic.timing === timing(ease.hold)
-      ? `animation-timing-function:${classic.timing};`.length
-      : 0;
+    const said =
+      classic.timing === timing(ease.hold)
+        ? `animation-timing-function:${classic.timing};`.length
+        : 0;
 
-  if (emit === "visibility") {
-    return classic;
+    if (emit === "visibility") {
+      return classic;
+    }
+    const exact = frames(lane, emit, keys, period, true, joins);
+
+    return bodyOf(exact).length <= bodyOf(classic).length + said ? exact : classic;
+  };
+
+  const plain = shortest(all);
+  const holds = emit === "value" ? thinKeys(all, period, "holds") : all;
+
+  if (holds === all) {
+    return plain;
   }
-  const exact = frames(lane, emit, all, period, true, joins);
+  const stepped = shortest(holds);
+  const cost = (each: Frames) =>
+    bodyOf(each).length + (each.timing === BASE_TIMING ? 0 : each.timing.length);
 
-  return bodyOf(exact).length <= bodyOf(classic).length + said ? exact : classic;
+  return cost(stepped) < cost(plain) ? stepped : plain;
 };
 
 const bodyOf = (frames: Frames): string =>
