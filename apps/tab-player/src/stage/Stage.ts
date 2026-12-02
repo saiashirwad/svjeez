@@ -8,6 +8,8 @@ import { Effect, Queue, Result, Schema, Stream } from "effect";
 import { Drawing } from "../queries/DrawTab.ts";
 import type { Row } from "../doc/render.ts";
 import { BeatRange } from "../doc/layers.ts";
+import { drawMarks, noteNear, NoteMark } from "./notes.ts";
+import type { NoteAt } from "./notes.ts";
 import { Playback } from "./playback.ts";
 import { Sound } from "../audio/Sound.ts";
 import { songOf } from "../audio/song.ts";
@@ -26,6 +28,10 @@ export type TabFact =
   | { readonly _tag: "ChordClicked"; readonly beat: number }
   /** A measure's expand icon or a double click on it asks for the study view; `measure` counts from 0. */
   | { readonly _tag: "StudyAsked"; readonly measure: number }
+  /** The pointer is over a note, or has left them; the beat counts across the piece from 0. */
+  | { readonly _tag: "NoteHovered"; readonly note: NoteAt | null }
+  /** A click landed on a note. */
+  | { readonly _tag: "NoteClicked"; readonly note: NoteAt }
   | { readonly _tag: "ContextClicked"; readonly range: Range | null };
 
 const TabArgs = {
@@ -36,6 +42,8 @@ const TabArgs = {
   selection: Schema.NullOr(BeatRange),
   /** The beat of the chord symbol being vamped on, which is drawn lit. */
   vamp: Schema.NullOr(Schema.Finite),
+  /** Notes lit over the tab by the sidebar's Harmony tab. */
+  marks: Schema.Array(NoteMark),
   /** The brackets of the Positions layer, over the staff, in the drawing's coordinates. */
   brackets: Schema.Array(
     Schema.Struct({
@@ -381,6 +389,11 @@ const listen = (
     if (hit) {
       hit.shown.player.scrub(hit.at);
       report({ _tag: "Clicked" });
+      const note = noteNear(hit.shown.args.drawing.timeline, hit.shown.args.tuning.length, hit.at);
+
+      if (note) {
+        report({ _tag: "NoteClicked", note });
+      }
     }
     gesture = undefined;
   };
@@ -399,8 +412,16 @@ const listen = (
   study.innerHTML =
     '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9"/></svg>';
   stack?.append(study);
+  let over: NoteAt | undefined;
   const hover = (event: PointerEvent) => {
     const hit = pointOf(event);
+    const note =
+      hit && noteNear(hit.shown.args.drawing.timeline, hit.shown.args.tuning.length, hit.at);
+
+    if (note?.beat !== over?.beat || note?.string !== over?.string) {
+      over = note;
+      report({ _tag: "NoteHovered", note: note ?? null });
+    }
     const { drawing } = hit?.shown.args ?? {};
     const measure = hit && drawing && measureAt(drawing.timeline, hit.at);
     const line = measure && drawing?.timeline.lines[measure.line];
@@ -418,6 +439,11 @@ const listen = (
   };
   const leave = () => {
     study.hidden = true;
+
+    if (over) {
+      over = undefined;
+      report({ _tag: "NoteHovered", note: null });
+    }
   };
   const ask = () => {
     if (hovered !== undefined) {
@@ -485,6 +511,10 @@ export const AttachTab = Mount.makeStream(
             positions.classList.add("positions");
             positions.setAttribute("pointer-events", "none");
             stack.over.append(positions);
+            // Notes the Harmony tab lights, as rings; the pointer goes through them.
+            const lighted = document.createElementNS(SVG, "g");
+            lighted.setAttribute("pointer-events", "none");
+            stack.over.append(lighted);
             const stop = listen(
               node,
               () => shown,
@@ -544,10 +574,11 @@ export const AttachTab = Mount.makeStream(
                     return bracket;
                   }),
                 );
-                const lighted =
+                drawMarks(lighted, args.drawing.timeline, args.tuning.length, args.marks);
+                const vamped =
                   args.vamp === null ? undefined : chordIdOf(args.drawing.timeline, args.vamp);
-                lit.textContent = lighted
-                  ? `[data-svz-id="${lighted}"] > * { fill: var(--accent); opacity: 1; }`
+                lit.textContent = vamped
+                  ? `[data-svz-id="${vamped}"] > * { fill: var(--accent); opacity: 1; }`
                   : "";
                 if (args.selection) {
                   shown.marks.draw(areasOf(args.drawing.timeline, args.selection, 10), {
@@ -602,6 +633,7 @@ export const Stage = <M>(
     readonly tuning: ReadonlyArray<string>;
     readonly selection: Range | null;
     readonly vamp: number | null;
+    readonly marks: ReadonlyArray<NoteMark>;
     readonly brackets: ReadonlyArray<Bracket>;
     readonly color: string;
     readonly opacity: number;
@@ -619,6 +651,7 @@ export const Stage = <M>(
           tuning: options.tuning,
           selection: options.selection,
           vamp: options.vamp,
+          marks: options.marks,
           brackets: options.brackets,
           color: options.color,
           opacity: options.opacity,

@@ -21,8 +21,8 @@ import { bindings } from "../stage/bindings.ts";
 type H = Html.H<TabPlayerMessage>;
 
 /**
- * The measure the Harmony tab explains (from 0): the one playing, else the one the selection starts in, else the one the
- * cursor is in, else the first.
+ * The measure the Harmony tab explains (from 0): the one playing, else the one with the note the pointer is over or the
+ * one clicked, else the one the selection starts in, else the one the cursor is in, else the first.
  */
 export const harmonyMeasure = (
   model: TabPlayerModel,
@@ -34,6 +34,7 @@ export const harmonyMeasure = (
 
   return (
     measureAt(model.studyLook.beat) ??
+    measureAt(model.scoreHover?.beat ?? null) ??
     measureAt(model.studyNote?.beat ?? null) ??
     (resolved && resolved !== "orphaned" ? resolved.measures.from : undefined) ??
     measureAt(model.cursor) ??
@@ -49,27 +50,20 @@ const reach = (position: number | undefined) => {
 };
 
 /**
- * The sidebar's Harmony tab: the measure under the playhead explained with the study view's own parts, in their compact
- * forms: the chord and the one after, its degrees, scale and guide tones; the note now; the hand's shape on a mini
- * neck, with the next one dashed; the measure's shapes as small diagrams; and a way into the whole study view. Every
- * section keeps its height, so playing moves nothing.
+ * What the Harmony tab explains and what the score lights for it: the measure it is on, the study view's reading of it
+ * (the note being the one playing's, else the pointer's or the one clicked), and the hand's next shape. Undefined while
+ * the score doesn't read.
  */
-export const Harmony = (
-  h: H,
-  options: {
-    readonly model: TabPlayerModel;
-    readonly piece: Piece;
-    readonly score: string;
-    readonly tuning: ReadonlyArray<string>;
-  },
+export const harmonyOf = (
+  model: TabPlayerModel,
+  piece: Piece,
+  score: string,
+  tuning: ReadonlyArray<string>,
 ) => {
-  const { model, piece, score, tuning } = options;
   const read = analysed(score, tuning);
 
   if (!read) {
-    return h.div
-      .class("side-section")
-      .children(h.p.class("muted", "note").children("Nothing to read yet."));
+    return undefined;
   }
   const { moments } = read;
   const measure = harmonyMeasure(model, piece, moments);
@@ -80,13 +74,41 @@ export const Harmony = (
     from: measure,
     to: measure,
     look,
-    note: model.studyNote,
+    // While playing, the playhead is the note; else the pointer's, else the one clicked.
+    note: look.beat === null ? (model.scoreHover ?? model.studyNote) : null,
   });
-  const { chords, chosen, shown, after, marked, scales, scale, guides, guide, hop } = study;
-  const { line, at, subject, alternatives, shapes, played, fingers, tierOf } = study;
   const upcoming = shapesOf(
     moments.filter((moment) => moment.measure === measure + 1).flatMap(({ notes }) => notes),
   )[0];
+
+  return { measure, study, upcoming };
+};
+
+/**
+ * The sidebar's Harmony tab: the measure under the playhead explained with the study view's own parts, in their compact
+ * forms: the chord and the one after, its degrees, scale and guide tones; the note now; the hand's shape on a mini
+ * neck, with the next one dashed; the measure's shapes as small diagrams; and a way into the whole study view. Every
+ * section keeps its height, so playing moves nothing.
+ */
+export const Harmony = (
+  h: H,
+  options: {
+    readonly model: TabPlayerModel;
+    readonly tuning: ReadonlyArray<string>;
+    readonly harmony: ReturnType<typeof harmonyOf>;
+  },
+) => {
+  const { model, tuning, harmony } = options;
+
+  if (!harmony) {
+    return h.div
+      .class("side-section")
+      .children(h.p.class("muted", "note").children("Nothing to read yet."));
+  }
+  const { measure, study, upcoming } = harmony;
+  const { studyLook: look } = model;
+  const { chords, chosen, shown, after, marked, scales, scale, guides, guide, hop } = study;
+  const { line, at, subject, alternatives, shapes, played, fingers, tierOf } = study;
   const focus = shapes[study.spotlight];
   const next = study.shapeNow + 1 < shapes.length ? study.shapeNow + 1 : undefined;
   const playing = look.beat !== null;

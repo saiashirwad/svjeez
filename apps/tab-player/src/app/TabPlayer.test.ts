@@ -395,6 +395,33 @@ describe("the sidebar", () => {
     }).pipe(Effect.scoped, Effect.runPromise));
 });
 
+describe("the score driving the Harmony tab", () => {
+  test("hovering a note follows it, clicking keeps it, and a click elsewhere or a new selection lets it go", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.HoveredScoreNote({ note: { beat: 5, string: 6 } }));
+      expect(s.model.scoreHover).toEqual({ beat: 5, string: 6 });
+      s.send(TabPlayerMessage.ClickedScoreNote({ beat: 5, string: 6 }));
+      expect(s.model.studyNote).toEqual({ beat: 5, string: 6 });
+      s.send(TabPlayerMessage.HoveredScoreNote({ note: null }));
+      expect(s.model.scoreHover).toBeNull();
+
+      // The measure of the note clicked is the one S opens.
+      s.send(key("s"));
+      settle(s);
+      expect(s.model.study).toEqual(secondSpan ?? null);
+      s.send(key("Escape"));
+      settle(s);
+
+      s.send(TabPlayerMessage.ClickedTab());
+      expect(s.model.studyNote).toBeNull();
+      s.send(TabPlayerMessage.ClickedScoreNote({ beat: 1, string: 5 }));
+      s.send(TabPlayerMessage.DraggedSelection({ range: { from: 4, to: 7 } }));
+      expect(s.model.studyNote).toBeNull();
+    }).pipe(Effect.scoped, Effect.runPromise));
+});
+
 describe("reloading on the study view's address", () => {
   test("the first drawing seeks the player into the measures, and later ones leave it", () =>
     Effect.gen(function* () {

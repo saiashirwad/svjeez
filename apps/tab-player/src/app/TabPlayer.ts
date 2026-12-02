@@ -52,7 +52,7 @@ import { bindings } from "../stage/bindings.ts";
 import type { KeyPress } from "../stage/bindings.ts";
 import { Control, ControlPlayer, Playback, VampAtCursor } from "../stage/playback.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
-import { Harmony, harmonyMeasure } from "../side/Harmony.ts";
+import { Harmony, harmonyMeasure, harmonyOf } from "../side/Harmony.ts";
 import { analysed } from "../study/analysis.ts";
 import { momentsOf } from "../study/harmony.ts";
 import { Study, STUDY_SIZE, STUDY_SIZE_SHORT, STUDY_WIDTH } from "../study/Study.ts";
@@ -474,7 +474,9 @@ export const TabPlayer = TabPlayerDef.make({
       return next ? played.run(ControlPlayer.make({ control: Control.Pause() })) : played;
     };
     const hear = (sound: SoundSettings) => $.evolve({ sound }).run(ApplySound.make({ sound }));
-    const select = (span: Span | null) => $.evolve({ selected: span });
+    // A new passage is what the Harmony tab explains now, not the note picked before it.
+    const select = (span: Span | null) =>
+      $.evolve({ selected: span, studyNote: span ? null : model.studyNote });
     // The study view loops the measures it shows: playback jumps into them and stays, and what was looped comes back on close.
     const measuresOf = (span: Span) => {
       const resolved = piece && resolveSpan(drawnOf(piece).line, span);
@@ -600,7 +602,9 @@ export const TabPlayer = TabPlayerDef.make({
       },
       DraggedSelection: ({ range: dragged }) =>
         piece ? select(spanOfBeats(piece, dragged) ?? null) : model,
-      ClickedTab: () => select(null),
+      ClickedTab: () => $.evolve({ selected: null, studyNote: null }),
+      HoveredScoreNote: ({ note }) => $.evolve({ scoreHover: note }),
+      ClickedScoreNote: ({ beat, string }) => $.evolve({ studyNote: { beat, string } }),
       ClickedChord: ({ beat }) => vampAt(beat),
       // The measure's `mark`th chord symbol (from 0), as a beat of the tab.
       ClickedMapChord: ({ measure, mark }) => {
@@ -1005,14 +1009,21 @@ export const TabPlayer = TabPlayerDef.make({
             };
           });
 
+    // The Harmony tab's reading, which the score lights notes for while the tab is on view.
+    const sideHarmony =
+      model.side.open && model.side.tab === "harmony" && model.study === null && piece && drawn
+        ? harmonyOf(model, shown?.piece ?? piece, drawn.score, drawn.tuning)
+        : undefined;
+    const sideMarks = (sideHarmony?.study.marks ?? []).map((mark) =>
+      mark.kind === "picked" ? { ...mark, color: "var(--text)" } : mark,
+    );
     const sideBodies = {
       harmony: () =>
         piece && drawn
           ? Harmony(h, {
               model,
-              piece: shown?.piece ?? piece,
-              score: drawn.score,
               tuning: drawn.tuning,
+              harmony: sideHarmony,
             })
           : h.div.class("side-section"),
       practice: () =>
@@ -1126,6 +1137,7 @@ export const TabPlayer = TabPlayerDef.make({
               range,
               score: drawn?.score ?? "",
               tuning: drawn?.tuning ?? [],
+              marks: sideMarks,
             }),
           ),
         Sidebar(h, {

@@ -6,6 +6,7 @@ import type { Action } from "./actions.ts";
 import type { Drawing } from "../queries/DrawTab.ts";
 import { Icon } from "../ui/icons.ts";
 import { customTools } from "../registry.ts";
+import type { NoteMark } from "../stage/notes.ts";
 import { Stage } from "../stage/Stage.ts";
 import { positionsOf, positionsRoomOf } from "../study/StudyShapes.ts";
 import { redoFor, undoFor } from "../../model/log.ts";
@@ -53,6 +54,8 @@ export const TabMenu = (
     /** What the drawing shows, which the sound is made from. */
     readonly score: string;
     readonly tuning: ReadonlyArray<string>;
+    /** Notes the sidebar's Harmony tab lights over the tab. */
+    readonly marks: ReadonlyArray<NoteMark>;
   },
 ) => {
   const { model, drawing, range } = options;
@@ -109,6 +112,7 @@ export const TabMenu = (
               drawing && positionsRoomOf(model.layers) > 0
                 ? positionsOf(options.score, options.tuning, drawing.timeline)
                 : [],
+            marks: options.marks,
             color,
             opacity: model.look.selection?.opacity ?? 0.16,
             onFact: (fact): TabPlayerMessage =>
@@ -122,7 +126,11 @@ export const TabMenu = (
                       ? TabPlayerMessage.ClickedStudyMeasure({ measure: fact.measure })
                       : fact._tag === "Clicked"
                         ? TabPlayerMessage.ClickedTab()
-                        : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
+                        : fact._tag === "NoteHovered"
+                          ? TabPlayerMessage.HoveredScoreNote({ note: fact.note })
+                          : fact._tag === "NoteClicked"
+                            ? TabPlayerMessage.ClickedScoreNote(fact.note)
+                            : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
           }),
         ),
         contextMenu

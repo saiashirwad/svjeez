@@ -115,6 +115,8 @@ export const TabPlayerModel = Schema.Struct({
   study: Schema.NullOr(Span),
   /** The loop that was there before the study view opened, given back when it closes. */
   studyLoop: Schema.NullOr(Span),
+  /** The note the pointer is over in the score, by its beat across the piece (from 0) and its string. */
+  scoreHover: Schema.NullOr(Schema.Struct({ beat: Schema.Int, string: Schema.Int })),
   /** The beat under the cursor across the piece (from 0), playing or not; null before the player has one. */
   cursor: Schema.NullOr(Schema.Int),
   /** The note picked in the study view: its beat across the piece (from 0) and its string. */
@@ -214,6 +216,12 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClosedStudy: {},
   /** The note on string `string` of beat `beat` (from 0, across the piece) was picked in the study view; again, let go. */
   ClickedStudyNote: { beat: Schema.Int, string: Schema.Int },
+  /** The pointer is over a note of the score, or has left them: the Harmony tab explains it. */
+  HoveredScoreNote: {
+    note: Schema.NullOr(Schema.Struct({ beat: Schema.Int, string: Schema.Int })),
+  },
+  /** A note of the score was clicked: the Harmony tab keeps it. */
+  ClickedScoreNote: { beat: Schema.Int, string: Schema.Int },
   /** The pointer is over the degree chip `degree`, or has left it. */
   HoveredStudyDegree: { degree: Schema.NullOr(Schema.String) },
   /** The degree chip `degree` was clicked: its notes stay marked; again, they don't. */
@@ -300,6 +308,7 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   loop: null,
   study: null,
   studyLoop: null,
+  scoreHover: null,
   cursor: null,
   studyNote: null,
   studyLook: PLAIN_STUDY,
