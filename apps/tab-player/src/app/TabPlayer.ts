@@ -758,6 +758,16 @@ export const TabPlayer = TabPlayerDef.make({
               ? drawing.timeline.measures.map(({ index, start, end }) => ({ index, start, end }))
               : [],
             chords: shown ? shown.piece.measures.map((m) => m.harmony[0]?.chord ?? null) : [],
+            changes: drawn
+              ? Result.getOrElse(
+                  Result.try(() =>
+                    parse(drawn.score)
+                      .measures.flatMap((measure) => measure.beats)
+                      .flatMap(({ chord }, beat) => (chord === undefined ? [] : [{ beat, chord }])),
+                  ),
+                  () => [],
+                )
+              : [],
             passage: selected !== null,
             bpm: piece?.tempo ?? 100,
           },

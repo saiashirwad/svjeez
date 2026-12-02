@@ -98,9 +98,44 @@ textarea {
   align-items: center;
   gap: 2px;
 }
-.bar > .group + .group,
-.bar > .popover:first-of-type {
-  margin-left: 12px;
+/* The bar's three zones: the left and right keep their size, the song map between takes the rest. */
+.zone {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.zone > .group + .group {
+  margin-left: 8px;
+}
+.divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--hair);
+}
+/* The chord in effect, large, the next one muted after it; the accent while it plays. */
+.now-chord {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 96px;
+  max-width: 260px;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.now-chord b {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: color var(--ease);
+}
+.now-chord.playing b {
+  color: var(--accent);
+}
+.now-chord .muted {
+  font-size: 12px;
 }
 
 .ib,
@@ -153,19 +188,19 @@ textarea {
 .play {
   display: grid;
   place-items: center;
-  width: var(--h);
-  height: var(--h);
-  margin: 0 2px;
+  width: 34px;
+  height: 34px;
+  margin: 0 4px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--tint);
-  color: var(--accent);
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
   cursor: pointer;
   transition: background var(--ease);
 }
 .play:hover {
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
 .chip {
@@ -318,24 +353,24 @@ textarea {
   white-space: nowrap;
   cursor: pointer;
 }
-/* A label shows only where its segment has room for all of it, so labels never crowd: by its length, roughly 6px a
+/* A label shows only where its segment has room for all of it, so labels never crowd: by its length, roughly 7px a
    character at 11px, plus the padding. */
-@container (max-width: 30px) {
+@container (max-width: 38px) {
   .map-chord {
     display: none;
   }
 }
-@container (max-width: 48px) {
+@container (max-width: 56px) {
   .map-chord:is(.fit-m, .fit-l, .fit-xl) {
     display: none;
   }
 }
-@container (max-width: 66px) {
+@container (max-width: 76px) {
   .map-chord:is(.fit-l, .fit-xl) {
     display: none;
   }
 }
-@container (max-width: 90px) {
+@container (max-width: 96px) {
   .map-chord.fit-xl {
     display: none;
   }
@@ -534,9 +569,6 @@ textarea {
 .tuning-presets .chip[aria-pressed="true"] {
   background: var(--press);
   color: var(--text);
-}
-.bar > .group.end {
-  margin-left: 8px;
 }
 
 .look-row {
