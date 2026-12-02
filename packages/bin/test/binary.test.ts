@@ -122,6 +122,30 @@ test("init readies an empty folder: types, a tsconfig and a scene that checks cl
   expect(checked.code).toBe(0);
 }, 60_000);
 
+test("run from source, a lone scene builds with no svjeez beside it", () => {
+  const file = write(
+    "source.ts",
+    `import { circle, scene, shape } from "svjeez";
+
+export default scene({ size: [100, 100], duration: 1, loop: false, title: "S", desc: "D" }, () =>
+  shape({ geometry: circle(5), at: [50, 50], fill: "#000000" }),
+);
+`,
+  );
+
+  const result = Bun.spawnSync(
+    [process.execPath, join(import.meta.dir, "../src/main.ts"), "check", file],
+    {
+      cwd: dir,
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+
+  expect(result.stdout.toString()).toContain("0 errors");
+  expect(result.exitCode).toBe(0);
+}, 60_000);
+
 test("skill prints the skill from inside the binary", () => {
   expect(run("skill").out).toStartWith("---\nname: svjeez");
 });

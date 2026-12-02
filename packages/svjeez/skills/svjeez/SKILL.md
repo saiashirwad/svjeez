@@ -111,6 +111,8 @@ Subpaths: `svjeez/render` (`emitSvg`, `check`, `describe`, `RULES`, `SceneError`
 
 ## CLI
 
+A scene in a folder with no `package.json` or `node_modules`: use the single-file binary (`@svjeez/bin`), which runs scenes from any folder.
+
 Every scene command accepts `--params data.json` and `--param key=value`. On Node, `.ts` files load through `tsx` when installed.
 
 | Command | Use |
