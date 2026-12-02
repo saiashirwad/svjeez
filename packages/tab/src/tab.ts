@@ -112,7 +112,10 @@ interface Slot {
 interface Metrics {
   readonly size: number;
   readonly gap: number;
-  /** A staff space for a rest glyph: one string gap, as in engraving, unless that stands taller than the staff (or 1.2 gaps on a short one). */
+  /**
+   * A staff space for a rest glyph: 0.6 of a string gap, as a tab's strings sit wider apart than a staff's lines, unless
+   * that stands taller than the staff (or 1.2 gaps on a short one).
+   */
   readonly restSpace: (rest: RestName) => number;
   /** A staff space for flag glyphs. */
   readonly flagSpace: number;
@@ -159,7 +162,7 @@ const metricsOf = (size: number, strings: number, face: Font): Metrics => {
     size,
     gap,
     restSpace: (rest) =>
-      Math.min(gap, Math.max((strings - 1) * gap, 1.2 * gap) / GLYPHS[rest].height),
+      Math.min(0.6 * gap, Math.max((strings - 1) * gap, 1.2 * gap) / GLYPHS[rest].height),
     flagSpace: stemLength / 3.6,
     // Stems start below the lowest a tie under the bottom string can bow.
     stemGap: Math.round(Math.max(0.75 * size, cap + 4.1 + 0.25 * size)),
