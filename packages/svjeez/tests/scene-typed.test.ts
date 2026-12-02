@@ -177,13 +177,14 @@ describe("typed text in the system fonts", () => {
       const finished = await ink(typedSystem(words, size), 2.5);
       const halfway = await ink(typedSystem(words, size), 1);
 
-      // The line ends where plain text ends, so no character was cut or moved off; the ink matches to a hair.
-      expect([finished.left, finished.right, finished.top, finished.bottom]).toEqual([
+      // Nothing is cut: the right edge is not short of plain text's. A tspan per character breaks shaping, so Linux Chromium drifts a few px over 300 characters; 0.2% allows for it.
+      expect([finished.left, finished.top, finished.bottom]).toEqual([
         plain.left,
-        plain.right,
         plain.top,
         plain.bottom,
       ]);
+      expect(finished.right).toBeGreaterThanOrEqual(plain.right);
+      expect(finished.right - plain.right).toBeLessThanOrEqual((plain.right - plain.left) * 0.002);
       expect(Math.abs(finished.total - plain.total) / plain.total).toBeLessThan(0.02);
       // Halfway, the typed part sits where it will end up.
       expect(halfway.left).toBe(plain.left);
