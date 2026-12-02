@@ -219,6 +219,9 @@ const takesFor = (model: TabPlayerModel) => {
 // The component
 // ---------------------------------------------------------------------------
 
+/** Seconds past a measure's start that the study view seeks to, so rounding never leaves the cursor in the measure before. */
+const ENTER = 0.01;
+
 const TabPlayerDef = Html.component({
   name: "TabPlayer",
   props: Schema.Struct({
@@ -484,7 +487,7 @@ export const TabPlayer = TabPlayerDef.make({
           popup: null,
         })
         .run(ControlPlayer.make({ control: Control.SetLoop({ loop: seconds }) }))
-        .run(ControlPlayer.make({ control: Control.Seek({ time: seconds[0] }) }))
+        .run(ControlPlayer.make({ control: Control.Seek({ time: seconds[0] + ENTER }) }))
         .run(WriteStudyAddress.make({ hash: address }));
     };
     const closeStudy = () => {
@@ -558,9 +561,14 @@ export const TabPlayer = TabPlayerDef.make({
         const span = shown?.audition ?? model.loop;
         const seconds = shown && span ? secondsOfSpan(shown.piece, span) : undefined;
 
-        return seconds
+        const looped = seconds
           ? drew.run(ControlPlayer.make({ control: Control.SetLoop({ loop: seconds }) }))
           : drew;
+
+        // A reload on the study view's address opens it before the player exists, so the first drawing seeks into it.
+        return seconds && !model.drawn && model.study !== null
+          ? looped.run(ControlPlayer.make({ control: Control.Seek({ time: seconds[0] + ENTER }) }))
+          : looped;
       },
       DraggedSelection: ({ range: dragged }) =>
         piece ? select(spanOfBeats(piece, dragged) ?? null) : model,

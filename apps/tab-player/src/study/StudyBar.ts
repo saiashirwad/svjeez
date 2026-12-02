@@ -87,7 +87,7 @@ export const StudyBar = (
           ),
         ),
       scales.length > 0 &&
-        h.div.class("sb-group").children(
+        h.div.class("sb-group", "scale").children(
           h.span.class("label").children("Scale"),
           scales.length === 1
             ? h.span.class("sb-scale").children(capital(scales[0]?.name ?? ""))
@@ -116,7 +116,7 @@ export const StudyBar = (
                 ),
         ),
       guides.length > 0 &&
-        h.div.class("sb-group").children(
+        h.div.class("sb-group", "guides").children(
           h.span.class("label").children("Guide tones"),
           guides.map(({ tone, fromName, toName }) =>
             h.span

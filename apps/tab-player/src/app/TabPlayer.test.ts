@@ -356,6 +356,24 @@ describe("the study view", () => {
     }).pipe(Effect.scoped, Effect.runPromise));
 });
 
+describe("reloading on the study view's address", () => {
+  test("the first drawing seeks the player into the measures, and later ones leave it", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ReadStudyAddress({ from: 1, to: 1 }));
+      settle(s);
+      s.send(TabPlayerMessage.DrewTab());
+      expect(settle(s).map(({ args }) => args)).toMatchObject([
+        { control: { _tag: "SetLoop" } },
+        { control: { _tag: "Seek" } },
+      ]);
+
+      s.send(TabPlayerMessage.DrewTab());
+      expect(settle(s).map(({ args }) => args)).toMatchObject([{ control: { _tag: "SetLoop" } }]);
+    }).pipe(Effect.scoped, Effect.runPromise));
+});
+
 describe("the study view's harmony bar", () => {
   test("a degree chip's hover is passing, its click stays and a second click lets go", () =>
     Effect.gen(function* () {

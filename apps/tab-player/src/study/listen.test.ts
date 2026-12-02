@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { chordNamed } from "@svjeez/tab";
 import { guideLines, scalesOf } from "./harmony.ts";
+import { phraseSong } from "../audio/phrase.ts";
 import { chordPhrase, guidePhrase, scalePhrase } from "./listen.ts";
 
 describe("what the study view plays", () => {
@@ -34,6 +35,18 @@ describe("what the study view plays", () => {
     expect(second?.pitches.map((pitch, at) => Math.abs(pitch - (first?.pitches[at] ?? 0)))).toEqual(
       [4, 2],
     );
+  });
+
+  test("each phrase reaches the engine as a song with one note event per pitch struck", () => {
+    const scale = scalePhrase(chord, scalesOf(chord)[0] ?? { name: "", steps: [] });
+    const guide = guidePhrase(guideLines(chord, chordNamed("Gmaj7#11")));
+
+    for (const phrase of [chordPhrase(chord), scale, guide]) {
+      const song = phraseSong(phrase, 96);
+
+      expect(song?.events.length).toBe(phrase.reduce((sum, step) => sum + step.pitches.length, 0));
+      expect(song?.events.every((event) => event.kind === "note")).toBe(true);
+    }
   });
 
   test("none to play is an empty phrase", () => {
