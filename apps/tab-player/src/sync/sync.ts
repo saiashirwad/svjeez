@@ -1,8 +1,9 @@
 import { Command } from "@effect/ui";
 import { parse, tuningPitches } from "@svjeez/tab";
-import { Context, Effect, Layer, Option, Schema, Stream } from "effect";
-import { connect, OfflineStore, SyncStatus } from "tab-sync/client";
+import { Context, Effect, Layer, Schema, Stream } from "effect";
+import { SyncStatus } from "tab-sync/client";
 import type { Direction, Dropped, Undone } from "tab-sync/client";
+import { connect, ReplicaLive } from "tab-sync/replica";
 import { Doc, measuresOf, Op, textOf } from "tab-sync/core";
 import type { TabPlayerModel } from "../app/state.ts";
 import { words } from "../doc/score.ts";
@@ -11,9 +12,11 @@ import { words } from "../doc/score.ts";
 export const SyncState = Schema.Struct({
   id: Schema.String,
   status: SyncStatus,
-  /** The doc as last sent to or taken from the server; null until the first Snapshot (or the copy the last visit left) arrives. */
+  /** Whether this tab holds the score's connection, or another tab of the browser does and this one goes through it. */
+  leader: Schema.Boolean,
+  /** The doc as last sent to or taken from the replica; null until the replica has one (from this browser, or the server). */
   shared: Schema.NullOr(Doc),
-  /** How many edits this page has sent. A view that has fewer (`made`) is from before the last one, and is passed over. */
+  /** How many edits and undos this page has sent. A view that has fewer (`made`) is from before the last one, and is passed over. */
   sent: Schema.Int,
 });
 export type SyncState = typeof SyncState.Type;
@@ -39,12 +42,14 @@ export const docOf = (model: Pick<TabPlayerModel, "doc" | "tuning">): Doc | unde
   }
 };
 
-/** The sync state a page starts with: none without `?score=`. The copy the last visit left comes on `Sync.view`. */
+/** The sync state a page starts with: none without `?score=`. The replica this browser kept comes on `Sync.view`. */
 export const startSync = (): SyncState | null => {
   const id =
     typeof location === "undefined" ? null : new URLSearchParams(location.search).get("score");
 
-  return id === null || id === "" ? null : { id, status: "connecting", shared: null, sent: 0 };
+  return id === null || id === ""
+    ? null
+    : { id, status: "connecting", leader: false, shared: null, sent: 0 };
 };
 
 /** Beats in the score, to keep a selection inside it. */
@@ -77,32 +82,18 @@ export const adopt = (model: TabPlayerModel, doc: Doc): TabPlayerModel => {
   return { ...next, sync: model.sync && { ...model.sync, shared: docOf(next) ?? doc } };
 };
 
-/** This tab's id as a client of the room: kept for the tab's life, so a reload is the same client. */
-const clientId = () => {
-  const stored = sessionStorage.getItem("tab-sync:client");
-
-  if (stored !== null) {
-    return stored;
-  }
-  const made = crypto.randomUUID();
-
-  sessionStorage.setItem("tab-sync:client", made);
-
-  return made;
-};
-
 /** The page's connection to a score's room. Without `?score=` its streams are empty and `submit` does nothing. */
 export class Sync extends Context.Service<
   Sync,
   {
     /**
-     * The doc to show, on each change: the copy the last visit left, if any, then from the first Snapshot on. `made`
-     * counts the `submit`s in it.
+     * The doc to show, on each change: from the replica this browser keeps, at once, then as edits and the server
+     * change it. `made` counts this page's `submit`s and `undo`s in it.
      */
     readonly view: Stream.Stream<{ readonly doc: Doc; readonly made: number }>;
     /** Edits that did not make it. */
     readonly dropped: Stream.Stream<Dropped>;
-    readonly status: Stream.Stream<SyncStatus>;
+    readonly status: Stream.Stream<{ readonly status: SyncStatus; readonly leader: boolean }>;
     /** Sends the ops of an edit made on `base`; those of one `group` (a typing burst) undo as one step. */
     readonly submit: (
       base: Doc,
@@ -127,30 +118,20 @@ export class Sync extends Context.Service<
           undo: () => Effect.succeed({ done: false, skipped: 0 }),
         });
       }
-      const store = yield* OfflineStore;
-      const cached = yield* store.get("view", state.id);
       const base = import.meta.env.VITE_TAB_SYNC_URL ?? "ws://localhost:1337";
+      // The tab's id in the score's replica, which keys its undo history: kept for the tab's life, so a reload undoes
+      // what the tab did before.
+      const key = `tab-sync:tab:${state.id}`;
       const connection = yield* connect({
         url: `${base}/scores/${encodeURIComponent(state.id)}/ws`,
         scoreId: state.id,
-        clientId: clientId(),
+        tab: sessionStorage.getItem(key) ?? undefined,
       });
-      const Cached = Schema.fromJsonString(Doc);
+
+      sessionStorage.setItem(key, connection.tab);
 
       return Sync.of({
-        view: Stream.concat(
-          Stream.fromIterable(
-            cached === undefined
-              ? []
-              : Option.toArray(Schema.decodeOption(Cached)(cached)).map((doc) => ({
-                  doc,
-                  made: 0,
-                })),
-          ),
-          connection.view.pipe(
-            Stream.tap(({ doc }) => store.set("view", state.id, Schema.encodeSync(Cached)(doc))),
-          ),
-        ),
+        view: connection.view,
         dropped: connection.dropped,
         status: connection.status,
         submit: (base, ops, group) => connection.submit(base, ops, group ?? undefined),
@@ -173,8 +154,5 @@ export class SubmitOps extends Command.Service<SubmitOps>()("sync/SubmitOps", {
   );
 }
 
-/** `Sync` over the browser's IndexedDB, and the Command that sends edits through it. */
-export const SyncLive = Layer.provideMerge(
-  SubmitOps.layer,
-  Layer.provide(Sync.layer, OfflineStore.layer),
-);
+/** `Sync` over the browser's IndexedDB, Web Locks and WebSocket, and the Command that sends edits through it. */
+export const SyncLive = Layer.provideMerge(SubmitOps.layer, Layer.provide(Sync.layer, ReplicaLive));

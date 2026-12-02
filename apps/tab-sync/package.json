@@ -5,6 +5,7 @@
   "exports": {
     "./core": "./src/core.ts",
     "./client": "./src/client.ts",
+    "./replica": "./src/replica.ts",
     "./protocol": "./src/protocol.ts"
   },
   "scripts": {

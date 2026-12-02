@@ -1,14 +1,18 @@
 import { Command, Component } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { ToastProvider } from "@effect/ui-kit";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { notice, TabPlayer } from "../app/TabPlayer.ts";
 import { base, call } from "./api.ts";
 import { Banner, Lead, Missing, Tail } from "./Bar.ts";
 import { untouchedSeed } from "./bootstrap.ts";
 import { Library } from "./Library.ts";
 import { Entry, Me, ProductMessage, ProductModel, ScoreItem, Share, Token } from "./model.ts";
+import { applyMutation, drain, enqueue, Mutation, requestOf, waiting } from "./queue.ts";
+import { LibraryStore } from "./store.ts";
 import { Doc, textOf } from "tab-sync/core";
+import { initial } from "tab-sync/client";
+import { ReplicaStore } from "tab-sync/replica";
 
 /** One request to the Worker: `to` is "METHOD /path". Its answer comes back as `Replied` under `tag` and `key`. */
 export const Call = Command.make(
@@ -99,13 +103,132 @@ const Download = Command.make(
     ),
 );
 
-const Scores = Schema.Struct({ scores: Schema.Array(ScoreItem) });
 const Shares = Schema.Struct({ shares: Schema.Array(Share) });
 const Tokens = Schema.Struct({ tokens: Schema.Array(Token) });
 const Entries = Schema.Struct({ entries: Schema.Array(Entry) });
 const Minted = Schema.Struct({ token: Schema.String });
-const Made = Schema.Struct({ id: Schema.String });
 const Version = Schema.Struct({ seq: Schema.Finite, doc: Doc });
+
+const CachedMe = Schema.fromJsonString(Me);
+const CachedScores = Schema.fromJsonString(Schema.Array(ScoreItem));
+
+/**
+ * The library, kept for offline use. With `mutation`: it is queued (and the cached list changes at once), then the
+ * queue is sent in order, then the server's `me` and scores are fetched, with the changes still queued laid over them.
+ * A server that does not answer leaves the cached ones. `cached` reads the cache and nothing else. `create` is a new
+ * score under an id made here: its replica starts as the empty score the server's room starts as, so it opens (and
+ * can be edited) at once, offline too. `go` is where to go once the queue has had its turn, if the server answers
+ * soon; the library is not fetched first.
+ */
+export class SyncLibrary extends Command.Service<SyncLibrary>()("product/SyncLibrary", {
+  args: {
+    mutation: Schema.optionalKey(Mutation),
+    create: Schema.optionalKey(Schema.String),
+    cached: Schema.optionalKey(Schema.Boolean),
+    go: Schema.optionalKey(Schema.String),
+  },
+  success: ProductMessage,
+  mode: "queue",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const store = yield* LibraryStore;
+      const replicas = yield* ReplicaStore;
+      const cachedMe = Effect.map(store.read("me"), (json) =>
+        json === undefined ? null : Option.getOrNull(Schema.decodeOption(CachedMe)(json)),
+      );
+      const cachedScores = Effect.map(store.read("scores"), (json) =>
+        json === undefined ? null : Option.getOrNull(Schema.decodeOption(CachedScores)(json)),
+      );
+
+      return ({ mutation, create, cached, go }) =>
+        Effect.gen(function* () {
+          const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+          const change: Mutation | undefined =
+            create === undefined ? mutation : { _tag: "Create", id, title: create };
+
+          if (change !== undefined) {
+            yield* enqueue(change);
+            yield* store.write(
+              "scores",
+              JSON.stringify(applyMutation((yield* cachedScores) ?? [], change, Date.now())),
+            );
+          }
+          if (change?._tag === "Create") {
+            // The room's first doc, so the new score opens and takes edits before the server has it.
+            yield* replicas.save(change.id, {
+              client: crypto.randomUUID(),
+              state: {
+                ...initial(),
+                seq: 0,
+                confirmed: { measures: ["q r |"], tuning: ["E", "B", "G", "D", "A", "E"] },
+              },
+            });
+          }
+          const target =
+            go ??
+            (change?._tag === "Create" && create !== undefined
+              ? `/?score=${change.id}`
+              : undefined);
+
+          if (cached !== true) {
+            const sending = drain((next) => {
+              const { method, path, body } = requestOf(next);
+
+              return call(method, path, body);
+            });
+
+            yield* target === undefined ? sending : Effect.timeoutOption(sending, "3 seconds");
+          }
+          const left = (yield* waiting).map(({ mutation: queued }) => queued);
+          const offline = target !== undefined || cached === true;
+          const [me, list] = offline
+            ? [undefined, undefined]
+            : yield* Effect.all([call("GET", "/me"), call("GET", "/scores")], { concurrency: 2 });
+          const fresh = Option.filter(
+            Schema.decodeUnknownOption(Me)(me?.data),
+            () => me?.status === 200,
+          );
+          const listed = Option.filter(
+            Schema.decodeUnknownOption(Schema.Struct({ scores: Schema.Array(ScoreItem) }))(
+              list?.data,
+            ),
+            () => list?.status === 200,
+          );
+          const scores = Option.match(listed, {
+            onSome: ({ scores: all }) =>
+              left.reduce((now, queued) => applyMutation(now, queued, Date.now()), all),
+            onNone: () => undefined,
+          });
+
+          if (Option.isSome(fresh)) {
+            yield* store.write("me", JSON.stringify(fresh.value));
+          }
+          if (scores !== undefined) {
+            yield* store.write("scores", JSON.stringify(scores));
+          }
+          if (target !== undefined) {
+            yield* Effect.sync(() => location.assign(target));
+          }
+
+          return ProductMessage.Loaded({
+            me: Option.getOrNull(fresh) ?? (yield* cachedMe),
+            scores: scores ?? (yield* cachedScores),
+            waiting: left.length,
+          });
+        }).pipe(Effect.provideService(LibraryStore, store));
+    }),
+  );
+}
+
+/** The commands that keep the library offline: provide with what they need. */
+export const LibraryLive = SyncLibrary.layer.pipe(
+  Layer.provide(Layer.mergeAll(LibraryStore.layer, ReplicaStore.layer)),
+);
+
+/** The library with `mutation` made on it, before the server has heard of it. */
+const change = (model: ProductModel, mutation: Mutation) =>
+  model.scores && applyMutation(model.scores, mutation, Date.now());
 
 const fromUrl = (): ProductModel => {
   const query = new URLSearchParams(location.search);
@@ -118,6 +241,7 @@ const fromUrl = (): ProductModel => {
     badLink: query.get("link") === "bad",
     me: null,
     scores: null,
+    waiting: 0,
     // With no score in the address the library is the first thing there is.
     drawer: !local && (scoreId === null || scoreId === ""),
     query: "",
@@ -155,8 +279,8 @@ export const Product = ProductDef.make({
     return model.local
       ? $.set(model)
       : $.set(model)
-          .run(Call.make({ to: "GET /me", tag: "me" }))
-          .run(Call.make({ to: "GET /scores", tag: "scores" }));
+          .run(SyncLibrary.make({ cached: true }))
+          .run(SyncLibrary.make({}));
   },
   update: ($, message) => {
     const { model } = $;
@@ -174,37 +298,16 @@ export const Product = ProductDef.make({
             ? data.error
             : `That did not work (${status === 0 ? "offline" : status})`;
 
-        if (!ok && tag !== "me" && tag !== "scores") {
+        if (!ok) {
           // The sign-in forms say it themselves.
           return tag === "upgraded" || tag === "signedin"
             ? $.evolve({ busy: false, problem: said })
             : toast(said, true);
         }
         switch (tag) {
-          case "me":
-            return Option.match(Schema.decodeUnknownOption(Me)(data), {
-              onSome: (me) => $.evolve({ me }),
-              onNone: () => $,
-            });
-          case "scores":
-            return Option.match(Schema.decodeUnknownOption(Scores)(data), {
-              onSome: ({ scores }) => $.evolve({ scores }),
-              onNone: () => $.evolve({ scores: model.scores ?? [] }),
-            });
-          case "created":
-            return Option.match(Schema.decodeUnknownOption(Made)(data), {
-              onSome: ({ id }) => $.run(Go.make({ href: `/?score=${encodeURIComponent(id)}` })),
-              onNone: () => $,
-            });
-          case "patched":
-            return $.run(Call.make({ to: "GET /scores", tag: "scores" }));
-          case "deleted":
-            return key === model.scoreId
-              ? $.run(Go.make({ href: "/" }))
-              : $.run(Call.make({ to: "GET /scores", tag: "scores" }));
           case "upgraded":
             return $.evolve({ busy: false, mode: "menu", panel: null, password: "" })
-              .run(Call.make({ to: "GET /me", tag: "me" }))
+              .run(SyncLibrary.make({}))
               .send(ToastProvider, notice("Saved. Your scores are now on your account"));
           case "signedin":
             // The score in the address may be the one that was discarded.
@@ -250,15 +353,15 @@ export const Product = ProductDef.make({
             return $;
         }
       },
+      Loaded: ({ me, scores, waiting: left }) =>
+        $.evolve({ me: me ?? model.me, scores: scores ?? model.scores, waiting: left }),
+      CameOnline: () => $.run(SyncLibrary.make({})),
       ToggledDrawer: () =>
         model.drawer
           ? $.evolve({ drawer: false, badLink: false, rename: null, deleting: null, tagging: null })
-          : $.evolve({ drawer: true, badLink: false, panel: null }).run(
-              Call.make({ to: "GET /scores", tag: "scores" }),
-            ),
+          : $.evolve({ drawer: true, badLink: false, panel: null }).run(SyncLibrary.make({})),
       TypedQuery: ({ text }) => $.evolve({ query: text }),
-      ClickedNewScore: () =>
-        $.run(Call.make({ to: "POST /scores", tag: "created", body: { title: "Untitled" } })),
+      ClickedNewScore: () => $.run(SyncLibrary.make({ create: "Untitled" })),
       ClickedScore: ({ id }) =>
         id === model.scoreId
           ? $.evolve({ drawer: false })
@@ -276,20 +379,23 @@ export const Product = ProductDef.make({
 
         return title === "" || title === current?.title
           ? $.evolve({ rename: null })
-          : $.evolve({ rename: null }).run(
-              Call.make({ to: `PATCH /scores/${rename.id}`, tag: "patched", body: { title } }),
-            );
+          : $.evolve({
+              rename: null,
+              scores: change(model, { _tag: "Patch", id: rename.id, title }),
+            }).run(SyncLibrary.make({ mutation: { _tag: "Patch", id: rename.id, title } }));
       },
       CancelledRename: () => $.evolve({ rename: null }),
       AskedDelete: ({ id }) => $.evolve({ deleting: id, rename: null }),
       ConfirmedDelete: () =>
         model.deleting === null
           ? $
-          : $.evolve({ deleting: null }).run(
-              Call.make({
-                to: `DELETE /scores/${model.deleting}`,
-                tag: "deleted",
-                key: model.deleting,
+          : $.evolve({
+              deleting: null,
+              scores: change(model, { _tag: "Delete", id: model.deleting }),
+            }).run(
+              SyncLibrary.make({
+                mutation: { _tag: "Delete", id: model.deleting },
+                ...(model.deleting === model.scoreId && { go: "/" }),
               }),
             ),
       CancelledDelete: () => $.evolve({ deleting: null }),
@@ -302,11 +408,12 @@ export const Product = ProductDef.make({
         const tag = tagging?.text.trim().toLowerCase() ?? "";
 
         return tagging && score && tag !== "" && !score.tags.includes(tag)
-          ? $.evolve({ tagging: null }).run(
-              Call.make({
-                to: `PATCH /scores/${tagging.id}`,
-                tag: "patched",
-                body: { tags: [...score.tags, tag] },
+          ? $.evolve({
+              tagging: null,
+              scores: change(model, { _tag: "Patch", id: tagging.id, tags: [...score.tags, tag] }),
+            }).run(
+              SyncLibrary.make({
+                mutation: { _tag: "Patch", id: tagging.id, tags: [...score.tags, tag] },
               }),
             )
           : $.evolve({ tagging: null });
@@ -315,13 +422,11 @@ export const Product = ProductDef.make({
       ClickedRemoveTag: ({ id, tag }) => {
         const score = model.scores?.find((item) => item.id === id);
 
+        const tags = score?.tags.filter((other) => other !== tag) ?? [];
+
         return score
-          ? $.run(
-              Call.make({
-                to: `PATCH /scores/${id}`,
-                tag: "patched",
-                body: { tags: score.tags.filter((other) => other !== tag) },
-              }),
+          ? $.evolve({ scores: change(model, { _tag: "Patch", id, tags }) }).run(
+              SyncLibrary.make({ mutation: { _tag: "Patch", id, tags } }),
             )
           : $;
       },
@@ -432,6 +537,8 @@ export const Product = ProductDef.make({
     });
   },
   subscriptions: ({ model }) => [
+    !model.local &&
+      HtmlSubscription.onCustomEvent("tab-player:online", () => ProductMessage.CameOnline()),
     !model.local &&
       HtmlSubscription.onDocument(
         "keydown",

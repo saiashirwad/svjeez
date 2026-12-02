@@ -5,7 +5,7 @@ import { ToastProvider } from "@effect/ui-kit";
 import { Effect } from "effect";
 import { initialModel, TabPlayerMessage } from "../app/state.ts";
 import { LoadFonts, RestoreSound, TabPlayer } from "../app/TabPlayer.ts";
-import { Call, Go, Product, SignIn } from "./Product.ts";
+import { Call, Go, Product, SignIn, SyncLibrary } from "./Product.ts";
 import { ProductMessage } from "./model.ts";
 
 const score = (id: string, role: "owner" | "viewer", title = "Untitled") => ({
@@ -24,6 +24,12 @@ function replied2() {
 
 const replied = (tag: string, data: unknown, status = 200, key = "") =>
   ProductMessage.Replied({ tag, key, status, data });
+
+const loaded = (
+  me: { id: string; name: string; email: string | null; anonymous: boolean } | null,
+  scores: ReadonlyArray<ReturnType<typeof score>> | null,
+  waiting = 0,
+) => ProductMessage.Loaded({ me, scores, waiting });
 
 const startPlayer = (props: {
   readOnly: boolean;
@@ -106,8 +112,11 @@ describe("the library and account", () => {
   const start = Effect.gen(function* () {
     const s = yield* Story.make(Product, {});
 
-    s.resolve(Call, replied("me", { id: "u", name: "Anonymous", email: null, anonymous: true }));
-    s.resolve(Call, replied("scores", library));
+    s.resolve(SyncLibrary, loaded(null, null));
+    s.resolve(
+      SyncLibrary,
+      loaded({ id: "u", name: "Anonymous", email: null, anonymous: true }, library.scores),
+    );
 
     return s;
   });
@@ -121,18 +130,17 @@ describe("the library and account", () => {
       expect(s.model.drawer).toBe(false);
     }).pipe(Effect.scoped, Effect.runPromise));
 
-  test("a rename is a PATCH, and an empty or unchanged one is not", () =>
+  test("a rename is a queued PATCH shown at once, and an empty or unchanged one is not", () =>
     Effect.gen(function* () {
       const s = yield* start;
 
       s.send(ProductMessage.StartedRename({ id: "abc", title: "Riff" }));
       s.send(ProductMessage.TypedRename({ text: "Blues" }));
       s.send(ProductMessage.CommittedRename())
-        .expectExact(
-          Call.make({ to: "PATCH /scores/abc", tag: "patched", body: { title: "Blues" } }),
-        )
-        .resolve(Call, replied("patched", {}))
-        .resolve(Call, replied("scores", library));
+        .expectExact(SyncLibrary.make({ mutation: { _tag: "Patch", id: "abc", title: "Blues" } }))
+        .resolve(SyncLibrary, loaded(null, null, 1));
+      expect(s.model.scores?.[0]?.title).toBe("Blues");
+      expect(s.model.waiting).toBe(1);
       expect(s.model.rename).toBeNull();
       s.send(ProductMessage.StartedRename({ id: "abc", title: "Riff" }));
       s.send(ProductMessage.TypedRename({ text: "   " }));
@@ -148,10 +156,10 @@ describe("the library and account", () => {
       s.send(ProductMessage.TypedTag({ text: " Practice " }));
       s.send(ProductMessage.CommittedTag())
         .expectExact(
-          Call.make({ to: "PATCH /scores/abc", tag: "patched", body: { tags: ["practice"] } }),
+          SyncLibrary.make({ mutation: { _tag: "Patch", id: "abc", tags: ["practice"] } }),
         )
-        .resolve(Call, replied("patched", {}))
-        .resolve(Call, replied("scores", library));
+        .resolve(SyncLibrary, loaded(null, null));
+      expect(s.model.scores?.[0]?.tags).toEqual(["practice"]);
     }).pipe(Effect.scoped, Effect.runPromise));
 
   test("delete asks first", () =>
@@ -164,9 +172,32 @@ describe("the library and account", () => {
       expect(s.model.deleting).toBeNull();
       s.send(ProductMessage.AskedDelete({ id: "abc" }));
       s.send(ProductMessage.ConfirmedDelete())
-        .expectExact(Call.make({ to: "DELETE /scores/abc", tag: "deleted", key: "abc" }))
-        .resolve(Call, replied("deleted", {}, 200, "abc"))
-        .resolve(Go, Component.noop);
+        .expectExact(SyncLibrary.make({ mutation: { _tag: "Delete", id: "abc" }, go: "/" }))
+        .resolve(SyncLibrary, loaded(null, null));
+      expect(s.model.scores?.map((item) => item.id)).toEqual(["xyz"]);
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("a new score is made under an id of this page's own, and opened by the command", () =>
+    Effect.gen(function* () {
+      const s = yield* start;
+
+      s.send(ProductMessage.ClickedNewScore())
+        .expectExact(SyncLibrary.make({ create: "Untitled" }))
+        .resolve(SyncLibrary, loaded(null, null, 1));
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("with no answer from the server the library stays as it was, and says what is waiting", () =>
+    Effect.gen(function* () {
+      const s = yield* start;
+
+      s.send(loaded(null, null, 2));
+      expect(s.model.scores?.map((item) => item.id)).toEqual(["abc", "xyz"]);
+      expect(s.model.me?.anonymous).toBe(true);
+      expect(s.model.waiting).toBe(2);
+      s.send(ProductMessage.CameOnline())
+        .expectExact(SyncLibrary.make({}))
+        .resolve(SyncLibrary, loaded(null, library.scores, 0));
+      expect(s.model.waiting).toBe(0);
     }).pipe(Effect.scoped, Effect.runPromise));
 
   test("a short password is refused before it is sent; a taken email is shown in the form", () =>

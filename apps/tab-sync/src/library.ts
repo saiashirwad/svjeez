@@ -98,6 +98,27 @@ export const makeLibrary = Effect.fn("Library.make")(function* () {
     return viewOf({ id, owner, title, tags: "[]", created: now, updated: now }, "owner");
   });
 
+  /** A score under an id the client chose: made if the id is free; the existing one if it is the owner's; undefined if it is another's. */
+  const claim = Effect.fn("Library.claim")(function* (
+    owner: string,
+    id: string,
+    title: string,
+    tags: ReadonlyArray<string>,
+  ) {
+    const now = Date.now();
+    const inserted = yield* db
+      .prepare(
+        `INSERT INTO scores (id, owner, title, tags, created, updated) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO NOTHING`,
+      )
+      .bind(id, owner, title, JSON.stringify(tags), now, now)
+      .run();
+    const row = yield* db.prepare("SELECT * FROM scores WHERE id = ?").bind(id).first<ScoreRow>();
+    return row?.owner === owner
+      ? { score: viewOf(row, "owner"), created: inserted.meta.changes > 0 }
+      : undefined;
+  });
+
   const touch = (id: string) =>
     db.prepare("UPDATE scores SET updated = ? WHERE id = ?").bind(Date.now(), id).run();
 
@@ -231,6 +252,7 @@ export const makeLibrary = Effect.fn("Library.make")(function* () {
     find,
     list,
     create,
+    claim,
     touch,
     update,
     remove,

@@ -149,6 +149,13 @@ export const Library = (h: H, model: ProductModel) => {
           .attrs({ "aria-label": "Search scores", placeholder: "Search", spellcheck: "false" })
           .value(model.query)
           .on("input", ({ value }) => ProductMessage.TypedQuery({ text: value })),
+        model.waiting > 0 &&
+          h.p
+            .class("muted", "empty", "waiting")
+            .attrs({ role: "status" })
+            .children(
+              `${model.waiting} ${model.waiting === 1 ? "change" : "changes"} waiting to sync`,
+            ),
         h.div.class("lib-list").children(
           model.scores === null && h.p.class("muted", "empty").children("Loading…"),
           model.scores !== null &&

@@ -5,7 +5,8 @@ orders every edit; clients apply edits optimistically and rebase the ones the se
 
 - `src/core.ts`: the doc, the ops, `apply`, `transform`.
 - `src/protocol.ts`: the JSON messages on the WebSocket.
-- `src/client.ts`: the client state machine and its reconnecting connection.
+- `src/client.ts`: the client state machine (pure): pending edits, per-tab selective undo and redo.
+- `src/replica.ts`: the local-first replica in the browser. The whole client state lives in IndexedDB (`tab-sync` v3, store `replicas`, one record per score, written in one transaction before anything is answered or sent), so the page shows it at once, offline too, and undo survives a reload. One tab per score leads (Web Lock `tab-sync:<score>`): it holds the WebSocket and writes; other tabs send it their edits over a BroadcastChannel. When it closes, the next tab takes the lock and reconnects.
 - `src/room.ts`: the Durable Object (SQLite: `doc`, the `ops` log, `snapshots`, `meta`; hibernatable WebSockets; an alarm that backs up to R2).
 - `src/limits.ts`: every size and rate limit, with its number, in one table.
 - `src/history.ts`: the JSON for the history, time-travel and restore routes.

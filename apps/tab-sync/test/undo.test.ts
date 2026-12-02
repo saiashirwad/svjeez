@@ -79,14 +79,14 @@ describe("selective undo", () => {
       throw new Error("two peers");
     }
 
-    a.state = local(a.state, "a1", {
+    a.state = local(a.state, "t", "a1", {
       _tag: "ReplaceMeasures",
       from: 0,
       count: 1,
       lines: [fresh(1)],
     });
     net.flush(a);
-    b.state = local(b.state, "b1", {
+    b.state = local(b.state, "t", "b1", {
       _tag: "ReplaceMeasures",
       from: 1,
       count: 1,
@@ -94,7 +94,7 @@ describe("selective undo", () => {
     });
     net.flush(b);
     net.drain();
-    const undone = undoOrRedo(a.state, "undo", "u");
+    const undone = undoOrRedo(a.state, "t", "undo", "u");
 
     expect(undone).toMatchObject({ done: true, skipped: 0 });
     a.state = undone.state;
@@ -103,7 +103,7 @@ describe("selective undo", () => {
     expect(net.server().doc.measures).toEqual([fresh(500), fresh(2), fresh(502)]);
     expect(view(b.state).measures).toEqual([fresh(500), fresh(2), fresh(502)]);
 
-    const redone = undoOrRedo(a.state, "redo", "r");
+    const redone = undoOrRedo(a.state, "t", "redo", "r");
 
     expect(redone.done).toBe(true);
     a.state = redone.state;
@@ -120,13 +120,13 @@ describe("selective undo", () => {
       throw new Error("two peers");
     }
 
-    a.state = local(a.state, "a1", {
+    a.state = local(a.state, "t", "a1", {
       _tag: "ReplaceMeasures",
       from: 2,
       count: 1,
       lines: [fresh(3)],
     });
-    a.state = local(a.state, "a2", {
+    a.state = local(a.state, "t", "a2", {
       _tag: "ReplaceMeasures",
       from: 0,
       count: 1,
@@ -134,21 +134,24 @@ describe("selective undo", () => {
     });
     net.flush(a);
     net.drain();
-    b.state = local(b.state, "b1", {
+    b.state = local(b.state, "t", "b1", {
       _tag: "ReplaceMeasures",
       from: 0,
       count: 1,
       lines: [fresh(2)],
     });
-    b.state = local(b.state, "b2", { _tag: "SetTuning", notes: ["D", "A", "D", "G", "B", "E"] });
+    b.state = local(b.state, "t", "b2", {
+      _tag: "SetTuning",
+      notes: ["D", "A", "D", "G", "B", "E"],
+    });
     net.flush(b);
     net.drain();
-    const undone = undoOrRedo(a.state, "undo", "u");
+    const undone = undoOrRedo(a.state, "t", "undo", "u");
 
     // m1 is B's now: that step goes, and the one before it, m3, comes back.
     expect(undone).toMatchObject({ done: true, skipped: 1 });
     expect(view(undone.state).measures).toEqual([fresh(2), fresh(501), fresh(502)]);
-    expect(undoOrRedo(undone.state, "undo", "v")).toMatchObject({ done: false, skipped: 0 });
+    expect(undoOrRedo(undone.state, "t", "undo", "v")).toMatchObject({ done: false, skipped: 0 });
   });
 
   test("keystrokes of one group undo as one op; another group is another step", () => {
@@ -161,24 +164,78 @@ describe("selective undo", () => {
     for (const fret of [3, 4, 5]) {
       state = local(
         state,
+        "t",
         `k${fret}`,
         { _tag: "ReplaceMeasures", from: 1, count: 1, lines: [line(fret)] },
         7,
       );
     }
-    state = local(state, "k6", { _tag: "ReplaceMeasures", from: 1, count: 1, lines: [line(6)] }, 8);
-    expect(state.undo.map(({ ops }) => ops.length)).toEqual([1, 1]);
-    const once = undoOrRedo(state, "undo", "u").state;
+    state = local(
+      state,
+      "t",
+      "k6",
+      { _tag: "ReplaceMeasures", from: 1, count: 1, lines: [line(6)] },
+      8,
+    );
+    expect((state.tabs.t?.undo ?? []).map(({ ops }) => ops.length)).toEqual([1, 1]);
+    const once = undoOrRedo(state, "t", "undo", "u").state;
 
     expect(view(once).measures).toEqual([line(1), line(5)]);
-    expect(view(undoOrRedo(once, "undo", "v").state).measures).toEqual([line(1), line(2)]);
+    expect(view(undoOrRedo(once, "t", "undo", "v").state).measures).toEqual([line(1), line(2)]);
   });
 
   test("a tuning goes back to the one before it", () => {
     let state = receive(initial(), { _tag: "Snapshot", seq: 0, doc: doc([line(1)]) }).state;
 
-    state = local(state, "t", { _tag: "SetTuning", notes: ["D", "A", "D", "G", "B", "E"] });
-    expect(view(undoOrRedo(state, "undo", "u").state).tuning).toEqual(STANDARD);
+    state = local(state, "t", "t", { _tag: "SetTuning", notes: ["D", "A", "D", "G", "B", "E"] });
+    expect(view(undoOrRedo(state, "t", "undo", "u").state).tuning).toEqual(STANDARD);
+  });
+
+  test("two tabs of one client each undo only their own edits, and redo their own", () => {
+    let state = receive(initial(), {
+      _tag: "Snapshot",
+      seq: 0,
+      doc: doc([line(1), line(2), line(3)]),
+    }).state;
+
+    state = local(state, "a", "a1", {
+      _tag: "ReplaceMeasures",
+      from: 0,
+      count: 1,
+      lines: [line(4)],
+    });
+    state = local(state, "b", "b1", {
+      _tag: "ReplaceMeasures",
+      from: 0,
+      count: 0,
+      lines: [line(5)],
+    });
+    state = local(state, "a", "a2", {
+      _tag: "ReplaceMeasures",
+      from: 3,
+      count: 1,
+      lines: [line(6)],
+    });
+    expect(view(state).measures).toEqual([line(5), line(4), line(2), line(6)]);
+    // B undoes its insert, though A edited after it; A's edits stay.
+    const b = undoOrRedo(state, "b", "undo", "u");
+
+    expect(b.done).toBe(true);
+    expect(view(b.state).measures).toEqual([line(4), line(2), line(6)]);
+    expect(b.state.pending.at(-1)?.tab).toBe("b");
+    // A's steps were rebased over B's undo: A takes back its own two, last first.
+    const a = undoOrRedo(undoOrRedo(b.state, "a", "undo", "v").state, "a", "undo", "w");
+
+    expect(view(a.state).measures).toEqual([line(1), line(2), line(3)]);
+    expect(undoOrRedo(a.state, "b", "undo", "x").done).toBe(false);
+    expect(view(undoOrRedo(a.state, "b", "redo", "y").state).measures).toEqual([
+      line(5),
+      line(1),
+      line(2),
+      line(3),
+    ]);
+    // Each counts its own requests.
+    expect([a.state.tabs.a?.made, a.state.tabs.b?.made]).toEqual([2, 1]);
   });
 
   /** What a user does: an edit by `peer` (0 is me), or the network moving one message. */
@@ -258,7 +315,7 @@ describe("selective undo", () => {
                 if (peer === me && op._tag === "ReplaceMeasures") {
                   op.lines.forEach((each) => mine.add(each));
                 }
-                peer.state = local(peer.state, `op${counter++}`, op);
+                peer.state = local(peer.state, "t", `op${counter++}`, op);
                 net.flush(peer);
               }
             }
@@ -267,8 +324,8 @@ describe("selective undo", () => {
           const before = net.server().doc.measures.filter((each) => !mine.has(each));
           let undone = 0;
 
-          while (me.state.undo.length > 0) {
-            me.state = undoOrRedo(me.state, "undo", `u${undone++}`).state;
+          while ((me.state.tabs.t?.undo.length ?? 0) > 0) {
+            me.state = undoOrRedo(me.state, "t", "undo", `u${undone++}`).state;
             net.flush(me);
             if (settle) {
               net.drain();

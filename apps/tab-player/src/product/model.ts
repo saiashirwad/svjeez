@@ -74,8 +74,10 @@ export const ProductModel = Schema.Struct({
   /** The address held a share link that did not open. */
   badLink: Schema.Boolean,
   me: Schema.NullOr(Me),
-  /** The library; null until it arrives. */
+  /** The library: the copy the last visit left, then the server's; null until either arrives. */
   scores: Schema.NullOr(Schema.Array(ScoreItem)),
+  /** Library changes made here that the server has not answered yet. */
+  waiting: Schema.Finite,
   drawer: Schema.Boolean,
   query: Schema.String,
   rename: Schema.NullOr(Schema.Struct({ id: Schema.String, title: Schema.String })),
@@ -100,6 +102,14 @@ export type ProductModel = typeof ProductModel.Type;
 export const ProductMessage = UiSchema.TaggedEnum({
   /** An answer from the Worker, to the request named `tag` (and `key`, which tells apart requests of one kind). */
   Replied: { tag: Schema.String, key: Schema.String, status: Schema.Finite, data: Schema.Unknown },
+  /** The library from `SyncLibrary`: null where it has nothing (no cache yet, or no answer to keep). */
+  Loaded: {
+    me: Schema.NullOr(Me),
+    scores: Schema.NullOr(Schema.Array(ScoreItem)),
+    waiting: Schema.Finite,
+  },
+  /** The browser is back online. */
+  CameOnline: {},
   ToggledDrawer: {},
   TypedQuery: { text: Schema.String },
   ClickedNewScore: {},

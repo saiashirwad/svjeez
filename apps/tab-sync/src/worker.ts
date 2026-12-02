@@ -15,14 +15,14 @@ const LOCAL_HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 const Title = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200));
 const NewScore = Schema.Struct({ title: Schema.optional(Title) });
-const ScorePatch = Schema.Struct({
-  title: Schema.optional(Title),
-  tags: Schema.optional(
-    Schema.Array(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40))).check(
-      Schema.isMaxLength(20),
-    ),
-  ),
-});
+const Tags = Schema.Array(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40))).check(
+  Schema.isMaxLength(20),
+);
+const ScorePatch = Schema.Struct({ title: Schema.optional(Title), tags: Schema.optional(Tags) });
+/** The body of `PUT /scores/:id`: a score under an id the client made, as when it was created offline. */
+const PutScore = Schema.Struct({ title: Schema.optional(Title), tags: Schema.optional(Tags) });
+/** The ids `create` makes are 12 hex digits; a client may make its own up to 32. */
+const ClientId = /^[0-9a-f]{12,32}$/;
 const NewShare = Schema.Struct({ role: ShareRole });
 const NewToken = Schema.Struct({ name: Schema.optional(Title) });
 const Upgrade = Schema.Struct({
@@ -52,7 +52,7 @@ export default class SyncWorker extends Worker<SyncWorker>()(
             "access-control-allow-credentials": "true",
             vary: "origin",
           }),
-          "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
+          "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
           "access-control-allow-headers": "content-type, authorization",
         };
         if (request.method === "OPTIONS") {
@@ -233,6 +233,37 @@ export default class SyncWorker extends Worker<SyncWorker>()(
                 HttpServerRequest.fromWeb(new Request(`http://worker/scores/${score.id}/init`)),
               );
             return HttpServerResponse.jsonUnsafe(score, { status: 201 });
+          }
+
+          // Create-if-absent under a client's id: replaying it after a lost answer, or twice, changes nothing.
+          const put = send === "PUT" ? /^\/scores\/([^/]+)$/.exec(url.pathname) : null;
+          if (put?.[1]) {
+            const wanted = decodeURIComponent(put[1]);
+            const asked = yield* HttpServerRequest.schemaBodyJson(PutScore).pipe(Effect.option);
+            if (asked._tag === "None" || !ClientId.test(wanted)) {
+              return HttpServerResponse.jsonUnsafe(
+                {
+                  error:
+                    'PUT /scores/<12 to 32 hex digits> with {"title"?: string, "tags"?: string[]}',
+                },
+                { status: 400 },
+              );
+            }
+            const claimed = yield* library.claim(
+              user,
+              wanted,
+              asked.value.title ?? "Untitled score",
+              asked.value.tags ?? [],
+            );
+            if (claimed === undefined) {
+              return HttpServerResponse.jsonUnsafe({ error: "that id is taken" }, { status: 409 });
+            }
+            yield* rooms
+              .getByName(wanted)
+              .fetch(HttpServerRequest.fromWeb(new Request(`http://worker/scores/${wanted}/init`)));
+            return HttpServerResponse.jsonUnsafe(claimed.score, {
+              status: claimed.created ? 201 : 200,
+            });
           }
 
           const scoreRoute = /^\/scores\/([^/]+)(\/.*)?$/.exec(url.pathname);

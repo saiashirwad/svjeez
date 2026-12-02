@@ -6,7 +6,7 @@ import { DrawTab } from "../queries/DrawTab.ts";
 import { SoundLive } from "../audio/Sound.ts";
 import { PlaybackLive } from "../stage/playback.ts";
 import { SyncLive } from "../sync/sync.ts";
-import { Product } from "../product/Product.ts";
+import { LibraryLive, Product } from "../product/Product.ts";
 
 /** The page: the player in its library and account, and the toasts they post, over one player and one drawing cache. */
 const AppNoDeps = Html.component({
@@ -38,6 +38,11 @@ const AppNoDeps = Html.component({
 
 export const App = AppNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(Layer.provideMerge(SoundLive, PlaybackLive), DrawTab.layer, SyncLive),
+    Layer.mergeAll(
+      Layer.provideMerge(SoundLive, PlaybackLive),
+      DrawTab.layer,
+      SyncLive,
+      LibraryLive,
+    ),
   ),
 );

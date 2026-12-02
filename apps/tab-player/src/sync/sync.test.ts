@@ -34,7 +34,7 @@ describe("docOf", () => {
   test("a doc from the server goes into the page as its text, comments and all", () => {
     const model = {
       ...initialModel(),
-      sync: { id: "s", status: "synced" as const, shared: null, sent: 0 },
+      sync: { id: "s", status: "synced" as const, leader: true, shared: null, sent: 0 },
     };
     const doc = docOf({ doc: { ...model.doc, score: SCORE }, tuning: TUNING });
     const next = doc && adopt(model, doc);

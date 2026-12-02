@@ -165,7 +165,7 @@ const simulate = (peerCount: number, steps: ReadonlyArray<Step>, mode: Mode = "r
       const id = `op${counter++}`;
 
       made.add(id);
-      peer.state = local(peer.state, id, op);
+      peer.state = local(peer.state, "t", id, op);
       flush(peer);
     }
   };

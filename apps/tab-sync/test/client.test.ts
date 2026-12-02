@@ -1,21 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { Effect, Layer, Schema, Stream } from "effect";
-import {
-  connect,
-  edit,
-  initial,
-  local,
-  OfflineStore,
-  receive,
-  statusOf,
-  view,
-} from "../src/client.ts";
+import { edit, initial, local, receive, statusOf, view } from "../src/client.ts";
+import { connect, ReplicaStore, Socket, Tabs } from "../src/replica.ts";
 import type { SyncStatus } from "../src/client.ts";
 import { accept } from "../src/core.ts";
 import type { Op, ServerState } from "../src/core.ts";
 import { ClientMessage } from "../src/protocol.ts";
 import type { ServerMessage } from "../src/protocol.ts";
 import { doc, line } from "./helpers.ts";
+
+/** One tab, a store in memory, and real WebSockets. */
+const alone = Layer.mergeAll(ReplicaStore.memory, Tabs.single, Socket.layer);
 
 const insert: Op = { _tag: "ReplaceMeasures", from: 0, count: 0, lines: [line(1)] };
 
@@ -29,7 +24,7 @@ describe("statusOf", () => {
   });
   test("synced with nothing pending, syncing with pending edits", () => {
     expect(statusOf(synced, "open")).toBe("synced");
-    expect(statusOf(local(synced, "a", insert), "open")).toBe("syncing");
+    expect(statusOf(local(synced, "t", "a", insert), "open")).toBe("syncing");
   });
   test("offline whenever the socket is closed", () => {
     expect(statusOf(initial(), "closed")).toBe("offline");
@@ -49,13 +44,13 @@ describe("edit", () => {
       client: "other",
       op: { _tag: "ReplaceMeasures", from: 0, count: 0, lines: [line(9)] },
     }).state;
-    const made = edit(moved, base, [
+    const made = edit(moved, "t", base, [
       { id: "a", op: { _tag: "ReplaceMeasures", from: 1, count: 1, lines: [line(5)] } },
       { id: "b", op: { _tag: "ReplaceMeasures", from: 3, count: 0, lines: [line(6)] } },
     ]);
 
     expect(view(made).measures).toEqual([line(9), line(1), line(5), line(3), line(6)]);
-    expect(made.made).toBe(1);
+    expect(made.tabs.t?.made).toBe(1);
     expect(made.pending.map(({ id }) => id)).toEqual(["a", "b"]);
   });
 });
@@ -86,16 +81,17 @@ describe("connect status", () => {
             const connection = yield* connect({
               url: `ws://localhost:${server.port}/`,
               scoreId: "status-test",
-              clientId: "c",
+              tab: "c",
             });
 
             yield* connection.status.pipe(
+              Stream.map(({ status }) => status),
               Stream.tap((status) => Effect.sync(() => seen.push(status))),
               Stream.takeUntil((status) => status === "synced" && seen.includes("offline")),
               Stream.runDrain,
               Effect.timeout("5 seconds"),
             );
-          }).pipe(Effect.provide(OfflineStore.layer)),
+          }).pipe(Effect.provide(alone)),
         ),
       );
     } finally {
@@ -105,26 +101,16 @@ describe("connect status", () => {
   });
 });
 
-describe("OfflineStore", () => {
-  test("keeps JSON per kind and score, and moves an entry an older version left in localStorage over once", async () => {
-    const legacy = new Map([
-      ["tab-sync:s1", JSON.stringify([{ id: "old", op: insert }])],
-      ["tab-player:doc:s1", JSON.stringify(doc([line(1)]))],
-    ]);
-
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      value: {
-        getItem: (key: string) => legacy.get(key) ?? null,
-        removeItem: (key: string) => legacy.delete(key),
-      },
-    });
+describe("a saved replica", () => {
+  test("shows at once, with the edit not yet confirmed on it, and the edit goes to the server", async () => {
     const submitted: Array<unknown> = [];
+    let open = false;
     const server = Bun.serve({
       port: 0,
       fetch: (request, self) => (self.upgrade(request) ? undefined : new Response("no")),
       websocket: {
         open: (ws) => {
+          open = true;
           ws.send(JSON.stringify({ _tag: "Snapshot", seq: 0, doc: doc([line(2)]) }));
         },
         message: (_, text) => void submitted.push(JSON.parse(String(text))),
@@ -132,50 +118,45 @@ describe("OfflineStore", () => {
     });
 
     try {
-      const kept = await Effect.runPromise(
+      const first = await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
-            const store = yield* OfflineStore;
-            const view = yield* store.get("view", "s1");
+            const store = yield* ReplicaStore;
 
-            yield* store.set("view", "s2", "{}");
+            yield* store.save("s1", {
+              client: "c",
+              state: {
+                ...initial(),
+                seq: 0,
+                confirmed: doc([line(2)]),
+                pending: [{ id: "old", op: insert, tab: "" }],
+              },
+            });
             const connection = yield* connect({
               url: `ws://localhost:${server.port}/`,
               scoreId: "s1",
-              clientId: "c",
+              tab: "c",
             });
-
-            // The restored edit is on the first view, and goes to the server.
-            const first = yield* connection.view.pipe(Stream.runHead);
+            const shown = yield* connection.view.pipe(Stream.runHead);
+            const before = open;
 
             while (submitted.length === 0) {
               yield* Effect.sleep("10 millis");
             }
 
-            return {
-              view,
-              first,
-              other: yield* store.get("view", "s2"),
-              pending: yield* store.get("pending", "s1"),
-              missing: yield* store.get("pending", "nope"),
-            };
-          }).pipe(Effect.provide(OfflineStore.layer), Effect.timeout("5 seconds")),
+            return { shown, before };
+          }).pipe(Effect.provide(alone), Effect.timeout("5 seconds")),
         ),
       );
 
-      expect(kept.view).toBe(JSON.stringify(doc([line(1)])));
-      expect(kept.other).toBe("{}");
-      expect(kept.missing).toBeUndefined();
-      expect(JSON.parse(kept.pending ?? "[]")).toEqual([{ id: "old", op: insert }]);
-      expect(kept.first._tag === "Some" && kept.first.value.doc.measures).toEqual([
+      expect(first.before).toBe(false);
+      expect(first.shown._tag === "Some" && first.shown.value.doc.measures).toEqual([
         line(1),
         line(2),
       ]);
-      expect(legacy.size).toBe(0);
       expect(submitted).toEqual([{ _tag: "Submit", id: "old", base: 0, op: insert }]);
     } finally {
       await server.stop(true);
-      Reflect.deleteProperty(globalThis, "localStorage");
     }
   });
 });
@@ -208,12 +189,12 @@ describe("connect reconnect", () => {
             yield* connect({
               url: `ws://localhost:${server.port}/`,
               scoreId: "since-test",
-              clientId: "c",
+              tab: "c",
             });
             while (urls.length < 2) {
               yield* Effect.sleep("10 millis");
             }
-          }).pipe(Effect.provide(OfflineStore.layer), Effect.timeout("5 seconds")),
+          }).pipe(Effect.provide(alone), Effect.timeout("5 seconds")),
         ),
       );
     } finally {
@@ -244,10 +225,11 @@ describe("connect offline", () => {
             const connection = yield* connect({
               url: `ws://localhost:${server.port}/`,
               scoreId: "offline-test",
-              clientId: "c",
+              tab: "c",
             });
 
             yield* connection.status.pipe(
+              Stream.map(({ status }) => status),
               Stream.tap((status) =>
                 Effect.sync(() => {
                   seen.push(status);
@@ -260,7 +242,7 @@ describe("connect offline", () => {
               Stream.runDrain,
               Effect.timeout("5 seconds"),
             );
-          }).pipe(Effect.provide(OfflineStore.layer)),
+          }).pipe(Effect.provide(alone)),
         ),
       );
     } finally {
@@ -314,8 +296,8 @@ describe("connect reload", () => {
     // Both visits share the store, as two page loads share IndexedDB.
     const store = await Effect.runPromise(
       Effect.gen(function* () {
-        return yield* OfflineStore;
-      }).pipe(Effect.provide(OfflineStore.layer)),
+        return yield* ReplicaStore;
+      }).pipe(Effect.provide(ReplicaStore.memory)),
     );
     const visit = <A>(
       body: (connection: Effect.Success<ReturnType<typeof connect>>) => Effect.Effect<A>,
@@ -326,11 +308,16 @@ describe("connect reload", () => {
             const connection = yield* connect({
               url: `ws://localhost:${listen.port}/`,
               scoreId: "reload-test",
-              clientId: "c",
+              tab: "c",
             });
 
             return yield* body(connection);
-          }).pipe(Effect.provide(Layer.succeed(OfflineStore, store)), Effect.timeout("5 seconds")),
+          }).pipe(
+            Effect.provide(
+              Layer.mergeAll(Layer.succeed(ReplicaStore, store), Tabs.single, Socket.layer),
+            ),
+            Effect.timeout("5 seconds"),
+          ),
         ),
       );
 
@@ -343,11 +330,10 @@ describe("connect reload", () => {
           yield* connection.submit(doc([line(1), line(2), line(3)]), [
             { _tag: "ReplaceMeasures", from: 1, count: 1, lines: ["q 9/1 |"] },
           ]);
-          // The write to the store is a fiber of its own.
-          while ((yield* store.get("pending", "reload-test")) === "[]") {
-            yield* Effect.sleep("10 millis");
-          }
-          yield* Effect.sleep("50 millis");
+          // `submit` resolves once the replica with the edit is saved.
+          const saved = yield* store.load("reload-test");
+
+          expect(saved._tag === "Some" && saved.value.state.pending.length).toBe(1);
         }),
       );
       // Meanwhile another client puts a measure in front, so the edit's measure moves to 2.
@@ -362,6 +348,7 @@ describe("connect reload", () => {
       await visit((connection) =>
         Effect.gen(function* () {
           yield* connection.status.pipe(
+            Stream.map(({ status }) => status),
             Stream.takeUntil((status) => status === "synced"),
             Stream.filter((status) => status === "synced"),
             Stream.runDrain,

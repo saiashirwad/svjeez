@@ -326,10 +326,12 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       if (locked) {
         return refuse();
       }
+      // An undo counts as sent: the view with it in has one more in `made`.
       if (model.sync) {
-        return $.evolve({ history: { ...model.history, typing: false } }).run(
-          UndoSynced.make({ direction }),
-        );
+        return $.evolve({
+          history: { ...model.history, typing: false },
+          sync: { ...model.sync, sent: model.sync.sent + 1 },
+        }).run(UndoSynced.make({ direction }));
       }
       const next = direction === "undo" ? undone(model) : redone(model);
 
@@ -395,8 +397,8 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
               notice(`Nothing left to ${direction} here: someone else changed it`),
             )
           : model,
-      ChangedSyncStatus: ({ status }) =>
-        model.sync ? $.evolve({ sync: { ...model.sync, status } }) : model,
+      ChangedSyncStatus: ({ status, leader }) =>
+        model.sync ? $.evolve({ sync: { ...model.sync, status, leader } }) : model,
       DroppedEdit: ({ op, reason }) =>
         $.send(
           ToastProvider,
@@ -640,8 +642,8 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
                   ),
                 ),
                 sync.status.pipe(
-                  Stream.map((status): TabPlayerMessage =>
-                    TabPlayerMessage.ChangedSyncStatus({ status }),
+                  Stream.map(({ status, leader }): TabPlayerMessage =>
+                    TabPlayerMessage.ChangedSyncStatus({ status, leader }),
                   ),
                 ),
               ],
