@@ -178,12 +178,15 @@ export const StudyFretboard = (
             .attrs({ x: fix(x(FIRST + at)), y: String(bottom + 32), "text-anchor": "middle" })
             .children(String(FIRST + at)),
         ),
-        scale.map(({ string, fret, pitch }) =>
-          h.circle
-            .class("fb-ghost", pitch % 12 === scaleRoot && "root")
-            .key(`g${string}/${fret}`)
-            .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: "4" }),
-        ),
+        // A ghost never shows through a note on its place.
+        scale
+          .filter(({ string, fret }) => !spots.has(`${string}/${fret}`))
+          .map(({ string, fret, pitch }) =>
+            h.circle
+              .class("fb-ghost", pitch % 12 === scaleRoot && "root")
+              .key(`g${string}/${fret}`)
+              .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: "4" }),
+          ),
         alternatives.map(({ string, fret }) =>
           h.circle
             .class("fb-alternative")
