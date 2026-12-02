@@ -1,9 +1,9 @@
 import { num } from "../model/format";
 import { EPSILON, settledAt } from "../model/time";
 import type { Seconds } from "../model/time";
-import { checkWindow, span } from "./span";
+import { checkWindow, isWhen, span } from "./span";
+import type { Span } from "./span";
 import { isStage, stagesOf } from "./timeline";
-import type { Stage } from "./timeline";
 import type { Clock } from "./clock";
 import {
   lengthOf as outlineLength,
@@ -143,10 +143,10 @@ export interface SceneOptions {
   readonly loop?: boolean;
   /**
    * The moment shown, held still, to viewers who ask for reduced motion: a time in seconds (85% of the duration if
-   * left out), a stage of the timeline (the moment just before it ends, once it has settled), or false to play the
-   * motion for them too.
+   * left out), a stage of the timeline (the moment just before it ends, once it has settled), a span (its start, as in
+   * `t.done.at(-1)`), or false to play the motion for them too.
    */
-  readonly still?: Seconds | Stage | false;
+  readonly still?: Seconds | Span | false;
 }
 
 interface Ctx {
@@ -703,7 +703,7 @@ const strokeOf = (
       `stroke on ${where}`,
     ),
     width: animated(written.width ?? 1, keep, timing, mixNumber, `stroke width on ${where}`),
-    cap: written.cap ?? "flat",
+    cap: written.cap ?? "butt",
     join: written.join ?? "sharp",
     under: written.under ?? false,
     ...(written.dash && { dash: written.dash }),
@@ -2363,12 +2363,12 @@ const lowerScene = (
   if (
     options.still !== undefined &&
     options.still !== false &&
-    !isStage(options.still) &&
+    !isWhen(options.still) &&
     !Number.isFinite(options.still)
   ) {
     throw new SceneError(
-      `scene() needs still as a time in seconds, a stage, or false, got ${String(options.still)}.`,
-      "Pass seconds, a stage such as t.measure, or false.",
+      `scene() needs still as a time in seconds, a stage or span, or false, got ${String(options.still)}.`,
+      "Pass seconds, a stage such as t.measure, a span such as t.measure.at(-1), or false.",
     );
   }
 
@@ -2445,7 +2445,11 @@ const lowerScene = (
           0,
           Math.min(
             duration,
-            isStage(options.still) ? settledAt(options.still) : (options.still ?? duration * 0.85),
+            isStage(options.still)
+              ? settledAt(options.still)
+              : isWhen(options.still)
+                ? options.still.start
+                : (options.still ?? duration * 0.85),
           ),
         );
 

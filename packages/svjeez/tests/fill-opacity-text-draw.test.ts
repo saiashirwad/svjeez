@@ -110,7 +110,7 @@ describe("fillOpacity, Text draw, radial(), pattern.rotate, Child, exports", () 
     expect(validateSvg(out).errors).toEqual([]);
   });
 
-  test("dashed stroke with draw uses 'Flat caps' wording rather than 'Butt caps'", () => {
+  test("dashed stroke with draw names the cap by its SVG name, butt", () => {
     const model = scene({ size: [100, 100], duration: 2, loop: false, title: "Caps" }, () =>
       group([
         shape({
@@ -127,8 +127,8 @@ describe("fillOpacity, Text draw, radial(), pattern.rotate, Child, exports", () 
       .problems.map((p) => p.message)
       .join("\n");
 
-    expect(messages).not.toContain("Butt caps");
-    expect(messages).toContain("Flat caps");
+    expect(messages).not.toContain("Flat caps");
+    expect(messages).toContain("Butt caps");
   });
 
   test("Child accepts boolean and empty string, and svjeez/params exports defaults and parse", () => {

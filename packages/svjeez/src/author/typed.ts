@@ -391,6 +391,8 @@ export const typedSegment = (
   const reach = Math.max(width(""), ...ticks.map(({ text }) => width(text)));
   const { texts, shows } = branchesOf(ticks);
   const down = size / 2;
+  const prefixes = [...new Set(ticks.map(({ text }) => text))].filter((text) => text !== "");
+  const estimated = [...lead, ...parts].some((each) => each.look.font.estimated);
 
   const window = (right: number): Geometry => ({
     kind: "points",
@@ -407,25 +409,42 @@ export const typedSegment = (
     const box: Box = { x: 0, y: 0, width: reach + (caret ? thick : 0), height };
     const paint = paintsIn(box);
 
-    const words = texts.map((text, b): SceneNode => {
-      const rights = ticks.map(({ t, text: shown }, i) => ({
-        t,
-        right: shows[i] === b ? Math.round(width(shown) * 1000) / 1000 : 0,
-      }));
+    // A system font's widths are estimates, so a clip cut at an estimated edge can slice the last characters off in a
+    // viewer whose font is wider. Instead draw each text it shows as its own prefix, which the viewer lays out itself,
+    // and show one prefix at a time: nothing is clipped, whatever the font measures.
+    const words = estimated
+      ? prefixes.map((text, n): SceneNode => ({
+          kind: "text",
+          key: `${key}/words${n + 1}`,
+          box,
+          at: [0, 0],
+          origin: [0, 0],
+          layers: [
+            still(stepped(ticks.map((tick) => ({ t: tick.t, value: tick.text === text ? 1 : 0 })))),
+          ],
+          effects: [],
+          size,
+          lines: [{ at: [0, top], runs: runsOf(piecesOf(text), [0, top], size, where, paint) }],
+        }))
+      : texts.map((text, b): SceneNode => {
+          const rights = ticks.map(({ t, text: shown }, i) => ({
+            t,
+            right: shows[i] === b ? Math.round(width(shown) * 1000) / 1000 : 0,
+          }));
 
-      return {
-        kind: "text",
-        key: texts.length === 1 ? `${key}/words` : `${key}/words${b + 1}`,
-        box,
-        at: [0, 0],
-        origin: [0, 0],
-        layers: [],
-        effects: [],
-        clip: steppedClip(rights, window),
-        size,
-        lines: [{ at: [0, top], runs: runsOf(piecesOf(text), [0, top], size, where, paint) }],
-      };
-    });
+          return {
+            kind: "text",
+            key: texts.length === 1 ? `${key}/words` : `${key}/words${b + 1}`,
+            box,
+            at: [0, 0],
+            origin: [0, 0],
+            layers: [],
+            effects: [],
+            clip: steppedClip(rights, window),
+            size,
+            lines: [{ at: [0, top], runs: runsOf(piecesOf(text), [0, top], size, where, paint) }],
+          };
+        });
 
     const last = parts.at(-1);
 

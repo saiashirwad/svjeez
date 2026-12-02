@@ -170,7 +170,7 @@ export type Blend =
 export interface Stroke {
   readonly color: Animated<Paint>;
   readonly width: Animated<number>;
-  readonly cap: "flat" | "round" | "square";
+  readonly cap: "butt" | "round" | "square";
   readonly join: "sharp" | "round" | "flat";
   readonly dash?: ReadonlyArray<number>;
   readonly dashOffset?: Animated<number>;

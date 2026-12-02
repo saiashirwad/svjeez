@@ -101,7 +101,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): Array<SceneElem
   const mark = {
     paint: "#ffffff" as const,
     width: Math.max(1.5, size * 0.15),
-    cap: "flat" as const,
+    cap: "butt" as const,
     join: "sharp" as const,
   };
 

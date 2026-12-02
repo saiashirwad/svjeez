@@ -2,7 +2,8 @@ import { SceneError } from "../model/scene-error";
 import type { Seconds } from "../model/time";
 import { EPSILON } from "../model/time";
 import { num } from "../model/format";
-import { Range, span } from "./span";
+import { Range, span, tidy } from "./span";
+import type { Naming } from "./span";
 import type { Span } from "./span";
 import { track } from "./track";
 import type { Track } from "./track";
@@ -16,9 +17,6 @@ export interface TimelineOptions {
   /** Idle seconds between one stage and the next, at every level. Default 0. Negative overlaps them, as a crossfade wants. */
   readonly gap?: Seconds;
 }
-
-/** Seconds to the nanosecond, so stages laid end to end add up to the decimals they were written in (12.1, not 12.100000000000001). */
-const tidy = (seconds: Seconds): Seconds => Math.round(seconds * 1e9) / 1e9;
 
 /** A named stretch of a timeline. It is a `Span`, so it works anywhere a span does. */
 export class Stage extends Range {
@@ -35,30 +33,8 @@ export class Stage extends Range {
     return tidy(this.start + this.duration);
   }
 
-  /**
-   * A span inside this stage, starting `offset` seconds in; a negative offset counts back from the stage's end.
-   * Without a `duration` it runs to the stage's end.
-   *
-   * @example
-   * t.packet.at(0.5, 1) // 0.5s into the stage, 1s long
-   * t.packet.at(-0.4)   // the last 0.4s
-   */
-  at(offset: Seconds, duration?: Seconds): Span {
-    if (!Number.isFinite(offset) || (duration !== undefined && !Number.isFinite(duration))) {
-      throw new SceneError(
-        `${this.name}.at() needs finite seconds, got ${offset}${duration === undefined ? "" : ` and ${duration}`}.`,
-      );
-    }
-    const start = tidy(offset < 0 ? this.end + offset : this.start + offset);
-
-    if (start < this.start - EPSILON || start > this.end + EPSILON) {
-      throw new SceneError(
-        `${this.name}.at(${offset}) starts outside the stage, which lasts ${num(this.duration)}s (${num(this.start)}s to ${num(this.end)}s).`,
-        "Use an offset from -duration to duration: positive counts from the stage's start, negative from its end.",
-      );
-    }
-
-    return span(start, duration ?? tidy(this.end - start));
+  protected override get label(): Naming {
+    return { name: this.name, noun: "stage" };
   }
 }
 

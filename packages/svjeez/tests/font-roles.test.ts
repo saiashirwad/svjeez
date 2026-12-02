@@ -109,6 +109,21 @@ describe("a glyph the font lacks", () => {
   });
 });
 
+describe("system fonts take any weight", () => {
+  test("bold and italic on a system role set the viewer's face instead of failing", () => {
+    for (const role of ["sans", "serif", "mono"]) {
+      const out = emitSvg(
+        made("system", () =>
+          text({ font: role, size: 14, weight: 700, italic: true, fill: "#000000" }, "Bold"),
+        ),
+      );
+
+      expect(out).toContain('font-weight="700" font-style="italic"');
+      expect(faceCount(out)).toBe(0);
+    }
+  });
+});
+
 const words = () => text({ size: 14, fill: "#000000" }, "Hi");
 
 describe("heavy embedded fonts", () => {

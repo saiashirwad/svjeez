@@ -70,7 +70,7 @@ Read a track's last step span with `t.span`, and when it hits a value with `t.ti
 |---|---|
 | `timeline({ intro: 1, handle: { zoom: 1, panel: 2 } })` | An object value is a stage with sub-stages inside it: `t.handle.zoom`, `t.handle.panel` |
 | `t.packet` | A `Stage`: a `Span` (`start`, `duration`, `end`, `shift`, `chain`, `distribute`, `pace`) plus `name` (`handle.zoom` for a sub-stage) |
-| `t.packet.at(0.5, 1)` | Span 0.5 s into the stage, 1 s long; a negative offset counts from the end (`at(-0.4)` is the last 0.4 s); no duration runs to the stage end |
+| `t.packet.at(0.5, 1)` | Span 0.5 s into the stage, 1 s long; a negative offset counts from the end (`at(-0.4)` is the last 0.4 s); no duration runs to the stage end. Every span has `at()` with the same meaning: `span(2, 4).at(1, 1)` starts at 3 s |
 | `t.from(t.type, t.done)` | Span from the start of the first to the end of the second |
 | `t.end` | Total length in seconds |
 | `shown(t.build)` | `Track<number>` opacity: 0 outside, fades to 1 at the start and back to 0 at the end; `{ fade }` (default 0.3 s, inside the span, at most half of it) |
@@ -81,8 +81,8 @@ Stage names are plain identifiers and may not be `end`, `from`, `name`, `start`,
 Scene options that use it:
 
 - `scene({ timeline: t })` sets the duration to `t.end`; `timeline` with `duration` is an error.
-- `still: t.measure` shows the moment just before that stage ends (its settled state).
-- `speed: 1.25` plays everything in the scene 25% faster (clocks and sub-loops included): the loop is `t.end / 1.25` s. Times in `check --at` and `frames --times` stay in scene seconds.
+- `still: t.measure` shows the moment just before that stage ends (its settled state); if the stage fades out at its end that frame is blank (`check` warns with `blank-still`), so take an earlier moment: `still: t.done.at(-1)` (a span means its start) or seconds.
+- `speed: 1.25` plays everything in the scene 25% faster (clocks and sub-loops included): the loop is `t.end / 1.25` s. Times in `check --at` and `frames --times` stay in scene seconds (not the viewer's clock, so they can pass the real loop length); `frames` and `check` say so: "scene time; plays at ×1.25, loop 16 s".
 - `svjeez frames --times type,measure` and `check --at`/`--times` take stage names (the `still` moment); sub-stages are `handle.zoom`. `svjeez dev` lists the stages under the scrubber.
 
 ## `morph` and `morph.between`
@@ -111,7 +111,7 @@ Subpaths: `svjeez/draw` (`brush`, `limb`, `rig`, `scatter`), `svjeez/fx` (`noise
   text({ size: 14 }, ["p99 ", run({ fill: accent, weight: 600 }, count(n)), run({ fill: muted }, " ms")]);
   text({ size: 14 }, typed([run({ fill: green }, "$ "), "ship deploy"], t.type, { caret: true }));
   ```
-  `typed(words, span | stage, { by: "chars" | "words", caret })` types strings and `run()`s over a span or timeline stage, one unit at a time; the text after it lays out as it types. `typed(stringTrack, options)` types a track instead (it brings its own timing, so no span), erasing back to what two strings share. `count(track, { format: numeral({ decimals: 2, suffix: " km" }), rate })` rolls digit columns; its `text()` is one line (no `width`, no `along`, no line breaks), and `align` holds an edge still. Gate `caret: { opacity: track(0).set(1, span(firstKeystroke)) }` to avoid `visible-at-zero`.
+  `typed(words, span | stage, { by: "chars" | "words", caret })` types strings and `run()`s over a span or timeline stage, one unit at a time; the text after it lays out as it types. `typed(stringTrack, options)` types a track instead (it brings its own timing, so no span), erasing back to what two strings share. `count(track, { format: numeral({ decimals: 2, suffix: " km" }), rate })` rolls digit columns; its `text()` is one line (no `width`, no `along`, no line breaks), and `align` holds an edge still. In the system fonts, where widths are only estimates, `typed` draws each typed prefix whole and shows one at a time instead of clipping one text (a clip cut at an estimated edge slices letters off in a wider font), so nothing is ever cut; the caret still sits at the estimated edge. Gate `caret: { opacity: track(0).set(1, span(firstKeystroke)) }` to avoid `visible-at-zero`.
 - **`param` (`svjeez/params`):** `export const params = { gap: param.number(40, { min: 10, max: 80 }) }` (or a Standard Schema) and default-export `(values) => scene(...)`. Pass `--param key=value` or `--params file.json`.
 - **`picture`:** `picture.from(bytesOrSvg)` / `picture.load(path)` / `picture.ref(href, size)` produce `PictureData`; pass `{ src }` to `picture({ src, ... })`.
 - **`shader` (`svjeez/fx`):** Needs `typegpu` + `unplugin-typegpu` and `svjeez/page` `mount`; `svg`/`frames` render fallback children.
@@ -157,6 +157,7 @@ All 24 codes from `RULES`:
 | `low-contrast` | Pick theme tokens with sufficient contrast against the flat background in **both** light and dark schemes, or enlarge text. |
 | `loop-seam` | Set `loop: false` for one-shots, or return entering/moving nodes to their `0s` state with `exit()` / `.rewind()`. |
 | `visible-at-zero` | Start opacity/scale tracks hidden (`enter()`), animate `fillOpacity` after `draw`, or gate `typed` caret opacity. |
+| `blank-still` | The `still` frame (reduced motion) shows almost nothing, often because it lands in the final fade-out: set `still` to an earlier moment, as in `still: t.done.at(-1)` or `still: 14.2`. |
 | `nothing-enters` | Info only: add `enter()` if the scene builds up; ignore for pure-motion loops. |
 | `wasted-motion` | Start the track at its value when the node first becomes visible (or stop animating after it leaves). |
 | `static` | Animate at least one property within `duration` (`duration: 0` is rejected). |

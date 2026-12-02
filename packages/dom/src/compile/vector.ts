@@ -36,7 +36,7 @@ const points = (value: string | undefined): Array<Vec> => {
 };
 
 const capOf = (value: string | undefined): StrokeProps["cap"] =>
-  value === "round" ? "round" : value === "square" ? "square" : "flat";
+  value === "round" ? "round" : value === "square" ? "square" : "butt";
 
 const joinOf = (value: string | undefined): StrokeProps["join"] =>
   value === "round" ? "round" : value === "bevel" ? "flat" : "sharp";

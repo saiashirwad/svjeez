@@ -78,8 +78,8 @@ export interface StrokeProps {
   /** One paint, or layers painted bottom to top (on a `shape()`); `none` leaves the stroke out. */
   readonly paint: Paints;
   readonly width?: Anim<number>;
-  /** How an open end is finished: cut flat at the end point, rounded, or squared off half a width past it. */
-  readonly cap?: "flat" | "round" | "square";
+  /** How an open end is finished: cut flat at the end point ("butt"), rounded, or squared off half a width past it. */
+  readonly cap?: "butt" | "round" | "square";
   /** How a corner is finished: a sharp point, rounded, or cut flat. */
   readonly join?: "sharp" | "round" | "flat";
   readonly dash?: ReadonlyArray<number>;

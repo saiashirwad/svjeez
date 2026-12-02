@@ -52,7 +52,7 @@ const hasSoftBlur = (node: SceneNode): boolean =>
 const hasMovingDashedTrim = (node: SceneNode): boolean =>
   node.kind === "shape" &&
   node.stroke?.dash !== undefined &&
-  node.stroke.cap !== "flat" &&
+  node.stroke.cap !== "butt" &&
   node.trim !== undefined &&
   (isLane(node.trim) || isLane(node.geometry));
 
@@ -77,7 +77,7 @@ export const svgWarnings = (scene: Scene): Array<SvgDiagnostic> => {
         warning: {
           severity: "warning",
           key: node.key,
-          message: `${nodeName(node)} uses a dashed stroke trimmed while it moves, which SVG draws differently: a dash that starts just past a moving end of the trim can show a sliver of its cap there. Flat caps, a still trim or no dash draw it exactly.`,
+          message: `${nodeName(node)} uses a dashed stroke trimmed while it moves, which SVG draws differently: a dash that starts just past a moving end of the trim can show a sliver of its cap there. Butt caps, a still trim or no dash draw it exactly.`,
           ...(node.source && { source: node.source }),
         },
         fix: "Keep it if the difference is fine for SVG, or draw it without a dashed stroke trimmed while it moves.",

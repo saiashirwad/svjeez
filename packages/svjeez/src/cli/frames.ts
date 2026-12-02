@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { Console, Effect, FileSystem } from "effect";
 import { Command, Flag } from "effect/cli";
 import { renderFrames } from "../frames";
+import { rateNote } from "../svg/rate";
 import { validateSvg } from "../svg/validate";
 import {
   PARAM_FLAGS,
@@ -87,9 +88,11 @@ export const frames = Command.make(
     });
 
     const length = `${Number(rendered.duration.toFixed(3))}s`;
+    const rate =
+      rendered.playbackRate === 1 ? "" : ` (${rateNote(rendered.duration, rendered.playbackRate)})`;
 
     yield* Console.log(
-      `${rendered.loops ? `loop ${length}` : `plays once, ${length}, last frame held`}, ${rendered.scheme}\n${pngs.map(({ path }) => path).join("\n")}`,
+      `${rendered.loops ? `loop ${length}` : `plays once, ${length}, last frame held`}${rate}, ${rendered.scheme}\n${pngs.map(({ path }) => path).join("\n")}`,
     );
   }),
 ).pipe(

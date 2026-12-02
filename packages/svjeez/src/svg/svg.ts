@@ -721,7 +721,7 @@ const strokeAttrs = (
     attrs["stroke-width"] = num(width);
   }
 
-  if (stroke.cap !== "flat") {
+  if (stroke.cap !== "butt") {
     attrs["stroke-linecap"] = stroke.cap;
   }
 
@@ -975,7 +975,7 @@ const trimHides = (node: ShapeNode): boolean =>
   node.stroke !== undefined &&
   node.trim !== undefined &&
   isLane(node.trim) &&
-  node.stroke.cap !== "flat" &&
+  node.stroke.cap !== "butt" &&
   node.trim.keys.some(({ value: [from, to] }) => to - from <= 0);
 
 const hidesStroke = (ctx: Ctx, node: SceneNode): boolean => {

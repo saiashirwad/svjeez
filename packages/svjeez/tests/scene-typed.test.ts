@@ -49,6 +49,37 @@ const partsOf = (model: Model.Scene) => {
 
 const held = <T>(a: T): T => a;
 
+const systemTyped = () =>
+  made(
+    () =>
+      text(
+        { key: "t", font: "mono", size: 14, fill: "#000000" },
+        typed("ship deploy --prod", span(0, 2)),
+      ),
+    3,
+  );
+
+describe("typed text in the system fonts", () => {
+  test("is never clipped, since its widths are estimates: each prefix is drawn whole and one shows at a time", () => {
+    const { words } = partsOf(systemTyped());
+
+    expect(words.length).toBe(18);
+    expect(words.every((node) => node.clip === undefined)).toBe(true);
+    const last = words.at(-1)!;
+
+    expect(last.lines[0]!.runs.map((run) => run.text).join("")).toBe("ship deploy --prod");
+    expect(emitSvg(systemTyped())).not.toContain("clip-path");
+    const shown = (t: number) =>
+      words
+        .filter((node) => valueAt(node.layers[0]!.opacity, t, blendNumber) === 1)
+        .map((node) => node.lines[0]!.runs[0]!.text);
+
+    expect(shown(0.5)).toHaveLength(1);
+    expect(shown(0.5)[0]!.length).toBeGreaterThan(0);
+    expect(shown(2.5)).toEqual(["ship deploy --prod"]);
+  });
+});
+
 /** What the clipped texts draw at `t`: each text up to where its clip ends. */
 const drawnAt = (model: Model.Scene, t: number): string =>
   partsOf(model)

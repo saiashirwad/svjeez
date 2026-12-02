@@ -210,6 +210,7 @@ export class Font {
   readonly #metrics: Metrics | undefined;
   readonly #options: FontOptions;
   readonly #estimate: Estimate | undefined;
+  readonly #restyles = new Map<string, Font>();
 
   constructor(
     bytes: Uint8Array | (() => FontBytes),
@@ -335,6 +336,31 @@ export class Font {
     this.#ensure();
 
     return this.#href?.length ?? 0;
+  }
+
+  /** A system font at another weight or slant: it embeds nothing, so the viewer picks or synthesises that face. */
+  restyled(weight: number, italic: boolean): Font {
+    if (this.#format !== "system") {
+      throw new SceneError(
+        `${this.family} is a font file, so it can't be restyled; load the face you want.`,
+      );
+    }
+    const key = `${weight} ${italic}`;
+    const known = this.#restyles.get(key);
+
+    if (known) {
+      return known;
+    }
+    const made = new Font(
+      this.#bytes,
+      "system",
+      { ...this.#options, weight, italic },
+      this.#estimate,
+    );
+
+    this.#restyles.set(key, made);
+
+    return made;
   }
 
   /** Whether glyph advances can be read from the file; if not, a run must bring its own `advances`. */
