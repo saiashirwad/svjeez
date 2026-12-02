@@ -1,10 +1,13 @@
 import { Command } from "@effect/ui";
 import { parse, tuningPitches } from "@svjeez/tab";
-import { Context, Effect, Layer, Schema, Stream } from "effect";
+import { Context, Effect, Layer, Schema, Stream, SubscriptionRef } from "effect";
 import { SyncStatus } from "tab-sync/client";
 import type { Direction, Dropped, Undone } from "tab-sync/client";
 import { connect, ReplicaLive } from "tab-sync/replica";
 import { Doc, measuresOf, Op, textOf } from "tab-sync/core";
+import { server } from "../product/api.ts";
+import { record } from "../product/local.ts";
+import { LibraryStore } from "../product/store.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 import { words } from "../doc/score.ts";
 
@@ -82,7 +85,11 @@ export const adopt = (model: TabPlayerModel, doc: Doc): TabPlayerModel => {
   return { ...next, sync: model.sync && { ...model.sync, shared: docOf(next) ?? doc } };
 };
 
-/** The page's connection to a score's room. Without `?score=` its streams are empty and `submit` does nothing. */
+/**
+ * The page's connection to a score's room. Without `?score=` its streams are empty and `submit` does nothing. With no
+ * server (`VITE_TAB_SYNC_URL` unset) the score is its replica in this browser: edits are final once saved, each
+ * is logged for the history, and `status` is `syncing` while a save is under way.
+ */
 export class Sync extends Context.Service<
   Sync,
   {
@@ -118,24 +125,45 @@ export class Sync extends Context.Service<
           undo: () => Effect.succeed({ done: false, skipped: 0 }),
         });
       }
-      const base = import.meta.env.VITE_TAB_SYNC_URL ?? "ws://localhost:1337";
+      const url = server();
+      const store = yield* LibraryStore;
       // The tab's id in the score's replica, which keys its undo history: kept for the tab's life, so a reload undoes
       // what the tab did before.
       const key = `tab-sync:tab:${state.id}`;
       const connection = yield* connect({
-        url: `${base}/scores/${encodeURIComponent(state.id)}/ws`,
+        url: url === undefined ? undefined : `${url}/scores/${encodeURIComponent(state.id)}/ws`,
         scoreId: state.id,
         tab: sessionStorage.getItem(key) ?? undefined,
+        settled: (settled) => Effect.provideService(record(state.id, settled), LibraryStore, store),
       });
+      // Requests of this page not yet saved.
+      const saving = yield* SubscriptionRef.make(0);
+      const saved = <A>(request: Effect.Effect<A>) =>
+        Effect.ensuring(
+          Effect.andThen(
+            SubscriptionRef.update(saving, (n) => n + 1),
+            request,
+          ),
+          SubscriptionRef.update(saving, (n) => n - 1),
+        );
 
       sessionStorage.setItem(key, connection.tab);
 
       return Sync.of({
         view: connection.view,
         dropped: connection.dropped,
-        status: connection.status,
-        submit: (base, ops, group) => connection.submit(base, ops, group ?? undefined),
-        undo: connection.undo,
+        status:
+          url === undefined
+            ? Stream.zipLatestAll(connection.status, SubscriptionRef.changes(saving)).pipe(
+                Stream.map(([now, busy]) => ({
+                  ...now,
+                  status: busy > 0 ? ("syncing" as const) : now.status,
+                })),
+                Stream.changesWith((a, b) => a.status === b.status && a.leader === b.leader),
+              )
+            : connection.status,
+        submit: (base, ops, group) => saved(connection.submit(base, ops, group ?? undefined)),
+        undo: (direction) => saved(connection.undo(direction)),
       });
     }),
   );
@@ -155,4 +183,7 @@ export class SubmitOps extends Command.Service<SubmitOps>()("sync/SubmitOps", {
 }
 
 /** `Sync` over the browser's IndexedDB, Web Locks and WebSocket, and the Command that sends edits through it. */
-export const SyncLive = Layer.provideMerge(SubmitOps.layer, Layer.provide(Sync.layer, ReplicaLive));
+export const SyncLive = Layer.provideMerge(
+  SubmitOps.layer,
+  Layer.provide(Sync.layer, Layer.mergeAll(ReplicaLive, LibraryStore.layer)),
+);

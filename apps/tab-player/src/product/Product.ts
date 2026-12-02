@@ -3,10 +3,12 @@ import { Html, HtmlSubscription } from "@effect/ui/html";
 import { ToastProvider } from "@effect/ui-kit";
 import { Effect, Layer, Option, Schema } from "effect";
 import { notice, TabPlayer } from "../app/TabPlayer.ts";
-import { base, call } from "./api.ts";
+import { base, call, server } from "./api.ts";
 import { Banner, Lead, Missing, Tail } from "./Bar.ts";
 import { untouchedSeed } from "./bootstrap.ts";
 import { Library } from "./Library.ts";
+import { LocalFiles, LocalScore } from "./LocalScore.ts";
+import { makeScore, readScores, removeScore, BLANK, writeScores } from "./local.ts";
 import { Entry, Me, ProductMessage, ProductModel, ScoreItem, Share, Token } from "./model.ts";
 import { applyMutation, drain, enqueue, Mutation, requestOf, waiting } from "./queue.ts";
 import { LibraryStore } from "./store.ts";
@@ -82,7 +84,7 @@ const Download = Command.make(
   { args: { id: Schema.String, name: Schema.String } },
   ({ id, name }) =>
     Effect.tryPromise(async () => {
-      const response = await fetch(`${base}/scores/${encodeURIComponent(id)}/export`, {
+      const response = await fetch(`${base()}/scores/${encodeURIComponent(id)}/export`, {
         credentials: "include",
       });
 
@@ -102,6 +104,29 @@ const Download = Command.make(
       }),
     ),
 );
+
+/** Opens the file picker; the files come back as text, none if it was dismissed. */
+const PickFiles = Command.make("PickFiles", { args: { accept: Schema.String } }, ({ accept }) =>
+  Effect.callback<ProductMessage>((resume) => {
+    const input = document.createElement("input");
+
+    input.type = "file";
+    input.accept = accept;
+    input.multiple = true;
+    input.onchange = () =>
+      void Promise.all(
+        [...(input.files ?? [])].map(async (file) => ({
+          name: file.name,
+          text: await file.text(),
+        })),
+      ).then((files) => resume(Effect.succeed(ProductMessage.GotFiles({ files }))));
+    input.oncancel = () => resume(Effect.succeed(ProductMessage.GotFiles({ files: [] })));
+    input.click();
+  }),
+);
+
+/** What `main.ts` sends when files are dropped on the page. */
+const Dropped = Schema.Struct({ name: Schema.String, text: Schema.String });
 
 const Shares = Schema.Struct({ shares: Schema.Array(Share) });
 const Tokens = Schema.Struct({ tokens: Schema.Array(Token) });
@@ -141,82 +166,116 @@ export class SyncLibrary extends Command.Service<SyncLibrary>()("product/SyncLib
         json === undefined ? null : Option.getOrNull(Schema.decodeOption(CachedScores)(json)),
       );
 
-      return ({ mutation, create, cached, go }) =>
+      // With no server the library is the list in the store: changes are made at once, and nothing is queued.
+      const onDevice = ({
+        mutation,
+        create,
+        go,
+      }: {
+        mutation: Mutation | undefined;
+        create: string | undefined;
+        go: string | undefined;
+      }) =>
         Effect.gen(function* () {
-          const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
-          const change: Mutation | undefined =
-            create === undefined ? mutation : { _tag: "Create", id, title: create };
+          let target = go;
 
-          if (change !== undefined) {
-            yield* enqueue(change);
-            yield* store.write(
-              "scores",
-              JSON.stringify(applyMutation((yield* cachedScores) ?? [], change, Date.now())),
-            );
-          }
-          if (change?._tag === "Create") {
-            // The room's first doc, so the new score opens and takes edits before the server has it.
-            yield* replicas.save(change.id, {
-              client: crypto.randomUUID(),
-              state: {
-                ...initial(),
-                seq: 0,
-                confirmed: { measures: ["q r |"], tuning: ["E", "B", "G", "D", "A", "E"] },
-              },
-            });
-          }
-          const target =
-            go ??
-            (change?._tag === "Create" && create !== undefined
-              ? `/?score=${change.id}`
-              : undefined);
-
-          if (cached !== true) {
-            const sending = drain((next) => {
-              const { method, path, body } = requestOf(next);
-
-              return call(method, path, body);
-            });
-
-            yield* target === undefined ? sending : Effect.timeoutOption(sending, "3 seconds");
-          }
-          const left = (yield* waiting).map(({ mutation: queued }) => queued);
-          const offline = target !== undefined || cached === true;
-          const [me, list] = offline
-            ? [undefined, undefined]
-            : yield* Effect.all([call("GET", "/me"), call("GET", "/scores")], { concurrency: 2 });
-          const fresh = Option.filter(
-            Schema.decodeUnknownOption(Me)(me?.data),
-            () => me?.status === 200,
-          );
-          const listed = Option.filter(
-            Schema.decodeUnknownOption(Schema.Struct({ scores: Schema.Array(ScoreItem) }))(
-              list?.data,
-            ),
-            () => list?.status === 200,
-          );
-          const scores = Option.match(listed, {
-            onSome: ({ scores: all }) =>
-              left.reduce((now, queued) => applyMutation(now, queued, Date.now()), all),
-            onNone: () => undefined,
-          });
-
-          if (Option.isSome(fresh)) {
-            yield* store.write("me", JSON.stringify(fresh.value));
-          }
-          if (scores !== undefined) {
-            yield* store.write("scores", JSON.stringify(scores));
+          if (create !== undefined) {
+            target = `/?score=${yield* makeScore(create, BLANK)}`;
+          } else if (mutation?._tag === "Delete") {
+            yield* removeScore(mutation.id);
+          } else if (mutation !== undefined) {
+            yield* writeScores(applyMutation(yield* readScores, mutation, Date.now()));
           }
           if (target !== undefined) {
             yield* Effect.sync(() => location.assign(target));
           }
 
-          return ProductMessage.Loaded({
-            me: Option.getOrNull(fresh) ?? (yield* cachedMe),
-            scores: scores ?? (yield* cachedScores),
-            waiting: left.length,
-          });
-        }).pipe(Effect.provideService(LibraryStore, store));
+          return ProductMessage.Loaded({ me: null, scores: yield* readScores, waiting: 0 });
+        }).pipe(
+          Effect.provideService(LibraryStore, store),
+          Effect.provideService(ReplicaStore, replicas),
+        );
+
+      return ({ mutation, create, cached, go }) =>
+        server() === undefined
+          ? onDevice({ mutation, create, go })
+          : Effect.gen(function* () {
+              const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+              const change: Mutation | undefined =
+                create === undefined ? mutation : { _tag: "Create", id, title: create };
+
+              if (change !== undefined) {
+                yield* enqueue(change);
+                yield* store.write(
+                  "scores",
+                  JSON.stringify(applyMutation((yield* cachedScores) ?? [], change, Date.now())),
+                );
+              }
+              if (change?._tag === "Create") {
+                // The room's first doc, so the new score opens and takes edits before the server has it.
+                yield* replicas.save(change.id, {
+                  client: crypto.randomUUID(),
+                  state: {
+                    ...initial(),
+                    seq: 0,
+                    confirmed: { measures: ["q r |"], tuning: ["E", "B", "G", "D", "A", "E"] },
+                  },
+                });
+              }
+              const target =
+                go ??
+                (change?._tag === "Create" && create !== undefined
+                  ? `/?score=${change.id}`
+                  : undefined);
+
+              if (cached !== true) {
+                const sending = drain((next) => {
+                  const { method, path, body } = requestOf(next);
+
+                  return call(method, path, body);
+                });
+
+                yield* target === undefined ? sending : Effect.timeoutOption(sending, "3 seconds");
+              }
+              const left = (yield* waiting).map(({ mutation: queued }) => queued);
+              const offline = target !== undefined || cached === true;
+              const [me, list] = offline
+                ? [undefined, undefined]
+                : yield* Effect.all([call("GET", "/me"), call("GET", "/scores")], {
+                    concurrency: 2,
+                  });
+              const fresh = Option.filter(
+                Schema.decodeUnknownOption(Me)(me?.data),
+                () => me?.status === 200,
+              );
+              const listed = Option.filter(
+                Schema.decodeUnknownOption(Schema.Struct({ scores: Schema.Array(ScoreItem) }))(
+                  list?.data,
+                ),
+                () => list?.status === 200,
+              );
+              const scores = Option.match(listed, {
+                onSome: ({ scores: all }) =>
+                  left.reduce((now, queued) => applyMutation(now, queued, Date.now()), all),
+                onNone: () => undefined,
+              });
+
+              if (Option.isSome(fresh)) {
+                yield* store.write("me", JSON.stringify(fresh.value));
+              }
+              if (scores !== undefined) {
+                yield* store.write("scores", JSON.stringify(scores));
+              }
+              if (target !== undefined) {
+                yield* Effect.sync(() => location.assign(target));
+              }
+
+              return ProductMessage.Loaded({
+                me: Option.getOrNull(fresh) ?? (yield* cachedMe),
+                scores: scores ?? (yield* cachedScores),
+                waiting: left.length,
+              });
+            }).pipe(Effect.provideService(LibraryStore, store));
     }),
   );
 }
@@ -233,7 +292,7 @@ const change = (model: ProductModel, mutation: Mutation) =>
 const fromUrl = (): ProductModel => {
   const query = new URLSearchParams(location.search);
   const scoreId = query.get("score");
-  const local = query.has("local");
+  const local = server() === undefined;
 
   return {
     scoreId: scoreId === "" ? null : scoreId,
@@ -243,7 +302,7 @@ const fromUrl = (): ProductModel => {
     scores: null,
     waiting: 0,
     // With no score in the address the library is the first thing there is.
-    drawer: !local && (scoreId === null || scoreId === ""),
+    drawer: scoreId === null || scoreId === "",
     query: "",
     rename: null,
     deleting: null,
@@ -277,7 +336,7 @@ export const Product = ProductDef.make({
     const model = fromUrl();
 
     return model.local
-      ? $.set(model)
+      ? $.set(model).run(SyncLibrary.make({}))
       : $.set(model)
           .run(SyncLibrary.make({ cached: true }))
           .run(SyncLibrary.make({}));
@@ -286,6 +345,13 @@ export const Product = ProductDef.make({
     const { model } = $;
     const current = model.scores?.find((score) => score.id === model.scoreId);
     const toast = (title: string, error = false) => $.send(ToastProvider, notice(title, error));
+    // The score's edits: from the Worker's log, or this device's.
+    const entries =
+      model.scoreId === null
+        ? undefined
+        : model.local
+          ? LocalScore.make({ what: "history", id: model.scoreId })
+          : Call.make({ to: `GET /scores/${model.scoreId}/history`, tag: "history" });
 
     return ProductMessage.match(message, {
       Replied: ({ tag, key, status, data }) => {
@@ -346,9 +412,11 @@ export const Product = ProductDef.make({
               onNone: () => $,
             });
           case "restored":
-            return $.evolve({ preview: null })
-              .run(Call.make({ to: `GET /scores/${model.scoreId}/history`, tag: "history" }))
-              .send(ToastProvider, notice(`Restored version ${key}`));
+            return (
+              entries === undefined
+                ? $.evolve({ preview: null })
+                : $.evolve({ preview: null }).run(entries)
+            ).send(ToastProvider, notice(`Restored version ${key}`));
           default:
             return $;
         }
@@ -446,16 +514,12 @@ export const Product = ProductDef.make({
 
         return panel === "share" && model.scoreId !== null
           ? opened.run(Call.make({ to: `GET /scores/${model.scoreId}/shares`, tag: "shares" }))
-          : panel === "history" && model.scoreId !== null
-            ? opened.run(Call.make({ to: `GET /scores/${model.scoreId}/history`, tag: "history" }))
+          : panel === "history" && entries !== undefined
+            ? opened.run(entries)
             : opened;
       },
       OpenedHistory: () =>
-        model.scoreId === null
-          ? $
-          : $.evolve({ panel: "history", drawer: false }).run(
-              Call.make({ to: `GET /scores/${model.scoreId}/history`, tag: "history" }),
-            ),
+        entries === undefined ? $ : $.evolve({ panel: "history", drawer: false }).run(entries),
       ClosedPanel: () => $.evolve({ panel: null }),
       ChoseMode: ({ mode }) =>
         mode === "tokens"
@@ -505,25 +569,41 @@ export const Product = ProductDef.make({
         ),
       ClickedCopy: ({ text }) => $.run(Copy.make({ text })),
       ClickedVersion: ({ seq }) =>
-        $.run(Call.make({ to: `GET /scores/${model.scoreId}/at/${seq}`, tag: "version" })),
+        model.scoreId !== null && model.local
+          ? $.run(LocalScore.make({ what: "version", id: model.scoreId, seq }))
+          : $.run(Call.make({ to: `GET /scores/${model.scoreId}/at/${seq}`, tag: "version" })),
       ClickedRestore: () =>
         model.preview === null
           ? $
-          : $.run(
-              Call.make({
-                to: `POST /scores/${model.scoreId}/restore`,
-                tag: "restored",
-                key: String(model.preview.seq),
-                body: { seq: model.preview.seq },
-              }),
-            ),
+          : model.scoreId !== null && model.local
+            ? $.run(LocalScore.make({ what: "restore", id: model.scoreId, seq: model.preview.seq }))
+            : $.run(
+                Call.make({
+                  to: `POST /scores/${model.scoreId}/restore`,
+                  tag: "restored",
+                  key: String(model.preview.seq),
+                  body: { seq: model.preview.seq },
+                }),
+              ),
       ClickedBackToLatest: () => $.evolve({ preview: null }),
       ClickedDownload: () =>
         model.scoreId === null
           ? $
           : $.evolve({ panel: null }).run(
-              Download.make({ id: model.scoreId, name: current?.title || "score" }),
+              model.local
+                ? LocalFiles.make({ what: "download", id: model.scoreId })
+                : Download.make({ id: model.scoreId, name: current?.title || "score" }),
             ),
+      ClickedExportAll: () => $.evolve({ panel: null }).run(LocalFiles.make({ what: "backup" })),
+      ClickedImport: ({ accept }) => $.evolve({ panel: null }).run(PickFiles.make({ accept })),
+      GotFiles: ({ files }) =>
+        files.length === 0
+          ? $
+          : $.evolve({ panel: null }).run(LocalFiles.make({ what: "import", files })),
+      ImportDone: ({ ok, message, open }) =>
+        ok && open !== null
+          ? $.run(Go.make({ href: `/?score=${encodeURIComponent(open)}` }))
+          : toast(message, !ok),
       PressedEscape: () =>
         model.panel !== null
           ? $.evolve({ panel: null })
@@ -539,19 +619,25 @@ export const Product = ProductDef.make({
   subscriptions: ({ model }) => [
     !model.local &&
       HtmlSubscription.onCustomEvent("tab-player:online", () => ProductMessage.CameOnline()),
-    !model.local &&
-      HtmlSubscription.onDocument(
-        "keydown",
-        ({ key, shift, meta, ctrl }) =>
-          (meta || ctrl) && !shift && key.toLowerCase() === "o"
-            ? ProductMessage.ToggledDrawer()
-            : (meta || ctrl) && shift && key.toLowerCase() === "h"
-              ? ProductMessage.OpenedHistory()
-              : key === "Escape"
-                ? ProductMessage.PressedEscape()
-                : undefined,
-        { preventDefault: true },
+    model.local &&
+      HtmlSubscription.onCustomEvent("tab-player:dropped", ({ detail }) =>
+        Option.match(Schema.decodeUnknownOption(Schema.Array(Dropped))(detail), {
+          onSome: (files) => ProductMessage.GotFiles({ files }),
+          onNone: () => undefined,
+        }),
       ),
+    HtmlSubscription.onDocument(
+      "keydown",
+      ({ key, shift, meta, ctrl }) =>
+        (meta || ctrl) && !shift && key.toLowerCase() === "o"
+          ? ProductMessage.ToggledDrawer()
+          : (meta || ctrl) && shift && key.toLowerCase() === "h"
+            ? ProductMessage.OpenedHistory()
+            : key === "Escape"
+              ? ProductMessage.PressedEscape()
+              : undefined,
+      { preventDefault: true },
+    ),
   ],
   view: (h, model) => {
     const role = model.scores?.find((score) => score.id === model.scoreId)?.role;
@@ -560,13 +646,13 @@ export const Product = ProductDef.make({
       TabPlayer(h, {
         props: { readOnly: role === "viewer", preview: model.preview },
         slots: {
-          lead: !model.local && Lead(h, model),
-          tail: !model.local && Tail(h, model, role),
+          lead: Lead(h, model),
+          tail: Tail(h, model, role),
         },
       }),
-      !model.local && Library(h, model),
-      !model.local && Banner(h, model, role),
-      !model.local && !model.drawer && Missing(h, model),
+      Library(h, model),
+      Banner(h, model, role),
+      !model.drawer && Missing(h, model),
       model.badLink &&
         !model.drawer &&
         h.div

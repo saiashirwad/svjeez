@@ -7,6 +7,9 @@ import { SoundLive } from "../audio/Sound.ts";
 import { PlaybackLive } from "../stage/playback.ts";
 import { SyncLive } from "../sync/sync.ts";
 import { LibraryLive, Product } from "../product/Product.ts";
+import { LocalLive } from "../product/LocalScore.ts";
+import { LibraryStore } from "../product/store.ts";
+import { ReplicaStore } from "tab-sync/replica";
 
 /** The page: the player in its library and account, and the toasts they post, over one player and one drawing cache. */
 const AppNoDeps = Html.component({
@@ -41,7 +44,11 @@ export const App = AppNoDeps.pipe(
     Layer.mergeAll(
       Layer.provideMerge(SoundLive, PlaybackLive),
       DrawTab.layer,
-      SyncLive,
+      // The commands over this device's history and files need the page's `Sync`, to make a restore an edit of it.
+      Layer.provideMerge(
+        Layer.provide(LocalLive, Layer.mergeAll(LibraryStore.layer, ReplicaStore.layer)),
+        SyncLive,
+      ),
       LibraryLive,
     ),
   ),

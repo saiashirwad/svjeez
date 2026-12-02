@@ -69,7 +69,7 @@ export type AccountMode = typeof AccountMode.Type;
 export const ProductModel = Schema.Struct({
   /** The score in the address, if any. */
   scoreId: Schema.NullOr(Schema.String),
-  /** `?local=1`: no accounts, no library, no sync. */
+  /** No server (`VITE_TAB_SYNC_URL` is unset): the library and the scores live in this browser, and there is no account. */
   local: Schema.Boolean,
   /** The address held a share link that did not open. */
   badLink: Schema.Boolean,
@@ -142,6 +142,12 @@ export const ProductMessage = UiSchema.TaggedEnum({
   ClickedRestore: {},
   ClickedBackToLatest: {},
   ClickedDownload: {},
+  ClickedExportAll: {},
+  /** Opens the file picker for `accept`: tab text, or a library backup. */
+  ClickedImport: { accept: Schema.String },
+  /** Files to import: the ones picked, or dropped on the page. */
+  GotFiles: { files: Schema.Array(Schema.Struct({ name: Schema.String, text: Schema.String })) },
+  ImportDone: { ok: Schema.Boolean, message: Schema.String, open: Schema.NullOr(Schema.String) },
   OpenedHistory: {},
   PressedEscape: {},
   CopyDone: { ok: Schema.Boolean },

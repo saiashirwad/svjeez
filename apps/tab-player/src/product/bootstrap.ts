@@ -1,7 +1,8 @@
 import { diffOps, measuresOf } from "tab-sync/core";
 import { Effect, Schema } from "effect";
 import { LONG_SONG, TUNINGS, words } from "../doc/score.ts";
-import { call } from "./api.ts";
+import { call, server } from "./api.ts";
+import { bootstrapLocal } from "./local.ts";
 import { Me, ScoreItem } from "./model.ts";
 import { drain, requestOf } from "./queue.ts";
 
@@ -51,15 +52,16 @@ export const untouchedSeed = Effect.gen(function* () {
  * What runs before the page mounts, so the sync connection finds a session: signs in as a guest if there is none, opens
  * a share link (`?share=`) by replacing it with `?score=`, and, with no score in the address, gives a library with
  * nothing in it a first score, once: `tab-player:seeded` in localStorage says this browser has had one, so a guest
- * that signing out made starts empty. `?local=1` skips all of it. The changes made offline (see `drain`) are sent
+ * that signing out made starts empty. The changes made offline (see `drain`) are sent
  * first, so a score made offline exists on the server before its connection asks for it. With no connection none
- * of the rest does anything: a session that cannot be checked is not replaced by a new guest.
+ * of the rest does anything: a session that cannot be checked is not replaced by a new guest. With no server (see
+ * `server`) none of it happens: `bootstrapLocal` makes sure the library has a score and the address names one.
  */
 export const bootstrap = Effect.gen(function* () {
   const query = new URLSearchParams(location.search);
 
-  if (query.has("local")) {
-    return;
+  if (server() === undefined) {
+    return yield* bootstrapLocal;
   }
   yield* drain((mutation) => {
     const { method, path, body } = requestOf(mutation);

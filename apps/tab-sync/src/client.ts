@@ -339,6 +339,35 @@ export const undoOrRedo = (state: State, tab: string, direction: Direction, id: 
   };
 };
 
+/** An edit of a replica with no server, made final: the seq it got, the op, and the ops that take it back. */
+export interface Settled {
+  readonly seq: number;
+  readonly op: Op;
+  readonly undo: ReadonlyArray<Op>;
+}
+
+/**
+ * Makes every pending edit final, as a server would: each applies to the confirmed doc in turn and takes the next seq.
+ * One that does not apply is dropped (the view had passed over it already). The view, and so the undo stacks, do not
+ * change. For a replica with no server to confirm anything.
+ */
+export const settle = (state: State) => {
+  let { confirmed, seq } = state;
+  const settled: Array<Settled> = [];
+
+  for (const { op } of state.pending) {
+    const applied = apply(confirmed, op);
+
+    if (applied.ok) {
+      seq++;
+      settled.push({ seq, op, undo: invert(confirmed, op, applied.doc) });
+      confirmed = applied.doc;
+    }
+  }
+
+  return { state: { ...state, confirmed, seq, pending: [], sent: undefined }, settled };
+};
+
 export interface Sending {
   readonly state: State;
   readonly submit: typeof Submit.Type | undefined;

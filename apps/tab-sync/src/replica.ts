@@ -32,12 +32,13 @@ import {
   Link,
   next,
   receive,
+  settle,
   State,
   statusOf,
   undoOrRedo,
   view,
 } from "./client.ts";
-import type { SyncStatus, Undone } from "./client.ts";
+import type { Settled, SyncStatus, Undone } from "./client.ts";
 import { Doc, Op } from "./core.ts";
 import { ClientMessage, ServerMessage } from "./protocol.ts";
 
@@ -52,6 +53,7 @@ const memory = () => {
   return ReplicaStore.of({
     load: (scoreId) => Effect.sync(() => Option.fromNullishOr(kept.get(scoreId))),
     save: (scoreId, saved) => Effect.sync(() => void kept.set(scoreId, saved)),
+    remove: (scoreId) => Effect.sync(() => void kept.delete(scoreId)),
   });
 };
 
@@ -71,6 +73,8 @@ export class ReplicaStore extends Context.Service<
     readonly load: (scoreId: string) => Effect.Effect<Option.Option<Saved>>;
     /** Resolves once the transaction is committed. */
     readonly save: (scoreId: string, saved: Saved) => Effect.Effect<void>;
+    /** Forgets a score's replica. */
+    readonly remove: (scoreId: string) => Effect.Effect<void>;
   }
 >()("tab-sync/ReplicaStore") {
   static readonly memory = Layer.sync(ReplicaStore, memory);
@@ -183,6 +187,15 @@ export class ReplicaStore extends Context.Service<
             transaction.objectStore("replicas").put(Schema.encodeSync(Saved)(saved), scoreId);
             transaction.oncomplete = () => resume(Effect.void);
             // A failed write is not retried: the next change writes the whole replica again.
+            transaction.onerror = () => resume(Effect.void);
+            transaction.onabort = () => resume(Effect.void);
+          }).pipe(Effect.catchDefect(() => Effect.void)),
+        remove: (scoreId) =>
+          Effect.callback<void>((resume) => {
+            const transaction = db.transaction("replicas", "readwrite");
+
+            transaction.objectStore("replicas").delete(scoreId);
+            transaction.oncomplete = () => resume(Effect.void);
             transaction.onerror = () => resume(Effect.void);
             transaction.onabort = () => resume(Effect.void);
           }).pipe(Effect.catchDefect(() => Effect.void)),
@@ -429,17 +442,31 @@ type Work =
  * and keeps it open: after a drop it reconnects with a backoff, saying the last seq it saw (`since`) so the server
  * sends the ops it missed before the Snapshot, rebases the pending edits over what others did and sends them again.
  * The connection ends with the scope, and the lead passes to the next tab.
+ *
+ * With no `url` there is no server: the replica is the score. A score this browser never had starts as one empty
+ * measure in standard tuning, the leader makes each edit final at once (see `settle`), and `settled` is told of
+ * them, saved before the edit is answered, to keep a log of them.
  */
 export const connect = Effect.fn("tab-sync.connect")(function* (options: {
-  readonly url: string;
+  readonly url: string | undefined;
   readonly scoreId: string;
   readonly tab: string | undefined;
+  readonly settled?: (settled: ReadonlyArray<Settled>) => Effect.Effect<void>;
 }) {
   const store = yield* ReplicaStore;
   const tabs = yield* Tabs;
   const socket = yield* Socket;
   const loaded = yield* store.load(options.scoreId);
-  const saved = Option.getOrElse(loaded, () => ({ client: crypto.randomUUID(), state: initial() }));
+  const blank: State =
+    options.url === undefined
+      ? {
+          ...initial(),
+          seq: 0,
+          confirmed: { measures: ["q r |"], tuning: ["E", "B", "G", "D", "A", "E"] },
+        }
+      : initial();
+  const kept = Option.filter(loaded, ({ state: { seq } }) => seq >= 0 || options.url !== undefined);
+  const saved = Option.getOrElse(kept, () => ({ client: crypto.randomUUID(), state: blank }));
   // The tab's own history, unless another tab holds it; else the one a closed tab left, used last first; else a new one.
   const candidates = [
     ...(options.tab === undefined ? [] : [options.tab]),
@@ -526,6 +553,14 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
         };
         answers.push({ id: request.id, done: done.done, skipped: done.skipped });
       }
+      if (options.url === undefined) {
+        const final = settle(current);
+
+        current = final.state;
+        if (final.settled.length > 0) {
+          yield* options.settled?.(final.settled) ?? Effect.void;
+        }
+      }
       const sending = send === undefined ? { state: current, submit: undefined } : next(current);
 
       if (current !== before) {
@@ -558,29 +593,30 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
 
   const setLink = (to: Link) => Effect.andThen(SubscriptionRef.set(link, to), share);
 
-  const session = Effect.gen(function* () {
-    const { seq } = yield* SubscriptionRef.get(state);
-    const target = new URL(options.url);
+  const session = (url: string) =>
+    Effect.gen(function* () {
+      const { seq } = yield* SubscriptionRef.get(state);
+      const target = new URL(url);
 
-    target.searchParams.set("client", client);
-    if (seq >= 0) {
-      target.searchParams.set("since", String(seq));
-    }
-    yield* socket.open(target.href).pipe(
-      Stream.runForEach((event) =>
-        event._tag === "Opened"
-          ? Effect.andThen(
-              Effect.sync(() => {
-                send = event.send;
-              }),
-              setLink("open"),
-            )
-          : Queue.offer(work, { _tag: "Received", message: event.message }),
-      ),
-    );
-    send = undefined;
-    yield* setLink("closed");
-  });
+      target.searchParams.set("client", client);
+      if (seq >= 0) {
+        target.searchParams.set("since", String(seq));
+      }
+      yield* socket.open(target.href).pipe(
+        Stream.runForEach((event) =>
+          event._tag === "Opened"
+            ? Effect.andThen(
+                Effect.sync(() => {
+                  send = event.send;
+                }),
+                setLink("open"),
+              )
+            : Queue.offer(work, { _tag: "Received", message: event.message }),
+        ),
+      );
+      send = undefined;
+      yield* setLink("closed");
+    });
 
   const lead = Effect.gen(function* () {
     yield* tabs.lead(options.scoreId);
@@ -598,13 +634,20 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
       }
     });
     yield* channel.post({ _tag: "Leader" });
+    const { url } = options;
+
+    if (url === undefined) {
+      yield* SubscriptionRef.set(link, "open");
+      yield* share;
+      return yield* serve;
+    }
     yield* share;
     yield* Effect.all(
       [
         serve,
         Effect.gen(function* () {
           while (true) {
-            yield* session;
+            yield* session(url);
             // The backoff, cut short when the browser is back online.
             yield* Effect.raceFirst(
               Effect.sleep(Math.min(30_000, 250 * 2 ** attempt++)),

@@ -261,30 +261,49 @@ const Versions = (h: H, model: ProductModel, role: Role | undefined) =>
             h.span
               .class("muted")
               .children(
-                `${entry.user === model.me?.id ? "You" : entry.user === "" ? "Earlier" : "Someone"} · ${ago(entry.at)}`,
+                `${model.local || entry.user === model.me?.id ? "You" : entry.user === "" ? "Earlier" : "Someone"} · ${ago(entry.at)}`,
               ),
           ),
       ),
     ),
     role === "viewer" &&
       h.p.class("muted", "note").children("Viewers can look back but not restore."),
+    model.local &&
+      h.p
+        .class("muted", "note")
+        .children("Edits made on this device. The last 2000 of each score are kept."),
   );
 
-const Scoremenu = (h: H) =>
-  h.div
-    .class("stack-v", "tight")
-    .children(
+const Scoremenu = (h: H, local: boolean) =>
+  h.div.class("stack-v", "tight").children(
+    h.button
+      .class("row")
+      .attrs({ type: "button" })
+      .on("click", ProductMessage.OpenedHistory())
+      .children(Icon(h, "history"), "History", h.kbd.children("⇧⌘H")),
+    h.button
+      .class("row")
+      .attrs({ type: "button" })
+      .on("click", ProductMessage.ClickedDownload())
+      .children(Icon(h, "download"), "Download .txt"),
+    local && [
       h.button
         .class("row")
         .attrs({ type: "button" })
-        .on("click", ProductMessage.OpenedHistory())
-        .children(Icon(h, "history"), "History", h.kbd.children("⇧⌘H")),
+        .on("click", ProductMessage.ClickedImport({ accept: ".txt,.tab,text/plain" }))
+        .children("Import .txt"),
       h.button
         .class("row")
         .attrs({ type: "button" })
-        .on("click", ProductMessage.ClickedDownload())
-        .children(Icon(h, "download"), "Download .txt"),
-    );
+        .on("click", ProductMessage.ClickedExportAll())
+        .children("Export all"),
+      h.button
+        .class("row")
+        .attrs({ type: "button" })
+        .on("click", ProductMessage.ClickedImport({ accept: ".json,application/json" }))
+        .children("Import backup"),
+    ],
+  );
 
 /** The left of the bar: the library and the score's name. */
 export const Lead = (h: H, model: ProductModel) =>
@@ -316,7 +335,8 @@ export const Tail = (h: H, model: ProductModel, role: Role | undefined) => {
 
   return h.div.class("tail").children(
     role === "viewer" && h.span.class("badge", "view-only").children("View only"),
-    model.scoreId !== null &&
+    !model.local &&
+      model.scoreId !== null &&
       role === "owner" &&
       h.div.class("popover").children(
         h.button
@@ -338,22 +358,23 @@ export const Tail = (h: H, model: ProductModel, role: Role | undefined) => {
           })
           .on("click", ProductMessage.TogglePanel({ panel: "score" }))
           .children(Icon(h, "more")),
-        Drop(h, open === "score", 220, Scoremenu(h)),
+        Drop(h, open === "score", 220, Scoremenu(h, model.local)),
         Drop(h, open === "history", 360, Versions(h, model, role)),
       ),
-    h.div.class("popover").children(
-      h.button
-        .class("avatar", guest && "guest")
-        .attrs({
-          type: "button",
-          title: "Account",
-          "aria-label": "Account",
-          "aria-expanded": String(open === "account"),
-        })
-        .on("click", ProductMessage.TogglePanel({ panel: "account" }))
-        .children(guest ? "G" : (model.me?.email?.[0]?.toUpperCase() ?? "?")),
-      Drop(h, open === "account", 300, Account(h, model)),
-    ),
+    !model.local &&
+      h.div.class("popover").children(
+        h.button
+          .class("avatar", guest && "guest")
+          .attrs({
+            type: "button",
+            title: "Account",
+            "aria-label": "Account",
+            "aria-expanded": String(open === "account"),
+          })
+          .on("click", ProductMessage.TogglePanel({ panel: "account" }))
+          .children(guest ? "G" : (model.me?.email?.[0]?.toUpperCase() ?? "?")),
+        Drop(h, open === "account", 300, Account(h, model)),
+      ),
   );
 };
 

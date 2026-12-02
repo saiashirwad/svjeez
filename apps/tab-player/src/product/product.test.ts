@@ -5,6 +5,7 @@ import { ToastProvider } from "@effect/ui-kit";
 import { Effect } from "effect";
 import { initialModel, TabPlayerMessage } from "../app/state.ts";
 import { LoadFonts, RestoreSound, TabPlayer } from "../app/TabPlayer.ts";
+import { LocalFiles, LocalScore } from "./LocalScore.ts";
 import { Call, Go, Product, SignIn, SyncLibrary } from "./Product.ts";
 import { ProductMessage } from "./model.ts";
 
@@ -96,6 +97,8 @@ describe("a read-only TabPlayer", () => {
 
 describe("the library and account", () => {
   beforeAll(() => {
+    // The page with a server: the library is the Worker's.
+    process.env.VITE_TAB_SYNC_URL = "ws://localhost:1337";
     Object.defineProperty(globalThis, "location", {
       configurable: true,
       value: {
@@ -106,6 +109,7 @@ describe("the library and account", () => {
     });
   });
   afterAll(() => {
+    Reflect.deleteProperty(process.env, "VITE_TAB_SYNC_URL");
     Reflect.deleteProperty(globalThis, "location");
   });
 
@@ -297,5 +301,100 @@ describe("the library and account", () => {
         toast: { id: "notice", title: "only the owner can do that", type: "error", timeout: 6000 },
       });
       expect(s.model.scores?.length).toBe(2);
+    }).pipe(Effect.scoped, Effect.runPromise));
+});
+
+describe("the library with no server", () => {
+  beforeAll(() => {
+    Object.defineProperty(globalThis, "location", {
+      configurable: true,
+      value: { search: "?score=abc", href: "http://localhost:5192/?score=abc" },
+    });
+  });
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, "location");
+  });
+
+  const start = Effect.gen(function* () {
+    const s = yield* Story.make(Product, {});
+
+    s.resolve(SyncLibrary, loaded(null, [score("abc", "owner", "Riff")]));
+
+    return s;
+  });
+
+  test("history, a version and its restore are asked of this device, not the Worker", () =>
+    Effect.gen(function* () {
+      const s = yield* start;
+
+      expect(s.model.local).toBe(true);
+      s.send(ProductMessage.OpenedHistory())
+        .expectExact(LocalScore.make({ what: "history", id: "abc" }))
+        .resolve(LocalScore, replied("history", { entries: [] }));
+      s.send(ProductMessage.ClickedVersion({ seq: 3 }))
+        .expectExact(LocalScore.make({ what: "version", id: "abc", seq: 3 }))
+        .resolve(
+          LocalScore,
+          replied("version", {
+            seq: 3,
+            doc: { measures: ["q 1/6 |"], tuning: ["E", "B", "G", "D", "A", "E"] },
+          }),
+        );
+      expect(s.model.preview?.seq).toBe(3);
+      s.send(ProductMessage.ClickedRestore())
+        .expectExact(LocalScore.make({ what: "restore", id: "abc", seq: 3 }))
+        .resolve(LocalScore, replied("restored", null, 200, "3"));
+      // The restore says so, and the history is read again.
+      s.sent(ToastProvider, {
+        _tag: "RequestedAdd",
+        toast: { id: "notice", title: "Restored version 3", type: "info", timeout: 4000 },
+      });
+      s.expectExact(LocalScore.make({ what: "history", id: "abc" })).resolve(
+        LocalScore,
+        replied("history", { entries: [] }),
+      );
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("export, import and download are files on this device", () =>
+    Effect.gen(function* () {
+      const s = yield* start;
+
+      s.send(ProductMessage.ClickedDownload())
+        .expectExact(LocalFiles.make({ what: "download", id: "abc" }))
+        .resolve(LocalFiles, ProductMessage.DownloadDone({ ok: true }));
+      s.send(ProductMessage.ClickedExportAll())
+        .expectExact(LocalFiles.make({ what: "backup" }))
+        .resolve(LocalFiles, ProductMessage.DownloadDone({ ok: true }));
+      const files = [{ name: "riff.txt", text: "q 1/6 |" }];
+
+      s.send(ProductMessage.GotFiles({ files }))
+        .expectExact(LocalFiles.make({ what: "import", files }))
+        .resolve(LocalFiles, ProductMessage.DownloadDone({ ok: true }));
+      s.send(ProductMessage.GotFiles({ files: [] }));
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("an import opens the score it made; one that failed says why", () =>
+    Effect.gen(function* () {
+      const s = yield* start;
+
+      s.send(ProductMessage.ImportDone({ ok: true, message: "Imported riff", open: "new1" }))
+        .expectExact(Go.make({ href: "/?score=new1" }))
+        .resolve(Go, Component.noop);
+      s.send(
+        ProductMessage.ImportDone({
+          ok: false,
+          message: "bad.txt does not read as a tab",
+          open: null,
+        }),
+      );
+      s.sent(ToastProvider, {
+        _tag: "RequestedAdd",
+        toast: {
+          id: "notice",
+          title: "bad.txt does not read as a tab",
+          type: "error",
+          timeout: 6000,
+        },
+      });
     }).pipe(Effect.scoped, Effect.runPromise));
 });

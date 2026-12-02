@@ -27,6 +27,17 @@ It prints JSON and exits 1 on an error, with the reason in the JSON.
 
 A measure can carry `@width:1.5`, its width as a multiple of the natural one.
 
+### Local mode (the default)
+
+Without `VITE_TAB_SYNC_URL` the page never calls the sync Worker: no sign-in, no `/me`, no sockets. The library is the list
+in IndexedDB `tab-player-library` (`kv`), each score is its replica in IndexedDB `tab-sync` (the sync client with no
+connection: edits are final once saved, undo survives a reload, tabs share a score through the leader tab), and each score's
+last 2000 edits are kept next to it (`log`, ops with their inverses and a time) for the History panel. The first visit seeds one
+"Untitled" score; an address with no `?score=` (or one not in the library) opens the score edited last. The score menu has
+History, Download .txt, Import .txt (or drop a .txt/.tab/.json on the page), Export all and Import backup (one JSON file of the
+library, merged by score id). The agent bridge works on whichever score the page has open. Set `VITE_TAB_SYNC_URL` (for
+example `ws://localhost:1337`) to sync through the Worker instead; then sign-in, sharing and agent tokens appear.
+
 ### Synced scores
 
 With `TAB_SYNC_URL` (the tab-sync Worker, `http://localhost:1337`) and `TAB_SCORE` (a score id) set, the score tools edit
