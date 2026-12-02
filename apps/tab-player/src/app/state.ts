@@ -196,7 +196,8 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   waiting: 0,
   selected: null,
   loop: null,
-  layers: [],
+  // Roots are marked from the start, so each chord's root shows wherever the line plays it.
+  layers: [{ id: "roots", span: "all" }],
   audition: null,
   look: DEFAULT_LOOK,
   config: JSON.stringify(DEFAULT_LOOK, null, 2),
