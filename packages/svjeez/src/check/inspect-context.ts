@@ -15,8 +15,7 @@ export const RULES = {
   overlap: "Two texts drawn over each other while both are fully shown.",
   "missing-glyph": "Characters the text's face has no glyph for, drawn in the system font stack.",
   "whole-font": "A font embedded whole, because it could not be subset to the glyphs drawn.",
-  "subset-dropped":
-    "A subset font that leaves out contextual alternates or mark positioning the text could meet.",
+  "subset-dropped": "A subset font that leaves out mark positioning the text could meet.",
   "heavy-fonts": "The embedded fonts together weigh more than 60 KB.",
   "estimated-widths": "Text set in the system font stack, whose widths svjeez can only estimate.",
   "low-contrast": "Text or a thin line too close in color to the flat color behind it.",

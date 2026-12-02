@@ -2,7 +2,7 @@ import { SceneError } from "../model/scene-error";
 import { valueAt } from "../model/sample";
 import { ease } from "../model/time";
 import type { Seconds } from "../model/time";
-import type { Animated, Box, Geometry, Key, Layer, SceneNode, Vec } from "../model/ir";
+import type { Animated, Box, Geometry, Key, Layer, SceneNode, TextRun, Vec } from "../model/ir";
 import type { Mix } from "../model/steps";
 import type { Span } from "./span";
 import type { Anim } from "./track";
@@ -391,7 +391,6 @@ export const typedSegment = (
   const reach = Math.max(width(""), ...ticks.map(({ text }) => width(text)));
   const { texts, shows } = branchesOf(ticks);
   const down = size / 2;
-  const prefixes = [...new Set(ticks.map(({ text }) => text))].filter((text) => text !== "");
   const estimated = [...lead, ...parts].some((each) => each.look.font.estimated);
 
   const window = (right: number): Geometry => ({
@@ -410,22 +409,73 @@ export const typedSegment = (
     const paint = paintsIn(box);
 
     // A system font's widths are estimates, so a clip cut at an estimated edge can slice the last characters off in a
-    // viewer whose font is wider. Instead draw each text it shows as its own prefix, which the viewer lays out itself,
-    // and show one prefix at a time: nothing is clipped, whatever the font measures.
+    // viewer whose font is wider. Instead draw each text it shows once, a tspan per keystroke with no x of its own, so the
+    // viewer lays the line out with its own font. Each tspan is hidden until its keystroke: hidden text keeps its room,
+    // so nothing moves, and nothing is clipped, whatever the font measures.
     const words = estimated
-      ? prefixes.map((text, n): SceneNode => ({
-          kind: "text",
-          key: `${key}/words${n + 1}`,
-          box,
-          at: [0, 0],
-          origin: [0, 0],
-          layers: [
-            still(stepped(ticks.map((tick) => ({ t: tick.t, value: tick.text === text ? 1 : 0 })))),
-          ],
-          effects: [],
-          size,
-          lines: [{ at: [0, top], runs: runsOf(piecesOf(text), [0, top], size, where, paint) }],
-        }))
+      ? texts.map((text, b): SceneNode => {
+          const ends = [
+            ...new Set(
+              ticks.flatMap((tick) =>
+                tick.text !== "" && text.startsWith(tick.text) ? [tick.text.length] : [],
+              ),
+            ),
+          ].sort((a, c) => a - c);
+
+          const runs: Array<TextRun> = [];
+          let x = 0;
+
+          /** The run(s) of `pieces` after those so far, shown while the tick's text reaches `end` on this branch. */
+          const add = (pieces: ReadonlyArray<Piece>, end: number): void => {
+            const shown = stepped(
+              ticks.map((tick, i) => ({
+                t: tick.t,
+                value: shows[i] === b && tick.text.length >= end ? 1 : 0,
+              })),
+            );
+
+            for (const run of runsOf(pieces, [x, top], size, where, paint)) {
+              runs.push({
+                ...run,
+                ...(runs.length > 0 && { flow: true }),
+                ...(shown !== 1 && { shown }),
+              });
+              x += run.advances.reduce((a, c) => a + c, 0);
+            }
+          };
+
+          add(lead, 0);
+          let from = 0;
+
+          for (const to of ends) {
+            let begin = 0;
+
+            add(
+              parts.flatMap(({ end: partEnd, look: partLook, spacing }): Array<Piece> => {
+                const lo = Math.max(from, begin);
+                const hi = Math.min(to, partEnd);
+
+                begin = partEnd;
+
+                return hi > lo ? [{ text: text.slice(lo, hi), look: partLook, spacing }] : [];
+              }),
+              to,
+            );
+            from = to;
+          }
+
+          return {
+            kind: "text",
+            key: texts.length === 1 ? `${key}/words` : `${key}/words${b + 1}`,
+            box,
+            at: [0, 0],
+            origin: [0, 0],
+            layers: [],
+            effects: [],
+            size,
+            lines: [{ at: [0, top], runs }],
+          };
+        })
       : texts.map((text, b): SceneNode => {
           const rights = ticks.map(({ t, text: shown }, i) => ({
             t,

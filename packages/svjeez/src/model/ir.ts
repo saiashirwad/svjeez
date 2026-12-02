@@ -329,6 +329,10 @@ export interface TextRun {
   readonly fill: Animated<Paint>;
   readonly opacity?: Animated<number>;
   readonly outline?: ReadonlyArray<Contour>;
+  /** Set by the viewer's own layout right after the run before it, with no x of its own, for text whose widths are only estimated. */
+  readonly flow?: boolean;
+  /** 1 while the run is shown, 0 while it is hidden but keeps its room (CSS `visibility`). Shown always when absent. */
+  readonly shown?: Animated<number>;
 }
 
 export interface TextLine {

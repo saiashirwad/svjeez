@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { ease, font, run, scene, span, text, track, typed } from "svjeez";
 import type { SceneElement, Split, TextContent } from "svjeez";
 
+import { renderFrames } from "svjeez/frames";
 import { check, emitSvg, isLane, valueAt } from "svjeez/render";
 import type { Model } from "svjeez/render";
 import { editOf, typing } from "../src/author/typed";
 import { blendNumber } from "../src/model/sample";
 import { mixVec } from "../src/model/steps";
 import { fontFixture } from "../../../fixtures/fonts";
+import { inkOf } from "./png";
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
 
@@ -59,25 +61,136 @@ const systemTyped = () =>
     3,
   );
 
+const browser = await (async () => {
+  try {
+    const { chromium } = await import("playwright-core");
+    await (await chromium.launch()).close();
+
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+const alphabet = "the quick brown fox jumps over a lazy dog ";
+
+/** `length` characters of words, so the line is wide and has spaces. */
+const line = (length: number) =>
+  alphabet.repeat(Math.ceil(length / alphabet.length)).slice(0, length);
+
+const ink = async (model: Model.Scene, time: number) =>
+  inkOf(
+    Buffer.from(
+      (await renderFrames(emitSvg(model), { times: [time], scheme: "light" })).frames[0]!.png,
+    ),
+  );
+
+const typedSystem = (words: string, size: [number, number] = [300, 40]) =>
+  scene({ size, duration: 3, title: "Typed" }, () =>
+    text(
+      { key: "t", font: "mono", size: 14, fill: "#000000", at: [4, 4], anchor: "top-left" },
+      typed(words, span(0, 2)),
+    ),
+  );
+
+const markup = (length: number) => emitSvg(typedSystem(line(length), [3000, 40])).length;
+
 describe("typed text in the system fonts", () => {
-  test("is never clipped, since its widths are estimates: each prefix is drawn whole and one shows at a time", () => {
+  test("is never clipped, since its widths are estimates: one text, a tspan per keystroke, hidden until it", () => {
     const { words } = partsOf(systemTyped());
+    const [only] = words;
+    const runs = only!.lines[0]!.runs;
 
-    expect(words.length).toBe(18);
-    expect(words.every((node) => node.clip === undefined)).toBe(true);
-    const last = words.at(-1)!;
+    expect(words).toHaveLength(1);
+    expect(only!.clip).toBeUndefined();
+    expect(runs.map((run) => run.text).join("")).toBe("ship deploy --prod");
+    expect(runs).toHaveLength(18);
+    // Only the first run has an x of its own: the viewer lays out the rest.
+    expect(runs.map((run) => run.flow === true)).toEqual(runs.map((_, i) => i > 0));
 
-    expect(last.lines[0]!.runs.map((run) => run.text).join("")).toBe("ship deploy --prod");
-    expect(emitSvg(systemTyped())).not.toContain("clip-path");
-    const shown = (t: number) =>
-      words
-        .filter((node) => valueAt(node.layers[0]!.opacity, t, blendNumber) === 1)
-        .map((node) => node.lines[0]!.runs[0]!.text);
+    const svg = emitSvg(systemTyped());
 
-    expect(shown(0.5)).toHaveLength(1);
-    expect(shown(0.5)[0]!.length).toBeGreaterThan(0);
-    expect(shown(2.5)).toEqual(["ship deploy --prod"]);
+    expect(svg).not.toContain("clip-path");
+    expect(svg.match(/<tspan/g)).toHaveLength(18);
+    expect(svg).not.toMatch(/<tspan[^>]* x=/);
+    expect(svg).toContain("visibility:hidden");
+    expect(svg).not.toContain("opacity:0");
   });
+
+  test("shows each character from its keystroke on, in order", () => {
+    const model = systemTyped();
+    const [only] = partsOf(model).words;
+    const runs = only!.lines[0]!.runs;
+
+    const shownAt = (t: number) =>
+      runs
+        .filter((run) => run.shown === undefined || valueAt(run.shown, t, blendNumber) === 1)
+        .map((run) => run.text)
+        .join("");
+
+    for (const { t, text: typedSoFar } of ticksOf(model)) {
+      expect(shownAt(t + 1e-3)).toBe(typedSoFar);
+    }
+    expect(shownAt(0)).toBe("");
+    expect(shownAt(2.5)).toBe("ship deploy --prod");
+  });
+
+  test("grows linearly with the text, not with its square", () => {
+    const [small, big] = [markup(100), markup(300)] as const;
+
+    // Three times the characters is about three times the markup; a prefix per keystroke would be nine.
+    expect(big / small).toBeGreaterThan(2.5);
+    expect(big / small).toBeLessThan(3.5);
+  });
+
+  test("an edit that erases and retypes switches texts without drawing either twice", () => {
+    const model = made(() =>
+      text(
+        { key: "t", font: "mono", size: 14, fill: "#000000" },
+        typed(track("").to("Save drafts", span(0, 1)).to("Save offline", span(2, 1))),
+      ),
+    );
+    const { words } = partsOf(model);
+
+    expect(words).toHaveLength(2);
+    expect(words.map((node) => node.lines[0]!.runs.map((run) => run.text).join(""))).toEqual([
+      "Save drafts",
+      "Save offline",
+    ]);
+  });
+
+  test.if(browser)(
+    "draws the line whole in a browser: the same ink as plain text, nothing clipped",
+    async () => {
+      const words = line(300);
+      const size: [number, number] = [3000, 40];
+
+      const plain = await ink(
+        scene({ size, duration: 3, title: "Plain" }, () =>
+          text(
+            { key: "t", font: "mono", size: 14, fill: "#000000", at: [4, 4], anchor: "top-left" },
+            words,
+          ),
+        ),
+        2.5,
+      );
+      const finished = await ink(typedSystem(words, size), 2.5);
+      const halfway = await ink(typedSystem(words, size), 1);
+
+      // The line ends where plain text ends, so no character was cut or moved off; the ink matches to a hair.
+      expect([finished.left, finished.right, finished.top, finished.bottom]).toEqual([
+        plain.left,
+        plain.right,
+        plain.top,
+        plain.bottom,
+      ]);
+      expect(Math.abs(finished.total - plain.total) / plain.total).toBeLessThan(0.02);
+      // Halfway, the typed part sits where it will end up.
+      expect(halfway.left).toBe(plain.left);
+      expect(halfway.right).toBeLessThan(plain.right * 0.7);
+      expect(halfway.total).toBeLessThan(plain.total * 0.7);
+    },
+  );
 });
 
 /** What the clipped texts draw at `t`: each text up to where its clip ends. */
