@@ -23,6 +23,8 @@ export interface RenderInput {
   readonly notes: TabProps["notes"] | undefined;
   /** Spreads the measures to fill the width when they fit on one line with room to spare, as the study view wants. */
   readonly fill?: boolean;
+  /** The number of the first measure, from 0, when the score is a stretch from the middle of a piece. */
+  readonly firstMeasure?: number;
 }
 
 /** One line of the tab, drawn on its own. */
@@ -76,6 +78,7 @@ export const rowsOf = (props: TabProps, width: number): Omit<Rendered, "timeline
       const top = i === 0 ? 0 : row.top;
       const bottom = i === rows.length - 1 ? height : row.top + row.height;
       const key = `${row.key}:${width}`;
+      const shift = props.firstMeasure ?? 0;
 
       return {
         key,
@@ -98,7 +101,9 @@ export const rowsOf = (props: TabProps, width: number): Omit<Rendered, "timeline
                 duration: 1,
                 loop: false,
                 title:
-                  first === last ? `Measure ${first + 1}` : `Measures ${first + 1}–${last + 1}`,
+                  first === last
+                    ? `Measure ${first + 1 + shift}`
+                    : `Measures ${first + 1 + shift}–${last + 1 + shift}`,
                 theme,
               },
               () => group({ offset: [0, -top] }, [row.draw()]),
@@ -145,6 +150,7 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
             },
             ...(input.look.style && { style: input.look.style }),
             ...(input.notes && { notes: input.notes }),
+            firstMeasure: input.firstMeasure ?? 0,
             play: { start: 0, bpm: input.bpm },
           } satisfies TabProps;
           // Each measure asks for the share of the room left over, so one line of them reaches the right margin.

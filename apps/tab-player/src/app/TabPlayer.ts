@@ -250,6 +250,7 @@ const TabPlayerDef = Html.component({
           look: model.look,
           layers: [],
           fill: true,
+          firstMeasure: from,
         };
       },
     },
@@ -271,6 +272,7 @@ const TabPlayerDef = Html.component({
           width: model.width,
           look: model.look,
           fill: false,
+          firstMeasure: 0,
           layers: model.layers.flatMap(({ id, span }) => {
             const range = span === "all" ? ("all" as const) : beatsOfSpan(shown.piece, span);
 

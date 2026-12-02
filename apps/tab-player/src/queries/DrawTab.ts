@@ -32,32 +32,36 @@ export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
     layers: Schema.Array(HighlightLayer),
     /** Spread the measures across the width. */
     fill: Schema.Boolean,
+    /** The number of the first measure, from 0, for a stretch of a piece drawn on its own. */
+    firstMeasure: Schema.Int,
   },
   success: Drawing,
   error: DrawingFailed,
   staleTime: "Infinity",
   idleTimeToLive: "30 seconds",
 }) {
-  static readonly layer = this.toLayer(({ score, tuning, size, bpm, width, look, layers, fill }) =>
-    render({
-      score,
-      tuning,
-      size,
-      bpm,
-      width,
-      look,
-      fill,
-      // Each layer is a highlighter, over everything or within a range; later layers win field by field.
-      notes:
-        layers.length === 0
-          ? undefined
-          : layer(
-              ...layers.map(({ id, range }) => {
-                const notes = highlighters.find((h) => h.id === id)?.notes;
+  static readonly layer = this.toLayer(
+    ({ score, tuning, size, bpm, width, look, layers, fill, firstMeasure }) =>
+      render({
+        score,
+        tuning,
+        size,
+        bpm,
+        width,
+        look,
+        fill,
+        firstMeasure,
+        // Each layer is a highlighter, over everything or within a range; later layers win field by field.
+        notes:
+          layers.length === 0
+            ? undefined
+            : layer(
+                ...layers.map(({ id, range }) => {
+                  const notes = highlighters.find((h) => h.id === id)?.notes;
 
-                return notes && (range === "all" ? notes : within(range, notes));
-              }),
-            ),
-    }).pipe(Effect.mapError(({ message }) => ({ message }))),
+                  return notes && (range === "all" ? notes : within(range, notes));
+                }),
+              ),
+      }).pipe(Effect.mapError(({ message }) => ({ message }))),
   );
 }

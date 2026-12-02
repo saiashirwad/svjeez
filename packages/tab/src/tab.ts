@@ -535,6 +535,7 @@ export const tabRows = (props: TabProps): TabRows => {
     layout.staff,
     inks,
     dx,
+    props.firstMeasure ?? 0,
   ]);
   const cursor = cssOf(inks.cursor.paint);
   const measure = cssOf(inks.measure.paint);
@@ -725,7 +726,7 @@ const staffOf = (look: Look, system: System, row: number, final: boolean): Scene
           fill: inks.measureNumbers.paint,
           opacity: inks.measureNumbers.opacity,
         },
-        String(index + 1),
+        String(index + 1 + (props.firstMeasure ?? 0)),
       ),
     ),
     ...(row === 0
