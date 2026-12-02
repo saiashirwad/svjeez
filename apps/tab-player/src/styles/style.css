@@ -2464,25 +2464,19 @@ button.row:hover {
   .study-head {
     height: 32px;
   }
-  /* The neck's switches move up beside the close button, so the neck gets their row. */
+  /* The neck's switches move up beside the bar's listen buttons and the close button, so the neck gets their row. */
   .study .study-fretboard {
     display: flex;
   }
   .study .fb-tools {
     position: fixed;
     top: 56px;
-    right: calc(max(24px, (100vw - 1100px) / 2) + 40px);
+    right: calc(max(24px, (100vw - 1100px) / 2) + 100px);
     z-index: 13;
   }
   .study .study-note {
     height: 60px;
     padding-block: 4px;
-  }
-  /* On a narrow window too, the bar's listen buttons sit where the switches would: the switches stand left of them. */
-  @media (max-width: 1100px) {
-    .study .fb-tools {
-      right: 160px;
-    }
   }
 }
 
