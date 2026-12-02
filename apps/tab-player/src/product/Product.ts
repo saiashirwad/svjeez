@@ -5,6 +5,7 @@ import { Effect, Option, Schema } from "effect";
 import { notice, TabPlayer } from "../app/TabPlayer.ts";
 import { base, call } from "./api.ts";
 import { Banner, Lead, Missing, Tail } from "./Bar.ts";
+import { untouchedSeed } from "./bootstrap.ts";
 import { Library } from "./Library.ts";
 import { Entry, Me, ProductMessage, ProductModel, ScoreItem, Share, Token } from "./model.ts";
 import { Doc, textOf } from "tab-sync/core";
@@ -25,6 +26,33 @@ export const Call = Command.make(
       call(to.slice(0, to.indexOf(" ")), to.slice(to.indexOf(" ") + 1), body),
       ({ status, data }) => ProductMessage.Replied({ tag, key: key ?? "", status, data }),
     ),
+);
+
+/**
+ * Signs in to an account. A guest's untouched seeded score (see `untouchedSeed`) is noted first; once the sign-in
+ * has worked, and the score has moved into the account, it is deleted rather than kept. `key` of the reply is its id
+ * if it was deleted, or empty.
+ */
+export const SignIn = Command.make(
+  "SignIn",
+  { args: { email: Schema.String, password: Schema.String } },
+  ({ email, password }) =>
+    Effect.gen(function* () {
+      const seed = yield* untouchedSeed;
+      const { status, data } = yield* call("POST", "/auth/sign-in/email", { email, password });
+      const signedIn = status >= 200 && status < 300;
+
+      if (seed !== null && signedIn) {
+        yield* call("DELETE", `/scores/${seed}`);
+      }
+
+      return ProductMessage.Replied({
+        tag: "signedin",
+        key: seed !== null && signedIn ? seed : "",
+        status,
+        data,
+      });
+    }),
 );
 
 /** Goes to an address, which loads the page again. */
@@ -179,7 +207,8 @@ export const Product = ProductDef.make({
               .run(Call.make({ to: "GET /me", tag: "me" }))
               .send(ToastProvider, notice("Saved. Your scores are now on your account"));
           case "signedin":
-            return $.run(Go.make({ href: location.href }));
+            // The score in the address may be the one that was discarded.
+            return $.run(Go.make({ href: key === "" ? location.href : "/" }));
           case "signedout":
             return $.run(Go.make({ href: "/" }));
           case "tokens":
@@ -344,11 +373,7 @@ export const Product = ProductDef.make({
         return $.evolve({ busy: true, problem: null }).run(
           model.mode === "upgrade"
             ? Call.make({ to: "POST /me/upgrade", tag: "upgraded", body: { email, password } })
-            : Call.make({
-                to: "POST /auth/sign-in/email",
-                tag: "signedin",
-                body: { email, password },
-              }),
+            : SignIn.make({ email, password }),
         );
       },
       ClickedSignOut: () =>

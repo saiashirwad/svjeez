@@ -13,8 +13,7 @@
  * have made a no-op is passed over.
  */
 import { Context, Effect, Layer, Option, Queue, Schema, Stream, SubscriptionRef } from "effect";
-import { apply, diffOps, invert, Op, transform } from "./core.ts";
-import type { Doc } from "./core.ts";
+import { apply, diffOps, Doc, invert, Op, transform } from "./core.ts";
 import { ClientMessage, ServerMessage } from "./protocol.ts";
 import type { Submit } from "./protocol.ts";
 
@@ -76,9 +75,18 @@ export const statusOf = (state: State, link: Link): SyncStatus =>
         ? "syncing"
         : "synced";
 
-export const initial = (pending: ReadonlyArray<Pending> = []): State => ({
-  confirmed: { measures: [], tuning: [] },
-  seq: -1,
+/** The doc and seq as of the last server message a previous visit saw, as `OfflineStore` keeps them. */
+export interface Confirmed {
+  readonly seq: number;
+  readonly doc: Doc;
+}
+
+export const initial = (
+  pending: ReadonlyArray<Pending> = [],
+  saved: Confirmed = { seq: -1, doc: { measures: [], tuning: [] } },
+): State => ({
+  confirmed: saved.doc,
+  seq: saved.seq,
   pending,
   sent: undefined,
   undo: [],
@@ -447,6 +455,9 @@ export const receive = (state: State, message: ServerMessage): Received => {
 /** Pending edits as `OfflineStore` keeps them, so they survive a reload. */
 const Persisted = Schema.fromJsonString(Schema.Array(Schema.Struct({ id: Schema.String, op: Op })));
 
+/** The confirmed doc and its seq as `OfflineStore` keeps them: what the pending edits were made on. */
+const PersistedConfirmed = Schema.fromJsonString(Schema.Struct({ seq: Schema.Int, doc: Doc }));
+
 /** One IndexedDB request in its own transaction; a failed one reads as nothing. */
 const run = (
   database: IDBDatabase,
@@ -461,8 +472,8 @@ const run = (
     request.onerror = () => resume(Effect.succeed(undefined));
   });
 
-/** What `OfflineStore` keeps for a score: its pending edits, or the last doc a page showed. */
-export type Kept = "pending" | "view";
+/** What `OfflineStore` keeps for a score: its pending edits, the doc and seq they sit on, or the last doc a page showed. */
+export type Kept = "pending" | "confirmed" | "view";
 
 /**
  * Where a client keeps, per score id, what must survive a reload, as JSON text: IndexedDB (database `tab-sync`, one
@@ -483,11 +494,14 @@ export class OfflineStore extends Context.Service<
         typeof indexedDB === "undefined"
           ? undefined
           : yield* Effect.callback<IDBDatabase | undefined>((resume) => {
-              const request = indexedDB.open("tab-sync", 1);
+              const request = indexedDB.open("tab-sync", 2);
 
               request.onupgradeneeded = () => {
-                request.result.createObjectStore("pending");
-                request.result.createObjectStore("view");
+                for (const kept of ["pending", "confirmed", "view"] satisfies Array<Kept>) {
+                  if (!request.result.objectStoreNames.contains(kept)) {
+                    request.result.createObjectStore(kept);
+                  }
+                }
               };
               request.onsuccess = () => resume(Effect.succeed(request.result));
               request.onerror = () => resume(Effect.succeed(undefined));
@@ -510,7 +524,11 @@ export class OfflineStore extends Context.Service<
           Effect.gen(function* () {
             const stored = yield* read(kept, scoreId);
 
-            if (stored !== undefined || typeof localStorage === "undefined") {
+            if (
+              stored !== undefined ||
+              kept === "confirmed" ||
+              typeof localStorage === "undefined"
+            ) {
               return stored;
             }
             const legacyKey =
@@ -554,7 +572,8 @@ export interface Connection {
  * Opens a WebSocket to a score's Durable Object at `url` as `clientId`, and keeps it open: after a drop it reconnects
  * with a backoff, saying the last seq it saw (`since`) so the server sends the ops it missed before the Snapshot,
  * rebases the pending edits over what others did and sends them again. They persist in `OfflineStore` under
- * `scoreId`. The connection ends with the scope.
+ * `scoreId`, with the confirmed doc and seq they were made on: after a reload the client starts from those, says
+ * that `since`, and the pending edits are rebased over what others did meanwhile, not taken as made on the Snapshot. The connection ends with the scope.
  */
 export const connect = Effect.fn("tab-sync.connect")(function* (options: {
   readonly url: string;
@@ -567,7 +586,15 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
     stored === undefined
       ? []
       : Option.getOrElse(Schema.decodeUnknownOption(Persisted)(stored), () => []);
-  const state = yield* SubscriptionRef.make(initial(restored));
+  const saved = yield* store.get("confirmed", options.scoreId);
+  const confirmed =
+    saved === undefined ? undefined : Schema.decodeUnknownOption(PersistedConfirmed)(saved);
+  const state = yield* SubscriptionRef.make(
+    initial(
+      restored,
+      confirmed === undefined || Option.isNone(confirmed) ? undefined : confirmed.value,
+    ),
+  );
   const link = yield* SubscriptionRef.make<Link>("connecting");
   const inbox = yield* Queue.unbounded<string>();
   const failed = yield* Queue.unbounded<Dropped>();
@@ -615,11 +642,32 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
     Effect.forkScoped,
   );
 
+  // Pending first: a reload between the two writes then resends an edit the server has (answered with its Applied)
+  // rather than losing one.
+  let written: State | undefined;
+
   yield* SubscriptionRef.changes(state).pipe(
-    Stream.map(({ pending }) => pending),
-    Stream.changes,
-    Stream.runForEach((pending) =>
-      store.set("pending", options.scoreId, Schema.encodeSync(Persisted)(pending)),
+    Stream.runForEach((current) =>
+      Effect.gen(function* () {
+        if (current.pending !== written?.pending) {
+          yield* store.set(
+            "pending",
+            options.scoreId,
+            Schema.encodeSync(Persisted)(current.pending),
+          );
+        }
+        if (
+          current.seq >= 0 &&
+          (current.seq !== written?.seq || current.confirmed !== written.confirmed)
+        ) {
+          yield* store.set(
+            "confirmed",
+            options.scoreId,
+            Schema.encodeSync(PersistedConfirmed)({ seq: current.seq, doc: current.confirmed }),
+          );
+        }
+        written = current;
+      }),
     ),
     Effect.forkScoped,
   );

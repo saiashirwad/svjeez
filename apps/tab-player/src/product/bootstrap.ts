@@ -2,14 +2,55 @@ import { diffOps, measuresOf } from "tab-sync/core";
 import { Effect, Schema } from "effect";
 import { LONG_SONG, TUNINGS, words } from "../doc/score.ts";
 import { call } from "./api.ts";
-import { ScoreItem } from "./model.ts";
+import { Me, ScoreItem } from "./model.ts";
 
 const Id = Schema.Struct({ id: Schema.String });
 
 /**
+ * Before a guest signs in, its library moves into the account. A library that is only the score `bootstrap` seeded,
+ * with nothing on it but the seed's ops, is not worth moving: this answers its id (null if there is no such score).
+ */
+export const untouchedSeed = Effect.gen(function* () {
+  const me = Schema.decodeUnknownOption(Me)((yield* call("GET", "/me")).data);
+  const listed = Schema.decodeUnknownOption(Schema.Struct({ scores: Schema.Array(ScoreItem) }))(
+    (yield* call("GET", "/scores")).data,
+  );
+
+  if (me._tag === "None" || !me.value.anonymous || listed._tag === "None") {
+    return null;
+  }
+  const [only, ...others] = listed.value.scores;
+
+  if (
+    only === undefined ||
+    others.length > 0 ||
+    only.role !== "owner" ||
+    only.title !== "Untitled"
+  ) {
+    return null;
+  }
+  const history = Schema.decodeUnknownOption(
+    Schema.Struct({
+      entries: Schema.Array(Schema.Struct({ client: Schema.String })),
+      next: Schema.NullOr(Schema.Finite),
+    }),
+  )((yield* call("GET", `/scores/${only.id}/history?limit=200`)).data);
+
+  if (
+    history._tag === "None" ||
+    history.value.next !== null ||
+    history.value.entries.some(({ client }) => client !== "seed")
+  ) {
+    return null;
+  }
+  return only.id;
+});
+
+/**
  * What runs before the page mounts, so the sync connection finds a session: signs in as a guest if there is none, opens
  * a share link (`?share=`) by replacing it with `?score=`, and, with no score in the address, gives a library with
- * nothing in it a first score. `?local=1` skips all of it.
+ * nothing in it a first score, once: `tab-player:seeded` in localStorage says this browser has had one, so a guest
+ * that signing out made starts empty. `?local=1` skips all of it.
  */
 export const bootstrap = Effect.gen(function* () {
   const query = new URLSearchParams(location.search);
@@ -42,9 +83,14 @@ export const bootstrap = Effect.gen(function* () {
     listed.data,
   );
 
-  if (scores._tag === "None" || scores.value.scores.length > 0) {
+  if (
+    scores._tag === "None" ||
+    scores.value.scores.length > 0 ||
+    localStorage.getItem("tab-player:seeded") !== null
+  ) {
     return;
   }
+  localStorage.setItem("tab-player:seeded", "1");
   const made = yield* call("POST", "/scores", { title: "Untitled" });
   const score = Schema.decodeUnknownOption(Id)(made.data);
 

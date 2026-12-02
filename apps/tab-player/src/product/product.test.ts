@@ -5,7 +5,7 @@ import { ToastProvider } from "@effect/ui-kit";
 import { Effect } from "effect";
 import { initialModel, TabPlayerMessage } from "../app/state.ts";
 import { LoadFonts, RestoreSound, TabPlayer } from "../app/TabPlayer.ts";
-import { Call, Go, Product } from "./Product.ts";
+import { Call, Go, Product, SignIn } from "./Product.ts";
 import { ProductMessage } from "./model.ts";
 
 const score = (id: string, role: "owner" | "viewer", title = "Untitled") => ({
@@ -225,6 +225,35 @@ describe("the library and account", () => {
       s.resolve(Call, replied("history", { entries: [] }));
       s.send(ProductMessage.ClickedBackToLatest());
       expect(s.model.preview).toBeNull();
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("signing in is the SignIn command, then a reload, or the library when a seeded score was discarded", () =>
+    Effect.gen(function* () {
+      const s = yield* start;
+
+      s.send(ProductMessage.ChoseMode({ mode: "signin" }));
+      s.send(ProductMessage.TypedEmail({ text: "a@b.co" }));
+      s.send(ProductMessage.TypedPassword({ text: "hunter22hunter22" }));
+      s.send(ProductMessage.SubmittedAuth()).expectExact(
+        SignIn.make({ email: "a@b.co", password: "hunter22hunter22" }),
+      );
+      s.resolve(SignIn, replied("signedin", {}, 200, "gone"));
+      s.expectExact(Go.make({ href: "/" })).resolve(Go, Component.noop);
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("a wrong password stays in the form and reloads nothing", () =>
+    Effect.gen(function* () {
+      const s = yield* start;
+
+      s.send(ProductMessage.ChoseMode({ mode: "signin" }));
+      s.send(ProductMessage.TypedEmail({ text: "a@b.co" }));
+      s.send(ProductMessage.TypedPassword({ text: "wrongpassword" }));
+      s.send(ProductMessage.SubmittedAuth()).resolve(
+        SignIn,
+        replied("signedin", { error: "Invalid email or password" }, 401),
+      );
+      expect(s.model.problem).toBe("Invalid email or password");
+      expect(s.model.busy).toBe(false);
     }).pipe(Effect.scoped, Effect.runPromise));
 
   test("a failed request is a toast, not a state change", () =>

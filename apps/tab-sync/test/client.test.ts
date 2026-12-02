@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Effect, Stream } from "effect";
+import { Effect, Layer, Schema, Stream } from "effect";
 import {
   connect,
   edit,
@@ -11,7 +11,10 @@ import {
   view,
 } from "../src/client.ts";
 import type { SyncStatus } from "../src/client.ts";
-import type { Op } from "../src/core.ts";
+import { accept } from "../src/core.ts";
+import type { Op, ServerState } from "../src/core.ts";
+import { ClientMessage } from "../src/protocol.ts";
+import type { ServerMessage } from "../src/protocol.ts";
 import { doc, line } from "./helpers.ts";
 
 const insert: Op = { _tag: "ReplaceMeasures", from: 0, count: 0, lines: [line(1)] };
@@ -264,5 +267,115 @@ describe("connect offline", () => {
       await server.stop(true);
     }
     expect(seen).toEqual(["connecting", "synced", "offline"]);
+  });
+});
+
+describe("connect reload", () => {
+  test("an edit made offline, a reload and edits by others in between converge on the measure it was made on", async () => {
+    let server: ServerState = { doc: doc([line(1), line(2), line(3)]), seq: 0, log: [] };
+    let hold = false;
+    const urls: Array<string> = [];
+    const sockets = new Set<{ send: (text: string) => void }>();
+    const listen = Bun.serve({
+      port: 0,
+      fetch: (request, self) => {
+        urls.push(request.url);
+
+        return self.upgrade(request, { data: request.url }) ? undefined : new Response("no");
+      },
+      websocket: {
+        data: "",
+        open: (ws) => {
+          const since = Number(new URL(ws.data).searchParams.get("since") ?? server.seq);
+
+          sockets.add(ws);
+          for (const entry of server.log.filter((each) => each.seq > since)) {
+            ws.send(JSON.stringify({ _tag: "Applied", ...entry }));
+          }
+          ws.send(JSON.stringify({ _tag: "Snapshot", seq: server.seq, doc: server.doc }));
+        },
+        close: (ws) => void sockets.delete(ws),
+        message: (ws, text) => {
+          const message = Schema.decodeUnknownSync(Schema.fromJsonString(ClientMessage))(
+            String(text),
+          );
+
+          if (!hold) {
+            const accepted = accept(server, "c", message);
+
+            server = accepted.server;
+            for (const socket of accepted.broadcast ? sockets : [ws]) {
+              socket.send(JSON.stringify(accepted.reply satisfies ServerMessage));
+            }
+          }
+        },
+      },
+    });
+    // Both visits share the store, as two page loads share IndexedDB.
+    const store = await Effect.runPromise(
+      Effect.gen(function* () {
+        return yield* OfflineStore;
+      }).pipe(Effect.provide(OfflineStore.layer)),
+    );
+    const visit = <A>(
+      body: (connection: Effect.Success<ReturnType<typeof connect>>) => Effect.Effect<A>,
+    ) =>
+      Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const connection = yield* connect({
+              url: `ws://localhost:${listen.port}/`,
+              scoreId: "reload-test",
+              clientId: "c",
+            });
+
+            return yield* body(connection);
+          }).pipe(Effect.provide(Layer.succeed(OfflineStore, store)), Effect.timeout("5 seconds")),
+        ),
+      );
+
+    try {
+      // First visit: the server stops answering, the page edits measure 1 and is closed.
+      await visit((connection) =>
+        Effect.gen(function* () {
+          yield* connection.view.pipe(Stream.take(1), Stream.runDrain);
+          hold = true;
+          yield* connection.submit(doc([line(1), line(2), line(3)]), [
+            { _tag: "ReplaceMeasures", from: 1, count: 1, lines: ["q 9/1 |"] },
+          ]);
+          // The write to the store is a fiber of its own.
+          while ((yield* store.get("pending", "reload-test")) === "[]") {
+            yield* Effect.sleep("10 millis");
+          }
+          yield* Effect.sleep("50 millis");
+        }),
+      );
+      // Meanwhile another client puts a measure in front, so the edit's measure moves to 2.
+      hold = false;
+      server = accept(server, "other", {
+        _tag: "Submit",
+        id: "other-1",
+        base: 0,
+        op: { _tag: "ReplaceMeasures", from: 0, count: 0, lines: ["q 5/5 |"] },
+      }).server;
+      // The reload: the same store, a new connection.
+      await visit((connection) =>
+        Effect.gen(function* () {
+          yield* connection.status.pipe(
+            Stream.takeUntil((status) => status === "synced"),
+            Stream.filter((status) => status === "synced"),
+            Stream.runDrain,
+          );
+          while (server.seq < 2) {
+            yield* Effect.sleep("10 millis");
+          }
+          yield* Effect.sleep("50 millis");
+        }),
+      );
+    } finally {
+      await listen.stop(true);
+    }
+    expect(new URL(urls[1] ?? "").searchParams.get("since")).toBe("0");
+    expect(server.doc.measures).toEqual(["q 5/5 |", line(1), "q 9/1 |", line(3)]);
   });
 });
