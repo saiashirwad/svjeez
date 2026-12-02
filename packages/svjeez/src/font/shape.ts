@@ -236,7 +236,8 @@ const lookups = (
     .map((index) => lookupAt(f, at + u16(f, at + 8), index, extension));
 };
 
-const DEFAULT_FEATURES = new Set(
+/** The features a viewer turns on without being asked. */
+export const DEFAULT_FEATURES = new Set(
   "abvf abvm abvs akhn blwf blwm blws calt ccmp cfar cjct clig curs dist fin2 fin3 fina half haln init isol kern liga ljmo locl ltra ltrm mark med2 medi mkmk nukt pref pres pstf psts rclt rkrf rlig rphf rtla rtlm rvrn stch tjmo vatu vjmo".split(
     " ",
   ),
@@ -519,9 +520,12 @@ export const typesetter = (
     ...kerning.map((l) => `GPOS ${l.index}`),
   ]);
 
+  // The subsetter carries every GSUB lookup but reverse chaining, so only that and non-kerning GPOS are left out.
   const others = (["GSUB", "GPOS"] as const).flatMap((tag) =>
     defaultLookups(f, tag, tag === "GSUB" ? 7 : 9)
-      .filter((lookup) => !applied.has(`${tag} ${lookup.index}`))
+      .filter(
+        (lookup) => !applied.has(`${tag} ${lookup.index}`) && (tag === "GPOS" || lookup.type === 8),
+      )
       .map((lookup) => ({ tag, lookup })),
   );
 

@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { font, group, run, scene, text } from "svjeez";
 import type { SceneElement } from "svjeez";
+import { renderFrames } from "svjeez/frames";
 import { check, emitSvg } from "svjeez/render";
-import { sfnt } from "../src/font/sfnt";
+import { required, sfnt, u16 } from "../src/font/sfnt";
 import { typesetter } from "../src/font/shape";
 import { subsetWithReason } from "../src/font/subset";
 import { fontFixture } from "../../../fixtures/fonts";
@@ -133,46 +134,97 @@ describe("subset: false", () => {
   }
 });
 
-const ccmpLigatureLookupsOutsideLiga = async () => {
-  const source = new Uint8Array(await readFile(fontFixture("ArchivoBlack-Regular")));
-  const face = sfnt(source);
-  const cut = subsetWithReason(source, face, typesetter(face), ["fi"]).bytes!;
-  const at = Buffer.from(cut).indexOf("liga");
+const jetbrains = new Uint8Array(await readFile(fontFixture("JetBrainsMono")));
 
-  expect(at).toBeGreaterThan(0);
-  cut.set(
-    Array.from("ccmp", (c) => c.charCodeAt(0)),
-    at,
-  );
+const cutJetbrains = (words: string, ligatures = true) => {
+  const face = sfnt(jetbrains);
+  const cut = subsetWithReason(jetbrains, face, typesetter(face, ligatures), [words], ligatures);
+  const parsed = sfnt(cut.bytes!);
 
-  return font(cut, { family: "Ccmp" });
+  return {
+    ...cut,
+    glyphs: u16(parsed, required(parsed, "maxp") + 4),
+    has: (tag: string) => Buffer.from(cut.bytes!).includes(tag),
+  };
 };
 
-describe("ligature lookups outside liga", () => {
-  // ArchivoBlack cut to "fi" keeps one f+i ligature under `liga`. Renaming the feature to `ccmp`
-  // makes it a lookup the subsetter does not carry, whose coverage holds "f", like Source Serif 4's
-  // ccmp covers every lowercase letter.
+const browser = await (async () => {
+  try {
+    const { chromium } = await import("playwright-core");
+    await (await chromium.launch()).close();
 
-  test("note what a subset leaves out only when a whole ligature of the lookup occurs", async () => {
-    const face = await ccmpLigatureLookupsOutsideLiga();
+    return true;
+  } catch {
+    return false;
+  }
+})();
 
-    expect(face.subsetDropped(["if"])).toBeUndefined();
-    expect(face.subsetDropped(["fi"])).toContain("contextual alternates");
+const paint = async (face: ReturnType<typeof font>, words: string) =>
+  Buffer.from(
+    (
+      await renderFrames(
+        emitSvg(
+          scene({ size: [400, 60], duration: 1, title: "Code" }, () =>
+            text({ font: face, size: 24, fill: "#000000", at: [8, 30] }, words),
+          ),
+        ),
+        { times: [0.5], scheme: "light" },
+      )
+    ).frames[0]!.png,
+  );
+
+const MARK = "a\u0301";
+
+describe("code ligatures", () => {
+  // JetBrains Mono draws "=>" as one arrow through contextual alternates (calt), not a liga lookup.
+
+  test("a subset keeps the calt lookups and the glyphs they reach for the text drawn", () => {
+    const cut = cutJetbrains("=>");
+
+    expect(cut.has("calt")).toBe(true);
+    expect(cut.glyphs).toBeGreaterThan(3);
+    expect(cut.bytes!.length).toBeLessThan(jetbrains.length / 4);
+    expect(cut.dropped).toBeUndefined();
   });
 
-  test("check says, as info, when a subset leaves a lookup out", async () => {
-    const face = await ccmpLigatureLookupsOutsideLiga();
+  test("text no contextual rule can reach carries no calt glyphs", () => {
+    expect(cutJetbrains("abc").glyphs).toBe(4);
+  });
+
+  test("ligatures: false leaves contextual alternates out, one glyph per character", () => {
+    const cut = cutJetbrains("=>", false);
+
+    expect(cut.has("calt")).toBe(false);
+    expect(cut.glyphs).toBe(3);
+  });
+
+  test("a mark that needs positioning is still reported as left out", () => {
+    expect(cutJetbrains("a // b").dropped).toBeUndefined();
+    expect(cutJetbrains(MARK).dropped).toContain("mark positioning");
+  });
+
+  test("check says, as info, when a subset leaves mark positioning out", async () => {
+    const face = await font.load(fontFixture("JetBrainsMono"));
 
     const at = (words: string) =>
       check(
-        scene({ size: [200, 100], duration: 1, title: "Whole" }, () =>
+        scene({ size: [200, 100], duration: 1, title: "Marks" }, () =>
           text({ font: face, size: 20, fill: "#000000" }, words),
         ),
       ).problems.filter((problem) => problem.code === "subset-dropped");
 
-    expect(at("if")).toEqual([]);
-    const [found] = at("fi");
+    expect(at("a // b")).toEqual([]);
+    const [found] = at(MARK);
     expect(found?.severity).toBe("info");
-    expect(found?.message).toMatch(/"Ccmp" 400 was subset, and its contextual alternates/);
+    expect(found?.message).toMatch(/was subset, and its mark positioning/);
+  });
+
+  test.if(browser)("the subset draws the same pixels as the whole font", async () => {
+    const words = "=> // != -> === <= >= && |>";
+    const whole = await paint(font(jetbrains, { subset: false }), words);
+
+    expect(await paint(font(jetbrains), words)).toEqual(whole);
+    // Without ligatures the line differs, so the comparison can tell.
+    expect(await paint(font(jetbrains, { ligatures: false }), words)).not.toEqual(whole);
   });
 });

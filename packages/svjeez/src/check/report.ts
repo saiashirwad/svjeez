@@ -71,7 +71,7 @@ export const examine = (
             severity: "info",
             key: "",
             message: `${label} was subset, and ${left}.`,
-            fix: "Nothing to do if the plain glyphs are what you want; use a font without contextual alternates to see none dropped.",
+            fix: "Nothing to do unless the text stacks combining marks; use precomposed characters (é, not e plus an accent), or font(bytes, { subset: false }) to embed the whole font.",
           },
         ],
   );

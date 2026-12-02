@@ -2,26 +2,9 @@ import { i16, name, required, requiredTable, table, u16, u32 } from "./sfnt";
 import type { Sfnt } from "./sfnt";
 import type { Typesetter } from "./shape";
 import { SceneError } from "../model/scene-error";
-
-class Writer {
-  readonly bytes: Array<number> = [];
-  u16(v: number) {
-    this.bytes.push((v >> 8) & 255, v & 255);
-
-    return this;
-  }
-  i16(v: number) {
-    return this.u16(v & 0xff_ff);
-  }
-  u32(v: number) {
-    this.bytes.push((v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
-
-    return this;
-  }
-  done(): Uint8Array {
-    return Uint8Array.from(this.bytes);
-  }
-}
+import { cutGsub } from "./gsub";
+import { DEFAULT_FEATURES } from "./shape";
+import { Writer } from "./writer";
 
 const search = (count: number, size: number) => {
   const power = 2 ** Math.floor(Math.log2(Math.max(1, count)));
@@ -274,112 +257,13 @@ const renumbered = (data: Uint8Array, renumber: (glyph: number) => number): Uint
 
 const HINTING = ["cvt ", "fpgm", "gasp", "prep"];
 
-interface UsedLigature {
-  readonly components: ReadonlyArray<number>;
-  readonly glyph: number;
-}
-
-const tagValue = (tag: string): number =>
-  tag.split("").reduce((value, char) => value * 256 + char.charCodeAt(0), 0);
-
-/** Builds a minimal OpenType GSUB v1.0 table with DFLT + latn -> liga -> LookupType 4 Format 1. */
-const gsubLigatures = (ligatures: ReadonlyArray<UsedLigature>): Uint8Array | undefined => {
-  if (ligatures.length === 0) {
-    return undefined;
-  }
-
-  const byFirst = new Map<number, Array<UsedLigature>>();
-
-  for (const lig of ligatures) {
-    const first = lig.components[0];
-    if (first === undefined) {
-      throw new SceneError("A ligature needs at least one component.");
-    }
-    const list = byFirst.get(first) ?? [];
-
-    list.push(lig);
-    byFirst.set(first, list);
-  }
-
-  const firstGlyphs = [...byFirst.entries()].sort(([a], [b]) => a - b);
-
-  const covOffset = 6 + 2 * firstGlyphs.length;
-  const cov = new Writer().u16(1).u16(firstGlyphs.length);
-
-  for (const [g] of firstGlyphs) {
-    cov.u16(g);
-  }
-
-  const sets: Array<Uint8Array> = firstGlyphs.map(([, ligatures]) => {
-    const entries = [...ligatures].sort((a, b) => b.components.length - a.components.length);
-
-    const set = new Writer().u16(entries.length);
-    let ligOffset = 2 + 2 * entries.length;
-    const body: Array<number> = [];
-
-    for (const entry of entries) {
-      set.u16(ligOffset);
-
-      const ligW = new Writer().u16(entry.glyph).u16(entry.components.length);
-
-      for (const comp of entry.components.slice(1)) {
-        ligW.u16(comp);
-      }
-      body.push(...ligW.bytes);
-      ligOffset += ligW.bytes.length;
-    }
-
-    return Uint8Array.from([...set.bytes, ...body]);
-  });
-
-  const subtable = new Writer().u16(1).u16(covOffset).u16(firstGlyphs.length);
-  let setOffset = covOffset + cov.bytes.length;
-
-  for (const set of sets) {
-    subtable.u16(setOffset);
-    setOffset += set.length;
-  }
-
-  subtable.bytes.push(...cov.bytes);
-
-  for (const set of sets) {
-    subtable.bytes.push(...set);
-  }
-
-  const scriptList = new Writer()
-    .u16(2)
-    .u32(tagValue("DFLT"))
-    .u16(14)
-    .u32(tagValue("latn"))
-    .u16(14)
-    .u16(4)
-    .u16(0)
-    .u16(0)
-    .u16(0xff_ff)
-    .u16(1)
-    .u16(0);
-
-  const featureList = new Writer().u16(1).u32(tagValue("liga")).u16(8).u16(0).u16(1).u16(0);
-
-  const lookupList = new Writer().u16(1).u16(4).u16(4).u16(0).u16(1).u16(8);
-
-  lookupList.bytes.push(...subtable.bytes);
-
-  const scriptOffset = 10;
-  const featureOffset = scriptOffset + scriptList.bytes.length;
-  const lookupOffset = featureOffset + featureList.bytes.length;
-
-  const gsub = new Writer().u16(1).u16(0).u16(scriptOffset).u16(featureOffset).u16(lookupOffset);
-
-  gsub.bytes.push(...scriptList.bytes, ...featureList.bytes, ...lookupList.bytes);
-
-  return gsub.done();
-};
+/** Features a viewer applies unasked that make one glyph of several, which `ligatures: false` asks to keep apart. */
+const LIGATURE_FEATURES = new Set(["calt", "clig", "liga", "rlig"]);
 
 export interface SubsetOutcome {
   readonly bytes?: Uint8Array;
   readonly reason?: string;
-  /** Set when the cut leaves out OpenType lookups (contextual alternates, mark positioning) that the text could meet. */
+  /** Set when the cut leaves out OpenType lookups (mark positioning, reverse chaining) that the text could meet. */
   readonly dropped?: string;
 }
 
@@ -388,35 +272,12 @@ export const subsetWithReason = (
   f: Sfnt,
   typesetter: Typesetter,
   texts: ReadonlyArray<string>,
-  layout = true,
+  ligatures = true,
 ): SubsetOutcome => {
   // cmap and shaping operate on code points rather than grapheme clusters.
   const runs = texts.map((text) => Array.from(text, typesetter.glyph));
-  const dropped = layout && typesetter.beyond(runs);
-
-  const shaped = layout ? texts.map((text) => typesetter.layoutGlyphs(text)) : [];
-  const usedLigatures = new Map<string, UsedLigature>();
-
-  for (const line of shaped) {
-    for (const placed of line) {
-      const chars = Array.from(placed.chars);
-
-      if (chars.length <= 1) {
-        continue;
-      }
-      const components = chars.map(typesetter.glyph);
-
-      if (components.some((g) => g === 0) || placed.glyph === 0) {
-        continue;
-      }
-      const key = `${components.join(",")}:${placed.glyph}`;
-
-      if (!usedLigatures.has(key)) {
-        usedLigatures.set(key, { components, glyph: placed.glyph });
-      }
-    }
-  }
-
+  const dropped = typesetter.beyond(runs);
+  const shaped = ligatures ? texts.map((text) => typesetter.layoutGlyphs(text)) : [];
   const mapped = [...new Set(texts.flatMap((text) => Array.from(text)))]
     .flatMap((char) => {
       const glyph = typesetter.glyph(char);
@@ -442,11 +303,14 @@ export const subsetWithReason = (
     keep(glyph);
   }
 
-  for (const lig of usedLigatures.values()) {
-    for (const comp of lig.components) {
-      keep(comp);
-    }
-    keep(lig.glyph);
+  const substitutions = cutGsub(
+    f,
+    mapped.map(([, glyph]) => glyph),
+    (feature) => DEFAULT_FEATURES.has(feature) && (ligatures || !LIGATURE_FEATURES.has(feature)),
+  );
+
+  for (const glyph of [...substitutions.glyphs].sort((a, b) => a - b)) {
+    keep(glyph);
   }
 
   // Array iteration also visits components appended by keep().
@@ -552,15 +416,14 @@ export const subsetWithReason = (
     tables.set("post", post);
   }
 
-  const gsub = gsubLigatures(
-    [...usedLigatures.values()].map((lig) => ({
-      components: lig.components.map(renumber),
-      glyph: renumber(lig.glyph),
-    })),
-  );
+  const { gsub, gdef, reason } = substitutions.write(renumber);
 
   if (gsub) {
     tables.set("GSUB", gsub);
+  }
+
+  if (gdef) {
+    tables.set("GDEF", gdef);
   }
 
   const pairs = new Map<number, readonly [number, number, number]>();
@@ -598,11 +461,15 @@ export const subsetWithReason = (
     tables.set("kern", kern);
   }
 
+  const left = [
+    ...(reason ? [reason] : []),
+    ...(dropped ? ["its mark positioning and reverse chaining substitutions are left out"] : []),
+  ];
+
   return {
     bytes: assemble(tables),
-    ...(dropped && {
-      dropped:
-        "its contextual alternates and mark positioning are left out, so the text draws as svjeez measured it",
+    ...(left.length > 0 && {
+      dropped: `${left.join(", and ")}, so the text draws as svjeez measured it`,
     }),
   };
 };

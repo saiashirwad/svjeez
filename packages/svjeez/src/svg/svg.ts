@@ -1062,7 +1062,8 @@ const textElement = (ctx: Ctx, node: TextNode, at: Vec, lanes: Array<CssLane>): 
   }
 
   const [line, ...more] = node.lines;
-  const single = more.length === 0 && (line?.runs.length ?? 0) <= 1;
+  const single =
+    more.length === 0 && (line?.runs.length ?? 0) <= 1 && line?.runs[0]?.shown === undefined;
 
   const where = ([px, py]: Vec, x: boolean, y: boolean) => ({
     ...(x && { x: num(at[0] + px) }),
@@ -1200,13 +1201,14 @@ const textElement = (ctx: Ctx, node: TextNode, at: Vec, lanes: Array<CssLane>): 
     each.runs.map((run, index): SvgNode => {
       const own: Array<CssLane> = [];
 
-      const placed = along
-        ? {}
-        : where(
-            run.at,
-            !first || at[0] + run.at[0] !== 0,
-            index === 0 && (!first || at[1] + run.at[1] !== 0),
-          );
+      const placed =
+        along || run.flow
+          ? {}
+          : where(
+              run.at,
+              !first || at[0] + run.at[0] !== 0,
+              index === 0 && (!first || at[1] + run.at[1] !== 0),
+            );
 
       const tspan: Drawn = {
         tag: "tspan",
@@ -1226,6 +1228,17 @@ const textElement = (ctx: Ctx, node: TextNode, at: Vec, lanes: Array<CssLane>): 
 
       if ((run.letterSpacing ?? 0) !== (base.letterSpacing ?? 0)) {
         tspan.attrs["letter-spacing"] = num(run.letterSpacing ?? 0);
+      }
+
+      // Hidden with `visibility`, so a hidden run keeps its room and the line is laid out once.
+      if (isLane(run.shown)) {
+        own.push(
+          cssLane(ctx, "opacity", run.shown, (value) => ({ opacity: value }), {
+            emit: "visibility",
+          }),
+        );
+      } else if (run.shown === 0) {
+        tspan.attrs.visibility = "hidden";
       }
 
       return {
