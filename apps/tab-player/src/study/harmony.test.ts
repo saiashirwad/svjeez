@@ -11,8 +11,13 @@ import {
   lineOf,
   momentsOf,
   roleOf,
+  guideLines,
+  nearestSpots,
   scaleName,
+  scalesOf,
   spellingOf,
+  spotsOf,
+  stepName,
   triadGroups,
 } from "./harmony.ts";
 
@@ -164,6 +169,7 @@ describe("triad groups", () => {
       to: 2,
       triad: "E",
       label: "E triad over Dmaj7 → 9 · #11 · 13",
+      degrees: ["9", "#11", "13"],
     });
   });
 
@@ -206,5 +212,52 @@ describe("alternative fingerings", () => {
       expect(spot.fret).toBeLessThanOrEqual(12);
       expect(spot.string === 3 && spot.fret === 4).toBe(false);
     }
+  });
+});
+
+const names = (symbol: string) => scalesOf(chord(symbol)).map(({ name }) => name);
+
+describe("candidate scales", () => {
+  test("the usual scale comes first, then its neighbours", () => {
+    expect(names("Bm11")).toEqual(["Dorian", "Aeolian", "melodic minor"]);
+    expect(names("Gmaj7#11")).toEqual(["Lydian", "Lydian augmented"]);
+    expect(names("A7#9b13")).toEqual(["altered", "half-whole diminished"]);
+    expect(names("A7b9")).toEqual(["half-whole diminished", "altered"]);
+    expect(names("A13")[0]).toBe("Mixolydian");
+  });
+
+  test("none repeats", () => {
+    for (const symbol of ["Bm11", "Cmaj7", "G7", "Bm7b5", "Cdim7", "Caug", "Csus4"]) {
+      expect(new Set(names(symbol)).size).toBe(names(symbol).length);
+    }
+  });
+});
+
+describe("guide lines and neck spots", () => {
+  test("a guide line names its tone and both ends", () => {
+    const [third, seventh] = guideLines(chord("Bm11"), chord("Gmaj7#11"));
+
+    expect(third).toMatchObject({ tone: "3rd", fromName: "D", toName: "F#" });
+    expect(seventh).toMatchObject({ tone: "7th", fromName: "A", toName: "B" });
+  });
+
+  test("spots lie in frets 2 to 12 and sound the classes asked for", () => {
+    const spots = spotsOf([2], FOURTHS);
+
+    expect(spots.length).toBeGreaterThan(0);
+    expect(spots.every(({ fret, pitch: p }) => fret >= 2 && fret <= 12 && p % 12 === 2)).toBe(true);
+  });
+
+  test("the nearest hop between two classes is short", () => {
+    const hop = nearestSpots(2, 6, FOURTHS);
+
+    expect(hop).toBeDefined();
+    expect(Math.abs((hop?.from.fret ?? 0) - (hop?.to.fret ?? 99))).toBeLessThanOrEqual(2);
+  });
+
+  test("steps in short", () => {
+    expect(stepName(57, 61)).toBe("up a M3");
+    expect(stepName(62, 55)).toBe("down a P5");
+    expect(stepName(50, 50)).toBe("repeated");
   });
 });

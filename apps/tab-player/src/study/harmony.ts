@@ -90,6 +90,8 @@ const LOCRIAN_NATURAL_2: Scale = { name: "Locrian natural 2", steps: [0, 2, 3, 5
 const WHOLE_HALF: Scale = { name: "whole-half diminished", steps: [0, 2, 3, 5, 6, 8, 9, 11] };
 const MELODIC_MINOR: Scale = { name: "melodic minor", steps: [0, 2, 3, 5, 7, 9, 11] };
 const WHOLE_TONE: Scale = { name: "whole tone", steps: [0, 2, 4, 6, 8, 10] };
+const LYDIAN_AUGMENTED: Scale = { name: "Lydian augmented", steps: [0, 2, 4, 6, 8, 9, 11] };
+const HARMONIC_MINOR: Scale = { name: "harmonic minor", steps: [0, 2, 3, 5, 7, 8, 11] };
 
 /**
  * The scale a chord is usually played over, from its quality and what its symbol adds: Bm9 is Dorian, Δ7#11 Lydian,
@@ -128,6 +130,45 @@ export const chordScaleOf = (chord: Chord): Scale => {
     default:
       return added.has(6) ? LYDIAN : MAJOR;
   }
+};
+
+/**
+ * The scales worth hearing over a chord, the usual one first: Bm11 is Dorian, Aeolian or melodic minor, Δ7#11 Lydian or
+ * Lydian augmented, 7#9b13 altered or half-whole.
+ */
+export const scalesOf = (chord: Chord): ReadonlyArray<Scale> => {
+  const usual = chordScaleOf(chord);
+  const added = new Set(chord.tensions.map((pc) => semitonesOf(pc, chord)));
+  const others = (() => {
+    switch (chord.quality) {
+      case "7":
+        return usual === ALTERED || usual === HALF_WHOLE
+          ? [ALTERED, HALF_WHOLE]
+          : [LYDIAN_DOMINANT, MIXOLYDIAN];
+      case "m7":
+      case "m":
+        return [DORIAN, AEOLIAN, MELODIC_MINOR];
+      case "m6":
+        return [DORIAN, MELODIC_MINOR];
+      case "m7b5":
+        return [LOCRIAN, LOCRIAN_NATURAL_2];
+      case "dim":
+      case "dim7":
+        return [WHOLE_HALF, HALF_WHOLE];
+      case "mMaj7":
+        return [MELODIC_MINOR, HARMONIC_MINOR];
+      case "aug":
+        return [WHOLE_TONE, LYDIAN_AUGMENTED];
+      case "7sus4":
+      case "sus4":
+      case "5":
+        return [MIXOLYDIAN, DORIAN];
+      default:
+        return added.has(6) ? [LYDIAN, LYDIAN_AUGMENTED] : [MAJOR, LYDIAN];
+    }
+  })();
+
+  return [usual, ...others.filter(({ name }) => name !== usual.name)];
 };
 
 /** Whether a chord is written with flats: its root is, or it is F, whose key is. */
@@ -178,11 +219,17 @@ export const guideTonesOf = (chord: Chord) => ({
 
 type Pair = readonly [from: number | undefined, to: number | undefined];
 
+/** One guide tone of a chord moving to the next chord's: which it is, and the pitch classes and names either end. */
+export interface GuideLine {
+  readonly tone: "3rd" | "7th";
+  readonly from: number;
+  readonly to: number;
+  readonly fromName: string;
+  readonly toName: string;
+}
+
 /** Each guide tone of a chord and where it goes in the next chord's: whichever pairing moves least. */
-export const guideMotion = (
-  from: Chord,
-  to: Chord,
-): ReadonlyArray<{ readonly from: string; readonly to: string }> => {
+export const guideLines = (from: Chord, to: Chord): ReadonlyArray<GuideLine> => {
   const [a, b] = [guideTonesOf(from), guideTonesOf(to)];
   const cost = (pairs: ReadonlyArray<Pair>) =>
     pairs.reduce(
@@ -199,15 +246,69 @@ export const guideMotion = (
     [a.seventh, b.third],
   ];
 
-  return (cost(crossed) <= cost(straight) ? crossed : straight).flatMap(([x, y]) =>
+  return (cost(crossed) <= cost(straight) ? crossed : straight).flatMap(([x, y], at) =>
     x === undefined || y === undefined
       ? []
       : [
           {
-            from: nameOf(x, { octave: false, flats: flatsOf(from) }),
-            to: nameOf(y, { octave: false, flats: flatsOf(to) }),
+            tone: at === 0 ? ("3rd" as const) : ("7th" as const),
+            from: x,
+            to: y,
+            fromName: nameOf(x, { octave: false, flats: flatsOf(from) }),
+            toName: nameOf(y, { octave: false, flats: flatsOf(to) }),
           },
         ],
+  );
+};
+
+/** The guide tones' names either end of their move: "D → F#". */
+export const guideMotion = (
+  from: Chord,
+  to: Chord,
+): ReadonlyArray<{ readonly from: string; readonly to: string }> =>
+  guideLines(from, to).map(({ fromName, toName }) => ({ from: fromName, to: toName }));
+
+/** A place on the neck: its string (1 is the highest), fret and the pitch it sounds. */
+export interface Spot {
+  readonly string: number;
+  readonly fret: number;
+  readonly pitch: number;
+}
+
+/** Every place on frets `from` to `to` that sounds one of these pitch classes. */
+export const spotsOf = (
+  classes: ReadonlyArray<number>,
+  tuning: ReadonlyArray<string>,
+  from = 2,
+  to = 12,
+): ReadonlyArray<Spot> =>
+  tuningPitches(tuning).flatMap((open, at) =>
+    Array.from({ length: to - from + 1 }, (_, step) => from + step).flatMap((fret) =>
+      classes.includes(classOf(open + fret)) ? [{ string: at + 1, fret, pitch: open + fret }] : [],
+    ),
+  );
+
+/**
+ * The shortest hop on the neck from a pitch class to another, frets 2 to 12: a step along a string counts one a fret
+ * and across strings a little more; of equal hops, the one nearer the 7th fret.
+ */
+export const nearestSpots = (
+  from: number,
+  to: number,
+  tuning: ReadonlyArray<string>,
+): { readonly from: Spot; readonly to: Spot } | undefined => {
+  const cost = (a: Spot, b: Spot) =>
+    Math.abs(a.fret - b.fret) +
+    1.5 * Math.abs(a.string - b.string) +
+    0.01 * (Math.abs(a.fret - 7) + Math.abs(b.fret - 7));
+  const ends = spotsOf([to], tuning);
+  const pairs = spotsOf([from], tuning).flatMap((a) =>
+    ends.map((b) => ({ from: a, to: b, cost: cost(a, b) })),
+  );
+
+  return pairs.reduce<(typeof pairs)[number] | undefined>(
+    (best, pair) => (best === undefined || pair.cost < best.cost ? pair : best),
+    undefined,
   );
 };
 
@@ -325,6 +426,31 @@ export const intervalName = (from: number, to: number): string => {
   return `${to > from ? "up" : "down"} ${name === undefined ? `${steps} semitones` : `a ${name}`}`;
 };
 
+const SHORT = [
+  "P1",
+  "m2",
+  "M2",
+  "m3",
+  "M3",
+  "P4",
+  "TT",
+  "P5",
+  "m6",
+  "M6",
+  "m7",
+  "M7",
+  "P8",
+] as const;
+
+/** The step from one pitch to another, short: "up a M3", "down a P5", "repeated". */
+export const stepName = (from: number, to: number): string => {
+  const steps = Math.abs(to - from);
+
+  return steps === 0
+    ? "repeated"
+    : `${to > from ? "up" : "down"} a ${SHORT[steps] ?? `${steps} semitones`}`;
+};
+
 /** A chord tone as people name it against its chord: "root", "3rd", "5th", "7th". */
 export const toneName = (pitch: number, chord: Chord): string => {
   const semitones = semitonesOf(pitch, chord);
@@ -363,6 +489,8 @@ export interface TriadGroup {
   readonly triad: string;
   /** "E triad over D → 9 · #11 · 13". */
   readonly label: string;
+  /** What the triad's notes are over the chord where it starts: ["9", "#11", "13"]. */
+  readonly degrees: ReadonlyArray<string>;
 }
 
 const TRIADS = [
@@ -419,11 +547,18 @@ export const triadGroups = (
       continue;
     }
     const name = `${nameOf(triad.root, { octave: false, flats: chord ? flatsOf(chord) : false })}${triad.suffix}`;
-    const implied = chord
-      ? ` over ${symbol(chord)} → ${triad.tones.map((pc) => degreeName(classOf(pc - chord.root), chord)).join(" · ")}`
-      : "";
+    const degrees = chord
+      ? triad.tones.map((pc) => degreeName(classOf(pc - chord.root), chord))
+      : [];
+    const implied = chord ? ` over ${symbol(chord)} → ${degrees.join(" · ")}` : "";
 
-    groups.push({ from: start, to: end - 1, triad: name, label: `${name} triad${implied}` });
+    groups.push({
+      from: start,
+      to: end - 1,
+      triad: name,
+      label: `${name} triad${implied}`,
+      degrees,
+    });
     start = end;
   }
 
