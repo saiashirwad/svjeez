@@ -4,6 +4,7 @@ import { Playback } from "../stage/playback.ts";
 import { createEngine } from "./engine.ts";
 import { SoundSettings } from "../../model/sound.ts";
 import type { Song } from "./song.ts";
+import { Phrase, phraseSong } from "./phrase.ts";
 import { vampSong } from "./vamp.ts";
 
 const STORAGE_KEY = "tab-player.sound";
@@ -20,6 +21,8 @@ export class Sound extends Context.Service<
     readonly configure: (settings: SoundSettings) => Effect.Effect<void>;
     /** Loops this one-bar song with the band until told of none; another takes over at the next bar line. */
     readonly vamp: (song: Song | undefined) => Effect.Effect<void>;
+    /** Plays this song once over everything, in the tab's own voice. */
+    readonly audition: (song: Song | undefined) => Effect.Effect<void>;
   }
 >()("tab-player/Sound") {
   static readonly layer = Layer.effect(
@@ -36,6 +39,7 @@ export class Sound extends Context.Service<
         load: (song) => Effect.sync(() => engine.load(song)),
         configure: (settings) => Effect.sync(() => engine.configure(settings)),
         vamp: (song) => Effect.sync(() => engine.vamp(song)),
+        audition: (song) => Effect.sync(() => engine.audition(song)),
       });
     }),
   );
@@ -86,8 +90,21 @@ export class PlayVamp extends Command.Service<PlayVamp>()("sound/PlayVamp", {
   );
 }
 
+/** Plays a phrase once, at `bpm`: a chord, a scale, a line. */
+export class PlayPhrase extends Command.Service<PlayPhrase>()("sound/PlayPhrase", {
+  args: { phrase: Phrase, bpm: Schema.Finite },
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const sound = yield* Sound;
+
+      return ({ phrase, bpm }) => sound.audition(phraseSong(phrase, bpm));
+    }),
+  );
+}
+
 /** `Sound` over the player's clock, with the Commands that apply the mix and play a vamp. */
 export const SoundLive = Layer.provideMerge(
-  Layer.mergeAll(ApplySound.layer, PlayVamp.layer),
+  Layer.mergeAll(ApplySound.layer, PlayVamp.layer, PlayPhrase.layer),
   Sound.layer,
 );

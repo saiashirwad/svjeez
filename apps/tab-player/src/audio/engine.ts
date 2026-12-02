@@ -49,10 +49,14 @@ export const createEngine = () => {
   /** The one-bar song of the chord being vamped on, before the band, and the tempo it loops at. */
   let vamped: Song | undefined;
   let vamping: { readonly rate: number } | undefined;
+  /** Ends the phrase being auditioned, while there is one: the tab's own voice is heard for as long as it lasts. */
+  let auditioned: ReturnType<typeof setTimeout> | undefined;
 
   /** Whether a source is heard: a vamp is the backing, whatever else is switched off. */
   const heard = (source: "tab" | "backing" | "click") =>
-    settings[source].on || (source === "backing" && vamped !== undefined);
+    settings[source].on ||
+    (source === "backing" && vamped !== undefined) ||
+    (source === "tab" && auditioned !== undefined);
 
   const sink: Sink = {
     play: (event, when, scale) => {
@@ -94,6 +98,8 @@ export const createEngine = () => {
   const plan = scheduler(sink, () => rig?.ctx.currentTime ?? 0);
   /** The vamp's own scheduler: one bar of the chord, looped by the player's own loop. */
   const loop = scheduler(sink, () => rig?.ctx.currentTime ?? 0);
+  /** The phrase heard once, on its own clock. */
+  const once = scheduler(sink, () => rig?.ctx.currentTime ?? 0);
 
   const mix = () => {
     if (!rig) {
@@ -110,13 +116,16 @@ export const createEngine = () => {
   const refresh = () => {
     const vamp = vamped !== undefined && !settings.muted && settings.backing.volume > 0;
 
-    if ((audible(settings) && timing.playing) || vamp) {
+    const audition = auditioned !== undefined && !settings.muted;
+
+    if ((audible(settings) && timing.playing) || vamp || audition) {
       if (!rig) {
         rig = rigOf();
         rig.ctx.onstatechange = () => {
           if (rig?.ctx.state === "running") {
             plan.restart();
             loop.restart();
+            once.restart();
           }
         };
         mix();
@@ -127,6 +136,7 @@ export const createEngine = () => {
       timer ??= setInterval(() => {
         plan.tick();
         loop.tick();
+        once.tick();
       }, TICK);
     } else {
       clearInterval(timer);
@@ -165,6 +175,29 @@ export const createEngine = () => {
       mix();
       refresh();
     },
+    /**
+     * Plays this song once, from its start, over whatever is playing, whether or not the tab's own voice is on; another
+     * takes over at once, and none stops it.
+     */
+    audition: (song: Song | undefined) => {
+      clearTimeout(auditioned);
+      once.sync(PAUSED);
+      once.load(song);
+      auditioned = song
+        ? setTimeout(() => {
+            auditioned = undefined;
+            once.sync(PAUSED);
+            mix();
+            refresh();
+          }, song.duration * 1000)
+        : undefined;
+      mix();
+      refresh();
+
+      if (song) {
+        once.sync({ time: 0, playing: true, rate: 1, loop: null });
+      }
+    },
     /** Takes the mix: a source switched on or off starts over from the player, a volume just moves. */
     configure: (next: SoundSettings) => {
       const changed = switches(next) !== switches(settings);
@@ -190,6 +223,8 @@ export const createEngine = () => {
       timer = undefined;
       plan.sync({ ...timing, playing: false });
       loop.sync({ time: 0, playing: false, rate: 1, loop: null });
+      clearTimeout(auditioned);
+      once.sync(PAUSED);
       rig?.ctx.close().catch(() => undefined);
       rig = undefined;
     },
