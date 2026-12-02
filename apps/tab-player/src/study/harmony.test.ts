@@ -140,7 +140,10 @@ describe("approach notes", () => {
     expect(line.map((p) => p.role)).toEqual(["outside", "tone"]);
     const [first, second] = line;
 
-    expect(first && approachOf(first, second)).toBe("chromatic approach into the 3rd of D");
+    expect(first && approachOf(first, second)).toEqual({
+      target: "3rd",
+      text: "chromatic approach into the 3rd of D",
+    });
     expect(second && approachOf(second, undefined)).toBeUndefined();
   });
 });

@@ -6,7 +6,7 @@ import type { Moment } from "./harmony.ts";
 type H = Html.H<TabPlayerMessage>;
 
 /** The staff's left margin, where the tuning is named; the space between strings; the top margin. */
-const LEFT = 56;
+const LEFT = 76;
 const GAP = 32;
 const TOP = 56;
 /** The space between the rows of degrees under the staff. */
@@ -30,9 +30,17 @@ export const StudyTab = (
     readonly tuning: ReadonlyArray<string>;
     /** The picked note: its beat and string. */
     readonly picked: { readonly beat: number; readonly string: number } | null;
+    /** Runs of the line that spell a triad, by the beats they start and end on, and what they say. */
+    readonly groups: ReadonlyArray<{
+      readonly first: number;
+      readonly last: number;
+      readonly label: string;
+    }>;
+    /** The tone each approach note leads to, by "beat/string". */
+    readonly approaches: ReadonlyMap<string, string>;
   },
 ) => {
-  const { moments, tuning, picked } = options;
+  const { moments, tuning, picked, groups, approaches } = options;
   const widths = moments.map(({ length }) => column(length));
   const starts = widths.map((_, at) => LEFT + widths.slice(0, at).reduce((sum, w) => sum + w, 0));
   const right = LEFT + widths.reduce((sum, w) => sum + w, 0);
@@ -40,11 +48,18 @@ export const StudyTab = (
   const y = (string: number) => TOP + (string - 1) * GAP;
   const rows = Math.max(1, ...moments.map(({ notes }) => notes.length));
   const degrees = bottom + 38;
+  // Under the degrees: a row for the approach notes, then the triad groups, alternating between two levels.
+  const approachAt = degrees + rows * ROW + 6;
+  const afterApproach = approaches.size > 0 ? approachAt + ROW - 2 : degrees + rows * ROW - 4;
+  const levels = Math.min(2, groups.length);
+  const triadAt = (level: number) => afterApproach + 18 + level * (ROW + 18);
+  const height = levels > 0 ? triadAt(levels - 1) + ROW + 8 : afterApproach + 12;
+  const columnOf = (beat: number) => moments.findIndex(({ index }) => index === beat);
 
   return h.svg
     .class("study-tab")
     .attrs({
-      viewBox: `0 0 ${right + 24} ${degrees + rows * ROW + 8}`,
+      viewBox: `0 0 ${right + 24} ${height}`,
       role: "img",
       "aria-label": "The measure's tab",
     })
@@ -88,6 +103,29 @@ export const StudyTab = (
           "dominant-baseline": "central",
         })
         .children("deg"),
+      approaches.size > 0 &&
+        h.svgText
+          .class("st-tuning")
+          .attrs({
+            x: String(LEFT - 14),
+            y: String(approachAt),
+            "text-anchor": "end",
+            "dominant-baseline": "central",
+          })
+          .children("approach"),
+      groups.map(({ first, last, label }, at) => {
+        const left = (starts[columnOf(first)] ?? LEFT) + (widths[columnOf(first)] ?? 0) / 2 - 12;
+        const end = (starts[columnOf(last)] ?? LEFT) + (widths[columnOf(last)] ?? 0) / 2 + 12;
+        const line = triadAt(at % 2);
+
+        return h.g
+          .class("st-triad")
+          .key(`t${first}`)
+          .children(
+            h.path.attr("d", `M${fix(left)} ${line - 6}V${line}H${fix(end)}V${line - 6}`),
+            h.svgText.attrs({ x: fix(left), y: String(line + 16) }).children(label),
+          );
+      }),
       moments.map((moment, at) => {
         const x = (starts[at] ?? LEFT) + (widths[at] ?? 0) / 2;
         // Highest first, so the degrees read in the order the notes sit on the staff.
@@ -136,6 +174,16 @@ export const StudyTab = (
                       "dominant-baseline": "central",
                     })
                     .children(degree),
+                approaches.has(`${moment.index}/${note.string}`) &&
+                  h.svgText
+                    .class("st-approach")
+                    .attrs({
+                      x: fix(x),
+                      y: String(approachAt),
+                      "text-anchor": "middle",
+                      "dominant-baseline": "central",
+                    })
+                    .children(`→ ${approaches.get(`${moment.index}/${note.string}`)}`),
               );
           }),
         );

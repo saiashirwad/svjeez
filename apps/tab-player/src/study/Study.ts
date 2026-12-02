@@ -9,7 +9,7 @@ import { chordText } from "../doc/score.ts";
 import { drawnOf } from "../doc/spans.ts";
 import { IconButton } from "../ui/IconButton.ts";
 import { Icon } from "../ui/icons.ts";
-import { alternativesOf, lineOf, momentsOf } from "./harmony.ts";
+import { alternativesOf, approachOf, lineOf, momentsOf, triadGroups } from "./harmony.ts";
 import { StudyCard } from "./StudyCard.ts";
 import { StudyChord } from "./StudyChord.ts";
 import { StudyFretboard } from "./StudyFretboard.ts";
@@ -50,6 +50,23 @@ export const Study = (
   const picked = moments
     .find(({ index }) => index === model.studyNote?.beat)
     ?.notes.find(({ note }) => note.string === model.studyNote?.string);
+  // What the line spells in these measures: triads, and approach notes with the tone they lead to.
+  const here = lineOf(mine);
+  const groups = triadGroups(here, ({ name }) => chordText(name)).flatMap(({ from, to, label }) => {
+    const [first, last] = [here[from], here[to]];
+
+    return first && last ? [{ first: first.index, last: last.index, label }] : [];
+  });
+  const approaches = new Map(
+    here.flatMap((each) => {
+      const approach = approachOf(
+        each,
+        line[line.findIndex(({ index }) => index === each.index) + 1],
+      );
+
+      return approach ? [[`${each.index}/${each.note.string}`, approach.target] as const] : [];
+    }),
+  );
   const at = line.findIndex(({ index }) => index === picked?.index);
   // The chord panel follows the picked note, or else the measure's first chord, and looks on to the chord after it.
   const shownChord = picked?.chord ?? mine.find(({ chord }) => chord)?.chord;
@@ -94,7 +111,7 @@ export const Study = (
         IconButton(h, { label: "Close (Esc)", icon: "x", onClick: TabPlayerMessage.ClosedStudy() }),
       ),
       h.div.class("study-body").children(
-        StudyTab(h, { moments: mine, tuning, picked: model.studyNote }),
+        StudyTab(h, { moments: mine, tuning, picked: model.studyNote, groups, approaches }),
         h.div.class("study-grid").children(
           StudyCard(h, {
             note: picked,

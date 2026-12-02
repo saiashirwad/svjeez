@@ -2075,3 +2075,19 @@ button.row:hover {
 .fb-off {
   margin: 4px 0 0;
 }
+
+/* The triad groups under the tab: a bracket over the run, and what it spells. Approach notes show the tone they lead to. */
+.st-triad path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.st-triad text {
+  font-size: 13px;
+  font-weight: 500;
+  fill: var(--text);
+}
+.st-note .st-approach {
+  font-size: 13px;
+  fill: var(--outside);
+}

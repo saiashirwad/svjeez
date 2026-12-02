@@ -332,14 +332,27 @@ export const toneName = (pitch: number, chord: Chord): string => {
   return semitones === 0 ? "root" : semitones <= 4 ? "3rd" : semitones <= 8 ? "5th" : "7th";
 };
 
-/** What a note leads to when it is outside and a half step from the chord tone that follows: "chromatic approach into the 3rd of Em11". */
-export const approachOf = (here: Played, next: Played | undefined): string | undefined =>
-  here.role === "outside" &&
-  next?.chord &&
-  next.role === "tone" &&
-  Math.abs(next.pitch - here.pitch) === 1
-    ? `chromatic approach into the ${toneName(next.pitch, next.chord)} of ${next.chord.name}`
-    : undefined;
+/**
+ * What a note leads to when it is outside and a half step from the chord tone that follows: the tone it approaches, as
+ * "3rd", and the sentence "chromatic approach into the 3rd of Em11".
+ */
+export const approachOf = (
+  here: Played,
+  next: Played | undefined,
+  symbol: (chord: Chord) => string = (chord) => chord.name,
+): { readonly target: string; readonly text: string } | undefined => {
+  if (
+    here.role !== "outside" ||
+    !next?.chord ||
+    next.role !== "tone" ||
+    Math.abs(next.pitch - here.pitch) !== 1
+  ) {
+    return undefined;
+  }
+  const target = toneName(next.pitch, next.chord);
+
+  return { target, text: `chromatic approach into the ${target} of ${symbol(next.chord)}` };
+};
 
 /** A run of the line that spells one triad. */
 export interface TriadGroup {
@@ -376,7 +389,10 @@ const triadOf = (classes: ReadonlyArray<number>) => {
  * Runs of three or more notes in a row that spell a major, minor, augmented or diminished triad, each labelled with what
  * the triad implies over the chord where it starts. A run is as long as it keeps to the triad's three notes.
  */
-export const triadGroups = (line: ReadonlyArray<Played>): ReadonlyArray<TriadGroup> => {
+export const triadGroups = (
+  line: ReadonlyArray<Played>,
+  symbol: (chord: Chord) => string = (chord) => chord.name,
+): ReadonlyArray<TriadGroup> => {
   const pcs = line.map(({ pitch }) => classOf(pitch));
   const groups: Array<TriadGroup> = [];
   let start = 0;
@@ -404,7 +420,7 @@ export const triadGroups = (line: ReadonlyArray<Played>): ReadonlyArray<TriadGro
     }
     const name = `${nameOf(triad.root, { octave: false, flats: chord ? flatsOf(chord) : false })}${triad.suffix}`;
     const implied = chord
-      ? ` over ${chord.name} → ${triad.tones.map((pc) => degreeName(classOf(pc - chord.root), chord)).join(" · ")}`
+      ? ` over ${symbol(chord)} → ${triad.tones.map((pc) => degreeName(classOf(pc - chord.root), chord)).join(" · ")}`
       : "";
 
     groups.push({ from: start, to: end - 1, triad: name, label: `${name} triad${implied}` });

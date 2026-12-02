@@ -32,7 +32,7 @@ export const StudyCard = (
       .class("study-card")
       .children(h.p.class("muted").children("Click a note to see what it does against its chord."));
   }
-  const approach = approachOf(note, after);
+  const approach = approachOf(note, after, ({ name }) => chordText(name))?.text;
   const [string, fret] = [note.note.string, note.note.fret];
 
   return h.section
