@@ -4,13 +4,14 @@ import { areasOf, beatNear, parse, rangeOf } from "@svjeez/tab";
 import type { BeatRange as Range, Timeline } from "@svjeez/tab";
 import { overlay, pointIn, rowPlayer } from "@svjeez/tab/page";
 import type { Overlay, TabPlayer } from "@svjeez/tab/page";
-import { Effect, Queue, Schema, Stream } from "effect";
+import { Effect, Queue, Result, Schema, Stream } from "effect";
 import { Drawing } from "../queries/DrawTab.ts";
 import type { Row } from "../doc/render.ts";
 import { BeatRange } from "../doc/layers.ts";
 import { Playback } from "./playback.ts";
 import { Sound } from "../audio/Sound.ts";
 import { songOf } from "../audio/song.ts";
+import { chordAt } from "../audio/vamp.ts";
 import { targetAt } from "../menu/targets.ts";
 
 /**
@@ -221,14 +222,33 @@ const playDrawing = (
     player.play();
   }
   let followed = "";
-  const unfollow = player.subscribe(({ playing, beat }) => {
+  // While it plays, the chord symbol in effect is lit; one on a row not drawn yet lights from the next beat.
+  const written = Result.getOrElse(
+    Result.try(() => parse(args.score).measures.flatMap((measure) => measure.beats)),
+    () => [],
+  );
+  let lit: Element | undefined;
+  const stop = player.subscribe(({ playing, beat }) => {
     const key = `${playing}:${beat?.line}`;
 
     if (key !== followed && playing && beat) {
       follow(stack.over, timeline, beat.line);
     }
     followed = key;
+    const chord = playing && beat ? chordAt(written, beat.index) : undefined;
+    const id = chord && chordIdOf(timeline, chord.beat);
+    const symbol = (id && stack.rows.querySelector(`[data-svz-id="${id}"]`)) || undefined;
+
+    if (symbol !== lit) {
+      lit?.classList.remove("playing");
+      symbol?.classList.add("playing");
+      lit = symbol;
+    }
   });
+  const unfollow = () => {
+    stop();
+    lit?.classList.remove("playing");
+  };
 
   return { svg: stack.over, player, unfollow };
 };

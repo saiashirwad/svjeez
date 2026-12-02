@@ -18,7 +18,7 @@ export const SPACING = {
   floor: 0.75,
   number: 0.55,
   bend: 0.65,
-  chord: 1.15,
+  chord: 1.3,
   above: 0.3,
   below: 4.2,
   between: 0.9,
@@ -225,7 +225,7 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
     const bendAt = bends > 0 ? floor + 0.1 * size + 4 : undefined;
     floor += bends > 0 ? SPACING.bend * size + 4 : 0;
     const named = beats.some((beat) => beat.chord !== undefined && beat.chord !== "-");
-    const chordAt = named ? floor + 0.45 * size + 1 : undefined;
+    const chordAt = named ? floor + 0.5 * size + 1 : undefined;
     floor += named ? SPACING.chord * size : 0;
     const band = y;
     const top = Math.round(y + floor + SPACING.above * size);

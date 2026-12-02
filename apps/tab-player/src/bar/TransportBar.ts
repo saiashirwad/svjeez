@@ -106,6 +106,8 @@ export const TransportBar = Html.component({
     const { time, duration, playing, rate, loop, beat } = transport;
     const { measures, chords, passage, bpm } = h.props;
     const current = beat?.measure ?? 0;
+    // The measure readout keeps its width: "08 / 09", "008 / 120".
+    const digits = Math.max(2, String(measures.length).length);
     const pct = (value: number) =>
       `${(duration > 0 ? Num.clamp(value / duration, { minimum: 0, maximum: 1 }) : 0) * 100}%`;
     const tipMeasure =
@@ -157,8 +159,8 @@ export const TransportBar = Html.component({
           .class("time")
           .attr("aria-label", "Measure")
           .children(
-            h.span.class("now").children(`m. ${beat ? beat.measure + 1 : 1}`),
-            h.span.class("muted").children(`/ ${measures.length}`),
+            h.span.class("now").children(String(current + 1).padStart(digits, "0")),
+            h.span.class("muted").children(`/ ${String(measures.length).padStart(digits, "0")}`),
           ),
         h.slots.selection,
         h.slots.vamp,

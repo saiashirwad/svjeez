@@ -48,6 +48,7 @@ export const DEFAULT_LOOK: Look = {
     dots: { opacity: 0.7 },
     measure: { color: "#8e8e93", opacity: 0.07 },
     cursor: { width: 2 },
+    measureNumbers: { opacity: 0.7 },
   },
   selection: { opacity: 0.16 },
 };

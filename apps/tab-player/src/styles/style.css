@@ -1578,6 +1578,15 @@ button.row:hover {
   margin-top: 4px;
 }
 
+/* Chord symbols are semibold, and the one in effect while playing is the accent. */
+.tab [data-svz-id^="chord."] text {
+  font-weight: 600;
+}
+.tab .playing > * {
+  fill: var(--accent);
+  opacity: 1;
+}
+
 /* A chord symbol in the tab is a button: pressing it vamps on the chord. */
 .tab [data-svz-id^="chord."] {
   cursor: pointer;

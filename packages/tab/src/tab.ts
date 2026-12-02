@@ -172,6 +172,9 @@ const metricsOf = (size: number, strings: number, face: Font): Metrics => {
   };
 };
 
+/** Chord names are set a step larger than the fret numbers, so the changes read first. */
+const CHORD_SCALE = 1.15;
+
 /** A harmonic's diamond, as multiples of the type size: its height and width, and the gap to the number. */
 const DIAMOND = { height: 0.45, width: 0.36, gap: 0.14 } as const;
 
@@ -186,7 +189,9 @@ const extentOf =
     const nameReach =
       beat.chord === undefined || beat.chord === "-"
         ? 0
-        : typeset(face, beat.chord, size).width - halfOf(beat.notes[0] ?? REST_NOTE) + 0.6 * size;
+        : typeset(face, beat.chord, CHORD_SCALE * size).width -
+          halfOf(beat.notes[0] ?? REST_NOTE) +
+          0.6 * size;
 
     if (beat.notes.length === 0) {
       const rest =
@@ -714,7 +719,7 @@ const staffOf = (look: Look, system: System, row: number, final: boolean): Scene
         {
           key: `num.${index}`,
           font: props.font,
-          size: 0.65 * size,
+          size: 0.55 * size,
           at: [left + 1, top - system.lanes.number],
           anchor: "bottom-left",
           fill: inks.measureNumbers.paint,
@@ -885,7 +890,7 @@ const beatOf = (look: Look, slots: ReadonlyArray<Slot>, slot: Slot): SceneElemen
       : [
           group(
             { key: `chordname.${id}`, ...(look.ids && { id: `chord.${id}` }) },
-            typeset(look.face, beat.chord, look.metrics.size).pieces.map((piece) => {
+            typeset(look.face, beat.chord, CHORD_SCALE * look.metrics.size).pieces.map((piece) => {
               const at: Vec = [
                 x + 0.5 - look.halfOf(beat.notes[0] ?? REST_NOTE) + piece.x,
                 system.top - lane - piece.rise,
