@@ -432,30 +432,41 @@ export const toneName = (pitch: number, chord: Chord): string => {
 
 const ROLES = { tone: "chord tone", tension: "tension", outside: "outside" } as const;
 
-/**
- * One line on a picked note, between the notes either side of it in the line: "A3 · 5 of Bm11 · chord tone · → C#4, up
- * a M3 · from D3, up a P5".
- */
-export const captionOf = (
+/** What a picked note is, in parts: its name, degree and function over its chord, and where it goes and came from. */
+export interface Reading {
+  readonly name: string;
+  readonly degree: string | undefined;
+  /** The chord's symbol. */
+  readonly chord: string | undefined;
+  /** "chord tone", "tension" or "outside". */
+  readonly role: string | undefined;
+  readonly roleKind: Role | undefined;
+  /** "chromatic approach into the 3rd of Em11". */
+  readonly approach: string | undefined;
+  readonly next: { readonly name: string; readonly step: string } | undefined;
+  readonly from: { readonly name: string; readonly step: string } | undefined;
+}
+
+/** A picked note between the notes either side of it in the line, in parts. */
+export const readingOf = (
   played: Played,
   before: Played | undefined,
   after: Played | undefined,
   symbol: (chord: Chord) => string = (chord) => chord.name,
-): string => {
+): Reading => {
   const name = (each: Played) =>
     nameOf(each.pitch, { flats: each.chord !== undefined && flatsOf(each.chord) });
-  const approach = approachOf(played, after, symbol)?.text;
 
-  return [
-    name(played),
-    played.chord && played.degree ? `${played.degree} of ${symbol(played.chord)}` : undefined,
-    played.role ? ROLES[played.role] : undefined,
-    approach,
-    after ? `→ ${name(after)}, ${stepName(played.pitch, after.pitch)}` : undefined,
-    before ? `from ${name(before)}, ${stepName(before.pitch, played.pitch)}` : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
+  return {
+    name: name(played),
+    degree: played.degree,
+    chord: played.chord && symbol(played.chord),
+    role: played.role && ROLES[played.role],
+    roleKind: played.role,
+    approach: approachOf(played, after, symbol)?.text,
+    next: after && { name: name(after), step: stepName(played.pitch, after.pitch) },
+    from: before && { name: name(before), step: stepName(before.pitch, played.pitch) },
+  };
 };
 
 /**

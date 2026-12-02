@@ -12,7 +12,7 @@ import { IconButton } from "../ui/IconButton.ts";
 import {
   alternativesOf,
   approachOf,
-  captionOf,
+  readingOf,
   guideLines,
   lineOf,
   momentsOf,
@@ -25,6 +25,7 @@ import { chordPhrase, guidePhrase, scalePhrase } from "./listen.ts";
 import { classOf } from "@svjeez/tab";
 import { StudyBar } from "./StudyBar.ts";
 import { StudyDegrees } from "./StudyDegrees.ts";
+import { StudyNote } from "./StudyNote.ts";
 import { StudyFretboard } from "./StudyFretboard.ts";
 import { StudyStaff } from "./StudyStaff.ts";
 import type { StaffMark } from "./StudyStaff.ts";
@@ -79,7 +80,6 @@ export const Study = (
   const picked = moments
     .find(({ index }) => index === model.studyNote?.beat)
     ?.notes.find(({ note }) => note.string === model.studyNote?.string);
-  const at = line.findIndex(({ index }) => index === picked?.index);
   // What the line spells in these measures: triads, and approach notes with the tone they lead to.
   const here = lineOf(mine);
   const groups = triadGroups(here, ({ name }) => chordText(name)).flatMap(
@@ -146,6 +146,11 @@ export const Study = (
         ]
       : []),
   ];
+  // The note the panel is on: the one picked, else the one playing, else the first of the measures.
+  const playing = look.beat === null ? undefined : here.find(({ index }) => index === look.beat);
+  const subject = picked ?? playing ?? here[0];
+  const at = line.findIndex(({ index }) => index === subject?.index);
+  const alternatives = picked ? alternativesOf(picked, tuning, 4) : [];
   const scales = shown
     ? scalesOf(
         shown,
@@ -206,6 +211,14 @@ export const Study = (
           guide: guidePhrase(guides),
         },
       }),
+      StudyNote(h, {
+        reading:
+          subject && readingOf(subject, line[at - 1], line[at + 1], ({ name }) => chordText(name)),
+        why: picked ? "picked" : playing ? "playing" : "first",
+        alternatives,
+        tuning,
+        spot: look.spot,
+      }),
       StudyFretboard(h, {
         moments: mine,
         tuning,
@@ -222,7 +235,8 @@ export const Study = (
             : [],
         scaleRoot: shown?.root,
         playing: look.beat,
-        alternatives: picked ? alternativesOf(picked, tuning, 4) : [],
+        alternatives,
+        spot: look.spot,
         guide: guide && hop && { ...hop, fromName: guide.fromName, toName: guide.toName },
       }),
       h.section.class("study-score").children(
@@ -245,14 +259,6 @@ export const Study = (
               approaches,
             }),
         ),
-        h.p
-          .class("study-caption")
-          .children(
-            picked &&
-              chordText(
-                captionOf(picked, line[at - 1], line[at + 1], ({ name }) => chordText(name)),
-              ),
-          ),
       ),
     );
 };

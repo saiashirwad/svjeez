@@ -731,6 +731,7 @@ export const TabPlayer = TabPlayerDef.make({
         $.evolve({
           studyLook: { ...model.studyLook, chord: index, scale: null, degrees: [], guide: null },
         }),
+      HoveredStudySpot: ({ spot }) => $.evolve({ studyLook: { ...model.studyLook, spot } }),
       HoveredStudyGuide: ({ tone }) => $.evolve({ studyLook: { ...model.studyLook, guide: tone } }),
       ClickedStudyListen: ({ phrase }) =>
         (model.vamp ? stopVamp() : $)

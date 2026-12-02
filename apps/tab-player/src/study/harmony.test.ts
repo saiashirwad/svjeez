@@ -3,7 +3,7 @@ import { chordNamed, parse, pitchOf } from "@svjeez/tab";
 import {
   alternativesOf,
   approachOf,
-  captionOf,
+  readingOf,
   degreeLabel,
   degreeName,
   guideMotion,
@@ -283,17 +283,23 @@ describe("guide lines and neck spots", () => {
   });
 });
 
-describe("a picked note's caption", () => {
+describe("a picked note's reading", () => {
   test("says what it is, where it goes and where it came from", () => {
     const [first, second, third] = lineOver("Bm11", [
       [3, 4],
       [3, 5],
       [3, 7],
     ]);
+    const reading = second && readingOf(second, first, third);
 
-    expect(second && captionOf(second, first, third)).toMatch(
-      /^C\d · b9 of Bm11 · outside · → D\d, up a M2 · from B\d, up a m2$/,
-    );
-    expect(first && captionOf(first, undefined, second)).not.toContain("from");
+    expect(reading).toMatchObject({
+      degree: "b9",
+      chord: "Bm11",
+      role: "outside",
+      next: { step: "up a M2" },
+      from: { step: "up a m2" },
+    });
+    expect(reading?.name).toMatch(/^C\d$/);
+    expect(first && readingOf(first, undefined, second).from).toBeUndefined();
   });
 });

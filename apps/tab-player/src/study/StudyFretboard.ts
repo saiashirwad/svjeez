@@ -43,6 +43,8 @@ export const StudyFretboard = (
     readonly playing: number | null;
     /** Other places for the picked note. */
     readonly alternatives: ReadonlyArray<Fretted>;
+    /** The other place hovered in the note panel. */
+    readonly spot: Fretted | null;
     /** The guide tone hovered: where it is, where it goes and what they are called. */
     readonly guide:
       | {
@@ -65,6 +67,7 @@ export const StudyFretboard = (
     scaleRoot,
     playing,
     alternatives,
+    spot,
     guide,
   } = options;
   const bottom = TOP + (tuning.length - 1) * GAP;
@@ -189,7 +192,7 @@ export const StudyFretboard = (
           ),
         alternatives.map(({ string, fret }) =>
           h.circle
-            .class("fb-alternative")
+            .class("fb-alternative", spot?.string === string && spot.fret === fret && "hover")
             .key(`a${string}/${fret}`)
             .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: String(RADIUS + 3) }),
         ),

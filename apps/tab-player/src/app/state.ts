@@ -65,6 +65,8 @@ export const StudyLook = Schema.Struct({
   chord: Schema.NullOr(Schema.Int),
   guide: Schema.NullOr(Schema.Literals(["3rd", "7th"])),
   beat: Schema.NullOr(Schema.Int),
+  /** The other place for the picked note hovered in the note panel: its string and fret. */
+  spot: Schema.NullOr(Schema.Struct({ string: Schema.Int, fret: Schema.Int })),
 });
 export type StudyLook = typeof StudyLook.Type;
 
@@ -75,6 +77,7 @@ export const PLAIN_STUDY: StudyLook = {
   chord: null,
   guide: null,
   beat: null,
+  spot: null,
 };
 
 export const TabPlayerModel = Schema.Struct({
@@ -193,6 +196,10 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClickedStudyScale: { name: Schema.String },
   /** The `index`th chord (from 0) of the study view's measures was picked. */
   ClickedStudyChord: { index: Schema.Int },
+  /** The other place for the picked note at this string and fret was hovered in the note panel; null for none. */
+  HoveredStudySpot: {
+    spot: Schema.NullOr(Schema.Struct({ string: Schema.Int, fret: Schema.Int })),
+  },
   HoveredStudyGuide: { tone: Schema.NullOr(Schema.Literals(["3rd", "7th"])) },
   /** The study view's Listen buttons: this phrase is played once. */
   ClickedStudyListen: { phrase: Phrase },

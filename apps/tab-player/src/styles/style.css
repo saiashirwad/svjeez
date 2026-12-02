@@ -1860,7 +1860,7 @@ button.row:hover {
   inset: 52px 0 0;
   z-index: 12;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   row-gap: 12px;
   padding: 0 max(24px, calc((100vw - 1100px) / 2)) 16px;
   overflow: hidden;
@@ -2089,6 +2089,12 @@ button.row:hover {
   fill: var(--root);
   opacity: 0.55;
 }
+.fb-alternative.hover {
+  fill: color-mix(in srgb, var(--accent) 25%, transparent);
+  stroke: var(--accent);
+  stroke-dasharray: none;
+  stroke-width: 2;
+}
 .fb-alternative {
   fill: none;
   stroke: var(--muted);
@@ -2254,9 +2260,122 @@ button.row:hover {
   fill: var(--muted);
   font-size: 12px;
 }
-.study-caption {
-  min-height: 20px;
-  margin: 0;
-  font-size: 13px;
+/* The note panel: constant height, so clicking a note never moves anything. */
+.study-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px 32px;
+  height: 80px;
+  overflow: hidden;
+  padding: 8px 0;
+}
+.sn-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+  min-width: 96px;
+}
+.sn-cell:nth-child(2) {
+  min-width: 232px;
+}
+.sn-cell:nth-child(3),
+.sn-cell:nth-child(4) {
+  min-width: 152px;
+}
+.sn-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.sn-name,
+.sn-degree {
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 32px;
+}
+.sn-role {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--tone);
+  white-space: nowrap;
+}
+.sn-role.tension {
+  color: var(--tension);
+}
+.sn-role.outside {
+  color: var(--outside);
+}
+.sn-role.root {
+  color: var(--root);
+}
+.sn-of {
+  color: var(--text);
+  font-size: 14px;
+}
+.sn-tag {
+  margin-left: 4px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 12px;
+  font-size: 12px;
+  font-style: normal;
   line-height: 20px;
+}
+.sn-move,
+.sn-sub {
+  font-size: 14px;
+  line-height: 32px;
+  white-space: nowrap;
+}
+.sn-move b {
+  font-weight: 600;
+}
+.sn-move.none,
+.sn-sub {
+  color: var(--muted);
+}
+/* The approach sentence sits under the role, taking no height of its own. */
+.sn-role + .sn-sub {
+  position: absolute;
+  margin-top: 56px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.sn-chips {
+  display: flex;
+  gap: 4px;
+  line-height: 32px;
+}
+.sn-chip {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 22px;
+  cursor: default;
+  white-space: nowrap;
+}
+.sn-chip b {
+  margin-right: 2px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.sn-chip:hover,
+.sn-chip:focus-visible,
+.sn-chip.on {
+  border-color: var(--accent);
+  outline: none;
+}
+.sn-hint {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 64px;
 }
