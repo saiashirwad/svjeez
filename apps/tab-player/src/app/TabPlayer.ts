@@ -22,6 +22,7 @@ import { SelectionBar } from "../bar/SelectionBar.ts";
 import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { Takes } from "../bar/Takes.ts";
 import { Agent, CONNECT_AGENT } from "../side/Agent.ts";
+import { AgentConnect } from "../side/AgentConnect.ts";
 import { Display } from "../side/Display.ts";
 import { keepSidebar, storedSidebar } from "../side/persist.ts";
 import { Practice } from "../side/Practice.ts";
@@ -1191,6 +1192,10 @@ export const TabPlayer = TabPlayerDef.make({
             staff: Option.getOrUndefined(AsyncResult.value(h.queries.study)),
           }),
         label !== undefined && Takes(h, { label, takes, audition: model.audition }),
+        AgentConnect(h, {
+          props: { agents: model.agents.map((agent) => agent.name) },
+          onEmit: { Copied: () => TabPlayerMessage.ClickedCopyConnect() },
+        }),
       );
   },
 });

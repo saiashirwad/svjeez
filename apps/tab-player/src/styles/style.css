@@ -2955,3 +2955,82 @@ button.row:hover {
 .side-grip:focus-visible {
   outline: none;
 }
+
+/* The floating way to connect an agent: a round button left of the sidebar (--side-w) and above the transport bar, which
+   opens the same status and command as the Agent tab, in the top layer so nothing clips it. */
+.agent-fab {
+  position: fixed;
+  right: calc(var(--side-w) + 16px);
+  bottom: 72px;
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+  background: var(--background);
+  color: var(--muted);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition:
+    background var(--ease),
+    color var(--ease);
+}
+.agent-fab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.agent-fab .icon {
+  width: 16px;
+  height: 16px;
+}
+.agent-fab .dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: var(--background);
+}
+.agent-fab .dot.on {
+  border-color: var(--root);
+  background: var(--root);
+}
+.agent-connect-pop {
+  width: 340px;
+  max-width: min(360px, calc(100vw - 32px));
+}
+.agent-connect-pop .btn {
+  align-self: flex-start;
+}
+.agent-connect-pop .side-row .dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+.agent-connect-pop .side-row .dot.on {
+  border-color: var(--root);
+  background: var(--root);
+}
+.agent-connect-pop pre.connect {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  background: var(--background);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: all;
+}
+.agent-connect-pop pre.connect code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
