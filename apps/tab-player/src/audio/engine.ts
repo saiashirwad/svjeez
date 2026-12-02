@@ -46,10 +46,9 @@ export const createEngine = () => {
   /** The song as the tab wrote it, before the band: `load` keeps it so a new band can re-arrange it. */
   let tune: Song | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
-  /** The one-bar song of the chord being vamped on, before the band, and the tempo it started at and when. */
+  /** The one-bar song of the chord being vamped on, before the band, and the tempo it loops at. */
   let vamped: Song | undefined;
-  let vamping: { readonly rate: number; readonly since: number } | undefined;
-  let switching: ReturnType<typeof setTimeout> | undefined;
+  let vamping: { readonly rate: number } | undefined;
 
   /** Whether a source is heard: a vamp is the backing, whatever else is switched off. */
   const heard = (source: "tab" | "backing" | "click") =>
@@ -137,7 +136,7 @@ export const createEngine = () => {
 
     // The vamp starts over only when it starts or the tempo moves: syncing it again would restart the bar.
     if (vamp && vamped && rig && vamping?.rate !== timing.rate) {
-      vamping = { rate: timing.rate, since: rig.ctx.currentTime };
+      vamping = { rate: timing.rate };
       loop.sync({ time: 0, playing: true, rate: timing.rate, loop: [0, vamped.duration] });
     } else if (!vamp && vamping) {
       vamping = undefined;
@@ -157,30 +156,14 @@ export const createEngine = () => {
       plan.load(song && arrange(song, bandOf(settings)));
     },
     /**
-     * Vamps on this chord's bar: loops it, with the band, until it is undefined. A vamp already running changes to the
-     * new chord at its next bar line.
+     * Vamps on this chord's bar: loops it, with the band, until it is undefined. A vamp already running cuts to the
+     * new chord at once and starts its bar there.
      */
     vamp: (song: Song | undefined) => {
-      clearTimeout(switching);
-      const take = () => {
-        vamped = song;
-
-        if (vamping && rig) {
-          vamping = { ...vamping, since: rig.ctx.currentTime };
-        }
-        loop.load(song && arrange(song, bandOf(settings)));
-        mix();
-        refresh();
-      };
-      const bar = (vamped?.duration ?? 0) / (vamping?.rate ?? 1);
-      const left =
-        rig && vamping && song && bar > 0 ? bar - ((rig.ctx.currentTime - vamping.since) % bar) : 0;
-
-      if (left > 0.03) {
-        switching = setTimeout(take, left * 1000);
-      } else {
-        take();
-      }
+      vamped = song;
+      loop.load(song && arrange(song, bandOf(settings)));
+      mix();
+      refresh();
     },
     /** Takes the mix: a source switched on or off starts over from the player, a volume just moves. */
     configure: (next: SoundSettings) => {
@@ -204,7 +187,6 @@ export const createEngine = () => {
     /** Lets go of the audio. */
     dispose: () => {
       clearInterval(timer);
-      clearTimeout(switching);
       timer = undefined;
       plan.sync({ ...timing, playing: false });
       loop.sync({ time: 0, playing: false, rate: 1, loop: null });
