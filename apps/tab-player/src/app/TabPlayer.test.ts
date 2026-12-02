@@ -407,7 +407,9 @@ describe("the sidebar", () => {
       win.innerWidth = 800;
       try {
         s.send(
-          TabPlayerMessage.RestoredSidebar({ side: { open: true, width: 340, tab: "harmony" } }),
+          TabPlayerMessage.RestoredSidebar({
+            side: { open: true, width: 340, tab: "harmony", shapes: false },
+          }),
         );
         expect(s.model.side.open).toBe(false);
         s.send(TabPlayerMessage.ClickedSideTab({ tab: "practice" }));
@@ -430,9 +432,31 @@ describe("the sidebar", () => {
       s.send(TabPlayerMessage.DraggedSideEdge({ width: 900 }));
       expect(s.model.side.width).toBe(520);
 
-      s.send(TabPlayerMessage.RestoredSidebar({ side: { open: false, width: 300, tab: "agent" } }));
-      expect(s.model.side).toEqual({ open: false, width: 300, tab: "agent" });
+      s.send(
+        TabPlayerMessage.RestoredSidebar({
+          side: { open: false, width: 300, tab: "agent", shapes: false },
+        }),
+      );
+      expect(s.model.side).toEqual({ open: false, width: 300, tab: "agent", shapes: false });
       expect(s.model.restored).toBe(true);
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("the chord shapes fold away, and stay folded", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      expect(s.model.side.shapes).toBe(false);
+      s.send(TabPlayerMessage.ToggledSideShapes());
+      expect(s.model.side.shapes).toBe(true);
+      s.send(TabPlayerMessage.ToggledSideShapes());
+      expect(s.model.side.shapes).toBe(false);
+
+      s.send(
+        TabPlayerMessage.RestoredSidebar({
+          side: { open: true, width: 340, tab: "harmony", shapes: true },
+        }),
+      );
+      expect(s.model.side.shapes).toBe(true);
     }).pipe(Effect.scoped, Effect.runPromise));
 
   test("S opens the study view on the measure the Harmony tab follows: the one playing, else the cursor's, else the first", () =>

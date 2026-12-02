@@ -13,6 +13,7 @@ import type { Moment } from "../study/harmony.ts";
 import { shapesOf } from "../study/shapes.ts";
 import { StudyDiagrams } from "../study/StudyDiagrams.ts";
 import { StudyFretboard } from "../study/StudyFretboard.ts";
+import { Icon } from "../ui/icons.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
@@ -83,7 +84,8 @@ export const harmonyOf = (
 /**
  * The sidebar's Harmony tab: the measure under the playhead, its chord, the chord's degrees as chips that light their
  * notes in the score while hovered and stay lit when clicked, the hand's shape on a mini neck, and the measure's shapes
- * as chord boxes that open it in the study view. The neck keeps its height, so playing moves nothing.
+ * as chord boxes that open it in the study view, folded away under their heading. The neck keeps its height, so playing
+ * moves nothing.
  */
 export const Harmony = (
   h: H,
@@ -108,6 +110,8 @@ export const Harmony = (
   const next = study.shapeNow + 1 < shapes.length ? study.shapeNow + 1 : undefined;
   const playing = look.beat !== null;
   const frets = reach(focus?.position, model.side.width - 32);
+  // The chord shapes close the tab, out of the way until asked for: they are the widest thing the tab can show.
+  const shapesShown = model.side.shapes;
 
   return h.div.class("side-harmony").children(
     h.section.class("side-block").children(
@@ -171,20 +175,32 @@ export const Harmony = (
       .class("side-block", "side-shapes")
       .attrs({ "aria-label": "Shapes" })
       .children(
-        h.div.class("side-strip").children(
-          shapes.length > 0
-            ? StudyDiagrams(h, {
-                played,
-                shapes,
-                current: study.spotlight,
-                tierOf,
-                playing: look.beat,
-                chord: shown?.name,
-                strings: tuning.length,
-                stacked: { measure },
-              })
-            : h.p.class("muted", "note").children("No fretted notes here."),
-        ),
+        h.button
+          .class("fold", "side-shapes-fold")
+          .attrs({
+            type: "button",
+            "aria-expanded": String(shapesShown),
+            "aria-controls": "side-shapes",
+          })
+          .on("click", TabPlayerMessage.ToggledSideShapes())
+          .children("Shapes", Icon(h, "chevronDown")),
+        h.div
+          .class("side-strip")
+          .attrs({ id: "side-shapes", hidden: shapesShown ? undefined : "" })
+          .children(
+            shapes.length > 0
+              ? StudyDiagrams(h, {
+                  played,
+                  shapes,
+                  current: study.spotlight,
+                  tierOf,
+                  playing: look.beat,
+                  chord: shown?.name,
+                  strings: tuning.length,
+                  stacked: { measure },
+                })
+              : h.p.class("muted", "note").children("No fretted notes here."),
+          ),
       ),
   );
 };

@@ -2698,6 +2698,9 @@ button.row:hover {
   display: grid;
   gap: 4px;
 }
+.side-strip[hidden] {
+  display: none;
+}
 .side-strip svg {
   display: block;
   width: 100%;
@@ -2706,6 +2709,10 @@ button.row:hover {
 /* The shapes close the tab: air under the last one, clear of the panel's edge. */
 .side-harmony > .side-block:last-child {
   padding-block: 12px 18px;
+}
+/* Folded away, the shapes are just their heading; open, they start under it. */
+.side-shapes-fold[aria-expanded="true"] {
+  margin-bottom: 6px;
 }
 .side-strip .fd-hit {
   fill: transparent;

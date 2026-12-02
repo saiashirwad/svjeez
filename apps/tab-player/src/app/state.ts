@@ -1,5 +1,5 @@
 import { UiSchema } from "@effect/ui";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { TakeId } from "../../model/passage.ts";
 import { Span } from "../../model/piece.ts";
 import { Band, DEFAULT_SOUND, SoundSettings, SourceName } from "../../model/sound.ts";
@@ -103,8 +103,17 @@ export const NOTE_LABELS = ["roots", "degrees", "positions"] as const;
 export const SideTab = Schema.Literals(["harmony", "practice", "display", "agent"]);
 export type SideTab = typeof SideTab.Type;
 
-/** The sidebar beside the score: open or folded to its rail, how wide it is open, and the tab it is on. */
-export const Sidebar = Schema.Struct({ open: Schema.Boolean, width: Schema.Finite, tab: SideTab });
+/**
+ * The sidebar beside the score: open or folded to its rail, how wide it is open, the tab it is on, and whether the
+ * Harmony tab's chord shapes are open under their heading.
+ */
+export const Sidebar = Schema.Struct({
+  open: Schema.Boolean,
+  width: Schema.Finite,
+  tab: SideTab,
+  // A sidebar kept before the fold existed has no `shapes`: it opens closed.
+  shapes: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+});
 export type Sidebar = typeof Sidebar.Type;
 
 export const SIDEBAR_WIDTH = { min: 280, max: 520, initial: 340 };
@@ -281,6 +290,8 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   /** A tab of the sidebar was clicked, on its header or the rail: the sidebar opens on it. */
   ClickedSideTab: { tab: SideTab },
   ClickedCollapseSide: {},
+  /** The Harmony tab's chord shapes fold away, or come back. */
+  ToggledSideShapes: {},
   /** The sidebar was kept from the last visit; null when there was none. */
   RestoredSidebar: { side: Schema.NullOr(Sidebar) },
   /** The sidebar's edge was dragged, or moved with the arrow keys, to make it `width` wide. */
@@ -345,7 +356,7 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   sound: DEFAULT_SOUND,
   vamp: null,
   popup: null,
-  side: { open: true, width: SIDEBAR_WIDTH.initial, tab: "harmony" },
+  side: { open: true, width: SIDEBAR_WIDTH.initial, tab: "harmony", shapes: false },
   restored: false,
   menu: { open: false, target: null, query: "" },
   asking: false,

@@ -858,6 +858,7 @@ export const TabPlayer = TabPlayerDef.make({
       BlurredAskField: () => $.evolve({ asking: false }),
       ClickedSideTab: ({ tab }) => $.evolve({ side: { ...model.side, open: true, tab } }),
       ClickedCollapseSide: () => $.evolve({ side: { ...model.side, open: false } }),
+      ToggledSideShapes: () => $.evolve({ side: { ...model.side, shapes: !model.side.shapes } }),
       // A narrow window starts with the sheet closed, whatever the last visit left.
       RestoredSidebar: ({ side }) =>
         $.evolve({
