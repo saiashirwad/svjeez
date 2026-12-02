@@ -72,7 +72,12 @@ export default (async ({ params }) => {
   return ogScene({ fonts, theme, title, desc: `The ${name} example, in a window.` }, () =>
     group([
       backdrop(),
-      shape({ geometry: rect(PANEL.w, 630), at: [PANEL.x, 0], fill: accent, opacity: 0.14 }),
+      shape({
+        geometry: rect(PANEL.w, 630),
+        at: [PANEL.x, 0],
+        fill: accent,
+        opacity: 0.14,
+      }),
       cardWindow(
         { size: [WIDTH, h], at: HERO, title: `${name}.ts` },
         picture({

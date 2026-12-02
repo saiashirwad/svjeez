@@ -228,7 +228,7 @@ export function flowchart<
         const b = move(out.groups.get(id)!);
         const at = groupAt(g);
 
-        return group({ key: id, offset: [b.x, b.y], motion: at && pop(at) }, [
+        return group({ key: id, at: [b.x, b.y], motion: at && pop(at) }, [
           shape({
             key: "frame",
             geometry: rect(b.w, b.h, { radius: 10 }),
@@ -241,6 +241,7 @@ export function flowchart<
               size: l.small,
               fill: l.colors.muted,
               at: [12, direction === "BT" ? b.h - l.small * 1.2 - 6 : 6],
+              anchor: "top-left",
             },
             [g.label],
           ),

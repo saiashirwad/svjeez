@@ -20,13 +20,13 @@ const look = { font: mono, textSize: 12, axis: theme.border, label: theme.muted,
 const rise = (at: number) => enter(span(at, 0.6), { from: { offset: [0, 10] } });
 
 const heading = (x: number, title: string, note: string, at: number) =>
-  group({ offset: [x, 124], motion: rise(at) }, [
+  group({ at: [x, 124], motion: rise(at) }, [
     text({ weight: 600, size: 18, fill: theme.text }, title),
-    text({ size: 13, at: [0, 26], fill: theme.muted }, note),
+    text({ size: 13, at: [0, 26], anchor: "top-left", fill: theme.muted }, note),
   ]);
 
 const legend = (x: number, color: Paint, name: string) =>
-  group({ offset: [x, 144] }, [
+  group({ at: [x, 144] }, [
     shape({ geometry: rect(10, 10, { radius: 3 }), fill: color }),
     text({ size: 12, at: [16, 5], anchor: "left", fill: theme.muted }, name),
   ]);
@@ -46,10 +46,13 @@ export default scene(
       shape({ geometry: canvas.rect, fill: theme.background }),
       group({ motion: exit(span(10.2, 0.8)) }, [
         text(
-          { weight: 600, size: 28, at: [48, 44], fill: theme.text },
+          { weight: 600, size: 28, at: [48, 44], anchor: "top-left", fill: theme.text },
           "Median time to first review fell from 26 to 7 hours",
         ),
-        text({ size: 15, at: [48, 84], fill: theme.muted }, "Pull requests, January to June"),
+        text(
+          { size: 15, at: [48, 84], anchor: "top-left", fill: theme.muted },
+          "Pull requests, January to June",
+        ),
         heading(48, "Opened and merged", "Pull requests per month", 0.3),
         group({ motion: enter(span(0.5, 0.5)) }, [
           legend(260, theme.orange, "opened"),

@@ -95,7 +95,7 @@ export const title = (): SceneElement =>
       stroke: { paint: alpha(slate, 0.28), width: 0.8 },
       motion: enter(span(2.2, 1.2), { curve: ease.out }),
     }),
-    group({ offset: [0, GROUND_Y], motion: { offset: ride } }, [
+    group({ at: [0, GROUND_Y], motion: { offset: ride } }, [
       group({ scale: 0.55, origin: "own" }, [pelican({ look: studio })]),
     ]),
     text(

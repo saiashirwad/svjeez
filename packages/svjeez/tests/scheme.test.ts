@@ -49,12 +49,27 @@ describe("scheme", () => {
       made(() =>
         group([
           shape({ geometry: rect(10, 10), fill: "#FF0000", scheme: "light" }),
-          shape({ geometry: rect(10, 10), at: [20, 0], fill: "#00FF00", scheme: "light" }),
+          shape({
+            geometry: rect(10, 10),
+            at: [20, 0],
+            fill: "#00FF00",
+            scheme: "light",
+          }),
           group({ scheme: "dark" }, [
             shape({ geometry: rect(10, 10), fill: "#0000FF" }),
             shape({ geometry: rect(10, 10), at: [20, 0], fill: "#0000FF" }),
           ]),
-          text({ font: mono, size: 12, fill: "#000000", at: [0, 40], scheme: "dark" }, "night"),
+          text(
+            {
+              font: mono,
+              size: 12,
+              fill: "#000000",
+              at: [0, 40],
+              anchor: "top-left",
+              scheme: "dark",
+            },
+            "night",
+          ),
         ]),
       ),
     );
@@ -107,10 +122,10 @@ describe("scheme", () => {
     );
 
     const Leaves = (props: { at: Vec; scheme?: "light" | "dark" }) =>
-      group({ offset: props.at, scheme: props.scheme }, [
+      group({ at: props.at, scheme: props.scheme }, [
         shape({ geometry: leaf, fill: "#000000" }),
-        shape({ geometry: leaf, at: [0, 5], fill: "#FF0000" }),
-        shape({ geometry: leaf, at: [0, 10], fill: "#00FF00" }),
+        shape({ geometry: leaf, at: [0, 5], anchor: "top-left", fill: "#FF0000" }),
+        shape({ geometry: leaf, at: [0, 10], anchor: "top-left", fill: "#00FF00" }),
       ]);
 
     const out = emitSvg(
@@ -180,7 +195,7 @@ describe("scheme", () => {
 });
 
 const LineCheckAndScheme = ({ words, scheme }: { words: string; scheme?: "light" | "dark" }) =>
-  text({ font: mono, size: 14, fill: "#000000", at: [20, 40], scheme }, words);
+  text({ font: mono, size: 14, fill: "#000000", at: [20, 40], anchor: "top-left", scheme }, words);
 
 const overlapsLightAndDarkAlternativesInOnePlaceDonT = (
   a?: "light" | "dark",
@@ -200,7 +215,13 @@ const coveredACoverInOneSchemeDoesnTHideWhat = (scheme?: "light" | "dark") =>
   only(
     made(() =>
       group([
-        shape({ key: "under", geometry: rect(10, 10), at: [20, 20], fill: "#FF0000" }),
+        shape({
+          key: "under",
+          geometry: rect(10, 10),
+          at: [20, 20],
+          anchor: "top-left",
+          fill: "#FF0000",
+        }),
         shape({ key: "cover", geometry: rect(50, 50), fill: "#000000", scheme }),
       ]),
     ),
@@ -213,7 +234,10 @@ const contrastContrastIsJudgedAgainstWhatIsBehindInEach = (scheme?: "light" | "d
       group([
         shape({ geometry: rect(200, 100), fill: "#FFFFFF", scheme: "light" }),
         shape({ geometry: rect(200, 100), fill: "#111111", scheme: "dark" }),
-        text({ font: mono, size: 14, fill: "#222222", at: [20, 40], scheme }, "hello"),
+        text(
+          { font: mono, size: 14, fill: "#222222", at: [20, 40], anchor: "top-left", scheme },
+          "hello",
+        ),
       ]),
     ),
     "low-contrast",

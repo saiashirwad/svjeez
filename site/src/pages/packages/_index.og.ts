@@ -32,7 +32,7 @@ export default ogScene(
     group([
       backdrop(),
       group(
-        { at: [80, 64] },
+        { at: [80, 64], anchor: "top-left" },
         copy({
           title: "Packages",
           titleSize: 88,
@@ -54,7 +54,7 @@ export default ogScene(
       sparkle({ at: [925, SHELF - 110], size: 12 }),
       sparkle({ at: [1100, SHELF - 70], size: 9 }),
       grid(
-        { columns: COLUMNS, gap: GAP, at: [80, SHELF] },
+        { columns: COLUMNS, gap: GAP, at: [80, SHELF], anchor: "top-left" },
         packages.map(({ name }, i) =>
           chip({
             label: name,

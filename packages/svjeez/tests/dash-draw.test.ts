@@ -46,6 +46,7 @@ describe("dashed stroke with draw or trim", () => {
       shape({
         geometry: circle(10),
         at: [50, 50],
+        anchor: "top-left",
         stroke: { ...dashed, dashOffset: track(0).to(16, span(0, 2)) },
         draw: track(0).to(1, span(0, 1.4)),
       }),

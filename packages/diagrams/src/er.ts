@@ -292,7 +292,7 @@ export function erDiagram<
           throw new Error("Expected b to be present.");
         }
 
-        return group({ key: c.id, offset: [round(b.x), round(b.y)], motion: at && pop(at) }, [
+        return group({ key: c.id, at: [round(b.x), round(b.y)], motion: at && pop(at) }, [
           group({ key: "fill", clip: rect(b.w, b.h, { radius: 6 }) }, [
             shape({ key: "body", geometry: rect(b.w, b.h), fill: l.wash("task", 0.05) }),
             shape({ key: "head", geometry: rect(b.w, s.head), fill: l.wash("task", 0.22) }),

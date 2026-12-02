@@ -104,7 +104,7 @@ export const pipeline = (
         stage === "production"
           ? rect(32, 32, { radius: 5, anchor: "center" })
           : circle(gate ? 21 : 15);
-      return group({ key: stage, offset: stations[stage], opacity: gate ? gateOpacity : 1 }, [
+      return group({ key: stage, at: stations[stage], opacity: gate ? gateOpacity : 1 }, [
         group({ origin: "own", scale }, [
           shape({ geometry: marker, fill: onArrival(ink.rail, ink.signal) }),
           gate &&

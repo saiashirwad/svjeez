@@ -21,7 +21,7 @@ const options = { font: mono, colors };
 
 const draw = (child: Child) =>
   scene({ size: [1000, 800], duration: 6, title: "XY", loop: false }, () =>
-    group({ offset: [20, 20] }, [child]),
+    group({ at: [20, 20] }, [child]),
   );
 
 const errorsOf = (child: Child) =>

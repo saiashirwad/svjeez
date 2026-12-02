@@ -51,10 +51,7 @@ export const pivot = (
   { around, at = around, motion }: PivotProps,
   children?: Child,
 ): SceneElement =>
-  group(
-    { offset: at, origin: "at", motion },
-    group({ offset: [-around[0], -around[1]] }, children),
-  );
+  group({ at, origin: "at", motion }, group({ at: [-around[0], -around[1]] }, children));
 
 /** An opacity that goes from `from` to `to` for each blink, a quarter of a second each. */
 const blinking = (blinks: ReadonlyArray<number>, from: number, to: number): Track<number> =>
@@ -103,7 +100,7 @@ export const blip = ({
             shape({
               key: `foot${i}`,
               geometry: ellipse(12, 6),
-              offset: [required(EYES[i]), 162],
+              at: [required(EYES[i]), 162],
               fill: BLIP.foot,
               motion,
             }),
@@ -112,7 +109,7 @@ export const blip = ({
       shape({ geometry: stem, stroke: { paint: BLIP.stem, width: 7, cap: "round" } }),
       shape({
         geometry: circle(9),
-        offset: BULB,
+        at: BULB,
         fill: glow ?? BLIP.yellow,
         motion: bulb && { offset: bulb.map(up) },
       }),
@@ -122,7 +119,7 @@ export const blip = ({
         shape({
           key: `cheek${x}`,
           geometry: ellipse(9, 6),
-          offset: [x, 124],
+          at: [x, 124],
           fill: BLIP.cheek,
           opacity: 0.55,
         }),
@@ -132,13 +129,13 @@ export const blip = ({
         EYES.map((x) =>
           group({ key: `eye${x}` }, [
             group({ opacity: open }, [
-              shape({ geometry: ellipse(7, 9), offset: [x, 110], fill: BLIP.ink }),
-              shape({ geometry: circle(2.4), offset: [x + 2, 106], fill: "#FFFFFF" }),
+              shape({ geometry: ellipse(7, 9), at: [x, 110], fill: BLIP.ink }),
+              shape({ geometry: circle(2.4), at: [x + 2, 106], fill: "#FFFFFF" }),
             ]),
             blinks.length > 0 &&
               shape({
                 geometry: ellipse(7.5, 1.6),
-                offset: [x, 112],
+                at: [x, 112],
                 fill: BLIP.ink,
                 opacity: shut,
               }),

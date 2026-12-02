@@ -134,7 +134,13 @@ describe("key", () => {
             ["agent"].map((k) => dotLists(k, 0)),
             ["lint", "test"].map((k, i) => dotLists(k, 20 + i * 20)),
           ]),
-          shape({ key: "pin", geometry: circle(1), at: box.part("lint").center, fill: "#000000" }),
+          shape({
+            key: "pin",
+            geometry: circle(1),
+            at: box.part("lint").center,
+            anchor: "top-left",
+            fill: "#000000",
+          }),
         ]),
       );
 
@@ -153,7 +159,13 @@ describe("key", () => {
               [0, 1].map((k) => dotLists(k, k * 10)),
               [0].map((k) => dotLists(k, 50)),
             ]),
-            shape({ key: "pin", geometry: circle(1), at: box.part("0").center, fill: "#000000" }),
+            shape({
+              key: "pin",
+              geometry: circle(1),
+              at: box.part("0").center,
+              anchor: "top-left",
+              fill: "#000000",
+            }),
           ]),
         ),
       ).toThrow(

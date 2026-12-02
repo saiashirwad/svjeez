@@ -17,7 +17,7 @@ export default ogScene(
     group([
       backdrop(),
       glow({ at: HERO }),
-      shape({ geometry: ellipse(70, 10), offset: [920, 440], fill: theme.raised }),
+      shape({ geometry: ellipse(70, 10), at: [920, 440], fill: theme.raised }),
       mascot({
         at: GROUND,
         size: 230,

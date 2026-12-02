@@ -66,7 +66,11 @@ const overMotionInsideAFilterCostsTheFilteredLayersUnder = (filtered: boolean) =
       group([
         grain(),
         group({ effects: filtered ? [blur(2)] : [] }, [
-          shape({ geometry: rect(100, 100), fill: "#FFFFFF40", at: [200, 150] }),
+          shape({
+            geometry: rect(100, 100),
+            fill: "#FFFFFF40",
+            at: [200, 150],
+          }),
           shape({
             geometry: rect(4, 4),
             fill: "#FFFFFF",
@@ -93,7 +97,11 @@ describe("moving-filter causes", () => {
       make(() =>
         group(
           { effects: [emboss()] },
-          shape({ geometry: rect(40, 40), fill: "#FFFFFF", at: slide([40, 40], [120, 40]) }),
+          shape({
+            geometry: rect(40, 40),
+            fill: "#FFFFFF",
+            at: slide([40, 40], [120, 40]),
+          }),
         ),
       ),
     );
@@ -111,7 +119,11 @@ describe("moving-filter causes", () => {
           { scale: swing(1.04), origin: "own" },
           group(
             { effects: [emboss()] },
-            shape({ geometry: rect(200, 100), fill: "#FFFFFF", at: [200, 150] }),
+            shape({
+              geometry: rect(200, 100),
+              fill: "#FFFFFF",
+              at: [200, 150],
+            }),
           ),
         ),
       ),
@@ -129,9 +141,9 @@ describe("moving-filter causes", () => {
       filters(
         make(() =>
           group(
-            { offset: slide([0, 0], [40, 0]) },
+            { at: slide([0, 0], [40, 0]) },
             group(
-              { effects: [emboss()], at: slide([200, 150], [220, 150]) },
+              { effects: [emboss()], at: slide([200, 150], [220, 150]), anchor: "top-left" },
               shape({ geometry: rect(200, 100), fill: "#FFFFFF" }),
             ),
           ),
@@ -145,7 +157,11 @@ describe("moving-filter causes", () => {
       make(() =>
         group([
           grains(2),
-          shape({ geometry: rect(W, H), fill: "#6F849A40", at: slide([0, 0], [0, 20]) }),
+          shape({
+            geometry: rect(W, H),
+            fill: "#6F849A40",
+            at: slide([0, 0], [0, 20]),
+          }),
         ]),
       ),
     );
@@ -165,7 +181,12 @@ describe("moving-filter causes", () => {
         make(() =>
           group([
             grain(),
-            shape({ geometry: circle(4), fill: "#FFFFFF", at: slide([20, 20], [40, 20]) }),
+            shape({
+              geometry: circle(4),
+              fill: "#FFFFFF",
+              at: slide([20, 20], [40, 20]),
+              anchor: "top-left",
+            }),
           ]),
         ),
       ),
@@ -183,7 +204,11 @@ describe("moving-filter causes", () => {
       filters(
         make(() =>
           group([
-            shape({ geometry: rect(W, H), fill: "#6F849A", at: slide([0, 0], [0, 20]) }),
+            shape({
+              geometry: rect(W, H),
+              fill: "#6F849A",
+              at: slide([0, 0], [0, 20]),
+            }),
             grain(),
           ]),
         ),
@@ -210,7 +235,11 @@ describe("moving-filter causes", () => {
           { opacity: track(1).to(0, span(1, 0.5)).to(1, span(6, 0.5)) },
           group(
             { effects: [emboss()] },
-            shape({ geometry: rect(40, 40), fill: "#FFFFFF", at: slide([40, 40], [120, 40]) }),
+            shape({
+              geometry: rect(40, 40),
+              fill: "#FFFFFF",
+              at: slide([40, 40], [120, 40]),
+            }),
           ),
         ),
       8,

@@ -374,7 +374,7 @@ export function gitGraph<const B extends Record<string, string>>(
   const tagPill = (t: string, color: ReturnType<typeof tint>, key: string, offset: Vec) => {
     const w = Math.round(l.measure(t, small) + 12);
 
-    return group({ key, offset }, [
+    return group({ key, at: offset }, [
       shape({
         geometry: rect(w, tagH, { radius: tagH / 2 }),
         fill: mix(color, l.colors.background, 0.84),
@@ -391,7 +391,7 @@ export function gitGraph<const B extends Record<string, string>>(
     ...(c.label === undefined
       ? []
       : [
-          group({ key: "label", offset: [0, DOT + 4] }, [
+          group({ key: "label", at: [0, DOT + 4] }, [
             shape({
               geometry: rect(l.measure(c.label, small) + 6, labelH, { radius: 3 }),
               at: [round(-(l.measure(c.label, small) + 6) / 2), 0],
@@ -461,7 +461,7 @@ export function gitGraph<const B extends Record<string, string>>(
           },
           [options.title],
         ),
-      group({ key: "body", offset: [0, head] }, [
+      group({ key: "body", at: [0, head] }, [
         lanes.map((b, i) => {
           const when = shown.get(b.id);
           const p = pills[i];
@@ -491,7 +491,7 @@ export function gitGraph<const B extends Record<string, string>>(
               geometry: rail,
               stroke: { paint: mix(color, l.colors.background, 0.55), width: 1, dash: [3, 4] },
             }),
-            group({ key: "pill", offset: corner }, [
+            group({ key: "pill", at: corner }, [
               shape({ geometry: rect(p.w, p.h, { radius: 5 }), fill: color }),
               text(
                 {
@@ -544,7 +544,7 @@ export function gitGraph<const B extends Record<string, string>>(
           }
           const color = tint(c.branch);
 
-          return group({ key: c.id, offset: [round(p.x), round(p.y)], motion: when && pop(when) }, [
+          return group({ key: c.id, at: [round(p.x), round(p.y)], motion: when && pop(when) }, [
             symbol(c, color),
             vertical ? aside(c, color) : beneath(c, color),
           ]);

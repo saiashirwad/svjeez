@@ -360,7 +360,7 @@ export const movingBox = (survey: Survey): void => {
       severity: "warning",
       key: node.key,
       message: `${label(node)} is placed by at or anchor against its box as it is at 0s, but what is inside it moves, so the corner it was pinned by has moved ${units(worst.by)} by ${seconds(worst.t)}, and the group has drifted off the point it was given.`,
-      fix: "Move the group with offset (where its children's [0, 0] go), or keep the moving parts in an inner group and place an outer group that holds still.",
+      fix: "Move the group by its own [0, 0] (at with no anchor, where its children's [0, 0] go), or keep the moving parts in an inner group and place an outer group that holds still.",
       times: [worst.t],
     });
   }

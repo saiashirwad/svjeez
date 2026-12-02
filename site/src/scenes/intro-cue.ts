@@ -65,11 +65,10 @@ export default scene(
       shape({
         geometry: rect(SCREEN.w, SCREEN.h, { radius: 8 }),
         at: [SCREEN.x, SCREEN.y],
-        anchor: "top-left",
         fill: theme.raised,
       }),
       group(
-        { offset: [SCREEN.x + SCREEN.w / 2, SCREEN.y + SCREEN.h / 2] },
+        { at: [SCREEN.x + SCREEN.w / 2, SCREEN.y + SCREEN.h / 2] },
         shape({ geometry: polygon([-9, -12], [13, 0], [-9, 12]), fill: theme.orange, scale: play }),
       ),
       pivot(

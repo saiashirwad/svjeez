@@ -225,7 +225,7 @@ const spiral = (from: number, to: number, a0: number, a1: number, places = 1): s
 };
 
 const axle = ({ gear, by }: { readonly gear: Gear; readonly by: number }, children: Child) =>
-  group({ offset: gear.c, origin: "at", rotate: advance.map((a) => a * by) }, [
+  group({ at: gear.c, origin: "at", rotate: advance.map((a) => a * by) }, [
     group({ origin: "at", rotate: stepping.map((s) => s * by) }, children),
   ]);
 
@@ -267,12 +267,12 @@ const pinion = ({ gear }: { readonly gear: Gear }): SceneElement =>
 const shade = ({ c, r }: { readonly c: Vec; readonly r: number }): SceneElement =>
   shape({
     geometry: circle(r * 0.94),
-    offset: add(c, [2.5, 4]),
+    at: add(c, [2.5, 4]),
     stroke: { paint: "#00000052", width: r * 0.14 },
   });
 
 const jewel = ({ c, r = 4.2 }: { readonly c: Vec; readonly r?: number }): SceneElement =>
-  group({ offset: c }, [
+  group({ at: c }, [
     shape({ geometry: circle(r), fill: RUBY, stroke: { paint: RUBY_EDGE, width: 0.5 } }),
     shape({ geometry: circle(r * 0.36), fill: STEEL }),
   ]);
@@ -280,7 +280,7 @@ const jewel = ({ c, r = 4.2 }: { readonly c: Vec; readonly r?: number }): SceneE
 const pin = ({ c }: { readonly c: Vec }): SceneElement =>
   shape({
     geometry: circle(2.2),
-    offset: c,
+    at: c,
     fill: STEEL,
     stroke: { paint: STEEL_EDGE, width: 0.4 },
   });
@@ -317,7 +317,7 @@ const hairspring = Array.from({ length: SLICES + 1 }, (_, j) => {
 
   const angle = (u: number): number => 62 + 360 * COILS * u;
 
-  return group({ offset: STAFF, origin: "at", rotate: theta.map((v) => (v * j) / SLICES) }, [
+  return group({ at: STAFF, origin: "at", rotate: theta.map((v) => (v * j) / SLICES) }, [
     shape({
       geometry: path.parse(spiral(coilRadius(u0), coilRadius(u1), angle(u0), angle(u1), 2)),
       stroke: { paint: "#6F8FE8", width: 0.8, cap: "round" },
@@ -437,7 +437,7 @@ const label = ({ name, note, at: [x, y], to, stop, after = 0, end }: Note): Scen
       stroke: { paint: "#ECE9E2B3", width: size * 0.05 },
       draw: track(0).to(1, span(shown.start + 0.2, 1)),
     }),
-    shape({ geometry: circle(size * 0.14), offset: to, fill: INK }),
+    shape({ geometry: circle(size * 0.14), at: to, fill: INK }),
     text(
       {
         size: Number(n(size, 2)),
@@ -576,7 +576,7 @@ export default scene(
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: GROUND }),
-      group({ offset: camera.at, scale: camera.scale, origin: "at" }, [
+      group({ at: camera.at, scale: camera.scale, origin: "at" }, [
         axle({ gear: escapePinion, by: 1 }, pinion({ gear: { ...escapePinion, c: [0, 0] } })),
         train({ gear: fourth, pinion: fourthPinion, by: fourthBy, spokes: 6, fill: GILT }),
         train({ gear: third, pinion: thirdPinion, by: thirdBy, spokes: 4, fill: BRASS }),
@@ -612,7 +612,7 @@ export default scene(
         ]),
         jewel({ c: third.c }),
         jewel({ c: fourth.c }),
-        group({ offset: STAFF, origin: "at", rotate: theta }, [
+        group({ at: STAFF, origin: "at", rotate: theta }, [
           shape({
             geometry: balanceWheel,
             fill: GILT,
@@ -623,7 +623,7 @@ export default scene(
         pin({ c: at(STAFF, 41, 62) }),
         pin({ c: add(PIVOT, [-8.6, -30]) }),
         pin({ c: add(PIVOT, [8.6, -30]) }),
-        group({ offset: PIVOT, origin: "at", rotate: rocking }, [
+        group({ at: PIVOT, origin: "at", rotate: rocking }, [
           shape({ geometry: fork.anchor, stroke: { paint: STEEL_EDGE, width: 9.8, cap: "round" } }),
           shape({ geometry: fork.anchor, stroke: { paint: STEEL, width: 9, cap: "round" } }),
           shape({
@@ -644,7 +644,7 @@ export default scene(
         ]),
         jewel({ c: PIVOT, r: 3.4 }),
         jewel({ c: ESCAPE, r: 3.4 }),
-        group({ offset: STAFF, origin: "at", rotate: theta }, [
+        group({ at: STAFF, origin: "at", rotate: theta }, [
           shape({
             geometry: circle(PIN + 4.5),
             fill: "#B4BCC847",
@@ -652,7 +652,7 @@ export default scene(
           }),
           shape({
             geometry: circle(2.2),
-            offset: [0, PIN],
+            at: [0, PIN],
             fill: RUBY,
             stroke: { paint: RUBY_EDGE, width: 0.3 },
           }),

@@ -370,10 +370,10 @@ const areaLayer = ({ look, data, options }: AreaProps): SceneElement => {
           group(
             {
               clip: rect(width, height),
-              offset: track.map(draw, (progress): Vec => [-(1 - progress) * width, 0]),
+              at: track.map(draw, (progress): Vec => [-(1 - progress) * width, 0]),
             },
             [
-              group({ offset: track.map(draw, (progress): Vec => [(1 - progress) * width, 0]) }, [
+              group({ at: track.map(draw, (progress): Vec => [(1 - progress) * width, 0]) }, [
                 fill,
               ]),
             ],
@@ -412,9 +412,5 @@ export const chart = (props: ChartProps): SceneElement => {
     return areaLayer({ look, data: s.data, options });
   });
 
-  return group({ key: props.key, offset: at }, [
-    axesLayer(look),
-    drawn,
-    props.children?.(layout.plot),
-  ]);
+  return group({ key: props.key, at }, [axesLayer(look), drawn, props.children?.(layout.plot)]);
 };

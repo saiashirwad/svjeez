@@ -162,6 +162,7 @@ export default scene(
               picture({
                 src,
                 at: [0, bar],
+                anchor: "top-left",
                 width: frame.width,
                 height: frame.height,
                 focus: track<Vec>(focus[0]).to(focus[1], span(0, hold), { curve: ease.inOut }),

@@ -79,7 +79,11 @@ export default scene(
         ),
         fill: "#2B3240",
       }),
-      shape({ geometry: rect(100, 8, { radius: 4 }), at: [60, 322], fill: STEEL }),
+      shape({
+        geometry: rect(100, 8, { radius: 4 }),
+        at: [60, 322],
+        fill: STEEL,
+      }),
       rig({
         root: ROOT,
         bones: BONES,
@@ -140,13 +144,13 @@ export default scene(
                   ),
                   fill: "#2B3240",
                 }),
-                shape({ geometry: circle(6), fill: "#FFF1C2", offset: [27, 0] }),
+                shape({ geometry: circle(6), fill: "#FFF1C2", at: [27, 0] }),
                 shape({ geometry: circle(4), fill: "#E8B04B" }),
               ]),
       }),
       shape({
         geometry: circle(RADIUS),
-        offset: sampled(ballAt, span(0, PERIOD), { tolerance: 0.2, step: PERIOD / 96 }),
+        at: sampled(ballAt, span(0, PERIOD), { tolerance: 0.2, step: PERIOD / 96 }),
         fill: "#E5584B",
       }),
     ]),

@@ -449,7 +449,7 @@ export function center(propsOrChildren?: CenterProps | Child, children?: Child):
   return traced(centered("center()")(args.props, args.children), "center");
 }
 
-export interface AlignProps extends Omit<Common, "at" | "anchor" | "offset"> {
+export interface AlignProps extends Omit<Common, "at" | "anchor"> {
   readonly to?: "canvas" | Box | Ref;
   readonly place?: Place;
   readonly inset?: number | Vec;
@@ -460,7 +460,7 @@ export function align(children?: Child): SceneElement;
 export function align(propsOrChildren?: AlignProps | Child, children?: Child): SceneElement {
   const args = splitArgs<AlignProps, Child>(propsOrChildren, children);
   const { to = "canvas", place = "center", inset = 0, ...props } = args.props;
-  const given = (["at", "offset", "anchor"] as const).find((name) => name in props);
+  const given = (["at", "anchor"] as const).find((name) => name in props);
 
   if (given) {
     throw new SceneError(
@@ -496,7 +496,7 @@ export function align(propsOrChildren?: AlignProps | Child, children?: Child): S
   return traced(
     {
       type: "group",
-      props: { ...withCommon(props), offset: at },
+      props: { ...withCommon(props), at },
       children: flat(args.children),
       settle: { kind: "arrange", label: "align()", arrange },
       layout: { container: "align" },

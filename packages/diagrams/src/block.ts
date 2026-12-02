@@ -290,6 +290,7 @@ const outlineOf = (l: Look, kind: BlockShape, w: number, h: number): SceneElemen
         key: "shape",
         geometry: ellipse(w / 2, h / 2),
         at: [w / 2, h / 2],
+        anchor: "top-left",
         fill,
         stroke,
       });
@@ -423,16 +424,24 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
         }
         const at = shown.get(f.id);
 
-        return group({ key: f.id, offset: [round(b.x), round(b.y)], motion: at && pop(at) }, [
+        return group({ key: f.id, at: [round(b.x), round(b.y)], motion: at && pop(at) }, [
           shape({
             key: "frame",
             geometry: rect(round(b.w), round(b.h), { radius: 10 }),
             stroke: { paint: l.colors.line, width: 1, dash: [4, 3] },
           }),
           f.label !== undefined &&
-            text({ key: "label", font: l.font, size: l.small, fill: l.colors.muted, at: [12, 8] }, [
-              f.label,
-            ]),
+            text(
+              {
+                key: "label",
+                font: l.font,
+                size: l.small,
+                fill: l.colors.muted,
+                at: [12, 8],
+                anchor: "top-left",
+              },
+              [f.label],
+            ),
         ]);
       }),
       lines.map((e, i) =>
@@ -460,7 +469,7 @@ export function blockDiagram(spec: BlockSpec, options: BlockDiagramOptions): Blo
         const at = shown.get(b.id);
         const nudge = nudgeOf(arrows.get(b.id), w, h);
 
-        return group({ key: b.id, offset: [round(box.x), round(box.y)], motion: at && pop(at) }, [
+        return group({ key: b.id, at: [round(box.x), round(box.y)], motion: at && pop(at) }, [
           outlineOf(l, b.shape, w, h),
           text(
             {

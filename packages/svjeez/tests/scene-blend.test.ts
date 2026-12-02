@@ -66,7 +66,7 @@ describe("blend", () => {
   test("a lone blending child passes its blend to its group, so it reaches what is behind", () => {
     const out = emit(() =>
       group(
-        { key: "card", at: [5, 5] },
+        { key: "card", at: [5, 5], anchor: "top-left" },
         shape({ fill: "#FF0000", geometry: rect(10, 10), blend: "multiply" }),
       ),
     );

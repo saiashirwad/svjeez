@@ -950,7 +950,7 @@ export default scene(
       group(
         { blend: "screen" },
         builtShells.map(({ spec, rings, flashOpacity, flashScale }) =>
-          group({ key: `burst-${spec.id}`, offset: spec.at }, [
+          group({ key: `burst-${spec.id}`, at: spec.at }, [
             rings.map(renderRing),
             group({ origin: "at", motion: { scale: flashScale }, opacity: flashOpacity }, [
               shape({
@@ -991,8 +991,16 @@ export default scene(
               at: [tx - 2.5, TOWER_TOP_Y],
               fill: "#0B1126",
             }),
-            shape({ geometry: rect(11, 2.2), at: [tx - 5.5, TOWER_TOP_Y + 14], fill: "#152042" }),
-            shape({ geometry: rect(11, 2.2), at: [tx - 5.5, TOWER_TOP_Y + 34], fill: "#152042" }),
+            shape({
+              geometry: rect(11, 2.2),
+              at: [tx - 5.5, TOWER_TOP_Y + 14],
+              fill: "#152042",
+            }),
+            shape({
+              geometry: rect(11, 2.2),
+              at: [tx - 5.5, TOWER_TOP_Y + 34],
+              fill: "#152042",
+            }),
             shape({
               geometry: circle(1.7),
               at: [tx, TOWER_TOP_Y - 2],
@@ -1029,7 +1037,11 @@ export default scene(
           const isRect = b.kind === "flat";
 
           return group({ key: `bldg-${i}` }, [
-            shape({ geometry: geom, at: isRect ? [b.x, b.top] : undefined, fill: "#070B19" }),
+            shape({
+              geometry: geom,
+              ...(isRect && { at: [b.x, b.top], anchor: "top-left" }),
+              fill: "#070B19",
+            }),
             b.kind === "spire" &&
               shape({
                 geometry: line([b.x + b.w / 2, b.top], [b.x + b.w / 2, b.top - 36]),
@@ -1068,7 +1080,11 @@ export default scene(
           }),
         ),
 
-        shape({ geometry: rect(WIDTH - 222, 4), at: [222, WATER_Y - 2], fill: "#050814" }),
+        shape({
+          geometry: rect(WIDTH - 222, 4),
+          at: [222, WATER_Y - 2],
+          fill: "#050814",
+        }),
         lamps.map((lx, i) =>
           shape({
             key: `lamp-${i}`,
@@ -1081,7 +1097,7 @@ export default scene(
         ),
       ]),
 
-      group({ clip: rect(WIDTH, HEIGHT - WATER_Y), offset: [0, WATER_Y] }, [
+      group({ clip: rect(WIDTH, HEIGHT - WATER_Y), at: [0, WATER_Y] }, [
         shape({
           geometry: rect(WIDTH, HEIGHT - WATER_Y),
           fill: linear({
@@ -1180,7 +1196,7 @@ export default scene(
       ]),
 
       group(
-        { clip: rect(WIDTH, HEIGHT - WATER_Y), offset: [0, WATER_Y], blend: "screen" },
+        { clip: rect(WIDTH, HEIGHT - WATER_Y), at: [0, WATER_Y], blend: "screen" },
         builtShells.map(({ spec, reflectionOpacity, ripples }) =>
           group({ key: `water-ref-${spec.id}`, opacity: reflectionOpacity }, [
             shape({

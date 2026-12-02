@@ -57,6 +57,7 @@ const slots = ({ x, list, side }: SlotsProps): Child =>
         shape({
           geometry: rect(tile.size[0] + 8, tile.size[1] + 8, { radius: 11 }),
           at: corner(x, { ...tile, size: [tile.size[0] + 8, tile.size[1] + 8] }),
+          anchor: "top-left",
           stroke: { paint: theme.border, width: 1, dash: [3, 3] },
         }),
         text(
@@ -105,6 +106,7 @@ const pill = ({ x = MID, y }: PillProps): Child =>
   shape({
     geometry: rect(PILL[0], PILL[1], { radius: 10 }),
     at: [x - PILL[0] / 2, y - PILL[1] / 2],
+    anchor: "top-left",
     fill: theme.background,
     stroke: { paint: theme.border, width: 1 },
   });
@@ -153,6 +155,7 @@ export default scene(
       shape({
         geometry: rect(696, 276, { radius: 12 }),
         at: [12, 12],
+        anchor: "top-left",
         fill: theme.background,
         stroke: { paint: theme.raised, width: 1 },
       }),

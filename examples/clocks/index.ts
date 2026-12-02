@@ -35,7 +35,7 @@ const row = ({
 
   return group(
     {
-      offset: track<Vec>([-12, y]).to([0, y], settle, { curve: ease.out }),
+      at: track<Vec>([-12, y]).to([0, y], settle, { curve: ease.out }),
       opacity: track(0).to(1, settle, { curve: ease.out }),
     },
     [
@@ -80,10 +80,11 @@ export default scene(
       shape({
         geometry: rect(440, 260, { radius: 18 }),
         at: [20, 20],
+        anchor: "top-left",
         fill: theme.surface,
         stroke: { paint: theme.raised, width: 1.5 },
       }),
-      group({ offset: [44, 44] }, [
+      group({ at: [44, 44] }, [
         text({ weight: 600, size: 16, fill: theme.text }, "Settings"),
         sequence({ clock: open }, [
           shape({
@@ -98,14 +99,14 @@ export default scene(
             fill: theme.background,
           }),
           group(
-            { offset: [0, 30] },
+            { at: [0, 30] },
             rows.map((label, index) => row({ label, y: index * 38, index })),
           ),
         ]),
       ]),
-      group({ offset: [268, 44] }, [
+      group({ at: [268, 44] }, [
         text({ weight: 600, size: 16, fill: theme.text }, "Usage"),
-        group({ offset: [0, 40] }, [
+        group({ at: [0, 40] }, [
           shape({ geometry: rect(176, 1.5), at: [0, 120], fill: theme.border }),
           sequence(
             { clock: grow },
@@ -113,7 +114,7 @@ export default scene(
           ),
         ]),
       ]),
-      group({ offset: [44, 250] }, [
+      group({ at: [44, 250] }, [
         shape({
           geometry: circle(5),
           at: [5, 5],

@@ -11,7 +11,7 @@ const scene = (radius: number) => `import { circle, scene, shape } from "svjeez"
 const RADIUS = ${radius};
 
 export default scene({ size: [100, 100], title: "Dot", desc: "A dot." }, () =>
-  shape({ geometry: circle(RADIUS), fill: "#888888", offset: [50, 50] }),
+  shape({ geometry: circle(RADIUS), fill: "#888888", at: [50, 50] }),
 );
 `;
 

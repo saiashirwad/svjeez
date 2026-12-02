@@ -19,7 +19,7 @@ type Vec = readonly [number, number];
 export interface Motion {
   /** Absolute: the matrix of the element's transform, which replaces the static one. */
   readonly transform?: {
-    readonly offset: Anim<Vec>;
+    readonly at: Anim<Vec>;
     readonly rotate: Anim<number>;
     readonly scale: Anim<Vec>;
     readonly skew: Anim<number>;
@@ -1188,7 +1188,7 @@ export const animate = (
 
     if (poses) {
       motion.transform = {
-        offset: trackOf(poses, (pose) => pose.translate),
+        at: trackOf(poses, (pose) => pose.translate),
         rotate: trackOf(poses, (pose) => pose.rotate),
         scale: trackOf(poses, (pose) => pose.scale),
         skew: trackOf(poses, (pose) => pose.skew),

@@ -138,6 +138,7 @@ const drawStateBox = ({
       key: n.id,
       geometry: polygon([b.w / 2, 0], [b.w, b.h / 2], [b.w / 2, b.h], [0, b.h / 2]),
       at: [b.x, b.y],
+      anchor: "top-left",
       fill: l.colors.text,
     });
   }
@@ -156,7 +157,7 @@ const drawStateBox = ({
   const split = n.inner || n.detail.length > 0;
   const rule = tint ?? l.colors.line;
 
-  return group({ key: n.id, offset: [b.x, b.y] }, [
+  return group({ key: n.id, at: [b.x, b.y] }, [
     shape({
       key: "shape",
       geometry: rect(b.w, b.h, { radius }),
@@ -206,7 +207,7 @@ interface NoteBoxProps {
 }
 
 const drawNoteBox = ({ look: l, note, box: b, ground }: NoteBoxProps): SceneElement =>
-  group({ key: note.name, offset: [b.x, b.y] }, [
+  group({ key: note.name, at: [b.x, b.y] }, [
     shape({
       key: "shape",
       geometry: rect(b.w, b.h, { radius: 3 }),
@@ -815,7 +816,7 @@ export function stateMachine<
         }),
       ),
       local.ends.map((d, k) =>
-        group({ key: `final-${k + 1}`, offset: centerOf(d) }, [
+        group({ key: `final-${k + 1}`, at: centerOf(d) }, [
           shape({
             geometry: circle(RING / 2),
             anchor: "center",
@@ -1013,6 +1014,7 @@ export function stateMachine<
           key: s,
           geometry: rect(b.w + 2 * pad, b.h + 2 * pad, { radius }),
           at: [b.x - pad, b.y - pad],
+          anchor: "top-left",
           stroke: { paint: l.colors.highlight, width: 2 },
           opacity,
         });

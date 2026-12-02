@@ -147,7 +147,7 @@ export const open = (): SceneElement =>
       shape({
         key: "horizon",
         geometry: world.visible(world.reach),
-        offset: world.center,
+        at: world.center,
         stroke: { paint: alpha(graphite, 0.85), width: 1.4 },
       }),
     ]),
@@ -164,7 +164,7 @@ export const open = (): SceneElement =>
             draw: track(0).to(1, LINE_SPAN, { curve: ease.inOut }),
           }),
         ]),
-        group({ offset: [W / 2 - 70, GROUND_Y], motion: { offset: travel } }, [
+        group({ at: [W / 2 - 70, GROUND_Y], motion: { offset: travel } }, [
           group({ scale: SCALE, origin: "own", effects: pencil }, [
             group({ motion: enter(span(1.0, 1), { from: { opacity: 0 }, curve: ease.out }) }, [
               pelican({ look }),

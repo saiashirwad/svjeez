@@ -38,7 +38,7 @@ const hatch = (ink: Color, gap: number, angle: number, weight: number, tint?: Co
     size: [gap, gap],
     rotate: angle,
     tile: group([
-      tint && shape({ geometry: rect(gap, gap), offset: [gap / 2, gap / 2], fill: tint }),
+      tint && shape({ geometry: rect(gap, gap), at: [gap / 2, gap / 2], fill: tint }),
       shape({
         geometry: line([0, gap / 2], [gap, gap / 2]),
         stroke: { paint: ink, width: weight },
@@ -112,7 +112,7 @@ const halftone = (ink: Color, dot: number): Paint =>
   pattern({
     size: [1.8, 1.8],
     rotate: 15,
-    tile: shape({ geometry: circle(dot), offset: [0.9, 0.9], fill: ink }),
+    tile: shape({ geometry: circle(dot), at: [0.9, 0.9], fill: ink }),
   });
 
 /** Risograph, pink drum: the warm parts only, in fluorescent pink and its halftones. */

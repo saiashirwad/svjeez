@@ -500,7 +500,7 @@ export const rig = (props: RigProps): SceneElement => {
       [
         bone(sampleAt(bones, index), index),
         joint?.(index),
-        group({ offset: [sampleAt(bones, index), 0] }, [
+        group({ at: [sampleAt(bones, index), 0] }, [
           index + 1 < bones.length ? chain(index + 1) : tip(),
         ]),
       ],
@@ -509,7 +509,7 @@ export const rig = (props: RigProps): SceneElement => {
   return traced(
     group(
       {
-        offset: fixed(root) ? root : sampled((local) => root(when.start + local), when, sampling),
+        at: fixed(root) ? root : sampled((local) => root(when.start + local), when, sampling),
       },
       chain(0),
     ),

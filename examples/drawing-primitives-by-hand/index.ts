@@ -127,14 +127,18 @@ export default scene(
           ...leaves.map((leaf, i) => shape({ key: `leaf-${i}`, geometry: leaf, fill: "#90A955" })),
           shape({
             geometry: around(7, (deg) => rotated(moved(PETAL, [9, 0]), deg)),
-            offset: STEM.at(-1),
+            at: STEM.at(-1),
             fill: "#F2C14E",
           }),
-          shape({ geometry: circle(6), offset: STEM.at(-1), fill: "#E07A5F" }),
+          shape({ geometry: circle(6), at: STEM.at(-1), fill: "#E07A5F" }),
         ],
       ),
       shape({ geometry: POT, fill: "#C1663E" }),
-      shape({ geometry: rect(150, 18, { radius: 6 }), at: [245, 290], fill: "#A9512F" }),
+      shape({
+        geometry: rect(150, 18, { radius: 6 }),
+        at: [245, 290],
+        fill: "#A9512F",
+      }),
       shape({
         geometry: sampled((t) => line(SHOULDER, elbowAt(t)), span(0, PERIOD), sample),
         stroke: { paint: "#3D5A80", width: 18, cap: "round" },
@@ -143,14 +147,14 @@ export default scene(
         geometry: sampled((t) => line(elbowAt(t), reachAt(t)), span(0, PERIOD), sample),
         stroke: { paint: "#3D5A80", width: 11, cap: "round" },
       }),
-      shape({ geometry: circle(7), offset: SHOULDER, fill: "#293241" }),
-      shape({ geometry: circle(7), offset: elbow, fill: "#293241" }),
-      shape({ geometry: circle(9), offset: hand, fill: "#293241" }),
+      shape({ geometry: circle(7), at: SHOULDER, fill: "#293241" }),
+      shape({ geometry: circle(7), at: elbow, fill: "#293241" }),
+      shape({ geometry: circle(9), at: hand, fill: "#293241" }),
       ...[0, 1, 2].map((drop) =>
         shape({
           key: `drop-${drop}`,
           geometry: circle(3),
-          offset: track<Vec>([290, 140]).to([296, 286], span(1.6 + drop * 0.25, 0.7), {
+          at: track<Vec>([290, 140]).to([296, 286], span(1.6 + drop * 0.25, 0.7), {
             curve: ease.in,
           }),
           fill: "#6FA8DC",

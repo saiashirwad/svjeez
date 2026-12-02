@@ -1,11 +1,12 @@
 import { circle, ellipse, group, line, path, polygon, shape } from "svjeez";
-import type { Geometry, SceneElement, ShapeProps, StrokeProps } from "svjeez";
+import type { SceneElement, ShapeProps, StrokeProps } from "svjeez";
 
 import { isThemed } from "../schema.ts";
 import type { Rect, SvgNode, Themed } from "../schema.ts";
 import { fade, keyer, painted } from "./context.ts";
 import type { Context } from "./context.ts";
 import { rounded } from "./geometry.ts";
+import type { Placed } from "./geometry.ts";
 import type { Vec } from "./geometry.ts";
 import { decompose, parseTransform } from "./transform.ts";
 
@@ -93,7 +94,7 @@ const geometry = (
   node: SvgNode,
   stroke: number,
   { ctx, path: where }: Lowering,
-): { geometry: Geometry; at?: Vec } | undefined => {
+): Placed | undefined => {
   const { attrs } = node;
   const [x, y] = [number(attrs.x), number(attrs.y)];
   const half = stroke / 2;
@@ -126,7 +127,11 @@ const geometry = (
       const r = number(attrs.r);
 
       return r > 0
-        ? { geometry: circle(r), at: [number(attrs.cx) - r - half, number(attrs.cy) - r - half] }
+        ? {
+            geometry: circle(r),
+            at: [number(attrs.cx) - r - half, number(attrs.cy) - r - half],
+            anchor: "top-left",
+          }
         : undefined;
     }
 
@@ -137,6 +142,7 @@ const geometry = (
         ? {
             geometry: ellipse(rx, ry),
             at: [number(attrs.cx) - rx - half, number(attrs.cy) - ry - half],
+            anchor: "top-left",
           }
         : undefined;
     }
@@ -195,7 +201,7 @@ const dressing = (node: SvgNode, { ctx, path: where }: Lowering) => {
 
   return {
     ...(moved && {
-      offset: placed.translate,
+      at: placed.translate,
       origin: "at" as const,
       rotate: placed.rotate,
       scale: placed.scale,
@@ -329,6 +335,6 @@ export const vector = (
     lower(child, name(child.attrs.id ?? `${child.tag}[${i}]`), here),
   );
 
-  return group({ key, offset: shift, origin: "at", scale }, children);
+  return group({ key, at: shift, origin: "at", scale }, children);
 };
 import { required } from "../required.ts";

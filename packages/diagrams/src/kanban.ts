@@ -175,7 +175,7 @@ export function kanban<const C extends ReadonlyArray<KanbanColumn>>(
     const color = tint(k.card.priority);
     const bottom = k.h - CARD_PAD - small / 2;
 
-    return group({ key: k.card.id, offset: [COLUMN_PAD, round(k.y)], motion: at && pop(at) }, [
+    return group({ key: k.card.id, at: [COLUMN_PAD, round(k.y)], motion: at && pop(at) }, [
       shape({
         key: "card",
         geometry: rect(w, k.h, { radius: 6 }),
@@ -238,7 +238,7 @@ export function kanban<const C extends ReadonlyArray<KanbanColumn>>(
         const at = shown.get(c.column.id);
         const w = columnWidth - 2 * COLUMN_PAD;
 
-        return group({ key: c.column.id, offset: [i * (columnWidth + GAP), 0] }, [
+        return group({ key: c.column.id, at: [i * (columnWidth + GAP), 0] }, [
           group({ key: "column", motion: at && pop(at) }, [
             shape({
               key: "ground",

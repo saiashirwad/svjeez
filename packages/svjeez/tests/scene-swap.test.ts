@@ -24,6 +24,7 @@ const label = (anchor?: "center" | "right") =>
         size: 10,
         fill: "#000000",
         at: [100, 20],
+        anchor: "top-left",
         ...(anchor && { anchor }),
       },
       state,

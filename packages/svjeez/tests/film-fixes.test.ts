@@ -91,7 +91,7 @@ const coinEmbossInsideAMirroredGroup = (x: number, flip: boolean) =>
   group(
     {
       key: flip ? "flipped" : "plain",
-      offset: [x, 50],
+      at: [x, 50],
       scale: flip ? [-1, 1] : 1,
       origin: "own",
       effects: [emboss({ depth: 4 })],
@@ -141,7 +141,7 @@ describe.if(browser)("a stroke drawn from 0", () => {
               }),
               shape({
                 geometry: circle(8),
-                offset: [50, 30 + i * 40],
+                at: [50, 30 + i * 40],
                 stroke: { paint: "#000000", width: 10, cap, dash: [4, 2] },
                 draw: drawn,
               }),
@@ -167,7 +167,7 @@ describe("blend under a clipped group", () => {
       group([
         backdrop,
         group(
-          { key: "clipped", offset: [20, 10], clip: rect(40, 40) },
+          { key: "clipped", at: [20, 10], clip: rect(40, 40) },
           shape({ geometry: rect(60, 60), fill: "#3366FF", blend: "multiply" }),
         ),
       ]),
@@ -195,7 +195,7 @@ describe("blend under a clipped group", () => {
         group([
           backdrop,
           group(
-            { offset: [20, 10], clip: rect(40, 40) },
+            { at: [20, 10], clip: rect(40, 40) },
             shape({ geometry: rect(60, 60), fill: "#3366FF", blend: "multiply" }),
           ),
         ]),
@@ -221,8 +221,8 @@ const pivotPivotsOnOriginExactlyLikeTheScaleProp = (out: string) =>
 describe("motion scale with origin", () => {
   // A group whose box starts far left of its own [0, 0], like a paper with a wide hill.
   const content = [
-    shape({ key: "hill", geometry: rect(1200, 200), offset: [-400, 0], fill: "#FFFFFF" }),
-    shape({ key: "dot", geometry: rect(10, 10), offset: [195, 95], fill: "#FF0000" }),
+    shape({ key: "hill", geometry: rect(1200, 200), at: [-400, 0], fill: "#FFFFFF" }),
+    shape({ key: "dot", geometry: rect(10, 10), at: [195, 95], fill: "#FF0000" }),
   ];
 
   const scaled = (motion: boolean, origin: GroupProps["origin"]) =>
@@ -258,7 +258,7 @@ const ringShapeRule = (rule?: "nonzero" | "evenodd") =>
   emit([100, 100], () =>
     shape({
       geometry: merge(circle(40), circle(20)),
-      offset: [50, 50],
+      at: [50, 50],
       fill: "#000000",
       rule,
     }),
@@ -279,13 +279,12 @@ describe("shape rule", () => {
 });
 
 const flippedEmbossUnderAMirroredAncestor = (inner: SceneElement) =>
-  group({ offset: [150, 50], scale: [-1, 1], origin: "own" }, [
+  group({ at: [150, 50], scale: [-1, 1], origin: "own" }, [
     inner,
-    shape({ key: "speck", geometry: rect(2, 2), offset: [-70, -45], fill: "#000000" }),
+    shape({ key: "speck", geometry: rect(2, 2), at: [-70, -45], fill: "#000000" }),
   ]);
 
-const plainEmbossUnderAMirroredAncestor = (inner: SceneElement) =>
-  group({ offset: [50, 50] }, inner);
+const plainEmbossUnderAMirroredAncestor = (inner: SceneElement) => group({ at: [50, 50] }, inner);
 
 const litEmbossUnderAMirroredAncestor = (build: () => SceneElement) => async () => {
   const at = await shoot(emit([200, 100], build));

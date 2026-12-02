@@ -52,7 +52,6 @@ import type {
   SceneElement,
   ShapeProps,
   StrokeProps,
-  TextProps,
   NodeElement,
 } from "./nodes";
 import { isAnchor } from "./refs";
@@ -89,6 +88,7 @@ import type { Asked, AskedPiece, FontRoles } from "./runs";
 import type { FontValue } from "../font/font";
 import { lookOf, paintedBoxOf } from "../model/painted";
 import { pinned } from "./pin";
+import type { TextAnchorPlace } from "./pin";
 import { sub } from "../model/vec";
 import { fitSizeForRuns, layoutRuns, setAlong } from "./text";
 import { rateOf, ticksOf } from "./count";
@@ -298,7 +298,7 @@ const IDLE: Layer = { offset: [0, 0], rotate: 0, scale: [1, 1], skew: 0, opacity
 
 const base = (
   ctx: Ctx,
-  props: Omit<Common, "anchor">,
+  props: Omit<Common, "anchor"> & { readonly anchor?: TextAnchorPlace },
   box: Box,
   key: string,
   timing: Timing,
@@ -306,9 +306,10 @@ const base = (
 ) => {
   const where = ctx.notes.names.named(key);
 
-  const framed = props.offset !== undefined;
+  const framed =
+    props.at !== undefined && (props.anchor === undefined || props.anchor === "origin");
   const start: Vec = framed ? [0, 0] : home;
-  const point = props.offset ?? props.at;
+  const point = props.at;
 
   const own: Layer = {
     offset: [0, 0],
@@ -328,7 +329,7 @@ const base = (
           (value) => sub(value, start),
           timing,
           mixVec,
-          `${framed ? "offset" : "at"} on ${where}`,
+          `at on ${where}`,
           true,
         ),
     origin: originOf(ctx.notes.names, props.origin, box, key, () => start),
@@ -449,14 +450,14 @@ const shape = (
   }
   const geometry = geometryOf(props.geometry, timing, where, "geometry", props.rule);
 
-  if (props.anchor !== undefined && isLane(geometry)) {
+  if (props.anchor !== undefined && props.anchor !== "origin" && isLane(geometry)) {
     const points = geometry.keys.map((key) => pinned(props.anchor, outlineBoxOf(key.value), where));
     const first = points[0];
 
     if (first && points.some(([x, y]) => Math.hypot(x - first[0], y - first[1]) > DRIFT)) {
       throw new SceneError(
         `${where} has anchor=${JSON.stringify(props.anchor)} and a geometry whose box moves that point as it animates, but the anchor is read from the box at rest, so it stops holding once the geometry changes.`,
-        "Drop at and anchor and wrap it in group({ offset: ... }), which puts the geometry's own [0, 0] there; or keep the geometry and animate scale.",
+        "Drop anchor, which puts the geometry's own [0, 0] on at; or keep the geometry and animate scale.",
       );
     }
   }
@@ -1760,23 +1761,23 @@ const lowered = (
   timing: Timing,
   parent: string,
 ): Array<SceneNode> => {
-  const el = withGoals(given, key, timing, ctx.notes, parent);
+  const goal = withGoals(given, key, timing, ctx.notes, parent);
+  const el = placed(goal);
   const backdrop = el.type === "group" ? backdropOf(ctx, el.props, key, timing) : undefined;
-  const { offset } = el.props;
-
-  placement(ctx, el.props, offset, key, parent);
 
   if (el.props.id !== undefined) {
     noteId(ctx.notes, el.props.id, key, writtenAt(given));
   }
   const aim = ctx.notes.aims.has(key);
-  const still = el.props.at === undefined && offset === undefined && !aim;
-  const pins = (el.props.at !== undefined || aim) && offset === undefined;
+  const still = el.props.at === undefined && !aim;
+  const framed =
+    el.props.at !== undefined && (el.props.anchor === undefined || el.props.anchor === "origin");
+  const pins = (el.props.at !== undefined || aim) && !framed;
 
   note(
     ctx.notes,
     key,
-    { ...el.props, offset, still },
+    { ...el.props, still, ...(goal.props.at === undefined && { implied: true }) },
     el.type,
     el.type === "group" ? el.settle : undefined,
     backdrop,
@@ -1814,7 +1815,7 @@ const lowered = (
         );
       }
 
-      const framed = el.props.width !== undefined || el.props.height !== undefined;
+      const sized = el.props.width !== undefined || el.props.height !== undefined;
 
       const node: GroupNode = {
         ...base(
@@ -1825,11 +1826,11 @@ const lowered = (
           timing,
           [0, 0],
         ),
-        ...((el.layout || pins || framed) && {
+        ...((el.layout || pins || sized) && {
           authored: {
             ...(el.layout && { layout: el.layout }),
             ...(pins && { pinned: true }),
-            ...(framed && {
+            ...(sized && {
               size: {
                 ...(el.props.width !== undefined && { width: el.props.width }),
                 ...(el.props.height !== undefined && { height: el.props.height }),
@@ -1878,41 +1879,31 @@ const framedBox = (
   });
 };
 
-const placement = (
-  ctx: Ctx,
-  props: TextProps | Common,
-  offset: Anim<Vec> | Anchor | undefined,
-  key: string,
-  parent: string,
-): void => {
-  const where = ctx.notes.names.named(key);
+/**
+ * A node with an `anchor` and no `at` is at [0, 0]. A `text()` placed by its origin is pinned at the start of its
+ * first baseline, so `at` there is where its first line sits, as in SVG.
+ */
+const placed = (el: NodeElement): NodeElement => {
+  const { at, anchor } = el.props;
+  const origin = anchor === undefined || anchor === "origin";
 
-  if (offset !== undefined && props.at !== undefined) {
-    throw new SceneError(
-      `${where} has both at and offset. at puts a point of its box somewhere; offset moves its own [0, 0] there.`,
-      "Keep one of them.",
-    );
+  if (at === undefined && origin) {
+    return el;
   }
+  const place = at ?? ([0, 0] as const);
 
-  if (offset !== undefined && props.anchor !== undefined) {
-    throw new SceneError(
-      `${where} has anchor=${JSON.stringify(props.anchor)} and offset, but anchor names the point at places, and offset moves its own [0, 0], not a point of its box.`,
-      "Place it with at and anchor, or drop anchor.",
-    );
-  }
-
-  const contained = ctx.notes.nodes.get(parent)?.settle?.kind === "arrange";
-
-  if (
-    props.anchor !== undefined &&
-    props.at === undefined &&
-    !contained &&
-    !ctx.notes.aims.has(key)
-  ) {
-    throw new SceneError(
-      `anchor on ${where} names the point its at places, but it has no at, so it stays where its coordinates put it.`,
-      `Add at, such as at={[100, 50]} anchor=${JSON.stringify(props.anchor)}, or at={box.bottom} with a ref box to pin it to another node, or drop anchor.`,
-    );
+  switch (el.type) {
+    case "group":
+      return { ...el, props: { ...el.props, at: place } };
+    case "shape":
+      return { ...el, props: { ...el.props, at: place } };
+    case "text":
+      return {
+        ...el,
+        props: { ...el.props, at: place, ...(origin && { anchor: "baseline-left" as const }) },
+      };
+    case "picture":
+      return { ...el, props: { ...el.props, at: place } };
   }
 };
 
@@ -2219,6 +2210,7 @@ const backdropOf = (
           radius === undefined ? {} : { radius },
         ),
         at: [box.x, box.y],
+        anchor: "top-left",
         ...(fill !== undefined && { fill }),
         ...(stroke && { stroke }),
       },

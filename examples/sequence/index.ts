@@ -63,7 +63,7 @@ export default scene(
           shape({
             geometry: circle(4),
             fill: theme.orange,
-            offset: last.route.travel(home),
+            at: last.route.travel(home),
             opacity: track(0).set(1, home).to(0, span(home.end, 0.2)),
           }),
         ]),

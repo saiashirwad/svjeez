@@ -383,6 +383,7 @@ export function xyChart(spec: XyChartSpec, options: XyChartOptions): XyChart {
             at: horizontal
               ? [Math.min(cx, bx), cy + shift - (lane - 2) / 2]
               : [cx + shift - (lane - 2) / 2, Math.min(cy, by0)],
+            anchor: "top-left",
             fill: color,
           });
         }),

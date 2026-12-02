@@ -119,7 +119,12 @@ describe("SceneError", () => {
     const error = tracedThrown(() =>
       made(() => {
         childLine = 1;
-        const bad = shape({ key: "a", geometry: rect(4, 4), fill: "#000000", at: [5, 5] });
+        const bad = shape({
+          key: "a",
+          geometry: rect(4, 4),
+          fill: "#000000",
+          at: [5, 5],
+        });
 
         return stack([bad]);
       }),
@@ -142,8 +147,20 @@ describe("SceneError", () => {
         const b = ref();
 
         return group([
-          shape({ key: "a", ref: a, geometry: rect(10, 10), at: [10, 10], fill: "#000000" }),
-          shape({ key: "b", ref: b, geometry: rect(10, 10), at: [100, 10], fill: "#000000" }),
+          shape({
+            key: "a",
+            ref: a,
+            geometry: rect(10, 10),
+            at: [10, 10],
+            fill: "#000000",
+          }),
+          shape({
+            key: "b",
+            ref: b,
+            geometry: rect(10, 10),
+            at: [100, 10],
+            fill: "#000000",
+          }),
           arrow({ key: "link", from: a.right, to: b.left, stroke: { paint: "#000000" } }),
         ]);
       });
@@ -213,7 +230,7 @@ describe("two steps on one track", () => {
       made(() => {
         const dot = track<Vec>([10, 30]).to([60, 30], span(0, 1)).set([10, 10], span(0.5));
 
-        return shape({ geometry: circle(4), at: dot, fill: "#FF0000" });
+        return shape({ geometry: circle(4), at: dot, anchor: "top-left", fill: "#FF0000" });
       }),
     );
 
@@ -230,7 +247,7 @@ describe("two steps on one track", () => {
       made(() => {
         const dot = track<Vec>([10, 30]).to([60, 30], span(0, 2)).to([70, 30], span(1, 2));
 
-        return shape({ geometry: circle(4), at: dot, fill: "#FF0000" });
+        return shape({ geometry: circle(4), at: dot, anchor: "top-left", fill: "#FF0000" });
       }),
     );
 
@@ -247,14 +264,14 @@ describe("two steps on one track", () => {
           key: "dot",
           geometry: circle(4),
           // @ts-expect-error a point is one track, not a track per axis
-          offset: [0, track(0).to(-55, span(1, 1))],
+          at: [0, track(0).to(-55, span(1, 1))],
           fill: "#FF0000",
         }),
       ),
     );
 
     expect(error.problem).toBe(
-      'offset on shape() "dot" is a point with a track inside it, but a track moves the whole point.',
+      'at on shape() "dot" is a point with a track inside it, but a track moves the whole point.',
     );
     expect(error.fix).toContain("track([0, 0]).to([0, -55]");
   });

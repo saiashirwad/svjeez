@@ -88,7 +88,13 @@ test("a single keyframe validates its time just like a multi-frame track", () =>
 const render = (opacity: Track<number>, offset: Track<Vec>) =>
   emitSvg(
     scene({ title: "keys", size: [100, 100], duration: 4 }, () =>
-      shape({ geometry: rect(10, 10), fill: "#000000", at: [0, 0], opacity, motion: { offset } }),
+      shape({
+        geometry: rect(10, 10),
+        fill: "#000000",
+        at: [0, 0],
+        opacity,
+        motion: { offset },
+      }),
     ),
   );
 

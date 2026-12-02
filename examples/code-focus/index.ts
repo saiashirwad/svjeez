@@ -74,6 +74,7 @@ export default scene(
         lang: ts,
         palette: tomorrow,
         at: layout.origin,
+        anchor: "top-left",
         by: codeTokens,
         part: ({ key }) => ({ opacity: brightness(key) }),
         source: SRC,

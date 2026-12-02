@@ -163,6 +163,7 @@ export function packet<const S extends Record<string, PacketField>>(
                 key: "box",
                 geometry: rect(w, rowH, { radius: 3 }),
                 at: [x, y + numH],
+                anchor: "top-left",
                 fill: mix(c, l.colors.background, 0.8),
                 stroke: { paint: c, width: 1.25 },
               }),

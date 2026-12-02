@@ -33,8 +33,20 @@ export default scene(
       shape({ geometry: canvas.rect, fill: theme.background }),
       group({ motion: [enter(fadeIn), exit(leave)] }, [
         morph(
-          tex({ size: FORMULA.size, at: FORMULA.at, fill: theme.text, colors, source: square }),
-          tex({ size: FORMULA.size, at: FORMULA.at, fill: theme.text, colors, source: expanded }),
+          tex({
+            size: FORMULA.size,
+            at: FORMULA.at,
+            fill: theme.text,
+            colors,
+            source: square,
+          }),
+          tex({
+            size: FORMULA.size,
+            at: FORMULA.at,
+            fill: theme.text,
+            colors,
+            source: expanded,
+          }),
           change,
         ),
         stack(
@@ -56,7 +68,7 @@ export default scene(
             text({ size: 18, fill: theme.muted }, "cross term"),
           ],
         ),
-        group({ offset: [462, 84] }, [
+        group({ at: [462, 84] }, [
           axes({
             plane: graph,
             ticks: [1, 3],

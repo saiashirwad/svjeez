@@ -14,7 +14,7 @@ describe("check fixes (#166)", () => {
   test("rotating parent does not trigger false layout-overlap on a Stack", () => {
     const model = scene({ size: [300, 300], duration: 4, title: "Swing" }, () =>
       group(
-        { offset: [150, 150], rotate: track(-9).to(9, span(0, 2)).to(-9, span(2, 2)) },
+        { at: [150, 150], rotate: track(-9).to(9, span(0, 2)).to(-9, span(2, 2)) },
         stack({ key: "tags", gap: 4 }, [
           shape({ key: "a", geometry: rect(120, 20), fill: "#111111" }),
           shape({ key: "b", geometry: rect(120, 20), fill: "#222222" }),
@@ -28,7 +28,7 @@ describe("check fixes (#166)", () => {
 
   test("enter() offset larger than Stack gap does not trigger layout-overlap while entering", () => {
     const model = scene({ size: [200, 200], duration: 3, loop: false, title: "Enter" }, () =>
-      stack({ key: "list", gap: 6, at: [20, 20] }, [
+      stack({ key: "list", gap: 6, at: [20, 20], anchor: "top-left" }, [
         shape({
           key: "a",
           geometry: rect(80, 20),
@@ -51,11 +51,11 @@ describe("check fixes (#166)", () => {
     const grazing = scene({ size: [300, 200], duration: 2, loop: false, title: "Grazing" }, () =>
       group([
         text(
-          { key: "a", font: mono, size: 14, at: [20, 40], fill: "#111111" },
+          { key: "a", font: mono, size: 14, at: [20, 40], anchor: "top-left", fill: "#111111" },
           "The Royal Courtyard",
         ),
         text(
-          { key: "b", font: mono, size: 14, at: [20, 49], fill: "#111111" },
+          { key: "b", font: mono, size: 14, at: [20, 49], anchor: "top-left", fill: "#111111" },
           "Evening Reception",
         ),
       ]),
@@ -66,10 +66,15 @@ describe("check fixes (#166)", () => {
     const covered = scene({ size: [300, 200], duration: 2, loop: false, title: "Covered" }, () =>
       group([
         text(
-          { key: "msg", font: mono, size: 14, at: [20, 40], fill: "#111111" },
+          { key: "msg", font: mono, size: 14, at: [20, 40], anchor: "top-left", fill: "#111111" },
           "Join us for dinner",
         ),
-        shape({ key: "card", geometry: rect(160, 40), at: [20, 46], fill: "#FFFFFF" }),
+        shape({
+          key: "card",
+          geometry: rect(160, 40),
+          at: [20, 46],
+          fill: "#FFFFFF",
+        }),
       ]),
     );
 

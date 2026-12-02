@@ -222,12 +222,17 @@ describe("tracks that go to anchors", () => {
       const b = track<Vec>([0, 0]).to(target.part("pin").topLeft, span(0, 1));
 
       return group([
-        group({ key: "target", ref: target, offset: [100, 50] }, [
+        group({ key: "target", ref: target, at: [100, 50] }, [
           shape({ fill: "#000000", geometry: rect(20, 10) }),
-          shape({ fill: "#000000", key: "pin", geometry: rect(4, 4), at: [30, 30] }),
+          shape({
+            fill: "#000000",
+            key: "pin",
+            geometry: rect(4, 4),
+            at: [30, 30],
+          }),
         ]),
         shape({ fill: "#000000", key: "a", geometry: circle(2), anchor: "center", at: a }),
-        group({ offset: [10, 10] }, [
+        group({ at: [10, 10] }, [
           shape({ fill: "#000000", key: "b", geometry: rect(6, 6), anchor: "center", at: b }),
         ]),
       ]);
@@ -244,7 +249,13 @@ describe("tracks that go to anchors", () => {
       const dotAt = track<Vec>([0, 0]).to(card.right, span(0, 1), { curve: ease.linear });
 
       return group([
-        shape({ fill: "#000000", key: "card", ref: card, geometry: rect(20, 10), at: cardAt }),
+        shape({
+          fill: "#000000",
+          key: "card",
+          ref: card,
+          geometry: rect(20, 10),
+          at: cardAt,
+        }),
         shape({ fill: "#000000", key: "dot", geometry: circle(2), anchor: "center", at: dotAt }),
       ]);
     });
@@ -281,6 +292,7 @@ describe("tracks that go to anchors", () => {
             fill: "#000000",
             geometry: circle(2),
             at: track<Vec>([0, 0]).to(card.right, span(0, 1)).loop(2),
+            anchor: "top-left",
           }),
         ]),
       ),
@@ -299,6 +311,7 @@ describe("tracks that go to anchors", () => {
               fill: "#000000",
               geometry: circle(2),
               at: track<Vec>([0, 0]).to(card.right, span(0, 1)),
+              anchor: "top-left",
             }),
           ]),
         ]);
@@ -316,7 +329,13 @@ describe("springs, arrows and parts", () => {
 
       expect(knob.span.duration).toBeCloseTo(flick.settle, 9);
 
-      return shape({ fill: "#000000", key: "knob", geometry: circle(3), at: knob });
+      return shape({
+        fill: "#000000",
+        key: "knob",
+        geometry: circle(3),
+        at: knob,
+        anchor: "top-left",
+      });
     });
 
     const keys = times(find(model, "knob").at);
@@ -331,8 +350,20 @@ describe("springs, arrows and parts", () => {
       const color = track<`#${string}`>("#000000").to("#ff0000", span(1, 0.5));
 
       return group([
-        shape({ fill: "#000000", key: "a", ref: a, geometry: rect(10, 10), at: [0, 0] }),
-        shape({ fill: "#000000", key: "b", ref: b, geometry: rect(10, 10), at: [100, 0] }),
+        shape({
+          fill: "#000000",
+          key: "a",
+          ref: a,
+          geometry: rect(10, 10),
+          at: [0, 0],
+        }),
+        shape({
+          fill: "#000000",
+          key: "b",
+          ref: b,
+          geometry: rect(10, 10),
+          at: [100, 0],
+        }),
         arrow({
           key: "arrow",
           from: a.right,
@@ -361,7 +392,7 @@ describe("springs, arrows and parts", () => {
 
       return group({ key: "toggle" }, [
         shape({ fill: groove, key: "groove", geometry: rect(44, 24) }),
-        shape({ fill: "#ffffff", key: "knob", geometry: circle(9), at: knob }),
+        shape({ fill: "#ffffff", key: "knob", geometry: circle(9), at: knob, anchor: "top-left" }),
       ]);
     });
 

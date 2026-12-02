@@ -192,8 +192,8 @@ const options = { font: mono, colors };
 const draw = (child: Child, duration = 6) =>
   scene({ size: [1200, 800], duration, title: "Diagram", loop: false }, () =>
     group([
-      shape({ geometry: circle(1), at: [0, 0], fill: "#FFFFFF" }),
-      group({ offset: [20, 20] }, [child]),
+      shape({ geometry: circle(1), at: [0, 0], anchor: "top-left", fill: "#FFFFFF" }),
+      group({ at: [20, 20] }, [child]),
     ]),
   );
 

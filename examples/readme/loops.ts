@@ -22,7 +22,7 @@ export default scene(
       }),
       shape({
         geometry: circle(10),
-        offset: [140, 60],
+        at: [140, 60],
         fill: theme.magenta,
         motion: [
           enter(span(0, 0.6)),

@@ -33,7 +33,7 @@ test("a mapped point is used as an offset", () => {
         key: "a",
         geometry: rect(10, 10),
         fill: "#000000",
-        offset: track<Vec>([0, 0]).to([10, 20], span(0, 1)),
+        at: track<Vec>([0, 0]).to([10, 20], span(0, 1)),
       }),
     ),
   );
@@ -44,7 +44,7 @@ test("a mapped point is used as an offset", () => {
         key: "a",
         geometry: rect(10, 10),
         fill: "#000000",
-        offset: t.map((v) => [v, v * 2]),
+        at: t.map((v) => [v, v * 2]),
       }),
     ),
   );

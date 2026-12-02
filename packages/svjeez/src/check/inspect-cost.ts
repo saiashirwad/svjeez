@@ -605,7 +605,7 @@ const describe = (survey: Survey, cause: Cause): Told => {
     case "ancestor":
       return {
         why: `${label(cause.node)}${where(survey, cause.node)} above it animates its ${cause.what}, so the filter is rastered again at every new ${cause.what}`,
-        fix: "Move the transform below the filter (animate what is inside the filtered group, not a group around it), or keep the filtered layer still; moving it (offset/at) is free.",
+        fix: "Move the transform below the filter (animate what is inside the filtered group, not a group around it), or keep the filtered layer still; moving it (at) is free.",
       };
     case "over":
       return cause.filtered

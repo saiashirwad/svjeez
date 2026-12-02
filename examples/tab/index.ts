@@ -37,7 +37,10 @@ export default scene(
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
-      text({ weight: 600, size: 22, at: [40, 36], fill: theme.text }, "Song in E"),
+      text(
+        { weight: 600, size: 22, at: [40, 36], anchor: "top-left", fill: theme.text },
+        "Song in E",
+      ),
       tab(props),
     ]),
 );

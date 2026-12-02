@@ -238,6 +238,7 @@ const tile = (
       width: box.width,
       height: box.height,
       at: [box.x, box.y],
+      anchor: "top-left",
     });
   }
 
@@ -285,11 +286,12 @@ const tile = (
   return group(
     { key, clip: outline(box, radii) },
     group(
-      { key: "ellipse", offset: [box.x + cx, box.y + cy], origin: "at", scale: [sx, sy] },
+      { key: "ellipse", at: [box.x + cx, box.y + cy], origin: "at", scale: [sx, sy] },
       shape({
         key: "glow",
         geometry: rect(box.width / sx, box.height / sy),
         at: [-cx / sx, -cy / sy],
+        anchor: "top-left",
         fill: radial({ center: [cx / sx, cy / sy], radius: r * found.reach, stops: found.stops }),
       }),
     ),

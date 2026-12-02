@@ -153,7 +153,13 @@ const stateANodeAnchoredInOneStateAndPlacedAt = (at: Vec | "anchor") =>
       });
 
     return group([
-      shape({ key: "a", ref: a, geometry: rect(10, 10), at: [100, 50], fill: red }),
+      shape({
+        key: "a",
+        ref: a,
+        geometry: rect(10, 10),
+        at: [100, 50],
+        fill: red,
+      }),
       morph(dot(at), dot(at === "anchor" ? [10, 10] : "anchor"), span(1, 1)),
     ]);
   });
@@ -296,7 +302,12 @@ describe("morph between states that hold layout, text, connectors, images", () =
               [shape({ key: "a", geometry: rect(10, 10), fill: red })],
               [
                 shape({ key: "a", geometry: rect(10, 10), fill: red }),
-                shape({ key: "c", geometry: rect(10, 10), at: [0, 20], fill: red }),
+                shape({
+                  key: "c",
+                  geometry: rect(10, 10),
+                  at: [0, 20],
+                  fill: red,
+                }),
               ],
               span(1, 1),
             ),
@@ -413,7 +424,13 @@ describe("morph between states that hold layout, text, connectors, images", () =
       const state = (y: number) =>
         group([
           shape({ key: "a", ref: a, geometry: rect(10, 10), fill: red }),
-          shape({ key: "b", ref: b, at: [100, y], geometry: rect(10, 10), fill: red }),
+          shape({
+            key: "b",
+            ref: b,
+            at: [100, y],
+            geometry: rect(10, 10),
+            fill: red,
+          }),
         ]);
 
       return group([
@@ -442,7 +459,7 @@ describe("morph between states that hold layout, text, connectors, images", () =
           shape({ key: "s", geometry: circle(4), fill: red, anchor: "center", at: [0, 0] }),
         ]),
         group([
-          picture({ key: "i", src: badge, at: [50, 50] }),
+          picture({ key: "i", src: badge, at: [50, 50], anchor: "top-left" }),
           shape({
             key: "s",
             geometry: circle(4),
@@ -499,7 +516,14 @@ describe("anchors follow whatever moves their node", () => {
       const turn = track(0).to(90, span(pos.span.end, 1));
 
       return group([
-        shape({ key: "a", ref: a, geometry: rect(10, 10), fill: red, at: pos, rotate: turn }),
+        shape({
+          key: "a",
+          ref: a,
+          geometry: rect(10, 10),
+          fill: red,
+          at: pos,
+          rotate: turn,
+        }),
         shape({ key: "dot", geometry: circle(1), anchor: "center", at: a.right, fill: blue }),
       ]);
     }, 3);
@@ -514,7 +538,7 @@ describe("anchors follow whatever moves their node", () => {
       (node) =>
         group(
           {
-            offset: track<Vec>([0, 0]).to([80, 40], span(0, 2), {
+            at: track<Vec>([0, 0]).to([80, 40], span(0, 2), {
               curve: ease.spring({ stiffness: 120, damping: 10 }),
             }),
           },
@@ -527,11 +551,7 @@ describe("anchors follow whatever moves their node", () => {
   test("a morph", () => {
     followsAnchorsFollowWhateverMovesTheirNode(
       (node) =>
-        morph(
-          group({ key: "m" }, [node]),
-          group({ key: "m", offset: [60, 30] }, [node]),
-          span(0.5, 1),
-        ),
+        morph(group({ key: "m" }, [node]), group({ key: "m", at: [60, 30] }, [node]), span(0.5, 1)),
       "m/a",
     );
   });
@@ -541,9 +561,7 @@ describe("anchors follow whatever moves their node", () => {
 
     followsAnchorsFollowWhateverMovesTheirNode(
       (node) =>
-        group({ offset: angle.map((a): Vec => [50 + 30 * Math.cos((a * Math.PI) / 180), 50]) }, [
-          node,
-        ]),
+        group({ at: angle.map((a): Vec => [50 + 30 * Math.cos((a * Math.PI) / 180), 50]) }, [node]),
       "#0/a",
     );
   });
@@ -574,14 +592,19 @@ describe("anchors follow whatever moves their node", () => {
       const card = ref();
 
       return group([
-        stack({ key: "row", ref: row, direction: "row", gap: 4, at: [0, 50] }, [
+        stack({ key: "row", ref: row, direction: "row", gap: 4, at: [0, 50], anchor: "top-left" }, [
           shape({ key: "x", geometry: rect(10, 10), fill: red }),
           shape({ key: "y", geometry: rect(10, 10), fill: red }),
         ]),
         group({ key: "card", ref: card }, [
           morph(
             shape({ key: "body", geometry: rect(10, 10), fill: red }),
-            shape({ key: "body", geometry: rect(10, 10), at: [100, 0], fill: red }),
+            shape({
+              key: "body",
+              geometry: rect(10, 10),
+              at: [100, 0],
+              fill: red,
+            }),
             span(1, 1),
           ),
         ]),
@@ -750,9 +773,26 @@ const everyKind = (options: { readonly loop?: boolean } = {}): Model.Scene => {
         fill: blue,
         opacity: fade,
       }),
-      shape({ key: "shape", geometry: rect(20, 10), at: [10, 10], rotate: 30, fill: red }),
-      text({ key: "text", font: mono, size: 10, at: [40, 20], scale: 2, fill: red }, "hi"),
-      picture({ key: "image", src: badge, at: [90, 10], rotate: 90 }),
+      shape({
+        key: "shape",
+        geometry: rect(20, 10),
+        at: [10, 10],
+        rotate: 30,
+        fill: red,
+      }),
+      text(
+        {
+          key: "text",
+          font: mono,
+          size: 10,
+          at: [40, 20],
+          anchor: "top-left",
+          scale: 2,
+          fill: red,
+        },
+        "hi",
+      ),
+      picture({ key: "image", src: badge, at: [90, 10], anchor: "top-left", rotate: 90 }),
       shape({
         key: "star",
         geometry: circle(4),
@@ -761,10 +801,10 @@ const everyKind = (options: { readonly loop?: boolean } = {}): Model.Scene => {
         at: [130, 15],
         scale: [2, 1],
       }),
-      stack({ key: "stack", direction: "row", at: [10, 60], gap: 2 }, [
+      stack({ key: "stack", direction: "row", at: [10, 60], anchor: "top-left", gap: 2 }, [
         shape({ key: "cell", geometry: rect(10, 10), fill: blue }),
       ]),
-      group({ key: "morph", offset: [60, 60] }, [
+      group({ key: "morph", at: [60, 60] }, [
         morph(
           shape({ key: "m", geometry: rect(10, 10), fill: red }),
           shape({ key: "m", geometry: rect(10, 10), at: [40, 0], fill: blue }),

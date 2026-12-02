@@ -44,7 +44,7 @@ test("a straight curve function is written as its two ends", () => {
     shape({
       fill: "#000000",
       geometry: rect(10, 10),
-      offset: track<readonly [number, number]>([0, 0]).to([100, 50], span(0.5, 1), {
+      at: track<readonly [number, number]>([0, 0]).to([100, 50], span(0.5, 1), {
         curve: (progress) => progress,
       }),
     }),

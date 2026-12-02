@@ -25,7 +25,7 @@ export default scene(
       }),
       shape({
         geometry: circle(8),
-        offset: [100, 40],
+        at: [100, 40],
         fill: "#3EE6D6",
         motion: enter(span(1.2, 0.5), { from: { scale: 0 }, curve: ease.pop }),
       }),

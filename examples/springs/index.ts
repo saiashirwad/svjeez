@@ -34,7 +34,7 @@ const lane = ({
   readonly label: string;
   readonly curve: Curve;
 }): SceneElement =>
-  group({ offset: [24, y] }, [
+  group({ at: [24, y] }, [
     shape({
       geometry: rect(320, 116, { radius: 10 }),
       fill: theme.surface,
@@ -42,15 +42,15 @@ const lane = ({
     }),
     text({ size: 12, at: [12, 20], anchor: "baseline-left", fill: theme.muted }, label),
     ...[HOME, ...STOPS.map(([point]) => point)].map((stop) =>
-      shape({ geometry: circle(9), offset: stop, stroke: { paint: theme.border, width: 1.5 } }),
+      shape({ geometry: circle(9), at: stop, stroke: { paint: theme.border, width: 1.5 } }),
     ),
-    shape({ geometry: circle(7), offset: route(curve), fill: theme.blue }),
+    shape({ geometry: circle(7), at: route(curve), fill: theme.blue }),
   ]);
 
 const card = (): SceneElement =>
   group(
     {
-      offset: [380, 92],
+      at: [380, 92],
       motion: [
         enter(span(0.5, 0.2)),
         { scale: track(0.2).to(1, span(0.5, pop.settle), { curve: pop }) },
@@ -63,11 +63,27 @@ const card = (): SceneElement =>
         fill: theme.raised,
         stroke: { paint: theme.border, width: 1.5 },
       }),
-      shape({ geometry: circle(12), offset: [26, 28], fill: theme.magenta }),
-      shape({ geometry: rect(56, 6, { radius: 3 }), at: [46, 20], fill: theme.text }),
-      shape({ geometry: rect(40, 6, { radius: 3 }), at: [46, 32], fill: theme.muted }),
-      shape({ geometry: rect(96, 6, { radius: 3 }), at: [12, 58], fill: theme.border }),
-      shape({ geometry: rect(72, 6, { radius: 3 }), at: [12, 72], fill: theme.border }),
+      shape({ geometry: circle(12), at: [26, 28], fill: theme.magenta }),
+      shape({
+        geometry: rect(56, 6, { radius: 3 }),
+        at: [46, 20],
+        fill: theme.text,
+      }),
+      shape({
+        geometry: rect(40, 6, { radius: 3 }),
+        at: [46, 32],
+        fill: theme.muted,
+      }),
+      shape({
+        geometry: rect(96, 6, { radius: 3 }),
+        at: [12, 58],
+        fill: theme.border,
+      }),
+      shape({
+        geometry: rect(72, 6, { radius: 3 }),
+        at: [12, 72],
+        fill: theme.border,
+      }),
     ],
   );
 

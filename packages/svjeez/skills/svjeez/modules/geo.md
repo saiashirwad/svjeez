@@ -14,11 +14,11 @@ npm install @svjeez/geo world-atlas svjeez
 
 ## Mental model
 
-- **Run `project()` / `globe()` at module top level:** Both compute geometry eagerly; place the resulting elements inside `group({ offset: [x, y] }, [...])` (maps draw from `[0, 0]` to `size`, globes around `[0, 0]` with `radius`).
+- **Run `project()` / `globe()` at module top level:** Both compute geometry eagerly; place the resulting elements inside `group({ at: [x, y] }, [...])` (maps draw from `[0, 0]` to `size`, globes around `[0, 0]` with `radius`).
 - **Coordinates are `[longitude, latitude]` (longitude first):** Swapped values within `[-90, 90]` silently plot in the wrong spot; out-of-range latitudes throw.
 - **Flat map (`project`) returns `Geometry`:** Pass `map.land`, `map.borders`, `map.sphere`, `map.graticule(step)`, `map.route(a, b)`, and `map.region(idOrName).geometry` straight to `shape({ geometry })`. Place pins at `map.point(lonLat)`. Default `fit: "regions"` includes Antarctica—filter it out with `filter: (f) => f.properties?.name !== "Antarctica"` when desired.
 - **Globe (`globe`) returns `Turning` objects:** Draw `earth.land`, `earth.borders`, `earth.graticule()`, `earth.route()`, `earth.night()`, and `earth.terminator()` with `globeShape({ of, fill | stroke })` (never `shape({ geometry })`). Only `earth.sphere` is a plain `Geometry`.
-- **Rotation and riding pins:** Pass `turn: { by: -360, when: span(0, T) }` for one full west-to-east turn (scene `duration >= T`). Attach city markers with `group(earth.place([lon, lat]), [...])` (sets `offset` and limb-faded `opacity`). Tune SVG size on turning globes with `simplify` (deg, default `0.6`), `step` (deg, `6`), and `tolerance` (px, `1`).
+- **Rotation and riding pins:** Pass `turn: { by: -360, when: span(0, T) }` for one full west-to-east turn (scene `duration >= T`). Attach city markers with `group(earth.place([lon, lat]), [...])` (sets `at` and limb-faded `opacity`). Tune SVG size on turning globes with `simplify` (deg, default `0.6`), `step` (deg, `6`), and `tolerance` (px, `1`).
 - **TopoJSON vs GeoJSON:** `.borders` requires TopoJSON shared arcs and throws on plain GeoJSON. Region lookup (`region(key)`) matches exact `id` or exact `properties.name` (case-sensitive).
 
 ## API map
@@ -55,7 +55,7 @@ export default scene(
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
-      group({ offset: [20, 20] }, [
+      group({ at: [20, 20] }, [
         shape({ geometry: map.sphere, fill: theme.raised }),
         shape({ geometry: map.land, fill: theme.cyan, opacity: 0.6 }),
         shape({ geometry: map.borders, stroke: { paint: theme.background, width: 0.5 } }),
@@ -64,7 +64,7 @@ export default scene(
           stroke: { paint: theme.orange, width: 2 },
           draw: track(0).to(1, span(0.5, 2)),
         }),
-        shape({ geometry: circle(4), offset: london, fill: theme.orange, motion: enter(span(0.2, 0.4), { from: { scale: 0 }, curve: ease.pop }) }),
+        shape({ geometry: circle(4), at: london, fill: theme.orange, motion: enter(span(0.2, 0.4), { from: { scale: 0 }, curve: ease.pop }) }),
       ]),
     ]),
 );
@@ -73,7 +73,7 @@ export default scene(
 ## Gotchas
 
 - Large globe whose centre is below the canvas, and `svjeez check` reports `off-canvas` on `land-…` pieces → give `globe()` `canvas: { size: [W, H], center }` (the globe's centre on the canvas): pieces that never reach it are not emitted. Use `lean` (degrees) instead of rotating the globe's group, so `place`, `locate` and `ride` follow it.
-- A pelican (or pin) riding a route over a turning globe → `group({ motion: earth.ride(from, to, span(1, 5), { turn: true }) }, [...])` inside the globe's offset group; draw the route with `draw: track(0).to(1, span(1, 5), { curve: ease.linear })` on the same span. `progress` is a span, steady unless `curve` reshapes it (an easing, spring, or `(u) => …`). Progress, `when`, `facing(t)`, and `locate(at, t)` use the enclosing clock's seconds. It fades out behind the horizon.
+- A pelican (or pin) riding a route over a turning globe → `group({ motion: earth.ride(from, to, span(1, 5), { turn: true }) }, [...])` inside the globe's `at` group; draw the route with `draw: track(0).to(1, span(1, 5), { curve: ease.linear })` on the same span. `progress` is a span, steady unless `curve` reshapes it (an easing, spring, or `(u) => …`). Progress, `when`, `facing(t)`, and `locate(at, t)` use the enclosing clock's seconds. It fades out behind the horizon.
 - `undefined is not an object (evaluating 'box.x')` on `earth.land` → Pass `Turning` values from `globe()` to `globeShape({ of: earth.land, ... })`, not `shape({ geometry })`.
 - `Two nodes are both keyed "356" inside group()` → `region.id` values are numeric strings (e.g. `"356"` for India) that collide with numeric loop keys; prefix keys (``key: `d${i}` ``, ``key: `r${r.id}` ``).
 - `route(...) crosses the edge of the map` → Rotate the flat projection so both endpoints sit on one side: `geoNaturalEarth1().rotate([-150, 0])`.

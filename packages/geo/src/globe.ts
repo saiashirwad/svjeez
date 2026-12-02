@@ -114,7 +114,7 @@ export interface Rider {
 }
 
 export interface Riding {
-  readonly offset: Anim<Vec>;
+  readonly at: Anim<Vec>;
   readonly opacity: Anim<number>;
 }
 
@@ -980,7 +980,7 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
       const shown = (t: number) => Math.min(1, Math.max(0, dot(p, view(t).toward) / fade));
 
       if (!turn) {
-        return { offset: where(0), opacity: shown(0) };
+        return { at: where(0), opacity: shown(0) };
       }
       const seen = times.filter((t) => shown(t) > 0);
 
@@ -994,7 +994,7 @@ export function globe(data: GeoData, options: GlobeOptions): Globe {
       };
 
       return {
-        offset: sampled(held, turn.when, { tolerance }),
+        at: sampled(held, turn.when, { tolerance }),
         opacity: sampled(shown, turn.when, { tolerance: 0.02 }),
       };
     },

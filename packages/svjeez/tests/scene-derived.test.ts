@@ -359,7 +359,13 @@ describe("derived tracks", () => {
       const card = ref();
 
       return group([
-        shape({ fill: "#000000", key: "card", ref: card, geometry: rect(20, 10), at: [10, 10] }),
+        shape({
+          fill: "#000000",
+          key: "card",
+          ref: card,
+          geometry: rect(20, 10),
+          at: [10, 10],
+        }),
         shape({
           fill: "#000000",
           geometry: circle(2),
@@ -470,7 +476,7 @@ test("many colors rounded to hex and many long sawtooth moves compile in seconds
             key: `d${i}`,
             geometry: circle(2),
             fill: "#000000",
-            offset: clock.map((k): Vec => [i * 10, -20 + ((k * 20 + i / 12) % 1) * 150]),
+            at: clock.map((k): Vec => [i * 10, -20 + ((k * 20 + i / 12) % 1) * 150]),
           }),
         ),
       ]),

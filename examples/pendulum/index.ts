@@ -76,6 +76,7 @@ export default scene(
       shape({
         geometry: rect(864, 18, { radius: 9 }),
         at: [48, 88],
+        anchor: "top-left",
         fill: theme.raised,
         stroke: { paint: theme.border, width: 1 },
       }),
@@ -90,7 +91,7 @@ export default scene(
       ),
 
       ...pendulums.map(({ x, length, lane }, i) =>
-        group({ key: `n-${i}`, offset: [x, PIVOT_Y], origin: "at", rotate: lane }, [
+        group({ key: `n-${i}`, at: [x, PIVOT_Y], origin: "at", rotate: lane }, [
           shape({
             geometry: line([0, 0], [0, length]),
             stroke: { paint: theme.muted, width: 2, cap: "round" },

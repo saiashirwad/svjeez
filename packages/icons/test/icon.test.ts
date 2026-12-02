@@ -51,7 +51,7 @@ const at = (size: number) => {
   const model = draws(icon({ icon: two, color: "#111111", size, key: "i" }));
   return boxesOf(model, 0)["i"]!;
 };
-const placed = (where: Pick<IconProps, "at" | "offset" | "anchor">) =>
+const placed = (where: Pick<IconProps, "at" | "anchor">) =>
   boxesOf(draws(icon({ icon: two, color: "#111111", size: 40, key: "i", ...where })), 0)["i"]!;
 const build = () => emitSvg(draws(icon({ icon: check, color: theme.ink })));
 const bad = (value: Loose, text: string) =>
@@ -101,9 +101,9 @@ describe("icon()", () => {
     expect(big.height).toBeCloseTo(small.height * 4, 3);
   });
 
-  test("at places the drawn box, as on every node; offset places the grid square's top-left", () => {
-    const byAt = placed({ at: [20, 20] });
-    const byOffset = placed({ offset: [20, 20] });
+  test("an anchor places the drawn box, as on every node; the default places the grid square's top-left", () => {
+    const byAt = placed({ at: [20, 20], anchor: "top-left" });
+    const byOffset = placed({ at: [20, 20] });
     const centered = placed({ at: [100, 50], anchor: "center" });
 
     expect([byAt.x, byAt.y]).toEqual([20, 20]);
@@ -152,14 +152,24 @@ describe("icon()", () => {
 
   test("an icon moves as one through the props every node takes", () => {
     const markup = emitSvg(
-      draws(icon({ icon: two, color: "#111111", motion: enter(span(0, 0.5)), at: [10, 10] })),
+      draws(
+        icon({
+          icon: two,
+          color: "#111111",
+          motion: enter(span(0, 0.5)),
+          at: [10, 10],
+          anchor: "top-left",
+        }),
+      ),
     );
 
     expect(markup.match(/@keyframes/g)).toHaveLength(1);
   });
 
   test("the same still icon drawn several times is written once and copied", () => {
-    const uses = [0, 1, 2].map((i) => icon({ icon: rocket, color: theme.ink, at: [i * 30, 0] }));
+    const uses = [0, 1, 2].map((i) =>
+      icon({ icon: rocket, color: theme.ink, at: [i * 30, 0], anchor: "top-left" }),
+    );
 
     const markup = emitSvg(draws(...uses));
 

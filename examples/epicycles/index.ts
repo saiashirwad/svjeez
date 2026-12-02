@@ -171,7 +171,7 @@ const chain = (from: number): Child => {
 
   return group(
     {
-      offset: at,
+      at,
       origin: "at",
       rotate: track(0).to(360 * (k - (before?.k ?? 0)), drawing, { curve: ease.linear }),
     },
@@ -185,7 +185,7 @@ const chain = (from: number): Child => {
         }),
       from + 1 < terms.length
         ? chain(from + 1)
-        : shape({ geometry: circle(4), offset: arm, fill: theme.orange }),
+        : shape({ geometry: circle(4), at: arm, fill: theme.orange }),
     ],
   );
 };

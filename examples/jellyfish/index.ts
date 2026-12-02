@@ -447,181 +447,178 @@ const buildJelly = (cfg: JellyConfig): SceneElement => {
     },
   );
 
-  return group(
-    { key: cfg.id, offset: cfg.at, scale: cfg.scale, opacity: cfg.opacity, origin: "at" },
-    [
-      group({ motion: { offset: bob, rotate: sway }, origin: "at" }, [
-        shape({
-          geometry: circle(165),
-          at: [0, 12],
-          anchor: "center",
-          opacity: heartPulse,
-          fill: radial({
-            center: [0, 0],
-            radius: 165,
-            stops: [
-              [0, mix(palette.innerGlow, "#00000000", 0.66)],
-              [0.36, mix(palette.outerEdge, "#00000000", 0.86)],
-              [0.72, mix(palette.outerEdge, "#00000000", 0.97)],
-              [1, "#00000000"],
-            ],
-          }),
+  return group({ key: cfg.id, at: cfg.at, scale: cfg.scale, opacity: cfg.opacity, origin: "at" }, [
+    group({ motion: { offset: bob, rotate: sway }, origin: "at" }, [
+      shape({
+        geometry: circle(165),
+        at: [0, 12],
+        anchor: "center",
+        opacity: heartPulse,
+        fill: radial({
+          center: [0, 0],
+          radius: 165,
+          stops: [
+            [0, mix(palette.innerGlow, "#00000000", 0.66)],
+            [0.36, mix(palette.outerEdge, "#00000000", 0.86)],
+            [0.72, mix(palette.outerEdge, "#00000000", 0.97)],
+            [1, "#00000000"],
+          ],
         }),
+      }),
 
-        detailed &&
-          group(
-            {
-              motion: { offset: vortexOffset, scale: vortexScale },
-              opacity: vortexOpacity,
-              origin: "at",
-            },
-            [
-              shape({
-                geometry: ellipse(62, 13),
-                stroke: { paint: palette.pulseColor, width: 2.2 },
-                opacity: 0.75,
-              }),
-              shape({
-                geometry: ellipse(54, 10),
-                stroke: { paint: "#FFFFFF", width: 0.9 },
-                opacity: 0.45,
-              }),
-            ],
-          ),
-
+      detailed &&
         group(
-          tentacles.map(({ spec, geom }, idx) =>
-            group({ key: `tent-${idx}`, opacity: spec.opacity }, [
-              detailed &&
-                shape({
-                  geometry: geom,
-                  opacity: 0.22,
-                  stroke: { paint: spec.haloColor, width: q(spec.width * 3.4), cap: "round" },
-                }),
-              shape({
-                geometry: geom,
-                stroke: { paint: spec.color, width: spec.width, cap: "round" },
-              }),
-            ]),
-          ),
+          {
+            motion: { offset: vortexOffset, scale: vortexScale },
+            opacity: vortexOpacity,
+            origin: "at",
+          },
+          [
+            shape({
+              geometry: ellipse(62, 13),
+              stroke: { paint: palette.pulseColor, width: 2.2 },
+              opacity: 0.75,
+            }),
+            shape({
+              geometry: ellipse(54, 10),
+              stroke: { paint: "#FFFFFF", width: 0.9 },
+              opacity: 0.45,
+            }),
+          ],
         ),
 
-        group(
-          oralArms.map(({ spec, geom }, idx) =>
-            group({ key: `arm-${idx}`, opacity: spec.opacity }, [
+      group(
+        tentacles.map(({ spec, geom }, idx) =>
+          group({ key: `tent-${idx}`, opacity: spec.opacity }, [
+            detailed &&
               shape({
                 geometry: geom,
                 opacity: 0.22,
-                stroke: { paint: spec.haloColor, width: q(spec.width * 2.8), cap: "round" },
+                stroke: { paint: spec.haloColor, width: q(spec.width * 3.4), cap: "round" },
               }),
-              shape({
-                geometry: geom,
-                opacity: 0.62,
-                stroke: { paint: spec.color, width: spec.width, cap: "round" },
-              }),
-              shape({
-                geometry: geom,
-                opacity: 0.85,
-                stroke: { paint: "#FFF4FA", width: q(spec.width * 0.28), cap: "round" },
-              }),
-            ]),
-          ),
+            shape({
+              geometry: geom,
+              stroke: { paint: spec.color, width: spec.width, cap: "round" },
+            }),
+          ]),
         ),
+      ),
 
-        shape({
-          geometry: outerBell,
-          fill: linear({
-            from: [0, -RY * 1.15],
-            to: [0, RY * 0.35],
-            stops: [
-              [0, mix(palette.outerTop, "#00000000", 0.44)],
-              [0.48, mix(palette.outerMid, "#00000000", 0.62)],
-              [1, mix(palette.outerEdge, "#00000000", 0.72)],
-            ],
-          }),
-          stroke: { paint: mix(palette.rimLine, "#00000000", 0.28), width: 1.8, join: "round" },
+      group(
+        oralArms.map(({ spec, geom }, idx) =>
+          group({ key: `arm-${idx}`, opacity: spec.opacity }, [
+            shape({
+              geometry: geom,
+              opacity: 0.22,
+              stroke: { paint: spec.haloColor, width: q(spec.width * 2.8), cap: "round" },
+            }),
+            shape({
+              geometry: geom,
+              opacity: 0.62,
+              stroke: { paint: spec.color, width: spec.width, cap: "round" },
+            }),
+            shape({
+              geometry: geom,
+              opacity: 0.85,
+              stroke: { paint: "#FFF4FA", width: q(spec.width * 0.28), cap: "round" },
+            }),
+          ]),
+        ),
+      ),
+
+      shape({
+        geometry: outerBell,
+        fill: linear({
+          from: [0, -RY * 1.15],
+          to: [0, RY * 0.35],
+          stops: [
+            [0, mix(palette.outerTop, "#00000000", 0.44)],
+            [0.48, mix(palette.outerMid, "#00000000", 0.62)],
+            [1, mix(palette.outerEdge, "#00000000", 0.72)],
+          ],
         }),
+        stroke: { paint: mix(palette.rimLine, "#00000000", 0.28), width: 1.8, join: "round" },
+      }),
 
+      shape({
+        geometry: innerBell,
+        fill: radial({
+          center: [0, -RY * 0.25],
+          radius: RX * 0.85,
+          stops: [
+            [0, mix(palette.innerGlow, "#00000000", 0.48)],
+            [0.55, mix(palette.outerMid, "#00000000", 0.78)],
+            [1, "#00000000"],
+          ],
+        }),
+      }),
+
+      group({ opacity: heartPulse }, [
         shape({
-          geometry: innerBell,
+          geometry: circle(48),
+          at: [0, -RY * 0.34],
+          anchor: "center",
           fill: radial({
-            center: [0, -RY * 0.25],
-            radius: RX * 0.85,
+            center: [0, 0],
+            radius: 48,
             stops: [
-              [0, mix(palette.innerGlow, "#00000000", 0.48)],
-              [0.55, mix(palette.outerMid, "#00000000", 0.78)],
+              [0, mix(palette.heartCore, "#00000000", 0.12)],
+              [0.32, mix(palette.heartWarm, "#00000000", 0.48)],
+              [0.68, mix(palette.heartWarm, "#00000000", 0.88)],
               [1, "#00000000"],
             ],
           }),
         }),
-
-        group({ opacity: heartPulse }, [
+        [
+          [-13, -RY * 0.38, -28],
+          [13, -RY * 0.38, 28],
+          [-9, -RY * 0.24, 24],
+          [9, -RY * 0.24, -24],
+        ].map(([gx, gy, rot], i) =>
           shape({
-            geometry: circle(48),
-            at: [0, -RY * 0.34],
+            key: `gonad-${i}`,
+            geometry: ellipse(11, 5.2),
+            at: [required(gx), required(gy)],
             anchor: "center",
-            fill: radial({
-              center: [0, 0],
-              radius: 48,
-              stops: [
-                [0, mix(palette.heartCore, "#00000000", 0.12)],
-                [0.32, mix(palette.heartWarm, "#00000000", 0.48)],
-                [0.68, mix(palette.heartWarm, "#00000000", 0.88)],
-                [1, "#00000000"],
-              ],
-            }),
+            rotate: rot,
+            origin: "at",
+            fill: mix(palette.heartWarm, "#00000000", 0.58),
+            stroke: { paint: mix(palette.heartCore, "#00000000", 0.55), width: 0.9 },
           }),
-          [
-            [-13, -RY * 0.38, -28],
-            [13, -RY * 0.38, 28],
-            [-9, -RY * 0.24, 24],
-            [9, -RY * 0.24, -24],
-          ].map(([gx, gy, rot], i) =>
-            shape({
-              key: `gonad-${i}`,
-              geometry: ellipse(11, 5.2),
-              at: [required(gx), required(gy)],
-              anchor: "center",
-              rotate: rot,
-              origin: "at",
-              fill: mix(palette.heartWarm, "#00000000", 0.58),
-              stroke: { paint: mix(palette.heartCore, "#00000000", 0.55), width: 0.9 },
-            }),
-          ),
-        ]),
-
-        group(
-          meridians.map(({ key, geom }) =>
-            group({ key }, [
-              shape({
-                geometry: geom,
-                opacity: 0.28,
-                stroke: { paint: palette.rimLine, width: 1.1, cap: "round" },
-              }),
-              shape({
-                geometry: geom,
-                trim: nerveTrim,
-                opacity: nerveOpacity,
-                stroke: { paint: palette.pulseColor, width: 3.4, cap: "round" },
-              }),
-              shape({
-                geometry: geom,
-                trim: nerveTrim,
-                opacity: nerveOpacity,
-                stroke: { paint: "#FFFFFF", width: 1.3, cap: "round" },
-              }),
-            ]),
-          ),
         ),
-
-        shape({
-          geometry: domeHighlight,
-          opacity: 0.62,
-          stroke: { paint: "#FFFFFF", width: 2.2, cap: "round" },
-        }),
       ]),
-    ],
-  );
+
+      group(
+        meridians.map(({ key, geom }) =>
+          group({ key }, [
+            shape({
+              geometry: geom,
+              opacity: 0.28,
+              stroke: { paint: palette.rimLine, width: 1.1, cap: "round" },
+            }),
+            shape({
+              geometry: geom,
+              trim: nerveTrim,
+              opacity: nerveOpacity,
+              stroke: { paint: palette.pulseColor, width: 3.4, cap: "round" },
+            }),
+            shape({
+              geometry: geom,
+              trim: nerveTrim,
+              opacity: nerveOpacity,
+              stroke: { paint: "#FFFFFF", width: 1.3, cap: "round" },
+            }),
+          ]),
+        ),
+      ),
+
+      shape({
+        geometry: domeHighlight,
+        opacity: 0.62,
+        stroke: { paint: "#FFFFFF", width: 2.2, cap: "round" },
+      }),
+    ]),
+  ]);
 };
 
 const GOD_RAYS: ReadonlyArray<{
@@ -819,7 +816,7 @@ export default scene(
           group(
             {
               key: `plank-${i}`,
-              offset: [p.x, p.y],
+              at: [p.x, p.y],
               motion: { offset: planktonDrifts[p.phase] },
               opacity: planktonPulses[(p.phase + i) % planktonPulses.length],
             },

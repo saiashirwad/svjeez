@@ -75,7 +75,7 @@ const chain = (parts: ReadonlyArray<Part>): Child => {
           }),
           group(
             {
-              offset: track<Vec>([0, 0]).to([LONGEST, 0], span(0, first.length.duration), {
+              at: track<Vec>([0, 0]).to([LONGEST, 0], span(0, first.length.duration), {
                 curve: ease.linear,
               }),
             },
@@ -141,7 +141,7 @@ export const distance = () =>
             }),
             group(
               {
-                offset: track<Vec>([0, 0]).to([FARTHEST, 0], span(0, gap.duration), {
+                at: track<Vec>([0, 0]).to([FARTHEST, 0], span(0, gap.duration), {
                   curve: ease.linear,
                 }),
               },
@@ -152,7 +152,7 @@ export const distance = () =>
             ),
             group(
               {
-                offset: track<Vec>([0, ASIDE - 11]).to(
+                at: track<Vec>([0, ASIDE - 11]).to(
                   [FARTHEST / 2, ASIDE - 11],
                   span(0, gap.duration),
                   { curve: ease.linear },
@@ -193,7 +193,7 @@ const HALO = [shadow({ color: "#0A0E14", blur: 6 })];
 export const equations = () =>
   reveal(
     span(0.5, 0.5),
-    group({ offset: [72, 76], effects: HALO }, [
+    group({ at: [72, 76], effects: HALO }, [
       stack({ direction: "column", gap: 18, align: "start" }, [
         tex({ size: 32, fill: TEXT, source: E }),
         tex({ size: 32, fill: TEXT, source: PHI }),
@@ -283,7 +283,7 @@ export const legend = (potential: Clock) =>
       sequence({ clock: potential }, [
         group(
           {
-            offset: track<Vec>([LEGEND.x + LEGEND.width + 2, LEGEND.bottom]).to(
+            at: track<Vec>([LEGEND.x + LEGEND.width + 2, LEGEND.bottom]).to(
               [LEGEND.x + LEGEND.width + 2, LEGEND.top],
               span(0, potential.duration),
               { curve: ease.linear },

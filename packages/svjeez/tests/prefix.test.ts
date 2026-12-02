@@ -109,6 +109,7 @@ test("a prefixed scene still warns about a filter over many animated elements", 
         shape({
           key: `dot-${i}`,
           at: [i, 50],
+          anchor: "top-left",
           geometry: circle(1),
           fill: "#000000",
           motion: { opacity: track(0).to(1, span(i / 45, 0.5)) },

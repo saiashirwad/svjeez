@@ -4,13 +4,13 @@ Detail moved out of [SKILL.md](SKILL.md). Read the section you need.
 
 ## Layout containers
 
-- **Layout containers:** `stack` (`direction`, `gap`, `align`, `justify: "start" | "center" | "end" | "spread" | fn`, `padding`, `width`, `height`), `grid` (`columns`, `gap`), `center`, and `align` (`to`, `place`, `inset`) place children. Omit `at`/`offset` on layout children; nudge via `motion: { offset }`. Still `scale`/`rotate`/`skew` count at any depth: a box is what its transformed contents cover, and a container places a child's box as its own transform shows it (`origin` not `{ frame }`), so `group({ scale: 0.5 }, big)` fits a `grid` cell; animated ones and `motion` layers don't. `group({ width, height })` fixes its box on that axis from its own `[0, 0]` (content may spill; an unset axis is measured), so hand-drawn rows sit on a fixed pitch in a `stack`. `stack`, `grid`, `center`, and `slot` accept backdrop props (`fill`, `stroke`, `radius`, `padding`); `group` does not. Arrays flatten into parent layouts.
+- **Layout containers:** `stack` (`direction`, `gap`, `align`, `justify: "start" | "center" | "end" | "spread" | fn`, `padding`, `width`, `height`), `grid` (`columns`, `gap`), `center`, and `align` (`to`, `place`, `inset`) place children. Omit `at`/`anchor` on layout children; nudge via `motion: { offset }`. Still `scale`/`rotate`/`skew` count at any depth: a box is what its transformed contents cover, and a container places a child's box as its own transform shows it (`origin` not `{ frame }`), so `group({ scale: 0.5 }, big)` fits a `grid` cell; animated ones and `motion` layers don't. `group({ width, height })` fixes its box on that axis from its own `[0, 0]` (content may spill; an unset axis is measured), so hand-drawn rows sit on a fixed pitch in a `stack`. `stack`, `grid`, `center`, and `slot` accept backdrop props (`fill`, `stroke`, `radius`, `padding`); `group` does not. Arrays flatten into parent layouts.
 
 ## Mental model details
 
 - **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `rig`. Factories with optional props (`group`, `stack`, `center`, `align`, `run`) can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ size, fill }, ...)` (`font` is a role name such as `"mono"`, default `"sans"`); inline styled spans use `run(...)` inside `text(...)`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
 - **Colors are hex or tokens:** Pass `#rgb`, `#rrggbb`, `#rrggbbaa`, or `tokens({ light, dark })` values (passed as `scene({ theme })` so light/dark CSS variables emit). Derive shades with `mix(from, to, progress)` (0 gives `from`, 1 gives `to`) and `alpha(c, 0..1)`. Use `scheme: "light" | "dark"` to show a node in one scheme only.
-- **Coordinates:** Top-left origin `[0, 0]`, y down. `offset` moves the node's own `[0, 0]` (`circle(r)` is centered); `at` + `anchor` pins its bounding box (`top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`; `text()` also accepts `baseline-*`). Use `at` or `offset`, never both.
+- **Coordinates:** Top-left origin `[0, 0]`, y down. `at` (default `[0, 0]`, so `anchor` alone is fine) says where a point of the node goes; `anchor` says which: `origin` (default: the node's own `[0, 0]`, so `circle(r)` is centered on `at`, `rect(w, h)` has its corner there, and a `text()` starts on its baseline as in SVG) or a point of its bounding box (`top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`; `text()` also accepts `baseline-*`). A box point places the bounds, so a `code()` whose split drops its first column shifts: use the default to place a node's own `[0, 0]`. Motion goes in `at: track(...)` or a `motion` layer's `offset`; `moved()` shifts geometry.
 
 ## Textures, layers, `"none"`, relief
 
@@ -143,7 +143,7 @@ All 24 codes from `RULES`:
 | Code | Fix |
 |---|---|
 | `type-error` | Fix the TypeScript prop/value type (check inline `size: [w, h]` tuples). |
-| `compile-error` | Follow the `SceneError` message (bad span/clock, unkeyed morph, missing font/glyph, layout child with `offset`/`at`). |
+| `compile-error` | Follow the `SceneError` message (bad span/clock, unkeyed morph, missing font/glyph, layout child with `at`/`anchor`). |
 | `compile-warning` | Fix the warning reported on an input `.svg` file/string. |
 | `never-visible` | Raise `opacity`/scale above `0` at some time, uncover the node, enlarge its clip, or remove it. |
 | `zero-size` | Give the geometry, text, or image a positive width and height, or remove it. |
@@ -162,7 +162,7 @@ All 24 codes from `RULES`:
 | `wasted-motion` | Start the track at its value when the node first becomes visible (or stop animating after it leaves). |
 | `static` | Animate at least one property within `duration` (`duration: 0` is rejected). |
 | `moving-filter` | Keep filtered/textured layers still, move transforms below filters, keep full-frame motion off filtered layers. |
-| `moving-box` | Place the `group()` with `offset` instead of `at`/`anchor`, or move children in an inner `group()`. |
+| `moving-box` | Place the `group()` by its own `[0, 0]` (`at` with no `anchor`) instead of a box `anchor`, or move children in an inner `group()`. |
 | `layout-overlap` | Increase `stack()`/`grid()` `gap` or reduce the child's `motion` offset/scale/rotation. |
 | `word-cut` | Widen `text({ width })` or reduce `size` so long words fit on one line. |
 | `approximate` | Avoid `blur` below `1.5` units or accept the noted approximation. |

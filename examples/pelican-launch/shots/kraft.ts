@@ -92,9 +92,7 @@ const tuft = ({ deg, size, tone }: { deg: number; size: number; tone: Color }): 
       .quadTo([x + lean * 3 + 1.2, -h * 0.5], [x + 1.4, 2]);
   }
 
-  return group({ offset: polar(R + 2, deg - 90), rotate: deg }, [
-    shape({ geometry: p, fill: tone }),
-  ]);
+  return group({ at: polar(R + 2, deg - 90), rotate: deg }, [shape({ geometry: p, fill: tone })]);
 };
 
 /** Where each tuft stands along the rim, drawn once; the blades are drawn when `tuft` builds them. */
@@ -117,7 +115,7 @@ const stipple = ({ r, tone, width }: { r: number; tone: Color; width: number }):
 
 /** The hill: flat grass and soil circles that turn slowly about their center, so tufts slide under the riders. */
 const hill = (): SceneElement =>
-  group({ offset: [cx, cy] }, [
+  group({ at: [cx, cy] }, [
     group({ rotate: track(0).to(-4.2, span(0, KRAFT), { curve: ease.linear }), origin: "own" }, [
       shape({ geometry: circle(R), fill: "#7DA14E" }),
       stipple({ r: R - 3, tone: "#3C6A2C", width: 7 }),
@@ -136,7 +134,7 @@ const hillGrain = (): SceneElement =>
   group({ clip: moved(circle(R), [cx, cy]), blend: "multiply" }, [
     shape({
       geometry: rect(W + 160, H - 470),
-      offset: [-80, 470],
+      at: [-80, 470],
       fill: [
         {
           paint: noise({
@@ -155,7 +153,7 @@ const hillGrain = (): SceneElement =>
     }),
     shape({
       geometry: rect(W + 160, H - 470),
-      offset: [-80, 470],
+      at: [-80, 470],
       fill: noise({
         frequency: 0.9,
         octaves: 1,
@@ -174,7 +172,7 @@ const kraftPaper = (): SceneElement =>
   group([
     shape({
       geometry: rect(W + 200, H + 200),
-      offset: [-100, -100],
+      at: [-100, -100],
       fill: [
         "#CDB98F",
         {
@@ -249,7 +247,7 @@ const kraftPaper = (): SceneElement =>
 const tooth = (): SceneElement =>
   shape({
     geometry: rect(W + 200, H + 200),
-    offset: [-100, -100],
+    at: [-100, -100],
     blend: "multiply",
     opacity: 0.5,
     fill: noise({
@@ -281,9 +279,9 @@ const bob = (period: number, lift: number, phase: number) =>
 const rider = ({ x, scale, period, lift, phase }: (typeof riders)[number]): SceneElement => {
   const { point, angle } = ground.at(x);
 
-  return group({ offset: [point[0], point[1] + 2], rotate: angle, origin: "own" }, [
+  return group({ at: [point[0], point[1] + 2], rotate: angle, origin: "own" }, [
     group({ scale, origin: "own", motion: { offset: bob(period, lift, phase) } }, [
-      group({ offset: [2.2, 1.6], opacity: 0.9 }, [pelican({ look: underprint, phase: x / 97 })]),
+      group({ at: [2.2, 1.6], opacity: 0.9 }, [pelican({ look: underprint, phase: x / 97 })]),
       pelican({ look: print, phase: x / 97 }),
     ]),
   ]);
@@ -303,7 +301,7 @@ export const kraft = (): SceneElement =>
         shape({
           key: "horizon",
           geometry: ground.visible(ground.reach),
-          offset: ground.center,
+          at: ground.center,
           stroke: { paint: "#3C6A2C", width: 4 },
         }),
         riders.map(rider),

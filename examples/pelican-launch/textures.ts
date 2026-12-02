@@ -22,7 +22,7 @@ const glow = ({
   readonly stops: Stops;
 }): SceneElement =>
   shape({
-    offset: at,
+    at,
     geometry: rect(8000, 8000, { anchor: "center" }),
     fill: radial({ center: [0, 0], radius: [rx, ry], stops }),
   });

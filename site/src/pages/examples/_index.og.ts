@@ -9,7 +9,11 @@ const PAD = 18;
 
 const example = ({ color, wide }: { color: typeof theme.red; wide: number }) =>
   group([
-    shape({ geometry: rect(wide, 14, { radius: 7 }), at: [PAD, PAD], fill: color }),
+    shape({
+      geometry: rect(wide, 14, { radius: 7 }),
+      at: [PAD, PAD],
+      fill: color,
+    }),
     shape({
       geometry: rect(W - 2 * PAD, 10, { radius: 5 }),
       at: [PAD, PAD + 30],

@@ -176,7 +176,7 @@ describe("format", () => {
       group([
         shape({ geometry: rect(200, 60), fill: "#FFFFFF" }),
         text(
-          { key: "n", font: mono, size: 20, at: [10, 10], fill: "#000000" },
+          { key: "n", font: mono, size: 20, at: [10, 10], anchor: "top-left", fill: "#000000" },
           count(track(0).to(45, span(0, 1), { curve: ease.linear }), {
             format: (n) => `${Math.round(n)}%`,
           }),
@@ -264,7 +264,15 @@ const scoreboardACountingText = (to = 12_345, props = {}) =>
     group([
       shape({ geometry: rect(200, 60), fill: "#FFFFFF" }),
       text(
-        { key: "n", font: mono, size: 20, at: [10, 10], fill: "#000000", ...props },
+        {
+          key: "n",
+          font: mono,
+          size: 20,
+          at: [10, 10],
+          anchor: "top-left",
+          fill: "#000000",
+          ...props,
+        },
         count(track(0).to(to, span(0.5, 2), { curve: ease.out }).rewind(0.4)),
       ),
     ]),
@@ -281,7 +289,7 @@ const paidWordsAroundTheCountGoWithItAndAlign = (align: "start" | "end") =>
 
 const stateTheSameCountInEveryStateOfAMorph = (x: number, to: number) =>
   text(
-    { key: "n", font: mono, size: 20, at: [x, 10], fill: "#000000" },
+    { key: "n", font: mono, size: 20, at: [x, 10], anchor: "top-left", fill: "#000000" },
     count(track(0).to(to, span(0, 1))),
   );
 
@@ -375,7 +383,7 @@ describe("a counting Text", () => {
 
     const once = made(() =>
       text(
-        { key: "n", font: mono, size: 20, at: [10, 10], fill: "#000000" },
+        { key: "n", font: mono, size: 20, at: [10, 10], anchor: "top-left", fill: "#000000" },
         count(track(0).to(50, span(0, 1))),
       ),
     );
@@ -516,7 +524,7 @@ describe.if(browser)("in the browser", () => {
     group([
       shape({ geometry: rect(200, 60), fill: "#FFFFFF" }),
       text(
-        { key: "n", font: mono, size: 20, at: [10, 10], fill: "#000000" },
+        { key: "n", font: mono, size: 20, at: [10, 10], anchor: "top-left", fill: "#000000" },
         count(track(0).to(12_345, span(0.5, 2), { curve: ease.out }).rewind(0.4)),
       ),
     ]),
@@ -527,7 +535,10 @@ describe.if(browser)("in the browser", () => {
       made(() =>
         group([
           shape({ geometry: rect(200, 60), fill: "#FFFFFF" }),
-          text({ key: "n", font: mono, size: 20, at: [10, 10], fill: "#000000" }, words),
+          text(
+            { key: "n", font: mono, size: 20, at: [10, 10], anchor: "top-left", fill: "#000000" },
+            words,
+          ),
         ]),
       ),
     );

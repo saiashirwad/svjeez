@@ -85,7 +85,13 @@ describe("skew", () => {
   test("the SVG skews in a wrapper of its own, around the pivot", () => {
     const still = emitSvg(
       made(() =>
-        shape({ key: "s", geometry: rect(20, 10), at: [10, 10], fill: "#000000", skew: 20 }),
+        shape({
+          key: "s",
+          geometry: rect(20, 10),
+          at: [10, 10],
+          fill: "#000000",
+          skew: 20,
+        }),
       ),
     );
 

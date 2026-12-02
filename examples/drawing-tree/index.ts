@@ -101,39 +101,36 @@ const sway = (level: number, strength: number) => {
 const LEAVES = ["#6A994E", "#7BAA55", "#8DB660", "#A7C957"] as const;
 
 const branch = (b: Bough): SceneElement =>
-  group(
-    { offset: b.start, rotate: sway(b.level, 2.6 - b.level * 0.4), origin: { frame: [0, 0] } },
-    [
-      shape({ geometry: brush(b.points, b.widths), fill: "#5E4838" }),
-      b.level >= 1 &&
-        b.level < 3 &&
-        shape({
-          geometry: scatter(LEAF, {
-            along: spline(b.points),
-            count: required([0, 3, 5, 8][b.level]),
-            angle: 52,
-            alternate: true,
-            jitter: 0.5,
-            seed: b.level * 10 + Math.round(required(b.points.at(-1))[0]),
-          }),
-          fill: LEAVES[b.level],
+  group({ at: b.start, rotate: sway(b.level, 2.6 - b.level * 0.4), origin: { frame: [0, 0] } }, [
+    shape({ geometry: brush(b.points, b.widths), fill: "#5E4838" }),
+    b.level >= 1 &&
+      b.level < 3 &&
+      shape({
+        geometry: scatter(LEAF, {
+          along: spline(b.points),
+          count: required([0, 3, 5, 8][b.level]),
+          angle: 52,
+          alternate: true,
+          jitter: 0.5,
+          seed: b.level * 10 + Math.round(required(b.points.at(-1))[0]),
         }),
-      b.level === 3 &&
-        scatter
-          .each(LEAF, {
-            along: spline(b.points),
-            count: 8,
-            angle: 52,
-            alternate: true,
-            jitter: 0.5,
-            seed: 30 + Math.round(required(b.points.at(-1))[0]),
-          })
-          .map((leaf, i) =>
-            shape({ geometry: leaf, fill: LEAVES[(i + Math.round(b.start[0])) % 2 ? 3 : 2] }),
-          ),
-      b.kids.map(branch),
-    ],
-  );
+        fill: LEAVES[b.level],
+      }),
+    b.level === 3 &&
+      scatter
+        .each(LEAF, {
+          along: spline(b.points),
+          count: 8,
+          angle: 52,
+          alternate: true,
+          jitter: 0.5,
+          seed: 30 + Math.round(required(b.points.at(-1))[0]),
+        })
+        .map((leaf, i) =>
+          shape({ geometry: leaf, fill: LEAVES[(i + Math.round(b.start[0])) % 2 ? 3 : 2] }),
+        ),
+    b.kids.map(branch),
+  ]);
 
 const CLOUD: ReadonlyArray<Vec> = [
   [-60, 8],
@@ -153,7 +150,7 @@ const cloud = (at: Vec, size: number, opacity: number) =>
       CLOUD.map(([x, y]): Vec => [x * size, y * size]),
       { closed: true, tension: 0.6 },
     ),
-    offset: track<Vec>(at)
+    at: track<Vec>(at)
       .to([at[0] + 40, at[1]], span(0, PERIOD / 2), { curve: ease.inOut })
       .to(at, span(PERIOD / 2, PERIOD / 2), { curve: ease.inOut }),
     fill: "#FFFFFF",
@@ -215,10 +212,10 @@ export default scene({ size: [640, 400], duration: PERIOD, title: "Tree in the w
       fill: "#B7D39A",
     }),
     grassLayer(1, 110, 336, "#7FA650", 3),
-    group({ offset: TRUNK_FOOT }, branch(TREE)),
+    group({ at: TRUNK_FOOT }, branch(TREE)),
     grassLayer(2, 120, 352, "#5E8C3A", 4),
     FLOWERS.map(([x, y, fill]) =>
-      group({ key: x, offset: [x, y] }, [
+      group({ key: x, at: [x, y] }, [
         shape({
           geometry: brush(
             [
@@ -231,10 +228,10 @@ export default scene({ size: [640, 400], duration: PERIOD, title: "Tree in the w
         }),
         shape({
           geometry: scatter(PETAL, { along: circle(4), count: 6, angle: -90 }),
-          offset: [1, -16],
+          at: [1, -16],
           fill,
         }),
-        shape({ geometry: circle(2.6), offset: [1, -16], fill: "#E07A5F" }),
+        shape({ geometry: circle(2.6), at: [1, -16], fill: "#E07A5F" }),
       ]),
     ),
     grassLayer(3, 100, 392, "#47702A", 5),

@@ -29,7 +29,15 @@ const FALLBACK = shape({ geometry: rect(20, 20), fill: "#00ff00" });
 const build = (fragment: typeof gradient | typeof turning, wrong?: string) => {
   const markup = withShader(
     shader(
-      { name: "sky", width: 80, height: 60, at: [20, 10], inputs: { storm }, fragment },
+      {
+        name: "sky",
+        width: 80,
+        height: 60,
+        at: [20, 10],
+        anchor: "top-left",
+        inputs: { storm },
+        fragment,
+      },
       FALLBACK,
     ),
   );
@@ -244,6 +252,7 @@ const many = (count: number, width = 80, height = 60) =>
             width,
             height,
             at: [index * width, 0],
+            anchor: "top-left",
             fragment: turning,
           },
           shape({ geometry: rect(20, 20), fill: "#00ff00" }),
@@ -320,6 +329,7 @@ describe("the shader runner", () => {
             width: 80,
             height: 60,
             at: [20, 10],
+            anchor: "top-left",
             inputs: { weather: storm },
             fragment: renamed,
           },

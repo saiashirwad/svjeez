@@ -77,7 +77,7 @@ export default scene(
       shape({
         key: "pulse",
         geometry: circle(4),
-        offset: [100, 60],
+        at: [100, 60],
         fill: theme.orange,
         scale: track([
           [0, 0],
@@ -100,7 +100,7 @@ export default scene(
         shape({
           key: "s1",
           geometry: circle(3),
-          offset: [150, 26],
+          at: [150, 26],
           fill: theme.cyan,
           motion: exit(span(0.5, 0.3)),
         }),
@@ -110,7 +110,7 @@ export default scene(
         shape({
           key: "s2",
           geometry: circle(3),
-          offset: [165, 26],
+          at: [165, 26],
           fill: theme.cyan,
           motion: enter(span(0, 0.3)),
         }),

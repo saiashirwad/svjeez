@@ -15,7 +15,7 @@ export default scene(
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
       ...frames.map(({ label, at, fit, focus, radius, h }, i) =>
-        group({ at: [at, 24], motion: enter(span(0.2 + i * 0.2, 0.5)) }, [
+        group({ at: [at, 24], anchor: "top-left", motion: enter(span(0.2 + i * 0.2, 0.5)) }, [
           shape({ geometry: rect(110, h), fill: theme.border }),
           picture({
             src: photo,
@@ -28,7 +28,7 @@ export default scene(
                 radius: radius === 55 ? [55, 55, 0, 0] : radius,
               }),
           }),
-          text({ size: 9, at: [0, 164], fill: theme.text }, label),
+          text({ size: 9, at: [0, 164], anchor: "top-left", fill: theme.text }, label),
         ]),
       ),
     ]),

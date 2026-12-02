@@ -504,7 +504,7 @@ export const axes = component<AxesProps>({
         label(value),
       );
 
-    return group({ ...common, ...(at !== undefined && { offset: at }) }, [
+    return group({ ...common, ...(at !== undefined && { at }) }, [
       grid && shape({ key: "grid", geometry: p.grid([tx, ty]), stroke: grid }),
       shape({ key: "axes", geometry: p.axes(), stroke }),
       shape({ key: "ticks", geometry: marks, stroke }),

@@ -78,7 +78,7 @@ describe("lowering", () => {
 
   test("boxes are measured in the node's own frame, and a group covers its children where they rest", () => {
     const model = made(() =>
-      group({ offset: [50, 50] }, [
+      group({ at: [50, 50] }, [
         shape({ fill: "#000000", geometry: rect(20, 10), at: [5, 5] }),
         shape({
           fill: "#000000",
@@ -260,7 +260,7 @@ describe("the SVG backend", () => {
       bodyTheSVGBackend(() =>
         group(
           {
-            offset: [50, 50],
+            at: [50, 50],
             rotate: track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2),
           },
           [
@@ -278,7 +278,7 @@ describe("the SVG backend", () => {
     const out = bodyTheSVGBackend(() =>
       group(
         {
-          offset: [50, 50],
+          at: [50, 50],
           rotate: track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2),
         },
         [shape({ geometry: path().moveTo([0, 0]).lineTo([20, 10]), stroke: { paint: "#FF0000" } })],
@@ -527,7 +527,7 @@ describe("motion layers", () => {
 
     const model = made(() =>
       group([
-        shape({ key: "a", fill: "#000000", geometry: circle(4), at: point }),
+        shape({ key: "a", fill: "#000000", geometry: circle(4), at: point, anchor: "top-left" }),
         shape({
           key: "b",
           fill: "#000000",

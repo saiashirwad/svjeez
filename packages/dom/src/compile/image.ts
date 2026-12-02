@@ -99,6 +99,7 @@ export const image = (
       box.x + along(px, box.width - width, "left", "right"),
       box.y + along(py ?? px, box.height - height, "top", "bottom"),
     ],
+    anchor: "top-left",
   });
 
   return width > box.width || height > box.height

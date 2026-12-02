@@ -433,7 +433,7 @@ describe.if(browser)("embedded fonts", () => {
   });
 
   const line = (words: string, x: number, face = sans) =>
-    text({ font: face, size: 28, fill: "#000000", at: [x, 12] }, words);
+    text({ font: face, size: 28, fill: "#000000", at: [x, 12], anchor: "top-left" }, words);
 
   test("an embedded font paints, rather than the fallback", async () => {
     const embedded = await paintEmbeddedFonts(() => line("Wave AV", 10));
@@ -568,6 +568,7 @@ const madeRestyle = (still?: number) =>
         shape({
           geometry: rect(10, 10),
           at: [10, 0],
+          anchor: "top-left",
           fill: "#EE6644",
           effects: [blur(track(0).to(4, span(0, 2), { curve: ease.linear }))],
         }),
@@ -696,7 +697,13 @@ describe("restyle", () => {
       const drawn = emit([40, 20], 4, () =>
         group([
           shape({ geometry: rect(40, 20), fill: "#3EE6D6", opacity: 0.375 }),
-          shape({ geometry: rect(10, 10), at: [10, 0], fill: "#EE6644", effects: [blur(3)] }),
+          shape({
+            geometry: rect(10, 10),
+            at: [10, 0],
+            anchor: "top-left",
+            fill: "#EE6644",
+            effects: [blur(3)],
+          }),
         ]),
       );
 

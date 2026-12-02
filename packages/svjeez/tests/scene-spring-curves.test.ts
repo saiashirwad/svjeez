@@ -370,7 +370,7 @@ describe("readers of a curved spring agree with it", () => {
             fill: red,
           }),
         ]),
-        group({ key: "g", offset: [30, 20] }, [
+        group({ key: "g", at: [30, 20] }, [
           shape({
             key: "dot",
             geometry: circle(4),

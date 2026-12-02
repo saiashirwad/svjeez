@@ -17,14 +17,13 @@ const bar = (x: number, y: number, height: number) =>
     key: `bar${x}`,
     geometry: rect(5, height, { radius: 1.5 }),
     at: [x, y],
-    anchor: "top-left",
     fill: theme.green,
   });
 
 /** What each card shows, drawn about the middle of its bottom edge. */
 const PICTURES: ReadonlyArray<SceneElement> = [
   group([
-    shape({ geometry: circle(8), offset: [0, -26], fill: BLIP.yellow }),
+    shape({ geometry: circle(8), at: [0, -26], fill: BLIP.yellow }),
     shape({
       geometry: path.parse("M-12 -8H12"),
       stroke: { paint: theme.border, width: 2, cap: "round" },
@@ -80,11 +79,10 @@ export default scene(
                 .to([0, 0], gather, { curve: ease.inOut }),
             },
           },
-          group({ offset: DECK }, [
+          group({ at: DECK }, [
             shape({
               geometry: rect(40, 56, { radius: 6 }),
               at: [-20, -56],
-              anchor: "top-left",
               fill: theme.surface,
               stroke: { paint: theme.raised, width: 1.5 },
             }),

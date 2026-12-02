@@ -51,7 +51,11 @@ export const editorWindow = (
             shape({ geometry: circle(5.5), fill }),
           ),
         ),
-        shape({ geometry: rect(w - 2, 1), at: [0, BAR - 1], fill: theme.surface }),
+        shape({
+          geometry: rect(w - 2, 1),
+          at: [0, BAR - 1],
+          fill: theme.surface,
+        }),
       ]),
       children,
     ],
@@ -164,7 +168,7 @@ export const squiggle = ({
 
   return group(
     {
-      offset: baseline.map(([x, y]) => [x + 2, y + 6]),
+      at: baseline.map(([x, y]) => [x + 2, y + 6]),
       opacity: track(1).to(0, out),
       scheme,
     },

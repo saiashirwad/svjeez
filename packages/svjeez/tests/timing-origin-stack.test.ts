@@ -117,10 +117,20 @@ describe("origin.frame and Stack baseline / negative gap / child-named errors", 
 
   test("Stack direction='row' align='baseline' aligns text baselines", () => {
     const model = scene({ size: [300, 120], duration: 1, title: "Baseline" }, () =>
-      stack({ key: "row", direction: "row", gap: 8, align: "baseline", at: [10, 10] }, [
-        text({ key: "big", font: regular, size: 40, fill: "#000000" }, "24"),
-        text({ key: "small", font: regular, size: 16, fill: "#000000" }, "NOV"),
-      ]),
+      stack(
+        {
+          key: "row",
+          direction: "row",
+          gap: 8,
+          align: "baseline",
+          at: [10, 10],
+          anchor: "top-left",
+        },
+        [
+          text({ key: "big", font: regular, size: 40, fill: "#000000" }, "24"),
+          text({ key: "small", font: regular, size: 16, fill: "#000000" }, "NOV"),
+        ],
+      ),
     );
 
     const row = model.root.children[0]!;
@@ -143,7 +153,7 @@ describe("origin.frame and Stack baseline / negative gap / child-named errors", 
 
   test("Stack accepts negative gap and names widest child on width overflow", () => {
     const tight = scene({ size: [200, 100], duration: 1, title: "NegGap" }, () =>
-      stack({ key: "col", gap: -4, at: [10, 10] }, [
+      stack({ key: "col", gap: -4, at: [10, 10], anchor: "top-left" }, [
         shape({ key: "a", geometry: rect(40, 20), fill: "#111111" }),
         shape({ key: "b", geometry: rect(40, 20), fill: "#222222" }),
       ]),

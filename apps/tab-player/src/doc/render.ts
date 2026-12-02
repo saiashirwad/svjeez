@@ -98,7 +98,7 @@ export const rowsOf = (props: TabProps, width: number): Omit<Rendered, "timeline
                   first === last ? `Measure ${first + 1}` : `Measures ${first + 1}–${last + 1}`,
                 theme,
               },
-              () => group({ offset: [0, -top] }, [row.draw()]),
+              () => group({ at: [0, -top] }, [row.draw()]),
             ),
             { prefix: `r${row.key}`, ids: true },
           );

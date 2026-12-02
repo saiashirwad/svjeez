@@ -12,7 +12,7 @@ const listing = (stops: ReadonlyArray<Stage>) =>
   group([
     text({ ...type, key: "declaration" }, [run({ fill: theme.muted }, "const "), "stages = ["]),
     stack(
-      { key: "stops", offset: [indent, 44], direction: "row", gap: indent / 2 },
+      { key: "stops", at: [indent, 44], direction: "row", gap: indent / 2 },
       stops.map((stop, index) =>
         text({ ...type, key: stop, fill: stop === "approval" ? theme.signal : theme.type }, [
           `"${stop}"`,
@@ -20,7 +20,7 @@ const listing = (stops: ReadonlyArray<Stage>) =>
         ]),
       ),
     ),
-    text({ ...type, key: "end", offset: [0, 88], fill: theme.muted }, "] as const;"),
+    text({ ...type, key: "end", at: [0, 88], fill: theme.muted }, "] as const;"),
   ]);
 
 export const edit = (when: Span) =>

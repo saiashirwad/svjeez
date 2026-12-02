@@ -142,7 +142,7 @@ export function pie<const S extends Record<string, number | PieSlice>>(
         const inside = s.share >= OUTSIDE;
         const [tx, ty] = point(inside ? R * 0.65 : R + 14, mid);
 
-        return group({ key: s.id, offset: [cx, cy], motion: at && pop(at) }, [
+        return group({ key: s.id, at: [cx, cy], motion: at && pop(at) }, [
           s.share >= HIDDEN &&
             shape({
               key: "slice",

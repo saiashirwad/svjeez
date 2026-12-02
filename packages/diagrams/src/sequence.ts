@@ -280,6 +280,7 @@ export function sequence<const A extends Record<string, Labelled>>(
             key: "frame",
             geometry: rect(b.w, b.h, { radius: 6 }),
             at: [b.x, b.y],
+            anchor: "top-left",
             fill: given.color
               ? mix(given.color, l.colors.background, 1 - (given.opacity ?? 1) * 0.12)
               : mix(l.colors.line, l.colors.background, 0.88),
@@ -347,6 +348,7 @@ export function sequence<const A extends Record<string, Labelled>>(
           key: `bar-${i}`,
           geometry: grow(bar.at, bar.until, b),
           at: [b.x, b.y],
+          anchor: "top-left",
           fill: mix(l.colors.accent, l.colors.background, 0.75),
           stroke: { paint: l.colors.accent, width: 1 },
           opacity: beat && fade(beat),
@@ -368,6 +370,7 @@ export function sequence<const A extends Record<string, Labelled>>(
             key: "frame",
             geometry: rect(b.w, b.h, { radius: 3 }),
             at: [b.x, b.y],
+            anchor: "top-left",
             stroke: { paint: edgeLine, width: 1 },
           }),
           g.tab &&
@@ -375,6 +378,7 @@ export function sequence<const A extends Record<string, Labelled>>(
               {
                 key: "tab",
                 at: [move(g.tab).x, move(g.tab).y],
+                anchor: "top-left",
                 width: g.tab.w,
                 height: g.tab.h,
                 radius: 3,
@@ -427,6 +431,7 @@ export function sequence<const A extends Record<string, Labelled>>(
             {
               key: `note-${i + 1}`,
               at: [box.x, box.y],
+              anchor: "top-left",
               width: box.w,
               height: box.h,
               radius: 4,
@@ -459,7 +464,7 @@ export function sequence<const A extends Record<string, Labelled>>(
             group(
               {
                 key: "number",
-                offset: [points[0]!.x, points[0]!.y],
+                at: [points[0]!.x, points[0]!.y],
                 motion: beat && pop(fadeOfHelper(beat)),
               },
               [

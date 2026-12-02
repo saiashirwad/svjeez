@@ -33,14 +33,16 @@ export default scene(
         shape({
           key: String(i),
           geometry: circle(RADIUS),
-          offset: [CENTER[0] + (i - 1) * 60, CENTER[1]],
+          at: [CENTER[0] + (i - 1) * 60, CENTER[1]],
+          anchor: "top-left",
           fill: INK,
           motion: enter(span(STAGGER * i, DUR), { from: { scale: 0 }, curve: CURVE }),
         }),
       ),
       shape({
         geometry: circle(4),
-        offset: [10, 10],
+        at: [10, 10],
+        anchor: "top-left",
         fill: "#888888",
         motion: enter(span(0.5, 1), { from: { scale: 0 } }),
       }),

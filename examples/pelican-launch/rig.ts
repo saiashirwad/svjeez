@@ -232,7 +232,7 @@ const wheel = ({
 }): SceneElement => {
   const metal = look.metal ?? look.frame;
 
-  return group({ offset: at }, [
+  return group({ at }, [
     look.detail &&
       group(
         { rotate: spin(PEDAL, (phase * 180) / Math.PI), origin: "own" },
@@ -299,13 +299,13 @@ const frame = ({ look }: { readonly look: Look }): SceneElement => {
         }),
         shape({
           geometry: circle(3),
-          offset: REAR,
+          at: REAR,
           stroke: { paint: metal, width: look.width * 0.8 },
         }),
       ]),
     shape({
       geometry: circle(7),
-      offset: BB,
+      at: BB,
       stroke: {
         paint: metal,
         width: look.width * 1.2,
@@ -802,12 +802,12 @@ export const pelican = ({
       group([
         shape({
           geometry: ellipse(4.2, 3),
-          offset: [23.5, -159],
+          at: [23.5, -159],
           fill: look.skin ?? look.beak ?? "none",
         }),
-        fin && shape({ geometry: circle(2.3), offset: [24, -159], fill: "#EFE3B2" }),
-        shape({ geometry: circle(fin ? 1.35 : 1.9), offset: [24, -159], fill: ink }),
-        shape({ geometry: circle(0.55), offset: [24.6, -159.7], fill: "#ffffff" }),
+        fin && shape({ geometry: circle(2.3), at: [24, -159], fill: "#EFE3B2" }),
+        shape({ geometry: circle(fin ? 1.35 : 1.9), at: [24, -159], fill: ink }),
+        shape({ geometry: circle(0.55), at: [24.6, -159.7], fill: "#ffffff" }),
       ]),
     HAND.map((each, i) =>
       shape({

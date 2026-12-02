@@ -217,7 +217,7 @@ const emitted = (speed?: number): string =>
           key: "d",
           geometry: circle(4),
           fill: "#000000",
-          offset: track<Vec>([0, 0]).to([10, 0], span(0, 2)).loop(2),
+          at: track<Vec>([0, 0]).to([10, 0], span(0, 2)).loop(2),
         }),
         sequence(
           { clock: clock("c", span(1, 1)) },

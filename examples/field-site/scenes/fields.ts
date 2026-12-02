@@ -134,9 +134,9 @@ const label = (q: number) => `${q > 0 ? "+" : "−"}${Math.abs(q) === 1 ? "" : M
 /** A charge: a disc with its sign, and a label on a leader. */
 const marker = (q: number, x: Clock, y: Clock) =>
   sequence({ clock: x }, [
-    group({ offset: slideX(x) }, [
+    group({ at: slideX(x) }, [
       sequence({ clock: y }, [
-        group({ offset: slideY(y) }, [
+        group({ at: slideY(y) }, [
           shape({ geometry: circle(30), fill: charge(q), opacity: 0.14 }),
           shape({ geometry: circle(17), fill: INK, stroke: { paint: charge(q), width: 2 } }),
           shape({
@@ -178,9 +178,9 @@ const signed = (value: number) => `${value < 0 ? "−" : "+"}${Math.abs(value).t
  */
 const probe = () =>
   sequence({ clock: px }, [
-    group({ offset: slideX(px) }, [
+    group({ at: slideX(px) }, [
       sequence({ clock: py }, [
-        group({ offset: slideY(py) }, [
+        group({ at: slideY(py) }, [
           distance(),
           superposition(),
           sequence({ clock: heading }, [
@@ -207,7 +207,7 @@ const probe = () =>
           ]),
           shape({ geometry: circle(9), fill: INK, stroke: { paint: TEXT, width: 1.5 } }),
           shape({ geometry: circle(2), fill: TEXT }),
-          group({ offset: [20, 18] }, [
+          group({ at: [20, 18] }, [
             stack(
               {
                 direction: "column",

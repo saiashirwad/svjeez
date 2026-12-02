@@ -42,7 +42,7 @@ const state = (wide: boolean, showDot: boolean) =>
       at: [wide ? 24 : 54, 42],
       fill: wide ? theme.green : theme.blue,
     }),
-    showDot && shape({ key: "dot", geometry: circle(8), offset: [156, 60], fill: theme.orange }),
+    showDot && shape({ key: "dot", geometry: circle(8), at: [156, 60], fill: theme.orange }),
   ]);
 
 export default scene(

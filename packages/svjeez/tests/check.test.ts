@@ -56,12 +56,13 @@ const square = (x: number, y: number, extra: Partial<ShapeProps> = {}) =>
   shape({ geometry: rect(20, 20), fill: "#FFFFFF", at: [x, y], ...extra });
 
 const label = (x: number, y: number, size: number, words: string, fill: Hex = "#FFFFFF") =>
-  text({ font: sans, size, fill, at: [x, y] }, words);
+  text({ font: sans, size, fill, at: [x, y], anchor: "top-left" }, words);
 
 const outlineVisibleAtZeroAFillShowingAt0While = (x: number, fill?: Hex) =>
   shape({
     geometry: rect(60, 50),
     at: [x, 10],
+    anchor: "top-left",
     ...(fill !== undefined && { fill }),
     stroke: { paint: "#0088FF" },
     draw: track(0).to(1, span(0.5, 1)),
@@ -84,7 +85,10 @@ const blinkLoopSeamABlinkThatRepeatsAWholeNumber = (layer: Layer) =>
   );
 
 const lostFindingsCarryTheKeyAndSourceOfAScene = () =>
-  group([bg(), shape({ key: "lost", geometry: circle(6), fill: "#FFFFFF", at: [300, 30] })]);
+  group([
+    bg(),
+    shape({ key: "lost", geometry: circle(6), fill: "#FFFFFF", at: [300, 30], anchor: "top-left" }),
+  ]);
 
 const cliCheckPixels = (...flags: Array<string>) =>
   Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "check", ...flags]);

@@ -26,6 +26,7 @@ describe("fillOpacity, Text draw, radial(), pattern.rotate, Child, exports", () 
           key: "petal",
           geometry: rect(80, 40),
           at: [60, 30],
+          anchor: "top-left",
           fill: "#CC3355",
           fillOpacity: track(0).to(1, span(1.2, 0.8)),
           stroke: { paint: "#111111", width: 2 },
@@ -126,6 +127,7 @@ describe("fillOpacity, Text draw, radial(), pattern.rotate, Child, exports", () 
         shape({
           geometry: rect(60, 20),
           at: [20, 40],
+          anchor: "top-left",
           stroke: { paint: "#111111", width: 2, dash: [4, 4], cap: "round" },
           draw: track(0).to(1, span(0, 1)),
         }),

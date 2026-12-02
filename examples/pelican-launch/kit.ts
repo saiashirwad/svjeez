@@ -142,6 +142,7 @@ export const chapter = ({
       letterSpacing: 2.4,
       fill,
       at: [48, 58],
+      anchor: "top-left",
       motion: [
         enter(span(0.8, 0.6), { curve: ease.out }),
         exit(span(length - 1.4, 0.6), { curve: ease.inOut }),
