@@ -52,8 +52,11 @@ const thrownAt = (error: Error, file: string): Source | undefined => {
   return undefined;
 };
 
+const missingOwn = /Cannot find (?:package|module) '(svjeez|@svjeez\/[^'/]+)(?:\/[^']*)?'/;
+
 const compileError = (error: Error, file: string): Problem => {
   const told = isSceneError(error) ? error : undefined;
+  const missing = missingOwn.exec(error.message)?.[1];
   const source = told?.source ?? thrownAt(error, file);
 
   return {
@@ -64,7 +67,9 @@ const compileError = (error: Error, file: string): Problem => {
     message: told?.problem ?? error.message,
     fix:
       told?.fix ??
-      "Fix what the message names; the scene must build before anything else can be checked.",
+      (missing === undefined
+        ? "Fix what the message names; the scene must build before anything else can be checked."
+        : `Install it beside the scene (npm install ${missing}), or use the single-file binary (@svjeez/bin), which runs scenes from any folder.`),
   };
 };
 

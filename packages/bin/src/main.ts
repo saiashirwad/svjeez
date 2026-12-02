@@ -11,12 +11,19 @@ const built = process.env.SVJEEZ_VERSION;
 const compiled = built !== undefined;
 const version = built ?? "source";
 
+/** The compiled binary carries each module; from source the virtual module would resolve back to itself, so load the file it stands for. */
+const carry = (specifier: string, load: () => Promise<object>): Promise<object> =>
+  compiled ? load() : import(import.meta.resolve(specifier));
+
 if (!(await downloadChild(process.argv))) {
   plugin({
     name: "svjeez-carried",
     setup(build) {
       for (const [specifier, load] of MODULES) {
-        build.module(specifier, async () => ({ exports: { ...(await load()) }, loader: "object" }));
+        build.module(specifier, async () => ({
+          exports: { ...(await carry(specifier, load)) },
+          loader: "object",
+        }));
       }
     },
   });
@@ -34,7 +41,11 @@ if (!(await downloadChild(process.argv))) {
         ),
       ]);
     },
-    module: (name) => MODULES.get(name)?.(),
+    module: (name) => {
+      const load = MODULES.get(name);
+
+      return load && carry(name, load);
+    },
     // FileSystem is all it needs; BunServices.layer is undefined at startup in the compiled bundle.
     check: (file) =>
       Effect.runPromise(typeProblems(file).pipe(Effect.provide(BunFileSystem.layer))),

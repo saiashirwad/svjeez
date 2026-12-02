@@ -10,8 +10,8 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
 .a{animation-duration:6s;animation-iteration-count:infinite;animation-fill-mode:both;animation-timing-function:cubic-bezier(.23,1,.32,1);animation-delay:var(--t0,0s)}
 @keyframes k1{0%,17.797%{translate:0 -47px}17.798%,100%{translate:0 0}}
 .m1{animation-name:k1}
-@keyframes k2{0%{translate:0 -470px}9.448%,20.025%{translate:0 -47px}10.005%,23.922%,100%{translate:0 -94px}10.562%{translate:0 -141px}11.675%{translate:0 -188px}12.232%{translate:0 -235px}12.788%{translate:0 -282px}13.902%{translate:0 -329px}15.015%{translate:0 -376px}16.128%{translate:0 -423px}17.798%{translate:0 0}}
-.m2{animation-name:k2;animation-timing-function:steps(1)}
+@keyframes k2{0%,9.447%{translate:0 -470px}9.448%,20.025%,23.921%{translate:0 -47px}10.562%,11.674%{translate:0 -141px}11.675%{translate:0 -188px}12.788%{translate:0 -282px;animation-timing-function:steps(3)}16.128%,17.797%{translate:0 -423px}17.798%,20.024%{translate:0 0}23.922%,100%{translate:0 -94px}}
+.m2{animation-name:k2;animation-timing-function:steps(2)}
 @keyframes k3{0%{translate:0 -470px}8.892%,17.242%,19.468%,22.808%,35.055%,100%{translate:0 -376px}9.448%,13.345%,15.572%,18.912%,29.488%{translate:0 -282px}10.005%,16.685%,18.355%,21.138%,26.705%{translate:0 -188px}10.562%,13.902%,15.015%,20.582%,25.035%{translate:0 -94px}11.118%,23.365%{translate:0 -423px}11.675%,14.458%,22.252%,31.715%{translate:0 -329px}12.232%,26.148%{translate:0 -141px}12.788%,16.128%,20.025%,23.922%{translate:0 0}17.798%,24.478%{translate:0 -47px}21.695%,27.818%{translate:0 -235px}}
 .m3{animation-name:k3;animation-timing-function:steps(1)}
 @keyframes k4{0%{translate:0 -470px}8.892%,10.562%,12.788%,14.458%,22.808%,24.478%,30.045%,40.065%,100%{translate:0 -188px}9.448%,27.262%,33.385%{translate:0 -282px}11.118%,12.232%,16.128%,25.592%,31.158%,34.498%{translate:0 -423px}11.675%,13.902%,17.242%,25.035%,26.705%,31.715%,36.168%{translate:0 -47px}13.345%,18.912%,23.365%,26.148%,28.375%,32.828%{translate:0 -235px}15.015%,21.138%,32.272%,37.838%{translate:0 -141px}15.572%,19.468%,21.695%,28.932%,33.942%{translate:0 -376px}16.685%,20.582%,30.602%{translate:0 -329px}17.798%,22.252%,29.488%,36.725%{translate:0 -94px}18.355%,27.818%,35.055%{translate:0 0}}
@@ -46,8 +46,8 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
 @keyframes k19{0%,5.833%{translate:0 8px}12.5%,100%{translate:0 0}}
 @keyframes k20{0%,5.833%,96.667%,100%{opacity:0}12.5%,90%{opacity:1}}
 .m18{animation-name:k19,k20}
-@keyframes k21{0%{translate:0 0}14.452%{translate:0 -47px}15.565%{translate:0 -94px}16.122%{translate:0 -141px}17.235%{translate:0 -188px}18.348%{translate:0 -235px}19.462%{translate:0 -282px}21.132%{translate:0 -329px}23.358%{translate:0 -376px}26.698%,100%{translate:0 -423px}}
-.m19{animation-name:k21;animation-timing-function:steps(1)}
+@keyframes k21{0%,14.451%{translate:0 0}14.452%,15.564%{translate:0 -47px}15.565%,16.121%{translate:0 -94px}16.122%{translate:0 -141px}19.462%,21.131%{translate:0 -282px}21.132%,23.357%{translate:0 -329px}23.358%,26.697%{translate:0 -376px}26.698%,100%{translate:0 -423px}}
+.m19{animation-name:k21;animation-timing-function:steps(3)}
 @keyframes k22{0%,19.462%,21.132%,23.358%,26.698%{translate:0 0}13.895%,16.678%,18.905%,22.245%,25.028%,31.152%{translate:0 -282px}14.452%,21.688%,28.925%{translate:0 -141px}15.008%,37.275%,100%{translate:0 -423px}15.565%,30.595%{translate:0 -235px}16.122%,17.235%,18.348%,27.255%{translate:0 -47px}17.792%,20.575%,25.585%,32.822%{translate:0 -329px}20.018%,24.472%,29.482%{translate:0 -188px}22.802%,26.142%,34.492%{translate:0 -376px}23.915%,27.812%{translate:0 -94px}}
 .m20{animation-name:k22;animation-timing-function:steps(1)}
 @keyframes k23{0%,14.452%,17.792%,20.018%,26.698%,27.812%,31.152%,37.275%{translate:0 0}13.338%,16.122%,18.905%,27.255%,34.492%,37.832%{translate:0 -47px}13.895%,16.678%,21.688%,24.472%,25.585%,28.925%,40.972%{translate:0 -282px}15.008%,19.462%,25.028%,32.822%,38.388%{translate:0 -94px}17.235%,26.142%,28.368%,30.038%{translate:0 -423px}18.348%,21.132%,22.802%,36.162%,42.243%{translate:0 -329px}20.575%,30.595%,33.378%,35.605%,40.058%{translate:0 -235px}22.245%,29.482%,35.048%,38.945%{translate:0 -141px}23.358%,32.265%,33.935%,36.718%,44.457%,100%{translate:0 -376px}31.708%,39.502%{translate:0 -188px}}
