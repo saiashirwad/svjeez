@@ -482,7 +482,7 @@ export const TabPlayer = TabPlayerDef.make({
           study: span,
           studyLoop: model.study ? model.studyLoop : model.loop,
           studyNote: null,
-          studyLook: { ...PLAIN_STUDY, beat: model.studyLook.beat },
+          studyLook: { ...PLAIN_STUDY, beat: model.studyLook.beat, dots: model.studyLook.dots },
           loop: span,
           popup: null,
         })
@@ -497,7 +497,7 @@ export const TabPlayer = TabPlayerDef.make({
         study: null,
         studyLoop: null,
         studyNote: null,
-        studyLook: PLAIN_STUDY,
+        studyLook: { ...PLAIN_STUDY, dots: model.studyLook.dots },
         loop: model.studyLoop,
       })
         .run(ControlPlayer.make({ control: Control.SetLoop({ loop: seconds ?? null }) }))
