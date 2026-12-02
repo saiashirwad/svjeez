@@ -106,7 +106,13 @@ Scene options that use it:
 
 Subpaths: `svjeez/render` (`emitSvg`, `check`, `describe`, `RULES`, `SceneError`, `expand`, `isScene`, `valueAt`, `boxesOf`, `costOf`, `validateSvg`), `svjeez/type-errors` (`typeErrors`), `svjeez/params` (`param`, `defaults`, `parse`), `svjeez/frames` (`renderFrames`, `openScene`, `checkPixels`, `measurePerf`, `formatPerf`), `svjeez/page` (`mount`, `player`, `scrolled`, `pointer`, `hovered`, `seen`, `restyle`, `seek`, `loopLength`).
 
-- **`count` / `typed`:** `text({ font, size, fill }, count(track, { format: numeral({ decimals: 2, suffix: " km" }) }))` and `typed(stringTrack, { by: "chars" | "words", caret })`. Gate `caret: { opacity: track(0).set(1, span(firstKeystroke)) }` to avoid `visible-at-zero`.
+- **`count` / `typed`:** one content model. Both are ordinary `text()` / `run()` content, any number of times, next to strings and runs; what follows a changing part moves with it. Never split a text into nodes to mix them.
+  ```ts
+  text({ font, size: 14 }, [run({ fill: green }, "$ "), typed("ship deploy now", t.type)]);
+  text({ font, size: 14 }, ["p99 ", run({ fill: accent, weight: 600 }, count(n)), run({ fill: muted }, " ms")]);
+  text({ font, size: 14 }, typed([run({ fill: green }, "$ "), "ship deploy"], t.type, { caret: true }));
+  ```
+  `typed(words, span | stage, { by: "chars" | "words", caret })` types strings and `run()`s over a span or timeline stage, one unit at a time; the text after it lays out as it types. `typed(stringTrack, options)` types a track instead (it brings its own timing, so no span), erasing back to what two strings share. `count(track, { format: numeral({ decimals: 2, suffix: " km" }), rate })` rolls digit columns; its `text()` is one line (no `width`, no `along`, no line breaks), and `align` holds an edge still. Gate `caret: { opacity: track(0).set(1, span(firstKeystroke)) }` to avoid `visible-at-zero`.
 - **`param` (`svjeez/params`):** `export const params = { gap: param.number(40, { min: 10, max: 80 }) }` (or a Standard Schema) and default-export `(values) => scene(...)`. Pass `--param key=value` or `--params file.json`.
 - **`picture`:** `picture.from(bytesOrSvg)` / `picture.load(path)` / `picture.ref(href, size)` produce `PictureData`; pass `{ src }` to `picture({ src, ... })`.
 - **`shader`:** Needs `typegpu` + `unplugin-typegpu` and `svjeez/page` `mount`; `svg`/`frames` render fallback children.

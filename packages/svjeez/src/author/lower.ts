@@ -1,8 +1,7 @@
-import type { Font } from "../font/font";
 import { num } from "../model/format";
 import { EPSILON, settledAt } from "../model/time";
 import type { Seconds } from "../model/time";
-import { checkWindow } from "./span";
+import { checkWindow, span } from "./span";
 import { isStage, stagesOf } from "./timeline";
 import type { Stage } from "./timeline";
 import type { Clock } from "./clock";
@@ -34,7 +33,6 @@ import type {
   Scene,
   SceneNode,
   ShapeNode,
-  Face,
   TextLine,
   TextRun,
   TokenValue,
@@ -78,7 +76,7 @@ import {
 import type { BackdropOf, Notes } from "./settle";
 import { laneOf, mapped, mixNumber, mixVec, noMix, same } from "../model/steps";
 import type { Mix, Reading, Timing } from "../model/steps";
-import { isTrack, layersOf, passageOf, readOf } from "./track";
+import { isTrack, layersOf, passageOf, readOf, track } from "./track";
 import type { Anim, Layer as Written } from "./track";
 import { derivedOf, isDerived, restOf, through, together } from "./derived";
 import { withGoals } from "./goals";
@@ -87,14 +85,18 @@ import { expand, rootLength } from "./expand";
 import { outlineOf, polygon, rect, rgbaOf } from "./values";
 import type { Geometry, Hex, Paint, Theme, Token } from "./values";
 import { FontBook, charName, faceOf, piecesOf } from "./runs";
-import type { Asked } from "./runs";
+import type { Asked, AskedPiece } from "./runs";
 import { lookOf, paintedBoxOf } from "../model/painted";
 import { pinned } from "./pin";
 import { sub } from "../model/vec";
 import { fitSizeForRuns, layoutRuns, setAlong } from "./text";
-import { countedNodes, countingIn, rateOf, ticksOf } from "./count";
+import { rateOf, ticksOf } from "./count";
+import { liveNodes } from "./line";
+import type { LiveItem } from "./line";
+import type { Piece, RunLook } from "./live";
 import { shown, swapIn, swapTicks, swapping, textsOf, unionOf } from "./swap";
-import { typedNodes, typedTicks, typing as typingMix, typingIn } from "./typed";
+import { typedTicks, typing as typingMix } from "./typed";
+import type { Part } from "./typed";
 import {
   blendable,
   gradientOf,
@@ -109,11 +111,10 @@ import {
 import type { Pattern, Noise, PaintLayer, Paints } from "./paint";
 import type { Effect as EffectProps } from "./effects";
 
-interface RunLook {
-  readonly face: Face;
-  readonly font: Font;
-  readonly fill: (box: Box) => Animated<ModelPaint>;
-  readonly opacity?: Animated<number>;
+/** What a part of a live text is: its item on the line, and plain pieces too when it never changes. */
+interface Settled {
+  readonly item: LiveItem;
+  readonly plain?: Array<AskedPiece>;
 }
 
 const PROBE: Box = { x: 0, y: 0, width: 1, height: 1 };
@@ -775,7 +776,6 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
       : animated<Vec, Vec>(trimWindow, keep, timing, mixVec, `trim on ${where}`);
 
   const fillOpacity = fillOpacityOf(props.fillOpacity, timing, where);
-  const counting = countingIn(props.children, where);
   const strokeOnly = props.fill === undefined && props.stroke !== undefined;
   const size = initialSize;
 
@@ -849,163 +849,6 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
     );
   };
 
-  const counted = ((): { node: SceneNode } | { words: string } | undefined => {
-    if (!counting) {
-      return undefined;
-    }
-
-    if (props.along !== undefined) {
-      throw new SceneError(
-        `${where} counts, and a count can't be set along an outline.`,
-        "Drop along, or write the number as plain text.",
-      );
-    }
-
-    if (props.width !== undefined) {
-      throw new SceneError(
-        `${where} counts, and a count doesn't wrap, so it takes no width.`,
-        "Drop width: the text() is as wide as the widest number it shows.",
-      );
-    }
-    const look = styleOf(own);
-
-    if (!look) {
-      throw new SceneError(
-        `${where} counts with no fill, so it paints nothing.`,
-        "Give the text() a fill, as in fill: theme.text.",
-      );
-    }
-    const { format } = counting.count;
-    const rate = rateOf(counting.count, where);
-    const value = animated(counting.count.value, keep, timing, mixNumber, `the count in ${where}`);
-    const ticks = ticksOf(value, ctx.duration, format, rate, where);
-    const { before, after } = counting;
-
-    unseen(look, before + ticks.map((tick) => tick.text).join("") + after);
-
-    const [firstTick] = ticks;
-    if (ticks.length === 1 && firstTick) {
-      return { words: before + firstTick.text + after };
-    }
-
-    const { box, baseline, node } = countedNodes(
-      {
-        key,
-        where,
-        font: look.font,
-        face: look.face,
-        size,
-        align: props.align ?? "start",
-        fill: look.fill,
-      },
-      counting,
-      ticks,
-    );
-
-    const stroke = props.stroke && strokeOf(ctx, props.stroke, timing, where, box);
-    const drawn = strokedBox(box, stroke);
-    const home = pinned(props.anchor, drawn, where, baseline);
-
-    return {
-      node: {
-        ...base(ctx, props, drawn, key, timing, home),
-        authored: {
-          count: { ticks: ticks.map(({ t, text }) => ({ t, text: before + text + after })) },
-        },
-        kind: "group",
-        children: [stroke ? stroked(node, stroke) : node],
-      },
-    };
-  })();
-
-  if (counted && "node" in counted) {
-    return counted.node;
-  }
-
-  const typing = typingIn(props.children, where);
-
-  if (typing) {
-    const refuse = (what: string, fix: string): never => {
-      throw new SceneError(`${where} types, and typed text ${what}.`, fix);
-    };
-
-    if (props.along !== undefined) {
-      refuse("can't be set along an outline", "Drop along, or write the words as plain text.");
-    }
-
-    if (props.width !== undefined) {
-      refuse(
-        "is one line, so it takes no width",
-        "Drop width: the text() is as wide as the longest text it types.",
-      );
-    }
-
-    if ((props.align ?? "start") !== "start") {
-      refuse(
-        "grows from its start, so it takes no align",
-        "Drop align, and place the text() with anchor or a layout.",
-      );
-    }
-    const look = styleOf(own);
-
-    if (!look) {
-      throw new SceneError(
-        `${where} types with no fill, so it paints nothing.`,
-        "Give the text() a fill, as in fill: theme.text.",
-      );
-    }
-    const spacing = props.letterSpacing ?? 0;
-
-    if (!Number.isFinite(spacing)) {
-      throw new SceneError(`${where} needs a finite letterSpacing, got ${spacing}.`);
-    }
-    const { before, typed } = typing;
-
-    const value = animated(
-      typed.value,
-      keep,
-      timing,
-      typingMix(typed.by),
-      `the typed text in ${where}`,
-    );
-
-    const ticks = typedTicks(value, typed.by, ctx.duration, where);
-
-    unseen(look, before + ticks.map((tick) => tick.text).join(""));
-
-    const caret =
-      typed.caret?.opacity === undefined
-        ? undefined
-        : animated(typed.caret.opacity, keep, timing, mixNumber, `the caret's opacity in ${where}`);
-
-    const { box, baseline, node } = typedNodes(
-      {
-        key,
-        where,
-        font: look.font,
-        face: look.face,
-        size,
-        spacing,
-        fill: look.fill,
-        ...(caret !== undefined && { caret }),
-      },
-      typing,
-      ticks,
-      ctx.duration,
-    );
-
-    const stroke = props.stroke && strokeOf(ctx, props.stroke, timing, where, box);
-    const drawn = strokedBox(box, stroke);
-    const home = pinned(props.anchor, drawn, where, baseline);
-
-    return {
-      ...base(ctx, props, drawn, key, timing, home),
-      authored: { count: { ticks: ticks.map(({ t, text }) => ({ t, text: before + text })) } },
-      kind: "group",
-      children: [stroke ? stroked(node, stroke) : node],
-    };
-  }
-
   const swap = swapIn(props.children, where);
 
   if (swap) {
@@ -1073,7 +916,170 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
     };
   }
 
-  const asked = piecesOf(counted ? counted.words : props.children, own, where);
+  const parts = piecesOf(props.children, own, where);
+  let held: Array<AskedPiece> | undefined;
+
+  if (parts.some((part) => !("text" in part))) {
+    const refuse = (what: string, fix: string): never => {
+      throw new SceneError(`${where} types or counts, and live text ${what}.`, fix);
+    };
+
+    if (props.along !== undefined) {
+      refuse("can't be set along an outline", "Drop along, or write the words as plain text.");
+    }
+
+    if (props.width !== undefined) {
+      refuse(
+        "is one line, so it takes no width",
+        "Drop width: the text() is as wide as the widest text it shows.",
+      );
+    }
+
+    if (parts.some((part) => "typed" in part) && (props.align ?? "start") !== "start") {
+      refuse(
+        "grows from its start when it types, so it takes no align",
+        "Drop align, and place the text() with anchor or a layout.",
+      );
+    }
+
+    const spacingOf = (wanted: Asked): number => {
+      const spacing = wanted.letterSpacing ?? 0;
+
+      if (!Number.isFinite(spacing)) {
+        throw new SceneError(`${where} needs a finite letterSpacing, got ${spacing}.`);
+      }
+
+      return spacing;
+    };
+
+    /** The look of a piece; whitespace alone may go without a fill, but a count or typed text must paint. */
+    const liveLook = (wanted: Asked, blank: boolean): RunLook => {
+      const look =
+        styleOf(wanted) ?? (blank ? styleOf({ ...wanted, fill: "#00000000" }) : undefined);
+
+      if (!look) {
+        throw new SceneError(
+          `${where} draws live text with no fill, so it paints nothing.`,
+          "Give the text() a fill, as in fill: theme.text, or the run() around these words one.",
+        );
+      }
+
+      return look;
+    };
+
+    const pieceOf = ({ text: words, asked: wanted, advances }: AskedPiece): Piece => {
+      const look = liveLook(wanted, words.trim() === "");
+
+      if (!advances) {
+        unseen(look, words);
+      }
+
+      return { text: words, look, spacing: spacingOf(wanted), ...(advances && { advances }) };
+    };
+
+    /** What each part is: a line item, and plain pieces too when it never changes. */
+    const settled = parts.map((part): Settled => {
+      if ("text" in part) {
+        return { item: { kind: "text", pieces: [pieceOf(part)] }, plain: [part] };
+      }
+
+      if ("count" in part) {
+        const look = liveLook(part.asked, false);
+        const rate = rateOf(part.count, where);
+        const value = animated(part.count.value, keep, timing, mixNumber, `the count in ${where}`);
+        const ticks = ticksOf(value, ctx.duration, part.count.format, rate, where);
+
+        unseen(look, ticks.map((tick) => tick.text).join(""));
+
+        const [only] = ticks;
+
+        return ticks.length === 1 && only
+          ? {
+              item: { kind: "text", pieces: [{ text: only.text, look, spacing: 0 }] },
+              plain: [{ text: only.text, asked: part.asked }],
+            }
+          : { item: { kind: "count", look, ticks } };
+      }
+      const { typed, source } = part;
+
+      if (source !== undefined && typed.timing !== undefined) {
+        throw new SceneError(
+          `${where} gives typed() a string track and a timing, and the track already has its own.`,
+          "Pass either typed(track) or typed(words, span), not both.",
+        );
+      }
+
+      if (source === undefined && typed.timing?.duration === undefined) {
+        throw new SceneError(
+          `${where} types words that have no span to be typed over.`,
+          'Give typed() its span or timeline stage, as in typed("ship deploy", t.type), or a string track to type.',
+        );
+      }
+
+      const resolved = part.pieces.map(pieceOf);
+      const words = resolved.map((piece) => piece.text).join("");
+
+      const look = source === undefined ? undefined : liveLook(part.asked, false);
+      const spacing = spacingOf(part.asked);
+
+      const styles: Array<Part> =
+        look === undefined
+          ? resolved.map((piece, i) => ({
+              end: resolved.slice(0, i + 1).reduce((sum, each) => sum + each.text.length, 0),
+              look: piece.look,
+              spacing: piece.spacing,
+            }))
+          : [{ end: Infinity, look, spacing }];
+
+      const value = animated(
+        source ?? track("").to(words, typed.timing ?? span(0, 0)),
+        keep,
+        timing,
+        typingMix(typed.by),
+        `the typed text in ${where}`,
+      );
+
+      const ticks = typedTicks(value, typed.by, ctx.duration, where);
+
+      if (look) {
+        unseen(look, ticks.map((tick) => tick.text).join(""));
+      }
+      const caretOpacity =
+        typed.caret?.opacity === undefined
+          ? undefined
+          : animated(
+              typed.caret.opacity,
+              keep,
+              timing,
+              mixNumber,
+              `the caret's opacity in ${where}`,
+            );
+
+      return { item: { kind: "typed", parts: styles, caret: typed.caret, caretOpacity, ticks } };
+    });
+
+    if (settled.some((each) => each.plain === undefined)) {
+      const { box, baseline, node, ticks } = liveNodes(
+        { key, where, size, align: props.align ?? "start", duration: ctx.duration },
+        settled.map((each) => each.item),
+      );
+
+      const stroke = props.stroke && strokeOf(ctx, props.stroke, timing, where, box);
+      const drawn = strokedBox(box, stroke);
+      const home = pinned(props.anchor, drawn, where, baseline);
+
+      return {
+        ...base(ctx, props, drawn, key, timing, home),
+        authored: { count: { ticks } },
+        kind: "group",
+        children: [stroke ? stroked(node, stroke) : node],
+      };
+    }
+
+    held = settled.flatMap((each) => each.plain ?? []);
+  }
+
+  const asked = held ?? parts.filter((part) => "text" in part);
   const found = asked.map((piece) => styleOf(piece.asked));
 
   const borrowed = (i: number): RunLook => {

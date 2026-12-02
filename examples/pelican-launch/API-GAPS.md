@@ -40,7 +40,7 @@ Missing API:
 - **Layered paints repeat geometry.** Each layer writes the whole path again instead of a `<use>`; on large `merge(...)` paths that doubles the bytes.
 - **Fill rule.** Resolved: `shape({ rule: "evenodd" })` now cuts holes in `merge(outer, inner)`; `subtract(circle(a), circle(b))` also works for rings.
 - **`text({ anchor: "baseline-center" })`** is rejected (only `baseline-left`, `baseline`, `baseline-right`).
-- **`typed()`** takes one style and one line: coloured code needs `code({ typing: … })`, and streamed multi-line text is one `text()` per line.
+- **`typed()`** is one line: it types over `run()` styles, but coloured code needs `code({ typing: … })`, and streamed multi-line text is one `text()` per line.
 - **Video can't render `shader()`.** Out of scope here (the film is SVG only).
 
 ## Round 2: composable chapters (Source, Theory, Cartography, odometer, shared horizons)

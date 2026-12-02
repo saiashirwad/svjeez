@@ -244,14 +244,15 @@ describe("typed()", () => {
   test("what it can't do, it says", () => {
     const t = typed(track("").to("ab", span(0, 1)));
 
-    // SAFETY: a run() takes no typed() by its types, but a caller without types can pass one.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise the runtime rejection of deliberately invalid untyped input.
-    expect(() => typedText(run(t as never))).toThrow("typed() goes straight in its text()");
-    expect(() => typedText([t, t])).toThrow("holds 2 typed()s");
-    expect(() => typedText([t, "!"])).toThrow("has words after its typed()");
+    expect(() => typedText(typed("ab"), 4)).not.toThrow();
+    expect(() => typedText(typed([run("a"), "b"]))).toThrow("types words that have no span");
+    expect(() => typedText(typed(t, span(0, 1)))).toThrow("types something other than plain words");
+    expect(() => typedText(typed(track("").to("ab", span(0, 1)), span(0, 1)))).toThrow(
+      "gives typed() a string track and a timing",
+    );
     expect(() =>
       made(() => text({ font: mono, size: 10, fill: "#000000", width: 100 }, t)),
-    ).toThrow("typed text is one line, so it takes no width");
+    ).toThrow("live text is one line, so it takes no width");
     expect(() => typedText(typed(track("").to("a\nb", span(0, 1))))).toThrow(
       "typed text is one line",
     );
