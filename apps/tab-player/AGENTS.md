@@ -37,6 +37,11 @@ at the seq it read; if the server rejects one, the tool reads again and retries 
 the score moved while the code ran. `tab_select`, `tab_highlight`, `tab_unhighlight`, `tab_wait` and `tab_reply` need the page
 (`http://localhost:5192/?score=<id>`); `tab_undo` is not supported yet.
 
+The Worker needs a sign-in: set `TAB_TOKEN` to a personal access token (`POST /me/tokens` while signed in, see
+`apps/tab-sync/README.md`) and the server sends it as `Authorization: Bearer`. The token acts as its user, so `TAB_SCORE`
+must be a score that user owns or was shared with as an editor (a viewer's edits are rejected). Without a token every call
+gets 401. A full MCP OAuth flow is not built.
+
 The CLI below does the same without MCP.
 
 ## The loop

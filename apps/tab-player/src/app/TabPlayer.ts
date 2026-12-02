@@ -38,6 +38,7 @@ import {
 import type { Ask, ContextMenuState } from "./state.ts";
 import { snapshot } from "../agent/snapshot.ts";
 import { adopt, docOf, startSync, Sync, SubmitOps } from "../sync/sync.ts";
+import { Direction } from "tab-sync/client";
 import { diffOps } from "tab-sync/core";
 import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
 import { SoundPopover } from "../bar/Sound.ts";
@@ -104,6 +105,23 @@ export class SendAsk extends Command.Service<SendAsk>()("agent/SendAsk", {
             onSuccess: () => TabPlayerMessage.SucceededSendAsk({ id }),
             onFailure: () => TabPlayerMessage.FailedSendAsk({ id }),
           }),
+        );
+    }),
+  );
+}
+
+/** Takes this page's own last edit to the synced score back, or makes it again; others' edits stay. */
+export class UndoSynced extends Command.Service<UndoSynced>()("sync/UndoSynced", {
+  args: { direction: Direction },
+  success: TabPlayerMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const sync = yield* Sync;
+
+      return ({ direction }) =>
+        Effect.map(sync.undo(direction), ({ done, skipped }) =>
+          TabPlayerMessage.CompletedSyncUndo({ direction, done, skipped }),
         );
     }),
   );
@@ -221,12 +239,9 @@ const closedMenu: Pick<ContextMenuState, "open" | "query"> = {
 
 export const TabPlayerNoDeps = TabPlayerDef.make({
   init: ($) => {
-    const base = initialModel();
-    const sync = startSync();
-    // The copy the last visit left shows at once; the first Snapshot replaces it.
-    const start = sync?.shared ? adopt({ ...base, sync }, sync.shared) : { ...base, sync };
-
-    return $.set(start).run(LoadFonts.make()).run(RestoreSound.make());
+    return $.set({ ...initialModel(), sync: startSync() })
+      .run(LoadFonts.make())
+      .run(RestoreSound.make());
   },
   update: ($, message) => {
     const { model } = $;
@@ -283,6 +298,18 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
             }),
           )
         : $;
+    // A synced score undoes only this page's edits, through the sync client; the view it sends back comes in as
+    // ReceivedSyncedDoc. Otherwise the whole document steps back or forward.
+    const history = (direction: Direction) => {
+      if (model.sync) {
+        return $.evolve({ history: { ...model.history, typing: false } }).run(
+          UndoSynced.make({ direction }),
+        );
+      }
+      const next = direction === "undo" ? undone(model) : redone(model);
+
+      return next ? $.set(next) : $;
+    };
     const hear = (sound: SoundSettings) => $.evolve({ sound }).run(ApplySound.make({ sound }));
     const perform = (intent: Intent, target: BeatRange | null) => {
       switch (intent._tag) {
@@ -295,11 +322,9 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         case "Copy":
           return target ? copy(target) : $;
         case "Undo":
-        case "Redo": {
-          const next = intent._tag === "Undo" ? undone(model) : redone(model);
-
-          return next ? $.set(next) : $;
-        }
+          return history("undo");
+        case "Redo":
+          return history("redo");
         case "Clear":
           return $.evolve({ doc: { ...model.doc, selected: null } });
       }
@@ -314,7 +339,9 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         const ops = model.sync?.shared && current ? diffOps(model.sync.shared, current) : [];
 
         return model.sync && current && ops.length > 0
-          ? $.evolve({ sync: { ...model.sync, shared: current } }).run(SubmitOps.make({ ops }))
+          ? $.evolve({ sync: { ...model.sync, shared: current } }).run(
+              SubmitOps.make({ ops, group: model.history.typing ? model.history.steps : null }),
+            )
           : model;
       },
       ReceivedSyncedDoc: ({ doc }) => {
@@ -329,6 +356,13 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           ? model
           : $.set(adopt(model, doc));
       },
+      CompletedSyncUndo: ({ direction, skipped }) =>
+        skipped > 0
+          ? $.send(
+              ToastProvider,
+              notice(`Nothing left to ${direction} here: someone else changed it`),
+            )
+          : model,
       ChangedSyncStatus: ({ status }) =>
         model.sync ? $.evolve({ sync: { ...model.sync, status } }) : model,
       DroppedEdit: ({ op, reason }) =>
@@ -366,9 +400,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           return $.evolve({ asking: true });
         }
         if (bindings.undo(press) || bindings.redo(press)) {
-          const next = bindings.undo(press) ? undone(model) : redone(model);
-
-          return next ? $.set(next) : $;
+          return history(bindings.undo(press) ? "undo" : "redo");
         }
         const shortcut = bindings.tools.find((tool) => tool.match(press));
 
@@ -643,8 +675,11 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
 
 export const TabPlayer = TabPlayerNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(PostState.layer, AckAgentCommand.layer, SendAsk.layer).pipe(
-      Layer.provide(AgentBridge.layer),
+    Layer.mergeAll(
+      Layer.mergeAll(PostState.layer, AckAgentCommand.layer, SendAsk.layer).pipe(
+        Layer.provide(AgentBridge.layer),
+      ),
+      UndoSynced.layer,
     ),
   ),
 );

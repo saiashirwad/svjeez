@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { accept, apply, diffOps, transform } from "../src/core.ts";
+import { parse } from "@svjeez/tab";
+import { accept, apply, diffOps, invert, measuresOf, textOf, transform } from "../src/core.ts";
 import type { Doc, Op, ServerState } from "../src/core.ts";
 import { STANDARD, doc, line } from "./helpers.ts";
 
@@ -219,5 +220,94 @@ describe("accept", () => {
       accept(server, "a", { _tag: "Submit", id: "1", base: 5, op: replace(0, 0, line(1)) }).reply
         ._tag,
     ).toBe("Rejected");
+  });
+});
+
+describe("comments", () => {
+  const words = fc.constantFrom("verse", "chorus", "x2 | then", "C#m riff", "");
+  /** A line of the user's text: a comment, a blank line, or measures with maybe a comment after them. */
+  const lineOf = fc.oneof(
+    fc.record({ kind: fc.constant("comment" as const), text: words }),
+    fc.record({ kind: fc.constant("blank" as const), spaces: fc.nat(2) }),
+    fc.record({
+      kind: fc.constant("measures" as const),
+      frets: fc.array(fc.nat(20), { minLength: 1, maxLength: 3 }),
+      comment: fc.option(words, { nil: undefined }),
+      spaces: fc.nat(2),
+    }),
+  );
+
+  test("textOf(measuresOf(text)) is the text, one measure a line, without trailing whitespace", () => {
+    fc.assert(
+      fc.property(fc.array(lineOf, { maxLength: 12 }), fc.nat(9), (lines, first) => {
+        const all = [
+          { kind: "measures" as const, frets: [first], comment: undefined, spaces: 0 },
+          ...lines,
+        ];
+        const written = all.map((each) =>
+          each.kind === "comment"
+            ? `# ${each.text}`
+            : each.kind === "blank"
+              ? " ".repeat(each.spaces)
+              : `${each.frets.map((fret) => line(fret)).join(" ")}${each.comment === undefined ? "" : ` # ${each.comment}`}${" ".repeat(each.spaces)}`,
+        );
+        const expected = all
+          .flatMap((each) =>
+            each.kind === "comment"
+              ? [`# ${each.text}`]
+              : each.kind === "blank"
+                ? [""]
+                : each.frets.map((fret, i) =>
+                    i === each.frets.length - 1 && each.comment !== undefined
+                      ? `${line(fret)} # ${each.comment}`
+                      : line(fret),
+                  ),
+          )
+          .map((each) => each.trimEnd())
+          .join("\n")
+          .trimEnd();
+        const text = written.join("\n");
+        const measures = measuresOf(text);
+
+        expect(textOf(doc(measures))).toBe(expected);
+        expect(measures).toHaveLength(
+          all.reduce((sum, each) => sum + (each.kind === "measures" ? each.frets.length : 0), 0),
+        );
+        // Cutting again changes nothing, and the doc reads as the text did.
+        expect(measuresOf(textOf(doc(measures)))).toEqual(measures);
+        expect(parse(textOf(doc(measures)))).toEqual(parse(text));
+        expect(applied(doc([]), replace(0, 0, ...measures)).measures).toEqual(measures);
+      }),
+      { seed: 11, numRuns: 400 },
+    );
+  });
+
+  test("a comment line leads the measure after it; a trailing one joins the last", () => {
+    expect(measuresOf(`# intro\n${line(1)}\n\n# verse\n${line(2)} # loud\n# end\n`)).toEqual([
+      `# intro\n${line(1)}`,
+      `\n# verse\n${line(2)} # loud\n# end`,
+    ]);
+    expect(measuresOf("q 1/1 # no bar yet")).toEqual(["q 1/1 | # no bar yet"]);
+    expect(measuresOf(`${line(1)} |`)).toEqual([`${line(1)} |`]);
+  });
+
+  test("apply refuses a line that is two measures, or a comment alone", () => {
+    expect(apply(abc, replace(0, 0, `${line(1)} ${line(2)}`)).ok).toBe(false);
+    expect(apply(abc, replace(0, 0, "# only a comment")).ok).toBe(false);
+    expect(apply(abc, replace(0, 0, `# a comment\n${line(5)}`)).ok).toBe(true);
+  });
+
+  test("a measure added after a trailing comment takes it, and the inverse gives it back", () => {
+    const before = doc([line(1), `${line(2)}\n# end`]);
+    const op = replace(2, 0, line(3));
+    const after = applied(before, op);
+
+    expect(after.measures).toEqual([line(1), line(2), `# end\n${line(3)}`]);
+    let back = after;
+
+    for (const inverse of invert(before, op, after)) {
+      back = applied(back, inverse);
+    }
+    expect(back).toEqual(before);
   });
 });

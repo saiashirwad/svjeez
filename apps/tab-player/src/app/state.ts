@@ -7,7 +7,7 @@ import { BeatRange, HighlightLayer, shiftLayers } from "../doc/layers.ts";
 import { DEFAULT_LOOK, Look } from "../doc/look.ts";
 import { LONG_SONG, TUNINGS } from "../doc/score.ts";
 import { SyncState } from "../sync/sync.ts";
-import { SyncStatus } from "tab-sync/client";
+import { Direction, SyncStatus } from "tab-sync/client";
 import { Doc as SyncDoc, Op as SyncOp } from "tab-sync/core";
 import { DEFAULT_SOUND, PresetId, SoundSettings, SourceName } from "../audio/settings.ts";
 
@@ -21,13 +21,16 @@ export type Doc = typeof Doc.Type;
 
 /**
  * Undo and redo stacks. `typing` is true while keystrokes in the score editor merge into one step; it ends when
- * the typing pauses or anything else changes the document.
+ * the typing pauses or anything else changes the document. `steps` counts the steps ever recorded: a synced page
+ * sends the edits of one typing burst under it, so its selective undo takes the burst back at once. A synced page
+ * undoes through the sync client, not these stacks.
  */
 export const History = Schema.Struct({
   past: Schema.Array(Doc),
   future: Schema.Array(Doc),
   typing: Schema.Boolean,
   keystrokes: Schema.Finite,
+  steps: Schema.Finite,
 });
 export type History = typeof History.Type;
 
@@ -104,6 +107,7 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ReceivedSyncedDoc: { doc: SyncDoc },
   ChangedSyncStatus: { status: SyncStatus },
   DroppedEdit: { op: SyncOp, reason: Schema.String },
+  CompletedSyncUndo: { direction: Direction, done: Schema.Boolean, skipped: Schema.Finite },
   ResizedFrame: { width: Schema.Finite },
   DrewTab: {},
   DraggedSelection: { range: BeatRange },
@@ -168,7 +172,7 @@ export type TabPlayerMessage = typeof TabPlayerMessage.Type;
 
 export const initialModel = (): TabPlayerModel => ({
   doc: { score: LONG_SONG, selected: null, layers: [] },
-  history: { past: [], future: [], typing: false, keystrokes: 0 },
+  history: { past: [], future: [], typing: false, keystrokes: 0, steps: 0 },
   look: DEFAULT_LOOK,
   config: JSON.stringify(DEFAULT_LOOK, null, 2),
   configError: null,
@@ -212,6 +216,7 @@ export const changed = (
       future: [],
       typing,
       keystrokes: typing ? history.keystrokes + 1 : history.keystrokes,
+      steps: merge ? history.steps : history.steps + 1,
     },
   };
 };

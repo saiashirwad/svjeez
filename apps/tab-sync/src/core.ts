@@ -1,7 +1,7 @@
 /**
- * The score a Durable Object holds and the edits that change it. Measures are tab text, one measure each, written as
- * `format()` writes a line. Every function here is pure; the server (`accept`) and each client (./client.ts) run the
- * same `apply` and `transform`.
+ * The score a Durable Object holds and the edits that change it. Measures are the user's tab text, one measure each,
+ * cut by `measuresOf`: with the comment lines before it, so `#` comments live in the doc. Every function here is pure;
+ * the server (`accept`) and each client (./client.ts) run the same `apply` and `transform`.
  */
 import { parse, tuningPitches } from "@svjeez/tab";
 import { Schema } from "effect";
@@ -29,20 +29,89 @@ export type Applied =
 
 export const textOf = (doc: Doc): string => doc.measures.join("\n");
 
-/** Whether `text` is exactly one measure. */
+/**
+ * Cuts tab text into measures, each the text from the end of the one before through its closing `|`, so the comment
+ * and blank lines before a measure are part of it. A comment after a bar, on its line, stays with that measure;
+ * comment lines after the last measure join it. `textOf` of the result is `text` but for this whitespace:
+ * - spaces at the end of a line, and blank lines at the end of the text, are dropped;
+ * - a measure that starts on the line of the one before moves to its own line;
+ * - a last measure with no closing bar gets ` |`.
+ * A bar that closes no beats, as in `||`, belongs to the measure before it. Nothing is checked: `parse` does that.
+ */
+export const measuresOf = (text: string): Array<string> => {
+  // The text with its comments blanked out, so the bars and beats in it are at the same positions.
+  const code = text.replaceAll(/(^|\s)#.*$/gm, (comment, lead: string) =>
+    lead.padEnd(comment.length, " "),
+  );
+  const spans: Array<{ from: number; to: number }> = [];
+  let start = 0;
+
+  for (let bar = code.indexOf("|"); bar !== -1; bar = code.indexOf("|", bar + 1)) {
+    const last = spans.at(-1);
+    const empty = code.slice(start, bar).trim() === "";
+
+    if (empty && last === undefined) {
+      continue;
+    }
+    const newline = code.indexOf("\n", bar);
+    const lineEnd = newline === -1 ? code.length : newline;
+    // Through the end of the line when only a comment follows the bar there.
+    const to = code.slice(bar + 1, lineEnd).trim() === "" ? lineEnd : bar + 1;
+
+    if (empty && last !== undefined) {
+      last.to = to;
+    } else {
+      spans.push({ from: start, to });
+    }
+    start = to === lineEnd ? lineEnd + 1 : to;
+    while (to !== lineEnd && (code[start] === " " || code[start] === "\t")) {
+      start++;
+    }
+    bar = to - 1;
+  }
+  const rest = code.slice(start).trim() !== "";
+  const last = spans.at(-1);
+
+  if (rest) {
+    spans.push({ from: start, to: text.length });
+  } else if (last !== undefined) {
+    last.to = Math.max(last.to, text.length);
+  }
+
+  return spans.map(({ from, to }, index) => {
+    // An unclosed last measure gets its bar after its last beat, before any comment.
+    const beatsEnd = from + code.slice(from, to).trimEnd().length;
+    const measure = (
+      rest && index === spans.length - 1
+        ? `${text.slice(from, beatsEnd)} |${text.slice(beatsEnd, to)}`
+        : text.slice(from, to)
+    )
+      .split("\n")
+      .map((line) => line.trimEnd())
+      .join("\n");
+
+    return index < spans.length - 1 ? measure : measure.trimEnd();
+  });
+};
+
+/** Whether `text` is exactly one measure, as `measuresOf` cuts it. */
 const oneMeasure = (text: string): boolean => {
   try {
-    return (
-      !text.includes("\n") && text.trimEnd().endsWith("|") && parse(text).measures.length === 1
-    );
+    const cut = measuresOf(text);
+
+    return cut.length === 1 && cut[0] === text && parse(text).measures.length === 1;
   } catch {
     return false;
   }
 };
 
-/** Applies an op, or says why not: a range out of bounds, a line that is not one measure, a score or tuning that does not read. */
+/**
+ * Applies an op, or says why not: a range out of bounds, a line that is not one measure, a score or tuning that does
+ * not read. The measures are cut again from the joined text, so a comment that trailed the last measure leads the one
+ * now after it: the count of measures does not change.
+ */
 export const apply = (doc: Doc, op: Op): Applied => {
-  const next: Doc =
+  const spliced: Doc =
     op._tag === "SetTuning"
       ? { measures: doc.measures, tuning: op.notes }
       : {
@@ -67,8 +136,13 @@ export const apply = (doc: Doc, op: Op): Applied => {
       return { ok: false, reason: `inserted line ${bad + 1} is not exactly one measure` };
     }
   }
-  if (next.tuning.length === 0) {
+  if (spliced.tuning.length === 0) {
     return { ok: false, reason: "tuning has no strings" };
+  }
+  const next: Doc = { measures: measuresOf(textOf(spliced)), tuning: spliced.tuning };
+
+  if (next.measures.length !== spliced.measures.length) {
+    return { ok: false, reason: "the measures do not read back one by one" };
   }
   try {
     tuningPitches(next.tuning);
@@ -116,6 +190,27 @@ export const transform = (op: Op, against: Op): Op | undefined => {
   const to = end >= againstEnd ? end + delta : against.from + against.lines.length;
 
   return to === from && op.lines.length === 0 ? undefined : { ...op, from, count: to - from };
+};
+
+/**
+ * The ops that undo `op`, which turned `before` into `after`: the inserted measures back to the removed ones, or the
+ * tuning back. When `apply` moved a comment across the op's edge, the difference of the two docs instead.
+ */
+export const invert = (before: Doc, op: Op, after: Doc): ReadonlyArray<Op> => {
+  const inverse: Op =
+    op._tag === "SetTuning"
+      ? { _tag: "SetTuning", notes: before.tuning }
+      : {
+          _tag: "ReplaceMeasures",
+          from: op.from,
+          count: op.lines.length,
+          lines: before.measures.slice(op.from, op.from + op.count),
+        };
+  const undone = apply(after, inverse);
+
+  return undone.ok && JSON.stringify(undone.doc) === JSON.stringify(before)
+    ? [inverse]
+    : diffOps(after, before);
 };
 
 /** The smallest ops that turn `before` into `after`: one ReplaceMeasures, past their common first and last measures, and SetTuning if the tuning changed. */

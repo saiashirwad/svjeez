@@ -285,7 +285,7 @@ const Handlers = Tools.toLayer(
     const syncScore = process.env["TAB_SCORE"];
     const sync =
       syncUrl !== undefined && syncScore !== undefined
-        ? { ...(yield* makeSync(syncUrl)), score: syncScore }
+        ? { ...(yield* makeSync(syncUrl, process.env["TAB_TOKEN"])), score: syncScore }
         : undefined;
 
     // Runs `page` against the page, or `synced` against the synced score: the one named by `score`, else TAB_SCORE.

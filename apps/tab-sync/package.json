@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@svjeez/tab": "workspace:*",
+    "better-auth": "^1.7.29",
     "effect": "^4.1.4"
   },
   "devDependencies": {

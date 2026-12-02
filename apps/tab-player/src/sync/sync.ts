@@ -1,9 +1,9 @@
 import { Command } from "@effect/ui";
-import { format, parse, tuningPitches } from "@svjeez/tab";
+import { parse, tuningPitches } from "@svjeez/tab";
 import { Context, Effect, Layer, Option, Schema, Stream } from "effect";
-import { connect, SyncStatus } from "tab-sync/client";
-import type { Dropped } from "tab-sync/client";
-import { Doc, Op, textOf } from "tab-sync/core";
+import { connect, OfflineStore, SyncStatus } from "tab-sync/client";
+import type { Direction, Dropped, Undone } from "tab-sync/client";
+import { Doc, measuresOf, Op, textOf } from "tab-sync/core";
 import type { TabPlayerModel } from "../app/state.ts";
 import { words } from "../doc/score.ts";
 
@@ -11,41 +11,38 @@ import { words } from "../doc/score.ts";
 export const SyncState = Schema.Struct({
   id: Schema.String,
   status: SyncStatus,
-  /** The doc as last sent to or taken from the server; null until the first Snapshot (or a cached copy) arrives. */
+  /** The doc as last sent to or taken from the server; null until the first Snapshot (or the copy the last visit left) arrives. */
   shared: Schema.NullOr(Doc),
 });
 export type SyncState = typeof SyncState.Type;
 
-const cacheKey = (id: string) => `tab-player:doc:${id}`;
-
-/** The page's score and tuning as a sync doc: one line per measure. Comments do not survive `format`. Undefined while either does not read. */
+/**
+ * The page's score and tuning as a sync doc: the score text cut into measures by `measuresOf`, comments and all, so
+ * `textOf` gives the text back but for the whitespace `measuresOf` names. Undefined while either does not read, or
+ * while the last measure has no beats yet.
+ */
 export const docOf = (model: Pick<TabPlayerModel, "doc" | "tuning">): Doc | undefined => {
   try {
     const tuning = words(model.tuning);
 
     tuningPitches(tuning);
+    const measures = measuresOf(model.doc.score);
 
-    return { measures: format(parse(model.doc.score)).split("\n"), tuning };
+    // A measure still being typed, with no beats yet, waits.
+    return parse(model.doc.score).measures.length === measures.length
+      ? { measures, tuning }
+      : undefined;
   } catch {
     return undefined;
   }
 };
 
-/** The sync state a page starts with: none without `?score=`, else the copy the last visit left, if any. */
+/** The sync state a page starts with: none without `?score=`. The copy the last visit left comes on `Sync.view`. */
 export const startSync = (): SyncState | null => {
   const id =
     typeof location === "undefined" ? null : new URLSearchParams(location.search).get("score");
 
-  if (id === null || id === "") {
-    return null;
-  }
-  const cached = localStorage.getItem(cacheKey(id));
-  const shared =
-    cached === null
-      ? null
-      : Option.getOrNull(Schema.decodeOption(Schema.fromJsonString(Doc))(cached));
-
-  return { id, status: "connecting", shared };
+  return id === null || id === "" ? null : { id, status: "connecting", shared: null };
 };
 
 /** Beats in the score, to keep a selection inside it. */
@@ -96,12 +93,15 @@ const clientId = () => {
 export class Sync extends Context.Service<
   Sync,
   {
-    /** The doc to show, on each change, starting at the first Snapshot. */
+    /** The doc to show, on each change: the copy the last visit left, if any, then from the first Snapshot on. */
     readonly view: Stream.Stream<Doc>;
     /** Edits that did not make it. */
     readonly dropped: Stream.Stream<Dropped>;
     readonly status: Stream.Stream<SyncStatus>;
-    readonly submit: (ops: ReadonlyArray<Op>) => Effect.Effect<void>;
+    /** Sends the ops of an edit; those of one `group` (a typing burst) undo as one step. */
+    readonly submit: (ops: ReadonlyArray<Op>, group: number | null) => Effect.Effect<void>;
+    /** Takes this page's own last edit back, or makes it again, leaving others' edits be. */
+    readonly undo: (direction: Direction) => Effect.Effect<Omit<Undone, "state">>;
   }
 >()("tab-player/Sync") {
   static readonly layer = Layer.effect(
@@ -115,41 +115,55 @@ export class Sync extends Context.Service<
           dropped: Stream.empty,
           status: Stream.empty,
           submit: () => Effect.void,
+          undo: () => Effect.succeed({ done: false, skipped: 0 }),
         });
       }
+      const store = yield* OfflineStore;
+      const cached = yield* store.get("view", state.id);
       const base = import.meta.env.VITE_TAB_SYNC_URL ?? "ws://localhost:1337";
       const connection = yield* connect({
         url: `${base}/scores/${encodeURIComponent(state.id)}/ws`,
         scoreId: state.id,
         clientId: clientId(),
       });
+      const Cached = Schema.fromJsonString(Doc);
 
       return Sync.of({
-        view: connection.view.pipe(
-          Stream.tap((doc) =>
-            Effect.sync(() => localStorage.setItem(cacheKey(state.id), JSON.stringify(doc))),
+        view: Stream.concat(
+          Stream.fromIterable(
+            cached === undefined ? [] : Option.toArray(Schema.decodeOption(Cached)(cached)),
+          ),
+          connection.view.pipe(
+            Stream.tap((doc) => store.set("view", state.id, Schema.encodeSync(Cached)(doc))),
           ),
         ),
         dropped: connection.dropped,
         status: connection.status,
-        submit: (ops) => Effect.forEach(ops, connection.submit, { discard: true }),
+        submit: (ops, group) =>
+          Effect.forEach(ops, (op) => connection.submit(op, group ?? undefined), {
+            discard: true,
+          }),
+        undo: connection.undo,
       });
     }),
   );
 }
 
-/** Sends the ops of a local edit. */
+/** Sends the ops of a local edit; `group` is the typing burst it is part of, if any. */
 export class SubmitOps extends Command.Service<SubmitOps>()("sync/SubmitOps", {
-  args: { ops: Schema.Array(Op) },
+  args: { ops: Schema.Array(Op), group: Schema.NullOr(Schema.Finite) },
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const sync = yield* Sync;
 
-      return ({ ops }) => sync.submit(ops);
+      return ({ ops, group }) => sync.submit(ops, group);
     }),
   );
 }
 
-/** `Sync` and the Command that sends edits through it. */
-export const SyncLive = Layer.provideMerge(SubmitOps.layer, Sync.layer);
+/** `Sync` over the browser's IndexedDB, and the Command that sends edits through it. */
+export const SyncLive = Layer.provideMerge(
+  SubmitOps.layer,
+  Layer.provide(Sync.layer, OfflineStore.layer),
+);

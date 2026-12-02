@@ -27,10 +27,12 @@ export const stateOf = (doc: Doc) => ({
 
 const at = (url: string, score: string) => `${url}/scores/${encodeURIComponent(score)}`;
 
-/** A client of the sync Worker at `url`, which holds scores by id. */
-export const makeSync = (url: string) =>
+/** A client of the sync Worker at `url`, which holds scores by id. With a `token` (a personal access token) it acts as that user. */
+export const makeSync = (url: string, token?: string) =>
   Effect.gen(function* () {
-    const http = yield* HttpClient.HttpClient;
+    const http = token
+      ? HttpClient.mapRequest(yield* HttpClient.HttpClient, HttpClientRequest.bearerToken(token))
+      : yield* HttpClient.HttpClient;
     const client = `mcp-${crypto.randomUUID().slice(0, 8)}`;
 
     /** The doc and the seq it is at. */
