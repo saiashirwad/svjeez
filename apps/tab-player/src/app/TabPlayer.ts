@@ -630,12 +630,15 @@ export const TabPlayer = TabPlayerDef.make({
         const score = shown && Result.try(() => parse(drawnOf(shown.piece).score));
         const measures = score && Result.isSuccess(score) ? score.success.measures : [];
         const before = measures.slice(0, measure).reduce((sum, m) => sum + m.beats.length, 0);
-        const written = (measures[measure]?.beats ?? []).flatMap((each, at) =>
-          each.chord !== undefined && each.chord !== "-" ? [at] : [],
-        );
+        // The map counts every chord mark, "N.C." too, so the same beats the marks sit on answer to `mark`.
+        const beats = measures[measure]?.beats ?? [];
+        const written = beats.flatMap((each, at) => (each.chord !== undefined ? [at] : []));
         const at = written[mark] ?? written[0];
+        const chord = at === undefined ? undefined : beats[at]?.chord;
 
-        return at === undefined ? toast("No chord here") : vampAt(before + at);
+        return at === undefined || chord === undefined || chord === "-"
+          ? toast("No chord here")
+          : vampAt(before + at);
       },
       ClickedStopVamp: () => stopVamp(),
       StartedPlayer: () => (model.vamp ? stopVamp() : model),

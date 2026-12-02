@@ -146,6 +146,23 @@ describe("vamping", () => {
       expect(s.model.vamp).toBeNull();
       s.resolve(PlayVamp, Component.noop);
     }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("a chord clicked in the map is the mark the map counts, N.C. being no chord", () =>
+    Effect.gen(function* () {
+      const s = yield* start({
+        piece: ok(pieceFromText("q @Am7 0/5 @N.C. 0/5 @G7 0/5 |", { id: "p1", title: "Riff" })),
+      });
+
+      // The map's list counts the N.C. mark too, so the third mark is G7, not the first chord.
+      s.send(TabPlayerMessage.ClickedMapChord({ measure: 0, mark: 1 }));
+      s.sent(ToastProvider, notice("No chord here"));
+      expect(s.model.vamp).toBeNull();
+
+      s.send(TabPlayerMessage.ClickedMapChord({ measure: 0, mark: 2 }));
+      expect(s.model.vamp).toEqual({ symbol: "G7", beat: 2 });
+      expect(argsOf(s, "sound/PlayVamp")).toMatchObject({ symbol: "G7" });
+      s.resolve(PlayVamp, Component.noop).resolve(ControlPlayer, Component.noop);
+    }).pipe(Effect.scoped, Effect.runPromise));
 });
 
 describe("the player", () => {
