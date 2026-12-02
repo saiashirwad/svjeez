@@ -223,7 +223,7 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClickedPlaySelection: {},
   ClickedCopySelection: {},
   ClickedClearSelection: {},
-  /** The bar's loop button: off when on, else the passage or the measure `measure` (from 0). */
+  /** The footer's loop button: off when on, else the passage or the measure `measure` (from 0). */
   ToggledLoop: { measure: Schema.NullOr(Schema.Int) },
   ClearedLoop: {},
   /** The measure `measure` (from 0) was asked for in the study view: from its icon on the tab, or a double click. */

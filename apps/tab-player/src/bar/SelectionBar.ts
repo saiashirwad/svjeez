@@ -5,7 +5,7 @@ import { IconButton } from "../ui/IconButton.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
-/** The passage: what is selected, and what can be done with it. Drills are the bar's chip next to it (P). */
+/** The passage: what is selected, and what can be done with it. Drills are the row under it in the Practice tab. */
 export const SelectionBar = (
   h: H,
   options: {

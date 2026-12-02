@@ -27,9 +27,6 @@ const LABELS: ReadonlyArray<{
   { labels: "positions", text: "Positions", title: "Bracket the hand's positions over the staff" },
 ];
 
-/** A block's small heading, as the study view's labels are. */
-const Heading = (h: H, text: string) => h.span.class("side-label").children(text);
-
 /**
  * The sidebar's Practice tab: the passage and its loop, drills, what is heard, how fast, what the notes say, editing as
  * text and the history, and at the bottom, folded, how the tab is drawn.
@@ -66,7 +63,7 @@ export const Practice = <const Drills extends View.Input<TabPlayerMessage, unkno
     h.section
       .class("side-block")
       .children(
-        Heading(h, "Passage"),
+        h.span.class("side-label").children("Passage"),
         h.div
           .class("side-row")
           .children(
@@ -96,9 +93,11 @@ export const Practice = <const Drills extends View.Input<TabPlayerMessage, unkno
         model.vamp !== null && h.div.class("side-row").children(VampChip(h, model.vamp.symbol)),
         h.div.class("side-row").children(h.span.class("muted").children("Drills"), drills),
       ),
-    h.section.class("side-block").children(Heading(h, "Sound"), SoundMix(h, model)),
+    h.section
+      .class("side-block")
+      .children(h.span.class("side-label").children("Sound"), SoundMix(h, model)),
     h.section.class("side-block").children(
-      Heading(h, "Speed"),
+      h.span.class("side-label").children("Speed"),
       h.div.class("look-row").children(
         h.span.class("muted").children(`${(bpm * (speed / 100)) | 0} bpm`),
         h.input
@@ -128,7 +127,7 @@ export const Practice = <const Drills extends View.Input<TabPlayerMessage, unkno
       ),
     ),
     h.section.class("side-block").children(
-      Heading(h, "Note labels"),
+      h.span.class("side-label").children("Note labels"),
       h.div
         .class("seg", "four")
         .attrs({ role: "group", "aria-label": "Note labels" })

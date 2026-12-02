@@ -14,7 +14,7 @@ type H = Html.H<TabPlayerMessage>;
  * The study view shows frets 2 to 12 across 1100; the sidebar a window of six around the hand, across its own width.
  */
 const FULL = { first: 2, last: 12, width: 1100, nut: 56, top: 20, gap: 50, radius: 14 };
-const COMPACT = { nut: 28, top: 14, gap: 26, radius: 10 };
+const COMPACT = { nut: 28, top: 14, gap: 24, radius: 10 };
 
 const geometryOf = (
   window: { readonly first: number; readonly last: number; readonly width: number } | undefined,
@@ -321,12 +321,14 @@ export const StudyFretboard = (
                     r: pitch % 12 === scaleRoot ? "6" : "4.5",
                   }),
               ),
-            alternatives.map(({ string, fret }) =>
-              h.circle
-                .class("fb-alternative", spot?.string === string && spot.fret === fret && "hover")
-                .key(`a${string}/${fret}`)
-                .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: String(geo.radius + 3) }),
-            ),
+            alternatives
+              .filter(({ fret }) => fret >= geo.first && fret <= geo.last)
+              .map(({ string, fret }) =>
+                h.circle
+                  .class("fb-alternative", spot?.string === string && spot.fret === fret && "hover")
+                  .key(`a${string}/${fret}`)
+                  .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: String(geo.radius + 3) }),
+              ),
             [...spots.entries()].map(
               ([key, { beat, note, here, lit: on, playing: sounding, tier }]) =>
                 h.g
@@ -375,6 +377,7 @@ export const StudyFretboard = (
             ),
             guide &&
               arrow &&
+              [guide.from, guide.to].every(({ fret }) => fret >= geo.first && fret <= geo.last) &&
               h.g.class("fb-guide").children(
                 h.line.attrs({
                   x1: fix(arrow.x1 + ux * (geo.radius + 3)),

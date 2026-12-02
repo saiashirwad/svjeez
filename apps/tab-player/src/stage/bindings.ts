@@ -39,9 +39,9 @@ export const bindings = {
     discardTake: "Backspace",
     /** Loops the chord at the cursor, or at the start of the selection, for you to practice over; again, stops. */
     vamp: "v",
-    /** Shows or hides the fretboard under the bar; with Shift, the next mode. */
+    /** Shows or hides the fretboard at the top of the page; with Shift, the next mode. */
     fretboard: "n",
-    /** Shows or hides the whole chord chart under the bar. */
+    /** Shows or hides the whole chord chart over the footer. */
     chart: "g",
     /** Opens the study view on the measure the sidebar's Harmony tab is on; again, closes it. */
     study: "s",

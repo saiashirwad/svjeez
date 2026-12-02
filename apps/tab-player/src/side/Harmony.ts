@@ -112,6 +112,7 @@ export const Harmony = (
   const focus = shapes[study.spotlight];
   const next = study.shapeNow + 1 < shapes.length ? study.shapeNow + 1 : undefined;
   const playing = look.beat !== null;
+  const frets = reach(focus?.position, model.side.width - 32);
 
   return h.div.class("side-harmony").children(
     h.section.class("side-block").children(
@@ -162,7 +163,7 @@ export const Harmony = (
       tierOf,
       next,
       upcoming,
-      window: reach(focus?.position, model.side.width - 32),
+      window: frets,
       tuning,
       picked: model.studyNote,
       lit: study.lit,
@@ -173,6 +174,8 @@ export const Harmony = (
           ? spotsOf(
               scale.steps.map((step) => classOf(shown.root + step)),
               tuning,
+              frets.first,
+              frets.last,
             )
           : [],
       scaleRoot: shown?.root,
@@ -181,23 +184,25 @@ export const Harmony = (
       spot: look.spot,
       guide: guide && hop && { ...hop, fromName: guide.fromName, toName: guide.toName },
     }),
-    h.section.class("side-block", "side-shapes").children(
-      h.span.class("sn-label").children("Shapes"),
-      h.div.class("side-strip").children(
-        shapes.length > 0
-          ? StudyDiagrams(h, {
-              played,
-              shapes,
-              current: study.spotlight,
-              tierOf,
-              playing: look.beat,
-              chord: shown?.name,
-              strings: tuning.length,
-              compact: true,
-            })
-          : h.p.class("muted", "note").children("No fretted notes here."),
+    h.section
+      .class("side-block", "side-shapes")
+      .attrs({ "aria-label": "Shapes" })
+      .children(
+        h.div.class("side-strip").children(
+          shapes.length > 0
+            ? StudyDiagrams(h, {
+                played,
+                shapes,
+                current: study.spotlight,
+                tierOf,
+                playing: look.beat,
+                chord: shown?.name,
+                strings: tuning.length,
+                compact: true,
+              })
+            : h.p.class("muted", "note").children("No fretted notes here."),
+        ),
       ),
-    ),
     h.section
       .class("side-block")
       .children(

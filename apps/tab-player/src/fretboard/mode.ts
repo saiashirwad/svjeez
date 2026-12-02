@@ -35,7 +35,7 @@ export const changed = (state: FretboardState, change: FretboardChange): Fretboa
 };
 
 /**
- * The neck's mode, shared by the bar's toggle and the neck under it, and kept between visits. Like `Playback`, it is
+ * The neck's mode, shared by the sidebar's toggle and the neck at the top of the page, and kept between visits. Like `Playback`, it is
  * live state that isn't in any Model: `changes` streams it to whoever shows it.
  */
 export class Fretboard extends Context.Service<

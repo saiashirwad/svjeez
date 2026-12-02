@@ -146,8 +146,9 @@ export const WriteStudyAddress = Command.make(
 // Keys
 // ---------------------------------------------------------------------------
 
+// The fretboard's key is the toggle's own, which hears it in its own handler, so the page leaves it alone.
 const single = new Set([
-  ...Object.values(bindings.keys),
+  ...Object.values(bindings.keys).filter((each) => each !== bindings.keys.fretboard),
   bindings.keys.loopSelection.toUpperCase(),
   bindings.keys.practice.toUpperCase(),
   bindings.keys.vamp.toUpperCase(),
@@ -182,6 +183,10 @@ const keyMessage =
     }
     if (press.editable || press.ctrl || press.meta || press.alt) {
       return undefined;
+    }
+    // P opens the drills, which are in the Practice tab: the page shows it first.
+    if (bindings.practicePanel(press)) {
+      return message;
     }
     const takeKey =
       (press.key === bindings.keys.keepTake && !selecting) ||
@@ -664,6 +669,11 @@ export const TabPlayer = TabPlayerDef.make({
         if (bindings.commandBar(press)) {
           return $.evolve({ asking: true, side: { ...model.side, open: true, tab: "agent" } });
         }
+        if (bindings.practicePanel(press)) {
+          return model.side.open && model.side.tab === "practice"
+            ? model
+            : $.evolve({ side: { ...model.side, open: true, tab: "practice" } });
+        }
         if (bindings.history(press)) {
           // The history opens beside the sidebar's Practice tab, which has its row.
           return model.popup === "history"
@@ -1059,41 +1069,42 @@ export const TabPlayer = TabPlayerDef.make({
     const sideMarks = (sideHarmony?.study.marks ?? []).map((mark) =>
       mark.kind === "picked" ? { ...mark, color: "var(--text)" } : mark,
     );
-    const sideBodies = {
-      harmony: () =>
-        piece && drawn
+    const sidePractice = Practice(h, {
+      model,
+      passage: label,
+      takes: takes.length,
+      loop: piece && model.loop ? spanLabel(piece, model.loop) : undefined,
+      textLabel: label ?? "the piece",
+      tuning: piece ? tuningNames(piece.tuning) : [],
+      bpm: piece?.tempo ?? 100,
+      drills:
+        piece &&
+        Drills(h, {
+          key: "drills",
+          props: {
+            drills: model.drills,
+            places,
+            passage: selected,
+            passageLabel: label ?? "the piece",
+            bpm: piece.tempo,
+            sound: model.sound,
+            shown: model.side.open && model.side.tab === "practice",
+          },
+          onEmit: { Applied: ({ sound }) => TabPlayerMessage.AppliedDrill({ sound }) },
+        }),
+    });
+    const sideBody =
+      model.side.tab === "harmony"
+        ? piece && drawn
           ? Harmony(h, {
               model,
               tuning: drawn.tuning,
               harmony: sideHarmony,
             })
-          : h.div.class("side-section"),
-      practice: () =>
-        Practice(h, {
-          model,
-          passage: label,
-          takes: takes.length,
-          loop: piece && model.loop ? spanLabel(piece, model.loop) : undefined,
-          textLabel: label ?? "the piece",
-          tuning: piece ? tuningNames(piece.tuning) : [],
-          bpm: piece?.tempo ?? 100,
-          drills:
-            piece &&
-            Drills(h, {
-              key: "drills",
-              props: {
-                drills: model.drills,
-                places,
-                passage: selected,
-                passageLabel: label ?? "the piece",
-                bpm: piece.tempo,
-                sound: model.sound,
-              },
-              onEmit: { Applied: ({ sound }) => TabPlayerMessage.AppliedDrill({ sound }) },
-            }),
-        }),
-      agent: () => Agent(h, model, label),
-    };
+          : h.div.class("side-section")
+        : model.side.tab === "agent"
+          ? Agent(h, model, label)
+          : null;
 
     return h.div
       .class(
@@ -1177,7 +1188,8 @@ export const TabPlayer = TabPlayerDef.make({
           status: SyncIndicator(h, model),
           fretboard: FretboardToggle(h, {}),
           problem: error ?? model.configError ?? undefined,
-          body: sideBodies[model.side.tab](),
+          body: sideBody,
+          practice: sidePractice,
         }),
         model.study !== null &&
           shown &&

@@ -63,7 +63,7 @@ export const StudyDiagrams = (
     ? COMPACT.cell
     : Math.min(260, (dim.width - 48) / Math.max(1, shapes.length));
   const [totalWidth, totalHeight] = compact
-    ? [cell * shapes.length, TOP + Math.max(...shapes.map(rowsOf)) * FRET + 2 * COMPACT.label + 12]
+    ? [cell * shapes.length, TOP + Math.max(...shapes.map(rowsOf)) * FRET + COMPACT.label + 8]
     : [dim.width, dim.height];
   const left = (totalWidth - cell * shapes.length) / 2;
 
@@ -107,7 +107,7 @@ export const StudyDiagrams = (
             }
           }
         }
-        const lines = wrap(shape.label, compact ? 12 : 22);
+        const lines = compact ? wrap(shape.label, 14).slice(0, 1) : wrap(shape.label, 22);
 
         return h.g
           .key(`d${index}`)

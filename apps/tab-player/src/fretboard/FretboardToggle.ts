@@ -11,7 +11,7 @@ export const FretboardToggleMessage = UiSchema.TaggedEnum({
   Pressed: { change: FretboardChange },
 });
 
-/** The bar's button for the neck, and its key (N toggles it, Shift-N goes to the next mode). */
+/** The sidebar's button for the neck, and its key (N toggles it, Shift-N goes to the next mode). */
 export const FretboardToggle = Html.component({
   name: "FretboardToggle",
   props: Schema.Struct({}),

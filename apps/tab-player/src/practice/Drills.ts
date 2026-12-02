@@ -80,6 +80,8 @@ const DrillsDef = Html.component({
     bpm: Schema.Finite,
     /** What the page plays now: a new drill keeps it, and resuming one hands its mix back. */
     sound: SoundSettings,
+    /** Whether the Practice tab is on view: the panel's key (P) opens it only then, and else the page shows the tab first. */
+    shown: Schema.Boolean,
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
@@ -250,7 +252,7 @@ export const Drills = DrillsDef.make({
       $.run(SendMessage.make({ message: { _tag: "DeleteDrill", drill: id } })),
     EndedRamp: ($) => $.evolve({ active: null }),
   },
-  subscriptions: ({ model }) => [
+  subscriptions: ({ model, props }) => [
     Subscription.make(
       "player",
       Stream.unwrap(Effect.map(Effect.service(Playback), (playback) => playback.changes)).pipe(
@@ -265,7 +267,7 @@ export const Drills = DrillsDef.make({
       (press) =>
         press.key === "Escape" && model.active
           ? DrillsMessage.EndedRamp()
-          : bindings.practicePanel(press) && !press.editable
+          : bindings.practicePanel(press) && !press.editable && props.shown
             ? DrillsMessage.PressedDrillKey()
             : undefined,
       { preventDefault: true },

@@ -30,7 +30,7 @@ export const FretboardMessage = UiSchema.TaggedEnum({
 });
 
 /**
- * The neck under the bar: the strings of the tuning, frets 0 to 15, the beat's notes as filled dots and, by mode,
+ * The neck docked at the top of the page: the strings of the tuning, frets 0 to 15, the beat's notes as filled dots and, by mode,
  * the chord's tones or the scale across the neck. It follows the beat playing, or the selection's first beat when
  * stopped, and hears the player and its mode itself, so playing re-renders the neck and not the page.
  */

@@ -458,6 +458,17 @@ describe("the Practice tab", () => {
       s.resolve(ControlPlayer, Component.noop);
     }).pipe(Effect.scoped, Effect.runPromise));
 
+  test("P shows the Practice tab first, where the drills open", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ClickedCollapseSide());
+      s.send(key("p"));
+      expect(s.model.side).toMatchObject({ open: true, tab: "practice" });
+      s.send(key("p"));
+      expect(s.model.side).toMatchObject({ open: true, tab: "practice" });
+    }).pipe(Effect.scoped, Effect.runPromise));
+
   test("the history key opens the history beside the Practice tab", () =>
     Effect.gen(function* () {
       const s = yield* start();

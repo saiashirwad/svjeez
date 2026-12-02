@@ -20,6 +20,7 @@ const props = {
   passageLabel: "m. 1–2",
   bpm: 100,
   sound: DEFAULT_SOUND,
+  shown: true,
 };
 
 describe("the tempo ramp", () => {
