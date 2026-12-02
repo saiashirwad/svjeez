@@ -14,7 +14,11 @@ export const SyncIndicator = (
     .attrs({ role: "status", title: "Edits are kept here and sent when the server is back" })
     .children(
       h.span.class("dot"),
-      model.waiting === 0
-        ? "Offline"
-        : `Offline — ${model.waiting} ${model.waiting === 1 ? "change" : "changes"} waiting`,
+      h.span
+        .class("sync-text")
+        .children(
+          model.waiting === 0
+            ? "Offline"
+            : `Offline — ${model.waiting} ${model.waiting === 1 ? "change" : "changes"} waiting`,
+        ),
     );

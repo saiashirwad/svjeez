@@ -284,6 +284,13 @@ textarea {
   border-radius: 50%;
   background: currentColor;
 }
+/* The words keep their own box, so they clip with an ellipsis instead of widening the header. */
+.sync-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .sync.offline {
   color: var(--text);
 }
@@ -1153,6 +1160,14 @@ kbd {
   z-index: 1;
   gap: 8px;
 }
+/* The piece menu lives in the sidebar, whose grip and sticky footers paint over a scrim below them: the scrim rises
+   just enough to catch their clicks, and the menu stays on top of it. */
+.side .scrim {
+  z-index: 2;
+}
+.side .panel.drop {
+  z-index: 3;
+}
 .stack-v {
   display: flex;
   flex-direction: column;
@@ -1464,12 +1479,14 @@ button.row:hover {
   line-height: 16px;
   text-align: center;
 }
+/* Docked left of the sidebar, so neither it nor the rail covers the takes; over the footer, under the study view. */
 .takes {
   position: fixed;
   top: 60px;
-  right: 16px;
-  z-index: 10;
+  right: calc(var(--side-w, 44px) + 16px);
+  z-index: 11;
   width: 280px;
+  max-width: min(280px, calc(100vw - var(--side-w, 44px) - 32px));
   gap: 8px;
 }
 .take-head {
@@ -2395,6 +2412,10 @@ button.row:hover {
 .side.rail .side-lead {
   order: 0;
 }
+/* Alone on the rail, the library toggle is centred: no margin off its right edge. */
+.side.rail .lead {
+  margin-right: 0;
+}
 .side.rail .rail-tabs {
   order: 1;
   flex-direction: column;
@@ -2442,6 +2463,12 @@ button.row:hover {
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Offline, the words give way to the title: they stay on one line and take at most half the header. */
+.side-head .sync {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
 }
 /* The open sidebar's top strip: the very first thing in it, so the tabs carry the top edge's own padding. */
 .side-tabs {
@@ -2652,11 +2679,6 @@ button.row:hover {
   display: block;
   padding: 8px 16px 4px;
   border-bottom: 1px solid var(--hair);
-}
-.study-fretboard.compact .fb-tools {
-  justify-content: flex-start;
-  height: 24px;
-  margin-bottom: 4px;
 }
 .study-fretboard.compact svg {
   width: 100%;
