@@ -54,6 +54,8 @@ import { MeasureFrame } from "../stage/Stage.ts";
 import { momentsOf } from "../study/harmony.ts";
 import { Study, STUDY_SIZE, STUDY_WIDTH } from "../study/Study.ts";
 import { roomOf } from "../study/StudyDegrees.ts";
+import { bracketRoomOf } from "../study/StudyShapes.ts";
+import { shapesOf } from "../study/shapes.ts";
 import { Chart } from "./Chart.ts";
 import { auditionOf, textGesture, toolGesture } from "./edit.ts";
 import { initialModel, PLAIN_STUDY, TabPlayerMessage, TabPlayerModel } from "./state.ts";
@@ -261,6 +263,13 @@ const TabPlayerDef = Html.component({
               ({ measure }) => measure >= from && measure <= to,
             ),
           ),
+          roomAbove: bracketRoomOf(
+            shapesOf(
+              momentsOf(parsed.success, drawn.tuning)
+                .filter(({ measure }) => measure >= from && measure <= to)
+                .flatMap(({ notes }) => notes),
+            ),
+          ),
         };
       },
     },
@@ -284,6 +293,7 @@ const TabPlayerDef = Html.component({
           fill: false,
           firstMeasure: 0,
           roomBelow: 0,
+          roomAbove: 0,
           layers: model.layers.flatMap(({ id, span }) => {
             const range = span === "all" ? ("all" as const) : beatsOfSpan(shown.piece, span);
 
@@ -738,6 +748,14 @@ export const TabPlayer = TabPlayerDef.make({
       ClickedStudyChord: ({ index }) =>
         $.evolve({
           studyLook: { ...model.studyLook, chord: index, scale: null, degrees: [], guide: null },
+        }),
+      HoveredStudyShape: ({ shape }) => $.evolve({ studyLook: { ...model.studyLook, shape } }),
+      ClickedStudyShape: ({ shape }) =>
+        $.evolve({
+          studyLook: {
+            ...model.studyLook,
+            pinned: model.studyLook.pinned === shape ? null : shape,
+          },
         }),
       ChangedStudyDots: ({ dots }) => $.evolve({ studyLook: { ...model.studyLook, dots } }),
       HoveredStudySpot: ({ spot }) => $.evolve({ studyLook: { ...model.studyLook, spot } }),

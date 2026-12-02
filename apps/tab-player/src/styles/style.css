@@ -2102,39 +2102,24 @@ button.row:hover {
   font-size: 12px;
   white-space: nowrap;
 }
-/* A hand shape is a soft box behind the dots: faint, firm for the one now, dashed for the one next. */
-.fb-shape rect {
-  fill: color-mix(in srgb, var(--muted) 7%, transparent);
-  stroke: color-mix(in srgb, var(--muted) 35%, transparent);
-  stroke-width: 1;
-  transition:
-    fill var(--ease),
-    stroke var(--ease);
-}
-.fb-shape text {
-  fill: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.8;
-}
-.fb-shape.current rect {
-  fill: color-mix(in srgb, var(--text) 5%, transparent);
-  stroke: var(--text);
-  stroke-width: 1.5;
-}
-.fb-shape.current text {
-  fill: var(--text);
-  opacity: 1;
-}
-.fb-shape.next rect {
+/* A hand shape's position is a thin bracket along the fret numbers: firm for the one now, dashed and faint for the next. */
+.fb-span path {
   fill: none;
-  stroke: var(--text);
-  stroke-dasharray: 5 4;
-  stroke-width: 1.5;
+  stroke: var(--muted);
+  stroke-linejoin: round;
+  stroke-width: 1.25;
 }
-.fb-shape.next text {
-  fill: var(--text);
-  opacity: 0.8;
+.fb-span text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.fb-span.next path {
+  stroke-dasharray: 4 3;
+  opacity: 0.55;
+}
+.fb-span.next text {
+  opacity: 0.55;
 }
 .fb-fret,
 .fb-string {
@@ -2160,12 +2145,12 @@ button.row:hover {
   fill: none;
   stroke: var(--muted);
   stroke-width: 1.25;
-  opacity: 0.6;
+  opacity: 0.3;
 }
 .fb-ghost.root {
   stroke: var(--root);
   stroke-width: 2;
-  opacity: 1;
+  opacity: 0.5;
 }
 .fb-alternative.hover {
   fill: color-mix(in srgb, var(--accent) 25%, transparent);
@@ -2209,11 +2194,35 @@ button.row:hover {
 .fb-note.root text {
   fill: var(--root);
 }
+/* Three tiers: the note now is solid, the notes of the current shape are the soft pastel, the rest are dim. */
+.fb-note.shape .fb-dot {
+  fill: color-mix(in srgb, currentColor 12%, var(--background));
+}
+.fb-note.rest {
+  opacity: 0.4;
+}
+.fb-note.now .fb-dot {
+  fill: currentColor;
+  stroke: currentColor;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.fb-note.now.root .fb-dot {
+  fill: var(--root);
+  stroke: var(--root);
+}
+.fb-note.now text,
+.fb-note.now.root text {
+  fill: #fff;
+}
 .fb-note.other {
   opacity: 0.45;
 }
 .fb-note.dim {
   opacity: 0.25;
+}
+.fb-note.rest.lit,
+.fb-note.now {
+  opacity: 1;
 }
 .fb-note.lit .fb-dot {
   fill: color-mix(in srgb, currentColor 30%, var(--background));
@@ -2295,6 +2304,46 @@ button.row:hover {
 .sd-note {
   pointer-events: all;
 }
+.study-tab .study-shapes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+.sh-bracket {
+  pointer-events: all;
+  cursor: pointer;
+}
+.sh-bracket rect {
+  fill: transparent;
+}
+.sh-bracket text {
+  fill: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sh-bracket path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.25;
+}
+.sh-bracket.current text {
+  fill: var(--text);
+}
+.sh-bracket.current path {
+  stroke: var(--text);
+}
+.sh-bracket:hover text {
+  fill: var(--text);
+}
+.sh-bracket:hover path {
+  stroke: var(--text);
+  stroke-width: 1.75;
+}
 .sd-note rect {
   fill: transparent;
   cursor: pointer;
@@ -2314,6 +2363,18 @@ button.row:hover {
 }
 .sd-note.root text {
   fill: var(--root);
+}
+.sd-note.rest {
+  opacity: 0.4;
+}
+.sd-note.shape {
+  opacity: 0.8;
+}
+.sd-note.now text {
+  font-weight: 700;
+}
+.sd-note.rest.lit {
+  opacity: 1;
 }
 .sd-note.dim {
   opacity: 0.3;

@@ -27,6 +27,8 @@ export interface RenderInput {
   readonly firstMeasure?: number;
   /** Pixels kept under each line's bottom string, before the rhythm. */
   readonly roomBelow?: number;
+  /** Pixels kept above each line's top string, under the chord symbols. */
+  readonly roomAbove?: number;
 }
 
 /** One line of the tab, drawn on its own. */
@@ -154,6 +156,7 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
             ...(input.notes && { notes: input.notes }),
             firstMeasure: input.firstMeasure ?? 0,
             roomBelow: input.roomBelow ?? 0,
+            roomAbove: input.roomAbove ?? 0,
             play: { start: 0, bpm: input.bpm },
           } satisfies TabProps;
           // Each measure asks for the share of the room left over, so one line of them reaches the right margin.

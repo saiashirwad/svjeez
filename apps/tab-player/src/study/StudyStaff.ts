@@ -19,7 +19,7 @@ export const StaffMark = Schema.Struct({
   /** The beat's number in the drawing, from 0. */
   beat: Schema.Int,
   string: Schema.Int,
-  kind: Schema.Literals(["lit", "picked"]),
+  kind: Schema.Literals(["lit", "picked", "shape"]),
   /** A CSS color. */
   color: Schema.String,
 });

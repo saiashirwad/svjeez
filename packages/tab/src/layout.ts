@@ -107,6 +107,8 @@ export interface LayoutOptions {
   readonly extentOf: (beat: Beat) => Extent;
   /** Pixels kept free under the bottom string of each line, before the rhythm. */
   readonly roomBelow?: number;
+  /** Pixels kept free above the top string of each line, under the chord symbols. */
+  readonly roomAbove?: number;
 }
 
 /** The space between two strings, in whole pixels so lines land on the pixel grid. */
@@ -229,6 +231,7 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
     const named = beats.some((beat) => beat.chord !== undefined && beat.chord !== "-");
     const chordAt = named ? floor + 0.5 * size + 1 : undefined;
     floor += named ? SPACING.chord * size : 0;
+    floor += options.roomAbove ?? 0;
     const band = y;
     const top = Math.round(y + floor + SPACING.above * size);
     y =

@@ -28,6 +28,7 @@ import { StudyDegrees } from "./StudyDegrees.ts";
 import { StudyNote } from "./StudyNote.ts";
 import { StudyFretboard } from "./StudyFretboard.ts";
 import { shapeAt, shapesOf } from "./shapes.ts";
+import { StudyShapes } from "./StudyShapes.ts";
 import { StudyStaff } from "./StudyStaff.ts";
 import type { StaffMark } from "./StudyStaff.ts";
 
@@ -124,6 +125,24 @@ export const Study = (
     ),
   );
   const shapeNow = beatNow === undefined ? 0 : shapeAt(shapes, beatNow);
+  // A bracket hovered or pinned lights its shape, over the one now.
+  const override = look.shape ?? look.pinned;
+  const spotlight = override ?? shapeNow;
+  const focus = shapes[spotlight];
+  // The note now: those playing, else the one picked, else the first.
+  const first = lineOf(mine)[0];
+  const now =
+    look.beat !== null
+      ? { beat: look.beat, string: undefined }
+      : picked
+        ? { beat: picked.index, string: picked.note.string }
+        : first && { beat: first.index, string: first.note.string };
+  const tierOf = (beat: number, string: number) =>
+    now?.beat === beat && (now.string === undefined || now.string === string)
+      ? ("now" as const)
+      : focus && beat >= focus.beats.first && beat <= focus.beats.last
+        ? ("shape" as const)
+        : ("rest" as const);
   // The chord shown: the one picked, else the one the picked note or the playing beat is in, else the first.
   const chosen =
     look.chord ?? [picked?.index, look.beat].map(chordAt).find((index) => index >= 0) ?? 0;
@@ -158,6 +177,22 @@ export const Study = (
           : [],
       ),
     ),
+    ...(override === null
+      ? []
+      : (focus?.notes ?? []).flatMap((at) => {
+          const note = played[at];
+
+          return note
+            ? [
+                {
+                  beat: note.index - base,
+                  string: note.note.string,
+                  kind: "shape" as const,
+                  color: "var(--text)",
+                },
+              ]
+            : [];
+        })),
     ...(picked
       ? [
           {
@@ -247,8 +282,12 @@ export const Study = (
         shapes,
         fingers,
         dots: look.dots,
-        current: shapeNow,
-        next: look.beat !== null && shapeNow + 1 < shapes.length ? shapeNow + 1 : undefined,
+        current: spotlight,
+        tierOf,
+        next:
+          look.beat !== null && override === null && shapeNow + 1 < shapes.length
+            ? shapeNow + 1
+            : undefined,
         tuning,
         picked: model.studyNote,
         lit,
@@ -287,6 +326,15 @@ export const Study = (
               approaches,
               fingers,
               dots: look.dots,
+              tierOf,
+            }),
+          staff &&
+            StudyShapes(h, {
+              drawing: staff,
+              moments: mine,
+              shapes,
+              current: spotlight,
+              pinned: look.pinned === spotlight && look.shape === null,
             }),
         ),
       ),

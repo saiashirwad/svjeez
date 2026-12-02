@@ -17,6 +17,7 @@ const CELL = (WIDTH - NUT - 24) / (LAST - FIRST + 1);
 const TOP = 20;
 const GAP = 50;
 const RADIUS = 14;
+const TIERS = ["now", "shape", "rest"] as const;
 const MARKS = [3, 5, 7, 9, 12];
 
 const fix = (value: number) => String(Math.round(value * 10) / 10);
@@ -38,6 +39,8 @@ export const StudyFretboard = (
     readonly fingers: ReadonlyMap<string, { readonly finger: number; readonly guide: boolean }>;
     readonly dots: "degrees" | "fingers";
     readonly current: number;
+    /** How strongly a note reads: the current one, the ones of the current shape, the rest. */
+    readonly tierOf: (beat: number, string: number) => "now" | "shape" | "rest";
     readonly next: number | undefined;
     readonly tuning: ReadonlyArray<string>;
     readonly picked: { readonly beat: number; readonly string: number } | null;
@@ -69,6 +72,7 @@ export const StudyFretboard = (
   const {
     moments,
     shapes,
+    tierOf,
     fingers,
     dots,
     current,
@@ -97,6 +101,7 @@ export const StudyFretboard = (
       readonly here: boolean;
       readonly lit: boolean;
       readonly playing: boolean;
+      readonly tier: "now" | "shape" | "rest";
     }
   >();
 
@@ -110,6 +115,7 @@ export const StudyFretboard = (
         here: picked?.beat === moment.index && picked.string === string,
         lit: lit.has(`${moment.index}/${string}`),
         playing: playing === moment.index,
+        tier: tierOf(moment.index, string),
       };
       const kept = spots.get(key);
 
@@ -122,32 +128,31 @@ export const StudyFretboard = (
                 here: kept.here || found.here,
                 lit: kept.lit || found.lit,
                 playing: kept.playing || found.playing,
+                tier: TIERS.indexOf(kept.tier) < TIERS.indexOf(found.tier) ? kept.tier : found.tier,
               }
             : found,
         );
       }
     }
   }
-  // Each shape's box: the four frets of its position and the strings it uses. Boxes that overlap in frets step inward.
-  const boxes: Array<{ shape: Shape; index: number; level: number; left: number; right: number }> =
-    [];
-
-  for (const [index, shape] of shapes.entries()) {
-    // The four frets of its position, and the stretch past them.
+  // Each shape's position is a thin bracket along the fret numbers: the four frets it covers, and its numeral.
+  const spans = shapes.flatMap((shape, index) => {
     const [first, last] = [
-      Math.min(shape.position, shape.frets.min),
-      Math.max(shape.position + 3, shape.frets.max),
+      Math.max(FIRST, Math.min(shape.position, shape.frets.min)),
+      Math.min(LAST, Math.max(shape.position + 3, shape.frets.max)),
     ];
-    const left = NUT + (Math.max(first, FIRST) - FIRST) * CELL;
-    const right = NUT + (Math.min(last, LAST) - FIRST + 1) * CELL;
-    const level = [0, 1, 2].find(
-      (each) => !boxes.some((box) => box.level === each && box.left < right && left < box.right),
-    );
 
-    if (last >= FIRST && first <= LAST) {
-      boxes.push({ shape, index, level: level ?? 0, left, right });
-    }
-  }
+    return index === current || index === next
+      ? [
+          {
+            shape,
+            index,
+            left: NUT + (first - FIRST) * CELL + 4,
+            right: NUT + (last - FIRST + 1) * CELL - 4,
+          },
+        ]
+      : [];
+  });
   const arrow = guide && {
     x1: x(guide.from.fret),
     y1: y(guide.from.string),
@@ -177,29 +182,23 @@ export const StudyFretboard = (
     h.svg
       .attrs({
         preserveAspectRatio: "xMidYMid meet",
-        viewBox: `0 0 ${WIDTH} ${bottom + 40}`,
+        viewBox: `0 0 ${WIDTH} ${bottom + 64}`,
         role: "img",
         "aria-label": "The measure's notes on the neck, frets 2 to 12",
       })
       .children(
-        boxes.map(({ shape, index, level, left, right }) => {
-          const pad = 30 - level * 5;
-          const top = Math.max(2, y(shape.strings.min) - pad);
-          const inset = 3 + level * 4;
+        spans.map(({ shape, index, left, right }) => {
+          const base = bottom + 44;
 
           return h.g
             .key(`b${index}`)
-            .class("fb-shape", index === current && "current", index === next && "next")
+            .class("fb-span", index === current ? "current" : "next")
             .children(
-              h.rect.attrs({
-                x: fix(left + inset),
-                y: fix(top),
-                width: fix(right - left - 2 * inset),
-                height: fix(y(shape.strings.max) + pad - top),
-                rx: "12",
+              h.path.attrs({
+                d: `M${fix(left)} ${fix(base - 5)}V${fix(base)}H${fix(right)}V${fix(base - 5)}`,
               }),
               h.svgText
-                .attrs({ x: fix(left + inset + 10), y: fix(top + 15) })
+                .attrs({ x: fix((left + right) / 2), y: fix(base + 14), "text-anchor": "middle" })
                 .children(romanOf(shape.position)),
             );
         }),
@@ -268,11 +267,12 @@ export const StudyFretboard = (
             .key(`a${string}/${fret}`)
             .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: String(RADIUS + 3) }),
         ),
-        [...spots.entries()].map(([key, { beat, note, here, lit: on, playing: sounding }]) =>
+        [...spots.entries()].map(([key, { beat, note, here, lit: on, playing: sounding, tier }]) =>
           h.g
             .key(key)
             .class(
               "fb-note",
+              tier,
               note.role,
               note.degree === "R" && "root",
               here && "picked",

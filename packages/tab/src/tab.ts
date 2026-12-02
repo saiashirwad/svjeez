@@ -397,6 +397,7 @@ export const lookOf = (props: TabProps): Look => {
     gutter: widestName + 0.6 * size,
     extentOf: extentOf(face, metrics, halfOf, lead),
     ...(props.roomBelow !== undefined && { roomBelow: props.roomBelow }),
+    ...(props.roomAbove !== undefined && { roomAbove: props.roomAbove }),
   });
   const whole = props.play && (4 * 60) / props.play.bpm;
   const length = score.measures
@@ -538,6 +539,7 @@ export const tabRows = (props: TabProps): TabRows => {
     dx,
     props.firstMeasure ?? 0,
     props.roomBelow ?? 0,
+    props.roomAbove ?? 0,
   ]);
   const cursor = cssOf(inks.cursor.paint);
   const measure = cssOf(inks.measure.paint);

@@ -51,9 +51,11 @@ export const StudyDegrees = (
     /** The finger on each note by "beat/string", and which row under the notes to show: a guide-finger shift reads "–2". */
     readonly fingers: ReadonlyMap<string, { readonly finger: number; readonly guide: boolean }>;
     readonly dots: "degrees" | "fingers";
+    /** How strongly a note reads: the current one, the ones of the current shape, the rest. */
+    readonly tierOf: (beat: number, string: number) => "now" | "shape" | "rest";
   },
 ) => {
-  const { drawing, moments, picked, lit, groups, approaches, fingers, dots } = options;
+  const { drawing, moments, picked, lit, groups, approaches, fingers, dots, tierOf } = options;
   const { beats } = drawing.timeline;
 
   if (beats.length !== moments.length) {
@@ -113,6 +115,7 @@ export const StudyDegrees = (
                 .key(`${note.string}`)
                 .class(
                   "sd-note",
+                  tierOf(moment.index, note.string),
                   role,
                   degree === "R" && "root",
                   here && "picked",
