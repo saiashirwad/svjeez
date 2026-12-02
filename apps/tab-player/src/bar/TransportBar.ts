@@ -259,155 +259,198 @@ export const TransportBar = Html.component({
       .class("bar")
       .attr("role", "toolbar")
       .children(
-        // Three zones: playing and where you are on the left, the song map in the middle, and on the right the
-        // tempo, practice and sound, then the view and editing.
-        h.div.class("zone").children(
-          h.slots.lead,
-          h.div.class("group").children(
-            IconButton(h, {
-              label: "Back to start",
-              icon: "skipBack",
-              onClick: TransportBarMessage.ClickedSkipBack(),
+        // Two rows. The first has two zones: playing and where you are on the left, and on the right the tempo,
+        // practice and sound, then the view and editing. The second is the song map, across the whole width.
+        h.div.class("bar-row").children(
+          h.div.class("zone").children(
+            h.slots.lead,
+            h.div.class("group").children(
+              IconButton(h, {
+                label: "Back to start",
+                icon: "skipBack",
+                onClick: TransportBarMessage.ClickedSkipBack(),
+              }),
+              h.button
+                .class("play")
+                .attrs({
+                  type: "button",
+                  title: "Play / pause (Space). ← → step a beat",
+                  "aria-label": playing ? "Pause" : "Play",
+                })
+                .on("click", TransportBarMessage.ClickedPlayButton())
+                .children(Icon(h, playing ? "pause" : "play")),
+            ),
+            // Where you are, in the piece's own terms: the measure. The song map's tip gives the time.
+            h.output
+              .class("time")
+              .attr("aria-label", "Measure")
+              .children(
+                h.span.class("now").children(String(current + 1).padStart(digits, "0")),
+                h.span
+                  .class("muted")
+                  .children(`/ ${String(measures.length).padStart(digits, "0")}`),
+              ),
+            // The chord in effect, large, and the next one after it.
+            h.div
+              .class("now-chord", playing && "playing")
+              .attr("aria-label", "Chord")
+              .children(
+                now && h.b.children(chordText(now)),
+                next && h.span.class("muted").children(`→ ${chordText(next)}`),
+              ),
+            h.slots.selection,
+            h.slots.vamp,
+          ),
+          h.div.class("zone", "right").children(
+            ValueChip(h, {
+              key: "tempo",
+              props: {
+                label: "Tempo",
+                unit: "bpm",
+                value: Math.round(bpm * rate),
+                min: 30,
+                max: 240,
+              },
+              onEmit: { Adjusted: ({ value }) => TransportBarMessage.AdjustedTempoChip({ value }) },
             }),
-            h.button
-              .class("play")
-              .attrs({
-                type: "button",
-                title: "Play / pause (Space). ← → step a beat",
-                "aria-label": playing ? "Pause" : "Play",
-              })
-              .on("click", TransportBarMessage.ClickedPlayButton())
-              .children(Icon(h, playing ? "pause" : "play")),
-          ),
-          // Where you are, in the piece's own terms: the measure. The song map's tip gives the time.
-          h.output
-            .class("time")
-            .attr("aria-label", "Measure")
-            .children(
-              h.span.class("now").children(String(current + 1).padStart(digits, "0")),
-              h.span.class("muted").children(`/ ${String(measures.length).padStart(digits, "0")}`),
-            ),
-          // The chord in effect, large, and the next one after it.
-          h.div
-            .class("now-chord", playing && "playing")
-            .attr("aria-label", "Chord")
-            .children(
-              now && h.b.children(chordText(now)),
-              next && h.span.class("muted").children(`→ ${chordText(next)}`),
-            ),
-          h.slots.selection,
-          h.slots.vamp,
-        ),
-        // The song map: a segment per span of one chord, as wide as it is long but never narrower than its label.
-        // Played spans are shaded, the one playing filled as far as it has played, and the loop outlined. When the
-        // spans don't fit, the strip scrolls and keeps the one playing in the middle.
-        h.div
-          .class("map")
-          .attrs({
-            role: "slider",
-            tabindex: "0",
-            "aria-label": "Position",
-            "aria-valuemin": "0",
-            "aria-valuemax": String(duration),
-            "aria-valuenow": String(time),
-            "aria-valuetext": clock(time),
-          })
-          .on(
-            "keydown",
-            ({ key, shift }) =>
-              stepOf(key) === 0
-                ? undefined
-                : TransportBarMessage.PressedScrubberKey({ key, shift }),
-            { preventDefault: true },
-          )
-          .onMount(
-            ScrollStrip({ current: playingSpan, playing, time, resume }).pipe(
-              Mount.map((fact) =>
-                fact._tag === "Pressed"
-                  ? TransportBarMessage.PressedMap({ time: fact.time })
-                  : fact._tag === "Moved"
-                    ? TransportBarMessage.MovedOverMap({
-                        time: fact.time,
-                        x: fact.x,
-                        held: fact.held,
-                      })
-                    : TransportBarMessage.LeftMap(),
-              ),
-            ),
-          )
-          .children(
-            h.div.class("map-scroll").children(
-              h.div.class("map-track").children(
-                spans.map((span, index) => {
-                  const { start, end, chord } = span;
-                  const text = chord === null ? "" : chordText(chord);
-                  const length = end - start;
-                  const share = (at: number) =>
-                    length > 0 ? Num.clamp((at - start) / length, { minimum: 0, maximum: 1 }) : 0;
-                  const looped = loop !== null && loop[0] < end && loop[1] > start;
-                  const where =
-                    span.measure === span.last
-                      ? `m. ${span.measure + 1}`
-                      : `m. ${span.measure + 1}–${span.last + 1}`;
-
-                  return h.div
-                    .key(String(start))
-                    .class(
-                      "map-seg",
-                      index < playingSpan ? "past" : index === playingSpan ? "now" : "next",
-                      looped && "looped",
-                      looped && loop[0] >= start && "loop-start",
-                      looped && loop[1] <= end && "loop-end",
-                    )
-                    .attrs({
-                      "data-start": String(start),
-                      "data-end": String(end),
-                      style: [
-                        `flex-grow: ${length}`,
-                        `--played: ${share(time) * 100}%`,
-                        loop && `--loop-from: ${share(loop[0]) * 100}%`,
-                        loop && `--loop-to: ${(1 - share(loop[1])) * 100}%`,
-                      ]
-                        .filter(Boolean)
-                        .join("; "),
-                    })
-                    .children(
-                      chord !== null &&
-                        h.button
-                          .class("map-chord")
-                          .attrs({
-                            type: "button",
-                            tabindex: "-1",
-                            title: `Vamp on ${text} (${where})`,
-                          })
-                          .on(
-                            "click",
-                            TransportBarMessage.ClickedMapChord({
-                              measure: span.measure,
-                              mark: span.mark,
-                            }),
-                          )
-                          .children(text),
-                    );
-                }),
-              ),
-            ),
-            hover !== null &&
-              h.div
-                .class("tip")
-                .attr("style", `left: ${hover.x}px`)
-                .children(
-                  clock(hover.time),
-                  tipChord && ` ${chordText(tipChord)}`,
-                  tipMeasure && h.span.class("muted").children(` m. ${tipMeasure.index + 1}`),
+            h.div.class("group").children(
+              IconButton(h, {
+                label: loopLabel,
+                icon: "repeat",
+                active: loop !== null,
+                onClick: TransportBarMessage.ClickedLoop(),
+              }),
+              loop &&
+                h.span.class("loop-range").children(
+                  `${clock(loop[0])}–${clock(loop[1])}`,
+                  IconButton(h, {
+                    label: "Clear loop",
+                    icon: "x",
+                    small: true,
+                    onClick: TransportBarMessage.ClickedClearLoop(),
+                  }),
                 ),
+            ),
+            h.slots.practice,
+            h.slots.sound,
+            h.slots.sync,
+            h.span.class("divider"),
+            h.div.class("group").children(h.slots.view, h.slots.settings),
+            h.slots.tail,
           ),
-        IconButton(h, {
-          label: `Show the whole chart (${bindings.hints.chart})`,
-          icon: "chevronDown",
-          active: chart,
-          onClick: TransportBarMessage.ToggledChart(),
-        }),
+        ),
+        h.div.class("bar-map").children(
+          // The song map: a segment per span of one chord, as wide as it is long but never narrower than its label.
+          // Played spans are shaded, the one playing filled as far as it has played, and the loop outlined. When the
+          // spans don't fit, the strip scrolls and keeps the one playing in the middle.
+          h.div
+            .class("map")
+            .attrs({
+              role: "slider",
+              tabindex: "0",
+              "aria-label": "Position",
+              "aria-valuemin": "0",
+              "aria-valuemax": String(duration),
+              "aria-valuenow": String(time),
+              "aria-valuetext": clock(time),
+            })
+            .on(
+              "keydown",
+              ({ key, shift }) =>
+                stepOf(key) === 0
+                  ? undefined
+                  : TransportBarMessage.PressedScrubberKey({ key, shift }),
+              { preventDefault: true },
+            )
+            .onMount(
+              ScrollStrip({ current: playingSpan, playing, time, resume }).pipe(
+                Mount.map((fact) =>
+                  fact._tag === "Pressed"
+                    ? TransportBarMessage.PressedMap({ time: fact.time })
+                    : fact._tag === "Moved"
+                      ? TransportBarMessage.MovedOverMap({
+                          time: fact.time,
+                          x: fact.x,
+                          held: fact.held,
+                        })
+                      : TransportBarMessage.LeftMap(),
+                ),
+              ),
+            )
+            .children(
+              h.div.class("map-scroll").children(
+                h.div.class("map-track").children(
+                  spans.map((span, index) => {
+                    const { start, end, chord } = span;
+                    const text = chord === null ? "" : chordText(chord);
+                    const length = end - start;
+                    const share = (at: number) =>
+                      length > 0 ? Num.clamp((at - start) / length, { minimum: 0, maximum: 1 }) : 0;
+                    const looped = loop !== null && loop[0] < end && loop[1] > start;
+                    const where =
+                      span.measure === span.last
+                        ? `m. ${span.measure + 1}`
+                        : `m. ${span.measure + 1}–${span.last + 1}`;
+
+                    return h.div
+                      .key(String(start))
+                      .class(
+                        "map-seg",
+                        index < playingSpan ? "past" : index === playingSpan ? "now" : "next",
+                        looped && "looped",
+                        looped && loop[0] >= start && "loop-start",
+                        looped && loop[1] <= end && "loop-end",
+                      )
+                      .attrs({
+                        "data-start": String(start),
+                        "data-end": String(end),
+                        style: [
+                          `flex-grow: ${length}`,
+                          `--played: ${share(time) * 100}%`,
+                          loop && `--loop-from: ${share(loop[0]) * 100}%`,
+                          loop && `--loop-to: ${(1 - share(loop[1])) * 100}%`,
+                        ]
+                          .filter(Boolean)
+                          .join("; "),
+                      })
+                      .children(
+                        chord !== null &&
+                          h.button
+                            .class("map-chord")
+                            .attrs({
+                              type: "button",
+                              tabindex: "-1",
+                              title: `Vamp on ${text} (${where})`,
+                            })
+                            .on(
+                              "click",
+                              TransportBarMessage.ClickedMapChord({
+                                measure: span.measure,
+                                mark: span.mark,
+                              }),
+                            )
+                            .children(text),
+                      );
+                  }),
+                ),
+              ),
+              hover !== null &&
+                h.div
+                  .class("tip")
+                  .attr("style", `left: ${hover.x}px`)
+                  .children(
+                    clock(hover.time),
+                    tipChord && ` ${chordText(tipChord)}`,
+                    tipMeasure && h.span.class("muted").children(` m. ${tipMeasure.index + 1}`),
+                  ),
+            ),
+          IconButton(h, {
+            label: `Show the whole chart (${bindings.hints.chart})`,
+            icon: "chevronDown",
+            active: chart,
+            onClick: TransportBarMessage.ToggledChart(),
+          }),
+        ),
         chart && [
           h.div.class("scrim").on("click", TransportBarMessage.ClosedChart()),
           // The whole chart, as a lead sheet: a bar per measure, numbered, with every chord written in it. A click
@@ -493,43 +536,6 @@ export const TransportBar = Html.component({
               ),
             ),
         ],
-        h.div.class("zone", "right").children(
-          ValueChip(h, {
-            key: "tempo",
-            props: {
-              label: "Tempo",
-              unit: "bpm",
-              value: Math.round(bpm * rate),
-              min: 30,
-              max: 240,
-            },
-            onEmit: { Adjusted: ({ value }) => TransportBarMessage.AdjustedTempoChip({ value }) },
-          }),
-          h.div.class("group").children(
-            IconButton(h, {
-              label: loopLabel,
-              icon: "repeat",
-              active: loop !== null,
-              onClick: TransportBarMessage.ClickedLoop(),
-            }),
-            loop &&
-              h.span.class("loop-range").children(
-                `${clock(loop[0])}–${clock(loop[1])}`,
-                IconButton(h, {
-                  label: "Clear loop",
-                  icon: "x",
-                  small: true,
-                  onClick: TransportBarMessage.ClickedClearLoop(),
-                }),
-              ),
-          ),
-          h.slots.practice,
-          h.slots.sound,
-          h.slots.sync,
-          h.span.class("divider"),
-          h.div.class("group").children(h.slots.view, h.slots.settings),
-          h.slots.tail,
-        ),
       );
   },
 });

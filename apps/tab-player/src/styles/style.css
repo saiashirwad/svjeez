@@ -46,6 +46,10 @@
   --pad: 8px;
   --radius-lg: 10px;
   --h: 28px;
+  /* The header: a row of controls, and under it the song map. Everything docked under the header starts at --bar-h. */
+  --bar-row: 52px;
+  --bar-map: 38px;
+  --bar-h: calc(var(--bar-row) + var(--bar-map));
   --radius: 6px;
   --ease: 120ms ease;
   font-family: "Geist", system-ui, sans-serif;
@@ -88,14 +92,28 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 10;
-  height: 52px;
-  padding: 0 20px;
+  height: var(--bar-h);
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
   background: var(--background);
   border-bottom: 1px solid var(--hair);
   white-space: nowrap;
+}
+/* Two rows under one hairline: the player and its tools, then the song map across the whole width. */
+.bar-row,
+.bar-map {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 20px;
+}
+.bar-row {
+  height: var(--bar-row);
+}
+.bar-map {
+  height: var(--bar-map);
+  padding-bottom: 2px;
 }
 .group {
   display: flex;
@@ -108,6 +126,9 @@ textarea {
   flex: none;
   align-items: center;
   gap: 4px;
+}
+.zone.right {
+  margin-left: auto;
 }
 .zone > .group + .group {
   margin-left: 8px;
@@ -307,8 +328,7 @@ textarea {
 .map {
   position: relative;
   flex: 1;
-  min-width: 120px;
-  margin: 0 16px;
+  min-width: 0;
   border-radius: 4px;
 }
 .map::before,
@@ -562,7 +582,7 @@ textarea {
 /* The tip follows the pointer, fixed under the bar, so the strip's scrolling doesn't clip it. */
 .map .tip {
   position: fixed;
-  top: 48px;
+  top: calc(var(--bar-h) - 4px);
 }
 .tip {
   position: absolute;
@@ -1274,7 +1294,7 @@ kbd {
   z-index: 0;
 }
 .scrim.below-bar {
-  top: 52px;
+  top: var(--bar-h);
   z-index: 15;
   background: color-mix(in srgb, var(--background) 40%, transparent);
 }
@@ -1414,7 +1434,7 @@ button.row:hover {
 }
 .drawer {
   position: fixed;
-  top: 52px;
+  top: var(--bar-h);
   bottom: 0;
   left: 0;
   z-index: 20;
@@ -1518,7 +1538,7 @@ button.row:hover {
 }
 .missing {
   position: fixed;
-  inset: 52px 0 0;
+  inset: var(--bar-h) 0 0;
   z-index: 14;
   display: grid;
   place-items: center;
@@ -1552,7 +1572,7 @@ button.row:hover {
 /* The fretboard: docked under the bar, following the beat. The beat's notes are filled; chord tones and the scale are lighter. */
 .fretboard {
   position: sticky;
-  top: 52px;
+  top: var(--bar-h);
   z-index: 9;
   padding: 6px 20px 2px;
   background: var(--background);
@@ -1857,7 +1877,7 @@ button.row:hover {
    13 text, 15 title, 28 the chord. Space: 4, 8, 16, 24. Colour is for what a note does against its chord. */
 .study {
   position: fixed;
-  inset: 52px 0 0;
+  inset: var(--bar-h) 0 0;
   z-index: 12;
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
