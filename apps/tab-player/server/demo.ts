@@ -33,5 +33,22 @@ export const DEMO_TRIADS = `# Triad pairs and chromatic approaches; every bar st
 @Dmaj7#11 w 5/5+7/4+6/3+8/2~ |
 `;
 
+/**
+ * The third piece: modern-jazz vocabulary over the same changes. Spread maj7 and upper-structure arpeggios, melodic
+ * minor arpeggios over the altered dominants (Bbmaj7#5 over F#7, Dbmaj7#5 over A7), enclosures and string skips. Fifth
+ * position, no first string, and every bar steps into the next.
+ */
+export const DEMO_UPPER = `# Upper structures and melodic minor arpeggios
+@key:A @Dmaj7#11 e r 5/5 s 7/4 6/3 8/2p 6/2 3{ e 9/3 9/4p 6/4h } e. 7/4 s 6/3 |
+@Bm11 s 7/3 7/4 7/5h 9/5 e. 9/4 s 6/3h 6{ s 9/3p 7/3 7/4 9/5p 7/5p 5/5 } e 9/6 s 5/5h 7/5 |
+@Gmaj7#11 e 9/5 s 7/4 6/3h e. 9/3p s 7/3 3{ q 9/4 6/2 6/3 } |
+@F#7#9 s 7/3 8/4 9/5 7/4 3{ e 5/3h 9/3 8/4p } s 5/4 7/3p 5/3 7/5 e 5/4 s r 8/4 |
+@Bm9 e. 7/4 s 6/3 3{ e 6/2 9/3 9/4 } e 7/3 s 7/4 9/5 e 6/3 s 9/4p 8/4 |
+@Em11 e 7/4h s 9/4 7/3 e 6/2 s 9/3 9/4 @A13 s 5/3 7/4 8/5 9/6 3{ e 6/5 5/4h 8/4 } |
+@Fmaj7#11 q 7/4 s r 5/3h 9/3 7/2 3{ e 9/3 9/4p 5/4 } e. 7/3 s 9/4 |
+@Bbmaj7#11 e 8/4 s 7/3 5/2h e 9/2p s 7/2 9/3 @A7#9b13 5{ s 5/2 6/3 7/4 8/5p 6/5 } s 5/4 5/3 e 6/4 |
+@Dmaj7#11 w 5/5+7/4+6/3+8/2~ |
+`;
+
 /** All fourths, string 1 first: F C G D A E. */
 export const DEMO_TUNING = [65, 60, 55, 50, 45, 40];

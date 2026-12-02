@@ -18,7 +18,11 @@ describe("rooms", () => {
         return yield* (yield* Rooms).list;
       }),
     );
-    expect(pieces.map((p) => p.title).toSorted()).toEqual(["Fusion study", "Triad pairs"]);
+    expect(pieces.map((p) => p.title).toSorted()).toEqual([
+      "Fusion study",
+      "Triad pairs",
+      "Upper structures",
+    ]);
     expect(pieces[0]?.measures).toBe(9);
   });
 
