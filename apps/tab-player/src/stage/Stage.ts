@@ -76,12 +76,7 @@ const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
   }
   const box = svg.getBoundingClientRect();
   const scale = box.height / svg.viewBox.baseVal.height;
-  const covered = Math.max(
-    0,
-    ...[...document.querySelectorAll(".fretboard:not([hidden])")].map(
-      (sticky) => sticky.getBoundingClientRect().bottom,
-    ),
-  );
+  const covered = 0;
   const floor =
     document.querySelector(".bar-map")?.getBoundingClientRect().top ?? window.innerHeight;
   const top = box.top + extent.top * scale;

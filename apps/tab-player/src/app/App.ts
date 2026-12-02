@@ -4,7 +4,6 @@ import { ToastProvider } from "@effect/ui-kit";
 import { Layer, Schema } from "effect";
 import { SoundLive } from "../audio/Sound.ts";
 import { ConnectionLive } from "../connection/Connection.ts";
-import { FretboardLive } from "../fretboard/mode.ts";
 import { CallLibrary, Product } from "../product/Product.ts";
 import { DrawTab } from "../queries/DrawTab.ts";
 import { PlaybackLive } from "../stage/playback.ts";
@@ -44,7 +43,6 @@ export const App = AppNoDeps.pipe(
       DrawTab.layer,
       ConnectionLive,
       CallLibrary.layer,
-      FretboardLive,
     ),
   ),
 );

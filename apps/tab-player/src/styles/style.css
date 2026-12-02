@@ -1436,113 +1436,6 @@ button.row:hover {
   gap: 8px;
 }
 
-/* The fretboard: docked at the top of the page, following the beat. The beat's notes are filled; chord tones and the scale are lighter. */
-.fretboard {
-  position: sticky;
-  top: 0;
-  z-index: 9;
-  padding: 6px 20px 2px;
-  background: var(--background);
-  border-bottom: 1px solid var(--hair);
-}
-.fretboard[hidden] {
-  display: none;
-}
-.fb-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--h);
-}
-.fb-chord {
-  font-weight: 500;
-}
-.fb-modes {
-  display: flex;
-  gap: 2px;
-}
-.fb-mode {
-  height: 24px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition:
-    background var(--ease),
-    color var(--ease);
-}
-.fb-mode:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-.fb-mode[aria-pressed="true"] {
-  background: var(--press);
-  color: var(--text);
-}
-.fretboard svg {
-  display: block;
-  width: 100%;
-  max-width: 1000px;
-  height: auto;
-  margin: 0 auto;
-  user-select: none;
-}
-.fb-string,
-.fb-fret {
-  stroke: var(--border);
-  opacity: 0.7;
-}
-.fb-fret {
-  stroke-width: 1;
-  opacity: 0.35;
-}
-.fb-nut {
-  stroke: var(--text);
-  stroke-width: 3;
-  opacity: 0.5;
-}
-.fb-inlay {
-  fill: var(--hair);
-}
-.fb-label {
-  font-size: 11px;
-  fill: var(--muted);
-}
-.fb-dot text {
-  font-size: 10px;
-  font-weight: 500;
-  fill: var(--text);
-  pointer-events: none;
-}
-.fb-dot.scale circle {
-  fill: var(--hover);
-  stroke: var(--border);
-  stroke-width: 1;
-}
-.fb-dot.scale text {
-  fill: var(--muted);
-}
-.fb-dot.tone circle {
-  fill: var(--tint);
-  stroke: var(--accent);
-  stroke-width: 1;
-}
-.fb-dot.tone.root circle {
-  fill: color-mix(in srgb, var(--root) 32%, transparent);
-  stroke: var(--root);
-  stroke-width: 1.5;
-}
-.fb-dot.beat circle {
-  fill: var(--accent);
-  stroke: none;
-}
-.fb-dot.beat text {
-  fill: var(--background);
-  font-size: 11px;
-}
-
 /* The sound popover's band: presets, then a labelled row of choices per part and the swing slider. */
 .backing-band {
   display: flex;
@@ -2510,7 +2403,6 @@ button.row:hover {
 }
 .rail-tabs,
 .side-lead,
-.side-fretboard,
 .side-tail,
 .side-collapse {
   display: inline-flex;
@@ -2518,7 +2410,7 @@ button.row:hover {
 .side.open .rail-tabs {
   display: none;
 }
-/* Folded, the header gives its library toggle, sync status and fretboard toggle to the rail, around the tab icons. */
+/* Folded, the header gives its library toggle and sync status to the rail, around the tab icons. */
 .side.rail .side-head {
   display: contents;
 }
@@ -2546,9 +2438,6 @@ button.row:hover {
   gap: 0;
   margin: 0 0 4px;
   font-size: 0;
-}
-.side.rail .side-fretboard {
-  order: 4;
 }
 .side .grow {
   flex: 1;

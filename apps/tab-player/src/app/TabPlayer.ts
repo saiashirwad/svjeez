@@ -38,8 +38,6 @@ import {
   spanLabel,
   spanOfBeats,
 } from "../doc/spans.ts";
-import { Fretboard } from "../fretboard/Fretboard.ts";
-import { FretboardToggle } from "../fretboard/FretboardToggle.ts";
 import type { Intent } from "../menu/actions.ts";
 import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
 import { Drills } from "../practice/Drills.ts";
@@ -1156,15 +1154,6 @@ export const TabPlayer = TabPlayerDef.make({
             SelectedMeasures: ({ from, to }) => TabPlayerMessage.DraggedChartMeasures({ from, to }),
           },
         }),
-        drawn &&
-          Fretboard(h, {
-            props: {
-              score: drawn.score,
-              tuning: drawn.tuning,
-              selected: range?.from ?? null,
-              vamp: model.vamp?.symbol ?? null,
-            },
-          }),
         h.main
           .onMount(
             MeasureFrame().pipe(Mount.map((width) => TabPlayerMessage.ResizedFrame({ width }))),
@@ -1186,7 +1175,6 @@ export const TabPlayer = TabPlayerDef.make({
           lead: h.slots.lead,
           tail: h.slots.tail,
           status: SyncIndicator(h, model),
-          fretboard: FretboardToggle(h, {}),
           problem: error ?? model.configError ?? undefined,
           body: sideBody,
           practice: sidePractice,

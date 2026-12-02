@@ -28,14 +28,10 @@ const TABS: ReadonlyArray<{
 /**
  * The sidebar beside the score, docked on the right: the piece's title and library, a tab for what is under the playhead,
  * one for practice and one for the agent. Folded, it is a rail of icons that open it on their tab. One element holds both,
- * so what must outlive a fold (the fretboard's key, a drill's tempo ramp) stays mounted: the Practice tab's content is
+ * so what must outlive a fold (a drill's tempo ramp) stays mounted: the Practice tab's content is
  * always built, and hidden when it is not on view. The Harmony and Agent tabs build only while on view.
  */
-export const Sidebar = <
-  const Body extends Child<unknown>,
-  const Practice extends Child<unknown>,
-  const Toggle extends Child<unknown>,
->(
+export const Sidebar = <const Body extends Child<unknown>, const Practice extends Child<unknown>>(
   h: H,
   options: {
     readonly model: TabPlayerModel;
@@ -49,13 +45,11 @@ export const Sidebar = <
     readonly practice: Practice;
     /** The page's sync status, which shows when it is offline. */
     readonly status: Child;
-    /** The fretboard's toggle, a page-wide view whose key (N) must work whether the sidebar is open or not. */
-    readonly fretboard: Toggle;
     /** Why the last drawing failed, if it did. */
     readonly problem: string | undefined;
   },
 ) => {
-  const { model, title, lead, tail, body, practice, status, fretboard, problem } = options;
+  const { model, title, lead, tail, body, practice, status, problem } = options;
   const { open, tab } = model.side;
 
   return [
@@ -105,7 +99,6 @@ export const Sidebar = <
           h.span.class("side-lead").children(lead),
           h.h2.class("side-title").attrs({ title }).children(title),
           status,
-          h.span.class("side-fretboard").children(fretboard),
           h.span.class("side-tail").children(tail),
           h.span.class("side-collapse").children(
             IconButton(h, {
