@@ -1,7 +1,7 @@
 import { twoFeelLine, walkingLine } from "./bassline.ts";
 import type { Slot } from "./bassline.ts";
 import { sameBand } from "./settings.ts";
-import type { Band, Comp, Drums } from "./settings.ts";
+import type { Band, Comp, Drums } from "../../model/sound.ts";
 import type {
   BassEvent,
   ChordSpan,

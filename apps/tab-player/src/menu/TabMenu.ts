@@ -6,9 +6,9 @@ import type { Action } from "./actions.ts";
 import type { Drawing } from "../queries/DrawTab.ts";
 import { Icon } from "../ui/icons.ts";
 import { customTools } from "../registry.ts";
-import { words } from "../doc/score.ts";
 import { Stage } from "../stage/Stage.ts";
-import { auditioned } from "../app/vary.ts";
+import { redoFor, undoFor } from "../../model/log.ts";
+import { TAB } from "../connection/Connection.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 import { targetLabel } from "./targets.ts";
@@ -18,12 +18,12 @@ type H = Html.H<TabPlayerMessage>;
 /** The value of the entry that sends what was typed in the filter to an agent. */
 export const ASK_TYPED = "ask-typed";
 
-/** Everything the menu offers right now. */
+/** Everything the menu offers right now: undo and redo as this tab's log has them. */
 export const menuActions = (model: TabPlayerModel): ReadonlyArray<Action> =>
   actionsFor({
     customTools,
-    canUndo: model.history.past.length > 0,
-    canRedo: model.history.future.length > 0,
+    canUndo: undoFor(model.log, TAB) !== undefined,
+    canRedo: redoFor(model.log, TAB) !== undefined,
   });
 
 const itemOf = (action: Action) => ({
@@ -49,6 +49,9 @@ export const TabMenu = (
     readonly drawing: Drawing | undefined;
     /** The selection, when its beats are in the drawing. */
     readonly range: BeatRange | null;
+    /** What the drawing shows, which the sound is made from. */
+    readonly score: string;
+    readonly tuning: ReadonlyArray<string>;
   },
 ) => {
   const { model, drawing, range } = options;
@@ -97,9 +100,8 @@ export const TabMenu = (
         contextMenu.contextTrigger(h.div.class("tab-area")).children(
           Stage(h, {
             drawing,
-            // The sound follows an audition too.
-            score: auditioned(model) ?? model.doc.score,
-            tuning: words(model.tuning),
+            score: options.score,
+            tuning: options.tuning,
             selection: range,
             color,
             opacity: model.look.selection?.opacity ?? 0.16,
@@ -108,7 +110,9 @@ export const TabMenu = (
                 ? TabPlayerMessage.DrewTab()
                 : fact._tag === "Selected"
                   ? TabPlayerMessage.DraggedSelection({ range: fact.range })
-                  : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
+                  : fact._tag === "Clicked"
+                    ? TabPlayerMessage.ClickedTab()
+                    : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
           }),
         ),
         contextMenu

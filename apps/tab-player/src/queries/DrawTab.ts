@@ -17,7 +17,7 @@ export type Drawing = typeof Drawing.Type;
 export const DrawingFailed = Schema.Struct({ message: Schema.String });
 
 /**
- * The tab drawn for a score, a tuning, a size, a width, a look and highlight layers: its rows and the timeline that
+ * The tab drawn for a score, a tuning, a size, a tempo, a width, a look and highlight layers: its rows and the timeline that
  * lines up with them. A row draws its SVG when the stage first shows it. Drawing is pure, so a drawing never goes
  * stale, and undo finds the last one still cached.
  */
@@ -26,6 +26,7 @@ export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
     score: Schema.String,
     tuning: Schema.Array(Schema.String),
     size: Schema.Finite,
+    bpm: Schema.Finite,
     width: Schema.Finite,
     look: Look,
     layers: Schema.Array(HighlightLayer),
@@ -35,11 +36,12 @@ export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
   staleTime: "Infinity",
   idleTimeToLive: "30 seconds",
 }) {
-  static readonly layer = this.toLayer(({ score, tuning, size, width, look, layers }) =>
+  static readonly layer = this.toLayer(({ score, tuning, size, bpm, width, look, layers }) =>
     render({
       score,
       tuning,
       size,
+      bpm,
       width,
       look,
       // Each layer is a highlighter, over everything or within a range; later layers win field by field.

@@ -3,14 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5190",
+    "dev": "bun server/dev.ts",
+    "server": "bun --conditions @svjeez/source server/main.ts",
     "build": "vite build",
-    "agent": "bun cli/tab.ts",
-    "mcp": "bun mcp/server.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p mcp",
+    "typecheck": "tsc --noEmit",
     "test": "bun test --conditions @svjeez/source"
   },
   "dependencies": {
+    "@effect/platform-bun": "^4.1.4",
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@4ac356c",
     "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@4ac356c",
     "@svjeez/tab": "workspace:*",

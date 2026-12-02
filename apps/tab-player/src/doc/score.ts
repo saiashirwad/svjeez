@@ -1,5 +1,3 @@
-export { LONG_SONG, SONG } from "./song.ts";
-
 /** Tuning presets, highest string first. */
 export const TUNINGS: ReadonlyArray<{
   readonly name: string;
@@ -16,8 +14,6 @@ export const TUNINGS: ReadonlyArray<{
   { name: "7-string", short: "7-str", notes: "E B G D A E B" },
   { name: "Bass", short: "Bass", notes: "G D A E" },
 ];
-
-export const BASE_BPM = 100;
 
 export const words = (text: string): Array<string> => text.split(/\s+/).filter(Boolean);
 

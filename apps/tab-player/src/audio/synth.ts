@@ -1,4 +1,4 @@
-import type { SourceName } from "./settings.ts";
+import type { SourceName } from "../../model/sound.ts";
 import type {
   BassEvent,
   ClickEvent,

@@ -3,13 +3,11 @@ import { Html } from "@effect/ui/html";
 import { Effect, Schema, Stream, Number as Num } from "effect";
 import { ControlPlayer, Control, IDLE, Playback, Transport } from "../stage/playback.ts";
 import { TrackPointer } from "../ui/pointer.ts";
-import { BASE_BPM, clock } from "../doc/score.ts";
+import { clock } from "../doc/score.ts";
 import { IconButton } from "../ui/IconButton.ts";
 import { Icon } from "../ui/icons.ts";
 import { ValueChip } from "./ValueChip.ts";
 import { stepOf } from "../ui/keys.ts";
-
-const Span = Schema.Tuple([Schema.Finite, Schema.Finite]);
 
 const Measure = Schema.Struct({ index: Schema.Finite, start: Schema.Finite, end: Schema.Finite });
 type Measure = typeof Measure.Type;
@@ -29,6 +27,12 @@ export const TransportBarMessage = UiSchema.TaggedEnum({
   ClickedClearLoop: {},
 });
 
+/** The loop button asks the page: off when looping, else the passage or the measure `measure` (from 0). */
+export const TransportBarEvents = UiSchema.TaggedEnum({
+  ToggledLoop: { measure: Schema.NullOr(Schema.Finite) },
+  ClearedLoop: {},
+});
+
 /**
  * The top bar and everything in it that follows the player: transport, time, measure, scrubber, tempo and loop. It
  * hears the player itself, so playing re-renders the bar and not the page. The page fills the slots with its own
@@ -38,11 +42,14 @@ export const TransportBar = Html.component({
   name: "TransportBar",
   props: Schema.Struct({
     measures: Schema.Array(Measure),
-    /** The selection's span in seconds, for the loop button, when there is a selection. */
-    selection: Schema.NullOr(Span),
+    /** Whether there is a passage, which the loop button loops. */
+    passage: Schema.Boolean,
+    /** The piece's tempo: the tempo chip shows it times the speed. */
+    bpm: Schema.Finite,
   }),
   model: Schema.Struct({ transport: Transport, hover: Schema.NullOr(Schema.Finite) }),
   message: TransportBarMessage,
+  events: TransportBarEvents,
   slots: ["lead", "selection", "size", "practice", "sync", "view", "sound", "settings", "tail"],
 }).make({
   init: () => ({ transport: IDLE, hover: null }),
@@ -73,20 +80,11 @@ export const TransportBar = Html.component({
       return $.run(ControlPlayer.make({ control: Control.Seek({ time: next }) }));
     },
     AdjustedTempoChip: ($, { value }) =>
-      $.run(ControlPlayer.make({ control: Control.SetRate({ rate: value / BASE_BPM }) })),
-    ClickedLoop: ($) => {
-      const { loop, beat } = $.model.transport;
-      const measure = $.props.measures.find((m) => m.index === beat?.measure);
-      const whole: readonly [number, number] | undefined = measure && [measure.start, measure.end];
-      // On again, it stops; otherwise it loops the selection, or else the measure under the cursor.
-      const span = loop ? null : ($.props.selection ?? whole);
-
-      return span === undefined
-        ? $.model
-        : $.run(ControlPlayer.make({ control: Control.SetLoop({ loop: span }) }));
-    },
-    ClickedClearLoop: ($) =>
-      $.run(ControlPlayer.make({ control: Control.SetLoop({ loop: null }) })),
+      $.run(ControlPlayer.make({ control: Control.SetRate({ rate: value / $.props.bpm }) })),
+    // The loop is the page's: a span of the piece, so it follows edits.
+    ClickedLoop: ($) =>
+      $.emit(TransportBarEvents.ToggledLoop({ measure: $.model.transport.beat?.measure ?? null })),
+    ClickedClearLoop: ($) => $.emit(TransportBarEvents.ClearedLoop()),
   },
   subscriptions: () => [
     Subscription.make(
@@ -98,15 +96,15 @@ export const TransportBar = Html.component({
   ],
   view: (h, { transport, hover }) => {
     const { time, duration, playing, rate, loop, beat } = transport;
-    const { measures, selection } = h.props;
+    const { measures, passage, bpm } = h.props;
     const pct = (value: number) =>
       `${(duration > 0 ? Num.clamp(value / duration, { minimum: 0, maximum: 1 }) : 0) * 100}%`;
     const tipMeasure =
       hover === null ? undefined : (measures.findLast((m) => m.start <= hover) ?? measures[0]);
     const loopLabel = loop
       ? "Stop looping"
-      : selection
-        ? "Loop the selection (L)"
+      : passage
+        ? "Loop the passage (L)"
         : "Loop this measure (L)";
 
     return h.div
@@ -209,7 +207,7 @@ export const TransportBar = Html.component({
           props: {
             label: "Tempo",
             unit: "bpm",
-            value: Math.round(BASE_BPM * rate),
+            value: Math.round(bpm * rate),
             min: 30,
             max: 240,
           },

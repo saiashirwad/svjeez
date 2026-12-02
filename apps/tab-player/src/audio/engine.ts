@@ -1,6 +1,7 @@
 import { arrange } from "./band.ts";
-import { audible, bandOf, DEFAULT_SOUND, sameBand } from "./settings.ts";
-import type { SoundSettings } from "./settings.ts";
+import { audible, bandOf, sameBand } from "./settings.ts";
+import { DEFAULT_SOUND } from "../../model/sound.ts";
+import type { SoundSettings } from "../../model/sound.ts";
 import { scheduler } from "./scheduler.ts";
 import type { Sink, Timing } from "./scheduler.ts";
 import type { Song, SoundEvent } from "./song.ts";

@@ -1,60 +1,58 @@
-import { Command, Component, Mount, Subscription } from "@effect/ui";
+import { Command, Mount, Subscription } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { ToastProvider } from "@effect/ui-kit";
 import type { ToastData } from "@effect/ui-kit/Toast";
-import { format, parse, select, spanOf } from "@svjeez/tab";
+import { tuningPitches } from "@svjeez/tab";
 import type { BeatRange } from "@svjeez/tab";
-import { Effect, Hash, Layer, Match, Option, Result, Schema, Stream } from "effect";
+import { Effect, Hash, Option, Result, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import type { Intent } from "../menu/actions.ts";
-import { applyAgentCommand, withTool } from "../agent/apply.ts";
-import { bindings } from "../stage/bindings.ts";
-import type { KeyPress } from "../stage/bindings.ts";
-import { AgentBridge, bridgeEvents } from "../agent/bridge.ts";
-import { AnnounceNewScore } from "../agent/newScore.ts";
-import { DrawTab } from "../queries/DrawTab.ts";
-import { Ack, Snapshot } from "../agent/protocol.ts";
-import { Hex, parseLook, RHYTHM, withColor, withPart } from "../doc/look.ts";
-import { fromTab } from "../doc/errors.ts";
-import type { EditError } from "../doc/errors.ts";
-import type { Look } from "../doc/look.ts";
-import { Control, ControlPlayer, Playback } from "../stage/playback.ts";
-import { ApplySound, storedSound } from "../audio/Sound.ts";
+import { tuningNames } from "../../model/fret.ts";
+import { describe } from "../../model/log.ts";
+import type { Op } from "../../model/ops.ts";
+import { spanOfMeasures } from "../../model/piece.ts";
+import type { TakeId } from "../../model/passage.ts";
+import type { Span } from "../../model/piece.ts";
+import type { ClientMessage } from "../../model/protocol.ts";
+import { formatText } from "../../model/text.ts";
+import type { SoundSettings } from "../../model/sound.ts";
 import { presetOf, withPreset, withSource } from "../audio/settings.ts";
-import type { SoundSettings } from "../audio/settings.ts";
-import { words } from "../doc/score.ts";
+import { ApplySound, storedSound } from "../audio/Sound.ts";
 import { CommandBar } from "../bar/CommandBar.ts";
 import { SelectionBar } from "../bar/SelectionBar.ts";
-import { Thread } from "../bar/Thread.ts";
 import { Settings } from "../bar/Settings.ts";
-import { MeasureFrame } from "../stage/Stage.ts";
-import {
-  changed,
-  initialModel,
-  redone,
-  TabPlayerMessage,
-  TabPlayerModel,
-  undone,
-} from "./state.ts";
-import type { Ask, ContextMenuState } from "./state.ts";
-import { snapshot } from "../agent/snapshot.ts";
-import { adopt, docOf, startSync, Sync, SubmitOps } from "../sync/sync.ts";
-import { Direction } from "tab-sync/client";
-import { diffOps } from "tab-sync/core";
-import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
 import { SoundPopover } from "../bar/Sound.ts";
-import { AddItem, Practice } from "../practice/Practice.ts";
-import { practiceItem } from "../practice/agent.ts";
+import { SyncIndicator } from "../bar/SyncIndicator.ts";
+import { Takes } from "../bar/Takes.ts";
+import { CONNECT_AGENT, Thread } from "../bar/Thread.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
+import { ValueChip } from "../bar/ValueChip.ts";
+import { Connection, SendMessage, SubmitOps } from "../connection/Connection.ts";
+import type { EditRefused } from "../doc/errors.ts";
+import { Hex, parseLook, RHYTHM, withColor, withPart } from "../doc/look.ts";
+import type { Look } from "../doc/look.ts";
+import { words } from "../doc/score.ts";
+import {
+  beatsOfSpan,
+  drawnOf,
+  overlaps,
+  secondsOfSpan,
+  spanLabel,
+  spanOfBeats,
+} from "../doc/spans.ts";
 import { Fretboard } from "../fretboard/Fretboard.ts";
 import { FretboardToggle } from "../fretboard/FretboardToggle.ts";
-import { SyncIndicator } from "../bar/SyncIndicator.ts";
-import { Preview } from "../product/model.ts";
-import { ValueChip } from "../bar/ValueChip.ts";
-import { Variations } from "../bar/Variations.ts";
-import { LibraryStore } from "../product/store.ts";
-import { readVariations, VariationSet, writeVariations } from "../product/variations.ts";
-import { auditioned, vary } from "./vary.ts";
+import type { Intent } from "../menu/actions.ts";
+import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
+import { Drills } from "../practice/Drills.ts";
+import { DrawTab } from "../queries/DrawTab.ts";
+import { tools } from "../registry.ts";
+import { bindings } from "../stage/bindings.ts";
+import type { KeyPress } from "../stage/bindings.ts";
+import { Control, ControlPlayer, Playback } from "../stage/playback.ts";
+import { MeasureFrame } from "../stage/Stage.ts";
+import { auditionOf, textGesture, toolGesture } from "./edit.ts";
+import { initialModel, TabPlayerMessage, TabPlayerModel } from "./state.ts";
+import type { ContextMenuState } from "./state.ts";
 
 // ---------------------------------------------------------------------------
 // Commands
@@ -73,104 +71,6 @@ export const RestoreSound = Command.make("RestoreSound", {}, () =>
   Effect.map(storedSound, (sound) => TabPlayerMessage.RestoredSound({ sound })),
 );
 
-/** Tells the bridge what the page holds, so agents read it fresh. A newer state replaces one still on its way. */
-export class PostState extends Command.Service<PostState>()("agent/PostState", {
-  args: { state: Snapshot },
-  mode: "switch",
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const bridge = yield* AgentBridge;
-
-      return ({ state }) => bridge.publish(state);
-    }),
-  );
-}
-
-/** Answers an agent's command: the page's new state, or why the command failed. */
-export class AckAgentCommand extends Command.Service<AckAgentCommand>()("agent/AckAgentCommand", {
-  args: { ack: Ack },
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const bridge = yield* AgentBridge;
-
-      return ({ ack }) => bridge.acknowledge(ack);
-    }),
-  );
-}
-
-/** Hands what the user typed to an agent, with the page's state. */
-export class SendAsk extends Command.Service<SendAsk>()("agent/SendAsk", {
-  args: { id: Schema.String, instruction: Schema.String, state: Snapshot },
-  success: TabPlayerMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const bridge = yield* AgentBridge;
-
-      return ({ id, instruction, state }) =>
-        bridge.ask(id, instruction, state).pipe(
-          Effect.match({
-            onSuccess: () => TabPlayerMessage.SucceededSendAsk({ id }),
-            onFailure: () => TabPlayerMessage.FailedSendAsk({ id }),
-          }),
-        );
-    }),
-  );
-}
-
-/** Takes this page's own last edit to the synced score back, or makes it again; others' edits stay. */
-export class UndoSynced extends Command.Service<UndoSynced>()("sync/UndoSynced", {
-  args: { direction: Direction },
-  success: TabPlayerMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const sync = yield* Sync;
-
-      return ({ direction }) =>
-        Effect.map(sync.undo(direction), ({ done, skipped }) =>
-          TabPlayerMessage.CompletedSyncUndo({ direction, done, skipped }),
-        );
-    }),
-  );
-}
-
-/** Reads the variations this device keeps for the score in the address. */
-export class LoadVariations extends Command.Service<LoadVariations>()("variations/Load", {
-  args: { scoreId: Schema.NullOr(Schema.String) },
-  success: TabPlayerMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const store = yield* LibraryStore;
-
-      return ({ scoreId }) =>
-        Effect.gen(function* () {
-          return TabPlayerMessage.LoadedVariations({
-            sets: scoreId === null ? [] : yield* readVariations(scoreId),
-          });
-        }).pipe(Effect.provideService(LibraryStore, store));
-    }),
-  );
-}
-
-/** Keeps the score's variations on this device. */
-export class SaveVariations extends Command.Service<SaveVariations>()("variations/Save", {
-  args: { scoreId: Schema.String, sets: Schema.Array(VariationSet) },
-  mode: "switch",
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const store = yield* LibraryStore;
-
-      return ({ scoreId, sets }) =>
-        writeVariations(scoreId, sets).pipe(Effect.provideService(LibraryStore, store));
-    }),
-  );
-}
-
 const CopyText = Command.make("CopyText", { args: { text: Schema.String } }, ({ text: copied }) =>
   Effect.tryPromise(() => navigator.clipboard.writeText(copied)).pipe(
     Effect.match({
@@ -181,7 +81,7 @@ const CopyText = Command.make("CopyText", { args: { text: Schema.String } }, ({ 
 );
 
 // ---------------------------------------------------------------------------
-// Subscriptions
+// Keys
 // ---------------------------------------------------------------------------
 
 const single = new Set([
@@ -190,32 +90,42 @@ const single = new Set([
   bindings.keys.practice.toUpperCase(),
 ]);
 
-/** The keys the page answers to anywhere: history and the command bar always, the rest unless typing or already taken. */
-const keyMessage = (
-  press: KeyPress & { readonly editable: boolean; readonly defaultPrevented: boolean },
-) => {
-  if (press.defaultPrevented) {
-    return undefined;
-  }
-  const message = TabPlayerMessage.PressedKey({
-    key: press.key,
-    shift: press.shift,
-    ctrl: press.ctrl,
-    meta: press.meta,
-    alt: press.alt,
-  });
+/**
+ * The keys the page answers to anywhere: history, the History panel and the command bar always; the rest unless
+ * typing or already taken. Enter and Backspace only while a take is auditioned, so they keep their usual jobs.
+ */
+const keyMessage =
+  (auditioning: boolean) =>
+  (press: KeyPress & { readonly editable: boolean; readonly defaultPrevented: boolean }) => {
+    if (press.defaultPrevented) {
+      return undefined;
+    }
+    const message = TabPlayerMessage.PressedKey({
+      key: press.key,
+      shift: press.shift,
+      ctrl: press.ctrl,
+      meta: press.meta,
+      alt: press.alt,
+    });
 
-  if (bindings.undo(press) || bindings.redo(press) || bindings.commandBar(press)) {
-    return message;
-  }
-  if (press.editable || press.ctrl || press.meta || press.alt) {
-    return undefined;
-  }
+    if (
+      bindings.undo(press) ||
+      bindings.redo(press) ||
+      bindings.history(press) ||
+      bindings.commandBar(press)
+    ) {
+      return message;
+    }
+    if (press.editable || press.ctrl || press.meta || press.alt) {
+      return undefined;
+    }
+    const takeKey = press.key === bindings.keys.keepTake || press.key === bindings.keys.discardTake;
 
-  return single.has(press.key) || bindings.tools.some((tool) => tool.match(press))
-    ? message
-    : undefined;
-};
+    return (single.has(press.key) && (!takeKey || auditioning)) ||
+      bindings.tools.some((tool) => tool.match(press))
+      ? message
+      : undefined;
+  };
 
 // ---------------------------------------------------------------------------
 // Pure helpers
@@ -232,18 +142,27 @@ export const notice = (title: string, error = false): Notice => ({
   toast: { id: "notice", title, type: error ? "error" : "info", timeout: error ? 6000 : 4000 },
 });
 
-/** What the tab is drawn from: `score` and `tuning`, and the rest as the model has it; nothing until the page is measured. */
-const drawArgs = (model: TabPlayerModel, score: string, tuning: string) =>
-  model.width <= 0
-    ? undefined
-    : {
-        score,
-        tuning: words(tuning),
-        size: model.size,
-        width: model.width,
-        look: model.look,
-        layers: model.doc.layers,
-      };
+/**
+ * What the page shows: the piece, or with a take auditioned, the piece with the take in place and where it sits.
+ * Nothing until the piece arrives.
+ */
+const shownOf = (model: TabPlayerModel) => {
+  const { piece } = model;
+  const take =
+    model.audition === null ? undefined : model.takes.find((t) => t.id === model.audition);
+  const audition = piece && take ? Result.getOrUndefined(auditionOf(piece, take)) : undefined;
+
+  return piece ? { piece: audition?.piece ?? piece, audition: audition?.span } : undefined;
+};
+
+/** The passage's takes: those whose span shares a measure with the selection. */
+const takesFor = (model: TabPlayerModel) => {
+  const { piece, selected } = model;
+
+  return piece && selected
+    ? model.takes.filter((take) => overlaps(piece, take.span, selected))
+    : [];
+};
 
 // ---------------------------------------------------------------------------
 // The component
@@ -252,243 +171,254 @@ const drawArgs = (model: TabPlayerModel, score: string, tuning: string) =>
 const TabPlayerDef = Html.component({
   name: "TabPlayer",
   props: Schema.Struct({
-    /** A viewer of a shared score: nothing here may change it. */
-    readOnly: Schema.Boolean,
-    /** The score's id, which its practice items are kept under; null until the address names one. */
-    scoreId: Schema.optionalKey(Schema.NullOr(Schema.String)),
-    /** An older version shown in place of the score, also read-only. */
-    preview: Schema.NullOr(Preview),
+    /** The piece in the address. */
+    pieceId: Schema.String,
   }),
   model: TabPlayerModel,
   message: TabPlayerMessage,
   slots: ["lead", "tail"],
   queries: {
-    // Edits draw at once. While the score editor is typing, this keeps the drawing from before the typing began, and
-    // `typed` draws what is typed once it holds still.
     drawing: {
       query: DrawTab,
-      args: ({ model, props }) =>
-        drawArgs(
-          model,
-          props.preview?.score ??
-            auditioned(model) ??
-            (model.history.typing
-              ? (model.history.past.at(-1)?.score ?? model.doc.score)
-              : model.doc.score),
-          props.preview?.tuning ?? model.tuning,
-        ),
-    },
-    typed: {
-      query: DrawTab,
-      debounce: "200 millis",
-      args: ({ model, props }) =>
-        model.history.typing && props.preview === null
-          ? drawArgs(model, model.doc.score, model.tuning)
-          : undefined,
+      args: ({ model }) => {
+        const shown = shownOf(model);
+
+        if (!shown || model.width <= 0) {
+          return undefined;
+        }
+        const drawn = drawnOf(shown.piece);
+
+        return {
+          score: drawn.score,
+          tuning: drawn.tuning,
+          bpm: drawn.bpm,
+          size: model.size,
+          width: model.width,
+          look: model.look,
+          layers: model.layers.flatMap(({ id, span }) => {
+            const range = span === "all" ? ("all" as const) : beatsOfSpan(shown.piece, span);
+
+            return range ? [{ id, range }] : [];
+          }),
+        };
+      },
     },
   },
 });
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const closedMenu: Pick<ContextMenuState, "open" | "query"> = {
   open: false,
   query: "",
 };
 
-export const TabPlayerNoDeps = TabPlayerDef.make({
-  init: ($) => {
-    return $.set({ ...initialModel(), sync: startSync() })
-      .run(LoadFonts.make())
-      .run(RestoreSound.make())
-      .run(
-        LoadVariations.make({
-          scoreId: new URLSearchParams(globalThis.location?.search).get("score"),
-        }),
-      );
-  },
+/**
+ * The player: the piece drawn, played and edited, with its passage (the selection), takes, drills, history and the
+ * thread with agents. The piece and everything kept next to it come from the server through `Connection`.
+ */
+export const TabPlayer = TabPlayerDef.make({
+  init: ($) => $.set(initialModel($.props.pieceId)).run(LoadFonts.make()).run(RestoreSound.make()),
   update: ($, message) => {
-    const { model, props } = $;
-    const locked = props.readOnly || props.preview !== null || model.variations.audition !== null;
-    // An edit of the score while it is view-only, or a past version is on show, goes nowhere.
-    const refuse = () =>
-      $.send(
-        ToastProvider,
-        notice(
-          props.preview !== null
-            ? "Go back to the latest to edit"
-            : props.readOnly
-              ? "This score is view only"
-              : "Press Esc to close the variations, then edit",
-        ),
-      );
-    // The drawing to show: what is being typed once it drew, else the latest, or the last good one while a newer one
-    // failed or is on its way.
-    const drawing = Option.getOrUndefined(
-      Option.orElse(AsyncResult.value($.queries.typed), () => AsyncResult.value($.queries.drawing)),
-    );
-    const timeline = drawing?.timeline;
-    // A selection survives a new drawing while its beats are still in it.
-    const range =
-      drawing && model.doc.selected && model.doc.selected.to < drawing.timeline.beats.length
-        ? model.doc.selected
-        : null;
-    const attempt = (result: Result.Result<TabPlayerModel, EditError>) =>
-      Result.match(result, {
-        onSuccess: (next) => $.set(next),
-        onFailure: ({ message }) => $.send(ToastProvider, notice(message, true)),
+    const { model } = $;
+    const { piece, selected } = model;
+    const shown = shownOf(model);
+    const range = piece && selected ? (beatsOfSpan(piece, selected) ?? null) : null;
+    const toast = (title: string, error = false) => $.send(ToastProvider, notice(title, error));
+    // A gesture's ops go to the server, and show at once; a take on audition is looked at, not edited.
+    const submit = (label: string, ops: ReadonlyArray<Op>) =>
+      model.audition !== null
+        ? toast("Keep the take or press Esc, then edit")
+        : ops.length === 0
+          ? toast("No change")
+          : $.run(SubmitOps.make({ label, ops }));
+    const attempt = (
+      gesture: Result.Result<{ label: string; ops: ReadonlyArray<Op> }, EditRefused>,
+    ) =>
+      Result.match(gesture, {
+        onSuccess: ({ label, ops }) => submit(label, ops),
+        onFailure: ({ message: why }) => toast(why, true),
       });
-    const copy = (target: BeatRange) =>
-      Result.match(
-        fromTab(() => format(select(parse(model.doc.score), target))),
-        {
-          onSuccess: (text) => $.run(CopyText.make({ text })),
-          onFailure: ({ message }) => $.send(ToastProvider, notice(message, true)),
-        },
-      );
-    const sendAsk = (instruction: string) => {
-      const id = crypto.randomUUID();
+    // What only the server can do waits for it.
+    const send = (outgoing: ClientMessage) =>
+      model.online
+        ? $.run(SendMessage.make({ message: outgoing }))
+        : toast("Offline: that needs the server", true);
+    const runTool = (id: string) => {
+      const tool = tools.find((each) => each.id === id);
 
-      return $.evolve({
-        asks: [...model.asks, { id, instruction, status: "sending" }],
+      return !piece || !selected
+        ? $
+        : !tool
+          ? toast(`No tool "${id}"`, true)
+          : attempt(toolGesture(piece, selected, tool));
+    };
+    const look = (next: Look) =>
+      $.set({ ...model, look: next, config: JSON.stringify(next, null, 2), configError: null });
+    const loopOver = (span: Span | null) => {
+      const seconds = shown && span ? secondsOfSpan(shown.piece, span) : undefined;
+
+      return seconds
+        ? $.evolve({ loop: span }).run(
+            ControlPlayer.make({ control: Control.SetLoop({ loop: seconds }) }),
+          )
+        : $;
+    };
+    const playFrom = (span: Span | null) => {
+      const seconds = shown && span ? secondsOfSpan(shown.piece, span) : undefined;
+
+      return seconds
+        ? $.run(ControlPlayer.make({ control: Control.PlayFrom({ time: seconds[0] }) }))
+        : $;
+    };
+    const copy = (span: Span | null) => {
+      const text = piece && formatText(piece, span ?? undefined);
+
+      return text === undefined || text === null ? $ : $.run(CopyText.make({ text }));
+    };
+    // Auditioning a take: it shows and loops in place of its span, from its start.
+    const audition = (id: TakeId | null, patch: Partial<TabPlayerModel> = {}) => {
+      const take = id === null ? undefined : model.takes.find((each) => each.id === id);
+      const placed = piece && take ? auditionOf(piece, take) : undefined;
+
+      if (!take || !placed) {
+        return $;
+      }
+      if (Result.isFailure(placed)) {
+        return toast(placed.failure.message, true);
+      }
+      const seconds = secondsOfSpan(placed.success.piece, placed.success.span);
+
+      return $.evolve({ ...patch, audition: take.id })
+        .run(ControlPlayer.make({ control: Control.SetLoop({ loop: seconds ?? null }) }))
+        .run(ControlPlayer.make({ control: Control.PlayFrom({ time: seconds?.[0] ?? 0 }) }));
+    };
+    // Back to the piece: the loop is the page's again.
+    const endAudition = () => {
+      const seconds = piece && model.loop ? secondsOfSpan(piece, model.loop) : undefined;
+
+      return $.evolve({ audition: null }).run(
+        ControlPlayer.make({ control: Control.SetLoop({ loop: seconds ?? null }) }),
+      );
+    };
+    const cycle = (by: number) => {
+      const takes = takesFor(model);
+      const at = takes.findIndex((take) => take.id === model.audition);
+      const next = takes[(at + by + takes.length + (at === -1 && by < 0 ? 1 : 0)) % takes.length];
+
+      return next ? audition(next.id) : $;
+    };
+    const keep = () =>
+      model.audition === null
+        ? model
+        : send({
+            _tag: "KeepTake",
+            opId: crypto.randomUUID(),
+            group: crypto.randomUUID(),
+            take: model.audition,
+          }).evolve({
+            audition: null,
+          });
+    const discard = (take: TakeId) => {
+      const sent = send({ _tag: "DiscardTake", take });
+
+      return model.audition === take ? sent.evolve({ audition: null }) : sent;
+    };
+    const say = (text: string) => {
+      const id = crypto.randomUUID();
+      const asked = send({ _tag: "Say", id, text, ...(selected && { span: selected }) }).evolve({
         asking: false,
         askText: "",
         threadOpen: true,
-      }).run(SendAsk.make({ id, instruction, state: snapshot(model) }));
-    };
-    // The ask `id` as the page last heard of it, changed by `patch`.
-    const asked = (id: string, patch: Partial<Ask>) =>
-      $.evolve({ asks: model.asks.map((ask) => (ask.id === id ? { ...ask, ...patch } : ask)) });
-    const look = (next: Look) =>
-      $.set({ ...model, look: next, config: JSON.stringify(next, null, 2), configError: null });
-    const loopOver = (target: BeatRange | null) =>
-      timeline && target
-        ? $.run(
-            ControlPlayer.make({ control: Control.SetLoop({ loop: spanOf(timeline, target) }) }),
-          )
-        : $;
-    const playFrom = (target: BeatRange | null) =>
-      timeline && target
-        ? $.run(
-            ControlPlayer.make({
-              control: Control.PlayFrom({ time: spanOf(timeline, target)[0] }),
-            }),
-          )
-        : $;
-    // A synced score undoes only this page's edits, through the sync client; the view it sends back comes in as
-    // ReceivedSyncedDoc. Otherwise the whole document steps back or forward.
-    const history = (direction: Direction) => {
-      if (locked) {
-        return refuse();
-      }
-      // An undo counts as sent: the view with it in has one more in `made`.
-      if (model.sync) {
-        return $.evolve({
-          history: { ...model.history, typing: false },
-          sync: { ...model.sync, sent: model.sync.sent + 1 },
-        }).run(UndoSynced.make({ direction }));
-      }
-      const next = direction === "undo" ? undone(model) : redone(model);
+      });
 
-      return next ? $.set(next) : $;
+      return model.agents.length > 0 || !model.online
+        ? asked
+        : asked.evolve({
+            notes: [
+              ...model.notes,
+              {
+                id: crypto.randomUUID(),
+                text: `No agent is connected. Start one in a terminal: ${CONNECT_AGENT}`,
+                after: id,
+              },
+            ],
+          });
+    };
+    const retune = (notes: string) => {
+      const tuning = Result.try(() => tuningPitches(words(notes)));
+
+      if (!piece || Result.isFailure(tuning)) {
+        return toast(`"${notes}" is not a tuning: write note names, highest string first`, true);
+      }
+      const ops: ReadonlyArray<Op> = [{ _tag: "SetProps", tuning: tuning.success }];
+
+      return submit(describe(piece, ops), ops).evolve({ popup: null, tuningDraft: "" });
     };
     const hear = (sound: SoundSettings) => $.evolve({ sound }).run(ApplySound.make({ sound }));
+    const select = (span: Span | null) => $.evolve({ selected: span });
     const perform = (intent: Intent, target: BeatRange | null) => {
+      const span = piece && target ? (spanOfBeats(piece, target) ?? null) : selected;
+
       switch (intent._tag) {
         case "PlayFromHere":
-          return playFrom(target);
+          return playFrom(span);
         case "LoopSelection":
-          return loopOver(target);
+          return loopOver(span);
         case "RunTool":
-          return locked ? refuse() : attempt(withTool(model, intent.id));
+          return runTool(intent.id);
         case "Copy":
-          return target ? copy(target) : $;
+          return copy(span);
         case "Undo":
-          return history("undo");
+          return send({ _tag: "Undo", opId: crypto.randomUUID() });
         case "Redo":
-          return history("redo");
+          return send({ _tag: "Redo", opId: crypto.randomUUID() });
         case "Clear":
-          return $.evolve({ doc: { ...model.doc, selected: null } });
+          return select(null);
       }
     };
 
     return TabPlayerMessage.match(message, {
       CompletedLoadFonts: () => $.evolve({ fonts: true }),
-      // Every change of the score or tuning, whoever made it, passes here: what differs from what the server
-      // holds is sent as ops. A score or tuning that does not read yet waits.
-      ChangedDoc: () => {
-        const current = docOf(model);
-        const ops = model.sync?.shared && current ? diffOps(model.sync.shared, current) : [];
+      Synced: ({ view }) => {
+        const next = view.piece;
+        // A selection or loop whose measures are gone goes too, and so does a take discarded.
+        const alive = (span: Span | null) =>
+          span && next && beatsOfSpan(next, span) ? span : null;
 
-        return model.sync?.shared && current && ops.length > 0
-          ? $.evolve({
-              sync: { ...model.sync, shared: current, sent: model.sync.sent + 1 },
-            }).run(
-              SubmitOps.make({
-                base: model.sync.shared,
-                ops,
-                group: model.history.typing ? model.history.steps : null,
-              }),
-            )
-          : model;
+        return $.evolve({
+          ...view,
+          selected: alive(selected),
+          loop: alive(model.loop),
+          audition: view.takes.some((take) => take.id === model.audition) ? model.audition : null,
+        });
       },
-      ReceivedSyncedDoc: ({ doc, made }) => {
-        const { sync } = model;
-        const current = docOf(model);
-
-        // Passed over: a view from before the client took this page's last edit; what this page sent, as the server
-        // has it; or the page has text not sent yet, or not reading yet as a measure is typed. A view with all of the
-        // page's edits comes once they are sent.
-        return !sync ||
-          made < sync.sent ||
-          (sync.shared && (same(doc, sync.shared) || !current || !same(current, sync.shared)))
-          ? model
-          : $.set(adopt(model, doc));
-      },
-      CompletedSyncUndo: ({ direction, skipped }) =>
-        skipped > 0
-          ? $.send(
-              ToastProvider,
-              notice(`Nothing left to ${direction} here: someone else changed it`),
-            )
-          : model,
-      ChangedSyncStatus: ({ status, leader }) =>
-        model.sync ? $.evolve({ sync: { ...model.sync, status, leader } }) : model,
-      DroppedEdit: ({ op, reason }) =>
-        $.send(
-          ToastProvider,
-          notice(
-            reason === "superseded by another edit"
-              ? op._tag === "ReplaceMeasures"
-                ? `Your edit to m. ${op.from + 1} was replaced by another edit`
-                : "Your edit was replaced by another edit"
-              : `Your edit was not applied: ${reason}`,
-            true,
-          ),
-        ),
+      Noticed: ({ text }) => toast(text, true),
       ResizedFrame: ({ width }) => $.evolve({ width }),
-      // Auditioning loops the measures: a new drawing of them carries the loop to where they are now.
+      // A new drawing carries the loop to where its span is now.
       DrewTab: () => {
         const drew = $.evolve({ drawn: true });
+        const span = shown?.audition ?? model.loop;
+        const seconds = shown && span ? secondsOfSpan(shown.piece, span) : undefined;
 
-        return timeline && range && model.variations.open
-          ? drew.run(
-              ControlPlayer.make({ control: Control.SetLoop({ loop: spanOf(timeline, range) }) }),
-            )
+        return seconds
+          ? drew.run(ControlPlayer.make({ control: Control.SetLoop({ loop: seconds }) }))
           : drew;
       },
       DraggedSelection: ({ range: dragged }) =>
-        $.evolve({ doc: { ...model.doc, selected: dragged } }),
+        piece ? select(spanOfBeats(piece, dragged) ?? null) : model,
+      ClickedTab: () => select(null),
       ContextClickedTab: ({ range: target }) =>
-        target
-          ? $.evolve({ doc: { ...model.doc, selected: target }, menu: { ...model.menu, target } })
+        target && piece
+          ? $.evolve({
+              selected: spanOfBeats(piece, target) ?? null,
+              menu: { ...model.menu, target },
+            })
           : $.evolve({ menu: { ...model.menu, ...closedMenu } }),
       ChangedTempo: ({ rate }) => $.evolve({ rate }),
       RestoredSound: ({ sound }) => (sound ? hear(sound) : model),
       RequestedOpenSoundPopover: () => $.evolve({ popup: "sound" }),
       RequestedCloseSoundPopover: () =>
         model.popup === "sound" ? $.evolve({ popup: null }) : model,
-      AppliedPractice: ({ sound }) => hear(sound),
+      AppliedDrill: ({ sound }) => hear(sound),
       ClickedSoundPreset: ({ preset }) => hear(withPreset(model.sound, preset)),
       ChangedBand: ({ band }) => hear({ ...model.sound, band }),
       ToggledSoundSource: ({ source }) =>
@@ -499,38 +429,48 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         if (bindings.commandBar(press)) {
           return $.evolve({ asking: true });
         }
+        if (bindings.history(press)) {
+          return $.evolve({ popup: model.popup === "history" ? null : "history" });
+        }
         if (bindings.undo(press) || bindings.redo(press)) {
-          return history(bindings.undo(press) ? "undo" : "redo");
+          return send({ _tag: bindings.undo(press) ? "Undo" : "Redo", opId: crypto.randomUUID() });
         }
         const shortcut = bindings.tools.find((tool) => tool.match(press));
 
         if (shortcut) {
-          return locked ? refuse() : range ? attempt(withTool(model, shortcut.id)) : model;
+          return runTool(shortcut.id);
         }
         const { keys } = bindings;
+        const takes = takesFor(model).length > 0;
 
         switch (press.key.toLowerCase()) {
           case keys.togglePlay:
             return $.run(ControlPlayer.make({ control: Control.Toggle() }));
           case keys.stepForward.toLowerCase():
-            return $.run(ControlPlayer.make({ control: Control.Step({ by: 1 }) }));
+            return takes
+              ? cycle(1)
+              : $.run(ControlPlayer.make({ control: Control.Step({ by: 1 }) }));
           case keys.stepBack.toLowerCase():
-            return $.run(ControlPlayer.make({ control: Control.Step({ by: -1 }) }));
+            return takes
+              ? cycle(-1)
+              : $.run(ControlPlayer.make({ control: Control.Step({ by: -1 }) }));
+          case keys.keepTake.toLowerCase():
+            return keep();
+          case keys.discardTake.toLowerCase():
+            return model.audition === null ? model : discard(model.audition);
           case keys.clearSelection.toLowerCase():
-            return model.variations.open
-              ? attempt(vary(model, { _tag: "Close" }))
-              : $.evolve({ doc: { ...model.doc, selected: null } });
+            return model.audition !== null ? endAudition() : select(null);
           case keys.loopSelection:
-            return loopOver(range);
+            return loopOver(selected);
+          // The loop's ends at the cursor: the player's own, until a span is looped again.
           case keys.loopStart:
-            // With the variations open, [ and ] step through them instead.
-            return model.variations.open
-              ? attempt(vary(model, { _tag: "Cycle", by: -1 }))
-              : $.run(ControlPlayer.make({ control: Control.LoopFromHere() }));
+            return $.evolve({ loop: null }).run(
+              ControlPlayer.make({ control: Control.LoopFromHere() }),
+            );
           case keys.loopEnd:
-            return model.variations.open
-              ? attempt(vary(model, { _tag: "Cycle", by: 1 }))
-              : $.run(ControlPlayer.make({ control: Control.LoopToHere() }));
+            return $.evolve({ loop: null }).run(
+              ControlPlayer.make({ control: Control.LoopToHere() }),
+            );
           case keys.practice:
             // Backing and click alone, to play the part over; again, back to the tab.
             return hear(
@@ -544,27 +484,60 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         }
       },
       ReleasedSpace: () => model,
-      ClickedLoopSelection: () => loopOver(range),
-      ClickedPlaySelection: () => playFrom(range),
-      ClickedCopySelection: () => (range ? copy(range) : model),
-      ClickedClearSelection: () => $.evolve({ doc: { ...model.doc, selected: null } }),
+      ClickedLoopSelection: () => loopOver(selected),
+      ClickedPlaySelection: () => playFrom(selected),
+      ClickedCopySelection: () => copy(selected),
+      ClickedClearSelection: () => select(null),
+      ToggledLoop: ({ measure }) => {
+        if (model.loop !== null) {
+          return $.evolve({ loop: null }).run(
+            ControlPlayer.make({ control: Control.SetLoop({ loop: null }) }),
+          );
+        }
+        const whole =
+          piece && measure !== null ? spanOfMeasures(piece, measure, measure) : undefined;
+
+        return loopOver(selected ?? whole ?? null);
+      },
+      ClearedLoop: () =>
+        $.evolve({ loop: null }).run(
+          ControlPlayer.make({ control: Control.SetLoop({ loop: null }) }),
+        ),
+      ClickedTake: ({ take }) => audition(take ?? takesFor(model)[0]?.id ?? null),
+      ClickedTakeLink: ({ take }) => {
+        const found = model.takes.find((each) => each.id === take);
+
+        return found ? audition(take, { selected: found.span }) : model;
+      },
+      ClickedKeepTake: () => keep(),
+      ClickedDiscardTake: ({ take }) => discard(take),
+      ClickedStopAudition: () => endAudition(),
+      ClickedUndo: () => send({ _tag: "Undo", opId: crypto.randomUUID() }),
+      ClickedRedo: () => send({ _tag: "Redo", opId: crypto.randomUUID() }),
+      RequestedOpenHistory: () => $.evolve({ popup: "history" }),
+      RequestedCloseHistory: () => (model.popup === "history" ? $.evolve({ popup: null }) : model),
+      ClickedLogEntry: ({ seq }) =>
+        seq === model.seq
+          ? model
+          : send({ _tag: "JumpTo", opId: crypto.randomUUID(), group: crypto.randomUUID(), seq }),
+      ClickedAsk: () => $.evolve({ asking: true }),
       UpdatedAskText: ({ text: typed }) => $.evolve({ askText: typed }),
       PressedAskKey: ({ key }) =>
         key === "Escape"
           ? $.evolve({ asking: false })
           : model.askText.trim() === ""
             ? model
-            : sendAsk(model.askText.trim()),
+            : say(model.askText.trim()),
       BlurredAskField: () => $.evolve({ asking: false }),
       ClickedThreadFold: () => $.evolve({ threadOpen: !model.threadOpen }),
       AdjustedSizeChip: ({ value }) => $.evolve({ size: value }),
       RequestedOpenTuningPopover: () => $.evolve({ popup: "tuning" }),
       RequestedCloseTuningPopover: () =>
         model.popup === "tuning" ? $.evolve({ popup: null }) : model,
-      ClickedTuningPreset: ({ notes }) =>
-        locked ? refuse() : $.evolve({ tuning: notes, popup: null }),
-      UpdatedCustomTuning: ({ text: typed }) => (locked ? refuse() : $.evolve({ tuning: typed })),
-      PressedCustomTuningKey: () => $.evolve({ popup: null }),
+      ClickedTuningPreset: ({ notes }) => retune(notes),
+      UpdatedCustomTuning: ({ text: typed }) => $.evolve({ tuningDraft: typed }),
+      PressedCustomTuningKey: () =>
+        model.tuningDraft.trim() === "" ? $.evolve({ popup: null }) : retune(model.tuningDraft),
       RequestedOpenLookPopover: () => $.evolve({ popup: "look" }),
       RequestedCloseLookPopover: () => (model.popup === "look" ? $.evolve({ popup: null }) : model),
       MovedLookSlider: ({ slider, value }) =>
@@ -595,22 +568,45 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         return look({ ...model.look, selection: rest });
       },
       ClickedAddLayer: ({ id }) =>
-        $.set(changed(model, { layers: [...model.doc.layers, { id, range: "all" }] })),
+        $.evolve({ layers: [...model.layers, { id, span: selected ?? "all" }] }),
       ClickedRemoveLayer: ({ index }) =>
-        $.set(changed(model, { layers: model.doc.layers.filter((_, i) => i !== index) })),
+        $.evolve({ layers: model.layers.filter((_, i) => i !== index) }),
       ClickedConfigFold: () => $.evolve({ configOpen: !model.configOpen }),
-      UpdatedConfig: ({ text: typed }) => {
-        return Result.match(parseLook(typed), {
+      UpdatedConfig: ({ text: typed }) =>
+        Result.match(parseLook(typed), {
           onSuccess: (next) => $.evolve({ config: typed, look: next, configError: null }),
-          onFailure: ({ message }) => $.evolve({ config: typed, configError: message }),
-        });
+          onFailure: ({ message: why }) => $.evolve({ config: typed, configError: why }),
+        }),
+      // The text of the passage, or of the whole piece, as it is now.
+      RequestedOpenTextPopover: () =>
+        piece
+          ? $.evolve({
+              popup: "text",
+              text: {
+                span: selected,
+                text: formatText(piece, selected ?? undefined) ?? "",
+                error: null,
+              },
+            })
+          : model,
+      RequestedCloseTextPopover: () => (model.popup === "text" ? $.evolve({ popup: null }) : model),
+      UpdatedText: ({ text: typed }) => $.evolve({ text: { ...model.text, text: typed } }),
+      ClickedApplyText: () => {
+        if (!piece) {
+          return model;
+        }
+        const { span, text } = model.text;
+        const gesture = textGesture(
+          piece,
+          span,
+          text,
+          `Edited ${span ? spanLabel(piece, span) : "the piece"} as text`,
+        );
+
+        return Result.isFailure(gesture)
+          ? $.evolve({ text: { ...model.text, error: gesture.failure.message } })
+          : submit(gesture.success.label, gesture.success.ops).evolve({ popup: null });
       },
-      RequestedOpenScorePopover: () => $.evolve({ popup: "score" }),
-      RequestedCloseScorePopover: () =>
-        model.popup === "score" ? $.evolve({ popup: null }) : model,
-      UpdatedScore: ({ text: typed }) =>
-        locked ? refuse() : $.set(changed(model, { score: typed }, true)),
-      PausedTyping: () => $.evolve({ history: { ...model.history, typing: false } }),
       RequestedOpenContextMenu: () => $.evolve({ menu: { ...model.menu, open: true, query: "" } }),
       RequestedCloseContextMenu: () => $.evolve({ menu: { ...model.menu, ...closedMenu } }),
       PickedContextMenuItem: ({ value }) => {
@@ -618,91 +614,19 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         const query = model.menu.query.trim();
         const intent = menuActions(model).find((action) => action.id === value)?.intent;
         const step =
-          value === ASK_TYPED && query !== ""
-            ? sendAsk(query)
-            : intent
-              ? perform(intent, target)
-              : $;
+          value === ASK_TYPED && query !== "" ? say(query) : intent ? perform(intent, target) : $;
 
         return step.evolve({ menu: { ...model.menu, ...closedMenu } });
       },
       RequestedContextMenuQuery: ({ query }) => $.evolve({ menu: { ...model.menu, query } }),
-      ConnectedBridge: () => $.run(PostState.make({ state: snapshot(model) })),
-      ReceivedAgentCommand: ({ id, command }) =>
-        // Options for measures leave the score alone, so they land even while it is locked.
-        locked && command.type !== "propose" && command.type !== "practice"
-          ? $.run(AckAgentCommand.make({ ack: { id, error: "this score is view only" } }))
-          : Result.match(applyAgentCommand(model, command), {
-              onSuccess: (next) =>
-                command.type === "practice"
-                  ? // A practice item is kept on this device; the score and the page stay as they are.
-                    Result.match(practiceItem(model, command.args), {
-                      onSuccess: (item) =>
-                        typeof props.scoreId === "string"
-                          ? $.run(AddItem.make({ scoreId: props.scoreId, item })).run(
-                              AckAgentCommand.make({ ack: { id, state: snapshot(next) } }),
-                            )
-                          : $.run(AckAgentCommand.make({ ack: { id, error: "no score is open" } })),
-                      onFailure: ({ message }) =>
-                        $.run(AckAgentCommand.make({ ack: { id, error: message } })),
-                    })
-                  : command.type === "newscore"
-                    ? $.run(AckAgentCommand.make({ ack: { id, state: snapshot(next) } })).run(
-                        AnnounceNewScore.make({
-                          title: command.args.title ?? "Changes",
-                          text: command.args.text,
-                        }),
-                      )
-                    : $.set(next).run(AckAgentCommand.make({ ack: { id, state: snapshot(next) } })),
-              onFailure: ({ message }) =>
-                $.run(AckAgentCommand.make({ ack: { id, error: message } })),
-            }),
-      ReceivedAskStatus: ({ id, status, message: said }) =>
-        // A "waiting" the page already knows of changes nothing.
-        status === "waiting"
-          ? model
-          : asked(id, { status, ...(said !== undefined && said !== "" && { message: said }) }),
-      SettledPage: () => $.run(PostState.make({ state: snapshot(model) })),
-      // The agent's updates can arrive before the answer to the post, so only a still-sending ask moves to waiting.
-      SucceededSendAsk: ({ id }) =>
-        model.asks.some((ask) => ask.id === id && ask.status === "sending")
-          ? asked(id, { status: "waiting" })
-          : model,
-      FailedSendAsk: ({ id }) =>
-        asked(id, { status: "failed", message: "The agent bridge is not reachable." }),
-      SucceededCopyText: () => $.send(ToastProvider, notice("Copied")),
-      FailedCopyText: () => $.send(ToastProvider, notice("Could not copy", true)),
-      LoadedVariations: ({ sets }) =>
-        $.evolve({ variations: { ...model.variations, sets, loaded: true } }),
-      ChangedVariations: () => {
-        const scoreId = new URLSearchParams(globalThis.location?.search).get("score");
-
-        return scoreId === null
-          ? model
-          : $.run(SaveVariations.make({ scoreId, sets: model.variations.sets }));
-      },
-      Varied: ({ action }) => {
-        if (props.preview !== null || (props.readOnly && action._tag === "Use")) {
-          return refuse();
-        }
-        const next = vary(model, action);
-
-        if (Result.isFailure(next)) {
-          return $.send(ToastProvider, notice(next.failure.message, true));
-        }
-        const set = $.set(next.success);
-
-        // Opening it starts the loop over the measures.
-        return action._tag === "Open" && timeline && range
-          ? set.run(
-              ControlPlayer.make({ control: Control.SetLoop({ loop: spanOf(timeline, range) }) }),
-            )
-          : set;
-      },
+      SucceededCopyText: () => toast("Copied"),
+      FailedCopyText: () => toast("Could not copy", true),
     });
   },
-  subscriptions: ({ model }) => [
-    HtmlSubscription.onDocument("keydown", keyMessage, { preventDefault: true }),
+  subscriptions: ({ model, props }) => [
+    HtmlSubscription.onDocument("keydown", keyMessage(model.audition !== null), {
+      preventDefault: true,
+    }),
     // Space also clicks a focused button on keyup; the player takes it instead.
     HtmlSubscription.onDocument(
       "keyup",
@@ -720,121 +644,89 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         Stream.map((rate) => TabPlayerMessage.ChangedTempo({ rate })),
       ),
     ),
-    import.meta.hot !== undefined &&
-      Subscription.make(
-        "bridge",
-        bridgeEvents.pipe(
-          Stream.map((event): TabPlayerMessage =>
-            Match.value(event).pipe(
-              Match.tagsExhaustive({
-                Command: ({ id, command }) =>
-                  TabPlayerMessage.ReceivedAgentCommand({ id, command }),
-                Ask: ({ _tag, ...update }) => TabPlayerMessage.ReceivedAskStatus(update),
-                Connected: () => TabPlayerMessage.ConnectedBridge(),
-              }),
-            ),
-          ),
+    Subscription.make("piece", props.pieceId, (id) =>
+      Stream.unwrap(
+        Effect.map(Effect.service(Connection), (connection) => connection.open(id)),
+      ).pipe(
+        Stream.map((update) =>
+          update._tag === "View"
+            ? TabPlayerMessage.Synced({ view: update.view })
+            : TabPlayerMessage.Noticed({ text: update.text }),
         ),
       ),
-    // Keyed on a number that changes when what an agent reads changes.
-    import.meta.hot !== undefined &&
-      Subscription.make(
-        "snapshot",
-        Hash.string(JSON.stringify([model.doc, model.tuning, model.rate])),
-        () =>
-          Stream.fromEffect(Effect.as(Effect.sleep("150 millis"), TabPlayerMessage.SettledPage())),
-      ),
-    model.sync &&
-      Subscription.make(
-        "sync",
-        Stream.unwrap(
-          Effect.map(Effect.service(Sync), (sync) =>
-            Stream.mergeAll(
-              [
-                sync.view.pipe(
-                  Stream.map(({ doc, made }): TabPlayerMessage =>
-                    TabPlayerMessage.ReceivedSyncedDoc({ doc, made }),
-                  ),
-                ),
-                sync.dropped.pipe(
-                  Stream.map(({ op, reason }): TabPlayerMessage =>
-                    TabPlayerMessage.DroppedEdit({ op, reason }),
-                  ),
-                ),
-                sync.status.pipe(
-                  Stream.map(({ status, leader }): TabPlayerMessage =>
-                    TabPlayerMessage.ChangedSyncStatus({ status, leader }),
-                  ),
-                ),
-              ],
-              { concurrency: 3 },
-            ),
+    ),
+    // Agents see the person's passage: sent on every change, and again once back online.
+    model.online &&
+      Subscription.make("focus", Hash.string(JSON.stringify(model.selected)), () =>
+        Stream.fromEffectDrain(
+          Effect.flatMap(Effect.service(Connection), (connection) =>
+            connection.send({ _tag: "Focus", span: model.selected }),
           ),
         ),
-      ),
-    model.sync &&
-      Subscription.make("doc", Hash.string(JSON.stringify([model.doc.score, model.tuning])), () =>
-        Stream.make(TabPlayerMessage.ChangedDoc()),
-      ),
-    model.variations.loaded &&
-      Subscription.make("variations", Hash.string(JSON.stringify(model.variations.sets)), () =>
-        Stream.make(TabPlayerMessage.ChangedVariations()),
-      ),
-    model.history.typing &&
-      Subscription.make("typing", model.history.keystrokes, () =>
-        Stream.fromEffect(Effect.as(Effect.sleep("800 millis"), TabPlayerMessage.PausedTyping())),
       ),
   ],
   view: (h, model) => {
-    const drawing = Option.getOrUndefined(
-      Option.orElse(AsyncResult.value(h.queries.typed), () => AsyncResult.value(h.queries.drawing)),
-    );
-    const timeline = drawing?.timeline;
-    const range =
-      drawing && model.doc.selected && model.doc.selected.to < drawing.timeline.beats.length
-        ? model.doc.selected
-        : null;
-    const drawn = model.history.typing ? h.queries.typed : h.queries.drawing;
-    const error = AsyncResult.isFailure(drawn)
-      ? Option.getOrUndefined(AsyncResult.error(drawn))?.message
+    const shown = shownOf(model);
+    const drawing = Option.getOrUndefined(AsyncResult.value(h.queries.drawing));
+    const { piece, selected } = model;
+    const drawn = shown && drawnOf(shown.piece);
+    const span = shown?.audition ?? selected;
+    const range = shown && span ? (beatsOfSpan(shown.piece, span) ?? null) : null;
+    const label = piece && selected ? spanLabel(piece, selected) : undefined;
+    const takes = takesFor(model);
+    const error = AsyncResult.isFailure(h.queries.drawing)
+      ? Option.getOrUndefined(AsyncResult.error(h.queries.drawing))?.message
       : undefined;
+    const places =
+      piece === null
+        ? []
+        : model.drills.map((drill) => {
+            const seconds = drill.span ? secondsOfSpan(piece, drill.span) : undefined;
+
+            return {
+              id: drill.id,
+              loop: seconds ? ([seconds[0], seconds[1]] as const) : null,
+              label: drill.span ? spanLabel(piece, drill.span) : "Whole piece",
+              gone: drill.span !== null && seconds === undefined,
+            };
+          });
 
     return h.div
       .class(
         "app",
         drawing && model.drawn && model.fonts ? "ready" : "loading",
-        model.sync && !model.sync.shared && "waiting",
+        !piece && "waiting",
       )
       .children(
         TransportBar(h, {
           props: {
-            measures: timeline
-              ? timeline.measures.map(({ index, start, end }) => ({ index, start, end }))
+            measures: drawing
+              ? drawing.timeline.measures.map(({ index, start, end }) => ({ index, start, end }))
               : [],
-            selection: timeline && range ? spanOf(timeline, range) : null,
+            passage: selected !== null,
+            bpm: piece?.tempo ?? 100,
+          },
+          onEmit: {
+            ToggledLoop: ({ measure }) => TabPlayerMessage.ToggledLoop({ measure }),
+            ClearedLoop: () => TabPlayerMessage.ClearedLoop(),
           },
           slots: {
-            selection:
-              timeline &&
-              range &&
-              SelectionBar(h, {
-                timeline,
-                range,
-                sets: model.variations.sets,
-              }),
-            sync: model.sync && SyncIndicator(h, model.sync),
+            selection: label !== undefined && SelectionBar(h, { label, takes: takes.length }),
+            sync: SyncIndicator(h, model),
             view: FretboardToggle(h, {}),
             practice:
-              typeof h.props.scoreId === "string" &&
-              Practice(h, {
-                key: "practice",
+              piece &&
+              Drills(h, {
+                key: "drills",
                 props: {
-                  scoreId: h.props.scoreId,
+                  drills: model.drills,
+                  places,
+                  passage: selected,
+                  passageLabel: label ?? "the piece",
+                  bpm: piece.tempo,
                   sound: model.sound,
-                  measures: timeline ? timeline.measures : [],
-                  beats: timeline ? timeline.beats : [],
                 },
-                onEmit: { Applied: ({ sound }) => TabPlayerMessage.AppliedPractice({ sound }) },
+                onEmit: { Applied: ({ sound }) => TabPlayerMessage.AppliedDrill({ sound }) },
               }),
             sound: SoundPopover(h, model),
             size: ValueChip(h, {
@@ -844,43 +736,34 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
             }),
             settings: Settings(h, {
               model,
-              timeline,
+              tuning: piece ? tuningNames(piece.tuning) : [],
+              textLabel: label ?? "the piece",
               error,
-              locked: h.props.readOnly || h.props.preview !== null,
             }),
             lead: h.slots.lead,
             tail: h.slots.tail,
           },
         }),
-        Fretboard(h, {
-          props: {
-            score: h.props.preview?.score ?? model.doc.score,
-            tuning: words(h.props.preview?.tuning ?? model.tuning),
-            selected: range?.from ?? null,
-          },
-        }),
+        drawn &&
+          Fretboard(h, {
+            props: { score: drawn.score, tuning: drawn.tuning, selected: range?.from ?? null },
+          }),
         h.main
           .onMount(
             MeasureFrame().pipe(Mount.map((width) => TabPlayerMessage.ResizedFrame({ width }))),
           )
-          .children(TabMenu(h, { model, drawing, range })),
-        CommandBar(h, { model, timeline, range }),
-        Variations(h, model, h.props.readOnly),
+          .children(
+            TabMenu(h, {
+              model,
+              drawing,
+              range,
+              score: drawn?.score ?? "",
+              tuning: drawn?.tuning ?? [],
+            }),
+          ),
+        CommandBar(h, model, label),
+        label !== undefined && Takes(h, { label, takes, audition: model.audition }),
         Thread(h, model),
       );
   },
 });
-
-export const TabPlayer = TabPlayerNoDeps.pipe(
-  Component.provide(
-    Layer.mergeAll(
-      Layer.mergeAll(PostState.layer, AckAgentCommand.layer, SendAsk.layer).pipe(
-        Layer.provide(AgentBridge.layer),
-      ),
-      UndoSynced.layer,
-      Layer.mergeAll(LoadVariations.layer, SaveVariations.layer).pipe(
-        Layer.provide(LibraryStore.layer),
-      ),
-    ),
-  ),
-);

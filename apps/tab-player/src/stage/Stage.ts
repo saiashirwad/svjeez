@@ -5,7 +5,6 @@ import type { BeatRange as Range, Timeline } from "@svjeez/tab";
 import { overlay, pointIn, rowPlayer } from "@svjeez/tab/page";
 import type { Overlay, TabPlayer } from "@svjeez/tab/page";
 import { Effect, Queue, Schema, Stream } from "effect";
-import { bindings } from "./bindings.ts";
 import { Drawing } from "../queries/DrawTab.ts";
 import type { Row } from "../doc/render.ts";
 import { BeatRange } from "../doc/layers.ts";
@@ -14,10 +13,14 @@ import { Sound } from "../audio/Sound.ts";
 import { songOf } from "../audio/song.ts";
 import { targetAt } from "../menu/targets.ts";
 
-/** What happened on the tab: a drawing went in, a drag selected beats, or a right click picked what a menu acts on. */
+/**
+ * What happened on the tab: a drawing went in, a drag selected beats, a click put the cursor somewhere (and let go of
+ * the selection), or a right click picked what a menu acts on.
+ */
 export type TabFact =
   | { readonly _tag: "Drew" }
   | { readonly _tag: "Selected"; readonly range: Range }
+  | { readonly _tag: "Clicked" }
   | { readonly _tag: "ContextClicked"; readonly range: Range | null };
 
 const TabArgs = {
@@ -32,7 +35,8 @@ const TabArgs = {
 
 type TabArgs = Schema.Struct.Type<typeof TabArgs>;
 
-type Gesture = { kind: "scrub"; resume: boolean } | { kind: "select"; anchor: number };
+/** A press waits to see whether it is a click (the cursor goes there) or a drag (it selects from its beat). */
+type Gesture = { kind: "press"; anchor: number } | { kind: "select"; anchor: number };
 
 /** Keeps the window scrolled so line `line` of the tab is on screen, under the sticky bar. */
 const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
@@ -220,7 +224,7 @@ const playDrawing = (
   return { svg: stack.over, player, unfollow };
 };
 
-/** Drag to scrub, the select gesture to mark beats, and a right click to say what the menu acts on. */
+/** A drag selects beats, a click puts the cursor there, and a right click says what the menu acts on. */
 const listen = (
   node: HTMLElement,
   latest: () => Shown | undefined,
@@ -246,46 +250,38 @@ const listen = (
   const down = (event: PointerEvent) => {
     // A right click, or a control click on a Mac, opens the menu instead.
     const hit = event.button !== 0 || event.ctrlKey ? undefined : pointOf(event);
+    const beat = hit && beatNear(hit.shown.args.drawing.timeline, hit.at);
 
-    if (!hit) {
+    if (!hit || !beat) {
       return;
     }
     node.setPointerCapture(event.pointerId);
+    const current = hit.shown.args.selection;
 
-    if (bindings.select(event)) {
-      const anchor = beatNear(hit.shown.args.drawing.timeline, hit.at);
-
-      if (anchor) {
-        gesture = { kind: "select", anchor: anchor.index };
-        report({ _tag: "Selected", range: rangeOf(anchor.index, anchor.index) });
-      }
-
-      return;
+    // Shift grows the selection to the beat; otherwise a drag from here selects.
+    if (event.shiftKey && current) {
+      gesture = { kind: "select", anchor: current.from };
+      report({ _tag: "Selected", range: rangeOf(current.from, beat.index) });
+    } else {
+      gesture = { kind: "press", anchor: beat.index };
     }
-    const { player } = hit.shown;
-    gesture = { kind: "scrub", resume: player.state.playing };
-    player.pause();
-    player.scrub(hit.at);
   };
   const move = (event: PointerEvent) => {
     const hit = gesture && pointOf(event);
+    const near = hit && beatNear(hit.shown.args.drawing.timeline, hit.at);
 
-    if (!gesture || !hit) {
+    if (!gesture || !near || (gesture.kind === "press" && near.index === gesture.anchor)) {
       return;
     }
-    if (gesture.kind === "scrub") {
-      hit.shown.player.scrub(hit.at);
-    } else {
-      const near = beatNear(hit.shown.args.drawing.timeline, hit.at);
-
-      if (near) {
-        report({ _tag: "Selected", range: rangeOf(gesture.anchor, near.index) });
-      }
-    }
+    gesture = { kind: "select", anchor: gesture.anchor };
+    report({ _tag: "Selected", range: rangeOf(gesture.anchor, near.index) });
   };
-  const up = () => {
-    if (gesture?.kind === "scrub" && gesture.resume) {
-      latest()?.player.play();
+  const up = (event: PointerEvent) => {
+    const hit = gesture?.kind === "press" ? pointOf(event) : undefined;
+
+    if (hit) {
+      hit.shown.player.scrub(hit.at);
+      report({ _tag: "Clicked" });
     }
     gesture = undefined;
   };

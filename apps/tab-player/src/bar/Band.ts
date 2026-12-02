@@ -1,7 +1,7 @@
 import type { Html } from "@effect/ui/html";
 import { Number as Num } from "effect";
 import { BAND_PRESETS, bandOf, sameBand } from "../audio/settings.ts";
-import type { Band } from "../audio/settings.ts";
+import type { Band } from "../../model/sound.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 import { stepOf } from "../ui/keys.ts";

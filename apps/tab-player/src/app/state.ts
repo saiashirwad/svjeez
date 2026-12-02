@@ -1,56 +1,15 @@
 import { UiSchema } from "@effect/ui";
-import { AgentCommand, AskUpdate } from "../agent/protocol.ts";
-import { parse } from "@svjeez/tab";
 import { Schema } from "effect";
-import type { Edit } from "../doc/edits.ts";
-import { BeatRange, HighlightLayer, shiftLayers } from "../doc/layers.ts";
+import { TakeId } from "../../model/passage.ts";
+import { Span } from "../../model/piece.ts";
+import { Band, DEFAULT_SOUND, SoundSettings, SourceName } from "../../model/sound.ts";
+import { PresetId } from "../audio/settings.ts";
+import { View } from "../connection/Connection.ts";
+import { BeatRange } from "../doc/layers.ts";
 import { DEFAULT_LOOK, Look } from "../doc/look.ts";
-import { LONG_SONG, TUNINGS } from "../doc/score.ts";
-import { SyncState } from "../sync/sync.ts";
-import { Direction, SyncStatus } from "tab-sync/client";
-import { Doc as SyncDoc, Op as SyncOp } from "tab-sync/core";
-import {
-  initialVariations,
-  VariationAction,
-  VariationSet,
-  VariationsState,
-} from "../product/variations.ts";
-import { Band, DEFAULT_SOUND, PresetId, SoundSettings, SourceName } from "../audio/settings.ts";
-
-/** What undo and redo move between: the score, what is selected, and the highlight layers. */
-export const Doc = Schema.Struct({
-  score: Schema.String,
-  selected: Schema.NullOr(BeatRange),
-  layers: Schema.Array(HighlightLayer),
-});
-export type Doc = typeof Doc.Type;
-
-/**
- * Undo and redo stacks. `typing` is true while keystrokes in the score editor merge into one step; it ends when
- * the typing pauses or anything else changes the document. `steps` counts the steps ever recorded: a synced page
- * sends the edits of one typing burst under it, so its selective undo takes the burst back at once. A synced page
- * undoes through the sync client, not these stacks.
- */
-export const History = Schema.Struct({
-  past: Schema.Array(Doc),
-  future: Schema.Array(Doc),
-  typing: Schema.Boolean,
-  keystrokes: Schema.Finite,
-  steps: Schema.Finite,
-});
-export type History = typeof History.Type;
-
-/** A message the user sent to an agent, as the page last heard of it, with the agent's reply once it finished. */
-export const Ask = Schema.Struct({
-  id: Schema.String,
-  instruction: Schema.String,
-  status: Schema.Literals(["sending", "waiting", "working", "done", "failed"]),
-  message: Schema.optionalKey(Schema.String),
-});
-export type Ask = typeof Ask.Type;
 
 /** The bar's popups; one is open at a time. */
-export const Popup = Schema.Literals(["look", "score", "tuning", "sound"]);
+export const Popup = Schema.Literals(["look", "text", "tuning", "sound", "history"]);
 export type Popup = typeof Popup.Type;
 
 /** The context menu: open or not, the beats it acts on, and what was typed to filter it. */
@@ -74,36 +33,62 @@ export type LookSlider = typeof LookSlider.Type;
 export const Swatch = Schema.Literals(["ink", "line", "selection", "accent"]);
 export type Swatch = typeof Swatch.Type;
 
+/** One highlighter over a span of the piece, or all of it. Layers stack in order, later ones winning. */
+export const Layer = Schema.Struct({
+  id: Schema.String,
+  span: Schema.Union([Span, Schema.Literal("all")]),
+});
+export type Layer = typeof Layer.Type;
+
+/** Something the page says in the thread itself, such as that no agent is connected: shown after the message `after`. */
+export const Note = Schema.Struct({ id: Schema.String, text: Schema.String, after: Schema.String });
+export type Note = typeof Note.Type;
+
+/** "Edit as text": the measures it replaces (all for none), the text as typed, and why it didn't read. */
+export const TextDraft = Schema.Struct({
+  span: Schema.NullOr(Span),
+  text: Schema.String,
+  error: Schema.NullOr(Schema.String),
+});
+export type TextDraft = typeof TextDraft.Type;
+
 export const TabPlayerModel = Schema.Struct({
-  doc: Doc,
-  history: History,
+  /** The piece in the address. */
+  pieceId: Schema.String,
+  /** What the connection shows: the piece with this page's pending edits, the log's tail and the passages. */
+  ...View.fields,
+  /** The passage: what is selected. Tools, takes, drills, asks and text edits act on it. */
+  selected: Schema.NullOr(Span),
+  /** What the player loops, kept as a span so it follows edits. */
+  loop: Schema.NullOr(Span),
+  layers: Schema.Array(Layer),
+  /** The take shown and played in place of its span, if any. */
+  audition: Schema.NullOr(TakeId),
   look: Look,
   /** The look as JSON text in the config editor; it can be mid-edit and invalid. */
   config: Schema.String,
   configError: Schema.NullOr(Schema.String),
   configOpen: Schema.Boolean,
-  tuning: Schema.String,
+  /** A custom tuning as typed, applied on Enter. */
+  tuningDraft: Schema.String,
   size: Schema.Finite,
   /** The width the tab is drawn at; 0 until the page has measured it. */
   width: Schema.Finite,
   fonts: Schema.Boolean,
   /** Whether a drawing is on the page yet. Until then and the fonts, the page is hidden, so nothing shifts. */
   drawn: Schema.Boolean,
+  /** The playback speed against the piece's tempo. */
   rate: Schema.Finite,
   /** What the page plays and how it is mixed; kept between visits. */
   sound: SoundSettings,
   popup: Schema.NullOr(Popup),
   menu: ContextMenuState,
-  /** Everything sent to agents since the page loaded, oldest first. */
-  asks: Schema.Array(Ask),
   /** Whether the Cmd-K input is open, and what is typed in it. */
   asking: Schema.Boolean,
   askText: Schema.String,
   threadOpen: Schema.Boolean,
-  /** Set when the page syncs its score (`?score=`). */
-  sync: Schema.NullOr(SyncState),
-  /** Alternative versions of measures, and the one being auditioned. */
-  variations: VariationsState,
+  notes: Schema.Array(Note),
+  text: TextDraft,
 });
 export type TabPlayerModel = typeof TabPlayerModel.Type;
 
@@ -111,21 +96,21 @@ const Key = { key: Schema.String };
 
 export const TabPlayerMessage = UiSchema.TaggedEnum({
   CompletedLoadFonts: {},
-  ChangedDoc: {},
-  ReceivedSyncedDoc: { doc: SyncDoc, made: Schema.Int },
-  ChangedSyncStatus: { status: SyncStatus, leader: Schema.Boolean },
-  DroppedEdit: { op: SyncOp, reason: Schema.String },
-  CompletedSyncUndo: { direction: Direction, done: Schema.Boolean, skipped: Schema.Finite },
+  /** The connection has a new view of the piece. */
+  Synced: { view: View },
+  /** The connection has something to tell the person. */
+  Noticed: { text: Schema.String },
   ResizedFrame: { width: Schema.Finite },
   DrewTab: {},
   DraggedSelection: { range: BeatRange },
+  ClickedTab: {},
   ContextClickedTab: { range: Schema.NullOr(BeatRange) },
   ChangedTempo: { rate: Schema.Finite },
   RestoredSound: { sound: Schema.NullOr(SoundSettings) },
   RequestedOpenSoundPopover: {},
   RequestedCloseSoundPopover: {},
-  /** A practice item was applied: its sound is now the mix. */
-  AppliedPractice: { sound: SoundSettings },
+  /** A drill was resumed: its mix is now the page's. */
+  AppliedDrill: { sound: SoundSettings },
   ClickedSoundPreset: { preset: PresetId },
   ToggledSoundSource: { source: SourceName },
   MovedSoundVolume: { source: SourceName, volume: Schema.Finite },
@@ -143,6 +128,21 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClickedPlaySelection: {},
   ClickedCopySelection: {},
   ClickedClearSelection: {},
+  /** The bar's loop button: off when on, else the passage or the measure `measure` (from 0). */
+  ToggledLoop: { measure: Schema.NullOr(Schema.Int) },
+  ClearedLoop: {},
+  /** Auditions a take; null for the passage's first. */
+  ClickedTake: { take: Schema.NullOr(TakeId) },
+  ClickedTakeLink: { take: TakeId },
+  ClickedKeepTake: {},
+  ClickedDiscardTake: { take: TakeId },
+  ClickedStopAudition: {},
+  ClickedUndo: {},
+  ClickedRedo: {},
+  RequestedOpenHistory: {},
+  RequestedCloseHistory: {},
+  ClickedLogEntry: { seq: Schema.Int },
+  ClickedAsk: {},
   UpdatedAskText: { text: Schema.String },
   PressedAskKey: Key,
   BlurredAskField: {},
@@ -162,36 +162,39 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClickedRemoveLayer: { index: Schema.Finite },
   ClickedConfigFold: {},
   UpdatedConfig: { text: Schema.String },
-  RequestedOpenScorePopover: {},
-  RequestedCloseScorePopover: {},
-  UpdatedScore: { text: Schema.String },
-  PausedTyping: {},
+  RequestedOpenTextPopover: {},
+  RequestedCloseTextPopover: {},
+  UpdatedText: { text: Schema.String },
+  ClickedApplyText: {},
   RequestedOpenContextMenu: {},
   RequestedCloseContextMenu: {},
   PickedContextMenuItem: { value: Schema.String },
   RequestedContextMenuQuery: { query: Schema.String },
-  ConnectedBridge: {},
-  ReceivedAgentCommand: { id: Schema.String, command: AgentCommand },
-  ReceivedAskStatus: AskUpdate.fields,
-  SettledPage: {},
-  SucceededSendAsk: { id: Schema.String },
-  FailedSendAsk: { id: Schema.String },
   SucceededCopyText: {},
   FailedCopyText: {},
-  LoadedVariations: { sets: Schema.Array(VariationSet) },
-  ChangedVariations: {},
-  Varied: { action: VariationAction },
 });
 export type TabPlayerMessage = typeof TabPlayerMessage.Type;
 
-export const initialModel = (): TabPlayerModel => ({
-  doc: { score: LONG_SONG, selected: null, layers: [] },
-  history: { past: [], future: [], typing: false, keystrokes: 0, steps: 0 },
+export const initialModel = (pieceId: string): TabPlayerModel => ({
+  pieceId,
+  piece: null,
+  seq: 0,
+  log: [],
+  takes: [],
+  drills: [],
+  messages: [],
+  agents: [],
+  online: false,
+  waiting: 0,
+  selected: null,
+  loop: null,
+  layers: [],
+  audition: null,
   look: DEFAULT_LOOK,
   config: JSON.stringify(DEFAULT_LOOK, null, 2),
   configError: null,
   configOpen: false,
-  tuning: TUNINGS[0]?.notes ?? "",
+  tuningDraft: "",
   size: 17,
   width: 0,
   fonts: false,
@@ -200,88 +203,9 @@ export const initialModel = (): TabPlayerModel => ({
   sound: DEFAULT_SOUND,
   popup: null,
   menu: { open: false, target: null, query: "" },
-  asks: [],
   asking: false,
   askText: "",
   threadOpen: true,
-  sync: null,
-  variations: initialVariations,
+  notes: [],
+  text: { span: null, text: "", error: null },
 });
-
-const LIMIT = 200;
-
-/**
- * The model after a change to the document, which history records. A keystroke in the score editor (`typing`)
- * merges into the step before it while the typing hasn't paused.
- */
-export const changed = (
-  model: TabPlayerModel,
-  patch: Partial<Doc>,
-  typing = false,
-): TabPlayerModel => {
-  const { history, doc } = model;
-  const merge = typing && history.typing;
-  const past = merge ? history.past : [...history.past, doc].slice(-LIMIT);
-
-  return {
-    ...model,
-    doc: { ...doc, ...patch },
-    history: {
-      past,
-      future: [],
-      typing,
-      keystrokes: typing ? history.keystrokes + 1 : history.keystrokes,
-      steps: merge ? history.steps : history.steps + 1,
-    },
-  };
-};
-
-/** An edit of `old`: the score, the new selection, and the layers moved to follow. Throws for a bad score. */
-export const edited = (model: TabPlayerModel, edit: Edit, old: BeatRange): TabPlayerModel => {
-  const written =
-    old.to -
-    old.from +
-    1 +
-    parse(edit.score).measures.reduce((sum, measure) => sum + measure.beats.length, 0) -
-    parse(model.doc.score).measures.reduce((sum, measure) => sum + measure.beats.length, 0);
-
-  return changed(model, {
-    score: edit.score,
-    selected: edit.range,
-    layers: shiftLayers(model.doc.layers, old, written),
-  });
-};
-
-export const undone = (model: TabPlayerModel): TabPlayerModel | undefined => {
-  const before = model.history.past.at(-1);
-
-  return (
-    before && {
-      ...model,
-      doc: before,
-      history: {
-        ...model.history,
-        past: model.history.past.slice(0, -1),
-        future: [...model.history.future, model.doc],
-        typing: false,
-      },
-    }
-  );
-};
-
-export const redone = (model: TabPlayerModel): TabPlayerModel | undefined => {
-  const after = model.history.future.at(-1);
-
-  return (
-    after && {
-      ...model,
-      doc: after,
-      history: {
-        ...model.history,
-        past: [...model.history.past, model.doc],
-        future: model.history.future.slice(0, -1),
-        typing: false,
-      },
-    }
-  );
-};

@@ -16,6 +16,7 @@
  * 4. `Undo`, `Redo`, `JumpTo` and `KeepTake` are worked out by the server from the log (`undoFor`, `redoFor`,
  *    `jumpTo`, `keepTake`) and logged like any submission, under the `tab` of `Hello`.
  * 5. Takes, drills and messages change as wholes: the server sends a piece's full list after any change.
+ * 6. The page sends `Focus` whenever its selection changes, so agents know which passage the person means.
  */
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
@@ -76,6 +77,9 @@ export const Say = Schema.TaggedStruct("Say", {
   span: Schema.optionalKey(Span),
 });
 
+/** The passage the person is looking at (their selection), or none: agents read it as the user's focus. */
+export const Focus = Schema.TaggedStruct("Focus", { span: Schema.NullOr(Span) });
+
 export const ClientMessage = Schema.Union([
   Hello,
   Submit,
@@ -87,6 +91,7 @@ export const ClientMessage = Schema.Union([
   SaveDrill,
   DeleteDrill,
   Say,
+  Focus,
 ]);
 export type ClientMessage = typeof ClientMessage.Type;
 

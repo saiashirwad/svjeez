@@ -77,3 +77,19 @@ export const wrapped = (before: Moment, after: Moment): boolean => {
     after.time <= start + WRAP_WINDOW
   );
 };
+
+/** A ramp as people say it: `70→100 bpm +4 / 2 passes`. */
+export const rampLabel = ({ start, step, every, max }: Ramp): string =>
+  `${start}→${max} bpm ${step < 0 ? "−" : "+"}${Math.abs(step)} / ${every} ${every === 1 ? "pass" : "passes"}`;
+
+/** The ramp a drill starts with at `bpm`: from 70% of it up to it, 4 bpm more every 2 passes. */
+export const draftAt = (bpm: number): RampDraft => {
+  const top = Math.max(40, Math.min(240, Math.round(bpm)));
+
+  return {
+    start: String(Math.max(30, Math.round(top * 0.7))),
+    step: "4",
+    every: "2",
+    max: String(top),
+  };
+};

@@ -7,7 +7,6 @@ import type { SceneError } from "svjeez/render";
 import { fromTab } from "./errors.ts";
 import { theme } from "../theme.ts";
 import type { Look } from "./look.ts";
-import { BASE_BPM } from "./score.ts";
 
 export const MARGIN = 24;
 
@@ -15,6 +14,8 @@ export interface RenderInput {
   readonly score: string;
   readonly tuning: ReadonlyArray<string>;
   readonly size: number;
+  /** Quarter notes a minute at normal speed: the piece's tempo. */
+  readonly bpm: number;
   /** The width of the whole drawing, in pixels. */
   readonly width: number;
   readonly look: Look;
@@ -142,7 +143,7 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
             },
             ...(input.look.style && { style: input.look.style }),
             ...(input.notes && { notes: input.notes }),
-            play: { start: 0, bpm: BASE_BPM },
+            play: { start: 0, bpm: input.bpm },
           };
 
           return {

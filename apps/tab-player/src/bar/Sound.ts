@@ -2,7 +2,7 @@ import type { Html } from "@effect/ui/html";
 import { Popover } from "@effect/ui-kit";
 import { Number as Num } from "effect";
 import { PRESETS, presetOf } from "../audio/settings.ts";
-import type { SourceName } from "../audio/settings.ts";
+import type { SourceName } from "../../model/sound.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 import { bindings } from "../stage/bindings.ts";

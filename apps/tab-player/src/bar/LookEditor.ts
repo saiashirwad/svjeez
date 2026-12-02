@@ -1,9 +1,8 @@
 import type { Html } from "@effect/ui/html";
-import type { Timeline } from "@svjeez/tab";
 import { Icon } from "../ui/icons.ts";
 import type { Look } from "../doc/look.ts";
 import { highlighters } from "../registry.ts";
-import { measuresOf } from "./SelectionBar.ts";
+import { spanLabel } from "../doc/spans.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { LookSlider, Swatch, TabPlayerModel } from "../app/state.ts";
 import { IconButton } from "../ui/IconButton.ts";
@@ -153,10 +152,10 @@ const SwatchPick = (
       }),
   );
 
-const Layers = (h: H, model: TabPlayerModel, timeline: Timeline | undefined) =>
+const Layers = (h: H, model: TabPlayerModel) =>
   h.div.class("highlights").children(
     h.span.class("muted").children("Highlights"),
-    model.doc.layers.map((layer, index) =>
+    model.layers.map((layer, index) =>
       h.div
         .class("layer")
         .key(`${layer.id}-${index}`)
@@ -166,7 +165,7 @@ const Layers = (h: H, model: TabPlayerModel, timeline: Timeline | undefined) =>
             h.span
               .class("muted")
               .children(
-                ` · ${layer.range === "all" || !timeline ? "all" : measuresOf(timeline, layer.range)}`,
+                ` · ${layer.span === "all" || !model.piece ? "all" : spanLabel(model.piece, layer.span)}`,
               ),
           ),
           IconButton(h, {
@@ -206,12 +205,12 @@ const Config = (h: H, model: TabPlayerModel) =>
   );
 
 /** Sliders and swatches over the look, the highlight layers, and the look's JSON. */
-export const LookEditor = (h: H, model: TabPlayerModel, timeline: Timeline | undefined) => {
+export const LookEditor = (h: H, model: TabPlayerModel) => {
   const { look } = model;
 
   return [
     ...ROWS.map((row) => Slider(h, row, look)),
-    Layers(h, model, timeline),
+    Layers(h, model),
     h.div.class("swatches").children(
       SwatchPick(h, {
         swatch: "ink",

@@ -3,7 +3,7 @@
  * keep), drills (practice setups) and the conversation with agents.
  */
 import { Result, Schema } from "effect";
-import { SoundSettings } from "../src/audio/settings.ts";
+import { SoundSettings } from "./sound.ts";
 import { replacing, OpRejected } from "./ops.ts";
 import type { Op } from "./ops.ts";
 import { MeasureContent, measureNumber, measuresOfSpan, Span } from "./piece.ts";

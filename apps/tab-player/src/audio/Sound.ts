@@ -2,7 +2,7 @@ import { Command } from "@effect/ui";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
 import { Playback } from "../stage/playback.ts";
 import { createEngine } from "./engine.ts";
-import { SoundSettings } from "./settings.ts";
+import { SoundSettings } from "../../model/sound.ts";
 import type { Song } from "./song.ts";
 
 const STORAGE_KEY = "tab-player.sound";
