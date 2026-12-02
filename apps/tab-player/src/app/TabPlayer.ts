@@ -27,7 +27,6 @@ import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { Takes } from "../bar/Takes.ts";
 import { CONNECT_AGENT, Thread } from "../bar/Thread.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
-import { ValueChip } from "../bar/ValueChip.ts";
 import { Connection, SendMessage, SubmitOps } from "../connection/Connection.ts";
 import type { EditRefused } from "../doc/errors.ts";
 import { Hex, parseLook, RHYTHM, withColor, withPart } from "../doc/look.ts";
@@ -566,10 +565,7 @@ export const TabPlayer = TabPlayerDef.make({
             : say(model.askText.trim()),
       BlurredAskField: () => $.evolve({ asking: false }),
       ClickedThreadFold: () => $.evolve({ threadOpen: !model.threadOpen }),
-      AdjustedSizeChip: ({ value }) => $.evolve({ size: value }),
-      RequestedOpenTuningPopover: () => $.evolve({ popup: "tuning" }),
-      RequestedCloseTuningPopover: () =>
-        model.popup === "tuning" ? $.evolve({ popup: null }) : model,
+      AdjustedSize: ({ value }) => $.evolve({ size: value }),
       ClickedTuningPreset: ({ notes }) => retune(notes),
       UpdatedCustomTuning: ({ text: typed }) => $.evolve({ tuningDraft: typed }),
       PressedCustomTuningKey: () =>
@@ -775,11 +771,6 @@ export const TabPlayer = TabPlayerDef.make({
               }),
             sound: SoundPopover(h, model),
             vamp: model.vamp !== null && VampChip(h, model.vamp.symbol),
-            size: ValueChip(h, {
-              key: "size",
-              props: { label: "Size", unit: "size", value: model.size, min: 9, max: 20 },
-              onEmit: { Adjusted: ({ value }) => TabPlayerMessage.AdjustedSizeChip({ value }) },
-            }),
             settings: Settings(h, {
               model,
               tuning: piece ? tuningNames(piece.tuning) : [],

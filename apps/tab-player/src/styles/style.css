@@ -188,20 +188,16 @@ textarea {
 .time {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: 4px;
+  min-width: 64px;
   margin: 0 12px;
-}
-.time output:first-child {
-  width: 104px;
+  font-variant-numeric: tabular-nums;
 }
 .time .now {
   color: var(--text);
 }
 .time .muted {
   font-size: 12px;
-}
-.measure {
-  width: 64px;
 }
 
 .sel {
@@ -461,6 +457,28 @@ textarea {
 .slider:disabled {
   opacity: 0.4;
 }
+.tunings {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 12px;
+}
+.tuning-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tuning-presets .chip {
+  padding: 0 8px;
+  font-size: 12px;
+}
+.tuning-presets .chip[aria-pressed="true"] {
+  background: var(--press);
+  color: var(--text);
+}
+.bar > .group.end {
+  margin-left: 8px;
+}
+
 .look-row {
   display: grid;
   grid-template-columns: 112px 1fr 36px;

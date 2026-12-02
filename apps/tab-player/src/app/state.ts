@@ -10,7 +10,7 @@ import { BeatRange } from "../doc/layers.ts";
 import { DEFAULT_LOOK, Look } from "../doc/look.ts";
 
 /** The bar's popups; one is open at a time. */
-export const Popup = Schema.Literals(["look", "text", "tuning", "sound", "history"]);
+export const Popup = Schema.Literals(["look", "text", "sound", "history"]);
 export type Popup = typeof Popup.Type;
 
 /** The context menu: open or not, the beats it acts on, and what was typed to filter it. */
@@ -155,9 +155,7 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   PressedAskKey: Key,
   BlurredAskField: {},
   ClickedThreadFold: {},
-  AdjustedSizeChip: { value: Schema.Finite },
-  RequestedOpenTuningPopover: {},
-  RequestedCloseTuningPopover: {},
+  AdjustedSize: { value: Schema.Finite },
   ClickedTuningPreset: { notes: Schema.String },
   UpdatedCustomTuning: { text: Schema.String },
   PressedCustomTuningKey: Key,

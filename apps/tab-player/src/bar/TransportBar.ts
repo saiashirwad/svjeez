@@ -15,9 +15,7 @@ type Measure = typeof Measure.Type;
 export const TransportBarMessage = UiSchema.TaggedEnum({
   ChangedPlayer: { transport: Transport },
   ClickedSkipBack: {},
-  ClickedPreviousBeat: {},
   ClickedPlayButton: {},
-  ClickedNextBeat: {},
   PressedScrubber: { share: Schema.Finite },
   MovedOverScrubber: { share: Schema.Finite, held: Schema.Boolean },
   LeftScrubber: {},
@@ -36,7 +34,7 @@ export const TransportBarEvents = UiSchema.TaggedEnum({
 /**
  * The top bar and everything in it that follows the player: transport, time, measure, scrubber, tempo and loop. It
  * hears the player itself, so playing re-renders the bar and not the page. The page fills the slots with its own
- * controls: the selection's, the size chip, and the settings at the end.
+ * controls: the selection's, practice and sound, and the view and editing at the end.
  */
 export const TransportBar = Html.component({
   name: "TransportBar",
@@ -50,26 +48,13 @@ export const TransportBar = Html.component({
   model: Schema.Struct({ transport: Transport, hover: Schema.NullOr(Schema.Finite) }),
   message: TransportBarMessage,
   events: TransportBarEvents,
-  slots: [
-    "lead",
-    "selection",
-    "vamp",
-    "size",
-    "practice",
-    "sync",
-    "view",
-    "sound",
-    "settings",
-    "tail",
-  ],
+  slots: ["lead", "selection", "vamp", "practice", "sync", "view", "sound", "settings", "tail"],
 }).make({
   init: () => ({ transport: IDLE, hover: null }),
   update: {
     ChangedPlayer: ($, { transport }) => $.evolve({ transport }),
     ClickedSkipBack: ($) => $.run(ControlPlayer.make({ control: Control.Seek({ time: 0 }) })),
-    ClickedPreviousBeat: ($) => $.run(ControlPlayer.make({ control: Control.Step({ by: -1 }) })),
     ClickedPlayButton: ($) => $.run(ControlPlayer.make({ control: Control.Toggle() })),
-    ClickedNextBeat: ($) => $.run(ControlPlayer.make({ control: Control.Step({ by: 1 }) })),
     PressedScrubber: ($, { share }) =>
       $.run(
         ControlPlayer.make({ control: Control.Seek({ time: share * $.model.transport.duration }) }),
@@ -129,39 +114,24 @@ export const TransportBar = Html.component({
             icon: "skipBack",
             onClick: TransportBarMessage.ClickedSkipBack(),
           }),
-          IconButton(h, {
-            label: "Previous beat (←)",
-            icon: "prev",
-            onClick: TransportBarMessage.ClickedPreviousBeat(),
-          }),
           h.button
             .class("play")
             .attrs({
               type: "button",
-              title: "Play / pause (Space)",
+              title: "Play / pause (Space). ← → step a beat",
               "aria-label": playing ? "Pause" : "Play",
             })
             .on("click", TransportBarMessage.ClickedPlayButton())
             .children(Icon(h, playing ? "pause" : "play")),
-          IconButton(h, {
-            label: "Next beat (→)",
-            icon: "next",
-            onClick: TransportBarMessage.ClickedNextBeat(),
-          }),
         ),
-        h.div.class("time").children(
-          h.output
-            .attr("aria-label", "Time")
-            .children(
-              h.span.class("now").children(clock(time)),
-              " ",
-              h.span.class("muted").children(`/ ${clock(duration)}`),
-            ),
-          h.output
-            .class("muted", "measure")
-            .attr("aria-label", "Measure")
-            .children(`m. ${beat ? beat.measure + 1 : 1} / ${measures.length}`),
-        ),
+        // Where you are, in the piece's own terms: the measure. The scrubber's tip gives the time.
+        h.output
+          .class("time")
+          .attr("aria-label", "Measure")
+          .children(
+            h.span.class("now").children(`m. ${beat ? beat.measure + 1 : 1}`),
+            h.span.class("muted").children(`/ ${measures.length}`),
+          ),
         h.slots.selection,
         h.slots.vamp,
         h.div
@@ -225,7 +195,6 @@ export const TransportBar = Html.component({
           },
           onEmit: { Adjusted: ({ value }) => TransportBarMessage.AdjustedTempoChip({ value }) },
         }),
-        h.slots.size,
         h.div.class("group").children(
           IconButton(h, {
             label: loopLabel,
@@ -245,10 +214,9 @@ export const TransportBar = Html.component({
             ),
         ),
         h.slots.practice,
-        h.slots.sync,
-        h.slots.view,
         h.slots.sound,
-        h.slots.settings,
+        h.slots.sync,
+        h.div.class("group", "end").children(h.slots.view, h.slots.settings),
         h.slots.tail,
       );
   },

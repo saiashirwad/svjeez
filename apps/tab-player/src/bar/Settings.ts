@@ -1,6 +1,8 @@
 import type { Html } from "@effect/ui/html";
 import { Popover } from "@effect/ui-kit";
+import { Number as Num } from "effect";
 import { Icon } from "../ui/icons.ts";
+import { stepOf } from "../ui/keys.ts";
 import { LookEditor } from "./LookEditor.ts";
 import { TUNINGS, words } from "../doc/score.ts";
 import { TabPlayerMessage } from "../app/state.ts";
@@ -9,74 +11,79 @@ import type { TabPlayerModel } from "../app/state.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
-const TuningPopover = (h: H, model: TabPlayerModel, tuning: ReadonlyArray<string>) => {
-  const preset = TUNINGS.find((each) => words(each.notes).join(" ") === tuning.join(" "));
+const SIZE = { min: 9, max: 20 };
 
-  return Popover(h, {
-    key: "tuning",
-    props: { open: model.popup === "tuning", align: "end", sideOffset: 8 },
-    onEmit: {
-      RequestedOpen: () => TabPlayerMessage.RequestedOpenTuningPopover(),
-      RequestedClose: () => TabPlayerMessage.RequestedCloseTuningPopover(),
-      Settled: () => undefined,
-    },
-    view: (popover) =>
-      h.div.class("popover").children(
-        popover
-          .trigger({ element: h.button.class("chip").attrs({ type: "button", title: "Tuning" }) })
-          .children(
-            h.span.class("num").children(preset?.short ?? "Custom"),
-            Icon(h, "chevronDown"),
-          ),
-        popover.portal(h.dialog.class("portal"))?.children(
-          popover.positioner(h.div.class("positioner")).children(
-            popover.popup(h.div.class("panel").attr("style", "width: 320px")).children(
-              h.div
-                .class("menu")
-                .attr("role", "menu")
-                .children(
-                  TUNINGS.map((each) =>
-                    h.button
-                      .class("row")
-                      .key(each.name)
-                      .attrs({
-                        type: "button",
-                        role: "menuitemradio",
-                        "aria-checked": String(each === preset),
-                      })
-                      .on("click", TabPlayerMessage.ClickedTuningPreset({ notes: each.notes }))
-                      .children(
-                        h.span.class("check").children(each === preset && Icon(h, "check")),
-                        h.span.children(each.name),
-                        h.span.class("mono", "muted").children(each.notes),
-                      ),
-                  ),
-                  h.input
-                    .class("field")
-                    .attrs({
-                      type: "text",
-                      "aria-label": "Custom tuning",
-                      placeholder: `Custom, highest string first (now ${tuning.join(" ")})`,
-                      spellcheck: "false",
-                    })
-                    .value(model.tuningDraft)
-                    .on("input", ({ value }) =>
-                      TabPlayerMessage.UpdatedCustomTuning({ text: value }),
-                    )
-                    .on("keydown", ({ key }) =>
-                      key === "Enter"
-                        ? TabPlayerMessage.PressedCustomTuningKey({ key })
-                        : undefined,
-                    ),
-                ),
-            ),
-          ),
+/** The top of the View panel: the tab's size and the guitar's tuning, set once and left. */
+const Basics = (h: H, model: TabPlayerModel, tuning: ReadonlyArray<string>) => {
+  const preset = TUNINGS.find((each) => words(each.notes).join(" ") === tuning.join(" "));
+  const share = (model.size - SIZE.min) / (SIZE.max - SIZE.min);
+
+  return [
+    h.div.class("look-row").children(
+      h.span.class("muted").children("Size"),
+      h.input
+        .class("slider")
+        .attrs({
+          type: "range",
+          "aria-label": "Size",
+          min: String(SIZE.min),
+          max: String(SIZE.max),
+          step: "1",
+          style: `--share: ${share * 100}%`,
+        })
+        .value(String(model.size))
+        .on("input", ({ value }) => TabPlayerMessage.AdjustedSize({ value: Number(value) }))
+        // The arrow keys step the slider here, so the page's own arrow keys (beat stepping) don't also hear them.
+        .on(
+          "keydown",
+          ({ key }) =>
+            stepOf(key) === 0
+              ? undefined
+              : TabPlayerMessage.AdjustedSize({
+                  value: Num.clamp(model.size + stepOf(key), {
+                    minimum: SIZE.min,
+                    maximum: SIZE.max,
+                  }),
+                }),
+          { preventDefault: true },
+        ),
+      h.span.class("val").children(String(model.size)),
+    ),
+    h.div.class("tunings").children(
+      h.span.class("muted").children("Tuning"),
+      h.div.class("tuning-presets").children(
+        TUNINGS.map((each) =>
+          h.button
+            .class("chip")
+            .key(each.name)
+            .attrs({
+              type: "button",
+              title: `${each.name}: ${each.notes}`,
+              "aria-pressed": String(each === preset),
+            })
+            .on("click", TabPlayerMessage.ClickedTuningPreset({ notes: each.notes }))
+            .children(each.short),
         ),
       ),
-  });
+      h.input
+        .class("field")
+        .attrs({
+          type: "text",
+          "aria-label": "Custom tuning",
+          placeholder: `Custom, highest string first (now ${tuning.join(" ")})`,
+          spellcheck: "false",
+        })
+        .value(model.tuningDraft)
+        .on("input", ({ value }) => TabPlayerMessage.UpdatedCustomTuning({ text: value }))
+        .on("keydown", ({ key }) =>
+          key === "Enter" ? TabPlayerMessage.PressedCustomTuningKey({ key }) : undefined,
+        ),
+    ),
+  ];
 };
 
-const LookPopover = (h: H, model: TabPlayerModel) =>
+/** View: size, tuning, then how the tab is drawn and which notes are marked. */
+const ViewPopover = (h: H, model: TabPlayerModel, tuning: ReadonlyArray<string>) =>
   Popover(h, {
     key: "look",
     props: { open: model.popup === "look", align: "end", sideOffset: 8 },
@@ -91,8 +98,8 @@ const LookPopover = (h: H, model: TabPlayerModel) =>
           .trigger({
             element: h.button.class("ib").attrs({
               type: "button",
-              title: "Look",
-              "aria-label": "Look",
+              title: "View: size, tuning, look, highlights",
+              "aria-label": "View",
               "aria-pressed": String(popover.open),
             }),
           })
@@ -105,7 +112,7 @@ const LookPopover = (h: H, model: TabPlayerModel) =>
               .children(
                 popover
                   .popup(h.div.class("panel").attr("style", "width: 340px"))
-                  .children(LookEditor(h, model)),
+                  .children(Basics(h, model, tuning), LookEditor(h, model)),
               ),
           ),
       ),
@@ -165,7 +172,7 @@ const TextPopover = (h: H, model: TabPlayerModel, label: string) =>
       ),
   });
 
-/** The end of the bar: tuning, the look, editing as text, history, and what went wrong drawing. */
+/** The end of the bar: the view (size, tuning, look), editing as text, history, and what went wrong drawing. */
 export const Settings = (
   h: H,
   options: {
@@ -182,8 +189,7 @@ export const Settings = (
   const problem = error ?? model.configError ?? undefined;
 
   return [
-    TuningPopover(h, model, options.tuning),
-    LookPopover(h, model),
+    ViewPopover(h, model, options.tuning),
     TextPopover(h, model, options.textLabel),
     History(h, model),
     problem !== undefined &&
