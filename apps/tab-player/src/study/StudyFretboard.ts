@@ -34,6 +34,9 @@ export const StudyFretboard = (
     readonly moments: ReadonlyArray<Moment>;
     /** The hand shapes of the measures, the one now (by playback, else the picked note) and the one next in playback. */
     readonly shapes: ReadonlyArray<Shape>;
+    /** The finger on each note by "beat/string", and whether the dots show it or the degree. */
+    readonly fingers: ReadonlyMap<string, { readonly finger: number; readonly guide: boolean }>;
+    readonly dots: "degrees" | "fingers";
     readonly current: number;
     readonly next: number | undefined;
     readonly tuning: ReadonlyArray<string>;
@@ -66,6 +69,8 @@ export const StudyFretboard = (
   const {
     moments,
     shapes,
+    fingers,
+    dots,
     current,
     next,
     tuning,
@@ -154,6 +159,21 @@ export const StudyFretboard = (
     arrow && length > 0 ? [(arrow.x2 - arrow.x1) / length, (arrow.y2 - arrow.y1) / length] : [0, 0];
 
   return h.section.class("study-fretboard").children(
+    h.div.class("fb-tools").children(
+      h.div
+        .class("seg")
+        .attrs({ role: "group", "aria-label": "What the dots say" })
+        .children(
+          (["degrees", "fingers"] as const).map((each) =>
+            h.button
+              .class("seg-item")
+              .key(each)
+              .attrs({ type: "button", "aria-pressed": String(each === dots) })
+              .on("click", TabPlayerMessage.ChangedStudyDots({ dots: each }))
+              .children(each === "degrees" ? "Degrees" : "Fingers"),
+          ),
+        ),
+    ),
     h.svg
       .attrs({
         preserveAspectRatio: "xMidYMid meet",
@@ -282,7 +302,11 @@ export const StudyFretboard = (
                   "text-anchor": "middle",
                   "dominant-baseline": "central",
                 })
-                .children(note.degree ?? String(note.note.fret)),
+                .children(
+                  dots === "fingers"
+                    ? String(fingers.get(`${beat}/${note.note.string}`)?.finger ?? "")
+                    : (note.degree ?? String(note.note.fret)),
+                ),
             ),
         ),
         guide &&

@@ -105,6 +105,24 @@ export const Study = (
   // The hand's shapes across the measures: the one now is where the playback is, else where the picked note is.
   const shapes = shapesOf(mine.flatMap(({ notes }) => notes));
   const beatNow = look.beat ?? picked?.index;
+  // The finger on each note, by "beat/string", and whether it is a guide-finger shift into a shape.
+  const played = mine.flatMap(({ notes }) => notes);
+  const fingers = new Map(
+    shapes.flatMap(({ notes, fingers: each, guide }) =>
+      notes.flatMap((at, order) => {
+        const note = played[at];
+
+        return note
+          ? [
+              [
+                `${note.index}/${note.note.string}`,
+                { finger: each[order] ?? 0, guide: guide !== undefined && order === 0 },
+              ] as const,
+            ]
+          : [];
+      }),
+    ),
+  );
   const shapeNow = beatNow === undefined ? 0 : shapeAt(shapes, beatNow);
   // The chord shown: the one picked, else the one the picked note or the playing beat is in, else the first.
   const chosen =
@@ -227,6 +245,8 @@ export const Study = (
       StudyFretboard(h, {
         moments: mine,
         shapes,
+        fingers,
+        dots: look.dots,
         current: shapeNow,
         next: look.beat !== null && shapeNow + 1 < shapes.length ? shapeNow + 1 : undefined,
         tuning,
@@ -265,6 +285,8 @@ export const Study = (
               lit,
               groups,
               approaches,
+              fingers,
+              dots: look.dots,
             }),
         ),
       ),

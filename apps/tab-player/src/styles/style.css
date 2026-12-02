@@ -2078,7 +2078,8 @@ button.row:hover {
 
 /* The neck: dots by function, the rest of the chosen scale as faint ghosts. */
 .study-fretboard {
-  display: flex;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   align-items: center;
   min-height: 0;
 }
@@ -2087,6 +2088,19 @@ button.row:hover {
   width: 100%;
   max-height: 100%;
   user-select: none;
+}
+.fb-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.fb-tools .seg {
+  display: inline-flex;
+}
+.fb-tools .seg-item {
+  padding: 0 8px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 /* A hand shape is a soft box behind the dots: faint, firm for the one now, dashed for the one next. */
 .fb-shape rect {

@@ -56,7 +56,8 @@ export type TextDraft = typeof TextDraft.Type;
 
 /**
  * What the study view looks at beyond its measures: the degrees marked (the chips clicked, and the one hovered), the
- * scale chosen by name, the chord picked among the measure's, the guide tone hovered, and the beat playing.
+ * scale chosen by name, the chord picked among the measure's, the guide tone hovered, the beat playing, and whether
+ * the dots and the tab's row under the notes show degrees or fingers.
  */
 export const StudyLook = Schema.Struct({
   degrees: Schema.Array(Schema.String),
@@ -65,6 +66,8 @@ export const StudyLook = Schema.Struct({
   chord: Schema.NullOr(Schema.Int),
   guide: Schema.NullOr(Schema.Literals(["3rd", "7th"])),
   beat: Schema.NullOr(Schema.Int),
+  /** What the neck's dots and the tab's row under the notes say: each note's degree, or the finger that plays it. */
+  dots: Schema.Literals(["degrees", "fingers"]),
   /** The other place for the picked note hovered in the note panel: its string and fret. */
   spot: Schema.NullOr(Schema.Struct({ string: Schema.Int, fret: Schema.Int })),
 });
@@ -77,6 +80,7 @@ export const PLAIN_STUDY: StudyLook = {
   chord: null,
   guide: null,
   beat: null,
+  dots: "degrees",
   spot: null,
 };
 
@@ -201,6 +205,8 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
     spot: Schema.NullOr(Schema.Struct({ string: Schema.Int, fret: Schema.Int })),
   },
   HoveredStudyGuide: { tone: Schema.NullOr(Schema.Literals(["3rd", "7th"])) },
+  /** The study view's dots and tab row show degrees or fingers. */
+  ChangedStudyDots: { dots: Schema.Literals(["degrees", "fingers"]) },
   /** The study view's Listen buttons: this phrase is played once. */
   ClickedStudyListen: { phrase: Phrase },
   /** The beat playing across the piece (from 0) while the study view is open; null when stopped. */

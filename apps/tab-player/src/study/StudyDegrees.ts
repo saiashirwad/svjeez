@@ -48,9 +48,12 @@ export const StudyDegrees = (
     }>;
     /** The tone each approach note leads to, by "beat/string". */
     readonly approaches: ReadonlyMap<string, string>;
+    /** The finger on each note by "beat/string", and which row under the notes to show: a guide-finger shift reads "–2". */
+    readonly fingers: ReadonlyMap<string, { readonly finger: number; readonly guide: boolean }>;
+    readonly dots: "degrees" | "fingers";
   },
 ) => {
-  const { drawing, moments, picked, lit, groups, approaches } = options;
+  const { drawing, moments, picked, lit, groups, approaches, fingers, dots } = options;
   const { beats } = drawing.timeline;
 
   if (beats.length !== moments.length) {
@@ -101,6 +104,7 @@ export const StudyDegrees = (
             .map(({ note, role, degree }, row) => {
               const x = beats[at]?.x ?? 0;
               const y = under(at) + row * ROW + ROW / 2;
+              const finger = fingers.get(`${moment.index}/${note.string}`);
               const target = approaches.get(`${moment.index}/${note.string}`);
               const here = picked?.beat === moment.index && picked.string === note.string;
               const on = lit.has(`${moment.index}/${note.string}`);
@@ -134,7 +138,13 @@ export const StudyDegrees = (
                       "text-anchor": "middle",
                       "dominant-baseline": "central",
                     })
-                    .children(degree ?? "·"),
+                    .children(
+                      dots === "fingers"
+                        ? finger
+                          ? `${finger.guide ? "–" : ""}${finger.finger}`
+                          : "·"
+                        : (degree ?? "·"),
+                    ),
                   target !== undefined &&
                     h.path.class("sd-approach").attrs({
                       d: `M${fix(x + 9 + (degree?.length ?? 1) * 3.4)} ${fix(y)}h7m-2.5 -2.5l2.5 2.5l-2.5 2.5`,
