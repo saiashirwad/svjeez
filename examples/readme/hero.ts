@@ -8,7 +8,6 @@ import {
   line,
   morph,
   numeral,
-  pattern,
   rect,
   ref,
   scene,
@@ -18,6 +17,7 @@ import {
   text,
   track,
 } from "svjeez";
+import { pattern } from "svjeez/fx";
 import type { Child, Paint, Ref, Vec } from "svjeez";
 import { mono, theme } from "../theme";
 

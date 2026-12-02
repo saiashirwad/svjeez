@@ -1,4 +1,5 @@
-import { group, linear, pattern, picture, radial, rect, shape } from "svjeez";
+import { group, linear, picture, radial, rect, shape } from "svjeez";
+import { pattern } from "svjeez/fx";
 import type { SceneElement, PictureData, Stops } from "svjeez";
 
 import type {

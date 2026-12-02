@@ -5,52 +5,6 @@ import { sourced } from "./identity";
 import { flat } from "./nodes";
 import type { Common, SceneElement, TextChild } from "./nodes";
 
-export interface Provided {
-  readonly context: object;
-  readonly value: NonNullable<unknown> | null | undefined;
-}
-
-/** The values the contexts above the code being built provide, nearest last. */
-let provided: ReadonlyArray<Provided> = [];
-
-export const snapshotProvided = (): ReadonlyArray<Provided> => provided;
-
-export const withProvided = <T>(stack: ReadonlyArray<Provided>, build: () => T): T => {
-  const before = provided;
-  provided = stack;
-
-  try {
-    return build();
-  } finally {
-    provided = before;
-  }
-};
-
-export interface Context<T> {
-  /** Runs `build` with `value` visible to every `read()` called inside it, however deep. */
-  readonly provide: <R>(value: T, build: () => R) => R;
-  /** The value of the nearest enclosing `provide()`, or the initial value outside any. */
-  readonly read: () => T;
-}
-
-/** A value that any helper called inside `provide(value, () => ...)` can read without taking it as a parameter. */
-export const context = <T>(initial: T): Context<T> => {
-  const ctx: Context<T> = {
-    provide: <R>(value: T, build: () => R): R =>
-      withProvided([...provided, { context: ctx, value }], build),
-
-    read: (): T => {
-      const found = provided.findLast((entry) => entry.context === ctx);
-
-      // SAFETY: only this context's provide() writes an entry with this identity, and it writes a T.
-      // oxlint-disable-next-line no-unsafe-type-assertion -- Context identity ties this stored value to T.
-      return found ? (found.value as T) : initial;
-    },
-  };
-
-  return ctx;
-};
-
 function inText(child: TextChild): TextChild;
 function inText(child: TextContent): TextContent;
 function inText(child: TextContent): TextContent {

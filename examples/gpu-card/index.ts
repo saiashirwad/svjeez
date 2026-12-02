@@ -13,13 +13,13 @@ import {
   ref,
   scene,
   sequence,
-  shader,
   shape,
   span,
   stack,
   text,
   track,
 } from "svjeez";
+import { shader } from "svjeez/fx";
 import type { Anim, Color, SceneElement, Vec } from "svjeez";
 import { d, std } from "typegpu";
 import { geist } from "../fonts/faces";

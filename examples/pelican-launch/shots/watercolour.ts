@@ -3,15 +3,11 @@ import {
   alpha,
   blur,
   circle,
-  displace,
   ease,
   ellipse,
-  emboss,
   group,
   line,
   moved,
-  noise,
-  pattern,
   polar,
   radial,
   random,
@@ -21,6 +17,7 @@ import {
   subtract,
   track,
 } from "svjeez";
+import { displace, emboss, noise, pattern } from "svjeez/fx";
 import type { Color, Paint, PaintLayer, SceneElement, Vec } from "svjeez";
 import { H, W, caption, chapter, horizon } from "../kit";
 import { pelican } from "../rig";

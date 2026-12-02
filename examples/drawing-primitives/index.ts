@@ -1,21 +1,7 @@
 import { required } from "../required.ts";
 /** A potted plant sways while a robot arm waters it, drawn with brush, spline, scatter and rig(). */
-import {
-  brush,
-  circle,
-  ease,
-  enter,
-  exit,
-  group,
-  rect,
-  rig,
-  scatter,
-  scene,
-  shape,
-  span,
-  spline,
-  track,
-} from "svjeez";
+import { circle, ease, enter, exit, group, rect, scene, shape, span, spline, track } from "svjeez";
+import { brush, rig, scatter } from "svjeez/draw";
 import type { Vec } from "svjeez";
 
 const STEM: Array<Vec> = [

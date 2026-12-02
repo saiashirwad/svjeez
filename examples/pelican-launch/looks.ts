@@ -1,4 +1,5 @@
-import { alpha, circle, group, line, linear, pattern, radial, rect, shape } from "svjeez";
+import { alpha, circle, group, line, linear, radial, rect, shape } from "svjeez";
+import { pattern } from "svjeez/fx";
 import type { Color, Paint } from "svjeez";
 import { slate } from "./kit";
 import type { Look } from "./rig";

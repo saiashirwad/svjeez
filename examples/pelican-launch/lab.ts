@@ -1,5 +1,6 @@
 /** The same pelican rig in four surface treatments, side by side, for choosing textures. */
-import { blur, displace, ellipse, group, rect, scene, shape, text } from "svjeez";
+import { blur, ellipse, group, rect, scene, shape, text } from "svjeez";
+import { displace } from "svjeez/fx";
 import type { Child, SceneElement, Vec } from "svjeez";
 import { fonts, H, W } from "./kit";
 import { engraving, risoBlue, risoPink, studio, watercolor } from "./looks";

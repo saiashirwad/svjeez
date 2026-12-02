@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { arrow, center, group, rect, ref, scene, shape, slot, stack } from "svjeez";
+import { arrow, center, group, rect, ref, scene, shape, stack } from "svjeez";
 import type { SceneElement } from "svjeez";
 import { emitSvg } from "svjeez/render";
+import { slot } from "../src/author/slot";
 import type { Model } from "svjeez/render";
 
 const made = (build: () => SceneElement): Model.Scene =>

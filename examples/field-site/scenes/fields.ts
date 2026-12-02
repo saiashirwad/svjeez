@@ -8,13 +8,13 @@ import {
   line,
   scene,
   sequence,
-  shader,
   shape,
   span,
   stack,
   text,
   track,
 } from "svjeez";
+import { shader } from "svjeez/fx";
 import type { Vec } from "svjeez";
 import { d, std } from "typegpu";
 import { BOTTOM, CHARGES, HEIGHT, LEFT, RIGHT, STEP, TOP, UNIT, WIDTH } from "./field";

@@ -1,20 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  bounds,
-  brush,
-  circle,
-  limb,
-  line,
-  merge,
-  polygon,
-  rig,
-  sampled,
-  scatter,
-  scene,
-  shape,
-  span,
-  spline,
-} from "svjeez";
+import { bounds, circle, line, merge, polygon, sampled, scene, shape, span, spline } from "svjeez";
+import { brush, limb, rig, scatter } from "svjeez/draw";
 import type { Vec } from "svjeez";
 import { boxesOf, isLane, SceneError } from "svjeez/render";
 import type { Model } from "svjeez/render";

@@ -17,13 +17,13 @@ import {
   scene,
   sequence,
   shape,
-  slot,
   span,
   text,
   track,
 } from "svjeez";
 import type { Vec } from "svjeez";
 import { emitSvg } from "svjeez/render";
+import { slot } from "../src/author/slot";
 import { fontFixture } from "../../../fixtures/fonts";
 
 const space = font.family(

@@ -15,7 +15,12 @@ import type { Files } from "./schema.ts";
 /** Which packages a scene may import by name. A function, so a host can allow what it ships. */
 export type Allowlist = (specifier: string) => boolean;
 
-const SCENE_LIBRARIES: ReadonlySet<string> = new Set(["svjeez", "svjeez/params"]);
+const SCENE_LIBRARIES: ReadonlySet<string> = new Set([
+  "svjeez",
+  "svjeez/draw",
+  "svjeez/fx",
+  "svjeez/params",
+]);
 
 /** Packages of this repository that are not for scenes: they run a scene, build one into a page or drive a browser. */
 const NOT_FOR_SCENES: ReadonlySet<string> = new Set([
@@ -28,7 +33,7 @@ const NOT_FOR_SCENES: ReadonlySet<string> = new Set([
   "@svjeez/dom",
 ]);
 
-/** `svjeez`, `svjeez/params` and the add-ons that draw: `@svjeez/charts`, `@svjeez/icons/lucide`, … */
+/** `svjeez`, `svjeez/draw`, `svjeez/fx`, `svjeez/params` and the add-ons that draw: `@svjeez/charts`, `@svjeez/icons/lucide`, … */
 export const defaultAllowlist: Allowlist = (specifier) =>
   SCENE_LIBRARIES.has(specifier) ||
   (specifier.startsWith("@svjeez/") &&

@@ -5,9 +5,7 @@ import {
   blur,
   circle,
   ease,
-  emboss,
   group,
-  noise,
   line,
   merge,
   moved,
@@ -21,6 +19,7 @@ import {
   spline,
   track,
 } from "svjeez";
+import { emboss, noise } from "svjeez/fx";
 import type { Geometry, SceneElement, Stops, Vec } from "svjeez";
 import { H, W, caption, chapter, horizon } from "../kit";
 import { pelican } from "../rig";

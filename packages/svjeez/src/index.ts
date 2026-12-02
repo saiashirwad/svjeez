@@ -35,8 +35,6 @@ export {
   type ComponentOptions,
 } from "./author/component";
 
-export { context, type Context } from "./author/expand";
-
 export type { StandardJSONSchemaV1, StandardSchemaV1, JsonSchema } from "./author/standard";
 
 export {
@@ -104,31 +102,11 @@ export {
 } from "./author/geometry";
 
 export {
-  brush,
-  limb,
-  rig,
-  scatter,
-  type BrushOptions,
-  type BrushPlace,
-  type LimbOptions,
-  type LimbPose,
-  type LimbPoseProps,
-  type RigProps,
-  type ScatterOptions,
-} from "./author/draw";
-
-export {
   linear,
-  noise,
-  pattern,
   radial,
-  type Noise,
-  type NoiseOptions,
   type None,
   type PaintLayer,
   type Paints,
-  type Pattern,
-  type PatternOptions,
   type RadialFit,
   type Stops,
   type Gradient,
@@ -144,12 +122,8 @@ export {
 export {
   adjust,
   blur,
-  displace,
-  emboss,
   shadow,
-  type EmbossOptions,
   type AdjustOptions,
-  type DisplaceOptions,
   type Effect,
   type ShadowOptions,
 } from "./author/effects";
@@ -207,16 +181,6 @@ export {
   type Timeline,
   type TimelineOptions,
 } from "./author/timeline";
-
-export { slot, type SlotProps } from "./author/slot";
-
-export {
-  shader,
-  type ShaderInput,
-  type ShaderInputs,
-  type ShaderProps,
-  type ShaderSees,
-} from "./author/shader";
 
 export { morph, type MorphOptions } from "./author/morph";
 

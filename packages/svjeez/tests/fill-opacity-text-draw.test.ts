@@ -1,17 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  circle,
-  font,
-  group,
-  pattern,
-  radial,
-  rect,
-  scene,
-  shape,
-  span,
-  text,
-  track,
-} from "svjeez";
+import { circle, font, group, radial, rect, scene, shape, span, text, track } from "svjeez";
+import { pattern } from "svjeez/fx";
 import { defaults, param, parse } from "svjeez/params";
 import { check, emitSvg, validateSvg } from "svjeez/render";
 import { fontFixture } from "../../../fixtures/fonts";

@@ -1,18 +1,5 @@
-import {
-  alpha,
-  ease,
-  emboss,
-  enter,
-  group,
-  line,
-  noise,
-  radial,
-  rect,
-  shape,
-  span,
-  text,
-  track,
-} from "svjeez";
+import { alpha, ease, enter, group, line, radial, rect, shape, span, text, track } from "svjeez";
+import { emboss, noise } from "svjeez/fx";
 import type { SceneElement, Vec } from "svjeez";
 import { H, W, clay, ivory, slate } from "../kit";
 import { studio } from "../looks";

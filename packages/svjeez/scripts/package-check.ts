@@ -206,6 +206,8 @@ export { renderFrames };
       ),
       ...[
         "svjeez",
+        "svjeez/draw",
+        "svjeez/fx",
         "svjeez/params",
         "svjeez/render",
         "svjeez/type-errors",

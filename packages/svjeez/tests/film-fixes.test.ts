@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { inflateSync } from "node:zlib";
 import { renderFrames } from "svjeez/frames";
-import { circle, emboss, group, line, merge, rect, scene, shape, span, track } from "svjeez";
+import { circle, group, line, merge, rect, scene, shape, span, track } from "svjeez";
+import { emboss } from "svjeez/fx";
 import type { GroupProps, SceneElement } from "svjeez";
 import { emitSvg, placements } from "svjeez/render";
 

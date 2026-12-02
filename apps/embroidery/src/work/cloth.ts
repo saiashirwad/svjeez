@@ -1,5 +1,6 @@
 /** The ground and the thread's hand: a cloth in its dye, and the finish a yarn lays over its floats. */
-import { blur, displace, group, linear, noise, path, pattern, rect, shape } from "svjeez";
+import { blur, group, linear, path, rect, shape } from "svjeez";
+import { displace, noise, pattern } from "svjeez/fx";
 import type { Color, SceneElement } from "svjeez";
 import { WEAVES } from "./materials.ts";
 import type { Finish, Weave as Cloth, WeaveId } from "./materials.ts";

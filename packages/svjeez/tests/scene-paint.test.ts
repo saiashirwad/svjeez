@@ -3,14 +3,12 @@ import {
   adjust,
   blur,
   circle,
-  displace,
   ease,
   font,
   group,
   linear,
   morph,
   moved,
-  pattern,
   polygon,
   radial,
   rect,
@@ -26,6 +24,7 @@ import {
   tokens,
   track,
 } from "svjeez";
+import { displace, pattern } from "svjeez/fx";
 import type { Effect, Paint, SceneElement, Vec } from "svjeez";
 
 import { boxesOf, emitSvg, hitTest, isLane } from "svjeez/render";

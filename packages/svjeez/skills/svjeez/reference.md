@@ -4,17 +4,17 @@ Detail moved out of [SKILL.md](SKILL.md). Read the section you need.
 
 ## Layout containers
 
-- **Layout containers:** `stack` (`direction`, `gap`, `align`, `justify: "start" | "center" | "end" | "spread" | fn`, `padding`, `width`, `height`), `grid` (`columns`, `gap`), `center`, and `align` (`to`, `place`, `inset`) place children. Omit `at`/`anchor` on layout children; nudge via `motion: { offset }`. Still `scale`/`rotate`/`skew` count at any depth: a box is what its transformed contents cover, and a container places a child's box as its own transform shows it (`origin` not `{ frame }`), so `group({ scale: 0.5 }, big)` fits a `grid` cell; animated ones and `motion` layers don't. `group({ width, height })` fixes its box on that axis from its own `[0, 0]` (content may spill; an unset axis is measured), so hand-drawn rows sit on a fixed pitch in a `stack`. `stack`, `grid`, `center`, and `slot` accept backdrop props (`fill`, `stroke`, `radius`, `padding`); `group` does not. Arrays flatten into parent layouts.
+- **Layout containers:** `stack` (`direction`, `gap`, `align`, `justify: "start" | "center" | "end" | "spread" | fn`, `padding`, `width`, `height`), `grid` (`columns`, `gap`), `center`, and `align` (`to`, `place`, `inset`) place children. Omit `at`/`anchor` on layout children; nudge via `motion: { offset }`. Still `scale`/`rotate`/`skew` count at any depth: a box is what its transformed contents cover, and a container places a child's box as its own transform shows it (`origin` not `{ frame }`), so `group({ scale: 0.5 }, big)` fits a `grid` cell; animated ones and `motion` layers don't. `group({ width, height })` fixes its box on that axis from its own `[0, 0]` (content may spill; an unset axis is measured), so hand-drawn rows sit on a fixed pitch in a `stack`. `stack`, `grid`, and `center` accept backdrop props (`fill`, `stroke`, `radius`, `padding`); `group` does not. Arrays flatten into parent layouts.
 
 ## Mental model details
 
-- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `rig`. Factories with optional props (`group`, `stack`, `center`, `align`, `run`) can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ size, fill }, ...)` (`font` is a role name such as `"mono"`, default `"sans"`); inline styled spans use `run(...)` inside `text(...)`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
+- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `stack`, `grid`, `center`, `align`, `sequence`, plus `shader` (`svjeez/fx`) and `rig` (`svjeez/draw`). Factories with optional props (`group`, `stack`, `center`, `align`, `run`) can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ size, fill }, ...)` (`font` is a role name such as `"mono"`, default `"sans"`); inline styled spans use `run(...)` inside `text(...)`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
 - **Colors are hex or tokens:** Pass `#rgb`, `#rrggbb`, `#rrggbbaa`, or `tokens({ light, dark })` values (passed as `scene({ theme })` so light/dark CSS variables emit). Derive shades with `mix(from, to, progress)` (0 gives `from`, 1 gives `to`) and `alpha(c, 0..1)`. Use `scheme: "light" | "dark"` to show a node in one scheme only.
 - **Coordinates:** Top-left origin `[0, 0]`, y down. `at` (default `[0, 0]`, so `anchor` alone is fine) says where a point of the node goes; `anchor` says which: `origin` (default: the node's own `[0, 0]`, so `circle(r)` is centered on `at`, `rect(w, h)` has its corner there, and a `text()` starts on its baseline as in SVG) or a point of its bounding box (`top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`; `text()` also accepts `baseline-*`). A box point places the bounds, so a `code()` whose split drops its first column shifts: use the default to place a node's own `[0, 0]`. Motion goes in `at: track(...)` or a `motion` layer's `offset`; `moved()` shifts geometry.
 
 ## Textures, layers, `"none"`, relief
 
-- **Textures, layers, `"none"`, relief:** `noise({ frequency, seed, stops, octaves?, type?, stitch?, rotate? })` is a fill (on `shape()` and `text()`) or `shape()` stroke that maps noise through a color ramp (tokens work; animate `frequency` with a track). A `shape()` `fill` or stroke `paint` also takes layers painted bottom to top: `[gradient, { paint: noise(…), blend: "multiply", opacity: 0.4 }]`; a layer's `effects` (e.g. `[emboss()]`) light that layer alone. `rotate` turns stretched grain like `frequency: [0.09, 0.7]` along a limb without turning the shape. Painting `"none"` leaves out the node or stroke. `effects: [emboss({ light: { azimuth, elevation }, depth })]` raises the node's shape.
+- **Textures, layers, `"none"`, relief** (`import { noise, pattern, emboss, displace } from "svjeez/fx"`)**:** `noise({ frequency, seed, stops, octaves?, type?, stitch?, rotate? })` is a fill (on `shape()` and `text()`) or `shape()` stroke that maps noise through a color ramp (tokens work; animate `frequency` with a track). A `shape()` `fill` or stroke `paint` also takes layers painted bottom to top: `[gradient, { paint: noise(…), blend: "multiply", opacity: 0.4 }]`; a layer's `effects` (e.g. `[emboss()]`) light that layer alone. `rotate` turns stretched grain like `frequency: [0.09, 0.7]` along a limb without turning the shape. Painting `"none"` leaves out the node or stroke. `effects: [emboss({ light: { azimuth, elevation }, depth })]` raises the node's shape.
 
 ## Gradients
 
@@ -24,13 +24,13 @@ Detail moved out of [SKILL.md](SKILL.md). Read the section you need.
 
 - **Transforms, clips, and refs:** `rotate`, `scale`, `skew` pivot around `origin` (default `"center"`, `[x, y]` from box top-left, `"at"`, `"own"`, `{ own: [x, y] }`, or `{ frame: [x, y] }` in parent space). `rect(w, h)` is top-left anchored unless `anchor: "center"`; `circle`/`ellipse` are centered. `clip` and `mask` use the node's own frame: `moved(circle(r), own.center)`. `ref()` names a node so `arrow` or `align` can read `.center`, `.left`, `.right`, `.top`, `.bottom`, `.topLeft`, `.side(edge, t)`, `.part(key)`.
 
-## Components and context
+## Components
 
-- **Components and context:** Use plain functions `(props) => Child` or `component({ name, props?, render })` for a minify-stable name and optional Standard Schema validation (`ComponentIdentity` adds `id`/`key`). Share implicit values with `context(defaultValue)` (`Ctx.provide(value, () => ...)` and `Ctx.read()`).
+- **Components:** Use plain functions `(props) => Child` or `component({ name, props?, render })` for a minify-stable name and optional Standard Schema validation (`ComponentIdentity` adds `id`/`key`). A component also scopes the ids written inside it (`Card({ id: "a" })` makes `"a/title"`) and is what `@svjeez/live` lists for editing; a plain function has neither. Pass shared values as props or close over them.
 
 ## Drawing organic shapes
 
-- **Drawing organic shapes:** Prefer these to hand-written Béziers. `brush(points, [8, 1], { samples })` is a filled stroke whose width tapers along it (`brush.at(points, width, share)` reads `{ point, angle, width }`). `limb(root, [a, b], target, { bend })` returns joint points bent toward `bend` (`1` right, `-1` left); feed to `brush` with `sampled((t) => brush(limb(...), w, { samples: 8 }), span)` for organic bending. Rigid moving chains use `rig({ root, bones, reach, when, bend, bone, joint, aim })`: each bone draws once and each joint gets one rotate track (`limb.pose` matches `rig` for light cones or shadows). `scatter(shape, { along, count, angle, alternate, jitter, seed })` merges copies along a path; `scatter.each` returns unmerged copies. `polygon` and `line` take points or an array.
+- **Drawing organic shapes** (`import { brush, limb, rig, scatter } from "svjeez/draw"`)**:** Prefer these to hand-written Béziers. `brush(points, [8, 1], { samples })` is a filled stroke whose width tapers along it (`brush.at(points, width, share)` reads `{ point, angle, width }`). `limb(root, [a, b], target, { bend })` returns joint points bent toward `bend` (`1` right, `-1` left); feed to `brush` with `sampled((t) => brush(limb(...), w, { samples: 8 }), span)` for organic bending. Rigid moving chains use `rig({ root, bones, reach, when, bend, bone, joint, aim })`: each bone draws once and each joint gets one rotate track (`limb.pose` matches `rig` for light cones or shadows). `scatter(shape, { along, count, angle, alternate, jitter, seed })` merges copies along a path; `scatter.each` returns unmerged copies. `polygon` and `line` take points or an array.
 
   | What | Cost in the SVG |
   |---|---|
@@ -94,17 +94,16 @@ Scene options that use it:
 
 | Group | Exports |
 |---|---|
-| Scene & nodes | `scene`, `group`, `shape`, `text`, `run`, `picture`, `arrow`, `slot`, `shader` |
+| Scene & nodes | `scene`, `group`, `shape`, `text`, `run`, `picture`, `arrow` |
 | Layout & refs | `stack`, `grid`, `center`, `align`, `ref` |
-| Components & state | `component`, `context`, `random` |
+| Components & state | `component`, `random` |
 | Geometry builders | `rect`, `circle`, `ellipse`, `arc`, `line`, `polygon`, `path`, `spline` |
-| Drawing | `brush`, `limb`, `rig`, `scatter` |
 | Geometry ops & measure | `moved`, `rotated`, `scaled`, `mirrored`, `merge`, `around`, `reversed`, `subtract`, `bounds`, `length`, `pointAt`, `along` |
-| Color, paint & effects | `tokens`, `mix`, `alpha`, `linear`, `radial`, `pattern`, `noise`, `blur`, `shadow`, `adjust`, `displace`, `emboss` |
+| Color, paint & effects | `tokens`, `mix`, `alpha`, `linear`, `radial`, `blur`, `shadow`, `adjust` |
 | Time & motion | `span`, `clock`, `track`, `ease`, `enter`, `exit`, `ride`, `sampled`, `wiggle`, `sequence`, `timeline`, `shown`, `morph` |
 | Text & fonts | `font`, `count`, `numeral`, `typed`; `scene({ fonts })` takes roles |
 
-Subpaths: `svjeez/render` (`emitSvg`, `check`, `describe`, `RULES`, `SceneError`, `expand`, `isScene`, `valueAt`, `boxesOf`, `costOf`, `validateSvg`), `svjeez/type-errors` (`typeErrors`), `svjeez/params` (`param`, `defaults`, `parse`), `svjeez/frames` (`renderFrames`, `openScene`, `checkPixels`, `measurePerf`, `formatPerf`), `svjeez/page` (`mount`, `player`, `scrolled`, `pointer`, `hovered`, `seen`, `restyle`, `seek`, `loopLength`).
+Subpaths: `svjeez/draw` (`brush`, `limb`, `rig`, `scatter`), `svjeez/fx` (`noise`, `pattern`, `emboss`, `displace`, `shader`), `svjeez/render` (`emitSvg`, `check`, `describe`, `RULES`, `SceneError`, `expand`, `isScene`, `valueAt`, `boxesOf`, `costOf`, `validateSvg`), `svjeez/type-errors` (`typeErrors`), `svjeez/params` (`param`, `defaults`, `parse`), `svjeez/frames` (`renderFrames`, `openScene`, `checkPixels`, `measurePerf`, `formatPerf`), `svjeez/page` (`mount`, `player`, `scrolled`, `pointer`, `hovered`, `seen`, `restyle`, `seek`, `loopLength`).
 
 - **`count` / `typed`:** one content model. Both are ordinary `text()` / `run()` content, any number of times, next to strings and runs; what follows a changing part moves with it. Never split a text into nodes to mix them.
   ```ts
@@ -115,7 +114,7 @@ Subpaths: `svjeez/render` (`emitSvg`, `check`, `describe`, `RULES`, `SceneError`
   `typed(words, span | stage, { by: "chars" | "words", caret })` types strings and `run()`s over a span or timeline stage, one unit at a time; the text after it lays out as it types. `typed(stringTrack, options)` types a track instead (it brings its own timing, so no span), erasing back to what two strings share. `count(track, { format: numeral({ decimals: 2, suffix: " km" }), rate })` rolls digit columns; its `text()` is one line (no `width`, no `along`, no line breaks), and `align` holds an edge still. Gate `caret: { opacity: track(0).set(1, span(firstKeystroke)) }` to avoid `visible-at-zero`.
 - **`param` (`svjeez/params`):** `export const params = { gap: param.number(40, { min: 10, max: 80 }) }` (or a Standard Schema) and default-export `(values) => scene(...)`. Pass `--param key=value` or `--params file.json`.
 - **`picture`:** `picture.from(bytesOrSvg)` / `picture.load(path)` / `picture.ref(href, size)` produce `PictureData`; pass `{ src }` to `picture({ src, ... })`.
-- **`shader`:** Needs `typegpu` + `unplugin-typegpu` and `svjeez/page` `mount`; `svg`/`frames` render fallback children.
+- **`shader` (`svjeez/fx`):** Needs `typegpu` + `unplugin-typegpu` and `svjeez/page` `mount`; `svg`/`frames` render fallback children.
 
 ## CLI
 

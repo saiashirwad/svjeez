@@ -80,25 +80,23 @@ stack({ gap: 8 }, [title, ...rows.map(row)])      props, then children
 text({ size: 12, fill }, ["n = ", count(n)])      text, run()s, count() and typed()
 ```
 
-The nodes are `shape`, `text`, `run`, `picture`, `group`, `stack`, `grid`, `center`, `align`, `arrow`, `slot`, `shader`, `rig`, and `sequence`. `key` names a node among its siblings for `morph()` and `ref().part()`; `id` names it for `ref("id")` and the page.
+The nodes are `shape`, `text`, `run`, `picture`, `group`, `stack`, `grid`, `center`, `align`, `arrow`, and `sequence`, plus `rig` from `svjeez/draw` and `shader` from `svjeez/fx`. `key` names a node among its siblings for `morph()` and `ref().part()`; `id` names it for `ref("id")` and the page.
 
-A helper is just a function that returns nodes. Wrap it in `component()` for a name that survives minification and, optionally, a [Standard Schema](https://standardschema.dev) that checks its props. A component is called like any container, and `context()` passes a value down without threading it through props:
+A helper is just a function that returns nodes. Wrap it in `component()` for a name that survives minification and, optionally, a [Standard Schema](https://standardschema.dev) that checks its props. A component is called like any container:
 
 ```ts
-const Accent = context<Color>(theme.accent);
-
 const card = component<{ readonly title: string }>({
   name: "Card",
   render: ({ title }, children) =>
     stack({ padding: 12, gap: 8, radius: 8, fill: theme.surface }, [
-      text({ size: 14, fill: Accent.read() }, title),
+      text({ size: 14, fill: theme.accent }, title),
       children,
     ]),
 });
 
 stack({ direction: "row", gap: 12 }, [
   card({ key: "a", title: "Default" }, chart),
-  Accent.provide("#dc2626", () => card({ key: "b", title: "Alert" }, chart)),
+  card({ key: "b", title: "Alert" }, chart),
 ]);
 ```
 
@@ -202,7 +200,7 @@ shader(
 );
 ```
 
-`mount()` draws the shader every frame. A `slot()` is the same box for the page's own HTML: `mount(svg).slot("field").host(canvas)`. Shaders need `typegpu` and `unplugin-typegpu`.
+`mount()` draws the shader every frame. A shader's box is where the page can put its own HTML: `mount(svg).slot("sky").host(canvas)`. Shaders need `typegpu` and `unplugin-typegpu`.
 
 <p align="center">
   <img src="examples/dist/gpu-card.svg" alt="A signal card: a live aurora between a calm or storm badge and three readouts" width="480">
@@ -265,7 +263,7 @@ shape({
 });
 ```
 
-`noise()`, `emboss()`, layered fills, and elliptical gradients paint material for a few hundred bytes. Browsers draw SVG filters on the CPU, though, so a textured layer redraws whenever something inside, under, or above it moves. Keep textured layers still and move plain shapes over them; `svjeez check` warns when a scene doesn't, and `svjeez perf` measures it. For photoreal or lit 3D motion, use `shader()` or render video.
+`noise()` and `emboss()` (from `svjeez/fx`), layered fills, and elliptical gradients paint material for a few hundred bytes. Browsers draw SVG filters on the CPU, though, so a textured layer redraws whenever something inside, under, or above it moves. Keep textured layers still and move plain shapes over them; `svjeez check` warns when a scene doesn't, and `svjeez perf` measures it. For photoreal or lit 3D motion, use `shader()` or render video.
 
 <p align="center">
   <img src="examples/pelican-launch/renders/lab.svg" alt="One pedalling pelican in four finishes: studio, hand-tinted engraving, watercolour on cold-press paper, and a two-ink risograph" width="640">
@@ -292,7 +290,9 @@ No JavaScript. Explicit `span(start, duration)` timing and seeded randomness mak
 
 | Import | What it gives you |
 | --- | --- |
-| `svjeez` | `scene()`, the node functions, tracks, spans, geometry, paint, effects, fonts |
+| `svjeez` | `scene()`, the node functions, tracks, spans, geometry, paint, fonts |
+| `svjeez/draw` | `brush()`, `limb()`, `rig()`, `scatter()`: organic shapes and bone rigs |
+| `svjeez/fx` | `noise()`, `pattern()`, `emboss()`, `displace()`, `shader()`: textures, filters and GPU boxes |
 | `svjeez/render` | `emitSvg()`, `check()`, `describe()`, `costOf()`, `validateSvg()`, `SceneError` |
 | `svjeez/type-errors` | `typeErrors()`: type-checks a scene program with TypeScript 7 (optional peer) |
 | `svjeez/params` | `param.*` controls a scene exposes to the dev server and `@svjeez/live` |
@@ -339,12 +339,15 @@ svjeez no longer has a JSX runtime. Rename each `.tsx` scene to `.ts`, drop `jsx
 | `<Stack gap={8}>…</Stack>`, `<Sequence when={s}>…</Sequence>` | `stack({ gap: 8 }, [...])`, `sequence({ when: s }, [...])` |
 | `<>…</>` | an array |
 | `<Card {...props}>…</Card>` | `card(props, [...])` |
-| `<Ctx value={v}>…</Ctx>` | `Ctx.provide(v, () => …)` |
+| `<Ctx value={v}>…</Ctx>`, `context()` | a prop, or a closure over the value |
 | `<Limb>` | `rig()`; `limb()` still solves joint points |
 | `Chart`, `Code`, `Tex`, `Axes`, `Icon`, `GlobeShape`, `Lettering` | `chart`, `code`, `tex`, `axes`, `icon`, `globeShape`, `lettering` |
 | `<Code>{src}</Code>`, `<Tex>{src}</Tex>` | `code({ source: src })`, `tex({ source: src })` |
 | `svg.emit(scene)` from `svjeez/tools` | `emitSvg(scene)` from `svjeez/render` |
 | `param`, `defaults`, `parse` from `svjeez` | `svjeez/params` |
+| `brush`, `limb`, `rig`, `scatter` from `svjeez` | `svjeez/draw` |
+| `noise`, `pattern`, `emboss`, `displace`, `shader` from `svjeez` | `svjeez/fx` |
+| `slot()` | removed; `shader()` boxes are hosted with `mount(svg).slot(name)` |
 | `justify={spread}`, `typed(s, { by: words })`, `none` | `justify: "spread"`, `{ by: "words" }`, `"none"` |
 | `within(t, a, b)`, `timeAt(t, v)`, `keyframes(…)` | `t.window(a, b)`, `t.timeAt(v)`, `track([[time, value, curve?], …])` |
 | `blob(points, { round })` | `spline(points, { closed: true, tension })` |

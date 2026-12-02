@@ -5,7 +5,6 @@ import {
   enter,
   group,
   line,
-  noise,
   polar,
   rect,
   ride,
@@ -14,6 +13,7 @@ import {
   text,
   track,
 } from "svjeez";
+import { noise } from "svjeez/fx";
 import type { SceneElement, Vec } from "svjeez";
 import { caption, chapter, H, W, horizon } from "../kit";
 import { pelican } from "../rig";
