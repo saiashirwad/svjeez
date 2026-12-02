@@ -15,6 +15,10 @@ export const TUNINGS: ReadonlyArray<{
   { name: "Bass", short: "Bass", notes: "G D A E" },
 ];
 
+/** A chord symbol as text: △ for maj, ♭ and ♯ for b and #. No other part of a symbol has a b. */
+export const chordText = (symbol: string): string =>
+  symbol.replace("maj", "△").replaceAll("b", "♭").replaceAll("#", "♯");
+
 export const words = (text: string): Array<string> => text.split(/\s+/).filter(Boolean);
 
 export const clock = (seconds: number): string => {

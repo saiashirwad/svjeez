@@ -2,7 +2,7 @@ import { Component, Mount, Subscription, UiSchema } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { Effect, Schema, Stream, Number as Num } from "effect";
 import { ControlPlayer, Control, IDLE, Playback, Transport } from "../stage/playback.ts";
-import { clock } from "../doc/score.ts";
+import { chordText, clock } from "../doc/score.ts";
 import { IconButton } from "../ui/IconButton.ts";
 import { Icon } from "../ui/icons.ts";
 import { ValueChip } from "./ValueChip.ts";
@@ -23,10 +23,6 @@ const RevealNow = Mount.make("RevealNow", {}, (node: HTMLElement) =>
 
 const Measure = Schema.Struct({ index: Schema.Finite, start: Schema.Finite, end: Schema.Finite });
 type Measure = typeof Measure.Type;
-
-/** A chord symbol as text: △ for maj, ♭ and ♯ for b and #. No other part of a symbol has a b. */
-const chordText = (symbol: string) =>
-  symbol.replace("maj", "△").replaceAll("b", "♭").replaceAll("#", "♯");
 
 export const TransportBarMessage = UiSchema.TaggedEnum({
   ChangedPlayer: { transport: Transport },
