@@ -110,6 +110,21 @@ export const TransportBar = Html.component({
       `${(duration > 0 ? Num.clamp(value / duration, { minimum: 0, maximum: 1 }) : 0) * 100}%`;
     const tipMeasure =
       hover === null ? undefined : (measures.findLast((m) => m.start <= hover) ?? measures[0]);
+    // Measures under one chord make one segment: a new segment starts where a different chord is written.
+    const runs: Array<{ first: Measure; last: Measure; chord: string | null }> = [];
+
+    for (const measure of measures) {
+      const chord = chords[measure.index] ?? null;
+      const run = runs.at(-1);
+
+      if (run && (chord === null || chord === run.chord)) {
+        run.last = measure;
+      } else {
+        runs.push({ first: measure, last: measure, chord });
+      }
+    }
+    const tipChord =
+      tipMeasure && runs.findLast((run) => run.first.index <= tipMeasure.index)?.chord;
     const loopLabel = loop
       ? "Stop looping"
       : passage
@@ -182,34 +197,44 @@ export const TransportBar = Html.component({
             ),
           )
           .children(
-            measures.map((measure) => {
-              const chord = chords[measure.index] ?? null;
-              const played = Num.clamp((time - measure.start) / (measure.end - measure.start), {
+            runs.map(({ first, last, chord }) => {
+              const text = chord === null ? "" : chordText(chord);
+              const played = Num.clamp((time - first.start) / (last.end - first.start), {
                 minimum: 0,
                 maximum: 1,
               });
+              const span =
+                first === last
+                  ? `m. ${first.index + 1}`
+                  : `m. ${first.index + 1}–${last.index + 1}`;
 
               return h.div
-                .key(String(measure.index))
+                .key(String(first.index))
                 .class(
                   "map-seg",
-                  measure.index < current ? "past" : measure.index === current ? "now" : "next",
+                  last.index < current ? "past" : first.index <= current ? "now" : "next",
                 )
                 .attr(
                   "style",
-                  `left: ${pct(measure.start)}; width: calc(${pct(measure.end - measure.start)} - 2px); --played: ${played * 100}%`,
+                  `left: ${pct(first.start)}; width: calc(${pct(last.end - first.start)} - 1px); --played: ${played * 100}%`,
                 )
                 .children(
                   chord !== null &&
                     h.button
-                      .class("map-chord")
-                      .attrs({
-                        type: "button",
-                        tabindex: "-1",
-                        title: `Vamp on ${chordText(chord)} (m. ${measure.index + 1})`,
-                      })
-                      .on("click", TransportBarMessage.ClickedMapChord({ measure: measure.index }))
-                      .children(chordText(chord)),
+                      // How long the label is, so a segment too narrow for it shows none (see the CSS).
+                      .class(
+                        "map-chord",
+                        text.length <= 3
+                          ? "fit-s"
+                          : text.length <= 6
+                            ? "fit-m"
+                            : text.length <= 9
+                              ? "fit-l"
+                              : "fit-xl",
+                      )
+                      .attrs({ type: "button", tabindex: "-1", title: `Vamp on ${text} (${span})` })
+                      .on("click", TransportBarMessage.ClickedMapChord({ measure: first.index }))
+                      .children(text),
                 );
             }),
             loop &&
@@ -222,6 +247,7 @@ export const TransportBar = Html.component({
                 .attr("style", `left: ${pct(hover)}`)
                 .children(
                   clock(hover),
+                  tipChord && ` ${chordText(tipChord)}`,
                   tipMeasure && h.span.class("muted").children(` m. ${tipMeasure.index + 1}`),
                 ),
           ),

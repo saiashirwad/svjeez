@@ -281,7 +281,8 @@ textarea {
   bottom: 0;
   display: flex;
   align-items: center;
-  min-width: 1px;
+  min-width: 2px;
+  container-type: inline-size;
   border-radius: 3px;
   background: color-mix(in srgb, var(--text) 5%, transparent);
   transition: background var(--ease);
@@ -314,6 +315,28 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+/* A label shows only where its segment has room for all of it, so labels never crowd: by its length, roughly 6px a
+   character at 11px, plus the padding. */
+@container (max-width: 30px) {
+  .map-chord {
+    display: none;
+  }
+}
+@container (max-width: 48px) {
+  .map-chord:is(.fit-m, .fit-l, .fit-xl) {
+    display: none;
+  }
+}
+@container (max-width: 66px) {
+  .map-chord:is(.fit-l, .fit-xl) {
+    display: none;
+  }
+}
+@container (max-width: 90px) {
+  .map-chord.fit-xl {
+    display: none;
+  }
 }
 .map-seg.past .map-chord {
   color: var(--text);
