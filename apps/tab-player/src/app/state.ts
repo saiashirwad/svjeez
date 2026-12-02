@@ -68,6 +68,8 @@ export const StudyLook = Schema.Struct({
   beat: Schema.NullOr(Schema.Int),
   /** What the neck's dots and the tab's row under the notes say: each note's degree, or the finger that plays it. */
   dots: Schema.Literals(["degrees", "fingers"]),
+  /** What fills the neck's place: the neck itself, or the measure as a row of hand-shape diagrams. */
+  view: Schema.Literals(["neck", "shapes"]),
   /** The hand shape lit by the pointer over its bracket, and the one pinned by a click; each an index among the measures' shapes. */
   shape: Schema.NullOr(Schema.Int),
   pinned: Schema.NullOr(Schema.Int),
@@ -84,6 +86,7 @@ export const PLAIN_STUDY: StudyLook = {
   guide: null,
   beat: null,
   dots: "degrees",
+  view: "neck",
   shape: null,
   pinned: null,
   spot: null,
@@ -214,6 +217,8 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   HoveredStudyShape: { shape: Schema.NullOr(Schema.Int) },
   /** The bracket of hand shape `shape` was clicked: it stays lit; again, it doesn't. */
   ClickedStudyShape: { shape: Schema.Int },
+  /** The study view shows the neck or the shapes diagrams. */
+  ChangedStudyView: { view: Schema.Literals(["neck", "shapes"]) },
   /** The study view's dots and tab row show degrees or fingers. */
   ChangedStudyDots: { dots: Schema.Literals(["degrees", "fingers"]) },
   /** The study view's Listen buttons: this phrase is played once. */

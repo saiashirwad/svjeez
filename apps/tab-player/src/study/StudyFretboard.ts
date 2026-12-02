@@ -2,7 +2,8 @@ import type { Html } from "@effect/ui/html";
 import type { Fretted } from "@svjeez/tab";
 import { TabPlayerMessage } from "../app/state.ts";
 import { chordText } from "../doc/score.ts";
-import type { Moment, Spot } from "./harmony.ts";
+import type { Moment, Played, Spot } from "./harmony.ts";
+import { StudyDiagrams } from "./StudyDiagrams.ts";
 import { romanOf } from "./shapes.ts";
 import type { Shape } from "./shapes.ts";
 
@@ -39,6 +40,9 @@ export const StudyFretboard = (
     readonly fingers: ReadonlyMap<string, { readonly finger: number; readonly guide: boolean }>;
     readonly dots: "degrees" | "fingers";
     readonly current: number;
+    /** Whether the neck is shown, or the shapes as diagrams, and every note of the measures for them. */
+    readonly view: "neck" | "shapes";
+    readonly played: ReadonlyArray<Played>;
     /** How strongly a note reads: the current one, the ones of the current shape, the rest. */
     readonly tierOf: (beat: number, string: number) => "now" | "shape" | "rest";
     readonly next: number | undefined;
@@ -72,6 +76,8 @@ export const StudyFretboard = (
   const {
     moments,
     shapes,
+    view,
+    played,
     tierOf,
     fingers,
     dots,
@@ -165,183 +171,215 @@ export const StudyFretboard = (
 
   return h.section.class("study-fretboard").children(
     h.div.class("fb-tools").children(
+      view === "neck" &&
+        h.div
+          .class("seg")
+          .attrs({ role: "group", "aria-label": "What the dots say" })
+          .children(
+            (["degrees", "fingers"] as const).map((each) =>
+              h.button
+                .class("seg-item")
+                .key(each)
+                .attrs({ type: "button", "aria-pressed": String(each === dots) })
+                .on("click", TabPlayerMessage.ChangedStudyDots({ dots: each }))
+                .children(each === "degrees" ? "Degrees" : "Fingers"),
+            ),
+          ),
       h.div
         .class("seg")
-        .attrs({ role: "group", "aria-label": "What the dots say" })
+        .attrs({ role: "group", "aria-label": "Neck or shapes" })
         .children(
-          (["degrees", "fingers"] as const).map((each) =>
+          (["neck", "shapes"] as const).map((each) =>
             h.button
               .class("seg-item")
               .key(each)
-              .attrs({ type: "button", "aria-pressed": String(each === dots) })
-              .on("click", TabPlayerMessage.ChangedStudyDots({ dots: each }))
-              .children(each === "degrees" ? "Degrees" : "Fingers"),
+              .attrs({ type: "button", "aria-pressed": String(each === view) })
+              .on("click", TabPlayerMessage.ChangedStudyView({ view: each }))
+              .children(each === "neck" ? "Neck" : "Shapes"),
           ),
         ),
     ),
-    h.svg
-      .attrs({
-        preserveAspectRatio: "xMidYMid meet",
-        viewBox: `0 0 ${WIDTH} ${bottom + 64}`,
-        role: "img",
-        "aria-label": "The measure's notes on the neck, frets 2 to 12",
-      })
-      .children(
-        spans.map(({ shape, index, left, right }) => {
-          const base = bottom + 44;
+    view === "shapes"
+      ? StudyDiagrams(h, {
+          played,
+          shapes,
+          current,
+          tierOf,
+          playing,
+          chord,
+          strings: tuning.length,
+        })
+      : h.svg
+          .attrs({
+            preserveAspectRatio: "xMidYMid meet",
+            viewBox: `0 0 ${WIDTH} ${bottom + 64}`,
+            role: "img",
+            "aria-label": "The measure's notes on the neck, frets 2 to 12",
+          })
+          .children(
+            spans.map(({ shape, index, left, right }) => {
+              const base = bottom + 44;
 
-          return h.g
-            .key(`b${index}`)
-            .class("fb-span", index === current ? "current" : "next")
-            .children(
-              h.path.attrs({
-                d: `M${fix(left)} ${fix(base - 5)}V${fix(base)}H${fix(right)}V${fix(base - 5)}`,
-              }),
-              h.svgText
-                .attrs({ x: fix((left + right) / 2), y: fix(base + 14), "text-anchor": "middle" })
-                .children(romanOf(shape.position)),
-            );
-        }),
-        // The position marks are small and faint along the bottom edge, clear of the strings and the scale.
-        MARKS.flatMap((fret) =>
-          (fret === 12 ? [-5, 5] : [0]).map((shift) =>
-            h.circle
-              .class("fb-inlay")
-              .key(`i${fret}/${shift}`)
-              .attrs({ cx: fix(x(fret) + shift), cy: String(bottom + 14), r: "2.5" }),
-          ),
-        ),
-        Array.from({ length: LAST - FIRST + 2 }, (_, at) =>
-          h.line
-            .class("fb-fret")
-            .key(`f${at}`)
-            .attrs({
-              x1: fix(NUT + at * CELL),
-              x2: fix(NUT + at * CELL),
-              y1: String(TOP),
-              y2: String(bottom),
-            }),
-        ),
-        tuning.map((name, at) =>
-          h.g.key(`s${at}`).children(
-            h.line.class("fb-string").attrs({
-              x1: String(NUT),
-              x2: String(WIDTH - 24),
-              y1: String(y(at + 1)),
-              y2: String(y(at + 1)),
-            }),
-            h.svgText
-              .class("fb-label")
-              .attrs({
-                x: String(NUT - 14),
-                y: String(y(at + 1)),
-                "text-anchor": "middle",
-                "dominant-baseline": "central",
-              })
-              .children(name),
-          ),
-        ),
-        Array.from({ length: LAST - FIRST + 1 }, (_, at) =>
-          h.svgText
-            .class("fb-label", "fret")
-            .key(`n${at}`)
-            .attrs({ x: fix(x(FIRST + at)), y: String(bottom + 32), "text-anchor": "middle" })
-            .children(String(FIRST + at)),
-        ),
-        // A ghost never shows through a note on its place.
-        scale
-          .filter(({ string, fret }) => !spots.has(`${string}/${fret}`))
-          .map(({ string, fret, pitch }) =>
-            h.circle
-              .class("fb-ghost", pitch % 12 === scaleRoot && "root")
-              .key(`g${string}/${fret}`)
-              .attrs({
-                cx: fix(x(fret)),
-                cy: String(y(string)),
-                r: pitch % 12 === scaleRoot ? "6" : "4.5",
-              }),
-          ),
-        alternatives.map(({ string, fret }) =>
-          h.circle
-            .class("fb-alternative", spot?.string === string && spot.fret === fret && "hover")
-            .key(`a${string}/${fret}`)
-            .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: String(RADIUS + 3) }),
-        ),
-        [...spots.entries()].map(([key, { beat, note, here, lit: on, playing: sounding, tier }]) =>
-          h.g
-            .key(key)
-            .class(
-              "fb-note",
-              tier,
-              note.role,
-              note.degree === "R" && "root",
-              here && "picked",
-              on && "lit",
-              marked && !on && "dim",
-              note.chord?.name !== chord && "other",
-              sounding && "playing",
-            )
-            .attr("role", "button")
-            .on("click", TabPlayerMessage.ClickedStudyNote({ beat, string: note.note.string }))
-            .children(
-              note.degree === "R" &&
-                h.circle.class("fb-ring").attrs({
-                  cx: fix(x(Number(note.note.fret))),
-                  cy: String(y(note.note.string)),
-                  r: String(RADIUS + 4),
-                }),
-              h.circle.class("fb-dot").attrs({
-                cx: fix(x(Number(note.note.fret))),
-                cy: String(y(note.note.string)),
-                r: String(RADIUS),
-              }),
-              h.svgText
-                .attrs({
-                  x: fix(x(Number(note.note.fret))),
-                  y: String(y(note.note.string)),
-                  "text-anchor": "middle",
-                  "dominant-baseline": "central",
-                })
+              return h.g
+                .key(`b${index}`)
+                .class("fb-span", index === current ? "current" : "next")
                 .children(
-                  dots === "fingers"
-                    ? String(fingers.get(`${beat}/${note.note.string}`)?.finger ?? "")
-                    : (note.degree ?? String(note.note.fret)),
-                ),
+                  h.path.attrs({
+                    d: `M${fix(left)} ${fix(base - 5)}V${fix(base)}H${fix(right)}V${fix(base - 5)}`,
+                  }),
+                  h.svgText
+                    .attrs({
+                      x: fix((left + right) / 2),
+                      y: fix(base + 14),
+                      "text-anchor": "middle",
+                    })
+                    .children(romanOf(shape.position)),
+                );
+            }),
+            // The position marks are small and faint along the bottom edge, clear of the strings and the scale.
+            MARKS.flatMap((fret) =>
+              (fret === 12 ? [-5, 5] : [0]).map((shift) =>
+                h.circle
+                  .class("fb-inlay")
+                  .key(`i${fret}/${shift}`)
+                  .attrs({ cx: fix(x(fret) + shift), cy: String(bottom + 14), r: "2.5" }),
+              ),
             ),
-        ),
-        guide &&
-          arrow &&
-          h.g.class("fb-guide").children(
-            h.line.attrs({
-              x1: fix(arrow.x1 + ux * (RADIUS + 3)),
-              y1: fix(arrow.y1 + uy * (RADIUS + 3)),
-              x2: fix(arrow.x2 - ux * (RADIUS + 5)),
-              y2: fix(arrow.y2 - uy * (RADIUS + 5)),
-            }),
-            h.path.attrs({
-              d: `M${fix(arrow.x2 - ux * (RADIUS + 3))} ${fix(arrow.y2 - uy * (RADIUS + 3))}l${fix(-ux * 9 + uy * 5)} ${fix(-uy * 9 - ux * 5)}m${fix(ux * 9 - uy * 5)} ${fix(uy * 9 + ux * 5)}l${fix(-ux * 9 - uy * 5)} ${fix(-uy * 9 + ux * 5)}`,
-            }),
-            [
-              { at: guide.from, name: guide.fromName },
-              { at: guide.to, name: guide.toName },
-            ].map(({ at, name }) =>
-              h.g.key(name).children(
-                h.circle.attrs({
-                  cx: fix(x(at.fret)),
-                  cy: String(y(at.string)),
-                  r: String(RADIUS),
+            Array.from({ length: LAST - FIRST + 2 }, (_, at) =>
+              h.line
+                .class("fb-fret")
+                .key(`f${at}`)
+                .attrs({
+                  x1: fix(NUT + at * CELL),
+                  x2: fix(NUT + at * CELL),
+                  y1: String(TOP),
+                  y2: String(bottom),
+                }),
+            ),
+            tuning.map((name, at) =>
+              h.g.key(`s${at}`).children(
+                h.line.class("fb-string").attrs({
+                  x1: String(NUT),
+                  x2: String(WIDTH - 24),
+                  y1: String(y(at + 1)),
+                  y2: String(y(at + 1)),
                 }),
                 h.svgText
+                  .class("fb-label")
                   .attrs({
-                    x: fix(x(at.fret)),
-                    y: String(y(at.string)),
+                    x: String(NUT - 14),
+                    y: String(y(at + 1)),
                     "text-anchor": "middle",
                     "dominant-baseline": "central",
                   })
-                  .children(chordText(name)),
+                  .children(name),
               ),
             ),
+            Array.from({ length: LAST - FIRST + 1 }, (_, at) =>
+              h.svgText
+                .class("fb-label", "fret")
+                .key(`n${at}`)
+                .attrs({ x: fix(x(FIRST + at)), y: String(bottom + 32), "text-anchor": "middle" })
+                .children(String(FIRST + at)),
+            ),
+            // A ghost never shows through a note on its place.
+            scale
+              .filter(({ string, fret }) => !spots.has(`${string}/${fret}`))
+              .map(({ string, fret, pitch }) =>
+                h.circle
+                  .class("fb-ghost", pitch % 12 === scaleRoot && "root")
+                  .key(`g${string}/${fret}`)
+                  .attrs({
+                    cx: fix(x(fret)),
+                    cy: String(y(string)),
+                    r: pitch % 12 === scaleRoot ? "6" : "4.5",
+                  }),
+              ),
+            alternatives.map(({ string, fret }) =>
+              h.circle
+                .class("fb-alternative", spot?.string === string && spot.fret === fret && "hover")
+                .key(`a${string}/${fret}`)
+                .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: String(RADIUS + 3) }),
+            ),
+            [...spots.entries()].map(
+              ([key, { beat, note, here, lit: on, playing: sounding, tier }]) =>
+                h.g
+                  .key(key)
+                  .class(
+                    "fb-note",
+                    tier,
+                    note.role,
+                    note.degree === "R" && "root",
+                    here && "picked",
+                    on && "lit",
+                    marked && !on && "dim",
+                    note.chord?.name !== chord && "other",
+                    sounding && "playing",
+                  )
+                  .attr("role", "button")
+                  .on(
+                    "click",
+                    TabPlayerMessage.ClickedStudyNote({ beat, string: note.note.string }),
+                  )
+                  .children(
+                    note.degree === "R" &&
+                      h.circle.class("fb-ring").attrs({
+                        cx: fix(x(Number(note.note.fret))),
+                        cy: String(y(note.note.string)),
+                        r: String(RADIUS + 4),
+                      }),
+                    h.circle.class("fb-dot").attrs({
+                      cx: fix(x(Number(note.note.fret))),
+                      cy: String(y(note.note.string)),
+                      r: String(RADIUS),
+                    }),
+                    h.svgText
+                      .attrs({
+                        x: fix(x(Number(note.note.fret))),
+                        y: String(y(note.note.string)),
+                        "text-anchor": "middle",
+                        "dominant-baseline": "central",
+                      })
+                      .children(
+                        dots === "fingers"
+                          ? String(fingers.get(`${beat}/${note.note.string}`)?.finger ?? "")
+                          : (note.degree ?? String(note.note.fret)),
+                      ),
+                  ),
+            ),
+            guide &&
+              arrow &&
+              h.g.class("fb-guide").children(
+                h.line.attrs({
+                  x1: fix(arrow.x1 + ux * (RADIUS + 3)),
+                  y1: fix(arrow.y1 + uy * (RADIUS + 3)),
+                  x2: fix(arrow.x2 - ux * (RADIUS + 5)),
+                  y2: fix(arrow.y2 - uy * (RADIUS + 5)),
+                }),
+                h.path.attrs({
+                  d: `M${fix(arrow.x2 - ux * (RADIUS + 3))} ${fix(arrow.y2 - uy * (RADIUS + 3))}l${fix(-ux * 9 + uy * 5)} ${fix(-uy * 9 - ux * 5)}m${fix(ux * 9 - uy * 5)} ${fix(uy * 9 + ux * 5)}l${fix(-ux * 9 - uy * 5)} ${fix(-uy * 9 + ux * 5)}`,
+                }),
+                [
+                  { at: guide.from, name: guide.fromName },
+                  { at: guide.to, name: guide.toName },
+                ].map(({ at, name }) =>
+                  h.g.key(name).children(
+                    h.circle.attrs({
+                      cx: fix(x(at.fret)),
+                      cy: String(y(at.string)),
+                      r: String(RADIUS),
+                    }),
+                    h.svgText
+                      .attrs({
+                        x: fix(x(at.fret)),
+                        y: String(y(at.string)),
+                        "text-anchor": "middle",
+                        "dominant-baseline": "central",
+                      })
+                      .children(chordText(name)),
+                  ),
+                ),
+              ),
           ),
-      ),
   );
 };

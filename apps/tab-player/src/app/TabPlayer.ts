@@ -492,7 +492,12 @@ export const TabPlayer = TabPlayerDef.make({
           study: span,
           studyLoop: model.study ? model.studyLoop : model.loop,
           studyNote: null,
-          studyLook: { ...PLAIN_STUDY, beat: model.studyLook.beat, dots: model.studyLook.dots },
+          studyLook: {
+            ...PLAIN_STUDY,
+            beat: model.studyLook.beat,
+            dots: model.studyLook.dots,
+            view: model.studyLook.view,
+          },
           loop: span,
           popup: null,
         })
@@ -507,7 +512,7 @@ export const TabPlayer = TabPlayerDef.make({
         study: null,
         studyLoop: null,
         studyNote: null,
-        studyLook: { ...PLAIN_STUDY, dots: model.studyLook.dots },
+        studyLook: { ...PLAIN_STUDY, dots: model.studyLook.dots, view: model.studyLook.view },
         loop: model.studyLoop,
       })
         .run(ControlPlayer.make({ control: Control.SetLoop({ loop: seconds ?? null }) }))
@@ -757,6 +762,7 @@ export const TabPlayer = TabPlayerDef.make({
             pinned: model.studyLook.pinned === shape ? null : shape,
           },
         }),
+      ChangedStudyView: ({ view }) => $.evolve({ studyLook: { ...model.studyLook, view } }),
       ChangedStudyDots: ({ dots }) => $.evolve({ studyLook: { ...model.studyLook, dots } }),
       HoveredStudySpot: ({ spot }) => $.evolve({ studyLook: { ...model.studyLook, spot } }),
       HoveredStudyGuide: ({ tone }) => $.evolve({ studyLook: { ...model.studyLook, guide: tone } }),

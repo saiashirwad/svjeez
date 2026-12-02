@@ -46,10 +46,9 @@
   --pad: 8px;
   --radius-lg: 10px;
   --h: 28px;
-  /* The header: a row of controls, and under it the song map. Everything docked under the header starts at --bar-h. */
-  --bar-row: 52px;
-  --bar-map: 38px;
-  --bar-h: calc(var(--bar-row) + var(--bar-map));
+  /* The header is --bar-h tall and the song map footer --foot-h: what docks under the one or over the other uses them. */
+  --bar-h: 52px;
+  --foot-h: 42px;
   --radius: 6px;
   --ease: 120ms ease;
   font-family: "Geist", system-ui, sans-serif;
@@ -93,27 +92,28 @@ textarea {
   top: 0;
   z-index: 10;
   height: var(--bar-h);
+  padding: 0 20px;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   background: var(--background);
   border-bottom: 1px solid var(--hair);
   white-space: nowrap;
 }
-/* Two rows under one hairline: the player and its tools, then the song map across the whole width. */
-.bar-row,
+/* The song map and the ▾ whole chart, fixed along the bottom of the window at full width, a hairline over it. */
 .bar-map {
-  flex: none;
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  height: var(--foot-h);
+  padding: 0 20px;
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 20px;
-}
-.bar-row {
-  height: var(--bar-row);
-}
-.bar-map {
-  height: var(--bar-map);
-  padding-bottom: 2px;
+  background: var(--background);
+  border-top: 1px solid var(--hair);
 }
 .group {
   display: flex;
@@ -325,6 +325,9 @@ textarea {
    label. Played runs are a soft neutral, the one playing is the accent, filled as far as it has played, and those to
    come are faint. The loop is outlined over its stretch. When the runs don't fit, the strip scrolls sideways with no
    scrollbar, and an end fades where there is more that way. */
+.bar-map:has(.chart-panel) {
+  z-index: 13;
+}
 .map {
   position: relative;
   flex: 1;
@@ -464,10 +467,10 @@ textarea {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-/* The whole chart, dropped under the bar: 8 bars a row, 4 when narrow. */
+/* The whole chart, opened up from the footer: 8 bars a row, 4 when narrow. */
 .panel.chart-panel {
   position: absolute;
-  top: calc(100% + 6px);
+  bottom: calc(100% + 6px);
   left: 50%;
   z-index: 1;
   width: min(1120px, calc(100vw - 40px));
@@ -582,7 +585,8 @@ textarea {
 /* The tip follows the pointer, fixed under the bar, so the strip's scrolling doesn't clip it. */
 .map .tip {
   position: fixed;
-  top: calc(var(--bar-h) - 4px);
+  top: auto;
+  bottom: calc(var(--foot-h) + 4px);
 }
 .tip {
   position: absolute;
@@ -1214,7 +1218,7 @@ kbd {
 .connect-pill {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: calc(var(--foot-h) + 12px);
   z-index: 10;
   display: inline-flex;
   align-items: center;
@@ -1877,7 +1881,7 @@ button.row:hover {
    13 text, 15 title, 28 the chord. Space: 4, 8, 16, 24. Colour is for what a note does against its chord. */
 .study {
   position: fixed;
-  inset: var(--bar-h) 0 0;
+  inset: var(--bar-h) 0 var(--foot-h);
   z-index: 12;
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
@@ -2123,6 +2127,42 @@ button.row:hover {
   white-space: nowrap;
 }
 /* A hand shape's position is a thin bracket along the fret numbers: firm for the one now, dashed and faint for the next. */
+/* The shapes view: chord boxes, the shape now firm and the others dim. */
+.fd-fret,
+.fd-string {
+  stroke: var(--border);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+.fd-shape {
+  opacity: 0.55;
+  transition: opacity var(--ease);
+}
+.fd-shape.current {
+  opacity: 1;
+}
+.fd-numeral {
+  fill: var(--muted);
+  font-size: 18px;
+  font-weight: 600;
+}
+.fd-label {
+  fill: var(--text);
+  font-size: 15px;
+}
+.fd-shift {
+  fill: var(--muted);
+  font-size: 15px;
+}
+.fd-shift text {
+  fill: var(--muted);
+}
+.fd-shape .fb-note text {
+  font-size: 14px;
+}
+.fb-dot.open {
+  fill: none;
+}
 .fb-span path {
   fill: none;
   stroke: var(--muted);

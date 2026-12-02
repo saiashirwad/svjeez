@@ -280,6 +280,8 @@ export const Study = (
       StudyFretboard(h, {
         moments: mine,
         shapes,
+        view: look.view,
+        played,
         fingers,
         dots: look.dots,
         current: spotlight,
