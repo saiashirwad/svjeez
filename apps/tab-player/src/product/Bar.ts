@@ -6,7 +6,7 @@ import type { NewMode, ProductModel } from "./model.ts";
 
 type H = Html.H<ProductMessage>;
 
-/** The left of the bar: the library and the piece's name. */
+/** The left of the bar: the library. The piece's name heads the chart below. */
 export const Lead = (h: H, model: ProductModel) =>
   h.div.class("lead").children(
     h.button
@@ -19,11 +19,6 @@ export const Lead = (h: H, model: ProductModel) =>
       })
       .on("click", ProductMessage.ToggledDrawer())
       .children(Icon(h, "library")),
-    h.button
-      .class("score-name")
-      .attrs({ type: "button", title: "Library (⌘O)" })
-      .on("click", ProductMessage.ToggledDrawer())
-      .children(model.pieces?.find((piece) => piece.id === model.pieceId)?.title || "Untitled"),
   );
 
 /** The right of the bar: the piece's menu, export and import. */

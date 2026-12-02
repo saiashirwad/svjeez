@@ -51,6 +51,7 @@ import { bindings } from "../stage/bindings.ts";
 import type { KeyPress } from "../stage/bindings.ts";
 import { Control, ControlPlayer, Playback, VampAtCursor } from "../stage/playback.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
+import { Chart } from "./Chart.ts";
 import { auditionOf, textGesture, toolGesture } from "./edit.ts";
 import { initialModel, TabPlayerMessage, TabPlayerModel } from "./state.ts";
 import type { ContextMenuState } from "./state.ts";
@@ -795,6 +796,7 @@ export const TabPlayer = TabPlayerDef.make({
             MeasureFrame().pipe(Mount.map((width) => TabPlayerMessage.ResizedFrame({ width }))),
           )
           .children(
+            piece && Chart(h, piece, drawing?.timeline.lines[0]?.left),
             TabMenu(h, {
               model,
               drawing,

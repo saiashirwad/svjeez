@@ -7,6 +7,13 @@
 }
 @font-face {
   font-family: "Geist";
+  font-weight: 600;
+  font-display: block;
+  src: url("https://cdn.jsdelivr.net/fontsource/fonts/geist@5.3.0/latin-600-normal.ttf")
+    format("truetype");
+}
+@font-face {
+  font-family: "Geist";
   font-weight: 500;
   font-display: block;
   src: url("https://cdn.jsdelivr.net/fontsource/fonts/geist@5.3.0/latin-500-normal.ttf")
@@ -623,6 +630,22 @@ textarea {
 main {
   padding: 8px 0 50vh;
 }
+/* The chart's head, as on a lead sheet: the title, then key, tempo and tuning. Its left edge is the staff's, set inline. */
+.chart {
+  padding: 28px 24px 0;
+}
+.chart h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.chart p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
 .tab {
   cursor: ew-resize;
   touch-action: none;
@@ -929,21 +952,6 @@ kbd {
 }
 .tail {
   margin-left: 8px;
-}
-.score-name {
-  max-width: 140px;
-  height: var(--h);
-  padding: 0 var(--pad);
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-.score-name:hover {
-  background: var(--hover);
 }
 .badge {
   display: inline-flex;
