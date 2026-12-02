@@ -571,8 +571,6 @@ export const TabPlayer = TabPlayerDef.make({
       ClickedKeepTake: () => keep(),
       ClickedDiscardTake: ({ take }) => discard(take),
       ClickedStopAudition: () => endAudition(),
-      ClickedUndo: () => send({ _tag: "Undo", opId: crypto.randomUUID() }),
-      ClickedRedo: () => send({ _tag: "Redo", opId: crypto.randomUUID() }),
       RequestedOpenHistory: () => $.evolve({ popup: "history" }),
       RequestedCloseHistory: () => (model.popup === "history" ? $.evolve({ popup: null }) : model),
       ClickedLogEntry: ({ seq }) =>

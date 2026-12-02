@@ -292,9 +292,6 @@ textarea {
   border-radius: 50%;
   background: currentColor;
 }
-.sync.synced .dot {
-  background: var(--root);
-}
 .sync.offline {
   color: var(--text);
 }
@@ -1267,24 +1264,6 @@ kbd {
 .tail {
   margin-left: 8px;
 }
-.badge {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 9px;
-  background: var(--hover);
-  color: var(--muted);
-  font-size: 11px;
-}
-.badge.view-only {
-  height: 22px;
-  margin: 0 4px;
-  padding: 0 8px;
-  background: color-mix(in srgb, var(--select) 12%, transparent);
-  color: var(--select);
-}
 .scrim {
   position: fixed;
   inset: 0;
@@ -1462,12 +1441,6 @@ button.row:hover {
   gap: 2px;
   overflow: auto;
 }
-.lib-section {
-  padding: 10px 8px 2px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
 .empty {
   margin: 12px 8px;
 }
@@ -1498,14 +1471,6 @@ button.row:hover {
 .lib-meta {
   font-size: 12px;
 }
-.lib-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.lib-tags:empty {
-  display: none;
-}
 .tag {
   display: inline-flex;
   align-items: center;
@@ -1526,19 +1491,6 @@ button.row:hover {
 .lib-row:hover .tag.add,
 .lib-row:focus-within .tag.add {
   opacity: 1;
-}
-.tag-x {
-  padding: 0 0 0 2px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-.tag-field {
-  width: 80px;
-  height: 20px;
-  padding: 0 6px;
-  font-size: 11px;
 }
 .lib-actions {
   position: absolute;
@@ -1586,15 +1538,6 @@ button.row:hover {
 .scrim:has(+ .changes) {
   z-index: 29;
   background: color-mix(in srgb, var(--background) 40%, transparent);
-}
-.changes .perline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-.changes .perline .field {
-  width: 56px;
 }
 .changes .row-end {
   display: flex;

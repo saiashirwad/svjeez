@@ -152,8 +152,6 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClickedKeepTake: {},
   ClickedDiscardTake: { take: TakeId },
   ClickedStopAudition: {},
-  ClickedUndo: {},
-  ClickedRedo: {},
   RequestedOpenHistory: {},
   RequestedCloseHistory: {},
   ClickedLogEntry: { seq: Schema.Int },
