@@ -2128,6 +2128,42 @@ button.row:hover {
   white-space: nowrap;
 }
 /* A hand shape's position is a thin bracket along the fret numbers: firm for the one now, dashed and faint for the next. */
+/* The shapes view: chord boxes, the shape now firm and the others dim. */
+.fd-fret,
+.fd-string {
+  stroke: var(--border);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+.fd-shape {
+  opacity: 0.55;
+  transition: opacity var(--ease);
+}
+.fd-shape.current {
+  opacity: 1;
+}
+.fd-numeral {
+  fill: var(--muted);
+  font-size: 18px;
+  font-weight: 600;
+}
+.fd-label {
+  fill: var(--text);
+  font-size: 15px;
+}
+.fd-shift {
+  fill: var(--muted);
+  font-size: 15px;
+}
+.fd-shift text {
+  fill: var(--muted);
+}
+.fd-shape .fb-note text {
+  font-size: 14px;
+}
+.fb-dot.open {
+  fill: none;
+}
 .fb-span path {
   fill: none;
   stroke: var(--muted);
@@ -2542,4 +2578,18 @@ button.row:hover {
   color: var(--muted);
   font-size: 14px;
   line-height: 64px;
+}
+
+/* The Positions layer's brackets over the score's staff. */
+.tab .positions text {
+  fill: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.tab .positions path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.25;
 }

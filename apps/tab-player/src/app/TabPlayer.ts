@@ -54,7 +54,7 @@ import { MeasureFrame } from "../stage/Stage.ts";
 import { momentsOf } from "../study/harmony.ts";
 import { Study, STUDY_SIZE, STUDY_WIDTH } from "../study/Study.ts";
 import { roomOf } from "../study/StudyDegrees.ts";
-import { bracketRoomOf } from "../study/StudyShapes.ts";
+import { bracketRoomOf, positionsRoomOf } from "../study/StudyShapes.ts";
 import { shapesOf } from "../study/shapes.ts";
 import { Chart } from "./Chart.ts";
 import { auditionOf, textGesture, toolGesture } from "./edit.ts";
@@ -293,7 +293,7 @@ const TabPlayerDef = Html.component({
           fill: false,
           firstMeasure: 0,
           roomBelow: 0,
-          roomAbove: 0,
+          roomAbove: positionsRoomOf(model.layers),
           layers: model.layers.flatMap(({ id, span }) => {
             const range = span === "all" ? ("all" as const) : beatsOfSpan(shown.piece, span);
 

@@ -13,6 +13,7 @@ import { Sound } from "../audio/Sound.ts";
 import { songOf } from "../audio/song.ts";
 import { chordAt } from "../audio/vamp.ts";
 import { targetAt } from "../menu/targets.ts";
+import type { Bracket } from "../study/StudyShapes.ts";
 
 /**
  * What happened on the tab: a drawing went in, a drag selected beats, a click put the cursor somewhere (and let go of
@@ -35,6 +36,17 @@ const TabArgs = {
   selection: Schema.NullOr(BeatRange),
   /** The beat of the chord symbol being vamped on, which is drawn lit. */
   vamp: Schema.NullOr(Schema.Finite),
+  /** The brackets of the Positions layer, over the staff, in the drawing's coordinates. */
+  brackets: Schema.Array(
+    Schema.Struct({
+      index: Schema.Int,
+      row: Schema.Int,
+      numeral: Schema.String,
+      left: Schema.Finite,
+      right: Schema.Finite,
+      top: Schema.Finite,
+    }),
+  ),
   color: Schema.String,
   opacity: Schema.Finite,
 };
@@ -466,6 +478,11 @@ export const AttachTab = Mount.makeStream(
             const lit = document.createElement("style");
             node.append(lit);
             const marks = overlay(stack.over);
+            // The Positions layer's brackets: "V ———┐" over each shape's notes, in the room above the staff.
+            const positions = document.createElementNS(SVG, "g");
+            positions.classList.add("positions");
+            positions.setAttribute("pointer-events", "none");
+            stack.over.append(positions);
             const stop = listen(
               node,
               () => shown,
@@ -505,6 +522,26 @@ export const AttachTab = Mount.makeStream(
                 } else {
                   shown = { ...shown, args };
                 }
+                positions.replaceChildren(
+                  ...args.brackets.map(({ numeral, left, right, top }) => {
+                    const bracket = document.createElementNS(SVG, "g");
+                    const label = document.createElementNS(SVG, "text");
+                    const line = document.createElementNS(SVG, "path");
+                    const y = top - 15;
+                    const end = Math.max(right, left + numeral.length * 8 + 12);
+                    label.textContent = numeral;
+                    label.setAttribute("x", String(left));
+                    label.setAttribute("y", String(y));
+                    label.setAttribute("dominant-baseline", "central");
+                    line.setAttribute(
+                      "d",
+                      `M${left + numeral.length * 8 + 4} ${y}H${end}V${y + 6}`,
+                    );
+                    bracket.append(label, line);
+
+                    return bracket;
+                  }),
+                );
                 const lighted =
                   args.vamp === null ? undefined : chordIdOf(args.drawing.timeline, args.vamp);
                 lit.textContent = lighted
@@ -563,6 +600,7 @@ export const Stage = <M>(
     readonly tuning: ReadonlyArray<string>;
     readonly selection: Range | null;
     readonly vamp: number | null;
+    readonly brackets: ReadonlyArray<Bracket>;
     readonly color: string;
     readonly opacity: number;
     readonly onFact: (fact: TabFact) => M;
@@ -579,6 +617,7 @@ export const Stage = <M>(
           tuning: options.tuning,
           selection: options.selection,
           vamp: options.vamp,
+          brackets: options.brackets,
           color: options.color,
           opacity: options.opacity,
         }).pipe(Mount.map(options.onFact)),

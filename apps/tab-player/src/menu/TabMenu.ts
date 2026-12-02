@@ -7,6 +7,7 @@ import type { Drawing } from "../queries/DrawTab.ts";
 import { Icon } from "../ui/icons.ts";
 import { customTools } from "../registry.ts";
 import { Stage } from "../stage/Stage.ts";
+import { positionsOf, positionsRoomOf } from "../study/StudyShapes.ts";
 import { redoFor, undoFor } from "../../model/log.ts";
 import { TAB } from "../connection/Connection.ts";
 import { TabPlayerMessage } from "../app/state.ts";
@@ -104,6 +105,10 @@ export const TabMenu = (
             tuning: options.tuning,
             selection: range,
             vamp: model.vamp?.beat ?? null,
+            brackets:
+              drawing && positionsRoomOf(model.layers) > 0
+                ? positionsOf(options.score, options.tuning, drawing.timeline)
+                : [],
             color,
             opacity: model.look.selection?.opacity ?? 0.16,
             onFact: (fact): TabPlayerMessage =>
