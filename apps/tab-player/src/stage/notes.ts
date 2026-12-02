@@ -80,8 +80,12 @@ export const drawMarks = (
     ring.setAttribute("cy", String(y));
     ring.setAttribute("r", String(gap * (mark.kind === "picked" ? 0.62 : 0.55)));
     ring.style.fill = mark.color;
-    ring.style.fillOpacity = mark.kind === "picked" ? "0.16" : "0.2";
+    ring.style.fillOpacity =
+      mark.kind === "picked" ? "0.16" : mark.kind === "shape" ? "0.12" : "0.2";
     ring.style.stroke = mark.color;
+    if (mark.kind === "shape") {
+      ring.style.strokeOpacity = "0.45";
+    }
     ring.style.strokeWidth = mark.kind === "picked" ? "2" : "1.25";
     ring.classList.add("staff-mark", mark.kind);
     layer.append(ring);
