@@ -12,7 +12,7 @@ export const DEMO = `# Lydian and dorian legato, stacked fourths, all in fifth p
 @Bm9 s 7/6 5/5h 9/5 7/4 6/3 9/4p 7/4 9/5 3{ s 7/4h 9/4 6/3h } 3{ s 7/3h 9/3 6/2 } e 6/2h 9/2~ |
 @Em11 s 7/2 9/3p 7/3 9/4p 7/4h 9/4 7/3h 9/3 @A13 3{ s 6/2 9/3p 6/3 } 3{ s 7/2p 6/2 9/3p } s 6/3 9/4p 7/4p 5/4 |
 @Fmaj7#11 s 5/6h 8/6 7/5 9/4p 7/4p 5/4 7/5 8/6 3{ s 5/5h 7/5h 8/5 } 3{ s 5/4h 7/4h 9/4 } e 5/3h 9/3~ |
-@Bbmaj7#11 s 5/2 9/3p 7/3 7/4h 8/4 5/3h 7/3h 9/3 @A7#9b13 3{ s 7/2p 5/2 8/3p } 3{ s 6/3p 5/3 8/4p } s 5/4 8/5p 6/5 9/6 |
+@Bbmaj7#11 s 5/2 9/3p 7/3 7/4h 8/4 5/3h 7/3h 9/3 @A7#9b13 3{ s 7/2p 5/2 8/3p } 3{ s 6/3p 5/3 8/4p } s 7/4 8/5p 6/5 9/6 |
 @Dmaj7#11 w 5/5+7/4+6/3+8/2~ |
 `;
 
@@ -29,7 +29,7 @@ export const DEMO_TRIADS = `# Triad pairs and chromatic approaches; every bar st
 @Bm9 e. 9/5 s 7/4 3{ e 6/3 9/4p 6/4 } s 6/3h 9/3p e 7/3p e 6/3p s 5/3 9/4 |
 @Em11 s 7/4 6/3h 9/3 r e. 7/3 s 5/4 @A13 3{ s 8/5 7/4 5/3h } 3{ s 8/3 8/4p 5/4 } e. 8/5p s 6/5 |
 @Fmaj7#11 e 7/5h s 8/5 7/4h q. 9/4 3{ e 7/3p 5/3 7/4h } s 9/4p 7/4 |
-@Bbmaj7#11 e 8/4 s 7/3 5/2 e 9/3 r @A7#9b13 5{ s 5/2 8/3p 5/3 8/4p 5/4 } s 8/5 5/4h e 6/4 |
+@Bbmaj7#11 e 8/4 s 7/3 5/2 e 9/3 r @A7#9b13 5{ s 5/2 8/3p 5/3 8/4p 5/4h } s 7/4 8/5 e 6/4 |
 @Dmaj7#11 w 5/5+7/4+6/3+8/2~ |
 `;
 
@@ -41,11 +41,11 @@ export const DEMO_TRIADS = `# Triad pairs and chromatic approaches; every bar st
 export const DEMO_UPPER = `# Upper structures and melodic minor arpeggios
 @key:A @Dmaj7#11 e r 5/5 s 7/4 6/3 8/2p 6/2 3{ e 9/3 9/4p 6/4h } e. 7/4 s 6/3 |
 @Bm11 s 7/3 7/4 7/5h 9/5 e. 9/4 s 6/3h 6{ s 9/3p 7/3 7/4 9/5p 7/5p 5/5 } e 9/6 s 5/5h 7/5 |
-@Gmaj7#11 e 9/5 s 7/4 6/3h e. 9/3p s 7/3 3{ q 9/4 6/2 6/3 } |
+@Gmaj7#11 e 9/5 s 7/4 6/3h e. 9/3p s 7/3 3{ q 5/4 6/2 6/3 } |
 @F#7#9 s 7/3 8/4 9/5 7/4 3{ e 5/3h 9/3 8/4p } s 5/4 7/3p 5/3 7/5 e 5/4 s r 8/4 |
 @Bm9 e. 7/4 s 6/3 3{ e 6/2 9/3 9/4 } e 7/3 s 7/4 9/5 e 6/3 s 9/4p 8/4 |
 @Em11 e 7/4h s 9/4 7/3 e 6/2 s 9/3 9/4 @A13 s 5/3 7/4 8/5 9/6 3{ e 6/5 5/4h 8/4 } |
-@Fmaj7#11 q 7/4 s r 5/3h 9/3 7/2 3{ e 9/3 9/4p 5/4 } e. 7/3 s 9/4 |
+@Fmaj7#11 q 7/4 s r 5/3h 9/3 7/2p 3{ e 5/2 9/4p 5/4 } e. 7/3 s 9/4 |
 @Bbmaj7#11 e 8/4 s 7/3 5/2h e 9/2p s 7/2 9/3 @A7#9b13 5{ s 5/2 6/3 7/4 8/5p 6/5 } s 5/4 5/3 e 6/4 |
 @Dmaj7#11 w 5/5+7/4+6/3+8/2~ |
 `;
