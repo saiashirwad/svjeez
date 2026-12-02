@@ -3,7 +3,7 @@ import { Icon } from "../ui/icons.ts";
 import type { Look } from "../doc/look.ts";
 import { highlighters } from "../registry.ts";
 import { spanLabel } from "../doc/spans.ts";
-import { TabPlayerMessage } from "../app/state.ts";
+import { NOTE_LABELS, TabPlayerMessage } from "../app/state.ts";
 import type { LookSlider, Swatch, TabPlayerModel } from "../app/state.ts";
 import { IconButton } from "../ui/IconButton.ts";
 import { stepOf } from "../ui/keys.ts";
@@ -177,14 +177,16 @@ const Layers = (h: H, model: TabPlayerModel) =>
         ),
     ),
     h.div.class("picks").children(
-      highlighters.map((highlighter) =>
-        h.button
-          .class("pick")
-          .key(highlighter.id)
-          .attr("type", "button")
-          .on("click", TabPlayerMessage.ClickedAddLayer({ id: highlighter.id }))
-          .children(`+ ${highlighter.title}`),
-      ),
+      highlighters
+        .filter(({ id }) => !NOTE_LABELS.some((each) => each === id))
+        .map((highlighter) =>
+          h.button
+            .class("pick")
+            .key(highlighter.id)
+            .attr("type", "button")
+            .on("click", TabPlayerMessage.ClickedAddLayer({ id: highlighter.id }))
+            .children(`+ ${highlighter.title}`),
+        ),
     ),
   );
 

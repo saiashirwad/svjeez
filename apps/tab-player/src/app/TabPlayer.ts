@@ -19,12 +19,9 @@ import { presetOf, withPreset, withSource } from "../audio/settings.ts";
 import { ApplySound, PlayPhrase, PlayVamp, storedSound } from "../audio/Sound.ts";
 import { chordAt, vampAfter } from "../audio/vamp.ts";
 import { CommandBar } from "../bar/CommandBar.ts";
-import { SelectionBar } from "../bar/SelectionBar.ts";
-import { Settings } from "../bar/Settings.ts";
-import { SoundPopover } from "../bar/Sound.ts";
-import { VampChip } from "../bar/VampChip.ts";
 import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { Takes } from "../bar/Takes.ts";
+import { Practice } from "../side/Practice.ts";
 import { Sidebar } from "../side/Sidebar.ts";
 import { CONNECT_AGENT, Thread } from "../bar/Thread.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
@@ -61,7 +58,13 @@ import { bracketRoomOf, positionsRoomOf } from "../study/StudyShapes.ts";
 import { shapesOf } from "../study/shapes.ts";
 import { Chart } from "./Chart.ts";
 import { auditionOf, textGesture, toolGesture } from "./edit.ts";
-import { initialModel, PLAIN_STUDY, TabPlayerMessage, TabPlayerModel } from "./state.ts";
+import {
+  initialModel,
+  NOTE_LABELS,
+  PLAIN_STUDY,
+  TabPlayerMessage,
+  TabPlayerModel,
+} from "./state.ts";
 import type { ContextMenuState } from "./state.ts";
 
 // ---------------------------------------------------------------------------
@@ -629,9 +632,17 @@ export const TabPlayer = TabPlayerDef.make({
           : $.evolve({ menu: { ...model.menu, ...closedMenu } }),
       ChangedTempo: ({ rate }) => $.evolve({ rate }),
       RestoredSound: ({ sound }) => (sound ? hear(sound) : model),
-      RequestedOpenSoundPopover: () => $.evolve({ popup: "sound" }),
-      RequestedCloseSoundPopover: () =>
-        model.popup === "sound" ? $.evolve({ popup: null }) : model,
+      MovedRateSlider: ({ rate }) =>
+        $.run(ControlPlayer.make({ control: Control.SetRate({ rate }) })),
+      // The three highlights a label stands for replace one another; any other layer stays.
+      ChoseNoteLabels: ({ labels }) =>
+        $.evolve({
+          layers: [
+            ...model.layers.filter(({ id }) => !NOTE_LABELS.some((each) => each === id)),
+            ...(labels === "frets" ? [] : [{ id: labels, span: "all" as const }]),
+          ],
+        }),
+      ClickedDisplayFold: () => $.evolve({ displayOpen: !model.displayOpen }),
       AppliedDrill: ({ sound }) => hear(sound),
       ClickedSoundPreset: ({ preset }) => hear(withPreset(model.sound, preset)),
       ChangedBand: ({ band }) => hear({ ...model.sound, band }),
@@ -644,7 +655,10 @@ export const TabPlayer = TabPlayerDef.make({
           return $.evolve({ asking: true });
         }
         if (bindings.history(press)) {
-          return $.evolve({ popup: model.popup === "history" ? null : "history" });
+          // The history opens beside the sidebar's Practice tab, which has its row.
+          return model.popup === "history"
+            ? $.evolve({ popup: null })
+            : $.evolve({ popup: "history", side: { ...model.side, open: true, tab: "practice" } });
         }
         if (bindings.undo(press) || bindings.redo(press)) {
           return send({ _tag: bindings.undo(press) ? "Undo" : "Redo", opId: crypto.randomUUID() });
@@ -825,8 +839,6 @@ export const TabPlayer = TabPlayerDef.make({
       UpdatedCustomTuning: ({ text: typed }) => $.evolve({ tuningDraft: typed }),
       PressedCustomTuningKey: () =>
         model.tuningDraft.trim() === "" ? $.evolve({ popup: null }) : retune(model.tuningDraft),
-      RequestedOpenLookPopover: () => $.evolve({ popup: "look" }),
-      RequestedCloseLookPopover: () => (model.popup === "look" ? $.evolve({ popup: null }) : model),
       MovedLookSlider: ({ slider, value }) =>
         look(
           slider === "selection"
@@ -1027,10 +1039,16 @@ export const TabPlayer = TabPlayerDef.make({
             })
           : h.div.class("side-section"),
       practice: () =>
-        h.div.class("side-section").children(
-          label !== undefined && SelectionBar(h, { label, takes: takes.length }),
-          model.vamp !== null && VampChip(h, model.vamp.symbol),
-          piece &&
+        Practice(h, {
+          model,
+          passage: label,
+          takes: takes.length,
+          loop: piece && model.loop ? spanLabel(piece, model.loop) : undefined,
+          textLabel: label ?? "the piece",
+          tuning: piece ? tuningNames(piece.tuning) : [],
+          bpm: piece?.tempo ?? 100,
+          drills:
+            piece &&
             Drills(h, {
               key: "drills",
               props: {
@@ -1043,15 +1061,7 @@ export const TabPlayer = TabPlayerDef.make({
               },
               onEmit: { Applied: ({ sound }) => TabPlayerMessage.AppliedDrill({ sound }) },
             }),
-          SoundPopover(h, model),
-          FretboardToggle(h, {}),
-          Settings(h, {
-            model,
-            tuning: piece ? tuningNames(piece.tuning) : [],
-            textLabel: label ?? "the piece",
-            error,
-          }),
-        ),
+        }),
       agent: () =>
         h.div
           .class("side-section")
@@ -1146,6 +1156,8 @@ export const TabPlayer = TabPlayerDef.make({
           lead: h.slots.lead,
           tail: h.slots.tail,
           status: SyncIndicator(h, model),
+          fretboard: FretboardToggle(h, {}),
+          problem: error ?? model.configError ?? undefined,
           body: sideBodies[model.side.tab](),
         }),
         model.study !== null &&

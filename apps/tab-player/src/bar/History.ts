@@ -44,7 +44,7 @@ export const History = (h: H, model: TabPlayerModel) => {
 
   return Popover(h, {
     key: "history",
-    props: { open: model.popup === "history", align: "end", sideOffset: 8 },
+    props: { open: model.popup === "history", side: "left", align: "start", sideOffset: 8 },
     onEmit: {
       RequestedOpen: () => TabPlayerMessage.RequestedOpenHistory(),
       RequestedClose: () => TabPlayerMessage.RequestedCloseHistory(),
@@ -54,14 +54,13 @@ export const History = (h: H, model: TabPlayerModel) => {
       h.div.class("popover").children(
         popover
           .trigger({
-            element: h.button.class("ib").attrs({
+            element: h.button.class("row").attrs({
               type: "button",
-              title: `History (${bindings.hints.history})`,
               "aria-label": "History",
-              "aria-pressed": String(popover.open),
+              "aria-expanded": String(popover.open),
             }),
           })
-          .children(Icon(h, "history")),
+          .children(Icon(h, "history"), "History", h.kbd.children(bindings.hints.history)),
         popover.portal(h.dialog.class("portal"))?.children(
           popover.positioner(h.div.class("positioner")).children(
             popover.popup(h.div.class("panel").attr("style", "width: 380px")).children(

@@ -3,10 +3,8 @@ import { Popover } from "@effect/ui-kit";
 import { Number as Num } from "effect";
 import { Icon } from "../ui/icons.ts";
 import { stepOf } from "../ui/keys.ts";
-import { LookEditor } from "./LookEditor.ts";
 import { TUNINGS, words } from "../doc/score.ts";
 import { TabPlayerMessage } from "../app/state.ts";
-import { History } from "./History.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 
 type H = Html.H<TabPlayerMessage>;
@@ -14,7 +12,7 @@ type H = Html.H<TabPlayerMessage>;
 const SIZE = { min: 9, max: 20 };
 
 /** The top of the View panel: the tab's size and the guitar's tuning, set once and left. */
-const Basics = (h: H, model: TabPlayerModel, tuning: ReadonlyArray<string>) => {
+export const Basics = (h: H, model: TabPlayerModel, tuning: ReadonlyArray<string>) => {
   const preset = TUNINGS.find((each) => words(each.notes).join(" ") === tuning.join(" "));
   const share = (model.size - SIZE.min) / (SIZE.max - SIZE.min);
 
@@ -82,47 +80,11 @@ const Basics = (h: H, model: TabPlayerModel, tuning: ReadonlyArray<string>) => {
   ];
 };
 
-/** View: size, tuning, then how the tab is drawn and which notes are marked. */
-const ViewPopover = (h: H, model: TabPlayerModel, tuning: ReadonlyArray<string>) =>
-  Popover(h, {
-    key: "look",
-    props: { open: model.popup === "look", align: "end", sideOffset: 8 },
-    onEmit: {
-      RequestedOpen: () => TabPlayerMessage.RequestedOpenLookPopover(),
-      RequestedClose: () => TabPlayerMessage.RequestedCloseLookPopover(),
-      Settled: () => undefined,
-    },
-    view: (popover) =>
-      h.div.class("popover").children(
-        popover
-          .trigger({
-            element: h.button.class("ib").attrs({
-              type: "button",
-              title: "View: size, tuning, look, highlights",
-              "aria-label": "View",
-              "aria-pressed": String(popover.open),
-            }),
-          })
-          .children(Icon(h, "sliders")),
-        popover
-          .portal(h.dialog.class("portal"))
-          ?.children(
-            popover
-              .positioner(h.div.class("positioner"))
-              .children(
-                popover
-                  .popup(h.div.class("panel").attr("style", "width: 340px"))
-                  .children(Basics(h, model, tuning), LookEditor(h, model)),
-              ),
-          ),
-      ),
-  });
-
-/** "Edit as text": the passage's measures (or the whole piece) as tab text, applied as one edit. */
-const TextPopover = (h: H, model: TabPlayerModel, label: string) =>
+/** "Edit as text": the passage's measures (or the whole piece) as tab text, applied as one edit, opened from a row. */
+export const TextRow = (h: H, model: TabPlayerModel, label: string) =>
   Popover(h, {
     key: "text",
-    props: { open: model.popup === "text", align: "end", sideOffset: 8 },
+    props: { open: model.popup === "text", side: "left", align: "start", sideOffset: 8 },
     onEmit: {
       RequestedOpen: () => TabPlayerMessage.RequestedOpenTextPopover(),
       RequestedClose: () => TabPlayerMessage.RequestedCloseTextPopover(),
@@ -132,14 +94,13 @@ const TextPopover = (h: H, model: TabPlayerModel, label: string) =>
       h.div.class("popover").children(
         popover
           .trigger({
-            element: h.button.class("ib").attrs({
+            element: h.button.class("row").attrs({
               type: "button",
-              title: "Edit as text",
               "aria-label": "Edit as text",
-              "aria-pressed": String(popover.open),
+              "aria-expanded": String(popover.open),
             }),
           })
-          .children(Icon(h, "doc")),
+          .children(Icon(h, "doc"), "Edit as text", h.span.class("muted").children(label)),
         popover.portal(h.dialog.class("portal"))?.children(
           popover.positioner(h.div.class("positioner")).children(
             popover.popup(h.div.class("panel").attr("style", "width: 560px")).children(
@@ -171,28 +132,3 @@ const TextPopover = (h: H, model: TabPlayerModel, label: string) =>
         ),
       ),
   });
-
-/** The end of the bar: the view (size, tuning, look), editing as text, history, and what went wrong drawing. */
-export const Settings = (
-  h: H,
-  options: {
-    readonly model: TabPlayerModel;
-    /** The tuning's names, highest string first. */
-    readonly tuning: ReadonlyArray<string>;
-    /** What "Edit as text" edits: "m. 3–4", or "the piece". */
-    readonly textLabel: string;
-    /** Why the last drawing failed, if it did. */
-    readonly error: string | undefined;
-  },
-) => {
-  const { model, error } = options;
-  const problem = error ?? model.configError ?? undefined;
-
-  return [
-    ViewPopover(h, model, options.tuning),
-    TextPopover(h, model, options.textLabel),
-    History(h, model),
-    problem !== undefined &&
-      h.span.class("alert").attrs({ role: "alert", title: problem }).children(h.i, problem),
-  ];
-};

@@ -395,6 +395,41 @@ describe("the sidebar", () => {
     }).pipe(Effect.scoped, Effect.runPromise));
 });
 
+describe("the Practice tab", () => {
+  test("a note label replaces the label highlights and leaves the others", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ClickedAddLayer({ id: "chord-tones" }));
+      s.send(TabPlayerMessage.ChoseNoteLabels({ labels: "degrees" }));
+      expect(s.model.layers.map(({ id }) => id)).toEqual(["chord-tones", "degrees"]);
+      s.send(TabPlayerMessage.ChoseNoteLabels({ labels: "positions" }));
+      expect(s.model.layers.map(({ id }) => id)).toEqual(["chord-tones", "positions"]);
+      s.send(TabPlayerMessage.ChoseNoteLabels({ labels: "frets" }));
+      expect(s.model.layers.map(({ id }) => id)).toEqual(["chord-tones"]);
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("the speed slider sets the player's rate", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.MovedRateSlider({ rate: 0.75 }));
+      expect(argsOf(s, "playback/ControlPlayer")).toMatchObject({
+        control: { _tag: "SetRate", rate: 0.75 },
+      });
+      s.resolve(ControlPlayer, Component.noop);
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("the history key opens the history beside the Practice tab", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ClickedSideTab({ tab: "agent" }));
+      s.send(key("h", { meta: true, shift: true }));
+      expect(s.model).toMatchObject({ popup: "history", side: { open: true, tab: "practice" } });
+    }).pipe(Effect.scoped, Effect.runPromise));
+});
+
 describe("the score driving the Harmony tab", () => {
   test("hovering a note follows it, clicking keeps it, and a click elsewhere or a new selection lets it go", () =>
     Effect.gen(function* () {

@@ -27,7 +27,7 @@ const TABS: ReadonlyArray<{
  * one for practice and one for the agent. Folded, it is a rail of icons that open it on their tab. Only the tab on
  * view builds its content.
  */
-export const Sidebar = <const Body extends Child<unknown>>(
+export const Sidebar = <const Body extends Child<unknown>, const Toggle extends Child<unknown>>(
   h: H,
   options: {
     readonly model: TabPlayerModel;
@@ -39,9 +39,13 @@ export const Sidebar = <const Body extends Child<unknown>>(
     readonly body: Body;
     /** The page's sync status, which shows when it is offline. */
     readonly status: Child;
+    /** The fretboard's toggle, a page-wide view whose key (N) must work whether the sidebar is open or not. */
+    readonly fretboard: Toggle;
+    /** Why the last drawing failed, if it did. */
+    readonly problem: string | undefined;
   },
 ) => {
-  const { model, title, lead, tail, body, status } = options;
+  const { model, title, lead, tail, body, status, fretboard, problem } = options;
   const { open, tab } = model.side;
 
   return open
@@ -55,6 +59,7 @@ export const Sidebar = <const Body extends Child<unknown>>(
               lead,
               h.h2.attrs({ title }).children(title),
               status,
+              fretboard,
               tail,
               IconButton(h, {
                 label: "Fold the sidebar",
@@ -79,6 +84,8 @@ export const Sidebar = <const Body extends Child<unknown>>(
                     .children(each.label),
                 ),
               ),
+            problem !== undefined &&
+              h.p.class("side-alert").attrs({ role: "alert", title: problem }).children(problem),
             h.div.class("side-body").attrs({ role: "tabpanel", "aria-label": tab }).children(body),
           ),
       ]
@@ -100,5 +107,6 @@ export const Sidebar = <const Body extends Child<unknown>>(
           ),
           h.span.class("grow"),
           status,
+          fretboard,
         );
 };

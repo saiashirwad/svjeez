@@ -10,8 +10,8 @@ import { View } from "../connection/Connection.ts";
 import { BeatRange } from "../doc/layers.ts";
 import { DEFAULT_LOOK, Look } from "../doc/look.ts";
 
-/** The bar's popups; one is open at a time. */
-export const Popup = Schema.Literals(["look", "text", "sound", "history"]);
+/** The sidebar's popups, which open beside it; one is open at a time. */
+export const Popup = Schema.Literals(["text", "history"]);
 export type Popup = typeof Popup.Type;
 
 /** The context menu: open or not, the beats it acts on, and what was typed to filter it. */
@@ -92,6 +92,13 @@ export const PLAIN_STUDY: StudyLook = {
   spot: null,
 };
 
+/** What the score's notes are labelled with: their frets, or a highlight layer over them: the chords' roots, each note's degree, the hand's positions. */
+export const NoteLabels = Schema.Literals(["frets", "roots", "degrees", "positions"]);
+export type NoteLabels = typeof NoteLabels.Type;
+
+/** The ids of the highlight layers that a note label stands for. */
+export const NOTE_LABELS = ["roots", "degrees", "positions"] as const;
+
 /** The sidebar's tabs: what is under the playhead, how to practice it, and the agent. */
 export const SideTab = Schema.Literals(["harmony", "practice", "agent"]);
 export type SideTab = typeof SideTab.Type;
@@ -146,6 +153,8 @@ export const TabPlayerModel = Schema.Struct({
   vamp: Schema.NullOr(Vamp),
   popup: Schema.NullOr(Popup),
   side: Sidebar,
+  /** The Display section of the Practice tab is open. */
+  displayOpen: Schema.Boolean,
   menu: ContextMenuState,
   /** Whether the Cmd-K input is open, and what is typed in it. */
   asking: Schema.Boolean,
@@ -183,8 +192,11 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ContextClickedTab: { range: Schema.NullOr(BeatRange) },
   ChangedTempo: { rate: Schema.Finite },
   RestoredSound: { sound: Schema.NullOr(SoundSettings) },
-  RequestedOpenSoundPopover: {},
-  RequestedCloseSoundPopover: {},
+  /** The speed slider: the playback speed against the piece's tempo. */
+  MovedRateSlider: { rate: Schema.Finite },
+  /** What the notes of the score say: fret numbers, or a highlight over them. */
+  ChoseNoteLabels: { labels: NoteLabels },
+  ClickedDisplayFold: {},
   /** A drill was resumed: its mix is now the page's. */
   AppliedDrill: { sound: SoundSettings },
   ClickedSoundPreset: { preset: PresetId },
@@ -271,8 +283,6 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClickedTuningPreset: { notes: Schema.String },
   UpdatedCustomTuning: { text: Schema.String },
   PressedCustomTuningKey: Key,
-  RequestedOpenLookPopover: {},
-  RequestedCloseLookPopover: {},
   MovedLookSlider: { slider: LookSlider, value: Schema.Finite },
   PickedSwatchColor: { swatch: Swatch, color: Schema.String },
   ClickedResetSwatch: { swatch: Swatch },
@@ -329,6 +339,7 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   vamp: null,
   popup: null,
   side: { open: true, width: SIDEBAR_WIDTH.initial, tab: "harmony" },
+  displayOpen: false,
   menu: { open: false, target: null, query: "" },
   asking: false,
   askText: "",

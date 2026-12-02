@@ -2726,10 +2726,10 @@ button.row:hover {
 
 /* The Harmony tab: the study view's parts in their compact forms, stacked, each keeping its height so playing moves
    nothing. Hairlines divide the blocks; colour is for what a note does against its chord, orange only for playback. */
-.side-harmony > * {
+.side-stack > * {
   border-bottom: 1px solid var(--hair);
 }
-.side-harmony > :last-child {
+.side-stack > :last-child {
   border-bottom: 0;
 }
 .side-block {
@@ -2905,4 +2905,98 @@ button.row:hover {
 }
 .side-strip .fd-shape .fb-note text {
   font-size: 10px;
+}
+
+/* The Practice tab: blocks under small headings, a row to a line, the same hairlines as the Harmony tab. */
+.side-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.side-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--h);
+}
+.side-row .grow {
+  flex: 1;
+}
+.side-block .sel {
+  margin: 0;
+}
+.side-block .practice {
+  margin-left: auto;
+}
+.side-mix {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.seg.four {
+  grid-template-columns: repeat(4, 1fr);
+}
+.side-block .look-row {
+  grid-template-columns: 64px 1fr 36px;
+}
+.side-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 8px;
+}
+.side-rows .popover {
+  display: block;
+}
+.side-rows .row {
+  width: 100%;
+}
+.side-rows .row .muted {
+  margin-left: auto;
+}
+.side-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.side-fold .icon {
+  color: var(--muted);
+  transition: transform var(--ease);
+}
+.side-fold[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+.side-display {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+}
+.side-alert {
+  flex: none;
+  margin: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--hair);
+  color: color-mix(in srgb, var(--red) 85%, var(--muted));
+  font-size: 12px;
+}
+.side-display .look-row {
+  grid-template-columns: 96px 1fr 36px;
+}
+.side-display .swatches {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.side-block .side-row + .side-row {
+  margin-top: 4px;
 }

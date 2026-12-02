@@ -1,12 +1,10 @@
 import type { Html } from "@effect/ui/html";
-import { Popover } from "@effect/ui-kit";
 import { Number as Num } from "effect";
 import { PRESETS, presetOf } from "../audio/settings.ts";
 import type { SourceName } from "../../model/sound.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 import { bindings } from "../stage/bindings.ts";
-import { Icon } from "../ui/icons.ts";
 import { BandSection } from "./Band.ts";
 import { stepOf } from "../ui/keys.ts";
 
@@ -63,71 +61,45 @@ const Row = (h: H, model: TabPlayerModel, { name, label }: (typeof SOURCES)[numb
     );
 };
 
-/** What is heard: Tab, Backing and Both presets, and each source's switch and volume, and a mute. */
-export const SoundPopover = (h: H, model: TabPlayerModel) => {
+/** What is heard: Tab, Backing and Both presets, then each source's switch and volume, the band and a mute. */
+export const SoundMix = (h: H, model: TabPlayerModel) => {
   const { sound } = model;
   const preset = presetOf(sound);
 
-  return Popover(h, {
-    key: "sound",
-    props: { open: model.popup === "sound", align: "end", sideOffset: 8 },
-    onEmit: {
-      RequestedOpen: () => TabPlayerMessage.RequestedOpenSoundPopover(),
-      RequestedClose: () => TabPlayerMessage.RequestedCloseSoundPopover(),
-      Settled: () => undefined,
-    },
-    view: (popover) =>
-      h.div.class("popover").children(
-        popover
-          .trigger({
-            element: h.button
-              .class("chip")
-              .attrs({ type: "button", title: "Sound", "aria-label": "Sound" }),
-          })
-          .children(
-            Icon(h, sound.muted ? "speakerOff" : "speaker"),
-            h.span.class("num").children(sound.muted ? "Muted" : (preset?.label ?? "Custom")),
-          ),
-        popover.portal(h.dialog.class("portal"))?.children(
-          popover.positioner(h.div.class("positioner")).children(
-            popover.popup(h.div.class("panel").attr("style", "width: 300px")).children(
-              h.div
-                .class("seg")
-                .attrs({ role: "group", "aria-label": "Sound mode" })
-                .children(
-                  PRESETS.map((option) =>
-                    h.button
-                      .class("seg-item")
-                      .key(option.id)
-                      .attrs({
-                        type: "button",
-                        "aria-pressed": String(!sound.muted && preset?.id === option.id),
-                        title:
-                          option.id === "backing"
-                            ? `Backing and click only (${bindings.hints.practice})`
-                            : option.label,
-                      })
-                      .on("click", TabPlayerMessage.ClickedSoundPreset({ preset: option.id }))
-                      .children(option.label),
-                  ),
-                ),
-              h.div.class("mix").children(SOURCES.map((source) => Row(h, model, source))),
-              BandSection(h, model),
-              h.div.class("mix-row", "mute").children(
-                h.button
-                  .class("switch")
-                  .attrs({
-                    type: "button",
-                    role: "switch",
-                    "aria-checked": String(sound.muted),
-                    "aria-label": "Mute",
-                  })
-                  .on("click", TabPlayerMessage.ToggledSoundMute()),
-                h.span.children("Mute"),
-              ),
-            ),
-          ),
+  return h.div.class("side-mix").children(
+    h.div
+      .class("seg")
+      .attrs({ role: "group", "aria-label": "Sound mode" })
+      .children(
+        PRESETS.map((option) =>
+          h.button
+            .class("seg-item")
+            .key(option.id)
+            .attrs({
+              type: "button",
+              "aria-pressed": String(!sound.muted && preset?.id === option.id),
+              title:
+                option.id === "backing"
+                  ? `Backing and click only (${bindings.hints.practice})`
+                  : option.label,
+            })
+            .on("click", TabPlayerMessage.ClickedSoundPreset({ preset: option.id }))
+            .children(option.label),
         ),
       ),
-  });
+    h.div.class("mix").children(SOURCES.map((source) => Row(h, model, source))),
+    BandSection(h, model),
+    h.div.class("mix-row", "mute").children(
+      h.button
+        .class("switch")
+        .attrs({
+          type: "button",
+          role: "switch",
+          "aria-checked": String(sound.muted),
+          "aria-label": "Mute",
+        })
+        .on("click", TabPlayerMessage.ToggledSoundMute()),
+      h.span.children("Mute"),
+    ),
+  );
 };
