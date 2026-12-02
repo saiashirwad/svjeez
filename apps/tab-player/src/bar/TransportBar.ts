@@ -39,7 +39,7 @@ export const TransportBarMessage = UiSchema.TaggedEnum({
   AdjustedTempoChip: { value: Schema.Finite },
   ClickedLoop: {},
   ClickedClearLoop: {},
-  ClickedMapChord: { measure: Schema.Finite },
+  ClickedMapChord: { measure: Schema.Finite, mark: Schema.Finite },
   ToggledChart: {},
   ClosedChart: {},
   PressedChartCell: { measure: Schema.Finite },
@@ -49,12 +49,13 @@ export const TransportBarMessage = UiSchema.TaggedEnum({
 
 /**
  * The loop button asks the page: off when looping, else the passage or the measure `measure` (from 0). A chord on
- * the song map asks it to vamp on the chord written in measure `measure`.
+ * the song map or the chart asks it to vamp on the `mark`th chord written in measure `measure`; a drag across the
+ * chart, to loop measures `from` to `to`.
  */
 export const TransportBarEvents = UiSchema.TaggedEnum({
   ToggledLoop: { measure: Schema.NullOr(Schema.Finite) },
   ClearedLoop: {},
-  PickedChord: { measure: Schema.Finite },
+  PickedChord: { measure: Schema.Finite, mark: Schema.Finite },
   LoopedMeasures: { from: Schema.Finite, to: Schema.Finite },
 });
 
@@ -67,8 +68,11 @@ export const TransportBar = Html.component({
   name: "TransportBar",
   props: Schema.Struct({
     measures: Schema.Array(Measure),
-    /** Per measure, the chord written at its start, or null where the chord before carries on. */
-    chords: Schema.Array(Schema.NullOr(Schema.String)),
+    /**
+     * Per measure, the chords written in it, in order: each with where it starts, as a share of the measure (0 at
+     * the bar line, 0.5 halfway). A measure with none carries the chord before on.
+     */
+    harmony: Schema.Array(Schema.Array(Schema.Struct({ at: Schema.Finite, chord: Schema.String }))),
     /** Every chord symbol written, by the beat (from 0) it is written at, in order; "-" ends the chord before. */
     changes: Schema.Array(Schema.Struct({ beat: Schema.Finite, chord: Schema.String })),
     /** Whether there is a passage, which the loop button loops. */
@@ -125,7 +129,8 @@ export const TransportBar = Html.component({
     ClickedLoop: ($) =>
       $.emit(TransportBarEvents.ToggledLoop({ measure: $.model.transport.beat?.measure ?? null })),
     ClickedClearLoop: ($) => $.emit(TransportBarEvents.ClearedLoop()),
-    ClickedMapChord: ($, { measure }) => $.emit(TransportBarEvents.PickedChord({ measure })),
+    ClickedMapChord: ($, { measure, mark }) =>
+      $.emit(TransportBarEvents.PickedChord({ measure, mark })),
     ToggledChart: ($) => $.evolve({ chart: !$.model.chart, drag: null }),
     ClosedChart: ($) => $.evolve({ chart: false, drag: null }),
     PressedChartCell: ($, { measure }) => $.evolve({ drag: { from: measure, to: measure } }),
@@ -168,7 +173,7 @@ export const TransportBar = Html.component({
   ],
   view: (h, { transport, hover, resume, chart, drag }) => {
     const { time, duration, playing, rate, loop, beat } = transport;
-    const { measures, chords, changes, passage, bpm } = h.props;
+    const { measures, harmony, changes, passage, bpm } = h.props;
     const current = beat?.measure ?? 0;
     // The measure readout keeps its width: "08 / 09", "008 / 120".
     const digits = Math.max(2, String(measures.length).length);
@@ -180,22 +185,62 @@ export const TransportBar = Html.component({
       .find((change) => change.chord !== "-" && change.chord !== now)?.chord;
     const tipMeasure =
       hover === null ? undefined : (measures.findLast((m) => m.start <= hover.time) ?? measures[0]);
-    // Measures under one chord make one segment: a new segment starts where a different chord is written.
-    const runs: Array<{ first: Measure; last: Measure; chord: string | null }> = [];
+    // The song map's segments are spans of one chord: a new one starts wherever a different chord is written, mid-measure
+    // too, and runs on across measures until the next. `measure` and `mark` say where its chord is written.
+    const spans: Array<{
+      start: number;
+      end: number;
+      chord: string | null;
+      measure: number;
+      mark: number;
+      last: number;
+    }> = [];
 
     for (const measure of measures) {
-      const chord = chords[measure.index] ?? null;
-      const run = runs.at(-1);
+      const length = measure.end - measure.start;
+      const open = spans.at(-1);
 
-      if (run && (chord === null || chord === run.chord)) {
-        run.last = measure;
+      if (open) {
+        open.end = measure.end;
+        open.last = measure.index;
       } else {
-        runs.push({ first: measure, last: measure, chord });
+        spans.push({
+          start: measure.start,
+          end: measure.end,
+          chord: null,
+          measure: measure.index,
+          mark: 0,
+          last: measure.index,
+        });
+      }
+      for (const [mark, { at, chord }] of (harmony[measure.index] ?? []).entries()) {
+        const span = spans.at(-1);
+        const start = measure.start + at * length;
+
+        if (!span || chord === span.chord) {
+          continue;
+        }
+        if (start <= span.start) {
+          Object.assign(span, { chord, measure: measure.index, mark });
+        } else {
+          span.end = start;
+          span.last = start <= measure.start ? measure.index - 1 : measure.index;
+          spans.push({
+            start,
+            end: measure.end,
+            chord,
+            measure: measure.index,
+            mark,
+            last: measure.index,
+          });
+        }
       }
     }
-    const playingRun = runs.find((run) => run.first.index <= current && current <= run.last.index);
-    const tipChord =
-      tipMeasure && runs.findLast((run) => run.first.index <= tipMeasure.index)?.chord;
+    const playingSpan = Math.max(
+      0,
+      spans.findLastIndex((span) => span.start <= time),
+    );
+    const tipChord = hover && spans.findLast((span) => span.start <= hover.time)?.chord;
     const loopLabel = loop
       ? "Stop looping"
       : passage
@@ -245,9 +290,9 @@ export const TransportBar = Html.component({
           h.slots.selection,
           h.slots.vamp,
         ),
-        // The song map: a segment per run of measures under one chord, as wide as it is long but never narrower than
-        // its label. Played runs are shaded, the one playing filled as far as it has played, and the loop outlined.
-        // When the runs don't fit, the strip scrolls and keeps the one playing in the middle.
+        // The song map: a segment per span of one chord, as wide as it is long but never narrower than its label.
+        // Played spans are shaded, the one playing filled as far as it has played, and the loop outlined. When the
+        // spans don't fit, the strip scrolls and keeps the one playing in the middle.
         h.div
           .class("map")
           .attrs({
@@ -268,7 +313,7 @@ export const TransportBar = Html.component({
             { preventDefault: true },
           )
           .onMount(
-            ScrollStrip({ current: playingRun?.first.index ?? 0, playing, time, resume }).pipe(
+            ScrollStrip({ current: playingSpan, playing, time, resume }).pipe(
               Mount.map((fact) =>
                 fact._tag === "Pressed"
                   ? TransportBarMessage.PressedMap({ time: fact.time })
@@ -285,31 +330,30 @@ export const TransportBar = Html.component({
           .children(
             h.div.class("map-scroll").children(
               h.div.class("map-track").children(
-                runs.map(({ first, last, chord }) => {
+                spans.map((span, index) => {
+                  const { start, end, chord } = span;
                   const text = chord === null ? "" : chordText(chord);
-                  const length = last.end - first.start;
+                  const length = end - start;
                   const share = (at: number) =>
-                    length > 0
-                      ? Num.clamp((at - first.start) / length, { minimum: 0, maximum: 1 })
-                      : 0;
-                  const looped = loop !== null && loop[0] < last.end && loop[1] > first.start;
-                  const span =
-                    first === last
-                      ? `m. ${first.index + 1}`
-                      : `m. ${first.index + 1}–${last.index + 1}`;
+                    length > 0 ? Num.clamp((at - start) / length, { minimum: 0, maximum: 1 }) : 0;
+                  const looped = loop !== null && loop[0] < end && loop[1] > start;
+                  const where =
+                    span.measure === span.last
+                      ? `m. ${span.measure + 1}`
+                      : `m. ${span.measure + 1}–${span.last + 1}`;
 
                   return h.div
-                    .key(String(first.index))
+                    .key(String(start))
                     .class(
                       "map-seg",
-                      last.index < current ? "past" : first.index <= current ? "now" : "next",
+                      index < playingSpan ? "past" : index === playingSpan ? "now" : "next",
                       looped && "looped",
-                      looped && loop[0] >= first.start && "loop-start",
-                      looped && loop[1] <= last.end && "loop-end",
+                      looped && loop[0] >= start && "loop-start",
+                      looped && loop[1] <= end && "loop-end",
                     )
                     .attrs({
-                      "data-start": String(first.start),
-                      "data-end": String(last.end),
+                      "data-start": String(start),
+                      "data-end": String(end),
                       style: [
                         `flex-grow: ${length}`,
                         `--played: ${share(time) * 100}%`,
@@ -326,11 +370,14 @@ export const TransportBar = Html.component({
                           .attrs({
                             type: "button",
                             tabindex: "-1",
-                            title: `Vamp on ${text} (${span})`,
+                            title: `Vamp on ${text} (${where})`,
                           })
                           .on(
                             "click",
-                            TransportBarMessage.ClickedMapChord({ measure: first.index }),
+                            TransportBarMessage.ClickedMapChord({
+                              measure: span.measure,
+                              mark: span.mark,
+                            }),
                           )
                           .children(text),
                     );
@@ -355,8 +402,8 @@ export const TransportBar = Html.component({
         }),
         chart && [
           h.div.class("scrim").on("click", TransportBarMessage.ClosedChart()),
-          // The whole chart: a cell per measure, numbered, with the chord written at its start; "%" where the chord
-          // before carries on. A click goes to the measure, a drag loops the measures it covers.
+          // The whole chart: a cell per measure, numbered, with every chord written in it. A click goes to the
+          // measure, a drag loops the measures it covers, and a chord's name vamps on it.
           h.div
             .class("panel", "chart-panel")
             .attrs({ role: "dialog", "aria-label": "The whole chart" })
@@ -364,7 +411,8 @@ export const TransportBar = Html.component({
             .children(
               h.div.class("chart-grid").children(
                 measures.map((measure) => {
-                  const chord = chords[measure.index] ?? null;
+                  const marks = harmony[measure.index] ?? [];
+                  const length = measure.end - measure.start;
                   const dragged =
                     drag !== null &&
                     measure.index >= Math.min(drag.from, drag.to) &&
@@ -392,18 +440,44 @@ export const TransportBar = Html.component({
                     )
                     .children(
                       h.span.class("chart-num").children(String(measure.index + 1)),
-                      chord === null
-                        ? h.span.class("chart-same").children("%")
-                        : h.button
-                            .class("chart-chord")
-                            .attrs({ type: "button", title: `Vamp on ${chordText(chord)}` })
-                            // The press is the chord's own, not the cell's: it vamps, and doesn't seek.
-                            .on("pointerdown", () => undefined)
-                            .on(
-                              "click",
-                              TransportBarMessage.ClickedMapChord({ measure: measure.index }),
-                            )
-                            .children(chordText(chord)),
+                      // The measure split as a Real Book bar is: a part per chord, as wide as it lasts. Before the
+                      // first chord (or with none), the chord before carries on: "%".
+                      h.div.class("chart-parts").children(
+                        [
+                          ...(marks[0] === undefined || marks[0].at > 0
+                            ? [{ at: 0, chord: null, mark: -1 }]
+                            : []),
+                          ...marks.map(({ at, chord }, mark) => ({ at, chord, mark })),
+                        ].map(({ at, chord, mark }, i, parts) => {
+                          const until = parts[i + 1]?.at ?? 1;
+                          const sounding =
+                            measure.index === current &&
+                            time >= measure.start + at * length &&
+                            time < measure.start + until * length;
+
+                          return h.div
+                            .key(String(mark))
+                            .class("chart-part", sounding && "now")
+                            .attr("style", `flex-grow: ${until - at}`)
+                            .children(
+                              chord === null
+                                ? h.span.class("chart-same").children("%")
+                                : h.button
+                                    .class("chart-chord")
+                                    .attrs({ type: "button", title: `Vamp on ${chordText(chord)}` })
+                                    // The press is the chord's own, not the cell's: it vamps, and doesn't seek.
+                                    .on("pointerdown", () => undefined)
+                                    .on(
+                                      "click",
+                                      TransportBarMessage.ClickedMapChord({
+                                        measure: measure.index,
+                                        mark,
+                                      }),
+                                    )
+                                    .children(chordText(chord)),
+                            );
+                        }),
+                      ),
                     );
                 }),
               ),

@@ -109,8 +109,11 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClickedTab: {},
   /** A chord to vamp on: the one in effect at beat `beat` (from 0) of the tab, which stops when it is the one vamped. */
   ClickedChord: { beat: Schema.Finite },
-  /** The chord written in measure `measure` (from 0), picked on the song map: vamped on as if clicked in the tab. */
-  ClickedMapChord: { measure: Schema.Finite },
+  /**
+   * The `mark`th chord (from 0) written in measure `measure` (from 0), picked on the song map or the chart: vamped
+   * on as if clicked in the tab.
+   */
+  ClickedMapChord: { measure: Schema.Finite, mark: Schema.Finite },
   /** Measures `from` to `to` (from 0, either order), dragged across in the chord chart: looped. */
   DraggedChartMeasures: { from: Schema.Finite, to: Schema.Finite },
   ClickedStopVamp: {},

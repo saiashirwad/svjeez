@@ -9,7 +9,7 @@ import { AsyncResult } from "effect/reactivity";
 import { tuningNames } from "../../model/fret.ts";
 import { describe } from "../../model/log.ts";
 import type { Op } from "../../model/ops.ts";
-import { spanOfMeasures } from "../../model/piece.ts";
+import { lengthOfMeasure, spanOfMeasures } from "../../model/piece.ts";
 import type { TakeId } from "../../model/passage.ts";
 import type { Span } from "../../model/piece.ts";
 import type { ClientMessage } from "../../model/protocol.ts";
@@ -445,17 +445,17 @@ export const TabPlayer = TabPlayerDef.make({
         piece ? select(spanOfBeats(piece, dragged) ?? null) : model,
       ClickedTab: () => select(null),
       ClickedChord: ({ beat }) => vampAt(beat),
-      // The measure's first chord symbol, as a beat of the tab.
-      ClickedMapChord: ({ measure }) => {
+      // The measure's `mark`th chord symbol (from 0), as a beat of the tab.
+      ClickedMapChord: ({ measure, mark }) => {
         const score = shown && Result.try(() => parse(drawnOf(shown.piece).score));
         const measures = score && Result.isSuccess(score) ? score.success.measures : [];
         const before = measures.slice(0, measure).reduce((sum, m) => sum + m.beats.length, 0);
-        const at =
-          measures[measure]?.beats.findIndex(
-            (each) => each.chord !== undefined && each.chord !== "-",
-          ) ?? -1;
+        const written = (measures[measure]?.beats ?? []).flatMap((each, at) =>
+          each.chord !== undefined && each.chord !== "-" ? [at] : [],
+        );
+        const at = written[mark] ?? written[0];
 
-        return at === -1 ? toast("No chord here") : vampAt(before + at);
+        return at === undefined ? toast("No chord here") : vampAt(before + at);
       },
       ClickedStopVamp: () => stopVamp(),
       StartedPlayer: () => (model.vamp ? stopVamp() : model),
@@ -769,7 +769,16 @@ export const TabPlayer = TabPlayerDef.make({
             measures: drawing
               ? drawing.timeline.measures.map(({ index, start, end }) => ({ index, start, end }))
               : [],
-            chords: shown ? shown.piece.measures.map((m) => m.harmony[0]?.chord ?? null) : [],
+            harmony: shown
+              ? shown.piece.measures.map((m) => {
+                  const { n, d } = lengthOfMeasure(m);
+
+                  return m.harmony.map(({ at, chord }) => ({
+                    at: n > 0 ? (at.n / at.d) * (d / n) : 0,
+                    chord,
+                  }));
+                })
+              : [],
             changes: drawn
               ? Result.getOrElse(
                   Result.try(() =>
@@ -786,7 +795,7 @@ export const TabPlayer = TabPlayerDef.make({
           onEmit: {
             ToggledLoop: ({ measure }) => TabPlayerMessage.ToggledLoop({ measure }),
             ClearedLoop: () => TabPlayerMessage.ClearedLoop(),
-            PickedChord: ({ measure }) => TabPlayerMessage.ClickedMapChord({ measure }),
+            PickedChord: ({ measure, mark }) => TabPlayerMessage.ClickedMapChord({ measure, mark }),
             LoopedMeasures: ({ from, to }) => TabPlayerMessage.DraggedChartMeasures({ from, to }),
           },
           slots: {
