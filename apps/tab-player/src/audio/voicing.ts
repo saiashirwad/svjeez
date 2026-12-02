@@ -45,3 +45,68 @@ export const nearestVoicing = (
 
   return rest.reduce((best, candidate) => (cost(candidate) < cost(best) ? candidate : best), first);
 };
+
+/** The chord's third, fifth, seventh and ninth as pitch classes: what a rootless voicing is made of. */
+export const shellOf = (chord: {
+  readonly root: number;
+  readonly tones: ReadonlyArray<number>;
+}): ReadonlyArray<number> => {
+  const has = (interval: number) => chord.tones.includes(classOf(chord.root + interval));
+  const third = [4, 3, 5, 2].find(has) ?? 4;
+  const fifth = [7, 6, 8].find(has) ?? 7;
+  // A sixth chord has no seventh: its sixth stands in. A triad takes the seventh that goes with its third.
+  const seventh = [11, 10, 9].find(has) ?? (third === 3 ? 10 : 11);
+
+  return [third, fifth, seventh, 2].map((interval) => classOf(chord.root + interval));
+};
+
+/** The comping register: a rootless voicing's notes stay between these. */
+const COMP_LOW = 52;
+const COMP_HIGH = 74;
+const COMP_CENTER = 62;
+
+/**
+ * Every drop-2 voicing of a chord's third, fifth, seventh and ninth: a close stack in each of its four inversions with
+ * the second note from the top dropped an octave, placed in the comping register. Lowest note first.
+ */
+export const rootlessVoicings = (chord: {
+  readonly root: number;
+  readonly tones: ReadonlyArray<number>;
+}): ReadonlyArray<ReadonlyArray<number>> => {
+  const shell = shellOf(chord);
+  const found: Array<ReadonlyArray<number>> = [];
+
+  for (let turn = 0; turn < shell.length; turn++) {
+    const order = [...shell.slice(turn), ...shell.slice(0, turn)];
+    const [first = 0, ...rest] = order;
+    const base = COMP_LOW + classOf(first - COMP_LOW);
+    const close = [base, ...rest.map((pc) => base + 1 + classOf(pc - base - 1))];
+    const drop = close.length - 2;
+    const dropped = close
+      .map((pitch, index) => (index === drop ? pitch - 12 : pitch))
+      .toSorted((a, b) => a - b);
+
+    for (const shift of [-12, 0, 12]) {
+      const placed = dropped.map((pitch) => pitch + shift);
+
+      if (Math.min(...placed) >= COMP_LOW - 4 && Math.max(...placed) <= COMP_HIGH) {
+        found.push(placed);
+      }
+    }
+  }
+
+  return found;
+};
+
+/** The drop-2 voicing of a chord that moves least from `previous`, with a pull toward the middle of the register. */
+export const nearestRootless = (
+  chord: { readonly root: number; readonly tones: ReadonlyArray<number> },
+  previous: ReadonlyArray<number> | undefined,
+): ReadonlyArray<number> => {
+  const cost = (voicing: ReadonlyArray<number>) =>
+    (previous === undefined ? 0 : voiceLeading(previous, voicing)) +
+    Math.abs(middle(voicing) - COMP_CENTER) * (previous === undefined ? 1 : 0.4);
+  const [first = [], ...rest] = rootlessVoicings(chord);
+
+  return rest.reduce((best, candidate) => (cost(candidate) < cost(best) ? candidate : best), first);
+};

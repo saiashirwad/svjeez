@@ -1,10 +1,12 @@
 import { Command, Component } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { ToastProvider } from "@effect/ui-kit";
-import { Effect, Layer, Option, Schema } from "effect";
+import { leadsheet } from "@svjeez/tab";
+import { Effect, Layer, Option, Result, Schema } from "effect";
 import { notice, TabPlayer } from "../app/TabPlayer.ts";
 import { base, call, server } from "./api.ts";
 import { Banner, Lead, Missing, Tail } from "./Bar.ts";
+import { Changes } from "./Changes.ts";
 import { untouchedSeed } from "./bootstrap.ts";
 import { Library } from "./Library.ts";
 import { LocalFiles, LocalScore } from "./LocalScore.ts";
@@ -307,6 +309,7 @@ const fromUrl = (): ProductModel => {
     rename: null,
     deleting: null,
     tagging: null,
+    changes: null,
     panel: null,
     mode: "menu",
     email: "",
@@ -430,6 +433,37 @@ export const Product = ProductDef.make({
           : $.evolve({ drawer: true, badLink: false, panel: null }).run(SyncLibrary.make({})),
       TypedQuery: ({ text }) => $.evolve({ query: text }),
       ClickedNewScore: () => $.run(SyncLibrary.make({ create: "Untitled" })),
+      OpenedChanges: () =>
+        $.evolve({ changes: { title: "", text: "", perLine: "4", problem: null }, panel: null }),
+      TypedChanges: ({ field, text }) =>
+        model.changes
+          ? $.evolve({ changes: { ...model.changes, [field]: text, problem: null } })
+          : $,
+      CancelledChanges: () => $.evolve({ changes: null }),
+      SubmittedChanges: () => {
+        const { changes } = model;
+
+        if (changes === null) {
+          return $;
+        }
+        const read = Result.try({ try: () => leadsheet(changes.text), catch: (cause) => cause });
+
+        return Result.isFailure(read)
+          ? $.evolve({
+              changes: {
+                ...changes,
+                problem: read.failure instanceof Error ? read.failure.message : "Not a lead sheet",
+              },
+            })
+          : $.evolve({ changes: null }).run(
+              LocalFiles.make({
+                what: "changes",
+                files: [{ name: changes.title.trim() || "Changes", text: changes.text }],
+              }),
+            );
+      },
+      ReceivedChanges: ({ title, text }) =>
+        $.run(LocalFiles.make({ what: "changes", files: [{ name: title || "Changes", text }] })),
       ClickedScore: ({ id }) =>
         id === model.scoreId
           ? $.evolve({ drawer: false })
@@ -605,13 +639,15 @@ export const Product = ProductDef.make({
           ? $.run(Go.make({ href: `/?score=${encodeURIComponent(open)}` }))
           : toast(message, !ok),
       PressedEscape: () =>
-        model.panel !== null
-          ? $.evolve({ panel: null })
-          : model.rename !== null || model.tagging !== null || model.deleting !== null
-            ? $.evolve({ rename: null, tagging: null, deleting: null })
-            : model.drawer && model.scoreId !== null
-              ? $.evolve({ drawer: false })
-              : $,
+        model.changes !== null
+          ? $.evolve({ changes: null })
+          : model.panel !== null
+            ? $.evolve({ panel: null })
+            : model.rename !== null || model.tagging !== null || model.deleting !== null
+              ? $.evolve({ rename: null, tagging: null, deleting: null })
+              : model.drawer && model.scoreId !== null
+                ? $.evolve({ drawer: false })
+                : $,
       CopyDone: ({ ok }) => (ok ? toast("Copied") : toast("Could not copy", true)),
       DownloadDone: ({ ok }) => (ok ? $ : toast("Could not download", true)),
     });
@@ -619,6 +655,18 @@ export const Product = ProductDef.make({
   subscriptions: ({ model }) => [
     !model.local &&
       HtmlSubscription.onCustomEvent("tab-player:online", () => ProductMessage.CameOnline()),
+    model.local &&
+      HtmlSubscription.onCustomEvent("tab-player:new-from-changes", ({ detail }) =>
+        Option.match(
+          Schema.decodeUnknownOption(Schema.Struct({ title: Schema.String, text: Schema.String }))(
+            detail,
+          ),
+          {
+            onSome: ({ title, text }) => ProductMessage.ReceivedChanges({ title, text }),
+            onNone: () => undefined,
+          },
+        ),
+      ),
     model.local &&
       HtmlSubscription.onCustomEvent("tab-player:dropped", ({ detail }) =>
         Option.match(Schema.decodeUnknownOption(Schema.Array(Dropped))(detail), {
@@ -644,13 +692,14 @@ export const Product = ProductDef.make({
 
     return h.div.class("product").children(
       TabPlayer(h, {
-        props: { readOnly: role === "viewer", preview: model.preview },
+        props: { readOnly: role === "viewer", scoreId: model.scoreId, preview: model.preview },
         slots: {
           lead: Lead(h, model),
           tail: Tail(h, model, role),
         },
       }),
       Library(h, model),
+      Changes(h, model),
       Banner(h, model, role),
       !model.drawer && Missing(h, model),
       model.badLink &&

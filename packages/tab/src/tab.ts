@@ -913,6 +913,39 @@ const beatOf = (look: Look, slots: ReadonlyArray<Slot>, slot: Slot): SceneElemen
   if (beat.notes.length === 0) {
     const alone = measure.beats.length === 1;
 
+    // A measure of chord changes and no notes reads as a lead sheet: rhythm slashes, one per quarter beat.
+    if (
+      measure.beats.every((p) => p.beat.notes.length === 0) &&
+      measure.beats.some((p) => p.beat.chord !== undefined && p.beat.chord !== "-")
+    ) {
+      const { strings } = look;
+      const { gap } = look.metrics;
+      const count = Math.max(1, Math.round(4 / beat.duration));
+      // Alone in the measure, spread across it; else from the beat's x, a quarter note's share of its width apart.
+      const step = (alone ? measure.right - measure.left : placed.width) / count;
+      const half = Math.min(0.5 * gap, step / 3);
+      const middle = system.top + ((strings - 1) * gap) / 2 + 0.5;
+
+      return group([
+        ...named,
+        ...Array.from({ length: count }, (_, i) => {
+          const cx = Math.round(alone ? measure.left + (i + 0.5) * step : x + i * step) + 0.5;
+
+          return shape({
+            key: `slash.${id}.${i}`,
+            geometry: segments([
+              [
+                [cx - half, middle + half],
+                [cx + half, middle - half],
+              ],
+            ]),
+            stroke: { paint: look.inks.rests.paint, width: Math.max(2, 0.3 * gap), cap: "flat" },
+            opacity: look.inks.rests.opacity,
+          });
+        }),
+      ]);
+    }
+
     return group([
       ...named,
       restOf(

@@ -13,11 +13,13 @@ import {
   exportText,
   importFile,
   makeScore,
+  newFromChanges,
   readScores,
   record,
   removeScore,
   restoreOps,
 } from "./local.ts";
+import { PracticeStore } from "../practice/store.ts";
 import { LibraryStore, LOG_CAP } from "./store.ts";
 
 const put = (from: number, count: number, ...lines: Array<string>): Op => ({
@@ -28,7 +30,7 @@ const put = (from: number, count: number, ...lines: Array<string>): Op => ({
 });
 
 /** Stores of a browser with nothing in it. */
-const device = Layer.mergeAll(LibraryStore.layer, ReplicaStore.layer);
+const device = Layer.mergeAll(LibraryStore.layer, ReplicaStore.layer, PracticeStore.layer);
 
 /** The edits `ops` make final on score `id`, as its leader tab would: in the replica, and in the log. */
 const make = (id: string, ops: ReadonlyArray<Op>) =>
@@ -48,7 +50,7 @@ const make = (id: string, ops: ReadonlyArray<Op>) =>
     return final.settled;
   });
 
-const run = <A>(effect: Effect.Effect<A, unknown, LibraryStore | ReplicaStore>) =>
+const run = <A>(effect: Effect.Effect<A, unknown, LibraryStore | ReplicaStore | PracticeStore>) =>
   Effect.runPromise(Effect.scoped(Effect.provide(effect, device)));
 
 describe("the library on this device", () => {
@@ -232,6 +234,25 @@ describe("export and import", () => {
       }),
     );
   });
+
+  test("chord changes make a score of rests with chord markers", () =>
+    run(
+      Effect.gen(function* () {
+        const done = yield* newFromChanges("Rhythm", "key: Bb\n| Cm7 F7 | Bbmaj7 | % |");
+
+        expect(done.ok).toBe(true);
+        const doc = yield* docOf(done.open ?? "");
+
+        expect(Option.map(doc, ({ doc: d }) => d.measures)).toEqual(
+          Option.some(["@key:Bb @Cm7 h r @F7 h r |", "@Bbmaj7 w r |", "@Bbmaj7 w r |"]),
+        );
+        const bad = yield* newFromChanges("Bad", "| Dm7 | Hm7 |");
+
+        expect(bad).toMatchObject({ ok: false, open: null });
+        expect(bad.message).toContain("Bar 2");
+        expect(yield* readScores).toHaveLength(1);
+      }),
+    ));
 
   test("a file that is not a backup is refused", () =>
     run(

@@ -7,12 +7,34 @@ export type Source = typeof Source.Type;
 export const SourceName = Schema.Literals(["tab", "backing", "click"]);
 export type SourceName = typeof SourceName.Type;
 
+/** How the chords are played: a held pad, or comping figures. */
+export const Comp = Schema.Literals(["pad", "swing", "bossa", "ballad"]);
+export type Comp = typeof Comp.Type;
+
+export const BassStyle = Schema.Literals(["roots", "walking", "two-feel"]);
+export type BassStyle = typeof BassStyle.Type;
+
+export const Drums = Schema.Literals(["off", "swing", "bossa", "brushes"]);
+export type Drums = typeof Drums.Type;
+
+/** The band behind the tab: how the chords, the bass and the drums play, and how far off-beat eighths are delayed. */
+export const Band = Schema.Struct({
+  comp: Comp,
+  bass: BassStyle,
+  drums: Drums,
+  /** 0 is straight eighths; 0.67 puts the off-beat at the third triplet (triplet swing); 1 is dotted. */
+  swing: Schema.Finite,
+});
+export type Band = typeof Band.Type;
+
 /** What the page plays: the tab's notes, the chords' pad and bass, and a metronome, each mixed on its own. */
 export const SoundSettings = Schema.Struct({
   muted: Schema.Boolean,
   tab: Source,
   backing: Source,
   click: Source,
+  /** Absent in what was stored before the band existed. */
+  band: Schema.optionalKey(Band),
 });
 export type SoundSettings = typeof SoundSettings.Type;
 
@@ -22,6 +44,38 @@ export const DEFAULT_SOUND: SoundSettings = {
   backing: { on: false, volume: 0.6 },
   click: { on: false, volume: 0.5 },
 };
+
+/** A held pad and root bass, no drums, straight: what the backing was before it had styles. */
+export const DEFAULT_BAND: Band = { comp: "pad", bass: "roots", drums: "off", swing: 0 };
+
+export const bandOf = (sound: SoundSettings): Band => sound.band ?? DEFAULT_BAND;
+
+/** Ready-made bands for the Sound menu. */
+export const BAND_PRESETS: ReadonlyArray<{
+  readonly id: string;
+  readonly label: string;
+  readonly band: Band;
+}> = [
+  {
+    id: "jazz",
+    label: "Jazz swing",
+    band: { comp: "swing", bass: "walking", drums: "swing", swing: 0.67 },
+  },
+  {
+    id: "bossa",
+    label: "Bossa",
+    band: { comp: "bossa", bass: "two-feel", drums: "bossa", swing: 0 },
+  },
+  {
+    id: "ballad",
+    label: "Ballad",
+    band: { comp: "ballad", bass: "roots", drums: "brushes", swing: 0.4 },
+  },
+  { id: "practice", label: "Practice (minimal)", band: DEFAULT_BAND },
+];
+
+export const sameBand = (a: Band, b: Band) =>
+  a.comp === b.comp && a.bass === b.bass && a.drums === b.drums && a.swing === b.swing;
 
 export const withSource = (
   sound: SoundSettings,
@@ -57,6 +111,7 @@ export const withPreset = (sound: SoundSettings, id: PresetId): SoundSettings =>
   const preset = PRESETS.find((candidate) => candidate.id === id) ?? PRESETS[0];
 
   return {
+    ...sound,
     muted: false,
     tab: { ...sound.tab, on: preset.tab },
     backing: { ...sound.backing, on: preset.backing },

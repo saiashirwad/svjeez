@@ -2,6 +2,8 @@ export { measureTab, tab, tabRows } from "./tab.ts";
 
 export { lengthOf, parse } from "./parse.ts";
 
+export { leadsheet, type LeadSheet } from "./leadsheet.ts";
+
 export { parseNotes, type NotesOptions } from "./notes.ts";
 
 export { format, harmonyAt, select } from "./format.ts";

@@ -18,10 +18,23 @@ It prints JSON and exits 1 on an error, with the reason in the JSON.
   octave, MIDI number, degree over the chord and degree in the key. Defaults to the selection; at most 32 measures.
 - `tab_write_notes { lines, measures?, near?, strings? }`: like `tab_write`, but each note is a pitch (`D4`, `Bb3+F4`) and the
   tool frets it for the current tuning. See Think in music, then fret.
+- `tab_propose_variations { measures, variations: [{ label?, text | lines }] }`: when asked for options ("give me 3 licks over these two chords"), propose them instead of overwriting: each is kept in the page's
+  Variations panel for those measures, which opens on them so the user can audition each on a loop (`[` `]` step through them) and
+  pick one. The score doesn't change. Each is tab text (`text`) or one pitch line per measure (`lines`, as `tab_write_notes`) and must
+  be as many measures as `measures`. The CLI: `bun cli/tab.ts variations <a> <b> file.json` with `[{ "label": "Bebop", "text": "..." }]`.
+  Variations are kept on this device, per score, and travel in Export all.
 - `tab_run { code, measures? }`: run TypeScript on the score (`score`, `tab` = all of `@svjeez/tab`, `tuning`, `open`, `range`).
   Return a Score or tab text to apply it as one undo step; return nothing for a read-only query. Prefer it for multi-step edits.
   Keep each beat's `tuplet` object when rebuilding beats (spread the beat): tuplets are grouped by identity.
 - `tab_save_tool { id, title, description?, code, overwrite? }`: keep a snippet as `tools/<id>.ts` (see Add a tool).
+- `tab_new_from_changes { text, title? }`: a new score from a lead sheet (`| Dm7 G7 | Cmaj7 | % |`, optional `key: C`, 4/4) in a
+  local page's library; the page opens it. Bars become rests with `@` chords (drawn as rhythm slashes). `leadsheet` in
+  `@svjeez/tab` is the parser.
+- `tab_practice { name?, measures?, bpm?, ramp?, sound? }`: saves a practice item on the open score, in the page's Practice panel
+  (`P`): the user applies it with one click (loop, tempo, sound). `ramp: { start, step, every, max }` climbs the tempo while they
+  loop: add `step` bpm every `every` completed passes, up to `max` ("loop m. 9-10, 70 to 100 bpm by 4 every 2 passes"). The
+  score doesn't change; the CLI is `bun cli/tab.ts practice file.json`. Items are kept on this device, per score, and travel in
+  Export all.
 - `tab_select`, `tab_undo`, `tab_highlight`, `tab_unhighlight`: as the CLI commands.
 - `tab_wait { timeout? }` and `tab_reply { id, message, failed? }`: the loop below, for Cmd-K messages.
 
@@ -34,7 +47,7 @@ in IndexedDB `tab-player-library` (`kv`), each score is its replica in IndexedDB
 connection: edits are final once saved, undo survives a reload, tabs share a score through the leader tab), and each score's
 last 2000 edits are kept next to it (`log`, ops with their inverses and a time) for the History panel. The first visit seeds one
 "Untitled" score; an address with no `?score=` (or one not in the library) opens the score edited last. The score menu has
-History, Download .txt, Import .txt (or drop a .txt/.tab/.json on the page), Export all and Import backup (one JSON file of the
+History, Download .txt, Import .txt (or drop a .txt/.tab/.json on the page), Practice (the bar's chip, `P`: named loop + tempo + sound + optional tempo ramp per score, in IndexedDB `tab-player-practice`), Export all and Import backup (one JSON file of the
 library, merged by score id). The agent bridge works on whichever score the page has open. Set `VITE_TAB_SYNC_URL` (for
 example `ws://localhost:1337`) to sync through the Worker instead; then sign-in, sharing and agent tokens appear.
 
@@ -192,3 +205,11 @@ const highlighter: Highlighter = {
 };
 export default highlighter;
 ```
+
+## Backing band
+
+Sound settings carry an optional `band` (`audio/settings.ts`): chord comping `pad | swing | bossa | ballad`, bass
+`roots | walking | two-feel`, drums `off | swing | bossa | brushes`, and `swing` (0 straight, 0.67 triplet). `songOf`
+builds the plain song (notes, click, pad, root bass) plus its chord spans and grid; `arrange(song, band)` (`audio/band.ts`)
+swaps in the comping, bass line (`bassline.ts`) and drums for the engine, which re-arranges when the band changes.
+Swing delays only the off-beat eighths of notes, comping and drums (`swing.ts`); the cursor stays on the straight grid.

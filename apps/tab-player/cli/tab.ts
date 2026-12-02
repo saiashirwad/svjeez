@@ -4,14 +4,15 @@ import { Data, Effect, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { TabApi } from "../src/agent/api.ts";
-import { AskTaken, Snapshot } from "../src/agent/protocol.ts";
+import { AskTaken, ProposeArgs, Snapshot } from "../src/agent/protocol.ts";
+import { PracticeArgs } from "../src/practice/args.ts";
 
 const base = process.env["TAB_URL"] ?? "http://localhost:5190";
 
 class Usage extends Data.TaggedError("Usage")<{ readonly message: string }> {}
 
 const USAGE =
-  "Usage: tab.ts state | wait | select <from> <to> | measures <a> <b> | write [file|-] | score <file|-> | tuning [notes...] | tool <id> | highlight <id> [all|selection|measures a b] | highlights | unhighlight <n|all> | undo | done <askId> <message> | fail <askId> <message>";
+  "Usage: tab.ts state | wait | select <from> <to> | measures <a> <b> | write [file|-] | score <file|-> | tuning [notes...] | tool <id> | highlight <id> [all|selection|measures a b] | highlights | unhighlight <n|all> | undo | practice <file.json|-> | variations <a> <b> <file.json|-> | done <askId> <message> | fail <askId> <message>";
 
 const Highlights = Schema.Struct({
   highlights: Snapshot.fields.highlights,
@@ -85,6 +86,33 @@ const run = Effect.gen(function* () {
     case "undo":
       state = yield* agent.undo();
       break;
+    case "practice": {
+      // A practice item for the open score, kept in the page's Practice panel: JSON { name?, measures?, bpm?, ramp?, sound? }.
+      const source = args[0];
+      const json = yield* Effect.promise(() =>
+        source === undefined || source === "-" ? Bun.stdin.text() : Bun.file(source).text(),
+      );
+
+      state = yield* agent.practice({
+        payload: yield* Schema.decodeEffect(Schema.fromJsonString(PracticeArgs))(json),
+      });
+      break;
+    }
+    case "variations": {
+      // Options for measures a to b, kept in the page's Variations panel: a JSON array of { label?, text }.
+      const source = args[2];
+      const json = yield* Effect.promise(() =>
+        source === undefined || source === "-" ? Bun.stdin.text() : Bun.file(source).text(),
+      );
+      const variations = yield* Schema.decodeEffect(
+        Schema.fromJsonString(ProposeArgs.fields.variations),
+      )(json);
+
+      state = yield* agent.propose({
+        payload: { measures: [Number(args[0]), Number(args[1])], variations },
+      });
+      break;
+    }
     case "done":
     case "fail":
       yield* agent.finish({

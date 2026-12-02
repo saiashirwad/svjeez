@@ -1,5 +1,13 @@
 import type { SourceName } from "./settings.ts";
-import type { BassEvent, ClickEvent, NoteEvent, PadEvent } from "./song.ts";
+import type {
+  BassEvent,
+  ClickEvent,
+  CompEvent,
+  DrumEvent,
+  DrumPiece,
+  NoteEvent,
+  PadEvent,
+} from "./song.ts";
 
 /** The audio graph the page plays through: each source has a bus, and all of them meet in the master and a limiter. */
 export interface Rig {
@@ -226,6 +234,146 @@ export const bass = (rig: Rig, event: BassEvent, when: number, scale: number) =>
   envelope.gain.setTargetAtTime(0, end, 0.08);
 
   return route(rig, "backing", [tone, octave], [body, upper], envelope, when, end + 0.6);
+};
+
+/**
+ * A comping chord: each note an electric-piano voice, a sine carrier frequency-modulated by a sine at its own pitch whose
+ * depth dies away quickly, so the attack is bright and the sustain mellow, through a low-pass. Two nodes a note.
+ */
+export const comp = (rig: Rig, event: CompEvent, when: number, scale: number) => {
+  const { ctx } = rig;
+  const length = event.length * scale;
+  const end = when + length;
+  const envelope = ctx.createGain();
+  const tone = ctx.createBiquadFilter();
+  const sources: Array<AudioScheduledSourceNode> = [];
+  const nodes: Array<AudioNode> = [tone];
+  tone.type = "lowpass";
+  tone.Q.value = 0.4;
+  tone.frequency.value = 2600;
+  tone.connect(envelope);
+  const peak = event.level * (0.5 / Math.sqrt(event.pitches.length));
+  envelope.gain.setValueAtTime(0, when);
+  envelope.gain.linearRampToValueAtTime(peak, when + 0.005);
+  envelope.gain.setTargetAtTime(peak * 0.35, when + 0.005, 0.35);
+  envelope.gain.setTargetAtTime(0, end, 0.06);
+
+  for (const pitch of event.pitches) {
+    const f = hz(pitch);
+    const carrier = oscillator(ctx, "sine", f);
+    const modulator = oscillator(ctx, "sine", f);
+    const depth = ctx.createGain();
+    depth.gain.setValueAtTime(f * 1.6, when);
+    depth.gain.setTargetAtTime(f * 0.15, when + 0.005, 0.12);
+    modulator.connect(depth);
+    depth.connect(carrier.frequency);
+    carrier.connect(tone);
+    sources.push(carrier, modulator);
+    nodes.push(depth);
+  }
+
+  return route(rig, "backing", nodes, sources, envelope, when, end + 0.4);
+};
+
+interface Kit {
+  readonly type: BiquadFilterType;
+  readonly frequency: number;
+  readonly q: number;
+  /** Seconds to the peak, and the decay's time constant after it. */
+  readonly attack: number;
+  readonly tau: number;
+  readonly gain: number;
+  readonly length: number;
+}
+
+/** The noise pieces of the kit: a filtered burst each; the kick is its own thing. */
+const KIT: Readonly<Record<Exclude<DrumPiece, "kick">, Kit>> = {
+  ride: {
+    type: "bandpass",
+    frequency: 7500,
+    q: 0.9,
+    attack: 0.001,
+    tau: 0.11,
+    gain: 0.5,
+    length: 0.5,
+  },
+  hat: {
+    type: "highpass",
+    frequency: 8500,
+    q: 0.7,
+    attack: 0.001,
+    tau: 0.02,
+    gain: 0.5,
+    length: 0.12,
+  },
+  stick: {
+    type: "bandpass",
+    frequency: 1900,
+    q: 4,
+    attack: 0.001,
+    tau: 0.012,
+    gain: 1.4,
+    length: 0.1,
+  },
+  shaker: {
+    type: "bandpass",
+    frequency: 6500,
+    q: 1,
+    attack: 0.012,
+    tau: 0.03,
+    gain: 0.55,
+    length: 0.18,
+  },
+  swish: {
+    type: "bandpass",
+    frequency: 3800,
+    q: 0.6,
+    attack: 0.04,
+    tau: 0.1,
+    gain: 0.5,
+    length: 0.45,
+  },
+  tap: {
+    type: "bandpass",
+    frequency: 2300,
+    q: 1.2,
+    attack: 0.002,
+    tau: 0.04,
+    gain: 0.9,
+    length: 0.2,
+  },
+};
+
+/** A hit of the kit: a burst of noise through a filter and an envelope, or for the kick a sine that falls in pitch. */
+export const drum = (rig: Rig, event: DrumEvent, when: number) => {
+  const { ctx } = rig;
+  const envelope = ctx.createGain();
+
+  if (event.piece === "kick") {
+    const thump = oscillator(ctx, "sine", 120);
+    thump.frequency.setValueAtTime(120, when);
+    thump.frequency.exponentialRampToValueAtTime(45, when + 0.09);
+    thump.connect(envelope);
+    envelope.gain.setValueAtTime(0, when);
+    envelope.gain.linearRampToValueAtTime(event.level * 1.2, when + 0.003);
+    envelope.gain.setTargetAtTime(0, when + 0.003, 0.09);
+
+    return route(rig, "backing", [], [thump], envelope, when, when + 0.45);
+  }
+  const kit = KIT[event.piece];
+  const burst = ctx.createBufferSource();
+  const tone = ctx.createBiquadFilter();
+  burst.buffer = rig.noise;
+  tone.type = kit.type;
+  tone.frequency.value = kit.frequency;
+  tone.Q.value = kit.q;
+  burst.connect(tone);
+  tone.connect(envelope);
+  envelope.gain.setValueAtTime(0, when);
+  envelope.gain.linearRampToValueAtTime(event.level * kit.gain, when + kit.attack);
+  envelope.gain.setTargetAtTime(0, when + kit.attack, kit.tau);
+
+  return route(rig, "backing", [tone], [burst], envelope, when, when + kit.length);
 };
 
 /** A metronome tick: a short sine blip, higher on the downbeat. */

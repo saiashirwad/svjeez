@@ -1,8 +1,8 @@
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { Op } from "tab-sync/core";
 
-/** What the library keeps between visits: the last `me` and score list the server sent. */
-export type Cached = "me" | "scores";
+/** What the library keeps between visits: the last `me` and score list the server sent, and a score's variations (see variations.ts). */
+export type Cached = "me" | "scores" | `variations:${string}`;
 
 /** A change made while offline, waiting for its turn: `key` orders the queue. */
 export interface Queued {

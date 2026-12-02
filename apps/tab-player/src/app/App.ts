@@ -9,7 +9,10 @@ import { SyncLive } from "../sync/sync.ts";
 import { LibraryLive, Product } from "../product/Product.ts";
 import { LocalLive } from "../product/LocalScore.ts";
 import { LibraryStore } from "../product/store.ts";
+import { FretboardLive } from "../fretboard/mode.ts";
 import { ReplicaStore } from "tab-sync/replica";
+import { PracticeLive } from "../practice/Practice.ts";
+import { PracticeStore } from "../practice/store.ts";
 
 /** The page: the player in its library and account, and the toasts they post, over one player and one drawing cache. */
 const AppNoDeps = Html.component({
@@ -46,10 +49,15 @@ export const App = AppNoDeps.pipe(
       DrawTab.layer,
       // The commands over this device's history and files need the page's `Sync`, to make a restore an edit of it.
       Layer.provideMerge(
-        Layer.provide(LocalLive, Layer.mergeAll(LibraryStore.layer, ReplicaStore.layer)),
+        Layer.provide(
+          LocalLive,
+          Layer.mergeAll(LibraryStore.layer, ReplicaStore.layer, PracticeStore.layer),
+        ),
         SyncLive,
       ),
       LibraryLive,
+      Layer.provideMerge(PracticeLive, PracticeStore.layer),
+      FretboardLive,
     ),
   ),
 );

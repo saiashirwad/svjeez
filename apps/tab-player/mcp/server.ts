@@ -149,6 +149,13 @@ Example, measures 5-8 up two frets:
     success: Schema.String,
     failure: TabFailure,
   }),
+  newFromChanges: Tool.make("tab_new_from_changes", {
+    description:
+      "Makes a new score in the page's library from chord changes alone, and opens it. 'text' is a lead sheet: bars between |, chords share a bar evenly (1 to 4 chords), % repeats the bar before, an optional 'key: C' line, 4/4 only: '| Dm7 G7 | Cmaj7 | % |'. Each bar becomes rests with @chord markers (drawn as rhythm slashes), ready to loop with the Backing sound. A bad lead sheet comes back as an error saying which bar. Local pages only; the page moves to the new score, so tab_state afterwards describes it.",
+    parameters: Schema.Struct({ text: Schema.String, title: Schema.optionalKey(Schema.String) }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
   highlight: Tool.make("tab_highlight", {
     description:
       "Adds a highlight layer: highlighter 'id' (see tab_state) over measures [a, b], 'all' or the 'selection' (default). Layers stack; later ones win.",
@@ -163,6 +170,43 @@ Example, measures 5-8 up two frets:
   unhighlight: Tool.make("tab_unhighlight", {
     description: "Removes highlight layer 'index' (numbered from 1, see tab_state) or 'all'.",
     parameters: Schema.Struct({ index: Schema.Union([Schema.Int, Schema.Literal("all")]) }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  proposeVariations: Tool.make("tab_propose_variations", {
+    description: `Offers alternatives for measures [a, b] without changing the score: each variation is kept in the page's Variations panel, which opens on them with those measures selected, so the user can audition each on a loop and pick one. Use it instead of tab_write when asked for options ("give me 3 licks over these two chords"), and name each ('label'). Give each variation as 'text' (tab text, as tab_write) or as 'lines' (one line per measure, with pitches, as tab_write_notes; 'near' and 'strings' work as there). Every variation must read as a replacement for exactly those measures: a bad one comes back as an error naming it, and nothing is added. Returns how many variations the page holds for those measures.`,
+    parameters: Schema.Struct({
+      measures: Measures,
+      variations: Schema.Array(
+        Schema.Struct({
+          label: Schema.optionalKey(Schema.String),
+          text: Schema.optionalKey(Schema.String),
+          lines: Schema.optionalKey(Schema.Array(Schema.String)),
+          near: Schema.optionalKey(Schema.Int),
+          strings: Schema.optionalKey(Schema.Tuple([Schema.Int, Schema.Int])),
+        }),
+      ),
+    }),
+    success: Schema.String,
+    failure: TabFailure,
+  }),
+  practice: Tool.make("tab_practice", {
+    description:
+      "Saves a practice item on the open score, in the page's Practice panel (press P): a named setup the user applies with one click, which sets the loop, tempo and sound. 'measures' [a, b] is the loop (omit it to loop the whole score); 'bpm' the tempo (default the page's own); 'sound' is 'tab', 'backing' (backing and click, tab muted: the user plays the part) or 'both'. 'ramp' makes the tempo climb while the user loops: from 'start' bpm, add 'step' bpm every 'every' completed passes of the loop, up to 'max' (such as loop m. 9-10, 70 to 100 bpm by 4 every 2 passes: measures [9, 10], ramp { start: 70, step: 4, every: 2, max: 100 }). The score is unchanged. Needs the page.",
+    parameters: Schema.Struct({
+      name: Schema.optionalKey(Schema.String),
+      measures: Schema.optionalKey(Measures),
+      bpm: Schema.optionalKey(Schema.Finite),
+      ramp: Schema.optionalKey(
+        Schema.Struct({
+          start: Schema.Finite,
+          step: Schema.Finite,
+          every: Schema.Int,
+          max: Schema.Finite,
+        }),
+      ),
+      sound: Schema.optionalKey(Schema.Literals(["tab", "backing", "both"])),
+    }),
     success: Schema.String,
     failure: TabFailure,
   }),
@@ -539,6 +583,14 @@ const Handlers = Tools.toLayer(
               new TabFailure({ message: "tab_undo is not supported on synced scores yet." }),
             ),
 
+      tab_new_from_changes: ({ text, title }) =>
+        pageOnly(
+          "tab_new_from_changes",
+          failed(agent.newScore({ payload: { text, ...(title !== undefined && { title }) } })).pipe(
+            Effect.as("Created: the page is opening the new score."),
+          ),
+        ),
+
       tab_highlight: ({ id, measures, range }) =>
         pageOnly(
           "tab_highlight",
@@ -554,6 +606,61 @@ const Handlers = Tools.toLayer(
           "tab_unhighlight",
           failed(agent.unhighlight({ payload: { index } })).pipe(
             Effect.map((state) => JSON.stringify(state.highlights)),
+          ),
+        ),
+
+      tab_propose_variations: ({ measures, variations }) =>
+        pageOnly(
+          "tab_propose_variations",
+          Effect.gen(function* () {
+            const state = yield* failed(agent.state());
+            const texts = yield* Effect.forEach(
+              variations,
+              ({ label, text, lines, near, strings }, i) =>
+                Effect.gen(function* () {
+                  const name = `Variation ${i + 1}${label === undefined ? "" : ` (${label})`}`;
+
+                  if ((text === undefined) === (lines === undefined)) {
+                    return yield* new TabFailure({ message: `${name}: give 'text' or 'lines'.` });
+                  }
+                  if (lines !== undefined && lines.length !== measures[1] - measures[0] + 1) {
+                    return yield* new TabFailure({
+                      message: `${name}: measures ${measures[0]} to ${measures[1]} take ${measures[1] - measures[0] + 1} lines; got ${lines.length}.`,
+                    });
+                  }
+
+                  return {
+                    ...(label !== undefined && { label }),
+                    text:
+                      text ??
+                      format(
+                        yield* attempt(() =>
+                          parseNotes(
+                            (lines ?? [])
+                              .map((line) => (line.trimEnd().endsWith("|") ? line : `${line} |`))
+                              .join("\n"),
+                            tuningPitches(state.tuning),
+                            { ...(near !== undefined && { near }), ...(strings && { strings }) },
+                          ),
+                        ),
+                      ),
+                  };
+                }),
+            );
+
+            yield* failed(agent.propose({ payload: { measures, variations: texts } }));
+
+            return `Added ${texts.length} ${texts.length === 1 ? "variation" : "variations"} for measures ${measures[0]} to ${measures[1]}. The score is unchanged; the user can audition them in the Variations panel.`;
+          }),
+        ),
+
+      tab_practice: (item) =>
+        pageOnly(
+          "tab_practice",
+          failed(agent.practice({ payload: item })).pipe(
+            Effect.as(
+              `Saved ${item.name ?? "a practice item"} in the Practice panel${item.ramp ? `, ramping ${item.ramp.start} to ${item.ramp.max} bpm` : ""}. The score is unchanged.`,
+            ),
           ),
         ),
 

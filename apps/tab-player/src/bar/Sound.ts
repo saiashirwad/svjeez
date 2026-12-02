@@ -7,6 +7,7 @@ import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 import { bindings } from "../stage/bindings.ts";
 import { Icon } from "../ui/icons.ts";
+import { BandSection } from "./Band.ts";
 import { stepOf } from "../ui/keys.ts";
 
 type H = Html.H<TabPlayerMessage>;
@@ -111,6 +112,7 @@ export const SoundPopover = (h: H, model: TabPlayerModel) => {
                   ),
                 ),
               h.div.class("mix").children(SOURCES.map((source) => Row(h, model, source))),
+              BandSection(h, model),
               h.div.class("mix-row", "mute").children(
                 h.button
                   .class("switch")

@@ -7,6 +7,8 @@ import {
   AskRequest,
   AskTaken,
   HighlightArgs,
+  ProposeArgs,
+  NewScoreArgs,
   SelectArgs,
   Snapshot,
   TextArgs,
@@ -14,6 +16,7 @@ import {
   TuningArgs,
   UnhighlightArgs,
 } from "./protocol.ts";
+import { PracticeArgs } from "../practice/args.ts";
 
 export class NoPage extends Schema.TaggedError<NoPage, { readonly brand: unique symbol }>()(
   "NoPage",
@@ -59,6 +62,9 @@ export class AgentApi extends HttpApiGroup.make("agent").add(
   HttpApiEndpoint.post("unhighlight", "/unhighlight", { payload: UnhighlightArgs, ...sent }),
   HttpApiEndpoint.post("tuning", "/tuning", { payload: TuningArgs, ...sent }),
   HttpApiEndpoint.post("undo", "/undo", sent),
+  HttpApiEndpoint.post("practice", "/practice", { payload: PracticeArgs, ...sent }),
+  HttpApiEndpoint.post("propose", "/variations", { payload: ProposeArgs, ...sent }),
+  HttpApiEndpoint.post("newScore", "/new-score", { payload: NewScoreArgs, ...sent }),
   /** Long polls for the next ask a user typed, waiting up to `wait` seconds; nothing when none came. */
   HttpApiEndpoint.get("next", "/asks/next", {
     query: { wait: Schema.optionalKey(Schema.Finite) },

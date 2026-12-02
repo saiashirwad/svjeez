@@ -8,11 +8,13 @@ import {
   exportBackup,
   exportText,
   importFile,
+  newFromChanges,
   restoreOps,
   save,
 } from "./local.ts";
 import { ProductMessage } from "./model.ts";
 import { LibraryStore } from "./store.ts";
+import { PracticeStore } from "../practice/store.ts";
 
 const File = Schema.Struct({ name: Schema.String, text: Schema.String });
 
@@ -87,10 +89,10 @@ export class LocalScore extends Command.Service<LocalScore>()("product/LocalScor
   );
 }
 
-/** Files, on this device: `download` a score as .txt, `backup` the whole library as JSON, `import` files into it. */
+/** Files, on this device: `changes` makes a score from a lead sheet (the file's name is the title), `download` a score as .txt, `backup` the whole library as JSON, `import` files into it. */
 export class LocalFiles extends Command.Service<LocalFiles>()("product/LocalFiles", {
   args: {
-    what: Schema.Literals(["download", "backup", "import"]),
+    what: Schema.Literals(["download", "backup", "import", "changes"]),
     id: Schema.optionalKey(Schema.String),
     files: Schema.optionalKey(Schema.Array(File)),
   },
@@ -100,6 +102,7 @@ export class LocalFiles extends Command.Service<LocalFiles>()("product/LocalFile
     Effect.gen(function* () {
       const store = yield* LibraryStore;
       const replicas = yield* ReplicaStore;
+      const practice = yield* PracticeStore;
 
       return ({ what, id, files }) =>
         Effect.gen(function* () {
@@ -116,6 +119,11 @@ export class LocalFiles extends Command.Service<LocalFiles>()("product/LocalFile
             }
 
             return ProductMessage.ImportDone(last);
+          }
+          if (what === "changes") {
+            return ProductMessage.ImportDone(
+              yield* newFromChanges(files?.[0]?.name ?? "Changes", files?.[0]?.text ?? ""),
+            );
           }
           if (what === "backup") {
             yield* save(
@@ -137,6 +145,7 @@ export class LocalFiles extends Command.Service<LocalFiles>()("product/LocalFile
         }).pipe(
           Effect.provideService(LibraryStore, store),
           Effect.provideService(ReplicaStore, replicas),
+          Effect.provideService(PracticeStore, practice),
           Effect.orElseSucceed(() => ProductMessage.DownloadDone({ ok: false })),
         );
     }),

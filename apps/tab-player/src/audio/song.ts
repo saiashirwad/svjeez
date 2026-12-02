@@ -1,5 +1,5 @@
 import { chordNamed, soundOf, tuningPitches } from "@svjeez/tab";
-import type { Note, Score, Timeline } from "@svjeez/tab";
+import type { Chord, Note, Score, Timeline } from "@svjeez/tab";
 import { nearestVoicing } from "./voicing.ts";
 
 /** A note the tab plays. `at` and `length` are seconds on the player's clock, at the tab's own tempo. */
@@ -45,7 +45,43 @@ export interface ClickEvent {
   readonly accent: boolean;
 }
 
-export type SoundEvent = NoteEvent | PadEvent | BassEvent | ClickEvent;
+/** A comping figure: a chord stab or one note of a rolled chord, from an electric-piano or guitar-like voice. */
+export interface CompEvent {
+  readonly kind: "comp";
+  readonly at: number;
+  readonly length: number;
+  readonly pitches: ReadonlyArray<number>;
+  /** 0 to 1, before the mix. */
+  readonly level: number;
+}
+
+export type DrumPiece = "ride" | "hat" | "kick" | "stick" | "shaker" | "swish" | "tap";
+
+/** One hit of the kit, synthesized from noise and filtered envelopes. */
+export interface DrumEvent {
+  readonly kind: "drum";
+  readonly at: number;
+  readonly piece: DrumPiece;
+  /** 0 to 1, before the mix. */
+  readonly level: number;
+}
+
+export type SoundEvent = NoteEvent | PadEvent | BassEvent | ClickEvent | CompEvent | DrumEvent;
+
+/** A chord in effect from `at` to `end`; a chord that runs across a measure line is split there. */
+export interface ChordSpan {
+  readonly at: number;
+  readonly end: number;
+  readonly chord: Chord;
+  /** The chord changed here, as against the same chord carried into a new measure. */
+  readonly fresh: boolean;
+}
+
+/** The tab's measures and its quarter note, in seconds at the tab's own tempo. */
+export interface Grid {
+  readonly quarter: number;
+  readonly measures: ReadonlyArray<{ readonly start: number; readonly end: number }>;
+}
 
 /** Everything a tab sounds, by time. */
 export interface Song {
@@ -53,6 +89,9 @@ export interface Song {
   /** Every event, earliest first. */
   readonly events: ReadonlyArray<SoundEvent>;
   readonly pads: ReadonlyArray<PadEvent>;
+  /** The chords, for the band to play over. */
+  readonly chords: ReadonlyArray<ChordSpan>;
+  readonly grid: Grid;
 }
 
 /** The longest a string rings on after its note, in seconds. */
@@ -182,6 +221,7 @@ export const songOf = (
     });
   }
   const pads: Array<PadEvent> = [];
+  const spans: Array<ChordSpan> = [];
   let symbol: string | undefined;
   let voicing: ReadonlyArray<number> | undefined;
   let current: PadEvent | undefined;
@@ -199,6 +239,7 @@ export const songOf = (
 
     if (current && (changed || first)) {
       pads.push({ ...current, length: when.start - current.at });
+      closeSpan(spans, when.start);
       current = undefined;
     }
     if (symbol === undefined || !(changed || first)) {
@@ -211,6 +252,7 @@ export const songOf = (
     }
     voicing = changed || !voicing ? nearestVoicing(chord.tones, voicing) : voicing;
     current = { kind: "pad", at: when.start, length: 0, pitches: voicing, soft: !changed };
+    spans.push({ at: when.start, end: timeline.duration, chord, fresh: changed });
     events.push({
       kind: "bass",
       at: when.start,
@@ -235,7 +277,21 @@ export const songOf = (
     duration: timeline.duration,
     events: events.toSorted((a, b) => a.at - b.at),
     pads,
+    chords: spans,
+    grid: {
+      quarter: 60 / timeline.bpm,
+      measures: timeline.measures.map(({ start, end }) => ({ start, end })),
+    },
   };
+};
+
+/** Ends the chord span still open at `end`. */
+const closeSpan = (spans: Array<ChordSpan>, end: number) => {
+  const open = spans.pop();
+
+  if (open) {
+    spans.push({ ...open, end });
+  }
 };
 
 const readChord = (symbol: string) => {

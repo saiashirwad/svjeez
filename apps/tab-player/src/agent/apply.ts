@@ -1,4 +1,4 @@
-import { parse, tuningPitches } from "@svjeez/tab";
+import { leadsheet, parse, tuningPitches } from "@svjeez/tab";
 import type { BeatRange } from "@svjeez/tab";
 import { Match, Result } from "effect";
 import type { AgentCommand } from "./protocol.ts";
@@ -8,6 +8,8 @@ import type { EditError } from "../doc/errors.ts";
 import { highlighters, tools } from "../registry.ts";
 import { words } from "../doc/score.ts";
 import { changed, edited, undone } from "../app/state.ts";
+import { propose } from "../app/vary.ts";
+import { practiceItem } from "../practice/agent.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 
 type Applied = Result.Result<TabPlayerModel, EditError>;
@@ -108,6 +110,12 @@ export const applyAgentCommand = (model: TabPlayerModel, command: AgentCommand):
             )
           : Result.succeed(changed(model, { layers: layers.filter((_, i) => i !== index - 1) }));
       },
+      // Only checked here: the library makes the score (see AnnounceNewScore).
+      newscore: ({ args }): Applied =>
+        fromTab(() => leadsheet(args.text)).pipe(Result.map(() => model)),
+      propose: ({ args }): Applied => propose(model, args.measures, args.variations),
+      // Only checked here: the page keeps the item (see ReceivedAgentCommand).
+      practice: ({ args }): Applied => practiceItem(model, args).pipe(Result.map(() => model)),
       undo: (): Applied => {
         const before = undone(model);
 

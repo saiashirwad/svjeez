@@ -46,6 +46,9 @@ const AgentHandlers = HttpApiBuilder.group(
       unhighlight: ({ payload }) => bridge.command({ type: "unhighlight", args: payload }),
       tuning: ({ payload }) => bridge.command({ type: "tuning", args: payload }),
       undo: () => bridge.command({ type: "undo", args: {} }),
+      practice: ({ payload }) => bridge.command({ type: "practice", args: payload }),
+      propose: ({ payload }) => bridge.command({ type: "propose", args: payload }),
+      newScore: ({ payload }) => bridge.command({ type: "newscore", args: payload }),
       next: ({ query }) =>
         bridge.take(Duration.seconds(Num.clamp(query.wait ?? 0, { minimum: 0, maximum: 60 }))).pipe(
           Effect.map(

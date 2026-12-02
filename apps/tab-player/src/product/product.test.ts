@@ -4,7 +4,7 @@ import { Story } from "@effect/ui/testing";
 import { ToastProvider } from "@effect/ui-kit";
 import { Effect } from "effect";
 import { initialModel, TabPlayerMessage } from "../app/state.ts";
-import { LoadFonts, RestoreSound, TabPlayer } from "../app/TabPlayer.ts";
+import { LoadFonts, LoadVariations, RestoreSound, TabPlayer } from "../app/TabPlayer.ts";
 import { LocalFiles, LocalScore } from "./LocalScore.ts";
 import { Call, Go, Product, SignIn, SyncLibrary } from "./Product.ts";
 import { ProductMessage } from "./model.ts";
@@ -41,6 +41,7 @@ const startPlayer = (props: {
 
     s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
     s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
+    s.resolve(LoadVariations, TabPlayerMessage.LoadedVariations({ sets: [] }));
 
     return s;
   });

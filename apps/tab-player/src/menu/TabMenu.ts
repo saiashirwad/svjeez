@@ -8,6 +8,7 @@ import { Icon } from "../ui/icons.ts";
 import { customTools } from "../registry.ts";
 import { words } from "../doc/score.ts";
 import { Stage } from "../stage/Stage.ts";
+import { auditioned } from "../app/vary.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
 import { targetLabel } from "./targets.ts";
@@ -96,7 +97,8 @@ export const TabMenu = (
         contextMenu.contextTrigger(h.div.class("tab-area")).children(
           Stage(h, {
             drawing,
-            score: model.doc.score,
+            // The sound follows an audition too.
+            score: auditioned(model) ?? model.doc.score,
             tuning: words(model.tuning),
             selection: range,
             color,

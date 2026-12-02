@@ -1298,3 +1298,266 @@ kbd {
   max-width: 360px;
   text-align: center;
 }
+
+.changes {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  z-index: 30;
+  width: min(480px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.12);
+}
+.scrim:has(+ .changes) {
+  z-index: 29;
+  background: color-mix(in srgb, var(--background) 40%, transparent);
+}
+.changes .perline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.changes .perline .field {
+  width: 56px;
+}
+.changes .row-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The fretboard: docked under the bar, following the beat. The beat's notes are filled; chord tones and the scale are lighter. */
+.fretboard {
+  position: sticky;
+  top: 52px;
+  z-index: 9;
+  padding: 6px 20px 2px;
+  background: var(--background);
+  border-bottom: 1px solid var(--hair);
+}
+.fretboard[hidden] {
+  display: none;
+}
+.fb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--h);
+}
+.fb-chord {
+  font-weight: 500;
+}
+.fb-modes {
+  display: flex;
+  gap: 2px;
+}
+.fb-mode {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background var(--ease),
+    color var(--ease);
+}
+.fb-mode:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.fb-mode[aria-pressed="true"] {
+  background: var(--press);
+  color: var(--text);
+}
+.fretboard svg {
+  display: block;
+  width: 100%;
+  max-width: 1000px;
+  height: auto;
+  margin: 0 auto;
+  user-select: none;
+}
+.fb-string,
+.fb-fret {
+  stroke: var(--border);
+  opacity: 0.7;
+}
+.fb-fret {
+  stroke-width: 1;
+  opacity: 0.35;
+}
+.fb-nut {
+  stroke: var(--text);
+  stroke-width: 3;
+  opacity: 0.5;
+}
+.fb-inlay {
+  fill: var(--hair);
+}
+.fb-label {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.fb-dot text {
+  font-size: 10px;
+  font-weight: 500;
+  fill: var(--text);
+  pointer-events: none;
+}
+.fb-dot.scale circle {
+  fill: var(--hover);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.fb-dot.scale text {
+  fill: var(--muted);
+}
+.fb-dot.tone circle {
+  fill: var(--tint);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+.fb-dot.tone.root circle {
+  fill: color-mix(in srgb, var(--accent) 32%, transparent);
+  stroke-width: 1.5;
+}
+.fb-dot.beat circle {
+  fill: var(--accent);
+  stroke: none;
+}
+.fb-dot.beat text {
+  fill: var(--background);
+  font-size: 11px;
+}
+
+/* The sound popover's band: presets, then a labelled row of choices per part and the swing slider. */
+.backing-band {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+}
+.band-presets {
+  grid-template-columns: repeat(2, 1fr);
+}
+.band-presets .seg-item {
+  padding: 0 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.band-row {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.band-row .seg-item {
+  padding: 0 2px;
+  font-size: 11px;
+}
+.band-swing {
+  display: grid;
+  grid-template-columns: 1fr 28px;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Variations: other versions of the selected measures, auditioned on the loop. */
+.sel .vbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.sel .vbtn:hover {
+  background: color-mix(in srgb, var(--select) 16%, transparent);
+}
+.vbtn .count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--select) 20%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+.variations {
+  position: fixed;
+  top: 60px;
+  right: 16px;
+  z-index: 10;
+  width: 280px;
+  gap: 8px;
+}
+.var-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.var-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow: auto;
+}
+.var {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--h);
+  padding-right: 2px;
+  border-radius: var(--radius);
+}
+.var:hover {
+  background: var(--hover);
+}
+.var.on {
+  background: var(--tint);
+}
+.var .ib {
+  opacity: 0;
+}
+.var:hover .ib,
+.var:focus-within .ib,
+.var.on .ib {
+  opacity: 1;
+}
+.var-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: var(--h);
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.var-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.var-tag {
+  color: var(--muted);
+  font-size: 11px;
+}
+.var-name {
+  flex: 1;
+  min-width: 0;
+  margin: 2px 0 2px 4px;
+}

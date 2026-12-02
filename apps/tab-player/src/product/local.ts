@@ -1,4 +1,5 @@
-import { Effect, Option, Schema } from "effect";
+import { leadsheet } from "@svjeez/tab";
+import { Effect, Option, Result, Schema } from "effect";
 import { initial, view } from "tab-sync/client";
 import type { Settled } from "tab-sync/client";
 import { apply, diffOps, Doc, measuresOf, textOf } from "tab-sync/core";
@@ -8,6 +9,9 @@ import { ScoreItem } from "./model.ts";
 import type { Entry } from "./model.ts";
 import { applyMutation } from "./queue.ts";
 import { LibraryStore, LogEntry } from "./store.ts";
+import { readVariations, VariationSets, writeVariations } from "./variations.ts";
+import { Item } from "../practice/model.ts";
+import { PracticeStore } from "../practice/store.ts";
 
 /**
  * The page with no server: the library is the list in `LibraryStore`, and each score is its replica in
@@ -56,6 +60,7 @@ export const removeScore = (id: string) =>
     yield* writeScores((yield* readScores).filter((score) => score.id !== id));
     yield* (yield* ReplicaStore).remove(id);
     yield* (yield* LibraryStore).forget(id);
+    yield* writeVariations(id, []);
   });
 
 /**
@@ -173,19 +178,36 @@ const Backup = Schema.Struct({
   version: Schema.Literal(1),
   exported: Schema.Finite,
   scores: Schema.Array(
-    Schema.Struct({ item: ScoreItem, doc: Doc, seq: Schema.Int, log: Schema.Array(LogEntry) }),
+    Schema.Struct({
+      item: ScoreItem,
+      doc: Doc,
+      seq: Schema.Int,
+      log: Schema.Array(LogEntry),
+      variations: Schema.optionalKey(VariationSets),
+    }),
   ),
+  /** Each score's practice items, by score id. */
+  practice: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Item))),
 });
 
 export const exportBackup = Effect.gen(function* () {
   const store = yield* LibraryStore;
   const scores: Array<(typeof Backup.Type)["scores"][number]> = [];
+  const everything = yield* (yield* PracticeStore).all;
 
   for (const item of yield* readScores) {
     const now = yield* docOf(item.id);
 
     if (Option.isSome(now)) {
-      scores.push({ item, doc: now.value.doc, seq: now.value.seq, log: yield* store.log(item.id) });
+      const variations = yield* readVariations(item.id);
+
+      scores.push({
+        item,
+        doc: now.value.doc,
+        seq: now.value.seq,
+        log: yield* store.log(item.id),
+        ...(variations.length > 0 && { variations }),
+      });
     }
   }
 
@@ -194,6 +216,13 @@ export const exportBackup = Effect.gen(function* () {
     version: 1,
     exported: Date.now(),
     scores,
+    practice: Object.fromEntries(
+      scores.flatMap(({ item }) => {
+        const items = everything[item.id];
+
+        return items === undefined || items.length === 0 ? [] : [[item.id, items]];
+      }),
+    ),
   } satisfies typeof Backup.Type);
 });
 
@@ -224,15 +253,22 @@ export const importFile = (name: string, text: string) =>
       const store = yield* LibraryStore;
       const replicas = yield* ReplicaStore;
 
-      for (const { item, doc, seq, log } of backup.value.scores) {
+      for (const { item, doc, seq, log, variations } of backup.value.scores) {
         yield* replicas.save(item.id, {
           client: crypto.randomUUID(),
           state: { ...initial(), seq, confirmed: doc },
         });
         yield* store.forget(item.id);
         yield* store.append(item.id, log);
+        if (variations !== undefined) {
+          yield* writeVariations(item.id, variations);
+        }
       }
       const added = new Set(backup.value.scores.map(({ item }) => item.id));
+
+      for (const [id, items] of Object.entries(backup.value.practice ?? {})) {
+        yield* (yield* PracticeStore).put(id, items);
+      }
 
       yield* writeScores(
         [
@@ -277,6 +313,34 @@ export const importFile = (name: string, text: string) =>
       message: `Imported ${title}`,
       open: yield* makeScore(title, read.doc),
     } satisfies Imported;
+  });
+
+/** A new score of chord changes (see `leadsheet`): rests with chord markers, one bar to a measure. */
+export const newFromChanges = (title: string, text: string) =>
+  Effect.gen(function* () {
+    const read = Result.try({ try: () => leadsheet(text), catch: (cause) => cause });
+
+    if (Result.isFailure(read)) {
+      return {
+        ok: false,
+        message: read.failure instanceof Error ? read.failure.message : "Not a lead sheet",
+        open: null,
+      } satisfies Imported;
+    }
+    const made = apply(BLANK, {
+      _tag: "ReplaceMeasures",
+      from: 0,
+      count: 1,
+      lines: read.success.measures,
+    });
+
+    return made.ok
+      ? ({
+          ok: true,
+          message: `Created ${title}`,
+          open: yield* makeScore(title, made.doc),
+        } satisfies Imported)
+      : ({ ok: false, message: made.reason, open: null } satisfies Imported);
   });
 
 /** Saves a file through the browser, as a download. */

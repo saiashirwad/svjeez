@@ -4,11 +4,17 @@
  */
 import { Schema } from "effect";
 import { BeatRange } from "../doc/layers.ts";
+import { PracticeArgs } from "../practice/args.ts";
 
 const Measures = Schema.Tuple([Schema.Int, Schema.Int]);
 
 export const SelectArgs = Schema.Union([Schema.Struct({ measures: Measures }), BeatRange]);
 export const TextArgs = Schema.Struct({ text: Schema.String });
+/** A lead sheet (see `leadsheet` in @svjeez/tab) to make a new score of, in the page's local library. */
+export const NewScoreArgs = Schema.Struct({
+  text: Schema.String,
+  title: Schema.optionalKey(Schema.String),
+});
 export const ToolArgs = Schema.Struct({ id: Schema.String });
 export const HighlightArgs = Schema.Struct({
   id: Schema.String,
@@ -21,6 +27,14 @@ export const UnhighlightArgs = Schema.Struct({
   index: Schema.Union([Schema.Int, Schema.Literal("all")]),
 });
 
+/** Options for measures: each is tab text (as `TextArgs`) for exactly those measures, with an optional name. */
+export const ProposeArgs = Schema.Struct({
+  measures: Measures,
+  variations: Schema.Array(
+    Schema.Struct({ label: Schema.optionalKey(Schema.String), text: Schema.String }),
+  ),
+});
+
 /** A command for the page. Each one is an endpoint of the bridge's API (./api.ts), which sends it on to the page. */
 export const AgentCommand = Schema.Union([
   Schema.Struct({ type: Schema.Literal("select"), args: SelectArgs }),
@@ -31,6 +45,9 @@ export const AgentCommand = Schema.Union([
   Schema.Struct({ type: Schema.Literal("unhighlight"), args: UnhighlightArgs }),
   Schema.Struct({ type: Schema.Literal("tuning"), args: TuningArgs }),
   Schema.Struct({ type: Schema.Literal("undo"), args: Schema.Struct({}) }),
+  Schema.Struct({ type: Schema.Literal("practice"), args: PracticeArgs }),
+  Schema.Struct({ type: Schema.Literal("propose"), args: ProposeArgs }),
+  Schema.Struct({ type: Schema.Literal("newscore"), args: NewScoreArgs }),
 ]);
 export type AgentCommand = typeof AgentCommand.Type;
 

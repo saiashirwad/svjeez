@@ -93,8 +93,8 @@ describe("song", () => {
     expect(pads[0]?.length).toBeCloseTo(2.4);
     expect(bass.map((event) => event.at)).toEqual([0, 2.4]);
     expect(bass[0]).toMatchObject({ pitch: 36 + 9 });
-    expect(padAt(song ?? { duration: 0, events: [], pads: [] }, 5)).toBeUndefined();
-    expect(padAt(song ?? { duration: 0, events: [], pads: [] }, 1)?.length).toBeCloseTo(1.4);
+    expect(song && padAt(song, 5)).toBeUndefined();
+    expect(song && padAt(song, 1)?.length).toBeCloseTo(1.4);
   });
 
   test("a click on every quarter, accented on the downbeat", () => {
@@ -126,6 +126,8 @@ describe("scheduler", () => {
   const song = {
     duration: 4,
     pads: [],
+    chords: [],
+    grid: { quarter: 0.5, measures: [{ start: 0, end: 4 }] },
     events: [0, 0.5, 1, 1.5, 2, 3].map((at): SoundEvent => ({ kind: "click", at, accent: false })),
   };
 

@@ -1,6 +1,8 @@
 import type { Html } from "@effect/ui/html";
 import type { BeatRange, Timeline } from "@svjeez/tab";
 import { TabPlayerMessage } from "../app/state.ts";
+import { setAt } from "../product/variations.ts";
+import type { VariationSet } from "../product/variations.ts";
 import { IconButton } from "../ui/IconButton.ts";
 
 type H = Html.H<TabPlayerMessage>;
@@ -19,9 +21,17 @@ export const SelectionBar = (
   options: {
     readonly timeline: Timeline;
     readonly range: BeatRange;
+    /** The kept variations, to show how many the selected measures have. */
+    readonly sets: ReadonlyArray<VariationSet>;
   },
-) =>
-  h.div
+) => {
+  const kept =
+    setAt(options.sets, [
+      (options.timeline.beats[options.range.from]?.measure ?? 0) + 1,
+      (options.timeline.beats[options.range.to]?.measure ?? 0) + 1,
+    ])?.variations.length ?? 0;
+
+  return h.div
     .class("group", "sel")
     .attrs({ role: "group", "aria-label": "Selection" })
     .children(
@@ -36,6 +46,14 @@ export const SelectionBar = (
         icon: "play",
         onClick: TabPlayerMessage.ClickedPlaySelection(),
       }),
+      h.button
+        .class("vbtn")
+        .attrs({
+          type: "button",
+          title: "Variations: keep and audition other versions of these measures",
+        })
+        .on("click", TabPlayerMessage.Varied({ action: { _tag: "Open" } }))
+        .children("Variations", kept > 0 && h.span.class("count").children(String(kept))),
       IconButton(h, {
         label: "Copy as tab text",
         icon: "copy",
@@ -47,3 +65,4 @@ export const SelectionBar = (
         onClick: TabPlayerMessage.ClickedClearSelection(),
       }),
     );
+};

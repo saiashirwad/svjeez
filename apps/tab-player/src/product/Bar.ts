@@ -290,6 +290,11 @@ const Scoremenu = (h: H, local: boolean) =>
       h.button
         .class("row")
         .attrs({ type: "button" })
+        .on("click", ProductMessage.OpenedChanges())
+        .children("New from changes"),
+      h.button
+        .class("row")
+        .attrs({ type: "button" })
         .on("click", ProductMessage.ClickedImport({ accept: ".txt,.tab,text/plain" }))
         .children("Import .txt"),
       h.button

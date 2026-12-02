@@ -9,7 +9,13 @@ import { LONG_SONG, TUNINGS } from "../doc/score.ts";
 import { SyncState } from "../sync/sync.ts";
 import { Direction, SyncStatus } from "tab-sync/client";
 import { Doc as SyncDoc, Op as SyncOp } from "tab-sync/core";
-import { DEFAULT_SOUND, PresetId, SoundSettings, SourceName } from "../audio/settings.ts";
+import {
+  initialVariations,
+  VariationAction,
+  VariationSet,
+  VariationsState,
+} from "../product/variations.ts";
+import { Band, DEFAULT_SOUND, PresetId, SoundSettings, SourceName } from "../audio/settings.ts";
 
 /** What undo and redo move between: the score, what is selected, and the highlight layers. */
 export const Doc = Schema.Struct({
@@ -96,6 +102,8 @@ export const TabPlayerModel = Schema.Struct({
   threadOpen: Schema.Boolean,
   /** Set when the page syncs its score (`?score=`). */
   sync: Schema.NullOr(SyncState),
+  /** Alternative versions of measures, and the one being auditioned. */
+  variations: VariationsState,
 });
 export type TabPlayerModel = typeof TabPlayerModel.Type;
 
@@ -116,10 +124,13 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   RestoredSound: { sound: Schema.NullOr(SoundSettings) },
   RequestedOpenSoundPopover: {},
   RequestedCloseSoundPopover: {},
+  /** A practice item was applied: its sound is now the mix. */
+  AppliedPractice: { sound: SoundSettings },
   ClickedSoundPreset: { preset: PresetId },
   ToggledSoundSource: { source: SourceName },
   MovedSoundVolume: { source: SourceName, volume: Schema.Finite },
   ToggledSoundMute: {},
+  ChangedBand: { band: Band },
   PressedKey: {
     key: Schema.String,
     shift: Schema.Boolean,
@@ -167,6 +178,9 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   FailedSendAsk: { id: Schema.String },
   SucceededCopyText: {},
   FailedCopyText: {},
+  LoadedVariations: { sets: Schema.Array(VariationSet) },
+  ChangedVariations: {},
+  Varied: { action: VariationAction },
 });
 export type TabPlayerMessage = typeof TabPlayerMessage.Type;
 
@@ -191,6 +205,7 @@ export const initialModel = (): TabPlayerModel => ({
   askText: "",
   threadOpen: true,
   sync: null,
+  variations: initialVariations,
 });
 
 const LIMIT = 200;

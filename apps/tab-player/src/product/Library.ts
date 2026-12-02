@@ -143,6 +143,12 @@ export const Library = (h: H, model: ProductModel) => {
               .attrs({ type: "button" })
               .on("click", ProductMessage.ClickedNewScore())
               .children(Icon(h, "plus"), "New score"),
+            model.local &&
+              h.button
+                .class("btn")
+                .attrs({ type: "button" })
+                .on("click", ProductMessage.OpenedChanges())
+                .children("From changes"),
           ),
         h.input
           .class("field", "search")

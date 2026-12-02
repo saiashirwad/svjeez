@@ -1,9 +1,10 @@
-import { audible, DEFAULT_SOUND } from "./settings.ts";
+import { arrange } from "./band.ts";
+import { audible, bandOf, DEFAULT_SOUND, sameBand } from "./settings.ts";
 import type { SoundSettings } from "./settings.ts";
 import { scheduler } from "./scheduler.ts";
 import type { Sink, Timing } from "./scheduler.ts";
 import type { Song, SoundEvent } from "./song.ts";
-import { bass, click, pad, pluck, rigOf } from "./synth.ts";
+import { bass, click, comp, drum, pad, pluck, rigOf } from "./synth.ts";
 import type { Rig } from "./synth.ts";
 
 /** How often the scheduler looks ahead, in milliseconds. */
@@ -23,6 +24,10 @@ const voiceOf = (rig: Rig, event: SoundEvent, when: number, scale: number) => {
       return bass(rig, event, when, scale);
     case "click":
       return click(rig, event, when);
+    case "comp":
+      return comp(rig, event, when, scale);
+    case "drum":
+      return drum(rig, event, when);
   }
 };
 
@@ -37,6 +42,8 @@ export const createEngine = () => {
   let settings: SoundSettings = DEFAULT_SOUND;
   let timing: Timing = PAUSED;
   let rig: Rig | undefined;
+  /** The song as the tab wrote it, before the band: `load` keeps it so a new band can re-arrange it. */
+  let tune: Song | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
 
   const sink: Sink = {
@@ -122,16 +129,21 @@ export const createEngine = () => {
     },
     /** Plays this tab from here on. */
     load: (song: Song | undefined) => {
-      plan.load(song);
+      tune = song;
+      plan.load(song && arrange(song, bandOf(settings)));
     },
     /** Takes the mix: a source switched on or off starts over from the player, a volume just moves. */
     configure: (next: SoundSettings) => {
       const changed = switches(next) !== switches(settings);
+      const rebanded = !sameBand(bandOf(next), bandOf(settings));
       settings = next;
       mix();
       refresh();
 
-      if (changed && timer !== undefined) {
+      if (rebanded && tune) {
+        // The band plays another arrangement: load starts the player over from where it is, when it is playing.
+        plan.load(arrange(tune, bandOf(next)));
+      } else if (changed && timer !== undefined) {
         plan.restart();
       }
     },

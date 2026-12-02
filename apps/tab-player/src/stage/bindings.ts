@@ -20,6 +20,9 @@ export const bindings = {
   /** Opens the command bar, anywhere. */
   commandBar: (press: KeyPress): boolean =>
     (press.meta || press.ctrl) && !press.shift && !press.alt && press.key.toLowerCase() === "k",
+  /** Opens or closes the practice panel. */
+  practicePanel: (press: KeyPress & { readonly editable?: boolean }): boolean =>
+    !press.ctrl && !press.meta && !press.alt && !press.shift && press.key === "p",
   keys: {
     togglePlay: " ",
     stepBack: "ArrowLeft",
@@ -30,9 +33,11 @@ export const bindings = {
     loopEnd: "]",
     /** Plays the backing and click and mutes the tab, so you play the part. */
     practice: "b",
+    /** Shows or hides the fretboard under the bar; with Shift, the next mode. */
+    fretboard: "n",
   },
   /** What menus show next to an action. */
-  hints: { loopSelection: "L", practice: "B", undo: "⌘Z", redo: "⇧⌘Z" },
+  hints: { practicePanel: "P", loopSelection: "L", practice: "B", undo: "⌘Z", redo: "⇧⌘Z" },
   /** Keys that run a tool on the selection, by tool id. */
   tools: [
     {

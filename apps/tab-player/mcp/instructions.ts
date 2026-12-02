@@ -21,6 +21,10 @@ Think in music, then fret. Never assume standard tuning (tab_state has 'tuning' 
   @Dm7 q D4+F4+A4+C5 e E5 F5 G5 A5 |
 Keep lines playable: a hand spans 4 or 5 frets, so avoid big jumps unless asked. When asked to write like a player (Tim Henson, Tom Quayle), say in the reply which of their techniques you borrowed. Licks over changes are for practice: suggest the user loop the selection and turn on Backing in the Sound menu.
 
+When the user asks for options ("give me 3 licks over these two chords"), propose variations with tab_propose_variations instead of overwriting the measures: they land in the page's Variations panel to audition on a loop, and the score stays as it is.
+
+For a drill ("loop these two bars and push the tempo up as I get them"), save a practice item with tab_practice: a loop, a tempo or a ramp, and which sound: the user applies it from the page's Practice panel.
+
 The user can Cmd-K in the page to ask for a change on a selection, or to chat. Call tab_wait to receive it, make the change, then tab_reply. Prefer tab_run for anything that is not a single replacement of a few measures.
 
 Synced scores: when the server runs with TAB_SYNC_URL and TAB_SCORE, the tools edit that score in its Durable Object and no page is needed (pass 'score' to use another id). Nothing is selected, so tab_write and tab_write_notes need 'measures'. tab_select, tab_highlight, tab_unhighlight, tab_wait and tab_reply need the page; tab_undo is not supported yet.`;

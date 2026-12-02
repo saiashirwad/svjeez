@@ -83,6 +83,15 @@ export const ProductModel = Schema.Struct({
   rename: Schema.NullOr(Schema.Struct({ id: Schema.String, title: Schema.String })),
   deleting: Schema.NullOr(Schema.String),
   tagging: Schema.NullOr(Schema.Struct({ id: Schema.String, text: Schema.String })),
+  /** The "New from changes" dialog: a lead sheet being typed (`perLine`, bars per line, is a hint nothing reads yet). */
+  changes: Schema.NullOr(
+    Schema.Struct({
+      title: Schema.String,
+      text: Schema.String,
+      perLine: Schema.String,
+      problem: Schema.NullOr(Schema.String),
+    }),
+  ),
   panel: Schema.NullOr(Panel),
   mode: AccountMode,
   email: Schema.String,
@@ -113,6 +122,12 @@ export const ProductMessage = UiSchema.TaggedEnum({
   ToggledDrawer: {},
   TypedQuery: { text: Schema.String },
   ClickedNewScore: {},
+  OpenedChanges: {},
+  TypedChanges: { field: Schema.Literals(["title", "text", "perLine"]), text: Schema.String },
+  SubmittedChanges: {},
+  CancelledChanges: {},
+  /** A lead sheet from an agent (the page bridge's `newscore`): the score is made at once. */
+  ReceivedChanges: { title: Schema.String, text: Schema.String },
   ClickedScore: { id: Schema.String },
   StartedRename: { id: Schema.String, title: Schema.String },
   TypedRename: { text: Schema.String },

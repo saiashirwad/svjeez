@@ -5,7 +5,13 @@ import { ToastProvider } from "@effect/ui-kit";
 import { Effect } from "effect";
 import { textOf } from "tab-sync/core";
 import { initialModel, TabPlayerMessage } from "../app/state.ts";
-import { LoadFonts, RestoreSound, TabPlayer, UndoSynced } from "../app/TabPlayer.ts";
+import {
+  LoadFonts,
+  LoadVariations,
+  RestoreSound,
+  TabPlayer,
+  UndoSynced,
+} from "../app/TabPlayer.ts";
 import { adopt, docOf, SubmitOps } from "./sync.ts";
 
 const TUNING = "E A D G B E";
@@ -63,6 +69,7 @@ describe("synced undo", () => {
       const s = yield* Story.make(TabPlayer, { readOnly: false, preview: null });
       s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
       s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
+      s.resolve(LoadVariations, TabPlayerMessage.LoadedVariations({ sets: [] }));
       const shared = docOf({
         doc: { ...s.model.doc, score: "q 1/1 |\nq 2/2 |" },
         tuning: s.model.tuning,
@@ -115,6 +122,7 @@ describe("synced undo", () => {
       const s = yield* Story.make(TabPlayer, { readOnly: false, preview: null });
       s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
       s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
+      s.resolve(LoadVariations, TabPlayerMessage.LoadedVariations({ sets: [] }));
       s.send(press(false));
       s.resolve(
         UndoSynced,
@@ -148,6 +156,7 @@ describe("a view from the server never rolls back the page's text", () => {
       const s = yield* Story.make(TabPlayer, { readOnly: false, preview: null });
       s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
       s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
+      s.resolve(LoadVariations, TabPlayerMessage.LoadedVariations({ sets: [] }));
       const read = (score: string) => {
         const doc = docOf({ doc: { ...s.model.doc, score }, tuning: s.model.tuning });
 
@@ -184,6 +193,7 @@ describe("a view from the server never rolls back the page's text", () => {
       const s = yield* Story.make(TabPlayer, { readOnly: false, preview: null });
       s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
       s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
+      s.resolve(LoadVariations, TabPlayerMessage.LoadedVariations({ sets: [] }));
       const read = (score: string) => {
         const doc = docOf({ doc: { ...s.model.doc, score }, tuning: s.model.tuning });
 

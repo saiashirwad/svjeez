@@ -1,0 +1,72 @@
+/* The practice panel: a chip in the bar, and a list of saved setups. */
+.practice {
+  display: inline-flex;
+  align-items: center;
+}
+.chip.ramping {
+  color: var(--accent);
+  font-weight: 500;
+}
+.practice-save {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.practice-save .field {
+  min-width: 0;
+}
+.practice-ramp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.practice-ramp label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+.practice-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -6px -6px;
+}
+.practice-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: var(--radius);
+}
+.practice-row:hover {
+  background: var(--hover);
+}
+.practice-apply {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.practice-apply .name,
+.practice-apply .meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.practice-apply .meta {
+  font-size: 11px;
+}
+.practice-row .ib {
+  opacity: 0;
+}
+.practice-row:hover .ib,
+.practice-row:focus-within .ib {
+  opacity: 1;
+}
