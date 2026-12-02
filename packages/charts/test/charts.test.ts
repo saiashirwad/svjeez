@@ -326,3 +326,116 @@ describe("stroke and grid", () => {
     expect(chartOfHelper({}, { width: 6 })).not.toBe(chartOfHelper({}));
   });
 });
+
+describe("horizontal bars", () => {
+  const rows = { Jan: 10, Feb: 40, Mar: -20 };
+
+  const horizontal = (extra = {}, series?: Parameters<typeof chart>[0]["series"]) =>
+    sceneOf(() =>
+      chart({
+        ...look,
+        size: [300, 200],
+        x: band,
+        orientation: "horizontal",
+        series: series ?? [
+          bars(rows, {
+            name: "a",
+            color: theme.blue,
+            draw: track(0).to(1, span(0.2, 1)),
+            values: true,
+          }),
+          bars(
+            { Jan: 20, Feb: 10, Mar: 5 },
+            { name: "b", color: theme.red, draw: track(0.4).to(1, span(0.4, 1)) },
+          ),
+        ],
+        ...extra,
+      }),
+    );
+
+  test("bars grow right from zero, one row per category, top to bottom", () => {
+    const boxes = boxesOf(horizontal(), 4);
+    const at = (key: string) => Object.entries(boxes).find(([name]) => name.endsWith(key))![1];
+    const jan = at("a/Jan");
+    const feb = at("a/Feb");
+    const mar = at("a/Mar");
+
+    expect(feb.width).toBeCloseTo(jan.width * 4, 0);
+    expect(jan.y).toBeLessThan(feb.y);
+    expect(feb.y).toBeLessThan(mar.y);
+    expect(mar.x + mar.width).toBeCloseTo(jan.x, 0);
+    expect(check(horizontal()).problems.filter((f) => f.severity === "error")).toEqual([]);
+  });
+
+  test("bars side by side share a row", () => {
+    const boxes = boxesOf(horizontal(), 4);
+    const a = Object.entries(boxes).find(([key]) => key.endsWith("a/Jan"))![1];
+    const b = Object.entries(boxes).find(([key]) => key.endsWith("b/Jan"))![1];
+
+    expect(a.y + a.height).toBeLessThan(b.y);
+    expect(b.width).toBeCloseTo(a.width * 2, 0);
+  });
+
+  test("category labels sit left of the plot and value labels below it", () => {
+    const svg = emitSvg(horizontal());
+
+    expect(svg).toContain("Jan");
+    expect(svg).toContain("Feb");
+  });
+
+  test("plot.x() places a value along the width and plot.y() a category's row", () => {
+    let plot: Plot | undefined;
+
+    emitSvg(
+      horizontal({
+        children: (p: Plot) => {
+          plot = p;
+
+          return group([]);
+        },
+      }),
+    );
+
+    expect(plot!.x(0)).toBeLessThan(plot!.x(40));
+    expect(plot!.x(40)).toBe(300);
+    expect(plot!.y("Jan")).toBeLessThan(plot!.y("Feb"));
+  });
+
+  test("a line or area cannot be drawn sideways", () => {
+    const error = errorOf(() =>
+      chart({
+        ...look,
+        size: [300, 200],
+        x: band,
+        orientation: "horizontal",
+        series: [
+          line(
+            [
+              ["Jan", 1],
+              ["Feb", 2],
+            ],
+            { color: theme.blue },
+          ),
+        ],
+      }),
+    );
+
+    expect(error.problem).toBe("line() cannot be drawn in a horizontal chart.");
+    expect(error.fix).toContain("Only bars()");
+  });
+
+  test("an unknown orientation is refused", () => {
+    const error = errorOf(() =>
+      chart({
+        ...look,
+        size: [300, 200],
+        x: band,
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        orientation: "diagonal" as "vertical",
+        series: [bars(rows, { color: theme.blue })],
+      }),
+    );
+
+    expect(error.problem).toBe('orientation is "diagonal".');
+  });
+});

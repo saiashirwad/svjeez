@@ -395,19 +395,19 @@ describe("codeLayout()", () => {
     expect(() => codeLayout(SOURCE, { ...style, anchor: [0, Infinity] })).toThrow("finite point");
   });
 
-  test("points and boxes use the font's advances and code()'s line placement, 0-based", () => {
+  test("points and boxes use the font's advances and code()'s line placement, lines from 1", () => {
     expect(layout.lines).toEqual(["const a = 1;", "", "  return a;"]);
-    expect(layout.point(0)).toEqual([10, 20 + lift]);
-    expect(layout.point(2, 2)[0]).toBeCloseTo(10 + mono.measure("  ", 16));
-    expect(layout.point(2, 2)[1]).toBeCloseTo(20 + 2 * 32 + lift);
+    expect(layout.point(1)).toEqual([10, 20 + lift]);
+    expect(layout.point(3, 2)[0]).toBeCloseTo(10 + mono.measure("  ", 16));
+    expect(layout.point(3, 2)[1]).toBeCloseTo(20 + 2 * 32 + lift);
 
-    const box = layout.box(0, 6, 7);
+    const box = layout.box(1, 6, 7);
 
     expect(box.x).toBeCloseTo(10 + mono.measure("const ", 16));
     expect(box.width).toBeCloseTo(mono.measure("a", 16));
     expect(box.height).toBe(32);
     expect(box.center[1]).toBeCloseTo(20 + ((ascent + descent) * 16) / 2);
-    expect(layout.box(2).width).toBeCloseTo(mono.measure("  return a;", 16));
+    expect(layout.box(3).width).toBeCloseTo(mono.measure("  return a;", 16));
   });
 
   test("anchor puts a point of the block's bounds at `at`", () => {
@@ -418,9 +418,9 @@ describe("codeLayout()", () => {
     expect(top.bounds.height).toBe(3 * 32);
     expect(top.origin[0]).toBeCloseTo(100 - width / 2);
     expect(top.bounds.y).toBeCloseTo(50);
-    expect(top.box(0).y).toBeCloseTo(50);
+    expect(top.box(1).y).toBeCloseTo(50);
     expect(top.bounds.center[0]).toBeCloseTo(100);
-    expect(top.box(0).x).toBeCloseTo(top.origin[0]);
+    expect(top.box(1).x).toBeCloseTo(top.origin[0]);
 
     const middle = codeLayout(SOURCE, { ...style, at: [100, 50], anchor: [1, 0.5] });
 
@@ -430,9 +430,9 @@ describe("codeLayout()", () => {
   });
 
   test("find() boxes a substring, by occurrence", () => {
-    expect(layout.find("a")).toEqual(layout.box(0, 6, 7));
-    expect(layout.find("a", 1)).toEqual(layout.box(2, 9, 10));
-    expect(layout.find("return")).toEqual(layout.box(2, 2, 8));
+    expect(layout.find("a")).toEqual(layout.box(1, 6, 7));
+    expect(layout.find("a", 1)).toEqual(layout.box(3, 9, 10));
+    expect(layout.find("return")).toEqual(layout.box(3, 2, 8));
   });
 
   test("the text's box sits inside its cell where code() draws it", () => {
@@ -451,8 +451,8 @@ describe("codeLayout()", () => {
   });
 
   test("a line, a column or a text it doesn't have is refused", () => {
-    expect(() => layout.point(3)).toThrow("asks for line 3, but the code has lines 0 to 2.");
-    expect(() => layout.box(0, 0, 40)).toThrow("asks for column 40 of line 0");
+    expect(() => layout.point(4)).toThrow("asks for line 4, but the code has lines 1 to 3.");
+    expect(() => layout.box(1, 0, 40)).toThrow("asks for column 40 of line 1");
     expect(() => layout.find("b")).toThrow('looks for "b" number 0, but the code has it 0 times.');
   });
 });

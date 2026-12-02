@@ -26,7 +26,7 @@ export interface CodeBox {
   readonly center: Vec;
 }
 
-/** Where code's characters are, with lines and columns counted from 0 like string indices. */
+/** Where code's characters are, with lines counted from 1 like the line numbers a code panel shows, and columns from 0 like string indices. */
 export interface CodeLayout {
   /** The source's lines, tabs expanded, as `code()` draws them. */
   readonly lines: ReadonlyArray<string>;
@@ -34,7 +34,7 @@ export interface CodeLayout {
   readonly origin: Vec;
   /** The whole block: its widest line by every line's cell, the box `anchor` is measured on. */
   readonly bounds: CodeBox;
-  /** The top-left corner of column `col`'s cell on `line`. */
+  /** The top-left corner of column `col`'s cell on `line` (the first line is 1). */
   point(line: number, col?: number): Vec;
   /** The cells of columns `from` up to (not including) `to` on `line`; the whole line by default. */
   box(line: number, from?: number, to?: number): CodeBox;
@@ -99,12 +99,12 @@ export const codeLayout = (
   const top = anchor ? at[1] - anchor[1] * height - lift : at[1];
 
   const checked = (line: number, col: number, where: string): string => {
-    const text = lines[line];
+    const text = lines[line - 1];
 
     if (text === undefined || !Number.isInteger(line)) {
       throw new SceneError(
-        `${where} asks for line ${line}, but the code has lines 0 to ${lines.length - 1}.`,
-        "Lines count from 0, like string indices.",
+        `${where} asks for line ${line}, but the code has lines 1 to ${lines.length}.`,
+        "Lines count from 1, like the line numbers a code panel shows.",
       );
     }
 
@@ -121,11 +121,11 @@ export const codeLayout = (
   const point = (line: number, col = 0): Vec => {
     const text = checked(line, col, "point()");
 
-    return [left + face.measure(text.slice(0, col), size), top + line * pitch + lift];
+    return [left + face.measure(text.slice(0, col), size), top + (line - 1) * pitch + lift];
   };
 
   const box = (line: number, from = 0, to?: number): CodeBox => {
-    const end = to ?? lines[line]?.length ?? 0;
+    const end = to ?? lines[line - 1]?.length ?? 0;
 
     checked(line, from, "box()");
     const text = checked(line, end, "box()");
@@ -152,7 +152,7 @@ export const codeLayout = (
       const cols: Array<[number, number]> = [];
 
       for (let col = content.indexOf(text); col !== -1; col = content.indexOf(text, col + 1)) {
-        cols.push([line, col]);
+        cols.push([line + 1, col]);
       }
 
       return cols;

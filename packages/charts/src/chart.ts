@@ -36,16 +36,23 @@ interface Look {
 }
 
 const axesLayer = ({ props, layout, size }: Look): SceneElement => {
-  const { width, height, yTicks, xTicks } = layout;
+  const { width, height, yTicks, xTicks, horizontal } = layout;
   const bottom = height;
   const [low, high] = layout.yDomain;
   const band = props.x.kind === "band";
 
   const guides = [
-    ...yTicks.map(({ at }): readonly [Vec, Vec] => [
-      [0, at],
-      [width, at],
-    ]),
+    ...yTicks.map(({ at }): readonly [Vec, Vec] =>
+      horizontal
+        ? [
+            [at, 0],
+            [at, height],
+          ]
+        : [
+            [0, at],
+            [width, at],
+          ],
+    ),
     ...(band
       ? []
       : xTicks.map(({ at }): readonly [Vec, Vec] => [
@@ -55,10 +62,17 @@ const axesLayer = ({ props, layout, size }: Look): SceneElement => {
   ];
 
   const marks = [
-    ...yTicks.map(({ at }): readonly [Vec, Vec] => [
-      [-TICK, at],
-      [TICK, at],
-    ]),
+    ...yTicks.map(({ at }): readonly [Vec, Vec] =>
+      horizontal
+        ? [
+            [at, bottom - TICK],
+            [at, bottom + TICK],
+          ]
+        : [
+            [-TICK, at],
+            [TICK, at],
+          ],
+    ),
     ...(band
       ? []
       : xTicks.map(({ at }): readonly [Vec, Vec] => [
@@ -67,10 +81,15 @@ const axesLayer = ({ props, layout, size }: Look): SceneElement => {
         ])),
     ...(low < 0 && high > 0
       ? [
-          [
-            [0, layout.zero],
-            [width, layout.zero],
-          ] as const,
+          (horizontal
+            ? [
+                [layout.zero, 0],
+                [layout.zero, height],
+              ]
+            : [
+                [0, layout.zero],
+                [width, layout.zero],
+              ]) as readonly [Vec, Vec],
         ]
       : []),
   ];
@@ -95,8 +114,8 @@ const axesLayer = ({ props, layout, size }: Look): SceneElement => {
           key: `y:${value}`,
           font: props.font,
           size,
-          at: [-TICK - 3, at],
-          anchor: "right",
+          at: horizontal ? [at, bottom + TICK + 3] : [-TICK - 3, at],
+          anchor: horizontal ? "top" : "right",
           fill: props.label,
         },
         label,
@@ -108,8 +127,8 @@ const axesLayer = ({ props, layout, size }: Look): SceneElement => {
           key: `x:${value}`,
           font: props.font,
           size,
-          at: [at, bottom + TICK + 3],
-          anchor: "top",
+          at: horizontal ? [-TICK - 3, at] : [at, bottom + TICK + 3],
+          anchor: horizontal ? "right" : "top",
           fill: props.label,
         },
         label,
@@ -131,7 +150,7 @@ const barsLayer = ({
   options,
   slot,
 }: BarsProps): SceneElement => {
-  const { plot, zero } = layout;
+  const { plot, zero, horizontal } = layout;
   const { radius = 3, color, draw } = options;
   const stagger = options.stagger ?? 0.3;
   const bands = layout.bands.length;
@@ -165,6 +184,7 @@ const barsLayer = ({
   const barWidth = Math.max(1, width - gap);
   const r = Math.min(radius, barWidth / 2);
   const format = options.values === true ? layout.yFormat : options.values || undefined;
+  const valueAt = (value: number): number => (horizontal ? plot.x(value) : plot.y(value));
   const byKey = new Map(data);
 
   const parts = layout.bands.flatMap(({ key, at }, i) => {
@@ -174,19 +194,28 @@ const barsLayer = ({
       return [];
     }
     const up = value >= 0;
-    const length = Math.abs(zero - plot.y(value));
+    const length = Math.abs(zero - valueAt(value));
     const x = at + slot.index * width + gap / 2;
-    const radii = up ? ([r, r, 0, 0] as const) : ([0, 0, r, r] as const);
+
+    const radii = horizontal
+      ? up
+        ? ([0, r, r, 0] as const)
+        : ([r, 0, 0, r] as const)
+      : up
+        ? ([r, r, 0, 0] as const)
+        : ([0, 0, r, r] as const);
     const [start, grow] = windowOf(i);
     const grown = drawing(partOf(draw, start, start + grow));
 
     const bar = shape({
       key,
-      geometry: rect(barWidth, length, { radius: radii }),
-      at: [x, zero],
-      anchor: up ? "bottom-left" : "top-left",
-      origin: up ? "bottom" : "top",
-      scale: grown((progress): Vec => [1, progress]),
+      geometry: horizontal
+        ? rect(length, barWidth, { radius: radii })
+        : rect(barWidth, length, { radius: radii }),
+      at: horizontal ? [zero, x] : [x, zero],
+      anchor: horizontal ? (up ? "top-left" : "top-right") : up ? "bottom-left" : "top-left",
+      origin: horizontal ? (up ? "left" : "right") : up ? "bottom" : "top",
+      scale: grown((progress): Vec => (horizontal ? [progress, 1] : [1, progress])),
       fill: color,
     });
 
@@ -194,7 +223,9 @@ const barsLayer = ({
       return [bar];
     }
 
-    const rest: Vec = [x + barWidth / 2, plot.y(value) + (up ? -4 : 4)];
+    const rest: Vec = horizontal
+      ? [valueAt(value) + (up ? 4 : -4), x + barWidth / 2]
+      : [x + barWidth / 2, valueAt(value) + (up ? -4 : 4)];
     const lift = up ? 4 : -4;
     const shown = partOf(draw, start + 0.6 * grow, start + grow);
 
@@ -205,8 +236,13 @@ const barsLayer = ({
           key: `${key}:value`,
           font: props.font,
           size,
-          at: drawing(shown)((progress): Vec => [rest[0], rest[1] + (1 - progress) * lift]) ?? rest,
-          anchor: up ? "bottom" : "top",
+          at:
+            drawing(shown)((progress): Vec =>
+              horizontal
+                ? [rest[0] - (1 - progress) * lift, rest[1]]
+                : [rest[0], rest[1] + (1 - progress) * lift],
+            ) ?? rest,
+          anchor: horizontal ? (up ? "left" : "right") : up ? "bottom" : "top",
           fill: props.label,
           opacity: shown,
         },
@@ -393,7 +429,7 @@ export const chart = (props: ChartProps): SceneElement => {
   if (!(textSize > 0)) {
     throw new SceneError(`textSize is ${textSize}.`, "Give a positive size.");
   }
-  const layout = layoutOf(area, x, y, series);
+  const layout = layoutOf(area, x, y, series, props.orientation);
   const look: Look = { props, layout, size: textSize };
   const count = series.filter((s) => s.kind === "bars").length;
   let placed = 0;

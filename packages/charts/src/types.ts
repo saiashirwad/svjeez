@@ -74,7 +74,8 @@ export interface Plot {
   readonly size: Vec;
   readonly bandwidth: number;
   x(value: string | number): number;
-  y(value: number): number;
+  /** A value's position; in a horizontal chart, a category's row center (`x` places a value along the horizontal axis). */
+  y(value: number | string): number;
 }
 
 export interface ChartProps {
@@ -90,6 +91,12 @@ export interface ChartProps {
   readonly grid?: Partial<StrokeProps> | false;
   readonly textSize?: number;
   readonly axesIn?: Span;
+  /**
+   * Which way bars grow. `vertical` (default) puts categories along the bottom and values up the side.
+   * `horizontal` puts category labels on the left and grows bars to the right (`x` still names the categories,
+   * `y` still scales the values, now along the horizontal axis); only `bars()` can be drawn that way.
+   */
+  readonly orientation?: "vertical" | "horizontal";
   readonly key?: string;
   readonly children?: (plot: Plot) => Child;
 }

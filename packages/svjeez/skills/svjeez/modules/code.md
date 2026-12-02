@@ -23,7 +23,7 @@ npm install @svjeez/code @svjeez/fonts svjeez
   - `by: codeTokens.across(a, b, ...)`: keys tokens by LCS diff across every state the morph visits so shared tokens slide cleanly. Every rendered source must be in the `across(...)` list.
 - **Typing:** `typing: span(start, duration)` steps a character clip across lines. Prefer `by: lines` with `typing` (cheap CSS); `by: codeTokens` + `typing` emits many SMIL clips.
 - **Per-part style (`part`):** `part: (p) => focus.has(p.key) ? {} : { opacity: 0.3 }` spreads `opacity`, `scale`, `rotate`, `skew`, `origin`, `effects`, `blend` onto that part's `text()`. Values can be tracks, so dimming animates; it follows keys through `morph()` and composes with `typing`. Dimmed text (alpha < 0.99) is skipped by the contrast check.
-- **Exact highlights with `codeLayout(source, style)`:** Pass the same `{ font, size, lineHeight, tabSize, at }` as `code()`; add `anchor: [fx, fy]` (fractions of the block's `bounds`) so `at` names where that point lands, e.g. `{ at: [W / 2, 100], anchor: [0.5, 0] }` centers the block, then pass `at: layout.origin` to `code()`. `code()`'s own `anchor` uses its drawn bounds, which can differ slightly; use `origin` when highlights must line up. Use `.box(line, from?, to?)`, `.find(text, occurrence?)`, and `.point(line, col)` (0-based, after tab expansion) to place highlights, cursors, or arrows.
+- **Exact highlights with `codeLayout(source, style)`:** Pass the same `{ font, size, lineHeight, tabSize, at }` as `code()`; add `anchor: [fx, fy]` (fractions of the block's `bounds`) so `at` names where that point lands, e.g. `{ at: [W / 2, 100], anchor: [0.5, 0] }` centers the block, then pass `at: layout.origin` to `code()`. `code()`'s own `anchor` uses its drawn bounds, which can differ slightly; use `origin` when highlights must line up. Use `.box(line, from?, to?)`, `.find(text, occurrence?)`, and `.point(line, col)` (lines count from 1 like a code panel's numbers, columns from 0 after tab expansion) to place highlights, cursors, or arrows.
 
 ## API map
 
@@ -51,7 +51,7 @@ const SRC = `const total = items.reduce((sum, i) => sum + i.price, 0);
 // tax applied below
 return total * 1.2;`;
 const style = { font: mono, size: 16, lineHeight: 1.5, at: [20, 20] as const };
-const row = codeLayout(SRC, style).box(2);
+const row = codeLayout(SRC, style).box(3);
 
 export default scene(
   { size: [580, 110], duration: 3.5, title: "Typed code", desc: "Code types in, then highlights the return line.", theme, still: 3.4, loop: false },

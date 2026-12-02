@@ -2,7 +2,7 @@ import { SceneError } from "svjeez/render";
 import { sourceLines } from "./highlight.ts";
 import type { Highlighted, Piece } from "./highlight.ts";
 
-/** One node `code()` draws: its pieces, set at a 0-based line and column of the source. */
+/** One node `code()` draws: its pieces, set at a 1-based line and 0-based column of the source. */
 export interface CodePart {
   readonly key: string;
   readonly line: number;
@@ -60,7 +60,7 @@ const partsOf = (
 ): Array<CodePart> =>
   tokens.map(({ text, line, col }, i) => ({
     key: at(keys, i),
-    line,
+    line: line + 1,
     col,
     pieces: slice(code[line] ?? [], col, col + text.length),
   }));
@@ -180,7 +180,7 @@ export const lines: Split = (code) =>
   code.flatMap((line, index) =>
     textOf(line).trim() === ""
       ? []
-      : [{ key: `line-${index + 1}`, line: index, col: 0, pieces: line }],
+      : [{ key: `line-${index + 1}`, line: index + 1, col: 0, pieces: line }],
   );
 
 /** Sources morphed through, keyed together: tokens a diff of each source against the one before it matches keep one key, so they move. */

@@ -111,7 +111,7 @@ export const code = component<CodeProps>({
           duration: (typing.duration * chars) / total,
         };
 
-        const before = (highlighted[line] ?? [])
+        const before = (highlighted[line - 1] ?? [])
           .map(([, piece]) => piece)
           .join("")
           .slice(0, col);
@@ -120,12 +120,12 @@ export const code = component<CodeProps>({
 
         return text(
           {
-            key: keys?.[line] ?? key,
+            key: keys?.[line - 1] ?? key,
             ...part?.(own),
             font,
             size,
             fill: palette.plain,
-            at: [col === 0 ? 0 : face.measure(before, size), line * lineHeight * size],
+            at: [col === 0 ? 0 : face.measure(before, size), (line - 1) * lineHeight * size],
             anchor: "top-left",
             clip:
               when &&
