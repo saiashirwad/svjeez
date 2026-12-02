@@ -341,7 +341,7 @@ textarea {
   flex: none;
   max-width: 100%;
   height: 100%;
-  padding: 0 6px;
+  padding: 0 5px;
   border: 0;
   border-radius: 3px;
   background: transparent;
@@ -355,22 +355,22 @@ textarea {
 }
 /* A label shows only where its segment has room for all of it, so labels never crowd: by its length, roughly 7px a
    character at 11px, plus the padding. */
-@container (max-width: 38px) {
+@container (max-width: 34px) {
   .map-chord {
     display: none;
   }
 }
-@container (max-width: 56px) {
+@container (max-width: 48px) {
   .map-chord:is(.fit-m, .fit-l, .fit-xl) {
     display: none;
   }
 }
-@container (max-width: 76px) {
+@container (max-width: 62px) {
   .map-chord:is(.fit-l, .fit-xl) {
     display: none;
   }
 }
-@container (max-width: 96px) {
+@container (max-width: 84px) {
   .map-chord.fit-xl {
     display: none;
   }
@@ -755,6 +755,10 @@ main {
 }
 .tab .stack > .under {
   z-index: -1;
+}
+/* The cursor, the second mark in the layer under the rows, glows softly. */
+.tab .under rect + rect {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 60%, transparent));
 }
 /* A row off screen skips layout and paint; its size is set inline. */
 .tab .row {

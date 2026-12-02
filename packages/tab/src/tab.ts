@@ -165,7 +165,7 @@ const metricsOf = (size: number, strings: number, face: Font): Metrics => {
       Math.min(0.6 * gap, Math.max((strings - 1) * gap, 1.2 * gap) / GLYPHS[rest].height),
     flagSpace: stemLength / 3.6,
     // Stems start below the lowest a tie under the bottom string can bow.
-    stemGap: Math.round(Math.max(0.75 * size, cap + 4.1 + 0.25 * size)),
+    stemGap: Math.round(Math.max(0.6 * size, cap + 2.5 + 0.15 * size)),
     stemLength,
     beam: Math.max(2, Math.round(0.26 * size)),
     beamStep: Math.max(4, Math.round(0.45 * size)),

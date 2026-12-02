@@ -228,6 +228,7 @@ const playDrawing = (
     () => [],
   );
   let lit: Element | undefined;
+  let measure: number | undefined;
   const stop = player.subscribe(({ playing, beat }) => {
     const key = `${playing}:${beat?.line}`;
 
@@ -238,6 +239,15 @@ const playDrawing = (
     const chord = playing && beat ? chordAt(written, beat.index) : undefined;
     const id = chord && chordIdOf(timeline, chord.beat);
     const symbol = (id && stack.rows.querySelector(`[data-svz-id="${id}"]`)) || undefined;
+
+    // The shade moves to a new measure by fading in there.
+    if (beat && beat.measure !== measure) {
+      stack.under.querySelector("rect")?.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 160,
+        easing: "ease-out",
+      });
+    }
+    measure = beat?.measure;
 
     if (symbol !== lit) {
       lit?.classList.remove("playing");

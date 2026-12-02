@@ -248,9 +248,9 @@ export const TransportBar = Html.component({
                         "map-chord",
                         text.length <= 3
                           ? "fit-s"
-                          : text.length <= 6
+                          : text.length <= 5
                             ? "fit-m"
-                            : text.length <= 9
+                            : text.length <= 7
                               ? "fit-l"
                               : "fit-xl",
                       )

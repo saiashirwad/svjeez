@@ -40,7 +40,7 @@ export type PartLook = typeof PartLook.Type;
 /** Strings and rhythm a step quieter than the numbers, and the measure playing shaded a neutral grey. */
 export const DEFAULT_LOOK: Look = {
   style: {
-    strings: { opacity: 0.55 },
+    strings: { opacity: 0.4 },
     bars: { opacity: 0.75 },
     stems: { opacity: 0.7 },
     beams: { opacity: 0.7 },
