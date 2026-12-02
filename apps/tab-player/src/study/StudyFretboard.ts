@@ -3,6 +3,8 @@ import type { Fretted } from "@svjeez/tab";
 import { TabPlayerMessage } from "../app/state.ts";
 import { chordText } from "../doc/score.ts";
 import type { Moment, Spot } from "./harmony.ts";
+import { romanOf } from "./shapes.ts";
+import type { Shape } from "./shapes.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
@@ -21,7 +23,8 @@ const fix = (value: number) => String(Math.round(value * 10) / 10);
 
 /**
  * The neck from fret 2 to 12, strings named by the tuning, with the measure's notes on it: dots labelled by degree and
- * coloured by function, roots ringed. The notes of the degrees marked are lit and the rest step back; the note
+ * coloured by function, roots ringed. Behind them each hand shape is a soft box over the frets and strings it uses, with
+ * its position's numeral; the one playing (or picked) is firm, the others faint, and the next one is dashed. The notes of the degrees marked are lit and the rest step back; the note
  * playing pulses and the one picked glows with its other places dashed. The chosen scale is faint dots across the
  * neck, and a guide tone hovered is an arrow to where it goes.
  */
@@ -29,6 +32,10 @@ export const StudyFretboard = (
   h: H,
   options: {
     readonly moments: ReadonlyArray<Moment>;
+    /** The hand shapes of the measures, the one now (by playback, else the picked note) and the one next in playback. */
+    readonly shapes: ReadonlyArray<Shape>;
+    readonly current: number;
+    readonly next: number | undefined;
     readonly tuning: ReadonlyArray<string>;
     readonly picked: { readonly beat: number; readonly string: number } | null;
     /** The notes lit by the degrees marked, as "beat/string", and whether any degree is marked. */
@@ -58,6 +65,9 @@ export const StudyFretboard = (
 ) => {
   const {
     moments,
+    shapes,
+    current,
+    next,
     tuning,
     picked,
     lit,
@@ -113,6 +123,26 @@ export const StudyFretboard = (
       }
     }
   }
+  // Each shape's box: the four frets of its position and the strings it uses. Boxes that overlap in frets step inward.
+  const boxes: Array<{ shape: Shape; index: number; level: number; left: number; right: number }> =
+    [];
+
+  for (const [index, shape] of shapes.entries()) {
+    // The four frets of its position, and the stretch past them.
+    const [first, last] = [
+      Math.min(shape.position, shape.frets.min),
+      Math.max(shape.position + 3, shape.frets.max),
+    ];
+    const left = NUT + (Math.max(first, FIRST) - FIRST) * CELL;
+    const right = NUT + (Math.min(last, LAST) - FIRST + 1) * CELL;
+    const level = [0, 1, 2].find(
+      (each) => !boxes.some((box) => box.level === each && box.left < right && left < box.right),
+    );
+
+    if (last >= FIRST && first <= LAST) {
+      boxes.push({ shape, index, level: level ?? 0, left, right });
+    }
+  }
   const arrow = guide && {
     x1: x(guide.from.fret),
     y1: y(guide.from.string),
@@ -132,6 +162,27 @@ export const StudyFretboard = (
         "aria-label": "The measure's notes on the neck, frets 2 to 12",
       })
       .children(
+        boxes.map(({ shape, index, level, left, right }) => {
+          const pad = 30 - level * 5;
+          const top = Math.max(2, y(shape.strings.min) - pad);
+          const inset = 3 + level * 4;
+
+          return h.g
+            .key(`b${index}`)
+            .class("fb-shape", index === current && "current", index === next && "next")
+            .children(
+              h.rect.attrs({
+                x: fix(left + inset),
+                y: fix(top),
+                width: fix(right - left - 2 * inset),
+                height: fix(y(shape.strings.max) + pad - top),
+                rx: "12",
+              }),
+              h.svgText
+                .attrs({ x: fix(left + inset + 10), y: fix(top + 15) })
+                .children(romanOf(shape.position)),
+            );
+        }),
         // The position marks are small and faint along the bottom edge, clear of the strings and the scale.
         MARKS.flatMap((fret) =>
           (fret === 12 ? [-5, 5] : [0]).map((shift) =>

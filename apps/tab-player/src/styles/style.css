@@ -2088,6 +2088,40 @@ button.row:hover {
   max-height: 100%;
   user-select: none;
 }
+/* A hand shape is a soft box behind the dots: faint, firm for the one now, dashed for the one next. */
+.fb-shape rect {
+  fill: color-mix(in srgb, var(--muted) 7%, transparent);
+  stroke: color-mix(in srgb, var(--muted) 35%, transparent);
+  stroke-width: 1;
+  transition:
+    fill var(--ease),
+    stroke var(--ease);
+}
+.fb-shape text {
+  fill: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.fb-shape.current rect {
+  fill: color-mix(in srgb, var(--text) 5%, transparent);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.fb-shape.current text {
+  fill: var(--text);
+  opacity: 1;
+}
+.fb-shape.next rect {
+  fill: none;
+  stroke: var(--text);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.5;
+}
+.fb-shape.next text {
+  fill: var(--text);
+  opacity: 0.8;
+}
 .fb-fret,
 .fb-string {
   stroke: var(--border);

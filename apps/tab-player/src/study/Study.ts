@@ -27,6 +27,7 @@ import { StudyBar } from "./StudyBar.ts";
 import { StudyDegrees } from "./StudyDegrees.ts";
 import { StudyNote } from "./StudyNote.ts";
 import { StudyFretboard } from "./StudyFretboard.ts";
+import { shapeAt, shapesOf } from "./shapes.ts";
 import { StudyStaff } from "./StudyStaff.ts";
 import type { StaffMark } from "./StudyStaff.ts";
 
@@ -101,6 +102,10 @@ export const Study = (
       return approach ? [[`${each.index}/${each.note.string}`, approach.target] as const] : [];
     }),
   );
+  // The hand's shapes across the measures: the one now is where the playback is, else where the picked note is.
+  const shapes = shapesOf(mine.flatMap(({ notes }) => notes));
+  const beatNow = look.beat ?? picked?.index;
+  const shapeNow = beatNow === undefined ? 0 : shapeAt(shapes, beatNow);
   // The chord shown: the one picked, else the one the picked note or the playing beat is in, else the first.
   const chosen =
     look.chord ?? [picked?.index, look.beat].map(chordAt).find((index) => index >= 0) ?? 0;
@@ -221,6 +226,9 @@ export const Study = (
       }),
       StudyFretboard(h, {
         moments: mine,
+        shapes,
+        current: shapeNow,
+        next: look.beat !== null && shapeNow + 1 < shapes.length ? shapeNow + 1 : undefined,
         tuning,
         picked: model.studyNote,
         lit,
