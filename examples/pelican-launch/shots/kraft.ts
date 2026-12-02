@@ -272,13 +272,11 @@ const riders = [
 
 /** Each rider bobs on their own period, so the identical pedalling does not read as a clone. */
 const bob = (period: number, lift: number, phase: number) =>
-  track
-    .keyframes([
-      [0, [0, 0]],
-      [period * 0.5, [0, -lift], ease.inOut],
-      [period, [0, 0], ease.inOut],
-    ])
-    .loop(period, { phase });
+  track([
+    [0, [0, 0]],
+    [period * 0.5, [0, -lift], ease.inOut],
+    [period, [0, 0], ease.inOut],
+  ]).loop(period, { phase });
 
 const rider = ({ x, scale, period, lift, phase }: (typeof riders)[number]): SceneElement => {
   const { point, angle } = ground.at(x);

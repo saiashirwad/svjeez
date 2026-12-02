@@ -56,10 +56,10 @@ scene({ size: [800, 450], title: "Demo", timeline: t, still: t.build }, () => [
 
 Derived values (`map`, `with`, `window`) and `span` arithmetic (`shift`, `chain`, `distribute`, `pace`, `t.span`, `t.timeAt`): [reference.md](reference.md#timing-extras).
 
-### Tracks and `track.keyframes`
+### Tracks and keyframes
 
 - `track(initial)` is immutable; `.to(value, span, { curve? })` and `.set(value, span)` return new tracks (default curve `ease.out`, string tracks `ease.linear`). Steps cannot overlap.
-- `track.keyframes([[t0, v0], [t1, v1, curve?], ...])` takes strictly increasing absolute times and returns a `Track`.
+- `track([[t0, v0], [t1, v1, curve?], ...])` is the keyframe form: absolute seconds, finite and not decreasing, one kind of value (number, colour string, point), typed like the chained form. Equal times make a cut.
 - `.repeat(n)` plays `n` back-to-back runs. `.rewind(duration, { curve? })` winds back over the **last `duration` seconds of the scene**. `.loop(period, { phase? })` repeats `[0, period)` (`period >= motion end`, divides `duration`).
 - `ease` presets: `linear`, `in`, `out`, `inOut`, `pop`, `hold`, `steps(n)`, `bezier(x1, y1, x2, y2)`, `spring({ stiffness?, damping?, mass? })`, `at(curve, progress)`. `ease.spring()` lets `span(start)` infer settle duration.
 

@@ -140,57 +140,78 @@ class ValueTrack<T> implements Track<T> {
   }
 }
 
+/** A keyframe: the value reached at an absolute time, and the curve of the leg that arrives there. */
+export type Keyframe<T> = readonly [time: Seconds, value: Goal<T>, curve?: Curve];
+
+/** What track() gives a list that mixes numbers and points: not a track, so using it where one is wanted is a type error. */
+export interface MixedKeyframes {
+  readonly error: "A keyframe list holds one kind of value: all numbers or all points.";
+}
+
+const isKeyframes = <T>(
+  value: T | ReadonlyArray<Keyframe<T>>,
+): value is ReadonlyArray<Keyframe<T>> =>
+  Array.isArray(value) && (value.length === 0 || Array.isArray(value[0]));
+
+/**
+ * Starts a track. Give it a value and chain steps: `track(0).to(1, span(0, 1))`. Or give it keyframes, `[time, value, curve?]`
+ * at absolute seconds: `track([[0, 0], [0.4, -30, ease.out], [1, 0, ease.in]])`. The value can be a number, a string such as
+ * a colour, or a point, and the track has the type the chained form would give it; one list holds one kind of value.
+ *
+ * A keyframe track starts at the first frame's value (held until the first time), then each later frame is a `.to()` that
+ * begins at the previous frame's time and arrives at its own, with its own curve (the default one when left out; the first
+ * frame's curve has no leg to shape and is ignored). Times must be finite and not decrease; two frames at one time are a
+ * cut, a `.set()`. It is an ordinary track: chain `.loop()`, `.set()` and the rest.
+ */
 function makeTrack(initial: number): Track<number>;
 function makeTrack(initial: string): Track<string>;
 function makeTrack(initial: Vec): Track<Vec>;
 function makeTrack(initial: Geometry): Track<Geometry>;
+function makeTrack(frames: ReadonlyArray<Keyframe<number>>): Track<number>;
+function makeTrack(frames: ReadonlyArray<Keyframe<string>>): Track<string>;
+function makeTrack(frames: ReadonlyArray<Keyframe<Vec>>): Track<Vec>;
+function makeTrack(frames: ReadonlyArray<Keyframe<Geometry>>): Track<Geometry>;
+function makeTrack(frames: ReadonlyArray<Keyframe<number | Vec>>): MixedKeyframes;
+function makeTrack<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T>;
 function makeTrack<T>(initial: T): Track<T>;
-function makeTrack<T>(initial: T): Track<T> {
-  if (isAnchor(initial)) {
+function makeTrack<T>(initial: T | ReadonlyArray<Keyframe<T>>): Track<T> | MixedKeyframes {
+  const frames = isKeyframes(initial) ? initial : undefined;
+  const [head, ...rest] = frames ?? [];
+
+  if (frames && !head) {
     throw new SceneError(
-      `A track starts at a value, but track(${initial.label}) starts at an anchor.`,
+      "track() with a list needs at least one keyframe.",
+      "Write track([[0, start], [1, end]]), each frame [time, value, curve?].",
+    );
+  }
+  // SAFETY: without frames, initial is the value itself; the guard cannot narrow a T that may be an array.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const start = head ? stored(head[1]) : (initial as T);
+
+  if (isAnchor(start)) {
+    throw new SceneError(
+      `A track starts at a value, but track(${start.label}) starts at an anchor.`,
       "Start it at a point, as in track([0, 0]), then write .to(anchor, span(…)).",
     );
   }
+  let result: Track<T> = new ValueTrack(new Passage({ initial: { value: start }, steps: [] }));
 
-  return new ValueTrack(new Passage({ initial: { value: initial }, steps: [] }));
-}
-
-/** A keyframe: the value reached at an absolute time, and the curve of the leg that arrives there. */
-export type Keyframe<T> = readonly [time: Seconds, value: Goal<T>, curve?: Curve];
-
-/**
- * A track through keyframes at absolute times, in increasing order: `track.keyframes([[0, 0], [0.4, -30, ease.out], [1, 0, ease.in]])`.
- * It starts at the first frame's value (held until the first time), then each later frame is a `.to()` that begins at
- * the previous frame's time and arrives at its own, with its own curve (the default one when left out; the first
- * frame's curve has no leg to shape and is ignored). It is an ordinary track: chain `.loop()`, `.set()` and the rest.
- */
-function keyframes(frames: ReadonlyArray<Keyframe<number>>): Track<number>;
-function keyframes(frames: ReadonlyArray<Keyframe<string>>): Track<string>;
-function keyframes(frames: ReadonlyArray<Keyframe<Vec>>): Track<Vec>;
-function keyframes<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T>;
-function keyframes<T>(frames: ReadonlyArray<Keyframe<T>>): Track<T> {
-  const [head, ...rest] = frames;
-
-  if (!head) {
-    throw new SceneError(
-      "track.keyframes() needs at least one frame.",
-      "Write track.keyframes([[0, start], [1, end]]), each frame [time, value, curve?].",
-    );
+  if (head) {
+    checkWindow(head[0], 0, "track()", true);
   }
-
-  checkWindow(head[0], 0, "track.keyframes()", true);
-  let result = makeTrack<T>(stored(head[1]));
-  let previous = head[0];
+  let previous = head?.[0] ?? 0;
 
   for (const [time, value, curve] of rest) {
-    if (!(time > previous)) {
+    if (!Number.isFinite(time) || time < previous) {
       throw new SceneError(
-        `track.keyframes() takes times in increasing order, but ${num(time)}s comes after ${num(previous)}s.`,
-        "Sort the frames by time and give each its own time; use .set() for a cut.",
+        `track() takes finite keyframe times that do not decrease, but ${num(time)}s comes after ${num(previous)}s.`,
+        "Sort the frames by time, in seconds; two frames at one time make a cut.",
       );
     }
-    result = result.to(value, span(previous, time - previous), { curve });
+    result =
+      time === previous
+        ? result.set(value, span(time))
+        : result.to(value, span(previous, time - previous), { curve });
     previous = time;
   }
 
@@ -210,7 +231,6 @@ function trackWindow(value: Anim<number>, from: number, to: number): Anim<number
 }
 
 export const track = Object.assign(makeTrack, {
-  keyframes,
   map: trackMap,
   window: trackWindow,
 });
