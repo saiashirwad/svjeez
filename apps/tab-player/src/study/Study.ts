@@ -9,7 +9,8 @@ import { chordText } from "../doc/score.ts";
 import { drawnOf } from "../doc/spans.ts";
 import { IconButton } from "../ui/IconButton.ts";
 import { Icon } from "../ui/icons.ts";
-import { momentsOf } from "./harmony.ts";
+import { alternativesOf, lineOf, momentsOf } from "./harmony.ts";
+import { StudyCard } from "./StudyCard.ts";
 import { StudyTab } from "./StudyTab.ts";
 
 type H = Html.H<TabPlayerMessage>;
@@ -42,6 +43,12 @@ export const Study = (
   const chords = mine
     .flatMap(({ chord }) => (chord ? [chord.name] : []))
     .filter((name, at, names) => name !== names[at - 1]);
+  // The line the piece plays, whole: a note's neighbours can lie in the next measure.
+  const line = lineOf(moments);
+  const picked = moments
+    .find(({ index }) => index === model.studyNote?.beat)
+    ?.notes.find(({ note }) => note.string === model.studyNote?.string);
+  const at = line.findIndex(({ index }) => index === picked?.index);
   const last = chords.at(-1);
   const next = moments
     .slice((mine.at(-1)?.index ?? 0) + 1)
@@ -79,8 +86,16 @@ export const Study = (
           .children("next", Icon(h, "next")),
         IconButton(h, { label: "Close (Esc)", icon: "x", onClick: TabPlayerMessage.ClosedStudy() }),
       ),
-      h.div
-        .class("study-body")
-        .children(StudyTab(h, { moments: mine, tuning, picked: model.studyNote })),
+      h.div.class("study-body").children(
+        StudyTab(h, { moments: mine, tuning, picked: model.studyNote }),
+        h.div.class("study-grid").children(
+          StudyCard(h, {
+            note: picked,
+            before: line[at - 1],
+            after: line[at + 1],
+            alternatives: picked ? alternativesOf(picked, tuning) : [],
+          }),
+        ),
+      ),
     );
 };

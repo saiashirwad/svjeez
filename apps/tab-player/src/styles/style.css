@@ -1930,3 +1930,94 @@ button.row:hover {
 .st-note:hover circle {
   fill: var(--hover);
 }
+
+/* Notes by function: a tone, a tension, or outside the chord. A root is ringed in the root green. */
+.st-note.tone {
+  color: var(--tone);
+}
+.st-note.tension {
+  color: var(--tension);
+}
+.st-note.outside {
+  color: var(--outside);
+}
+.st-note.tone circle:not(.st-ring),
+.st-note.tension circle:not(.st-ring),
+.st-note.outside circle:not(.st-ring) {
+  fill: color-mix(in srgb, currentColor 20%, var(--background));
+  stroke: currentColor;
+}
+.st-note circle.st-ring {
+  fill: none;
+  stroke: var(--root);
+  stroke-width: 2;
+}
+.st-note .st-degree {
+  font-size: 14px;
+  font-weight: 600;
+  fill: currentColor;
+}
+.st-note.root .st-degree {
+  fill: var(--root);
+}
+/* The picked note glows. */
+.st-note.picked circle:not(.st-ring) {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.st-note.picked circle.st-ring {
+  filter: drop-shadow(0 0 5px var(--root));
+}
+.st-note:hover:not(.picked) circle:not(.st-ring) {
+  stroke-width: 2.5;
+}
+
+.study-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(260px, 1fr);
+  gap: 24px;
+  max-width: 1200px;
+  margin: 24px auto 0;
+}
+.study-grid h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.study-grid p {
+  margin: 4px 0;
+}
+.study-grid dl {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 6px 12px;
+  margin: 12px 0 0;
+}
+.study-grid dt {
+  color: var(--muted);
+}
+.study-grid dd {
+  margin: 0;
+}
+.role {
+  font-weight: 600;
+}
+.role.tone {
+  color: var(--tone);
+}
+.role.tension {
+  color: var(--tension);
+}
+.role.outside {
+  color: var(--outside);
+}
+.alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip-static {
+  padding: 2px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+}
