@@ -666,7 +666,7 @@ describe("motion chains", () => {
 
   test("keyframes make a signal per frame time", () => {
     const found = discover(
-      { "a.ts": "const k = track.keyframes([[0, 0], [0.4, -30, ease.out], [1, 0]]);" },
+      { "a.ts": "const k = track([[0, 0], [0.4, -30, ease.out], [1, 0]]);" },
       "a.ts",
     );
 

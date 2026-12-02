@@ -1316,7 +1316,7 @@ const cursorOf = (
       }),
       at: [0.5 - inks.cursor.width / 2, system.top - Math.round(0.7 * size)],
       fill: inks.cursor.paint,
-      motion: { offset: track.keyframes<Vec>(frames) },
+      motion: { offset: track(frames) },
       opacity: track(0)
         .set(inks.cursor.opacity, span(timeOf(first.start)))
         .set(0, span(timeOf(end))),

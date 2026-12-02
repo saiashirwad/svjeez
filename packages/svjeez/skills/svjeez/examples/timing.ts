@@ -79,7 +79,7 @@ export default scene(
         geometry: circle(4),
         offset: [100, 60],
         fill: theme.orange,
-        scale: track.keyframes([
+        scale: track([
           [0, 0],
           [t.pulse.start, 0],
           [t.pulse.start + 0.3, 1.6, ease.pop],

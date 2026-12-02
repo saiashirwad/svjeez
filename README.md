@@ -346,7 +346,7 @@ svjeez no longer has a JSX runtime. Rename each `.tsx` scene to `.ts`, drop `jsx
 | `svg.emit(scene)` from `svjeez/tools` | `emitSvg(scene)` from `svjeez/render` |
 | `param`, `defaults`, `parse` from `svjeez` | `svjeez/params` |
 | `justify={spread}`, `typed(s, { by: words })`, `none` | `justify: "spread"`, `{ by: "words" }`, `"none"` |
-| `within(t, a, b)`, `timeAt(t, v)`, `keyframes(…)` | `t.window(a, b)`, `t.timeAt(v)`, `track.keyframes(…)` |
+| `within(t, a, b)`, `timeAt(t, v)`, `keyframes(…)` | `t.window(a, b)`, `t.timeAt(v)`, `track([[time, value, curve?], …])` |
 | `blob(points, { round })` | `spline(points, { closed: true, tension })` |
 | `linear.across(…)`, `radial.across(…)` | `linear(…)`, `radial(…)` |
 

@@ -616,7 +616,7 @@ const trackOf = <T, U>({ initial, moves, period }: Plan<T>, pick: (value: T) => 
   const start = pick(initial);
 
   let current = start;
-  let made: Track<U> = track<U>(start);
+  let made: Track<U> = track<U>(goal(start));
   let steps = 0;
 
   for (const move of moves) {

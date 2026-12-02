@@ -989,7 +989,7 @@ const rangeOfSpan = (start: number, over: number): Hint => ({
 });
 
 /**
- * A signal per step of a `track(…).to(v, span(a, b), { curve: ease.out }).rewind(d)` and per frame of `track.keyframes(…)`: a `to` or
+ * A signal per step of a `track(…).to(v, span(a, b), { curve: ease.out }).rewind(d)` and per frame of `track([[time, value, curve?], …])`: a `to` or
  * `set` with a literal span is a span, a `rewind` is its duration, a frame is its time. A literal number or color
  * target and a literal curve are deep signals of their own, `<step>.target` and `<step>.ease`, named by the step.
  * A step with anything but literals for its time makes none.
@@ -1004,7 +1004,7 @@ const chainSignals = (
   root.cursor().iterate((ref) => {
     const callee = ref.name === "CallExpression" ? calleeOf(src, ref.node) : "";
 
-    if (callee !== "track" && callee !== "track.keyframes") {
+    if (callee !== "track") {
       return undefined;
     }
     const { top, calls } = chainOf(src, ref.node);
@@ -1060,8 +1060,11 @@ const chainSignals = (
       }
     };
 
-    if (callee === "track.keyframes") {
-      const frames = itemsOf(itemsOf(ref.node.getChild("ArgList"))[0] ?? null);
+    const list = itemsOf(ref.node.getChild("ArgList"))[0];
+
+    // A list of frames, each an array, is keyframes; `track([0, 0])` is a point.
+    if (list?.name === "ArrayExpression" && itemsOf(list)[0]?.name === "ArrayExpression") {
+      const frames = itemsOf(list);
 
       frames.forEach((frame, i) => {
         const [time, value, curve] = itemsOf(frame);

@@ -90,7 +90,7 @@ const TREE = grow([0, 0], 0, 112, 30, 0);
 const sway = (level: number, strength: number) => {
   const lag = required(SWAY[level]) * 0.35;
 
-  return track.keyframes([
+  return track([
     [0, 0],
     [1.4 + lag, strength],
     [3.9 + lag, -strength * 0.7],
@@ -164,7 +164,7 @@ const grassLayer = (seed: number, count: number, y: number, fill: Color, lean: n
   group(
     {
       key: seed,
-      skew: track.keyframes([
+      skew: track([
         [0, 0],
         [1.8 + seed * 0.3, lean],
         [4.2 + seed * 0.3, -lean * 0.6],
