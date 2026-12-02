@@ -99,8 +99,8 @@ export type NoteLabels = typeof NoteLabels.Type;
 /** The ids of the highlight layers that a note label stands for. */
 export const NOTE_LABELS = ["roots", "degrees", "positions"] as const;
 
-/** The sidebar's tabs: what is under the playhead, how to practice it, and the agent. */
-export const SideTab = Schema.Literals(["harmony", "practice", "agent"]);
+/** The sidebar's tabs: what is under the playhead, how to practice it, how the tab is drawn, and the agent. */
+export const SideTab = Schema.Literals(["harmony", "practice", "display", "agent"]);
 export type SideTab = typeof SideTab.Type;
 
 /** The sidebar beside the score: open or folded to its rail, how wide it is open, and the tab it is on. */
@@ -161,8 +161,6 @@ export const TabPlayerModel = Schema.Struct({
   side: Sidebar,
   /** The sidebar has been read from storage, so it may be kept from now on. */
   restored: Schema.Boolean,
-  /** The Display section of the Practice tab is open. */
-  displayOpen: Schema.Boolean,
   menu: ContextMenuState,
   /** Whether the Cmd-K input is open, and what is typed in it. */
   asking: Schema.Boolean,
@@ -203,7 +201,6 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   MovedRateSlider: { rate: Schema.Finite },
   /** What the notes of the score say: fret numbers, or a highlight over them. */
   ChoseNoteLabels: { labels: NoteLabels },
-  ClickedDisplayFold: {},
   /** A drill was resumed: its mix is now the page's. */
   AppliedDrill: { sound: SoundSettings },
   ClickedSoundPreset: { preset: PresetId },
@@ -350,7 +347,6 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   popup: null,
   side: { open: true, width: SIDEBAR_WIDTH.initial, tab: "harmony" },
   restored: false,
-  displayOpen: false,
   menu: { open: false, target: null, query: "" },
   asking: false,
   askText: "",

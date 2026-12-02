@@ -22,6 +22,7 @@ import { SelectionBar } from "../bar/SelectionBar.ts";
 import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { Takes } from "../bar/Takes.ts";
 import { Agent, CONNECT_AGENT } from "../side/Agent.ts";
+import { Display } from "../side/Display.ts";
 import { keepSidebar, storedSidebar } from "../side/persist.ts";
 import { Practice } from "../side/Practice.ts";
 import { Sidebar } from "../side/Sidebar.ts";
@@ -657,7 +658,6 @@ export const TabPlayer = TabPlayerDef.make({
             ...(labels === "frets" ? [] : [{ id: labels, span: "all" as const }]),
           ],
         }),
-      ClickedDisplayFold: () => $.evolve({ displayOpen: !model.displayOpen }),
       AppliedDrill: ({ sound }) => hear(sound),
       ClickedSoundPreset: ({ preset }) => hear(withPreset(model.sound, preset)),
       ChangedBand: ({ band }) => hear({ ...model.sound, band }),
@@ -1076,8 +1076,6 @@ export const TabPlayer = TabPlayerDef.make({
       passage: label,
       loop: piece && model.loop ? spanLabel(piece, model.loop) : undefined,
       textLabel: label ?? "the piece",
-      tuning: piece ? tuningNames(piece.tuning) : [],
-      bpm: piece?.tempo ?? 100,
       drills:
         piece &&
         Drills(h, {
@@ -1103,9 +1101,11 @@ export const TabPlayer = TabPlayerDef.make({
               harmony: sideHarmony,
             })
           : h.div.class("side-section")
-        : model.side.tab === "agent"
-          ? Agent(h, model, label)
-          : null;
+        : model.side.tab === "display"
+          ? Display(h, { model, tuning: piece ? tuningNames(piece.tuning) : [] })
+          : model.side.tab === "agent"
+            ? Agent(h, model, label)
+            : null;
 
     return h.div
       .class(

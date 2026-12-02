@@ -2455,11 +2455,12 @@ button.row:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The open sidebar's top strip: the very first thing in it, so the tabs carry the top edge's own padding. */
 .side-tabs {
   display: flex;
   flex: none;
   gap: 16px;
-  padding: 0 16px;
+  padding: 6px 16px 0;
   border-bottom: 1px solid var(--hair);
 }
 .side-tab {
@@ -2773,24 +2774,6 @@ button.row:hover {
 }
 .side-rows .row .muted {
   margin-left: auto;
-}
-.side-fold {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.side-fold .icon {
-  color: var(--muted);
-  transition: transform var(--ease);
-}
-.side-fold[aria-expanded="true"] .icon {
-  transform: rotate(180deg);
 }
 .side-display {
   display: flex;

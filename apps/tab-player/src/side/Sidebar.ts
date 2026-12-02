@@ -22,14 +22,16 @@ const TABS: ReadonlyArray<{
 }> = [
   { tab: "harmony", label: "Harmony", icon: "harmony" },
   { tab: "practice", label: "Practice", icon: "practice" },
+  { tab: "display", label: "Display", icon: "sliders" },
   { tab: "agent", label: "Agent", icon: "sparkle" },
 ];
 
 /**
- * The sidebar beside the score, docked on the right: the piece's title and library, a tab for what is under the playhead,
- * one for practice and one for the agent. Folded, it is a rail of icons that open it on their tab. One element holds both,
- * so what must outlive a fold (a drill's tempo ramp) stays mounted: the Practice tab's content is
- * always built, and hidden when it is not on view. The Harmony and Agent tabs build only while on view.
+ * The sidebar beside the score, docked on the right: the tabs at its very top, then the piece's title and library. A tab
+ * for what is under the playhead, one for practice, one for how the tab is drawn and one for the agent. Folded, it is a
+ * rail of icons that open it on their tab. One element holds both, so what must outlive a fold (a drill's tempo ramp)
+ * stays mounted: the Practice tab's content is always built, and hidden when it is not on view. The other tabs build only
+ * while on view.
  */
 export const Sidebar = <const Body extends Child<unknown>, const Practice extends Child<unknown>>(
   h: H,
@@ -39,7 +41,7 @@ export const Sidebar = <const Body extends Child<unknown>, const Practice extend
     /** The library's toggle and the piece's menu, which the product fills. */
     readonly lead: Child;
     readonly tail: Child;
-    /** The content of the Harmony or Agent tab, whichever is on view. */
+    /** The content of the Harmony, Display or Agent tab, whichever is on view. */
     readonly body: Body;
     /** The content of the Practice tab. */
     readonly practice: Practice;
@@ -94,33 +96,7 @@ export const Sidebar = <const Body extends Child<unknown>, const Practice extend
               ),
             ),
           ),
-        // The header is the rail's top and bottom too: folded, its title, menu and fold button give way to the tab icons.
-        h.header.class("side-head").children(
-          h.span.class("side-lead").children(lead),
-          h.h2.class("side-title").attrs({ title }).children(title),
-          status,
-          h.span.class("side-tail").children(tail),
-          h.span.class("side-collapse").children(
-            IconButton(h, {
-              label: "Fold the sidebar",
-              icon: "next",
-              onClick: TabPlayerMessage.ClickedCollapseSide(),
-            }),
-          ),
-        ),
-        h.nav.class("rail-tabs").children(
-          TABS.map((each) =>
-            h.button
-              .key(each.tab)
-              .class("ib")
-              .attrs({ type: "button", title: each.label, "aria-label": each.label })
-              .on("click", TabPlayerMessage.ClickedSideTab({ tab: each.tab }))
-              .children(
-                Icon(h, each.icon),
-                each.tab === "agent" && h.i.class("dot", model.agents.length > 0 && "on"),
-              ),
-          ),
-        ),
+        // The tabs come first: the open sidebar's top strip, and the rail's icons when it is folded.
         h.div
           .class("side-tabs")
           .attrs({ role: "tablist" })
@@ -138,6 +114,33 @@ export const Sidebar = <const Body extends Child<unknown>, const Practice extend
                 .children(each.label),
             ),
           ),
+        h.nav.class("rail-tabs").children(
+          TABS.map((each) =>
+            h.button
+              .key(each.tab)
+              .class("ib")
+              .attrs({ type: "button", title: each.label, "aria-label": each.label })
+              .on("click", TabPlayerMessage.ClickedSideTab({ tab: each.tab }))
+              .children(
+                Icon(h, each.icon),
+                each.tab === "agent" && h.i.class("dot", model.agents.length > 0 && "on"),
+              ),
+          ),
+        ),
+        // The header is the rail's top and bottom too: folded, its title, menu and fold button give way to the tab icons.
+        h.header.class("side-head").children(
+          h.span.class("side-lead").children(lead),
+          h.h2.class("side-title").attrs({ title }).children(title),
+          status,
+          h.span.class("side-tail").children(tail),
+          h.span.class("side-collapse").children(
+            IconButton(h, {
+              label: "Fold the sidebar",
+              icon: "next",
+              onClick: TabPlayerMessage.ClickedCollapseSide(),
+            }),
+          ),
+        ),
         problem !== undefined &&
           h.p.class("side-alert").attrs({ role: "alert", title: problem }).children(problem),
         h.div.class("side-body").children(
