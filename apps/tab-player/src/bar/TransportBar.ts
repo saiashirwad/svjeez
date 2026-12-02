@@ -10,6 +10,36 @@ import { stepOf } from "../ui/keys.ts";
 import { ScrollStrip } from "../ui/strip.ts";
 import { bindings } from "../stage/bindings.ts";
 
+const chordFit = new WeakMap<object, number>();
+
+/**
+ * The width the chord readout needs for the widest "chord → next" pair in the piece, measured once per piece, so the
+ * song map beside it doesn't move as the chords change.
+ */
+const widestReadout = (changes: ReadonlyArray<{ chord: string }>) => {
+  const known = chordFit.get(changes);
+
+  if (known !== undefined) {
+    return known;
+  }
+  const canvas = document.createElement("canvas").getContext("2d");
+  const family = getComputedStyle(document.body).fontFamily;
+  const chords = [...new Set(changes.flatMap(({ chord }) => (chord === "-" ? [] : [chord])))];
+  const width = (text: string, font: string) => {
+    if (!canvas) {
+      return text.length * 9;
+    }
+    canvas.font = `${font} ${family}`;
+    return canvas.measureText(text).width;
+  };
+  const widest = Math.max(0, ...chords.map((chord) => width(chordText(chord), "600 15px")));
+  const next = Math.max(0, ...chords.map((chord) => width(`→ ${chordText(chord)}`, "400 12px")));
+  const fit = Math.ceil(widest + 8 + next);
+
+  chordFit.set(changes, fit);
+  return fit;
+};
+
 /** Scrolls the chart so the measure playing shows in the middle, as it opens. */
 const RevealNow = Mount.make("RevealNow", {}, (node: HTMLElement) =>
   Effect.sync(() => {
@@ -304,7 +334,7 @@ export const TransportBar = Html.component({
             // The chord in effect, large, and the next one after it.
             h.div
               .class("now-chord", playing && "playing")
-              .attr("aria-label", "Chord")
+              .attrs({ "aria-label": "Chord", style: `width: ${widestReadout(changes)}px` })
               .children(
                 now && h.b.children(chordText(now)),
                 next && h.span.class("muted").children(`→ ${chordText(next)}`),
