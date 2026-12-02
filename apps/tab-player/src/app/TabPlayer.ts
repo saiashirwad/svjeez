@@ -1064,8 +1064,10 @@ export const TabPlayer = TabPlayerDef.make({
       model.side.open && model.side.tab === "harmony" && model.study === null && piece && drawn
         ? harmonyOf(model, shown?.piece ?? piece, drawn.score, drawn.tuning)
         : undefined;
-    const sideMarks = (sideHarmony?.study.marks ?? []).map((mark) =>
-      mark.kind === "picked" ? { ...mark, color: "var(--text)" } : mark,
+    const sideMarks = (sideHarmony?.study.marks ?? []).flatMap((mark) =>
+      mark.kind === "picked"
+        ? []
+        : [mark.kind === "shape" ? { ...mark, color: "var(--select)" } : mark],
     );
     const sidePractice = Practice(h, {
       model,
