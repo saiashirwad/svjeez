@@ -1,14 +1,16 @@
 import { SceneError } from "../model/scene-error";
-import type { Font } from "../font/font";
 import { valueAt } from "../model/sample";
 import { ease } from "../model/time";
 import type { Seconds } from "../model/time";
-import type { Animated, Box, Face, Geometry, Key, Layer, Paint, SceneNode } from "../model/ir";
+import type { Animated, Box, Geometry, Key, Layer, SceneNode, Vec } from "../model/ir";
 import type { Mix } from "../model/steps";
+import type { Span } from "./span";
 import type { Anim } from "./track";
-import { changesOf, flatten, isCount, placed } from "./count";
-import type { TextContent, Tick } from "./count";
-import { advancesIn, layoutRuns, setRun } from "./text";
+import type { TextChild } from "./nodes";
+import { changesOf } from "./count";
+import type { Tick } from "./count";
+import { joined, metricsOf, paintsIn, placed, runsOf, widthOf } from "./live";
+import type { Piece, RunLook } from "./live";
 
 /**
  * How typed() cuts text into what it shows one at a time: the units, in order, which join back into the text.
@@ -38,22 +40,41 @@ export interface TypedOptions {
   readonly caret?: boolean | Caret;
 }
 
+const isTiming = (value: Span | TypedOptions | undefined): value is Span =>
+  value !== undefined && "start" in value;
+
 export interface Typed {
   readonly kind: "typed";
-  readonly value: Anim<string>;
+  /** A string track, or the words to type (strings and runs) over `timing`. */
+  readonly content: Anim<string> | TextChild;
+  readonly timing: Span | undefined;
   readonly by: Split;
   readonly caret: Caret | undefined;
 }
 
 /**
- * Text that is typed out as a string track moves: each `.to(next, span(…))` erases back to what the two strings share,
- * then types the rest, a unit at a time (`by`: `"chars"`, `"words"` or a split of your own), the span's curve pacing them.
- * A string track's steps are linear unless given a curve.
+ * Text that is typed out a unit at a time, anywhere inside a `text()` or `run()`, next to strings, runs and other
+ * typed()s or count()s: what follows it moves as it types.
+ *
+ * Give it words and the span (or timeline stage) they are typed over; the words may hold `run()`s, which keep their style:
+ *
+ *     text({ font: mono, size: 14, fill: ink }, [run({ fill: green }, "$ "), typed("ship deploy --prod", t.type)]);
+ *     text({ font: mono, size: 14 }, typed([run({ fill: green }, "$ "), "ship deploy"], t.type, { caret: true }));
+ *
+ * Or give it a string track: each `.to(next, span(…))` erases back to what the two strings share, then types the rest,
+ * a unit at a time (`by`: `"chars"`, `"words"` or a split of your own), the span's curve pacing them. A string track's
+ * steps are linear unless given a curve.
  *
  *     const title = track("").to("Save drafts", span(0.2, 1)).to("Save offline", span(2, 0.8));
  *     text({ font: inter, size: 14, fill: ink }, typed(title, { by: "words", caret: true }));
  */
-export const typed = (value: Anim<string>, { by = "chars", caret }: TypedOptions = {}): Typed => {
+export function typed(
+  content: Anim<string> | TextChild,
+  ...rest: [timing: Span, options?: TypedOptions] | [options?: TypedOptions]
+): Typed {
+  const [first, second] = rest;
+  const timing = isTiming(first) ? first : undefined;
+  const { by = "chars", caret } = (isTiming(first) ? second : first) ?? {};
   const split = by === "chars" ? chars : by === "words" ? words : by;
 
   if (typeof split !== "function") {
@@ -65,11 +86,12 @@ export const typed = (value: Anim<string>, { by = "chars", caret }: TypedOptions
 
   return {
     kind: "typed",
-    value,
+    content,
+    timing,
     by: split,
     caret: caret === true ? {} : caret === false || caret === undefined ? undefined : caret,
   };
-};
+}
 
 export const isTyped = (value: unknown): value is Typed =>
   typeof value === "object" && value !== null && "kind" in value && value.kind === "typed";
@@ -141,50 +163,6 @@ export const typing = (by: Split): Mix<string> => {
   };
 };
 
-/** The strings a text() types: what it holds before its typed() (which is last), and the typed() itself. */
-export interface Typing {
-  readonly before: string;
-  readonly typed: Typed;
-}
-
-export const typingIn = (content: TextContent, where: string): Typing | undefined => {
-  const items = flatten(content);
-  const found = items.filter(isTyped);
-
-  const [first] = found;
-  if (!first) {
-    return undefined;
-  }
-
-  if (found.length > 1) {
-    throw new SceneError(
-      `${where} holds ${found.length} typed()s, and a text() types one string.`,
-      "Make one track go through each edit in turn, or give each its own text().",
-    );
-  }
-  const at = items.indexOf(first);
-
-  if (at !== items.length - 1) {
-    throw new SceneError(
-      `${where} has words after its typed(), which would move as it types.`,
-      "Put typed() last, and the words after it in a text() of their own.",
-    );
-  }
-
-  const before = items.slice(0, at);
-
-  if (!before.every((item): item is string => typeof item === "string")) {
-    throw new SceneError(
-      before.some(isCount)
-        ? `${where} both counts and types. A text() does one or the other.`
-        : `${where} types, so it holds strings before its typed() and no run()s.`,
-      "Style the whole text(), or put the styled words in a text() beside it.",
-    );
-  }
-
-  return { before: before.join(""), typed: first };
-};
-
 /** Every change of the typed text over the scene, from the lane its track lowered to. */
 export const typedTicks = (
   value: Animated<string>,
@@ -210,24 +188,6 @@ export const typedTicks = (
 
   return ticks;
 };
-
-export interface TypedLook {
-  readonly key: string;
-  readonly where: string;
-  readonly font: Font;
-  readonly face: Face;
-  readonly size: number;
-  readonly spacing: number;
-  readonly fill: (box: Box) => Animated<Paint>;
-  /** The caret's own opacity, lowered, when it has one. */
-  readonly caret?: Animated<number>;
-}
-
-export interface TypedNodes {
-  readonly box: Box;
-  readonly baseline: number;
-  readonly node: SceneNode;
-}
 
 /** Half a blink: the caret is on this long, then off this long, while nothing is typed. */
 const BLINK = 0.5;
@@ -348,29 +308,71 @@ const branchesOf = (ticks: ReadonlyArray<Tick>): Branches => {
   return { texts, shows };
 };
 
+/** How a typed text is cut into styles: each part styles the text up to its `end` (a length in UTF-16 code units). */
+export interface Part {
+  readonly end: number;
+  readonly look: RunLook;
+  readonly spacing: number;
+}
+
+/** `text`, which is the start of what is typed, as the pieces the parts style. */
+export const slicedBy = (text: string, parts: ReadonlyArray<Part>): Array<Piece> => {
+  let from = 0;
+
+  return parts.flatMap(({ end, look, spacing }) => {
+    const to = Math.min(end, text.length);
+    const words = text.slice(from, to);
+
+    from = Math.max(from, to);
+
+    return words === "" ? [] : [{ text: words, look, spacing }];
+  });
+};
+
+export interface TypedLook {
+  readonly key: string;
+  readonly where: string;
+  readonly size: number;
+  /** What is drawn before the typed text, in step with it: the words that come right before a typed(). */
+  readonly lead: ReadonlyArray<Piece>;
+  readonly parts: ReadonlyArray<Part>;
+  readonly caret: Caret | undefined;
+  /** The caret's own opacity, lowered, when it has one. */
+  readonly caretOpacity?: Animated<number>;
+}
+
+/** What a live text needs of one of its parts: how wide it is at each tick, and how to draw it where the line puts it. */
+export interface Built {
+  readonly top: number;
+  readonly height: number;
+  /** Extra room to the right that the part's mark takes, such as a caret. */
+  readonly spare: number;
+  readonly ticks: ReadonlyArray<Tick> | undefined;
+  readonly width: (text: string) => number;
+  /** What the part shows when its text is `text`, caret aside. */
+  readonly shown: (text: string) => string;
+  readonly node: (at: Animated<Vec>) => SceneNode;
+}
+
 /**
- * A typing `text()` as nodes: each longest text it shows is drawn once, whole, and clipped to as much of it as is typed,
- * the clip stepping from keystroke to keystroke. Texts that share a start draw it in the same place, so an edit that
- * erases back to it and types something else switches from one to the other without a glyph moving. A caret, when asked
- * for, steps to the end of the text.
+ * A typing part of a text as nodes: each longest text it shows is drawn once, whole, and clipped to as much of it as is
+ * typed, the clip stepping from keystroke to keystroke. Texts that share a start draw it in the same place, so an edit
+ * that erases back to it and types something else switches from one to the other without a glyph moving. A caret, when
+ * asked for, steps to the end of the text.
  */
-export const typedNodes = (
+export const typedSegment = (
   look: TypedLook,
-  { before, typed: { caret } }: Typing,
   ticks: ReadonlyArray<Tick>,
   duration: Seconds,
-): TypedNodes => {
-  const { key, where, font, face, size, spacing, fill } = look;
-  const piece = (text: string) => ({ text, face: font, style: undefined, spacing });
-  const probe = layoutRuns(font, [piece("0")], where, { size });
-  const [probeLine] = probe.lines;
-  if (!probeLine) {
-    throw new SceneError(`${where} has no probe line for its caret.`);
-  }
-  const top = probeLine.at[1];
-  const height = probe.box.height;
-
+): Built => {
+  const { key, where, size, lead, parts, caret } = look;
+  const { top, height } = metricsOf(
+    [...lead, ...parts].map((each) => each.look),
+    size,
+    where,
+  );
   const widths = new Map<string, number>();
+  const piecesOf = (text: string): Array<Piece> => [...lead, ...slicedBy(text, parts)];
 
   const width = (text: string): number => {
     const known = widths.get(text);
@@ -378,7 +380,7 @@ export const typedNodes = (
     if (known !== undefined) {
       return known;
     }
-    const measured = advancesIn(piece(text), size, where).reduce((sum, each) => sum + each, 0);
+    const measured = widthOf(piecesOf(text), size, where);
 
     widths.set(text, measured);
 
@@ -386,9 +388,7 @@ export const typedNodes = (
   };
 
   const thick = Math.max(1, Math.round(size * 0.08 * 100) / 100);
-  const reach = Math.max(width(before), ...ticks.map(({ text }) => width(before + text)));
-  const box: Box = { x: 0, y: 0, width: reach + (caret ? thick : 0), height };
-  const paint = fill(box);
+  const reach = Math.max(width(""), ...ticks.map(({ text }) => width(text)));
   const { texts, shows } = branchesOf(ticks);
   const down = size / 2;
 
@@ -403,83 +403,83 @@ export const typedNodes = (
     closed: true,
   });
 
-  const words = texts.map((text, b): SceneNode => {
-    const run = setRun(piece(before + text), [0, top], size, where);
+  const node = (at: Animated<Vec>): SceneNode => {
+    const box: Box = { x: 0, y: 0, width: reach + (caret ? thick : 0), height };
+    const paint = paintsIn(box);
 
-    const rights = ticks.map(({ t, text: shown }, i) => ({
-      t,
-      right: shows[i] === b ? Math.round(width(before + shown) * 1000) / 1000 : 0,
-    }));
+    const words = texts.map((text, b): SceneNode => {
+      const rights = ticks.map(({ t, text: shown }, i) => ({
+        t,
+        right: shows[i] === b ? Math.round(width(shown) * 1000) / 1000 : 0,
+      }));
+
+      return {
+        kind: "text",
+        key: texts.length === 1 ? `${key}/words` : `${key}/words${b + 1}`,
+        box,
+        at: [0, 0],
+        origin: [0, 0],
+        layers: [],
+        effects: [],
+        clip: steppedClip(rights, window),
+        size,
+        lines: [{ at: [0, top], runs: runsOf(piecesOf(text), [0, top], size, where, paint) }],
+      };
+    });
+
+    const last = parts.at(-1);
+
+    const cursor: Array<SceneNode> =
+      caret && last
+        ? [
+            {
+              kind: "shape",
+              key: `${key}/caret`,
+              box: { x: 0, y: 0, width: thick, height },
+              at: placed(ticks, ({ text }) => [width(text), 0]),
+              origin: [0, 0],
+              layers: [
+                ...(caret.blink === false ? [] : [still(blinking(ticks, duration))]),
+                ...(look.caretOpacity === undefined ? [] : [still(look.caretOpacity)]),
+              ],
+              effects: [],
+              geometry: {
+                kind: "points",
+                points: [
+                  [0, 0],
+                  [thick, 0],
+                  [thick, height],
+                  [0, height],
+                ],
+                closed: true,
+              },
+              fill: paint(last.look),
+            },
+          ]
+        : [];
 
     return {
-      kind: "text",
-      key: texts.length === 1 ? `${key}/words` : `${key}/words${b + 1}`,
-      box,
-      at: [0, 0],
-      origin: [0, 0],
-      layers: [],
-      effects: [],
-      clip: steppedClip(rights, window),
-      size,
-      lines: [
-        {
-          at: [0, top],
-          runs: [
-            {
-              text: run.text,
-              at: run.at,
-              advances: run.advances,
-              ...(spacing && { letterSpacing: spacing }),
-              face,
-              fill: paint,
-              ...(run.outline && { outline: run.outline }),
-            },
-          ],
-        },
-      ],
-    };
-  });
-
-  const cursor: Array<SceneNode> = caret
-    ? [
-        {
-          kind: "shape",
-          key: `${key}/caret`,
-          box: { x: 0, y: 0, width: thick, height },
-          at: placed(ticks, (text) => [width(before + text), 0]),
-          origin: [0, 0],
-          layers: [
-            ...(caret.blink === false ? [] : [still(blinking(ticks, duration))]),
-            ...(look.caret === undefined ? [] : [still(look.caret)]),
-          ],
-          effects: [],
-          geometry: {
-            kind: "points",
-            points: [
-              [0, 0],
-              [thick, 0],
-              [thick, height],
-              [0, height],
-            ],
-            closed: true,
-          },
-          fill: paint,
-        },
-      ]
-    : [];
-
-  return {
-    box,
-    baseline: top,
-    node: {
       kind: "group",
       key: `${key}/typed`,
       box,
-      at: [0, 0],
+      at,
       origin: [0, 0],
       layers: [],
       effects: [],
       children: [...words, ...cursor],
-    },
+    };
+  };
+
+  return {
+    top,
+    height,
+    spare: caret ? thick : 0,
+    ticks,
+    width,
+    shown: (text) =>
+      joined(piecesOf(text))
+        .map((piece) => piece.text)
+        .join(""),
+    node,
   };
 };

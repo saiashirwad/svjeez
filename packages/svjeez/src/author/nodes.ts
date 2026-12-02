@@ -13,7 +13,8 @@ import { isWhen } from "./span";
 import type { When } from "./span";
 import type { Anim, Layers } from "./track";
 import type { Effect } from "./effects";
-import type { TextContent } from "./count";
+import type { Count, TextContent } from "./count";
+import type { Typed } from "./typed";
 import { isDerived } from "./derived";
 import { snapshotProvided, withProvided } from "./expand";
 import { scopeId, scopeNow, within } from "./scope";
@@ -134,6 +135,8 @@ export type TextChild =
   | string
   | number
   | SceneElement
+  | Count
+  | Typed
   | false
   | null
   | undefined

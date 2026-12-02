@@ -1,16 +1,11 @@
 import { SceneError } from "../model/scene-error";
-import type { Font } from "../font/font";
 import { blendNumber, valueAt } from "../model/sample";
 import { isLane } from "../model/lane";
-import { ease } from "../model/time";
 import type { Seconds } from "../model/time";
 import type {
   Animated,
   Box,
-  Face,
   Geometry,
-  Key,
-  Paint,
   SceneNode,
   TextLine,
   TextNode,
@@ -21,10 +16,11 @@ import type { Anim, Track } from "./track";
 import type { Derived } from "./derived";
 import type { SceneElement, TextChild } from "./nodes";
 import { layoutRuns } from "./text";
-import type { TextAlign } from "./text";
 import { isTyped } from "./typed";
-import type { Typed } from "./typed";
-import { isArray, isObject, isString } from "../model/guards";
+import type { Built, Typed } from "./typed";
+import { linesOf as plainLines, metricsOf, paintsIn, placed, widthOf } from "./live";
+import type { Piece, RunLook } from "./live";
+import { isArray, isObject } from "../model/guards";
 
 /** How a number is written: any function from the number to its text. */
 export type NumberFormat = (value: number) => string;
@@ -54,8 +50,8 @@ export interface Count {
   readonly rate: number;
 }
 
-/** What a `text()` holds: strings and runs; a count(), typed() or string track, alone; or a list of these. */
-export type TextContent = TextChild | Count | Typed | Track<string> | ReadonlyArray<TextContent>;
+/** What a `text()` holds: strings, runs, count()s and typed()s, or a string track alone. */
+export type TextContent = TextChild | Track<string> | ReadonlyArray<TextContent>;
 
 export const count = (value: Anim<number>, options: CountOptions = {}): Count => ({
   kind: "count",
@@ -129,12 +125,6 @@ export const numeral = (options: NumeralOptions = {}): NumberFormat => {
   };
 };
 
-export interface Counting {
-  readonly before: string;
-  readonly count: Count;
-  readonly after: string;
-}
-
 export const isWords = (content: TextContent): content is string | number =>
   typeof content === "string" || typeof content === "number";
 
@@ -159,48 +149,6 @@ export const flatten = (content: TextContent): Array<Item> => {
   }
 
   return [content];
-};
-
-export const countingIn = (content: TextContent, where: string): Counting | undefined => {
-  const items = flatten(content);
-  const counts = items.filter(isCount);
-  const [count] = counts;
-
-  if (!count) {
-    return undefined;
-  }
-
-  if (counts.length > 1) {
-    throw new SceneError(
-      `${where} holds ${counts.length} count()s, and a text() counts one number.`,
-      'Give each number a text() of its own, side by side in a stack({ direction: "row" }).',
-    );
-  }
-
-  if (items.some(isTyped)) {
-    throw new SceneError(
-      `${where} both counts and types. A text() does one or the other.`,
-      "Style the whole text(), or put the styled words in a text() beside it.",
-    );
-  }
-
-  if (items.some((item) => !isString(item) && !isCount(item))) {
-    throw new SceneError(
-      `${where} counts, so it holds strings around its count() and no run()s.`,
-      "Style the whole text(), or put the styled words in a text() beside it.",
-    );
-  }
-  const at = items.indexOf(count);
-  const [before, after] = [items.slice(0, at).join(""), items.slice(at + 1).join("")];
-
-  if (/\n/.test(before + after)) {
-    throw new SceneError(
-      `${where} counts, and a counting text() draws one line, but its words hold a line break.`,
-      "Put the other lines in a text() of their own.",
-    );
-  }
-
-  return { before, count, after };
 };
 
 export interface Tick {
@@ -330,65 +278,32 @@ export const changesOf = (
 export interface CountLook {
   readonly key: string;
   readonly where: string;
-  readonly font: Font;
-  readonly face: Face;
   readonly size: number;
-  readonly align: TextAlign;
-  readonly fill: (box: Box) => Animated<Paint>;
+  /** How the digits are drawn. */
+  readonly look: RunLook;
+  /** What is drawn before the number, and after it, as it moves. */
+  readonly lead: ReadonlyArray<Piece>;
+  readonly trail: ReadonlyArray<Piece>;
 }
-
-export interface Counted {
-  readonly box: Box;
-  readonly baseline: number;
-  readonly node: SceneNode;
-}
-
-const rounded = (n: number): number => Math.round(n * 1000) / 1000 || 0;
 
 const sum = (values: ReadonlyArray<number>): number =>
   values.reduce((total, each) => total + each, 0);
 
-/** A position that steps with the text shown, held between ticks. */
-export const placed = (ticks: ReadonlyArray<Tick>, place: (text: string) => Vec): Animated<Vec> => {
-  const keys: Array<Key<Vec>> = [];
-
-  for (const { t, text } of ticks) {
-    const [x, y] = place(text);
-    const value: Vec = [rounded(x), rounded(y)];
-    const last = keys.at(-1);
-
-    if (last && last.value[0] === value[0] && last.value[1] === value[1]) {
-      continue;
-    }
-    keys.push(last ? { t, value, ease: ease.hold } : { t, value });
-  }
-
-  const [first, second, ...rest] = keys;
-  if (!first) {
-    throw new SceneError("A counting position needs at least one tick.");
-  }
-
-  return second ? { kind: "lane", keys: [first, second, ...rest] } : first.value;
-};
-
-export const countedNodes = (
-  look: CountLook,
-  { before, after }: Counting,
+/**
+ * A counting part of a text as nodes: a column of digits for each place, each a strip that rolls to the digit it shows,
+ * clipped to the line. The words before and after the number sit in the same group and move with it as it grows.
+ */
+export const countSegment = (
+  { key, where, size, look, lead, trail }: CountLook,
   ticks: ReadonlyArray<Tick>,
-): Counted => {
-  const { key, where, font, face, size, align, fill } = look;
+): Built => {
+  const { font, face } = look;
   const width = (text: string): number => font.measure(text, size);
 
   const laid = (text: string) =>
     layoutRuns(font, [{ text, face: font, style: undefined }], where, { size });
 
-  const probe = laid("0");
-  const [probeLine] = probe.lines;
-  if (!probeLine) {
-    throw new SceneError(`count() in ${where} could not lay out a digit.`);
-  }
-  const top = probeLine.at[1];
-  const height = probe.box.height;
+  const { top, height } = metricsOf([look], size, where);
   const step = Math.ceil(height + size / 2);
 
   // eslint-disable-next-line typescript/no-misused-spread -- Measure each decimal digit's glyph separately.
@@ -415,122 +330,127 @@ export const countedNodes = (
     ),
   );
 
-  const [lead, tail] = [width(before), width(after)];
-  const full = lead + sum(widths) + tail;
-  const right = full - tail;
-  const share = { start: 0, center: 0.5, end: 1 }[align];
+  const [before, after] = [widthOf(lead, size, where), widthOf(trail, size, where)];
+  const full = before + sum(widths) + after;
+  const right = full - after;
 
   const lefts = widths.map((_, j) => right - sum(widths.slice(0, j + 1)));
   const numberWidth = (text: string): number => sum(widths.slice(0, characters(text).length));
 
-  const shift = (text: string): number => -(full - (lead + numberWidth(text) + tail)) * (1 - share);
-  const box: Box = { x: 0, y: 0, width: full, height };
-  const paint = fill(box);
+  /** How far the number group moves left, so the number starts where the words before it end. */
+  const shift = (text: string): number => -(sum(widths) - numberWidth(text));
 
-  const node = (
-    part: string,
-    lines: ReadonlyArray<TextLine>,
-    at: Animated<Vec>,
-    own: Box,
-  ): TextNode => ({
-    kind: "text",
-    key: `${key}/${part}`,
-    box: own,
-    at,
-    origin: [0, 0],
-    layers: [],
-    effects: [],
-    size,
-    lines,
-  });
+  const node = (at: Animated<Vec>): SceneNode => {
+    const box: Box = { x: 0, y: 0, width: full, height };
+    const paint = paintsIn(box)(look);
 
-  const linesOf = (text: string, y: number, dx: number): Array<TextLine> =>
-    laid(text).lines.map((line) => ({
-      at: [line.at[0] + dx, line.at[1] + y],
-      runs: line.runs.map((run): TextRun => ({
-        text: run.text,
-        at: [run.at[0] + dx, run.at[1] + y],
-        advances: run.advances,
-        face,
-        fill: paint,
-        ...(run.outline && { outline: run.outline }),
-      })),
-    }));
-
-  const digits = strips.flatMap((chars, j) => {
-    if (!chars.some((char) => char.trim())) {
-      return [];
-    }
-    const left = lefts[j];
-    const columnWidth = widths[j];
-    if (left === undefined || columnWidth === undefined) {
-      throw new SceneError(`count() in ${where} has no layout for digit column ${j}.`);
-    }
-
-    const lines = chars.flatMap((char, r) =>
-      char.trim() ? linesOf(char, r * step, left + (columnWidth - width(char)) / 2) : [],
-    );
-
-    const at = placed(ticks, (text) => {
-      const char = characters(text)[j];
-
-      return [0, -(char === undefined ? chars.length : chars.indexOf(char)) * step];
+    const part = (
+      name: string,
+      lines: ReadonlyArray<TextLine>,
+      to: Animated<Vec>,
+      own: Box,
+    ): TextNode => ({
+      kind: "text",
+      key: `${key}/${name}`,
+      box: own,
+      at: to,
+      origin: [0, 0],
+      layers: [],
+      effects: [],
+      size,
+      lines,
     });
 
-    return [
-      node(String(j), lines, at, {
-        x: left,
-        y: 0,
-        width: columnWidth,
-        height: (chars.length - 1) * step + height,
-      }),
+    const linesOf = (text: string, y: number, dx: number): Array<TextLine> =>
+      laid(text).lines.map((line) => ({
+        at: [line.at[0] + dx, line.at[1] + y],
+        runs: line.runs.map((run): TextRun => ({
+          text: run.text,
+          at: [run.at[0] + dx, run.at[1] + y],
+          advances: run.advances,
+          face,
+          fill: paint,
+          ...(run.outline && { outline: run.outline }),
+        })),
+      }));
+
+    const digits = strips.flatMap((chars, j) => {
+      if (!chars.some((char) => char.trim())) {
+        return [];
+      }
+      const left = lefts[j];
+      const columnWidth = widths[j];
+      if (left === undefined || columnWidth === undefined) {
+        throw new SceneError(`count() in ${where} has no layout for digit column ${j}.`);
+      }
+
+      const lines = chars.flatMap((char, r) =>
+        char.trim() ? linesOf(char, r * step, left + (columnWidth - width(char)) / 2) : [],
+      );
+
+      const to = placed(ticks, ({ text }) => {
+        const char = characters(text)[j];
+
+        return [0, -(char === undefined ? chars.length : chars.indexOf(char)) * step];
+      });
+
+      return [
+        part(String(j), lines, to, {
+          x: left,
+          y: 0,
+          width: columnWidth,
+          height: (chars.length - 1) * step + height,
+        }),
+      ];
+    });
+
+    const around = (
+      name: string,
+      pieces: ReadonlyArray<Piece>,
+      x: number,
+      to: Animated<Vec>,
+      w: number,
+    ) =>
+      pieces.some((piece) => piece.text.trim())
+        ? [
+            part(name, plainLines(pieces, [x, 0], size, where, paintsIn(box)), to, {
+              x,
+              y: 0,
+              width: w,
+              height,
+            }),
+          ]
+        : [];
+
+    const words = [
+      ...around("before", lead, 0, [0, 0], before),
+      ...around(
+        "after",
+        trail,
+        right,
+        placed(ticks, ({ text }) => [shift(text), 0]),
+        after,
+      ),
     ];
-  });
 
-  const words = [
-    ...(before.trim()
-      ? [
-          node(
-            "before",
-            linesOf(before, 0, 0),
-            placed(ticks, (text) => [right - numberWidth(text) - lead + shift(text), 0]),
-            { x: 0, y: 0, width: lead, height },
-          ),
-        ]
-      : []),
-    ...(after.trim()
-      ? [
-          node(
-            "after",
-            linesOf(after, 0, right),
-            placed(ticks, (text) => [shift(text), 0]),
-            { x: right, y: 0, width: tail, height },
-          ),
-        ]
-      : []),
-  ];
+    const [across, down] = [size, size / 4];
 
-  const [across, down] = [size, size / 4];
+    const clip: Geometry = {
+      kind: "points",
+      points: [
+        [-across, -down],
+        [full + across, -down],
+        [full + across, height + down],
+        [-across, height + down],
+      ],
+      closed: true,
+    };
 
-  const clip: Geometry = {
-    kind: "points",
-    points: [
-      [-across, -down],
-      [full + across, -down],
-      [full + across, height + down],
-      [-across, height + down],
-    ],
-    closed: true,
-  };
-
-  return {
-    box,
-    baseline: top,
-    node: {
+    return {
       kind: "group",
       key: `${key}/digits`,
       box,
-      at: [0, 0],
+      at,
       origin: [0, 0],
       layers: [],
       effects: [],
@@ -540,7 +460,7 @@ export const countedNodes = (
           kind: "group",
           key: `${key}/number`,
           box,
-          at: placed(ticks, (text) => [shift(text), 0]),
+          at: placed(ticks, ({ text }) => [shift(text), 0]),
           origin: [0, 0],
           layers: [],
           effects: [],
@@ -548,6 +468,17 @@ export const countedNodes = (
         },
         ...words,
       ],
-    },
+    };
+  };
+
+  return {
+    top,
+    height,
+    spare: 0,
+    ticks,
+    width: (text) => before + numberWidth(text) + after,
+    shown: (text) =>
+      [...lead, { text, look, spacing: 0 }, ...trail].map((piece) => piece.text).join(""),
+    node,
   };
 };

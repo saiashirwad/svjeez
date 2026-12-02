@@ -2,11 +2,16 @@ import { SceneError } from "../model/scene-error";
 import { Font, FontFamily } from "../font/font";
 import type { FontValue } from "../font/font";
 import type { Face } from "../model/ir";
-import type { LoweredRunProps, RunProps, RunStyle, SceneElement } from "./nodes";
+import type { LoweredRunProps, RunProps, RunStyle, SceneElement, TextChild } from "./nodes";
 import { isCount, isElement, isWords } from "./count";
-import type { TextContent } from "./count";
+import type { Count, TextContent } from "./count";
+import { isDerived } from "./derived";
+import type { Derived } from "./derived";
+import { isTrack } from "./track";
+import type { Anim, Track } from "./track";
 import { isTyped } from "./typed";
-import { isArray } from "../model/guards";
+import type { Typed } from "./typed";
+import { isArray, isObject } from "../model/guards";
 
 export type Asked = RunStyle & Required<Pick<RunStyle, "font">>;
 
@@ -15,6 +20,24 @@ export interface AskedPiece {
   readonly asked: Asked;
   readonly advances?: ReadonlyArray<number>;
 }
+
+/** A count() in the text, in the style around it. */
+export interface AskedCount {
+  readonly count: Count;
+  readonly asked: Asked;
+}
+
+/** A typed() in the text: the track it types, or else the pieces it types over its timing, in the style around it. */
+export interface AskedTyped {
+  readonly typed: Typed;
+  readonly asked: Asked;
+  /** What it types when it has its own timing: a string track, or a plain string that is already typed. */
+  readonly source: string | Track<string> | Derived<string> | undefined;
+  readonly pieces: ReadonlyArray<AskedPiece>;
+}
+
+const isSource = (value: Anim<string> | TextChild): value is Track<string> | Derived<string> =>
+  isObject(value) && (isTrack<unknown>(value) || isDerived<unknown>(value));
 
 const isRun = (
   child: SceneElement,
@@ -68,23 +91,43 @@ const measured = (run: LoweredRunProps, style: Asked, where: string): Array<Aske
   return [{ text: words, asked: over(style, run), advances }];
 };
 
-export const piecesOf = (children: TextContent, style: Asked, where: string): Array<AskedPiece> => {
+/** What a text() holds, in order: strings and runs as styled pieces, count()s and typed()s each in the style around them. */
+export const piecesOf = (
+  children: TextContent,
+  style: Asked,
+  where: string,
+): Array<AskedPiece | AskedCount | AskedTyped> => {
   if (children === undefined || children === null || children === false) {
     return [];
   }
 
   if (isCount(children)) {
-    throw new SceneError(
-      `${where} holds a count() inside a run(), and a count goes straight in its text().`,
-      "Write text({ ... }, count(...)), and style the whole text().",
-    );
+    return [{ count: children, asked: style }];
   }
 
   if (isTyped(children)) {
-    throw new SceneError(
-      `${where} holds a typed() inside a run(), and typed() goes straight in its text().`,
-      "Write text({ ... }, typed(...)), and style the whole text().",
-    );
+    const { content } = children;
+
+    if (isSource(content) || (typeof content === "string" && children.timing === undefined)) {
+      return [{ typed: children, asked: style, source: content, pieces: [] }];
+    }
+    const pieces = piecesOf(content, style, where);
+
+    if (!pieces.every((piece) => "text" in piece && piece.advances === undefined)) {
+      throw new SceneError(
+        `${where} types something other than plain words and run()s: a count(), another typed() or a run() with advances.`,
+        "typed() types strings and run()s; give a count() or a second typed() its own place in the text().",
+      );
+    }
+
+    return [
+      {
+        typed: children,
+        asked: style,
+        source: undefined,
+        pieces: pieces.filter((piece) => "text" in piece),
+      },
+    ];
   }
 
   if (isWords(children)) {

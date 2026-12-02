@@ -77,7 +77,7 @@ Every node is a function call. A leaf takes one props object. A container takes 
 shape({ key: "a", geometry: circle(4), fill })    leaf
 group([a, b])                                     children only
 stack({ gap: 8 }, [title, ...rows.map(row)])      props, then children
-text({ font, size: 12, fill }, ["n = ", count(n)]) text and inline run()s
+text({ font, size: 12, fill }, ["n = ", count(n)]) text, run()s, count() and typed()
 ```
 
 The nodes are `shape`, `text`, `run`, `picture`, `group`, `stack`, `grid`, `center`, `align`, `arrow`, `slot`, `shader`, `rig`, and `sequence`. `key` names a node among its siblings for `morph()` and `ref().part()`; `id` names it for `ref("id")` and the page.

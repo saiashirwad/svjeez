@@ -7,7 +7,6 @@ import {
   morph,
   numeral,
   rect,
-  run,
   scene,
   shape,
   span,
@@ -15,7 +14,7 @@ import {
   text,
   track,
 } from "svjeez";
-import type { SceneElement, TextChild, TextContent, TextProps } from "svjeez";
+import type { SceneElement, TextContent, TextProps } from "svjeez";
 import { renderFrames } from "svjeez/frames";
 import { restyle } from "svjeez/page";
 
@@ -105,7 +104,7 @@ const glyphsAt = (model: Model.Scene, key: string, t: number) => {
   };
 
   for (const child of inner.children) {
-    visit(child, [0, 0]);
+    visit(child, valueAt(inner.at, t, mixVec));
   }
 
   return glyphs.sort((a, b) => a.x - b.x);
@@ -461,35 +460,26 @@ const thrownMisuse = (build: () => SceneElement): SceneError => {
 
 describe("misuse", () => {
   const at = { fileName: "scene.tsx", lineNumber: 9, columnNumber: 5 };
-  // oxlint-disable-next-line unicorn/prefer-structured-clone -- Deliberately strip the branded value through JSON to test runtime validation.
-  const untyped: TextChild = JSON.parse(JSON.stringify(count(1)));
 
   const buildText = (children: TextContent, props: Partial<TextProps> = {}) =>
     remember(text({ key: "n", font: mono, size: 20, fill: "#000000", ...props }, children), at);
 
   test.each([
-    [[count(1), count(2)], {}, 'text() "n" holds 2 count()s, and a text() counts one number.'],
     [
-      ["a", remember(run("b"), at), count(track(0).to(5, span(0, 1)))],
+      ["a\nb", count(track(0).to(5, span(0, 1)))],
       {},
-      'text() "n" counts, so it holds strings around its count() and no run()s.',
-    ],
-    [
-      remember(run(untyped), at),
-      {},
-      'text() "n" holds a count() inside a run(), and a count goes straight in its text().',
-    ],
-    [
-      ["a\nb", count(1)],
-      {},
-      'text() "n" counts, and a counting text() draws one line, but its words hold a line break.',
+      'text() "n" types or counts, and live text is one line, but its words hold a line break.',
     ],
     [
       count(1),
       { width: 40 },
-      'text() "n" counts, and a count doesn\'t wrap, so it takes no width.',
+      'text() "n" types or counts, and live text is one line, so it takes no width.',
     ],
-    [count(1), { fill: undefined }, 'text() "n" counts with no fill, so it paints nothing.'],
+    [
+      count(1),
+      { fill: undefined },
+      'text() "n" draws live text with no fill, so it paints nothing.',
+    ],
     [
       count(track(0).to(Number.NaN, span(0, 1))),
       {},
