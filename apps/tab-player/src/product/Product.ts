@@ -268,7 +268,7 @@ export const Product = ProductDef.make({
                 : $,
     });
   },
-  subscriptions: () => [
+  subscriptions: ({ model }) => [
     HtmlSubscription.onCustomEvent("tab-player:dropped", ({ detail }) =>
       Option.match(Schema.decodeUnknownOption(Schema.Array(PickedFile))(detail), {
         onSome: (files) => ProductMessage.GotFiles({ files }),
@@ -280,7 +280,12 @@ export const Product = ProductDef.make({
       ({ key, shift, meta, ctrl }) =>
         (meta || ctrl) && !shift && key.toLowerCase() === "o"
           ? ProductMessage.ToggledDrawer()
-          : key === "Escape"
+          : key === "Escape" &&
+              (model.creating !== null ||
+                model.menu ||
+                model.rename !== null ||
+                model.deleting !== null ||
+                (model.drawer && model.pieceId !== null))
             ? ProductMessage.PressedEscape()
             : undefined,
       { preventDefault: true },

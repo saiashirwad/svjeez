@@ -140,7 +140,9 @@ export const studyOf = (options: {
         : ("rest" as const);
   // The chord shown: the one picked, else the one the picked note or the playing beat is in, else the first.
   const chosen =
-    look.chord ?? [picked?.index, look.beat].map(chordAt).find((index) => index >= 0) ?? 0;
+    look.chord !== null && look.chord >= 0 && look.chord < chords.length
+      ? look.chord
+      : ([picked?.index, look.beat].map(chordAt).find((index) => index >= 0) ?? 0);
   const shown = chords[chosen]?.chord;
   const last = chords.at(-1)?.chord.name;
   const next = moments

@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Component } from "@effect/ui";
-import { Story } from "@effect/ui/testing";
+import { HtmlScene } from "@effect/ui/html/testing";
+import { Locator, Story } from "@effect/ui/testing";
 import { Effect } from "effect";
+import { FocusField, FocusSelect } from "../ui/IconButton.ts";
 import { CallLibrary, Go, Product } from "./Product.ts";
 import { LibraryRequest, ProductMessage } from "./model.ts";
 
@@ -114,6 +116,51 @@ describe("the library", () => {
         expect(s.model.pieces?.map((piece) => piece.id)).toEqual(["b"]);
         s.resolve(Go, Component.noop);
         s.resolve(CallLibrary, ProductMessage.Listed({ pieces: [summary("b", "Blues", 2)] }));
+      }).pipe(Effect.scoped, Effect.runPromise));
+
+    test("Escape only intercepts when Product has something open to dismiss", () =>
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Product, {});
+
+        s.resolve(
+          CallLibrary,
+          ProductMessage.Listed({ pieces: [summary("a", "Riff", 1), summary("b", "Blues", 2)] }),
+        );
+
+        s.fireDocument("keydown", { key: "Escape" }).expectIgnored().expectDefaultPrevented(false);
+
+        s.fireDocument("keydown", { key: "o", meta: true })
+          .expectDefaultPrevented()
+          .resolve(CallLibrary, ProductMessage.Listed({ pieces: [summary("a", "Riff", 1)] }))
+          .expect(Locator.tag("aside"))
+          .toExist();
+
+        s.click("New")
+          .expectMount(FocusField())
+          .expect(Locator.attr("aria-label", "New piece"))
+          .toExist();
+        s.fireDocument("keydown", { key: "Escape" })
+          .expectDefaultPrevented()
+          .expect(Locator.attr("aria-label", "New piece"))
+          .toBeAbsent();
+
+        s.click(Locator.attr("aria-label", "Rename"))
+          .expectMount(FocusSelect())
+          .expect(Locator.attr("aria-label", "Title"))
+          .toExist();
+        s.fireDocument("keydown", { key: "Escape" })
+          .expectDefaultPrevented()
+          .expect(Locator.attr("aria-label", "Title"))
+          .toBeAbsent()
+          .expect(Locator.tag("aside"))
+          .toExist();
+
+        s.fireDocument("keydown", { key: "Escape" })
+          .expectDefaultPrevented()
+          .expect(Locator.tag("aside"))
+          .toBeAbsent();
+
+        s.fireDocument("keydown", { key: "Escape" }).expectIgnored().expectDefaultPrevented(false);
       }).pipe(Effect.scoped, Effect.runPromise));
   });
 });
