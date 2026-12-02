@@ -441,6 +441,87 @@ textarea {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* The whole chart, dropped under the bar: 8 measures a row, 4 when narrow. The measure playing is the accent, those
+   played shaded, and the loop (or a drag across cells) outlined. */
+.panel.chart-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 1;
+  width: min(880px, calc(100vw - 40px));
+  max-height: 60vh;
+  overflow-y: auto;
+  transform: translateX(-50%);
+  container-type: inline-size;
+}
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+@container (max-width: 520px) {
+  .chart-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.chart-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  height: 52px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--ease);
+}
+.chart-cell:hover {
+  background: var(--hover);
+}
+.chart-cell.past {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.chart-cell.now {
+  background: var(--accent);
+  color: #fff;
+}
+.chart-cell.looped {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.chart-num {
+  color: var(--muted);
+  font-size: 10px;
+}
+.chart-cell.now .chart-num {
+  color: color-mix(in srgb, #fff 75%, transparent);
+}
+.chart-chord {
+  align-self: start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chart-chord:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.chart-same {
+  color: var(--muted);
+  font-size: 14px;
+}
+.chart-cell.now .chart-same {
+  color: color-mix(in srgb, #fff 75%, transparent);
+}
 /* The tip follows the pointer, fixed under the bar, so the strip's scrolling doesn't clip it. */
 .map .tip {
   position: fixed;

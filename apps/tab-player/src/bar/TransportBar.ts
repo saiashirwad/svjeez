@@ -1,5 +1,5 @@
-import { Mount, Subscription, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Component, Mount, Subscription, UiSchema } from "@effect/ui";
+import { Html, HtmlSubscription } from "@effect/ui/html";
 import { Effect, Schema, Stream, Number as Num } from "effect";
 import { ControlPlayer, Control, IDLE, Playback, Transport } from "../stage/playback.ts";
 import { clock } from "../doc/score.ts";
@@ -8,6 +8,18 @@ import { Icon } from "../ui/icons.ts";
 import { ValueChip } from "./ValueChip.ts";
 import { stepOf } from "../ui/keys.ts";
 import { ScrollStrip } from "../ui/strip.ts";
+import { bindings } from "../stage/bindings.ts";
+
+/** Scrolls the chart so the measure playing shows in the middle, as it opens. */
+const RevealNow = Mount.make("RevealNow", {}, (node: HTMLElement) =>
+  Effect.sync(() => {
+    const now = node.querySelector<HTMLElement>(".now");
+
+    if (now) {
+      node.scrollTop = now.offsetTop - node.clientHeight / 2 + now.offsetHeight / 2;
+    }
+  }).pipe(Effect.as(Component.noop)),
+);
 
 const Measure = Schema.Struct({ index: Schema.Finite, start: Schema.Finite, end: Schema.Finite });
 type Measure = typeof Measure.Type;
@@ -28,6 +40,11 @@ export const TransportBarMessage = UiSchema.TaggedEnum({
   ClickedLoop: {},
   ClickedClearLoop: {},
   ClickedMapChord: { measure: Schema.Finite },
+  ToggledChart: {},
+  ClosedChart: {},
+  PressedChartCell: { measure: Schema.Finite },
+  EnteredChartCell: { measure: Schema.Finite },
+  ReleasedChart: {},
 });
 
 /**
@@ -38,6 +55,7 @@ export const TransportBarEvents = UiSchema.TaggedEnum({
   ToggledLoop: { measure: Schema.NullOr(Schema.Finite) },
   ClearedLoop: {},
   PickedChord: { measure: Schema.Finite },
+  LoopedMeasures: { from: Schema.Finite, to: Schema.Finite },
 });
 
 /**
@@ -64,12 +82,15 @@ export const TransportBar = Html.component({
     hover: Schema.NullOr(Schema.Struct({ time: Schema.Finite, x: Schema.Finite })),
     /** Counts seeks and clicks from the bar, each of which sets the song map following playback again. */
     resume: Schema.Finite,
+    /** Whether the whole chord chart is open under the bar, and the measures a drag across it has covered. */
+    chart: Schema.Boolean,
+    drag: Schema.NullOr(Schema.Struct({ from: Schema.Finite, to: Schema.Finite })),
   }),
   message: TransportBarMessage,
   events: TransportBarEvents,
   slots: ["lead", "selection", "vamp", "practice", "sync", "view", "sound", "settings", "tail"],
 }).make({
-  init: () => ({ transport: IDLE, hover: null, resume: 0 }),
+  init: () => ({ transport: IDLE, hover: null, resume: 0, chart: false, drag: null }),
   update: {
     ChangedPlayer: ($, { transport }) => $.evolve({ transport }),
     ClickedSkipBack: ($) =>
@@ -105,8 +126,39 @@ export const TransportBar = Html.component({
       $.emit(TransportBarEvents.ToggledLoop({ measure: $.model.transport.beat?.measure ?? null })),
     ClickedClearLoop: ($) => $.emit(TransportBarEvents.ClearedLoop()),
     ClickedMapChord: ($, { measure }) => $.emit(TransportBarEvents.PickedChord({ measure })),
+    ToggledChart: ($) => $.evolve({ chart: !$.model.chart, drag: null }),
+    ClosedChart: ($) => $.evolve({ chart: false, drag: null }),
+    PressedChartCell: ($, { measure }) => $.evolve({ drag: { from: measure, to: measure } }),
+    EnteredChartCell: ($, { measure }) =>
+      $.model.drag ? $.evolve({ drag: { ...$.model.drag, to: measure } }) : $,
+    // A press let go where it started goes there and closes the chart; a drag loops the measures it covered.
+    ReleasedChart: ($) => {
+      const { drag } = $.model;
+      if (!drag) {
+        return $;
+      }
+      const start = $.props.measures[drag.from]?.start;
+
+      return drag.from !== drag.to
+        ? $.evolve({ drag: null }).emit(TransportBarEvents.LoopedMeasures(drag))
+        : start === undefined
+          ? $.evolve({ drag: null })
+          : $.evolve({ drag: null, chart: false, resume: $.model.resume + 1 }).run(
+              ControlPlayer.make({ control: Control.Seek({ time: start }) }),
+            );
+    },
   },
-  subscriptions: () => [
+  subscriptions: ({ model }) => [
+    // G opens and closes the chart, outside a field; Esc closes it. A drag ends wherever the pointer is let go.
+    HtmlSubscription.onDocument("keydown", ({ key, shift, ctrl, meta, alt, editable }) =>
+      key === bindings.keys.chart && !shift && !ctrl && !meta && !alt && !editable
+        ? TransportBarMessage.ToggledChart()
+        : key === "Escape" && model.chart
+          ? TransportBarMessage.ClosedChart()
+          : undefined,
+    ),
+    model.drag !== null &&
+      HtmlSubscription.onDocument("pointerup", () => TransportBarMessage.ReleasedChart()),
     Subscription.make(
       "player",
       Stream.unwrap(Effect.map(Effect.service(Playback), (playback) => playback.changes)).pipe(
@@ -114,7 +166,7 @@ export const TransportBar = Html.component({
       ),
     ),
   ],
-  view: (h, { transport, hover, resume }) => {
+  view: (h, { transport, hover, resume, chart, drag }) => {
     const { time, duration, playing, rate, loop, beat } = transport;
     const { measures, chords, changes, passage, bpm } = h.props;
     const current = beat?.measure ?? 0;
@@ -295,6 +347,68 @@ export const TransportBar = Html.component({
                   tipMeasure && h.span.class("muted").children(` m. ${tipMeasure.index + 1}`),
                 ),
           ),
+        IconButton(h, {
+          label: `Show the whole chart (${bindings.hints.chart})`,
+          icon: "chevronDown",
+          active: chart,
+          onClick: TransportBarMessage.ToggledChart(),
+        }),
+        chart && [
+          h.div.class("scrim").on("click", TransportBarMessage.ClosedChart()),
+          // The whole chart: a cell per measure, numbered, with the chord written at its start; "%" where the chord
+          // before carries on. A click goes to the measure, a drag loops the measures it covers.
+          h.div
+            .class("panel", "chart-panel")
+            .attrs({ role: "dialog", "aria-label": "The whole chart" })
+            .onMount(RevealNow())
+            .children(
+              h.div.class("chart-grid").children(
+                measures.map((measure) => {
+                  const chord = chords[measure.index] ?? null;
+                  const dragged =
+                    drag !== null &&
+                    measure.index >= Math.min(drag.from, drag.to) &&
+                    measure.index <= Math.max(drag.from, drag.to);
+                  const looped =
+                    drag === null &&
+                    loop !== null &&
+                    measure.start < loop[1] &&
+                    measure.end > loop[0];
+
+                  return h.div
+                    .key(String(measure.index))
+                    .class(
+                      "chart-cell",
+                      measure.index < current ? "past" : measure.index === current && "now",
+                      (dragged || looped) && "looped",
+                    )
+                    .on("pointerdown", ({ button }) =>
+                      button === 0
+                        ? TransportBarMessage.PressedChartCell({ measure: measure.index })
+                        : undefined,
+                    )
+                    .on("mouseenter", () =>
+                      TransportBarMessage.EnteredChartCell({ measure: measure.index }),
+                    )
+                    .children(
+                      h.span.class("chart-num").children(String(measure.index + 1)),
+                      chord === null
+                        ? h.span.class("chart-same").children("%")
+                        : h.button
+                            .class("chart-chord")
+                            .attrs({ type: "button", title: `Vamp on ${chordText(chord)}` })
+                            // The press is the chord's own, not the cell's: it vamps, and doesn't seek.
+                            .on("pointerdown", () => undefined)
+                            .on(
+                              "click",
+                              TransportBarMessage.ClickedMapChord({ measure: measure.index }),
+                            )
+                            .children(chordText(chord)),
+                    );
+                }),
+              ),
+            ),
+        ],
         h.div.class("zone", "right").children(
           ValueChip(h, {
             key: "tempo",

@@ -41,6 +41,8 @@ export const bindings = {
     vamp: "v",
     /** Shows or hides the fretboard under the bar; with Shift, the next mode. */
     fretboard: "n",
+    /** Shows or hides the whole chord chart under the bar. */
+    chart: "g",
   },
   /** What menus show next to an action. */
   hints: {
@@ -48,6 +50,7 @@ export const bindings = {
     loopSelection: "L",
     practice: "B",
     vamp: "V",
+    chart: "G",
     undo: "⌘Z",
     redo: "⇧⌘Z",
     history: "⇧⌘H",

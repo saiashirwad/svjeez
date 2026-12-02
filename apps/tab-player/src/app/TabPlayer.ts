@@ -556,6 +556,8 @@ export const TabPlayer = TabPlayerDef.make({
 
         return loopOver(selected ?? whole ?? null);
       },
+      DraggedChartMeasures: ({ from, to }) =>
+        piece ? loopOver(spanOfMeasures(piece, from, to) ?? null) : model,
       ClearedLoop: () =>
         $.evolve({ loop: null }).run(
           ControlPlayer.make({ control: Control.SetLoop({ loop: null }) }),
@@ -785,6 +787,7 @@ export const TabPlayer = TabPlayerDef.make({
             ToggledLoop: ({ measure }) => TabPlayerMessage.ToggledLoop({ measure }),
             ClearedLoop: () => TabPlayerMessage.ClearedLoop(),
             PickedChord: ({ measure }) => TabPlayerMessage.ClickedMapChord({ measure }),
+            LoopedMeasures: ({ from, to }) => TabPlayerMessage.DraggedChartMeasures({ from, to }),
           },
           slots: {
             selection: label !== undefined && SelectionBar(h, { label, takes: takes.length }),
