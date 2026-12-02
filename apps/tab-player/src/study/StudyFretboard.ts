@@ -41,8 +41,8 @@ export const StudyFretboard = (
     readonly moments: ReadonlyArray<Moment>;
     /** The hand shapes of the measures, the one now (by playback, else the picked note) and the one next in playback. */
     readonly shapes: ReadonlyArray<Shape>;
-    /** The finger on each note by "beat/string", and whether the dots show it or the degree. */
-    readonly fingers: ReadonlyMap<string, { readonly finger: number; readonly guide: boolean }>;
+    /** The finger on each note by "beat/string", and whether the dots show it or the degree; the sidebar's neck has none. */
+    readonly fingers?: ReadonlyMap<string, { readonly finger: number; readonly guide: boolean }>;
     readonly dots: "degrees" | "fingers";
     readonly current: number;
     /** Whether the neck is shown, or the shapes as diagrams, and every note of the measures for them. */
@@ -187,22 +187,23 @@ export const StudyFretboard = (
     arrow && length > 0 ? [(arrow.x2 - arrow.x1) / length, (arrow.y2 - arrow.y1) / length] : [0, 0];
 
   return h.section.class("study-fretboard", compact && "compact").children(
-    h.div.class("fb-tools").children(
-      view === "neck" &&
-        h.div
-          .class("seg")
-          .attrs({ role: "group", "aria-label": "What the dots say" })
-          .children(
-            (["degrees", "fingers"] as const).map((each) =>
-              h.button
-                .class("seg-item")
-                .key(each)
-                .attrs({ type: "button", "aria-pressed": String(each === dots) })
-                .on("click", TabPlayerMessage.ChangedStudyDots({ dots: each }))
-                .children(each === "degrees" ? "Degrees" : "Fingers"),
+    // The sidebar's neck has no choice of dots or of view: it is a reading of the measure, not the study view.
+    !compact &&
+      h.div.class("fb-tools").children(
+        view === "neck" &&
+          h.div
+            .class("seg")
+            .attrs({ role: "group", "aria-label": "What the dots say" })
+            .children(
+              (["degrees", "fingers"] as const).map((each) =>
+                h.button
+                  .class("seg-item")
+                  .key(each)
+                  .attrs({ type: "button", "aria-pressed": String(each === dots) })
+                  .on("click", TabPlayerMessage.ChangedStudyDots({ dots: each }))
+                  .children(each === "degrees" ? "Degrees" : "Fingers"),
+              ),
             ),
-          ),
-      !compact &&
         h.div
           .class("seg")
           .attrs({ role: "group", "aria-label": "Neck or shapes" })
@@ -216,7 +217,7 @@ export const StudyFretboard = (
                 .children(each === "neck" ? "Neck" : "Shapes"),
             ),
           ),
-    ),
+      ),
     view === "shapes" && !compact
       ? StudyDiagrams(h, {
           played,
@@ -370,7 +371,7 @@ export const StudyFretboard = (
                       })
                       .children(
                         dots === "fingers"
-                          ? String(fingers.get(`${beat}/${note.note.string}`)?.finger ?? "")
+                          ? String(fingers?.get(`${beat}/${note.note.string}`)?.finger ?? "")
                           : (note.degree ?? String(note.note.fret)),
                       ),
                   ),

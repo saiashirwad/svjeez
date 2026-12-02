@@ -8,8 +8,8 @@ type H = Html.H<TabPlayerMessage>;
 
 /** The drawing is as big as the neck's, so one gives way to the other without anything moving. */
 const FULL = { width: 1100, height: 270, string: 40, fret: 30, radius: 12, top: 36, label: 22 };
-/** The sidebar's strip: a diagram is 96px wide, drawn at its own size, and the strip scrolls when there are more than fit. */
-const COMPACT = { cell: 104, string: 14, fret: 17, radius: 7, top: 30, label: 16 };
+/** The sidebar's stack: the margin a row keeps right of its neck, for the label and the shift, and the air under it. */
+const STACK = { margin: 110, gap: 18 };
 
 const fix = (value: number) => String(Math.round(value * 10) / 10);
 
@@ -32,10 +32,10 @@ const wrap = (text: string, width: number) =>
   }, []);
 
 /**
- * The measure as a row of small chord-box diagrams, one for each hand shape in order: the strings the measure uses
- * across, the frets of the position down, a dot with its finger on each note, coloured by function, the position's
- * numeral at its first fret and a label under it. Between two, how far the hand moves. The shape now is firm, the others
- * dim; clicking a dot picks its note.
+ * The measure's hand shapes as chord boxes: the strings the measure uses across, the frets of the position down, a dot
+ * with its finger on each note, coloured by function, and a label under it. The study view sets them in a row, with the
+ * distance the hand moves between two; the sidebar stacks them one a row, the position as "3fr", each a button onto the
+ * measure's study view. The shape now is firm, the others dim; clicking a dot picks its note.
  */
 export const StudyDiagrams = (
   h: H,
@@ -49,42 +49,54 @@ export const StudyDiagrams = (
     readonly chord: string | undefined;
     /** How many strings the tuning has: the diagrams span them all but a top string nothing plays. */
     readonly strings: number;
-    /** The sidebar's strip: smaller diagrams, lit by hovering and pinned by a click. */
-    readonly compact?: boolean;
+    /** The sidebar's stack: one box a row, its first fret written out, a button onto this measure's study view. */
+    readonly stacked?: { readonly measure: number } | undefined;
   },
 ) => {
-  const { played, shapes, current, tierOf, playing, chord, strings, compact } = options;
-  const dim = compact ? { ...FULL, ...COMPACT } : FULL;
-  const { string: STRING, fret: FRET, radius: RADIUS, top: TOP } = dim;
+  const { played, shapes, current, tierOf, playing, chord, strings, stacked } = options;
+  const { string: STRING, fret: FRET, radius: RADIUS, top: TOP, label: LABEL } = FULL;
   const low = played.some(({ note }) => note.string === 1) ? 1 : 2;
   const high = strings;
   const width = (high - low) * STRING;
-  const cell = compact
-    ? COMPACT.cell
-    : Math.min(260, (dim.width - 48) / Math.max(1, shapes.length));
-  const [totalWidth, totalHeight] = compact
-    ? [cell * shapes.length, TOP + Math.max(...shapes.map(rowsOf)) * FRET + COMPACT.label + 8]
-    : [dim.width, dim.height];
-  const left = (totalWidth - cell * shapes.length) / 2;
+  const labels = shapes.map(({ label }) => wrap(label, 22));
+  const rows = shapes.map(rowsOf);
+  // A stacked row is its neck, its label's lines and the air under them, so the rows are one column.
+  const heights = rows.map(
+    (count, at) =>
+      TOP + count * FRET + LABEL + Math.max(0, (labels[at]?.length ?? 1) - 1) * 16 + STACK.gap,
+  );
+  const tops = heights.map((_, at) =>
+    heights.slice(0, at).reduce((sum, height) => sum + height, 0),
+  );
+  const cell = stacked
+    ? width + STACK.margin
+    : Math.min(260, (FULL.width - 48) / Math.max(1, shapes.length));
+  const [totalWidth, totalHeight] = stacked
+    ? [cell, heights.reduce((sum, height) => sum + height, 0)]
+    : [FULL.width, FULL.height];
+  const left = stacked ? 0 : (totalWidth - cell * shapes.length) / 2;
 
   return h.svg
     .attrs({
       preserveAspectRatio: "xMidYMid meet",
       viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-      ...(compact && { width: String(totalWidth), height: String(totalHeight) }),
-      role: "img",
+      role: stacked ? "group" : "img",
       "aria-label": "The measure's hand shapes, in order",
     })
     .children(
       shapes.map((shape, index) => {
-        const centre = left + cell * (index + 0.5);
-        const x0 = centre - width / 2 + 10;
+        const centre = stacked ? cell / 2 : left + cell * (index + 0.5);
+        // The study view's numeral sits left of the box; the stack's caption has it, so the box is centred there.
+        const x0 = centre - width / 2 + (stacked ? 0 : 10);
         const start = Math.min(shape.position, shape.frets.min);
         const end = Math.max(shape.position + 3, shape.frets.max);
-        const rows = end - start + 1;
+        const count = end - start + 1;
+        // In the stack a row starts under the one before it; the study view's boxes all start at the top.
+        const gridTop = stacked ? (tops[index] ?? 0) + TOP : TOP;
         const x = (string: number) => x0 + (high - string) * STRING;
-        const y = (fret: number) => TOP + (fret - start + 0.5) * FRET;
+        const y = (fret: number) => gridTop + (fret - start + 0.5) * FRET;
         const next = shapes[index + 1];
+        const lines = labels[index] ?? [];
         const dots = new Map<
           string,
           { note: Played; finger: number; tier: "now" | "shape" | "rest" }
@@ -107,37 +119,70 @@ export const StudyDiagrams = (
             }
           }
         }
-        const lines = compact ? wrap(shape.label, 14).slice(0, 1) : wrap(shape.label, 22);
 
         return h.g
           .key(`d${index}`)
           .class("fd-shape", index === current && "current")
-          .attr("role", compact ? "button" : undefined)
+          .attr("role", stacked ? "button" : undefined)
+          .attr("tabindex", stacked ? "0" : undefined)
+          .attr(
+            "aria-label",
+            stacked ? `Shape at fret ${shape.position}, ${chord ?? shape.label}` : undefined,
+          )
           .on("mouseenter", () =>
-            compact ? TabPlayerMessage.HoveredStudyShape({ shape: index }) : undefined,
+            stacked ? TabPlayerMessage.HoveredStudyShape({ shape: index }) : undefined,
           )
           .on("mouseleave", () =>
-            compact ? TabPlayerMessage.HoveredStudyShape({ shape: null }) : undefined,
+            stacked ? TabPlayerMessage.HoveredStudyShape({ shape: null }) : undefined,
+          )
+          .on("focus", () =>
+            stacked ? TabPlayerMessage.HoveredStudyShape({ shape: index }) : undefined,
+          )
+          .on("blur", () =>
+            stacked ? TabPlayerMessage.HoveredStudyShape({ shape: null }) : undefined,
+          )
+          .on("click", () =>
+            stacked
+              ? TabPlayerMessage.ClickedStudyMeasure({ measure: stacked.measure })
+              : undefined,
+          )
+          .on(
+            "keydown",
+            ({ key }) =>
+              stacked && (key === "Enter" || key === " ")
+                ? TabPlayerMessage.ClickedStudyMeasure({ measure: stacked.measure })
+                : undefined,
+            { preventDefault: true },
           )
           .children(
-            h.svgText
-              .class("fd-numeral")
-              .attrs({
-                x: fix(x0 - 18),
-                y: fix(y(shape.position)),
-                "text-anchor": "end",
-                "dominant-baseline": "central",
-              })
-              .children(romanOf(shape.position)),
-            Array.from({ length: rows + 1 }, (_, at) =>
+            // The stack's caption carries the position, so its numeral would say it twice.
+            !stacked &&
+              h.svgText
+                .class("fd-numeral")
+                .attrs({
+                  x: fix(x0 - 18),
+                  y: fix(y(shape.position)),
+                  "text-anchor": "end",
+                  "dominant-baseline": "central",
+                })
+                .children(romanOf(shape.position)),
+            stacked &&
+              h.rect.class("fd-hit").attrs({
+                x: "0",
+                y: fix(tops[index] ?? 0),
+                width: fix(totalWidth),
+                height: fix(TOP + count * FRET + LABEL + Math.max(0, lines.length - 1) * 16 + 6),
+                rx: String(RADIUS),
+              }),
+            Array.from({ length: count + 1 }, (_, at) =>
               h.line
                 .class("fd-fret")
                 .key(`f${at}`)
                 .attrs({
                   x1: fix(x0 - 4),
                   x2: fix(x0 + width + 4),
-                  y1: fix(TOP + at * FRET),
-                  y2: fix(TOP + at * FRET),
+                  y1: fix(gridTop + at * FRET),
+                  y2: fix(gridTop + at * FRET),
                 }),
             ),
             Array.from({ length: high - low + 1 }, (_, at) =>
@@ -147,8 +192,8 @@ export const StudyDiagrams = (
                 .attrs({
                   x1: fix(x0 + at * STRING),
                   x2: fix(x0 + at * STRING),
-                  y1: String(TOP),
-                  y2: fix(TOP + rows * FRET),
+                  y1: String(gridTop),
+                  y2: fix(gridTop + count * FRET),
                 }),
             ),
             [...dots.entries()].map(([key, { note, finger, tier }]) =>
@@ -162,7 +207,8 @@ export const StudyDiagrams = (
                   note.chord?.name !== chord && "other",
                   playing === note.index && "playing",
                 )
-                .attr("role", "button")
+                // In the stack the box is the button; its dots pick a note for anyone who can point at one.
+                .attr("role", stacked ? undefined : "button")
                 .on(
                   "click",
                   TabPlayerMessage.ClickedStudyNote({ beat: note.index, string: note.note.string }),
@@ -186,7 +232,7 @@ export const StudyDiagrams = (
                       ]
                     : h.circle.class("fb-dot", "open").attrs({
                         cx: fix(x(note.note.string)),
-                        cy: fix(TOP - 12),
+                        cy: fix(gridTop - 12),
                         r: "6",
                       }),
                 ),
@@ -197,26 +243,30 @@ export const StudyDiagrams = (
                 .key(`l${row}`)
                 .attrs({
                   x: fix(centre),
-                  y: fix(TOP + rows * FRET + dim.label + row * 16),
+                  y: fix(gridTop + count * FRET + LABEL + row * 16),
                   "text-anchor": "middle",
                 })
-                .children(row === 0 ? `${romanOf(shape.position)} · ${text}` : text),
+                .children(
+                  row === 0
+                    ? `${stacked ? `${shape.position}fr` : romanOf(shape.position)} · ${text}`
+                    : text,
+                ),
             ),
             next &&
               h.g.class("fd-shift").children(
                 h.svgText
                   .attrs({
-                    x: fix(centre + cell / 2),
-                    y: fix(compact ? TOP - 10 : TOP + (rows * FRET) / 2 - 6),
-                    "text-anchor": "middle",
+                    x: fix(stacked ? x0 + width + 12 : centre + cell / 2),
+                    y: fix(stacked ? gridTop + FRET : TOP + (count * FRET) / 2 - 6),
+                    "text-anchor": stacked ? "start" : "middle",
                   })
                   .children(`→ ${next.shift > 0 ? "+" : "−"}${Math.abs(next.shift)}`),
-                !compact &&
+                !stacked &&
                   next.guide !== undefined &&
                   h.svgText
                     .attrs({
                       x: fix(centre + cell / 2),
-                      y: fix(TOP + (rows * FRET) / 2 + 12),
+                      y: fix(TOP + (count * FRET) / 2 + 12),
                       "text-anchor": "middle",
                     })
                     .children(`guide –${next.guide}`),

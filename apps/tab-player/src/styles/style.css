@@ -2685,43 +2685,48 @@ button.row:hover {
   stroke: var(--text);
 }
 .side-strip {
-  height: 156px;
-  overflow: auto;
-  scrollbar-width: thin;
+  display: grid;
+  gap: 4px;
 }
 .side-strip svg {
   display: block;
-  max-width: none;
-}
-.side-study {
   width: 100%;
-  justify-content: space-between;
+  height: auto;
 }
-/* The way into the study view stays in reach however far the tab is scrolled. */
+/* The shapes close the tab: air under the last one, clear of the panel's edge. */
 .side-harmony > .side-block:last-child {
-  padding-block: 8px;
-  position: sticky;
-  bottom: 0;
-  background: var(--background);
-  border-top: 1px solid var(--hair);
+  padding-block: 12px 18px;
 }
-.side-study kbd {
-  margin-left: auto;
-  padding: 0 6px;
-  border: 1px solid var(--hair);
-  border-radius: 4px;
+.side-strip .fd-hit {
+  fill: transparent;
 }
-.side-strip .fd-numeral {
-  font-size: 12px;
+/* A chord box opens its measure in the study view, so it takes the pointer and shows the focus it has. */
+.side-strip .fd-shape {
+  cursor: pointer;
+  outline: none;
 }
-.side-strip .fd-label {
-  font-size: 11px;
+.side-strip .fd-shape:hover,
+.side-strip .fd-shape:focus-visible {
+  opacity: 1;
 }
-.side-strip .fd-shift {
-  font-size: 11px;
+.side-strip .fd-shape:hover .fd-hit,
+.side-strip .fd-shape:focus-visible .fd-hit {
+  fill: color-mix(in srgb, var(--select) 10%, transparent);
+  stroke: var(--select);
 }
-.side-strip .fd-shape .fb-note text {
-  font-size: 10px;
+/* The measure's chord and its degrees, above the neck they are heard on. */
+.side-chord .chord-symbol {
+  font-size: 24px;
+}
+.side-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+/* A chip's note name is in its tooltip, as in the study bar's compact form: the degrees alone stay one row. */
+.side-chips .pill span {
+  display: none;
 }
 
 /* The Practice tab: blocks under small headings, a row to a line, the same hairlines as the Harmony tab. */

@@ -4,19 +4,15 @@ import { resolveSpan } from "../../model/piece.ts";
 import type { Piece } from "../../model/piece.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
+import { chordText } from "../doc/score.ts";
 import { drawnOf } from "../doc/spans.ts";
 import { analysed, studyOf } from "../study/analysis.ts";
-import { readingOf, spotsOf } from "../study/harmony.ts";
+import { ChordSymbol } from "../study/ChordSymbol.ts";
+import { spotsOf, spellingOf } from "../study/harmony.ts";
 import type { Moment } from "../study/harmony.ts";
-import { chordPhrase, guidePhrase, scalePhrase } from "../study/listen.ts";
 import { shapesOf } from "../study/shapes.ts";
-import { StudyBar } from "../study/StudyBar.ts";
 import { StudyDiagrams } from "../study/StudyDiagrams.ts";
 import { StudyFretboard } from "../study/StudyFretboard.ts";
-import { StudyNote } from "../study/StudyNote.ts";
-import { chordText } from "../doc/score.ts";
-import { Icon } from "../ui/icons.ts";
-import { bindings } from "../stage/bindings.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
@@ -85,10 +81,9 @@ export const harmonyOf = (
 };
 
 /**
- * The sidebar's Harmony tab: the measure under the playhead explained with the study view's own parts, in their compact
- * forms: the chord and the one after, its degrees, scale and guide tones; the note now; the hand's shape on a mini
- * neck, with the next one dashed; the measure's shapes as small diagrams; and a way into the whole study view. Every
- * section keeps its height, so playing moves nothing.
+ * The sidebar's Harmony tab: the measure under the playhead, its chord, the chord's degrees as chips that light their
+ * notes in the score while hovered and stay lit when clicked, the hand's shape on a mini neck, and the measure's shapes
+ * as chord boxes that open it in the study view. The neck keeps its height, so playing moves nothing.
  */
 export const Harmony = (
   h: H,
@@ -107,8 +102,8 @@ export const Harmony = (
   }
   const { measure, study, upcoming } = harmony;
   const { studyLook: look } = model;
-  const { chords, chosen, shown, after, marked, scales, scale, guides, guide, hop } = study;
-  const { line, at, subject, alternatives, shapes, played, fingers, tierOf } = study;
+  const { shown, marked, scale, guide, hop } = study;
+  const { alternatives, shapes, played, tierOf } = study;
   const focus = shapes[study.spotlight];
   const next = study.shapeNow + 1 < shapes.length ? study.shapeNow + 1 : undefined;
   const playing = look.beat !== null;
@@ -122,43 +117,31 @@ export const Harmony = (
           h.b.children(`Measure ${measure + 1}`),
           h.span.class("muted").children(playing ? "Playing" : "Stopped"),
         ),
-      StudyBar(h, {
-        chords: chords.map(({ chord }, index) => ({
-          chord,
-          picked: index === chosen,
-          playing: index === (look.beat === null ? -1 : study.chordAt(look.beat)),
-        })),
-        chord: shown,
-        marked,
-        scales,
-        scale,
-        guides,
-        guide: look.guide,
-        after,
-        compact: true,
-        phrases: {
-          chord: shown ? chordPhrase(shown) : [],
-          scale: shown && scale ? scalePhrase(shown, scale) : [],
-          guide: guidePhrase(guides),
-        },
-      }),
+      shown && h.div.class("side-chord").children(ChordSymbol(h, shown.name)),
+      shown &&
+        h.div.class("side-chips").children(
+          spellingOf(shown).map(({ name, degree, role }) =>
+            h.button
+              .class("pill", role, degree === "R" && "root", marked.has(degree) && "on")
+              .key(degree)
+              .attrs({
+                type: "button",
+                "aria-pressed": String(marked.has(degree)),
+                title: `${degree} · ${name}`,
+              })
+              .on("mouseenter", TabPlayerMessage.HoveredStudyDegree({ degree }))
+              .on("mouseleave", TabPlayerMessage.HoveredStudyDegree({ degree: null }))
+              .on("click", TabPlayerMessage.ClickedStudyDegree({ degree }))
+              .children(h.b.children(degree), h.span.children(chordText(name))),
+          ),
+        ),
     ),
-    StudyNote(h, {
-      reading:
-        subject && readingOf(subject, line[at - 1], line[at + 1], ({ name }) => chordText(name)),
-      why: study.picked ? "picked" : look.beat !== null ? "playing" : "first",
-      alternatives,
-      tuning,
-      spot: look.spot,
-      compact: true,
-    }),
     StudyFretboard(h, {
       moments: study.mine,
       shapes,
       view: "neck",
       played,
-      fingers,
-      dots: look.dots,
+      dots: "degrees",
       current: study.spotlight,
       tierOf,
       next,
@@ -198,19 +181,10 @@ export const Harmony = (
                 playing: look.beat,
                 chord: shown?.name,
                 strings: tuning.length,
-                compact: true,
+                stacked: { measure },
               })
             : h.p.class("muted", "note").children("No fretted notes here."),
         ),
-      ),
-    h.section
-      .class("side-block")
-      .children(
-        h.button
-          .class("btn", "side-study")
-          .attrs({ type: "button" })
-          .on("click", TabPlayerMessage.ClickedStudyMeasure({ measure }))
-          .children(Icon(h, "expand"), "Open study view", h.kbd.children(bindings.hints.study)),
       ),
   );
 };
