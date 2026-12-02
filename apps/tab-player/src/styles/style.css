@@ -2020,6 +2020,19 @@ button.row:hover {
   font-size: 12px;
   white-space: nowrap;
 }
+.sb-scale {
+  font-size: 13px;
+}
+/* A dot on a scale only the line's own notes explain. */
+.seg-item .implied {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 2px;
+}
 .guide {
   padding: 2px 8px;
   border-radius: var(--radius);

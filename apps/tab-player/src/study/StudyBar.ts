@@ -5,7 +5,7 @@ import type { Phrase } from "../audio/phrase.ts";
 import { Icon } from "../ui/icons.ts";
 import type { IconName } from "../ui/icons.ts";
 import { ChordSymbol } from "./ChordSymbol.ts";
-import type { GuideLine, Scale } from "./harmony.ts";
+import type { Candidate, GuideLine } from "./harmony.ts";
 import { spellingOf } from "./harmony.ts";
 import { chordText } from "../doc/score.ts";
 
@@ -29,8 +29,8 @@ export const StudyBar = (
     }>;
     readonly chord: Chord | undefined;
     readonly marked: ReadonlySet<string>;
-    readonly scales: ReadonlyArray<Scale>;
-    readonly scale: Scale | undefined;
+    readonly scales: ReadonlyArray<Candidate>;
+    readonly scale: Candidate | undefined;
     readonly guides: ReadonlyArray<GuideLine>;
     readonly guide: string | null;
     readonly phrases: {
@@ -89,19 +89,31 @@ export const StudyBar = (
       scales.length > 0 &&
         h.div.class("sb-group").children(
           h.span.class("label").children("Scale"),
-          h.div
-            .class("seg")
-            .attrs({ role: "group", "aria-label": "Scale" })
-            .children(
-              scales.map((each) =>
-                h.button
-                  .class("seg-item")
-                  .key(each.name)
-                  .attrs({ type: "button", "aria-pressed": String(each === scale) })
-                  .on("click", TabPlayerMessage.ClickedStudyScale({ name: each.name }))
-                  .children(capital(each.name)),
-              ),
-            ),
+          scales.length === 1
+            ? h.span.class("sb-scale").children(capital(scales[0]?.name ?? ""))
+            : h.div
+                .class("seg")
+                .attrs({ role: "group", "aria-label": "Scale" })
+                .children(
+                  scales.map((each) =>
+                    h.button
+                      .class("seg-item")
+                      .key(each.name)
+                      .attrs({
+                        type: "button",
+                        "aria-pressed": String(each === scale),
+                        title: each.implied
+                          ? "The line plays a note only this scale has"
+                          : undefined,
+                      })
+                      .on("click", TabPlayerMessage.ClickedStudyScale({ name: each.name }))
+                      .children(
+                        capital(each.name),
+                        each.implied &&
+                          h.i.class("implied").attrs({ "aria-label": "implied by the line" }),
+                      ),
+                  ),
+                ),
         ),
       guides.length > 0 &&
         h.div.class("sb-group").children(

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { chordNamed } from "@svjeez/tab";
-import { chordScaleOf, guideLines } from "./harmony.ts";
+import { guideLines, scalesOf } from "./harmony.ts";
 import { chordPhrase, guidePhrase, scalePhrase } from "./listen.ts";
 
 describe("what the study view plays", () => {
@@ -16,7 +16,9 @@ describe("what the study view plays", () => {
   });
 
   test("the scale climbs from the root to its octave inside the 5th position", () => {
-    const pitches = scalePhrase(chord, chordScaleOf(chord)).flatMap((step) => step.pitches);
+    const pitches = scalePhrase(chord, scalesOf(chord)[0] ?? { name: "", steps: [] }).flatMap(
+      (step) => step.pitches,
+    );
 
     expect(pitches[0] ? pitches[0] % 12 : -1).toBe(chord.root);
     expect(pitches.at(-1)).toBe((pitches[0] ?? 0) + 12);

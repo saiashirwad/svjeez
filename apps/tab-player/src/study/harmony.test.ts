@@ -4,7 +4,6 @@ import {
   alternativesOf,
   approachOf,
   captionOf,
-  chordScaleOf,
   degreeLabel,
   degreeName,
   guideMotion,
@@ -14,7 +13,6 @@ import {
   roleOf,
   guideLines,
   nearestSpots,
-  scaleName,
   scalesOf,
   spellingOf,
   spotsOf,
@@ -72,25 +70,8 @@ describe("function", () => {
   test("the chord-scale makes tensions of notes the symbol doesn't name", () => {
     expect(roleOf(pitch("G3"), chord("Dmaj7"))).toBe("tension");
     expect(roleOf(pitch("G#3"), chord("Bm7"))).toBe("tension");
-    expect(roleOf(pitch("G3"), chord("Bm7"))).toBe("outside");
-  });
-});
-
-describe("chord-scales", () => {
-  test.each([
-    ["Bm9", "B Dorian"],
-    ["Dmaj7#11", "D Lydian"],
-    ["A7#9b13", "A altered"],
-    ["C13", "C Mixolydian"],
-    ["Fm7b5", "F Locrian"],
-    ["Cmaj7", "C Ionian"],
-    ["G7#11", "G Lydian dominant"],
-  ])("%s is %s", (symbol, name) => {
-    expect(scaleName(chord(symbol))).toBe(name);
-  });
-
-  test("steps", () => {
-    expect(chordScaleOf(chord("Bm11")).steps).toEqual([0, 2, 3, 5, 7, 9, 10]);
+    expect(roleOf(pitch("G3"), chord("Bm7"))).toBe("tension");
+    expect(roleOf(pitch("D#3"), chord("Bm7"))).toBe("outside");
   });
 });
 
@@ -218,19 +199,58 @@ describe("alternative fingerings", () => {
 
 const names = (symbol: string) => scalesOf(chord(symbol)).map(({ name }) => name);
 
+const played = (frets: ReadonlyArray<readonly [number, number]>) =>
+  lineOver("Bm11", frets).map(({ pitch: p }) => ({ pitch: p, weight: 1 }));
+const one = (pitch: number, weight: number) => ({ pitch, weight });
+
 describe("candidate scales", () => {
-  test("the usual scale comes first, then its neighbours", () => {
-    expect(names("Bm11")).toEqual(["Dorian", "Aeolian", "melodic minor"]);
-    expect(names("Gmaj7#11")).toEqual(["Lydian", "Lydian augmented"]);
-    expect(names("A7#9b13")).toEqual(["altered", "half-whole diminished"]);
-    expect(names("A7b9")).toEqual(["half-whole diminished", "altered"]);
+  test("only scales holding every pitch class the symbol names", () => {
+    expect(names("Dmaj7#11")).toEqual(["Lydian"]);
+    expect(names("Bm11")).toEqual(["Dorian", "Aeolian"]);
+    expect(names("Bm11")).not.toContain("melodic minor");
+    expect(names("F#7#9")).toEqual(expect.arrayContaining(["altered", "half-whole diminished"]));
+    expect(names("F#7#9")).not.toContain("Mixolydian");
     expect(names("A13")[0]).toBe("Mixolydian");
+    expect(names("A13")).not.toContain("altered");
   });
 
-  test("none repeats", () => {
-    for (const symbol of ["Bm11", "Cmaj7", "G7", "Bm7b5", "Cdim7", "Caug", "Csus4"]) {
+  test("the catalogue breaks a tie, so the common scale is first", () => {
+    expect(names("Cmaj7")[0]).toBe("Ionian");
+    expect(names("C7")[0]).toBe("Mixolydian");
+    expect(names("Bm7")[0]).toBe("Dorian");
+    expect(names("Bm7b5")[0]).toBe("Locrian");
+  });
+
+  test("none repeats, and at most four are offered", () => {
+    for (const symbol of ["Bm11", "Cmaj7", "G7", "Bm7b5", "Cdim7", "Caug", "Csus4", "C"]) {
       expect(new Set(names(symbol)).size).toBe(names(symbol).length);
+      expect(names(symbol).length).toBeLessThanOrEqual(4);
     }
+  });
+
+  test("the notes played rank them, and a note only one explains marks it as implied", () => {
+    // String 3 is G: its open note is the b6 of B minor, fret 1 its 6th.
+    const b6 = played([
+      [3, 0],
+      [3, 2],
+      [3, 4],
+    ]);
+    const dorian = played([
+      [3, 1],
+      [3, 2],
+      [3, 4],
+    ]);
+
+    expect(scalesOf(chord("Bm11"), b6).map(({ name }) => name)).toEqual(["Aeolian", "Dorian"]);
+    expect(scalesOf(chord("Bm11"), b6).map(({ implied }) => implied)).toEqual([true, false]);
+    expect(scalesOf(chord("Bm11"), dorian).map(({ implied }) => implied)).toEqual([true, false]);
+    expect(scalesOf(chord("Bm11"), dorian)[0]?.name).toBe("Dorian");
+    expect(scalesOf(chord("Dmaj7#11"), b6).map(({ implied }) => implied)).toEqual([false]);
+  });
+
+  test("longer notes weigh more", () => {
+    expect(scalesOf(chord("Bm11"), [one(68, 3), one(67, 1)])[0]?.name).toBe("Dorian");
+    expect(scalesOf(chord("Bm11"), [one(68, 1), one(67, 3)])[0]?.name).toBe("Aeolian");
   });
 });
 

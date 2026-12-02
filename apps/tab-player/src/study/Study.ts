@@ -146,7 +146,14 @@ export const Study = (
         ]
       : []),
   ];
-  const scales = shown ? scalesOf(shown) : [];
+  const scales = shown
+    ? scalesOf(
+        shown,
+        mine.flatMap(({ chord, length, notes }) =>
+          chord?.name === shown.name ? notes.map(({ pitch }) => ({ pitch, weight: length })) : [],
+        ),
+      )
+    : [];
   const scale = scales.find(({ name }) => name === look.scale) ?? scales[0];
   const guides = shown && after ? guideLines(shown, after) : [];
   const guide = guides.find(({ tone }) => tone === look.guide);

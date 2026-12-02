@@ -21,23 +21,23 @@ export type Role = "tone" | "tension" | "outside";
 
 const semitonesOf = (pitch: number, chord: Chord) => classOf(pitch - chord.root);
 
-/** Whether the chord has a 7th or extensions, so its 2nd, 4th and 6th are the 9th, 11th and 13th. */
-const isExtended = (chord: Chord) => {
-  const tones = chord.tones.map((pc) => classOf(pc - chord.root));
+/** A chord's tones as semitones over its root. */
+const stepsOf = (chord: Chord) => new Set(chord.tones.map((pc) => classOf(pc - chord.root)));
 
-  return (
-    chord.tensions.length > 0 ||
-    tones.some((s) => s === 10 || s === 11 || (chord.quality === "dim7" && s === 9))
-  );
-};
+/** The semitones of a chord's 7th: a minor or major 7th, or the diminished 7th a stack of minor thirds ends on. */
+const seventhOf = (steps: ReadonlySet<number>) =>
+  [10, 11].find((step) => steps.has(step)) ??
+  (steps.has(3) && steps.has(6) && steps.has(9) ? 9 : undefined);
 
 /**
  * The name of a note a number of semitones over a chord's root, as the chord calls it: "R", "b9", "9", "#9", "3",
  * "11", "#11", "5", "b13", "13", "b7", "7". A chord with no 7th or extensions keeps the plain names: "b2", "4", "b5".
  */
 export const degreeName = (semitones: number, chord: Chord): string => {
-  const tones = new Set(chord.tones.map((pc) => classOf(pc - chord.root)));
-  const extended = isExtended(chord);
+  const tones = stepsOf(chord);
+  const seventh = seventhOf(tones);
+  // With a 7th or extensions, the 2nd, 4th and 6th are the 9th, 11th and 13th.
+  const extended = chord.tensions.length > 0 || seventh !== undefined;
 
   switch (classOf(semitones)) {
     case 0:
@@ -59,7 +59,7 @@ export const degreeName = (semitones: number, chord: Chord): string => {
     case 8:
       return tones.has(8) || chord.name.includes("#5") ? "#5" : extended ? "b13" : "b6";
     case 9:
-      return chord.quality === "dim7" ? "bb7" : extended && !tones.has(9) ? "13" : "6";
+      return seventh === 9 ? "bb7" : extended && !tones.has(9) ? "13" : "6";
     case 10:
       return "b7";
     default:
@@ -77,106 +77,78 @@ export interface Scale {
   readonly steps: ReadonlyArray<number>;
 }
 
-const MAJOR: Scale = { name: "Ionian", steps: [0, 2, 4, 5, 7, 9, 11] };
-const LYDIAN: Scale = { name: "Lydian", steps: [0, 2, 4, 6, 7, 9, 11] };
-const MIXOLYDIAN: Scale = { name: "Mixolydian", steps: [0, 2, 4, 5, 7, 9, 10] };
-const LYDIAN_DOMINANT: Scale = { name: "Lydian dominant", steps: [0, 2, 4, 6, 7, 9, 10] };
-const ALTERED: Scale = { name: "altered", steps: [0, 1, 3, 4, 6, 8, 10] };
-const HALF_WHOLE: Scale = { name: "half-whole diminished", steps: [0, 1, 3, 4, 6, 7, 9, 10] };
-const DORIAN: Scale = { name: "Dorian", steps: [0, 2, 3, 5, 7, 9, 10] };
-const AEOLIAN: Scale = { name: "Aeolian", steps: [0, 2, 3, 5, 7, 8, 10] };
-const LOCRIAN: Scale = { name: "Locrian", steps: [0, 1, 3, 5, 6, 8, 10] };
-const LOCRIAN_NATURAL_2: Scale = { name: "Locrian natural 2", steps: [0, 2, 3, 5, 6, 8, 10] };
-const WHOLE_HALF: Scale = { name: "whole-half diminished", steps: [0, 2, 3, 5, 6, 8, 9, 11] };
-const MELODIC_MINOR: Scale = { name: "melodic minor", steps: [0, 2, 3, 5, 7, 9, 11] };
-const WHOLE_TONE: Scale = { name: "whole tone", steps: [0, 2, 4, 6, 8, 10] };
-const LYDIAN_AUGMENTED: Scale = { name: "Lydian augmented", steps: [0, 2, 4, 6, 8, 9, 11] };
-const HARMONIC_MINOR: Scale = { name: "harmonic minor", steps: [0, 2, 3, 5, 7, 8, 11] };
+/**
+ * Every scale the study view knows, the common ones first: the one catalogue that chords are matched against, and the
+ * order that breaks a tie between scales that fit equally.
+ */
+export const SCALES: ReadonlyArray<Scale> = [
+  { name: "Ionian", steps: [0, 2, 4, 5, 7, 9, 11] },
+  { name: "Mixolydian", steps: [0, 2, 4, 5, 7, 9, 10] },
+  { name: "Dorian", steps: [0, 2, 3, 5, 7, 9, 10] },
+  { name: "Aeolian", steps: [0, 2, 3, 5, 7, 8, 10] },
+  { name: "Lydian", steps: [0, 2, 4, 6, 7, 9, 11] },
+  { name: "Phrygian", steps: [0, 1, 3, 5, 7, 8, 10] },
+  { name: "Locrian", steps: [0, 1, 3, 5, 6, 8, 10] },
+  { name: "melodic minor", steps: [0, 2, 3, 5, 7, 9, 11] },
+  { name: "Lydian dominant", steps: [0, 2, 4, 6, 7, 9, 10] },
+  { name: "altered", steps: [0, 1, 3, 4, 6, 8, 10] },
+  { name: "harmonic minor", steps: [0, 2, 3, 5, 7, 8, 11] },
+  { name: "Locrian natural 2", steps: [0, 2, 3, 5, 6, 8, 10] },
+  { name: "Dorian b2", steps: [0, 1, 3, 5, 7, 9, 10] },
+  { name: "Lydian augmented", steps: [0, 2, 4, 6, 8, 9, 11] },
+  { name: "Mixolydian b6", steps: [0, 2, 4, 5, 7, 8, 10] },
+  { name: "half-whole diminished", steps: [0, 1, 3, 4, 6, 7, 9, 10] },
+  { name: "whole-half diminished", steps: [0, 2, 3, 5, 6, 8, 9, 11] },
+  { name: "whole tone", steps: [0, 2, 4, 6, 8, 10] },
+];
+
+/** A scale that fits a chord, and whether the line being played needs it. */
+export interface Candidate extends Scale {
+  /** A note the line plays that no other candidate has. */
+  readonly implied: boolean;
+}
+
+/** The most scales offered over a chord. */
+const MOST = 4;
 
 /**
- * The scale a chord is usually played over, from its quality and what its symbol adds: Bm9 is Dorian, Δ7#11 Lydian,
- * 7#9b13 altered, 13 Mixolydian.
+ * The scales that fit a chord, the one to play first first: those rooted on the chord's root that hold every pitch
+ * class its symbol names (a dominant may leave out its 5th, the tone it alters), most of the notes played over it
+ * first, a tie going to the earlier in the catalogue. A candidate that is the only one with some note of the line is
+ * marked as implied by it.
  */
-export const chordScaleOf = (chord: Chord): Scale => {
-  const added = new Set(chord.tensions.map((pc) => semitonesOf(pc, chord)));
+export const scalesOf = (
+  chord: Chord,
+  played: ReadonlyArray<{ readonly pitch: number; readonly weight: number }> = [],
+): ReadonlyArray<Candidate> => {
+  const tones = stepsOf(chord);
+  const dominant = tones.has(4) && tones.has(10);
+  const named = [
+    ...new Set([...tones, ...chord.tensions.map((pc) => classOf(pc - chord.root))]),
+  ].filter((step) => !(dominant && step === 7));
+  const fits = SCALES.filter(({ steps }) => named.every((step) => steps.includes(step)));
+  const heard = played.map(({ pitch, weight }) => ({ step: classOf(pitch - chord.root), weight }));
+  const score = (scale: Scale) =>
+    heard.reduce((sum, { step, weight }) => (scale.steps.includes(step) ? sum + weight : sum), 0);
 
-  switch (chord.quality) {
-    case "7":
-      return added.has(3) || added.has(8) || (added.has(1) && added.has(6))
-        ? ALTERED
-        : added.has(1)
-          ? HALF_WHOLE
-          : added.has(6)
-            ? LYDIAN_DOMINANT
-            : MIXOLYDIAN;
-    case "m7":
-    case "m":
-      return added.has(8) ? AEOLIAN : DORIAN;
-    case "m6":
-      return DORIAN;
-    case "m7b5":
-      return added.has(2) ? LOCRIAN_NATURAL_2 : LOCRIAN;
-    case "dim":
-    case "dim7":
-      return WHOLE_HALF;
-    case "mMaj7":
-      return MELODIC_MINOR;
-    case "aug":
-      return WHOLE_TONE;
-    case "7sus4":
-    case "sus4":
-    case "5":
-      return MIXOLYDIAN;
-    default:
-      return added.has(6) ? LYDIAN : MAJOR;
-  }
-};
-
-/**
- * The scales worth hearing over a chord, the usual one first: Bm11 is Dorian, Aeolian or melodic minor, Δ7#11 Lydian or
- * Lydian augmented, 7#9b13 altered or half-whole.
- */
-export const scalesOf = (chord: Chord): ReadonlyArray<Scale> => {
-  const usual = chordScaleOf(chord);
-  const added = new Set(chord.tensions.map((pc) => semitonesOf(pc, chord)));
-  const others = (() => {
-    switch (chord.quality) {
-      case "7":
-        return usual === ALTERED || usual === HALF_WHOLE
-          ? [ALTERED, HALF_WHOLE]
-          : [LYDIAN_DOMINANT, MIXOLYDIAN];
-      case "m7":
-      case "m":
-        return [DORIAN, AEOLIAN, MELODIC_MINOR];
-      case "m6":
-        return [DORIAN, MELODIC_MINOR];
-      case "m7b5":
-        return [LOCRIAN, LOCRIAN_NATURAL_2];
-      case "dim":
-      case "dim7":
-        return [WHOLE_HALF, HALF_WHOLE];
-      case "mMaj7":
-        return [MELODIC_MINOR, HARMONIC_MINOR];
-      case "aug":
-        return [WHOLE_TONE, LYDIAN_AUGMENTED];
-      case "7sus4":
-      case "sus4":
-      case "5":
-        return [MIXOLYDIAN, DORIAN];
-      default:
-        return added.has(6) ? [LYDIAN, LYDIAN_AUGMENTED] : [MAJOR, LYDIAN];
-    }
-  })();
-
-  return [usual, ...others.filter(({ name }) => name !== usual.name)];
+  return fits
+    .map((scale, order) => ({ scale, order, score: score(scale) }))
+    .toSorted((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, MOST)
+    .map(({ scale }) => ({
+      ...scale,
+      implied:
+        fits.length > 1 &&
+        heard.some(
+          ({ step }) =>
+            scale.steps.includes(step) &&
+            fits.every((other) => other === scale || !other.steps.includes(step)),
+        ),
+    }));
 };
 
 /** Whether a chord is written with flats: its root is, or it is F, whose key is. */
 export const flatsOf = (chord: Chord): boolean => /^[A-G]b/.test(chord.name) || chord.root === 5;
-
-/** A scale as a person says it: "B Dorian". */
-export const scaleName = (chord: Chord): string =>
-  `${nameOf(chord.root, { octave: false, flats: flatsOf(chord) })} ${chordScaleOf(chord).name}`;
 
 /** How a pitch stands against a chord. */
 export const roleOf = (pitch: number, chord: Chord): Role => {
@@ -187,7 +159,7 @@ export const roleOf = (pitch: number, chord: Chord): Role => {
   }
 
   return chord.tensions.includes(pc) ||
-    chordScaleOf(chord).steps.includes(semitonesOf(pitch, chord))
+    scalesOf(chord).some(({ steps }) => steps.includes(semitonesOf(pitch, chord)))
     ? "tension"
     : "outside";
 };
@@ -208,14 +180,14 @@ export const spellingOf = (
 };
 
 /** The chord's 3rd and 7th as pitch classes: its guide tones. A chord without one has none for it. */
-export const guideTonesOf = (chord: Chord) => ({
-  third: chord.tones.find((pc) => [3, 4].includes(semitonesOf(pc, chord))),
-  seventh: chord.tones.find(
-    (pc) =>
-      [10, 11].includes(semitonesOf(pc, chord)) ||
-      (chord.quality === "dim7" && semitonesOf(pc, chord) === 9),
-  ),
-});
+export const guideTonesOf = (chord: Chord) => {
+  const seventh = seventhOf(stepsOf(chord));
+
+  return {
+    third: chord.tones.find((pc) => [3, 4].includes(semitonesOf(pc, chord))),
+    seventh: chord.tones.find((pc) => semitonesOf(pc, chord) === seventh),
+  };
+};
 
 type Pair = readonly [from: number | undefined, to: number | undefined];
 
@@ -521,20 +493,28 @@ export interface TriadGroup {
   readonly degrees: ReadonlyArray<string>;
 }
 
-const TRIADS = [
-  { suffix: "", steps: [0, 4, 7] },
-  { suffix: "m", steps: [0, 3, 7] },
-  { suffix: "aug", steps: [0, 4, 8] },
-  { suffix: "dim", steps: [0, 3, 6] },
-] as const;
-
-/** The triad three pitch classes spell, rooted on the one played first. */
+/**
+ * The triad three pitch classes spell, rooted on the first played that makes a stack of thirds: a major or minor 3rd,
+ * then a diminished, perfect or augmented 5th.
+ */
 const triadOf = (classes: ReadonlyArray<number>) => {
   for (const root of classes) {
-    for (const { suffix, steps } of TRIADS) {
-      if (steps.every((s) => classes.includes(classOf(root + s)))) {
-        return { root, suffix, tones: steps.map((s) => classOf(root + s)) };
-      }
+    const above = classes.map((pc) => classOf(pc - root));
+    const third = above.find((step) => step === 3 || step === 4);
+    const fifth = above.find((step) => step >= 6 && step <= 8);
+    const suffix =
+      fifth === 7
+        ? third === 4
+          ? ""
+          : "m"
+        : third === 3 && fifth === 6
+          ? "dim"
+          : third === 4 && fifth === 8
+            ? "aug"
+            : undefined;
+
+    if (third !== undefined && fifth !== undefined && suffix !== undefined) {
+      return { root, suffix, tones: [root, classOf(root + third), classOf(root + fifth)] };
     }
   }
 
