@@ -17,7 +17,7 @@ import { mixNumber } from "../model/steps";
 import type { Seconds } from "../model/time";
 import type { Placed } from "./boxes";
 import { valueAt } from "../model/sample";
-import { add, isGone, isLeaf, label, shownBoxes, spoken } from "./inspect-context";
+import { add, isGone, isLeaf, label, shownBoxes, spoken, VISIBLE } from "./inspect-context";
 import type { Survey } from "./inspect-context";
 import {
   between,
@@ -29,15 +29,18 @@ import {
   ownHidden,
   paintName,
   rgbaIn,
+  inside,
   runsOf,
   scaleOf,
   schemesOf,
+  seconds,
   strokeReachAt,
   textOf,
   units,
   zerosOf,
 } from "./survey";
 import type { Entry, Scheme, Stretch } from "./survey";
+import { frameAt } from "./survey";
 
 type VisibilitySurvey = Survey & { readonly gone: Set<string> };
 
@@ -590,4 +593,51 @@ export const flatAt = (
   }
 
   return undefined;
+};
+
+/** A still frame that shows (almost) nothing: reduced-motion viewers get a blank picture, as when `still` lands in a final fade-out. */
+export const blankStill = (survey: VisibilitySurvey): void => {
+  const { scene } = survey;
+  const { still } = scene;
+
+  if (still === undefined) {
+    return;
+  }
+  const canvas = scene.size[0] * scene.size[1];
+
+  // A backdrop that covers the canvas is always there, so it doesn't count as something shown.
+  const shownAt = (frame: ReadonlyMap<string, Placed>, t: Seconds): number =>
+    survey.entries.filter((entry, index) => {
+      const placed = frame.get(entry.node.key);
+
+      return (
+        index > 0 &&
+        isLeaf(entry) &&
+        !isGone(survey, entry) &&
+        placed !== undefined &&
+        placed.opacity > VISIBLE &&
+        !inside(survey.hidden.get(entry.node.key) ?? [], t) &&
+        placed.box.width * placed.box.height < 0.9 * canvas
+      );
+    }).length;
+
+  const counts = survey.frames.map(({ t, frame }) => ({ t, count: shownAt(frame, t) }));
+  const peak = Math.max(0, ...counts.map(({ count }) => count));
+  const count = shownAt(frameAt(scene, still), still);
+
+  if (peak === 0 || count * 10 >= peak) {
+    return;
+  }
+  const before = counts.filter((each) => each.t <= still && each.count * 2 >= peak).at(-1);
+  const best = before ?? counts.findLast((each) => each.count * 2 >= peak);
+  const when = best === undefined ? "" : `, such as still: ${Number(best.t.toFixed(2))}`;
+
+  add(survey, {
+    code: "blank-still",
+    severity: "warning",
+    key: "",
+    message: `The still frame, at ${seconds(still)}, shows ${count === 0 ? "nothing" : `only ${count} of up to ${peak} elements`}, so a viewer who asks for reduced motion sees a blank picture.`,
+    fix: `Set still to an earlier moment where the scene is fully shown${when}, or a span of the timeline such as still: t.done.at(-1).`,
+    times: [still],
+  });
 };

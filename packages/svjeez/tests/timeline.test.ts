@@ -88,6 +88,13 @@ describe("timeline()", () => {
     expect(t.packet.at(-0.5).start).toBeCloseTo(8.4, 9);
     expect(t.packet.at(-1, 0.25).start).toBeCloseTo(7.9, 9);
     expect(() => t.packet.at(3)).toThrow("packet.at(3) starts outside the stage");
+    // a plain span has at() too, with the same meaning
+    const plain = span(2, 4);
+
+    expect(plain.at(1, 1)).toMatchObject({ start: 3, duration: 1 });
+    expect(plain.at(-1)).toMatchObject({ start: 5, duration: 1 });
+    expect(plain.at(1).end).toBe(6);
+    expect(() => plain.at(5)).toThrow("span.at(5) starts outside the span");
     expect(() => t.packet.at(-3)).toThrow("starts outside the stage");
   });
 

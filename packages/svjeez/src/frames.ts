@@ -1,7 +1,7 @@
 import type { Seconds } from "./model/time";
 import type { Scheme } from "./model/ir";
 import { loopLength, seek } from "./page";
-import { rateOf } from "./svg/rate";
+import { rateNote, rateOf } from "./svg/rate";
 import { systemColorScheme } from "./scheme";
 import { launch, size } from "./browser";
 
@@ -67,6 +67,8 @@ export interface Frames {
   readonly scheme: Scheme;
   readonly duration: Seconds;
   readonly loops: boolean;
+  /** How many times faster than the scene's own clock it plays: the frame times are in scene seconds. */
+  readonly playbackRate: number;
   readonly frames: ReadonlyArray<Frame>;
   readonly sheet?: Uint8Array;
 }
@@ -81,12 +83,14 @@ const sheetHtml = (
   frames: ReadonlyArray<Frame>,
   width: number,
   columns: number,
+  note: string | undefined,
 ): string => `<!doctype html>
 <style>
   :root { color-scheme: light dark; background: Canvas; font: 12px ui-monospace, Menlo, monospace }
   body { margin: 0; padding: ${GAP}px; display: grid; grid-template-columns: repeat(${columns}, ${width}px); gap: ${GAP}px; width: max-content }
-  figure { margin: 0 } img { display: block; width: ${width}px; outline: 1px solid GrayText } figcaption { height: ${CAPTION - 4}px; padding-top: 4px }
+  figure { margin: 0 } img { display: block; width: ${width}px; outline: 1px solid GrayText } figcaption, p { height: ${CAPTION - 4}px; padding-top: 4px } p { margin: 0; grid-column: 1 / -1 }
 </style>
+${note === undefined ? "" : `<p>${note}</p>`}
 ${frames.map((frame) => `<figure><img src="data:image/png;base64,${Buffer.from(frame.png).toString("base64")}"><figcaption>t = ${label(frame.time)}</figcaption></figure>`).join("\n")}`;
 
 const isSheetOptions = (sheet: FrameOptions["sheet"]): sheet is { readonly columns?: number } =>
@@ -305,7 +309,7 @@ export const renderFrames = async (svg: string, options: FrameOptions): Promise<
   const browser = await launch("renderFrames()", options.executablePath);
 
   try {
-    const { duration, loops, scheme, capture } = await stage(browser, svg, settings);
+    const { duration, loops, scheme, capture, playbackRate } = await stage(browser, svg, settings);
 
     const spread =
       loops || options.times !== undefined ? undefined : Math.max(1, options.count - 1);
@@ -323,14 +327,14 @@ export const renderFrames = async (svg: string, options: FrameOptions): Promise<
     }
 
     if (!options.sheet) {
-      return { duration, loops, scheme, frames };
+      return { duration, loops, scheme, playbackRate, frames };
     }
     const across = Math.min(columns ?? 4, frames.length);
     const { width, height, scale } = settings;
 
     const sheetSize = Math.max(
       across * (width + GAP) + GAP,
-      Math.ceil(frames.length / across) * (height + GAP + CAPTION) + GAP,
+      Math.ceil(frames.length / across) * (height + GAP + CAPTION) + GAP + CAPTION,
     );
 
     const sheetPage = await browser.newPage({
@@ -339,10 +343,17 @@ export const renderFrames = async (svg: string, options: FrameOptions): Promise<
       colorScheme: scheme,
     });
 
-    await sheetPage.setContent(sheetHtml(frames, width, across));
+    await sheetPage.setContent(
+      sheetHtml(
+        frames,
+        width,
+        across,
+        playbackRate === 1 ? undefined : rateNote(duration, playbackRate),
+      ),
+    );
     const sheet = new Uint8Array(await sheetPage.locator("body").screenshot());
 
-    return { duration, loops, scheme, frames, sheet };
+    return { duration, loops, scheme, playbackRate, frames, sheet };
   } finally {
     await browser.close();
   }

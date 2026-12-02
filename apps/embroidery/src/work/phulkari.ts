@@ -237,7 +237,7 @@ export const satin = ({ patches, weave, ply }: SatinProps): SceneElement => {
             stroke: {
               paint: ply.color,
               width: +(width + (ply.widen ?? 0)).toFixed(2),
-              cap: "flat",
+              cap: "butt",
               dash: [...ply.dash],
             },
           }),

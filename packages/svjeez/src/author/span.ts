@@ -1,5 +1,7 @@
 import { SceneError } from "../model/scene-error";
 import type { Seconds } from "../model/time";
+import { EPSILON } from "../model/time";
+import { num } from "../model/format";
 import { isSpring } from "./spring";
 import type { Curve } from "./spring";
 
@@ -42,6 +44,15 @@ export interface PaceOptions {
 export interface Span extends Interval {
   readonly end: Seconds;
   shift(dt: Seconds): Span;
+  /**
+   * A span inside this one, starting `offset` seconds in; a negative offset counts back from this span's end.
+   * Without a `duration` it runs to this span's end.
+   *
+   * @example
+   * t.packet.at(0.5, 1) // 0.5s into the stage, 1s long
+   * t.packet.at(-0.4)   // the last 0.4s
+   */
+  at(offset: Seconds, duration?: Seconds): Span;
   chain<const O extends ReadonlyArray<Seconds>>(
     ...overs: O
   ): [Span, ...{ -readonly [K in keyof O]: Span }];
@@ -62,6 +73,15 @@ const finite = (value: number, what: string): void => {
   }
 };
 
+/** Seconds to the nanosecond, so spans laid end to end add up to the decimals they were written in (12.1, not 12.100000000000001). */
+export const tidy = (seconds: Seconds): Seconds => Math.round(seconds * 1e9) / 1e9;
+
+/** What error messages call a span. */
+export interface Naming {
+  readonly name: string;
+  readonly noun: string;
+}
+
 export class Range implements Span {
   constructor(
     readonly start: Seconds,
@@ -76,6 +96,31 @@ export class Range implements Span {
     finite(dt, "shift()");
 
     return build(this.start + dt, this.duration, "shift()");
+  }
+
+  /** What error messages call this span: a stage names itself, a plain span is "span". */
+  protected get label(): Naming {
+    return { name: "span", noun: "span" };
+  }
+
+  at(offset: Seconds, duration?: Seconds): Span {
+    const { name, noun } = this.label;
+
+    if (!Number.isFinite(offset) || (duration !== undefined && !Number.isFinite(duration))) {
+      throw new SceneError(
+        `${name}.at() needs finite seconds, got ${offset}${duration === undefined ? "" : ` and ${duration}`}.`,
+      );
+    }
+    const start = tidy(offset < 0 ? this.end + offset : this.start + offset);
+
+    if (start < this.start - EPSILON || start > this.end + EPSILON) {
+      throw new SceneError(
+        `${name}.at(${offset}) starts outside the ${noun}, which lasts ${num(this.duration)}s (${num(this.start)}s to ${num(this.end)}s).`,
+        `Use an offset from -duration to duration: positive counts from the ${noun}'s start, negative from its end.`,
+      );
+    }
+
+    return build(start, duration ?? tidy(this.end - start), "at()");
   }
 
   chain<const O extends ReadonlyArray<Seconds>>(

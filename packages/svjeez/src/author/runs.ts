@@ -229,6 +229,10 @@ export const faceOf = (
       return value;
     }
 
+    if (value.format === "system") {
+      return value.restyled(weight ?? value.weight, slanted);
+    }
+
     throw new SceneError(
       `${where} asks for ${faceName(value.family, weight ?? value.weight, slanted)}, but its font is the one face ${faceName(value.family, value.weight, value.italic)}. Only ${faceName(value.family, value.weight, value.italic)} is loaded. To use ${faceName(value.family, weight ?? value.weight, slanted)}, load it as well: font={await google.family("${value.family}", [{ weight: ${value.weight}${value.italic ? ", italic: true" : ""} }, { weight: ${weight ?? value.weight}${slanted ? ", italic: true" : ""} }])}, or font.family(…) over your font files. Or ask for ${value.weight}${value.italic ? " italic" : ""}.`,
     );

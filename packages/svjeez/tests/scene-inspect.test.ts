@@ -735,6 +735,35 @@ suite("timing", () => {
   });
 });
 
+const fading = (still: number | undefined) =>
+  scene(
+    { size: [200, 100], duration: 4, title: "Test", ...(still !== undefined && { still }) },
+    () => dot({ opacity: track(1).to(0, span(3, 1)) }),
+  );
+
+suite("blank-still", () => {
+  test("a still frame that lands in the final fade-out shows nothing, and the fix names an earlier moment", () => {
+    const [found] = only(fading(3.99), "blank-still");
+
+    expect(found?.severity).toBe("warning");
+    expect(found?.message).toContain("shows nothing");
+    expect(found?.fix).toContain("still: ");
+    expect(found?.fix).toContain("t.done.at(-1)");
+  });
+
+  test("a still frame with the scene on screen stays quiet", () => {
+    expect(codes(fading(2))).not.toContain("blank-still");
+    expect(codes(fading(undefined))).not.toContain("blank-still");
+  });
+
+  test("a span as still means its start, so t.done.at(-1) is a moment", () => {
+    expect(fading(undefined).still).toBeCloseTo(3.4, 9);
+    expect(
+      scene({ size: [200, 100], duration: 4, title: "Test", still: span(2, 1) }, () => dot()).still,
+    ).toBe(2);
+  });
+});
+
 suite("capabilities and the model alone", () => {
   test("what the SVG backend draws differently comes out in the same shape", () => {
     const model = made(() => dot({ key: "soft", effects: [blur(1)] }));

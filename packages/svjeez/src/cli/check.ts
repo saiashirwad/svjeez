@@ -12,6 +12,7 @@ import { isSceneError } from "../model/scene-error";
 import { describe, isScene } from "../render";
 import type { LaneReport, Model, Problem, Scene, Severity } from "../render";
 import { costOf } from "../svg/cost";
+import { rateNote } from "../svg/rate";
 import type { Cost } from "../svg/cost";
 import { validateSvg } from "../svg/validate";
 import { PARAM_FLAGS, TIMES, colorScheme, optional, sceneFile, times, toggle } from "./flags";
@@ -87,7 +88,12 @@ interface Examined {
 interface Report {
   readonly ok: boolean;
   readonly file: string;
-  readonly scene?: { readonly size: Model.Vec; readonly duration: number; readonly loop: boolean };
+  readonly scene?: {
+    readonly size: Model.Vec;
+    readonly duration: number;
+    readonly loop: boolean;
+    readonly speed?: number;
+  };
   readonly problems: ReadonlyArray<Problem>;
   readonly lanes: ReadonlyArray<LaneReport>;
   readonly cost?: Cost;
@@ -224,10 +230,14 @@ const textReport = (
       ? `${source.file}:${source.line}${source.column === undefined ? "" : `:${source.column}`}`
       : file;
 
+  const speed =
+    report.scene?.speed === undefined
+      ? ""
+      : ` (${rateNote(report.scene.duration, report.scene.speed)})`;
   const first = measured?.times[0];
   const last = measured?.times.at(-1);
   const how = measured
-    ? `; loop ${shown(measured.duration)}s, measured at ${measured.times.length > 12 && first !== undefined && last !== undefined ? `${measured.times.length} times from ${shown(first)}s to ${shown(last)}s` : measured.times.map(shown).join(", ")}`
+    ? `; loop ${shown(measured.duration)}s${speed}, measured at ${measured.times.length > 12 && first !== undefined && last !== undefined ? `${measured.times.length} times from ${shown(first)}s to ${shown(last)}s` : measured.times.map(shown).join(", ")}`
     : "; model only";
 
   const smil = lanes.filter((lane) => lane.backend === "smil");
@@ -245,7 +255,7 @@ const textReport = (
       : []),
     ...(names
       ? [
-          `lanes: ${lanes.length - smil.length} css, ${smil.length} smil`,
+          `lanes: ${lanes.length - smil.length} css, ${smil.length} smil${speed}`,
           ...smil.map(
             (lane) =>
               `  smil  ${lane.lane} on ${names.get(lane.key) ?? `"${lane.key}"`}${lane.source ? `  ${lane.source.file}:${lane.source.line}` : ""}`,
@@ -326,7 +336,14 @@ export const check = Command.make(
     const report: Report = {
       ok: count("error") === 0 && (values["fail-on"] !== "warning" || count("warning") === 0),
       file,
-      ...(model && { scene: { size: model.size, duration: model.duration, loop: model.loop } }),
+      ...(model && {
+        scene: {
+          size: model.size,
+          duration: model.duration,
+          loop: model.loop,
+          ...(model.speed !== undefined && { speed: model.speed }),
+        },
+      }),
       problems: placed,
       lanes,
       ...(examined.cost && { cost: examined.cost }),

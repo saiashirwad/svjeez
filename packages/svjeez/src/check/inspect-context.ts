@@ -22,6 +22,8 @@ export const RULES = {
   "low-contrast": "Text or a thin line too close in color to the flat color behind it.",
   "loop-seam": "A looping scene jumps when it starts again.",
   "visible-at-zero": "Shown at 0s and cut straight back in, or filled while its stroke draws in.",
+  "blank-still":
+    "The still frame, shown to viewers who ask for reduced motion, shows almost nothing.",
   "nothing-enters": "Everything is on screen from 0s and nothing ever enters.",
   "wasted-motion": "A value changes before the node is first seen, or after it is gone for good.",
   static: "Nothing in the scene moves, or a value changes only after the scene ends.",

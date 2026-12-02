@@ -14,7 +14,7 @@ import {
 } from "./inspect-layout";
 import { movingFilter } from "./inspect-cost";
 import { loopSeam, timing } from "./inspect-timing";
-import { neverVisible, offCanvas } from "./inspect-visibility";
+import { blankStill, neverVisible, offCanvas } from "./inspect-visibility";
 import { entriesOf, framesOf, hiddenOf, momentsOf, namesOf, sourcesOf } from "./survey";
 
 const capabilities = (survey: Survey): void => {
@@ -122,6 +122,7 @@ export const surveyed = (scene: Scene, sampled?: ReadonlyArray<Seconds>): Survey
 
   neverVisible(survey);
   offCanvas(survey);
+  blankStill(survey);
   wideLines(survey);
   missingGlyphs(survey);
   overlap(survey);

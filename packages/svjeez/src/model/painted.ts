@@ -167,7 +167,7 @@ const contourReach = (
   if (drawn.length === 0) {
     const dot = start ?? segments[0]?.from;
 
-    return dot !== undefined && cap !== "flat"
+    return dot !== undefined && cap !== "butt"
       ? corners(growBox({ x: dot[0], y: dot[1], width: 0, height: 0 }, h))
       : [];
   }
@@ -244,7 +244,7 @@ const contourReach = (
     }
   });
 
-  if (!closed && cap !== "flat") {
+  if (!closed && cap !== "butt") {
     const first = itemAt(drawn, 0);
     const last = lastOf(drawn);
 
@@ -277,7 +277,7 @@ export const paintedBoxOf = (outline: Geometry, stroke: StrokeLook | undefined):
   const h = stroke.width / 2;
 
   const loose =
-    stroke.cut && stroke.cap !== "flat"
+    stroke.cut && stroke.cap !== "butt"
       ? corners(growBox(bare, stroke.cap === "square" ? h * Math.SQRT2 : h))
       : [];
 
