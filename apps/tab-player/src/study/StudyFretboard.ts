@@ -14,9 +14,11 @@ type H = Html.H<TabPlayerMessage>;
  * The study view shows frets 2 to 12 across 1100; the sidebar a window of six around the hand, across its own width.
  */
 const FULL = { first: 2, last: 12, width: 1100, nut: 56, top: 20, gap: 50, radius: 14 };
-const COMPACT = { width: 340, nut: 28, top: 14, gap: 26, radius: 10 };
+const COMPACT = { nut: 28, top: 14, gap: 26, radius: 10 };
 
-const geometryOf = (window: { readonly first: number; readonly last: number } | undefined) => {
+const geometryOf = (
+  window: { readonly first: number; readonly last: number; readonly width: number } | undefined,
+) => {
   const base = window ? { ...COMPACT, ...window } : FULL;
 
   return { ...base, cell: (base.width - base.nut - 8) / (base.last - base.first + 1) };
@@ -75,7 +77,12 @@ export const StudyFretboard = (
         }
       | undefined;
     /** The sidebar's form: only these frets, in a drawing as wide as the sidebar, with no choice of the shapes view. */
-    readonly window?: { readonly first: number; readonly last: number };
+    readonly window?: {
+      readonly first: number;
+      readonly last: number;
+      /** The drawing's width: the sidebar's less its padding, so it is drawn at its own size. */
+      readonly width: number;
+    };
     /** The first shape of the measure after, drawn dashed when it lies in the window. */
     readonly upcoming?: Shape | undefined;
   },

@@ -2941,3 +2941,29 @@ button.row:hover {
 .side-ask-input:focus {
   border-color: var(--border);
 }
+
+/* The sidebar's left edge: a grip a few pixels wide, over the hairline. */
+.side-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  z-index: 1;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.side-grip::after {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  background: transparent;
+  transition: background var(--ease);
+}
+.side-grip:hover::after,
+.side-grip:focus-visible::after {
+  background: color-mix(in srgb, var(--select) 55%, transparent);
+}
+.side-grip:focus-visible {
+  outline: none;
+}

@@ -16,6 +16,7 @@ import {
   LoadFonts,
   notice,
   ReadStudyAddress,
+  RestoreSidebar,
   RestoreSound,
   TabPlayer,
   WriteStudyAddress,
@@ -55,6 +56,7 @@ const start = (patch: Partial<View> = {}) =>
 
     s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
     s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
+    s.resolve(RestoreSidebar, TabPlayerMessage.RestoredSidebar({ side: null }));
     s.send(TabPlayerMessage.Synced({ view: view(patch) }));
     s.resolve(ReadStudyAddress, Component.noop);
 
@@ -366,6 +368,22 @@ describe("the sidebar", () => {
       expect(s.model.side.open).toBe(false);
       s.send(TabPlayerMessage.ClickedSideTab({ tab: "practice" }));
       expect(s.model.side).toMatchObject({ open: true, tab: "practice" });
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("dragging its edge sets the width between 280 and 520, and what was kept comes back", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.DraggedSideEdge({ width: 400.4 }));
+      expect(s.model.side.width).toBe(400);
+      s.send(TabPlayerMessage.DraggedSideEdge({ width: 90 }));
+      expect(s.model.side.width).toBe(280);
+      s.send(TabPlayerMessage.DraggedSideEdge({ width: 900 }));
+      expect(s.model.side.width).toBe(520);
+
+      s.send(TabPlayerMessage.RestoredSidebar({ side: { open: false, width: 300, tab: "agent" } }));
+      expect(s.model.side).toEqual({ open: false, width: 300, tab: "agent" });
+      expect(s.model.restored).toBe(true);
     }).pipe(Effect.scoped, Effect.runPromise));
 
   test("S opens the study view on the measure the Harmony tab follows: the one playing, else the cursor's, else the first", () =>

@@ -21,6 +21,7 @@ import { chordAt, vampAfter } from "../audio/vamp.ts";
 import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { Takes } from "../bar/Takes.ts";
 import { Agent, CONNECT_AGENT } from "../side/Agent.ts";
+import { keepSidebar, storedSidebar } from "../side/persist.ts";
 import { Practice } from "../side/Practice.ts";
 import { Sidebar } from "../side/Sidebar.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
@@ -61,6 +62,7 @@ import {
   initialModel,
   NOTE_LABELS,
   PLAIN_STUDY,
+  SIDEBAR_WIDTH,
   TabPlayerMessage,
   TabPlayerModel,
 } from "./state.ts";
@@ -76,6 +78,11 @@ export const LoadFonts = Command.make("LoadFonts", {}, () =>
     Effect.ignore,
     Effect.as(TabPlayerMessage.CompletedLoadFonts()),
   ),
+);
+
+/** Reads the sidebar the page was left with: open or folded, how wide, and its tab. */
+export const RestoreSidebar = Command.make("RestoreSidebar", {}, () =>
+  Effect.map(storedSidebar, (side) => TabPlayerMessage.RestoredSidebar({ side })),
 );
 
 /** Reads the mix the page was left with. */
@@ -323,7 +330,11 @@ const closedMenu: Pick<ContextMenuState, "open" | "query"> = {
  * thread with agents. The piece and everything kept next to it come from the server through `Connection`.
  */
 export const TabPlayer = TabPlayerDef.make({
-  init: ($) => $.set(initialModel($.props.pieceId)).run(LoadFonts.make()).run(RestoreSound.make()),
+  init: ($) =>
+    $.set(initialModel($.props.pieceId))
+      .run(LoadFonts.make())
+      .run(RestoreSound.make())
+      .run(RestoreSidebar.make()),
   update: ($, message) => {
     const { model } = $;
     const { piece, selected } = model;
@@ -831,6 +842,14 @@ export const TabPlayer = TabPlayerDef.make({
       BlurredAskField: () => $.evolve({ asking: false }),
       ClickedSideTab: ({ tab }) => $.evolve({ side: { ...model.side, open: true, tab } }),
       ClickedCollapseSide: () => $.evolve({ side: { ...model.side, open: false } }),
+      RestoredSidebar: ({ side }) => $.evolve({ side: side ?? model.side, restored: true }),
+      DraggedSideEdge: ({ width }) =>
+        $.evolve({
+          side: {
+            ...model.side,
+            width: Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width))),
+          },
+        }),
       ClickedCopyConnect: () => $.run(CopyConnect.make()),
       AdjustedSize: ({ value }) => $.evolve({ size: value }),
       ClickedTuningPreset: ({ notes }) => retune(notes),
@@ -983,6 +1002,11 @@ export const TabPlayer = TabPlayerDef.make({
         ),
       ),
     ),
+    // The sidebar is kept as it changes, once the last visit's has been read.
+    model.restored &&
+      Subscription.make("keepSidebar", Hash.string(JSON.stringify(model.side)), () =>
+        Stream.fromEffectDrain(keepSidebar(model.side)),
+      ),
     // Agents see the person's passage: sent on every change, and again once back online.
     model.online &&
       Subscription.make("focus", Hash.string(JSON.stringify(model.selected)), () =>

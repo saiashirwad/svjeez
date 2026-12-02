@@ -1,9 +1,12 @@
+import { Component, Mount } from "@effect/ui";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
-import { TabPlayerMessage } from "../app/state.ts";
+import { SIDEBAR_WIDTH, TabPlayerMessage } from "../app/state.ts";
 import type { SideTab, TabPlayerModel } from "../app/state.ts";
 import { IconButton } from "../ui/IconButton.ts";
 import { Icon } from "../ui/icons.ts";
+import { TrackPointer } from "../ui/pointer.ts";
+import { stepOf } from "../ui/keys.ts";
 import type { IconName } from "../ui/icons.ts";
 
 type H = Html.H<TabPlayerMessage>;
@@ -55,6 +58,42 @@ export const Sidebar = <const Body extends Child<unknown>, const Toggle extends 
           .class("side", "open")
           .attrs({ "aria-label": "Sidebar" })
           .children(
+            // Its left edge is a grip: dragged, or moved by the arrow keys, it sets the width; a double click resets it.
+            h.div
+              .class("side-grip")
+              .attrs({
+                role: "separator",
+                "aria-orientation": "vertical",
+                "aria-label": "Resize the sidebar",
+                "aria-valuemin": String(SIDEBAR_WIDTH.min),
+                "aria-valuemax": String(SIDEBAR_WIDTH.max),
+                "aria-valuenow": String(model.side.width),
+                tabindex: "0",
+                title: "Drag to resize, double click to reset",
+              })
+              .on("dblclick", TabPlayerMessage.DraggedSideEdge({ width: SIDEBAR_WIDTH.initial }))
+              .on(
+                "keydown",
+                ({ key, shift }) =>
+                  // The sidebar is on the right: Left widens it.
+                  stepOf(key) === 0
+                    ? undefined
+                    : TabPlayerMessage.DraggedSideEdge({
+                        width: model.side.width - stepOf(key) * (shift ? 64 : 16),
+                      }),
+                { preventDefault: true },
+              )
+              .onMount(
+                TrackPointer().pipe(
+                  Mount.map((fact) =>
+                    fact._tag === "Pressed" || (fact._tag === "Moved" && fact.held)
+                      ? TabPlayerMessage.DraggedSideEdge({
+                          width: document.documentElement.clientWidth - fact.x,
+                        })
+                      : Component.noop,
+                  ),
+                ),
+              ),
             h.header.class("side-head").children(
               lead,
               h.h2.attrs({ title }).children(title),

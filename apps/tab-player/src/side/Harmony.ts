@@ -43,10 +43,10 @@ export const harmonyMeasure = (
 };
 
 /** The frets the mini neck shows around the hand: one under its index finger to four over it. */
-const reach = (position: number | undefined) => {
+const reach = (position: number | undefined, width: number) => {
   const first = Math.max(1, (position ?? 2) - 1);
 
-  return { first, last: first + 5 };
+  return { first, last: first + 5, width };
 };
 
 /**
@@ -162,7 +162,7 @@ export const Harmony = (
       tierOf,
       next,
       upcoming,
-      window: reach(focus?.position),
+      window: reach(focus?.position, model.side.width - 32),
       tuning,
       picked: model.studyNote,
       lit: study.lit,

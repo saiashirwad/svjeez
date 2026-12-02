@@ -153,6 +153,8 @@ export const TabPlayerModel = Schema.Struct({
   vamp: Schema.NullOr(Vamp),
   popup: Schema.NullOr(Popup),
   side: Sidebar,
+  /** The sidebar has been read from storage, so it may be kept from now on. */
+  restored: Schema.Boolean,
   /** The Display section of the Practice tab is open. */
   displayOpen: Schema.Boolean,
   menu: ContextMenuState,
@@ -276,6 +278,10 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   /** A tab of the sidebar was clicked, on its header or the rail: the sidebar opens on it. */
   ClickedSideTab: { tab: SideTab },
   ClickedCollapseSide: {},
+  /** The sidebar was kept from the last visit; null when there was none. */
+  RestoredSidebar: { side: Schema.NullOr(Sidebar) },
+  /** The sidebar's edge was dragged, or moved with the arrow keys, to make it `width` wide. */
+  DraggedSideEdge: { width: Schema.Finite },
   ClickedCopyConnect: {},
   AdjustedSize: { value: Schema.Finite },
   ClickedTuningPreset: { notes: Schema.String },
@@ -337,6 +343,7 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   vamp: null,
   popup: null,
   side: { open: true, width: SIDEBAR_WIDTH.initial, tab: "harmony" },
+  restored: false,
   displayOpen: false,
   menu: { open: false, target: null, query: "" },
   asking: false,
