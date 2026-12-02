@@ -21,6 +21,7 @@ export type TabFact =
   | { readonly _tag: "Drew" }
   | { readonly _tag: "Selected"; readonly range: Range }
   | { readonly _tag: "Clicked" }
+  | { readonly _tag: "ChordClicked"; readonly beat: number }
   | { readonly _tag: "ContextClicked"; readonly range: Range | null };
 
 const TabArgs = {
@@ -29,6 +30,8 @@ const TabArgs = {
   score: Schema.String,
   tuning: Schema.Array(Schema.String),
   selection: Schema.NullOr(BeatRange),
+  /** The beat of the chord symbol being vamped on, which is drawn lit. */
+  vamp: Schema.NullOr(Schema.Finite),
   color: Schema.String,
   opacity: Schema.Finite,
 };
@@ -230,7 +233,15 @@ const playDrawing = (
   return { svg: stack.over, player, unfollow };
 };
 
-/** A drag selects beats, a click puts the cursor there, and a right click says what the menu acts on. */
+/** The id a beat's chord symbol is drawn with: its measure, and its place among the measure's beats. */
+const chordIdOf = (timeline: Timeline, beat: number) => {
+  const at = timeline.beats[beat];
+  const first = at && timeline.beats.find((candidate) => candidate.measure === at.measure);
+
+  return at && first ? `chord.${at.measure}.${beat - first.index}` : undefined;
+};
+
+/** A press on a chord symbol vamps on it, a drag selects beats, a click puts the cursor there, and a right click says what the menu acts on. */
 const listen = (
   node: HTMLElement,
   latest: () => Shown | undefined,
@@ -256,6 +267,25 @@ const listen = (
   const down = (event: PointerEvent) => {
     // A right click, or a control click on a Mac, opens the menu instead.
     const hit = event.button !== 0 || event.ctrlKey ? undefined : pointOf(event);
+    const symbol =
+      hit &&
+      document
+        .elementsFromPoint(event.clientX, event.clientY)
+        .map((element) => element.closest("[data-svz-id^='chord.']"))
+        .find((found) => found !== null)
+        ?.getAttribute("data-svz-id");
+
+    if (hit && symbol) {
+      const { timeline } = hit.shown.args.drawing;
+      const [, measure, at] = symbol.split(".").map(Number);
+      const beat = timeline.beats.filter((candidate) => candidate.measure === measure)[at ?? 0];
+
+      if (beat) {
+        report({ _tag: "ChordClicked", beat: beat.index });
+      }
+
+      return;
+    }
     const beat = hit && beatNear(hit.shown.args.drawing.timeline, hit.at);
 
     if (!hit || !beat) {
@@ -327,6 +357,9 @@ export const AttachTab = Mount.makeStream(
             let shown: Shown | undefined;
             let heard = "";
             const stack = stackIn(node);
+            // The chord being vamped on is lit by a rule on its id, so it holds on rows drawn later.
+            const lit = document.createElement("style");
+            node.append(lit);
             const marks = overlay(stack.over);
             const stop = listen(
               node,
@@ -367,6 +400,11 @@ export const AttachTab = Mount.makeStream(
                 } else {
                   shown = { ...shown, args };
                 }
+                const lighted =
+                  args.vamp === null ? undefined : chordIdOf(args.drawing.timeline, args.vamp);
+                lit.textContent = lighted
+                  ? `[data-svz-id="${lighted}"] > * { fill: var(--accent); opacity: 1; }`
+                  : "";
                 if (args.selection) {
                   shown.marks.draw(areasOf(args.drawing.timeline, args.selection, 10), {
                     fill: args.color,
@@ -419,6 +457,7 @@ export const Stage = <M>(
     readonly score: string;
     readonly tuning: ReadonlyArray<string>;
     readonly selection: Range | null;
+    readonly vamp: number | null;
     readonly color: string;
     readonly opacity: number;
     readonly onFact: (fact: TabFact) => M;
@@ -434,6 +473,7 @@ export const Stage = <M>(
           score: options.score,
           tuning: options.tuning,
           selection: options.selection,
+          vamp: options.vamp,
           color: options.color,
           opacity: options.opacity,
         }).pipe(Mount.map(options.onFact)),

@@ -103,6 +103,7 @@ export const TabMenu = (
             score: options.score,
             tuning: options.tuning,
             selection: range,
+            vamp: model.vamp?.beat ?? null,
             color,
             opacity: model.look.selection?.opacity ?? 0.16,
             onFact: (fact): TabPlayerMessage =>
@@ -110,9 +111,11 @@ export const TabMenu = (
                 ? TabPlayerMessage.DrewTab()
                 : fact._tag === "Selected"
                   ? TabPlayerMessage.DraggedSelection({ range: fact.range })
-                  : fact._tag === "Clicked"
-                    ? TabPlayerMessage.ClickedTab()
-                    : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
+                  : fact._tag === "ChordClicked"
+                    ? TabPlayerMessage.ClickedChord({ beat: fact.beat })
+                    : fact._tag === "Clicked"
+                      ? TabPlayerMessage.ClickedTab()
+                      : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
           }),
         ),
         contextMenu

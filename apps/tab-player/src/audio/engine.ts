@@ -46,12 +46,20 @@ export const createEngine = () => {
   /** The song as the tab wrote it, before the band: `load` keeps it so a new band can re-arrange it. */
   let tune: Song | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
+  /** The one-bar song of the chord being vamped on, before the band, and the tempo it started at and when. */
+  let vamped: Song | undefined;
+  let vamping: { readonly rate: number; readonly since: number } | undefined;
+  let switching: ReturnType<typeof setTimeout> | undefined;
+
+  /** Whether a source is heard: a vamp is the backing, whatever else is switched off. */
+  const heard = (source: "tab" | "backing" | "click") =>
+    settings[source].on || (source === "backing" && vamped !== undefined);
 
   const sink: Sink = {
     play: (event, when, scale) => {
       const source = event.kind === "note" ? "tab" : event.kind === "click" ? "click" : "backing";
 
-      if (!rig || !settings[source].on) {
+      if (!rig || !heard(source)) {
         return;
       }
       voiceOf(rig, event, when, scale);
@@ -85,6 +93,8 @@ export const createEngine = () => {
     },
   };
   const plan = scheduler(sink, () => rig?.ctx.currentTime ?? 0);
+  /** The vamp's own scheduler: one bar of the chord, looped by the player's own loop. */
+  const loop = scheduler(sink, () => rig?.ctx.currentTime ?? 0);
 
   const mix = () => {
     if (!rig) {
@@ -94,18 +104,20 @@ export const createEngine = () => {
     rig.master.gain.setTargetAtTime(settings.muted ? 0 : 0.9, at, 0.02);
 
     for (const name of ["tab", "backing", "click"] as const) {
-      const { on, volume } = settings[name];
-      rig.buses[name].gain.setTargetAtTime(on ? volume ** 2 : 0, at, 0.02);
+      rig.buses[name].gain.setTargetAtTime(heard(name) ? settings[name].volume ** 2 : 0, at, 0.02);
     }
   };
 
   const refresh = () => {
-    if (audible(settings) && timing.playing) {
+    const vamp = vamped !== undefined && !settings.muted && settings.backing.volume > 0;
+
+    if ((audible(settings) && timing.playing) || vamp) {
       if (!rig) {
         rig = rigOf();
         rig.ctx.onstatechange = () => {
           if (rig?.ctx.state === "running") {
             plan.restart();
+            loop.restart();
           }
         };
         mix();
@@ -113,12 +125,23 @@ export const createEngine = () => {
       if (rig.ctx.state === "suspended") {
         rig.ctx.resume().catch(() => undefined);
       }
-      plan.sync(timing);
-      timer ??= setInterval(plan.tick, TICK);
+      timer ??= setInterval(() => {
+        plan.tick();
+        loop.tick();
+      }, TICK);
     } else {
-      plan.sync({ ...timing, playing: false });
       clearInterval(timer);
       timer = undefined;
+    }
+    plan.sync(audible(settings) && timing.playing ? timing : { ...timing, playing: false });
+
+    // The vamp starts over only when it starts or the tempo moves: syncing it again would restart the bar.
+    if (vamp && vamped && rig && vamping?.rate !== timing.rate) {
+      vamping = { rate: timing.rate, since: rig.ctx.currentTime };
+      loop.sync({ time: 0, playing: true, rate: timing.rate, loop: [0, vamped.duration] });
+    } else if (!vamp && vamping) {
+      vamping = undefined;
+      loop.sync({ time: 0, playing: false, rate: timing.rate, loop: null });
     }
   };
 
@@ -133,6 +156,32 @@ export const createEngine = () => {
       tune = song;
       plan.load(song && arrange(song, bandOf(settings)));
     },
+    /**
+     * Vamps on this chord's bar: loops it, with the band, until it is undefined. A vamp already running changes to the
+     * new chord at its next bar line.
+     */
+    vamp: (song: Song | undefined) => {
+      clearTimeout(switching);
+      const take = () => {
+        vamped = song;
+
+        if (vamping && rig) {
+          vamping = { ...vamping, since: rig.ctx.currentTime };
+        }
+        loop.load(song && arrange(song, bandOf(settings)));
+        mix();
+        refresh();
+      };
+      const bar = (vamped?.duration ?? 0) / (vamping?.rate ?? 1);
+      const left =
+        rig && vamping && song && bar > 0 ? bar - ((rig.ctx.currentTime - vamping.since) % bar) : 0;
+
+      if (left > 0.03) {
+        switching = setTimeout(take, left * 1000);
+      } else {
+        take();
+      }
+    },
     /** Takes the mix: a source switched on or off starts over from the player, a volume just moves. */
     configure: (next: SoundSettings) => {
       const changed = switches(next) !== switches(settings);
@@ -141,18 +190,24 @@ export const createEngine = () => {
       mix();
       refresh();
 
-      if (rebanded && tune) {
+      if (rebanded) {
         // The band plays another arrangement: load starts the player over from where it is, when it is playing.
+        loop.load(vamped && arrange(vamped, bandOf(next)));
+      }
+      if (rebanded && tune) {
         plan.load(arrange(tune, bandOf(next)));
       } else if (changed && timer !== undefined) {
         plan.restart();
+        loop.restart();
       }
     },
     /** Lets go of the audio. */
     dispose: () => {
       clearInterval(timer);
+      clearTimeout(switching);
       timer = undefined;
       plan.sync({ ...timing, playing: false });
+      loop.sync({ time: 0, playing: false, rate: 1, loop: null });
       rig?.ctx.close().catch(() => undefined);
       rig = undefined;
     },

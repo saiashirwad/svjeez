@@ -4,6 +4,7 @@ import { TakeId } from "../../model/passage.ts";
 import { Span } from "../../model/piece.ts";
 import { Band, DEFAULT_SOUND, SoundSettings, SourceName } from "../../model/sound.ts";
 import { PresetId } from "../audio/settings.ts";
+import { Vamp } from "../audio/vamp.ts";
 import { View } from "../connection/Connection.ts";
 import { BeatRange } from "../doc/layers.ts";
 import { DEFAULT_LOOK, Look } from "../doc/look.ts";
@@ -81,6 +82,8 @@ export const TabPlayerModel = Schema.Struct({
   rate: Schema.Finite,
   /** What the page plays and how it is mixed; kept between visits. */
   sound: SoundSettings,
+  /** The chord the band is looping for the player to practice over, if any. Page state only: never stored or sent. */
+  vamp: Schema.NullOr(Vamp),
   popup: Schema.NullOr(Popup),
   menu: ContextMenuState,
   /** Whether the Cmd-K input is open, and what is typed in it. */
@@ -104,6 +107,11 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   DrewTab: {},
   DraggedSelection: { range: BeatRange },
   ClickedTab: {},
+  /** A chord to vamp on: the one in effect at beat `beat` (from 0) of the tab, which stops when it is the one vamped. */
+  ClickedChord: { beat: Schema.Finite },
+  ClickedStopVamp: {},
+  /** The player started playing. */
+  StartedPlayer: {},
   ContextClickedTab: { range: Schema.NullOr(BeatRange) },
   ChangedTempo: { rate: Schema.Finite },
   RestoredSound: { sound: Schema.NullOr(SoundSettings) },
@@ -201,6 +209,7 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   drawn: false,
   rate: 1,
   sound: DEFAULT_SOUND,
+  vamp: null,
   popup: null,
   menu: { open: false, target: null, query: "" },
   asking: false,

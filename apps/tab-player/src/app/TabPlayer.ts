@@ -2,7 +2,7 @@ import { Command, Mount, Subscription } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { ToastProvider } from "@effect/ui-kit";
 import type { ToastData } from "@effect/ui-kit/Toast";
-import { tuningPitches } from "@svjeez/tab";
+import { parse, tuningPitches } from "@svjeez/tab";
 import type { BeatRange } from "@svjeez/tab";
 import { Effect, Hash, Option, Result, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -16,11 +16,13 @@ import type { ClientMessage } from "../../model/protocol.ts";
 import { formatText } from "../../model/text.ts";
 import type { SoundSettings } from "../../model/sound.ts";
 import { presetOf, withPreset, withSource } from "../audio/settings.ts";
-import { ApplySound, storedSound } from "../audio/Sound.ts";
+import { ApplySound, PlayVamp, storedSound } from "../audio/Sound.ts";
+import { chordAt, vampAfter } from "../audio/vamp.ts";
 import { CommandBar } from "../bar/CommandBar.ts";
 import { SelectionBar } from "../bar/SelectionBar.ts";
 import { Settings } from "../bar/Settings.ts";
 import { SoundPopover } from "../bar/Sound.ts";
+import { VampChip } from "../bar/VampChip.ts";
 import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { Takes } from "../bar/Takes.ts";
 import { CONNECT_AGENT, Thread } from "../bar/Thread.ts";
@@ -48,7 +50,7 @@ import { DrawTab } from "../queries/DrawTab.ts";
 import { tools } from "../registry.ts";
 import { bindings } from "../stage/bindings.ts";
 import type { KeyPress } from "../stage/bindings.ts";
-import { Control, ControlPlayer, Playback } from "../stage/playback.ts";
+import { Control, ControlPlayer, Playback, VampAtCursor } from "../stage/playback.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
 import { auditionOf, textGesture, toolGesture } from "./edit.ts";
 import { initialModel, TabPlayerMessage, TabPlayerModel } from "./state.ts";
@@ -88,6 +90,7 @@ const single = new Set([
   ...Object.values(bindings.keys),
   bindings.keys.loopSelection.toUpperCase(),
   bindings.keys.practice.toUpperCase(),
+  bindings.keys.vamp.toUpperCase(),
 ]);
 
 /**
@@ -353,6 +356,30 @@ export const TabPlayer = TabPlayerDef.make({
 
       return submit(describe(piece, ops), ops).evolve({ popup: null, tuningDraft: "" });
     };
+    // The chord in effect at beat `beat` is looped by the band; the same chord again stops it, another takes over.
+    const bpm = shown ? drawnOf(shown.piece).bpm : 100;
+    const stopVamp = () => $.evolve({ vamp: null }).run(PlayVamp.make({ symbol: null, bpm }));
+    const vampAt = (beat: number) => {
+      const score = shown && Result.try(() => parse(drawnOf(shown.piece).score));
+      const found =
+        score && Result.isSuccess(score)
+          ? chordAt(
+              score.success.measures.flatMap((measure) => measure.beats),
+              beat,
+            )
+          : undefined;
+
+      if (!found) {
+        return toast("No chord here");
+      }
+      const next = vampAfter(model.vamp, found);
+      const played = $.evolve({ vamp: next }).run(
+        PlayVamp.make({ symbol: next?.symbol ?? null, bpm }),
+      );
+
+      // The tab's own notes stop: the band is what is heard.
+      return next ? played.run(ControlPlayer.make({ control: Control.Pause() })) : played;
+    };
     const hear = (sound: SoundSettings) => $.evolve({ sound }).run(ApplySound.make({ sound }));
     const select = (span: Span | null) => $.evolve({ selected: span });
     const perform = (intent: Intent, target: BeatRange | null) => {
@@ -363,6 +390,8 @@ export const TabPlayer = TabPlayerDef.make({
           return playFrom(span);
         case "LoopSelection":
           return loopOver(span);
+        case "Vamp":
+          return target ? vampAt(target.from) : $;
         case "RunTool":
           return runTool(intent.id);
         case "Copy":
@@ -406,6 +435,9 @@ export const TabPlayer = TabPlayerDef.make({
       DraggedSelection: ({ range: dragged }) =>
         piece ? select(spanOfBeats(piece, dragged) ?? null) : model,
       ClickedTab: () => select(null),
+      ClickedChord: ({ beat }) => vampAt(beat),
+      ClickedStopVamp: () => stopVamp(),
+      StartedPlayer: () => (model.vamp ? stopVamp() : model),
       ContextClickedTab: ({ range: target }) =>
         target && piece
           ? $.evolve({
@@ -445,7 +477,9 @@ export const TabPlayer = TabPlayerDef.make({
 
         switch (press.key.toLowerCase()) {
           case keys.togglePlay:
-            return $.run(ControlPlayer.make({ control: Control.Toggle() }));
+            return model.vamp
+              ? stopVamp()
+              : $.run(ControlPlayer.make({ control: Control.Toggle() }));
           case keys.stepForward.toLowerCase():
             return takes
               ? cycle(1)
@@ -459,7 +493,9 @@ export const TabPlayer = TabPlayerDef.make({
           case keys.discardTake.toLowerCase():
             return model.audition === null ? model : discard(model.audition);
           case keys.clearSelection.toLowerCase():
-            return model.audition !== null ? endAudition() : select(null);
+            return model.audition !== null ? endAudition() : model.vamp ? stopVamp() : select(null);
+          case keys.vamp:
+            return range ? vampAt(range.from) : $.run(VampAtCursor.make({}));
           case keys.loopSelection:
             return loopOver(selected);
           // The loop's ends at the cursor: the player's own, until a span is looped again.
@@ -637,6 +673,15 @@ export const TabPlayer = TabPlayerDef.make({
       { preventDefault: true },
     ),
     Subscription.make(
+      "playing",
+      Stream.unwrap(Effect.map(Effect.service(Playback), (playback) => playback.changes)).pipe(
+        Stream.map(({ playing }) => playing),
+        Stream.changes,
+        Stream.filter(Boolean),
+        Stream.map(() => TabPlayerMessage.StartedPlayer()),
+      ),
+    ),
+    Subscription.make(
       "tempo",
       Stream.unwrap(Effect.map(Effect.service(Playback), (playback) => playback.changes)).pipe(
         Stream.map(({ rate }) => rate),
@@ -729,6 +774,7 @@ export const TabPlayer = TabPlayerDef.make({
                 onEmit: { Applied: ({ sound }) => TabPlayerMessage.AppliedDrill({ sound }) },
               }),
             sound: SoundPopover(h, model),
+            vamp: model.vamp !== null && VampChip(h, model.vamp.symbol),
             size: ValueChip(h, {
               key: "size",
               props: { label: "Size", unit: "size", value: model.size, min: 9, max: 20 },
@@ -746,7 +792,12 @@ export const TabPlayer = TabPlayerDef.make({
         }),
         drawn &&
           Fretboard(h, {
-            props: { score: drawn.score, tuning: drawn.tuning, selected: range?.from ?? null },
+            props: {
+              score: drawn.score,
+              tuning: drawn.tuning,
+              selected: range?.from ?? null,
+              vamp: model.vamp?.symbol ?? null,
+            },
           }),
         h.main
           .onMount(

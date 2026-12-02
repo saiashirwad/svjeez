@@ -37,6 +37,8 @@ export const bindings = {
     /** While the passage has takes, ← and → audition them instead of stepping; Enter keeps one, Backspace discards it. */
     keepTake: "Enter",
     discardTake: "Backspace",
+    /** Loops the chord at the cursor, or at the start of the selection, for you to practice over; again, stops. */
+    vamp: "v",
     /** Shows or hides the fretboard under the bar; with Shift, the next mode. */
     fretboard: "n",
   },
@@ -45,6 +47,7 @@ export const bindings = {
     practicePanel: "P",
     loopSelection: "L",
     practice: "B",
+    vamp: "V",
     undo: "⌘Z",
     redo: "⇧⌘Z",
     history: "⇧⌘H",

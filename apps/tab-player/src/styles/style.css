@@ -1497,3 +1497,28 @@ button.row:hover {
   gap: 4px;
   margin-top: 4px;
 }
+
+/* A chord symbol in the tab is a button: pressing it vamps on the chord. */
+.tab [data-svz-id^="chord."] {
+  cursor: pointer;
+}
+
+.tab [data-svz-id^="chord."]:hover > * {
+  fill: var(--accent);
+  opacity: 1;
+}
+
+/* The chord being vamped on, in the bar. */
+.vamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 10px;
+  height: 26px;
+  border-radius: 13px;
+  color: var(--accent);
+  background: var(--tint);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}

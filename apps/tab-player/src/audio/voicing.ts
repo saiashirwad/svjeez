@@ -46,16 +46,39 @@ export const nearestVoicing = (
   return rest.reduce((best, candidate) => (cost(candidate) < cost(best) ? candidate : best), first);
 };
 
-/** The chord's third, fifth, seventh and ninth as pitch classes: what a rootless voicing is made of. */
+/**
+ * The chord's third, fifth, seventh and ninth as pitch classes: what a rootless voicing is made of. A symbol with
+ * tensions (Dmaj7#11, Bm11, A7#9b13) keeps its third and seventh and swaps the ninth and fifth for its own tensions,
+ * lowest first from the third.
+ */
 export const shellOf = (chord: {
   readonly root: number;
   readonly tones: ReadonlyArray<number>;
+  readonly tensions?: ReadonlyArray<number>;
 }): ReadonlyArray<number> => {
   const has = (interval: number) => chord.tones.includes(classOf(chord.root + interval));
   const third = [4, 3, 5, 2].find(has) ?? 4;
   const fifth = [7, 6, 8].find(has) ?? 7;
   // A sixth chord has no seventh: its sixth stands in. A triad takes the seventh that goes with its third.
   const seventh = [11, 10, 9].find(has) ?? (third === 3 ? 10 : 11);
+
+  const colors = [...new Set((chord.tensions ?? []).map((pc) => classOf(pc - chord.root)))].filter(
+    (interval) => interval !== third && interval !== seventh,
+  );
+
+  if (colors.length > 0) {
+    const altered = colors.some((interval) => interval === 6 || interval === 8);
+    const picked = [third, seventh, ...colors, ...(altered ? [] : [fifth])].slice(0, 4);
+
+    // An altered fifth stands in for the fifth, and a ninth fills the place it leaves.
+    if (picked.length < 4 && !picked.includes(2)) {
+      picked.push(2);
+    }
+
+    return picked
+      .toSorted((a, b) => classOf(a - third) - classOf(b - third))
+      .map((interval) => classOf(chord.root + interval));
+  }
 
   return [third, fifth, seventh, 2].map((interval) => classOf(chord.root + interval));
 };
@@ -72,6 +95,7 @@ const COMP_CENTER = 62;
 export const rootlessVoicings = (chord: {
   readonly root: number;
   readonly tones: ReadonlyArray<number>;
+  readonly tensions?: ReadonlyArray<number>;
 }): ReadonlyArray<ReadonlyArray<number>> => {
   const shell = shellOf(chord);
   const found: Array<ReadonlyArray<number>> = [];
@@ -100,7 +124,11 @@ export const rootlessVoicings = (chord: {
 
 /** The drop-2 voicing of a chord that moves least from `previous`, with a pull toward the middle of the register. */
 export const nearestRootless = (
-  chord: { readonly root: number; readonly tones: ReadonlyArray<number> },
+  chord: {
+    readonly root: number;
+    readonly tones: ReadonlyArray<number>;
+    readonly tensions?: ReadonlyArray<number>;
+  },
   previous: ReadonlyArray<number> | undefined,
 ): ReadonlyArray<number> => {
   const cost = (voicing: ReadonlyArray<number>) =>

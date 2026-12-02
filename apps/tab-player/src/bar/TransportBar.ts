@@ -50,7 +50,18 @@ export const TransportBar = Html.component({
   model: Schema.Struct({ transport: Transport, hover: Schema.NullOr(Schema.Finite) }),
   message: TransportBarMessage,
   events: TransportBarEvents,
-  slots: ["lead", "selection", "size", "practice", "sync", "view", "sound", "settings", "tail"],
+  slots: [
+    "lead",
+    "selection",
+    "vamp",
+    "size",
+    "practice",
+    "sync",
+    "view",
+    "sound",
+    "settings",
+    "tail",
+  ],
 }).make({
   init: () => ({ transport: IDLE, hover: null }),
   update: {
@@ -152,6 +163,7 @@ export const TransportBar = Html.component({
             .children(`m. ${beat ? beat.measure + 1 : 1} / ${measures.length}`),
         ),
         h.slots.selection,
+        h.slots.vamp,
         h.div
           .class("scrub")
           .attrs({

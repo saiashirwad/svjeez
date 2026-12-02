@@ -294,7 +294,8 @@ const closeSpan = (spans: Array<ChordSpan>, end: number) => {
   }
 };
 
-const readChord = (symbol: string) => {
+/** The chord a symbol names, or nothing when it names none. */
+export const readChord = (symbol: string) => {
   try {
     return chordNamed(symbol);
   } catch {

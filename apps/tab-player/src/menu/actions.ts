@@ -6,6 +6,7 @@ import type { IconName } from "../ui/icons.ts";
 export type Intent =
   | { readonly _tag: "PlayFromHere" }
   | { readonly _tag: "LoopSelection" }
+  | { readonly _tag: "Vamp" }
   | { readonly _tag: "RunTool"; readonly id: string }
   | { readonly _tag: "Copy" }
   | { readonly _tag: "Undo" }
@@ -47,6 +48,14 @@ export const actionsFor = (offer: Offer): ReadonlyArray<Action> => [
     icon: "repeat",
     shortcut: bindings.hints.loopSelection,
     intent: { _tag: "LoopSelection" },
+  },
+  {
+    id: "vamp",
+    label: "Vamp on this chord",
+    group: "play",
+    icon: "repeat",
+    shortcut: bindings.hints.vamp,
+    intent: { _tag: "Vamp" },
   },
   ...offer.customTools.map((custom): Action => ({
     id: `tool:${custom.id}`,

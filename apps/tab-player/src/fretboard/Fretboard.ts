@@ -4,6 +4,7 @@ import { UiSchema } from "@effect/ui";
 import { parse } from "@svjeez/tab";
 import type { Score } from "@svjeez/tab";
 import { Effect, Schema, Stream } from "effect";
+import { readChord } from "../audio/song.ts";
 import { Playback } from "../stage/playback.ts";
 import { dots, FRETS, harmonyOf, MODES, scaleOf } from "./dots.ts";
 import {
@@ -41,6 +42,8 @@ export const Fretboard = Html.component({
     tuning: Schema.Array(Schema.String),
     /** The selection's first beat, when there is one. */
     selected: Schema.NullOr(Schema.Finite),
+    /** The chord being vamped on, which the neck shows in place of the beat's. */
+    vamp: Schema.NullOr(Schema.String),
   }),
   model: Schema.Struct({
     state: FretboardState,
@@ -78,7 +81,7 @@ export const Fretboard = Html.component({
     if (mode === "off") {
       return h.div.class("fretboard").attr("hidden", "");
     }
-    const { score, tuning, selected } = h.props;
+    const { score, tuning, selected, vamp } = h.props;
     const index = playing ? (beat ?? 0) : (selected ?? beat ?? 0);
     let parsed: Score | undefined;
 
@@ -87,8 +90,13 @@ export const Fretboard = Html.component({
     } catch {
       // Mid-edit text that doesn't read yet: the neck shows no notes until it does.
     }
-    const notes = parsed?.measures.flatMap((measure) => measure.beats)[index]?.notes ?? [];
-    const { chord, key } = parsed ? harmonyOf(parsed, index) : { chord: undefined, key: undefined };
+    const here = parsed ? harmonyOf(parsed, index) : { chord: undefined, key: undefined };
+    const vamped = vamp === null ? undefined : readChord(vamp);
+    const notes = vamped
+      ? []
+      : (parsed?.measures.flatMap((measure) => measure.beats)[index]?.notes ?? []);
+    const chord = vamped ?? here.chord;
+    const { key } = here;
     const scale = mode === "scale" ? scaleOf(chord, key) : undefined;
     const list = dots({ tuning, notes, chord, key, mode });
     const open = tuningPitches(tuning);

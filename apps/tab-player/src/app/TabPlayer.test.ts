@@ -8,6 +8,7 @@ import { ok } from "../../model/testing.ts";
 import { formatText, pieceFromText, readText } from "../../model/text.ts";
 import type { View } from "../connection/Connection.ts";
 import { SendMessage, SubmitOps } from "../connection/Connection.ts";
+import { PlayVamp } from "../audio/Sound.ts";
 import { spanOfBeats } from "../doc/spans.ts";
 import { ControlPlayer } from "../stage/playback.ts";
 import { TabPlayerMessage } from "./state.ts";
@@ -67,6 +68,49 @@ const argsOf = (
 
   return found?.command.args;
 };
+
+describe("vamping", () => {
+  test("a chord starts it, another takes over, and the same chord, Esc or Space stop it", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ClickedChord({ beat: 1 }));
+      expect(s.model.vamp).toEqual({ symbol: "C", beat: 0 });
+      expect(argsOf(s, "sound/PlayVamp")).toMatchObject({ symbol: "C" });
+      // The tab's own notes stop.
+      expect(argsOf(s, "playback/ControlPlayer")).toMatchObject({ control: { _tag: "Pause" } });
+      s.resolve(PlayVamp, Component.noop).resolve(ControlPlayer, Component.noop);
+
+      s.send(TabPlayerMessage.ClickedChord({ beat: 5 }));
+      expect(s.model.vamp).toEqual({ symbol: "G7", beat: 4 });
+      expect(argsOf(s, "sound/PlayVamp")).toMatchObject({ symbol: "G7" });
+      s.resolve(PlayVamp, Component.noop).resolve(ControlPlayer, Component.noop);
+
+      s.send(TabPlayerMessage.ClickedChord({ beat: 4 }));
+      expect(s.model.vamp).toBeNull();
+      expect(argsOf(s, "sound/PlayVamp")).toMatchObject({ symbol: null });
+      s.resolve(PlayVamp, Component.noop);
+
+      for (const stop of [key("Escape"), key(" ")]) {
+        s.send(TabPlayerMessage.ClickedChord({ beat: 0 }));
+        s.resolve(PlayVamp, Component.noop).resolve(ControlPlayer, Component.noop);
+        s.send(stop);
+        expect(s.model.vamp).toBeNull();
+        s.resolve(PlayVamp, Component.noop);
+      }
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("the player starting stops it", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ClickedChord({ beat: 0 }));
+      s.resolve(PlayVamp, Component.noop).resolve(ControlPlayer, Component.noop);
+      s.send(TabPlayerMessage.StartedPlayer());
+      expect(s.model.vamp).toBeNull();
+      s.resolve(PlayVamp, Component.noop);
+    }).pipe(Effect.scoped, Effect.runPromise));
+});
 
 describe("the player", () => {
   test("shows the piece the connection sends, and a drag selects a passage", () =>

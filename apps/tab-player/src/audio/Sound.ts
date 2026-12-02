@@ -4,6 +4,7 @@ import { Playback } from "../stage/playback.ts";
 import { createEngine } from "./engine.ts";
 import { SoundSettings } from "../../model/sound.ts";
 import type { Song } from "./song.ts";
+import { vampSong } from "./vamp.ts";
 
 const STORAGE_KEY = "tab-player.sound";
 
@@ -17,6 +18,8 @@ export class Sound extends Context.Service<
     /** Plays this tab from here on. */
     readonly load: (song: Song | undefined) => Effect.Effect<void>;
     readonly configure: (settings: SoundSettings) => Effect.Effect<void>;
+    /** Loops this one-bar song with the band until told of none; another takes over at the next bar line. */
+    readonly vamp: (song: Song | undefined) => Effect.Effect<void>;
   }
 >()("tab-player/Sound") {
   static readonly layer = Layer.effect(
@@ -32,6 +35,7 @@ export class Sound extends Context.Service<
       return Sound.of({
         load: (song) => Effect.sync(() => engine.load(song)),
         configure: (settings) => Effect.sync(() => engine.configure(settings)),
+        vamp: (song) => Effect.sync(() => engine.vamp(song)),
       });
     }),
   );
@@ -69,5 +73,21 @@ export class ApplySound extends Command.Service<ApplySound>()("sound/ApplySound"
   );
 }
 
-/** `Sound` over the player's clock, with the Command that applies the mix. */
-export const SoundLive = Layer.provideMerge(ApplySound.layer, Sound.layer);
+/** Starts a vamp on the chord `symbol` at the tab's tempo, or stops it for none. */
+export class PlayVamp extends Command.Service<PlayVamp>()("sound/PlayVamp", {
+  args: { symbol: Schema.NullOr(Schema.String), bpm: Schema.Finite },
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const sound = yield* Sound;
+
+      return ({ symbol, bpm }) => sound.vamp(symbol === null ? undefined : vampSong(symbol, bpm));
+    }),
+  );
+}
+
+/** `Sound` over the player's clock, with the Commands that apply the mix and play a vamp. */
+export const SoundLive = Layer.provideMerge(
+  Layer.mergeAll(ApplySound.layer, PlayVamp.layer),
+  Sound.layer,
+);
