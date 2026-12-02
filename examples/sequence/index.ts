@@ -64,7 +64,7 @@ export default scene(
             geometry: circle(4),
             fill: theme.orange,
             offset: last.route.travel(home),
-            opacity: track(0).set(1, home).to(0, home.next(0.2)),
+            opacity: track(0).set(1, home).to(0, span(home.end, 0.2)),
           }),
         ]),
       ]),

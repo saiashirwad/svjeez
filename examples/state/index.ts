@@ -65,7 +65,7 @@ const walk = agent.walk(
   { at: span(0.4, 0.7) },
 );
 
-const LEAVE = walk.span.next(0.6, 0.8);
+const LEAVE = span(walk.span.end + 0.8, 0.6);
 
 export default scene(
   {

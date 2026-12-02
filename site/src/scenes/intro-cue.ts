@@ -16,7 +16,7 @@ const LAMP: Vec = [HOME[0], HOME[1] - (GROUND[1] - BULB[1]) * S];
 const SCREEN = { x: 216, y: 10, w: 104, h: 64 };
 
 const [on, off, again] = span(0.4, 0.06).chain(0.06, 0.06);
-const dim = again.next(0.3, 4.3);
+const dim = span(again.end + 4.3, 0.3);
 
 const glow = track<Paint>(BLIP.yellow)
   .to("#FFF3B0", on)
@@ -29,9 +29,9 @@ const beam = track(0).to(0.5, on).to(0, off).to(0.5, again).to(0, dim);
 let play = track(1);
 
 for (let i = 0, pulse = span(0.8, 0.3); i < 3; i++) {
-  const settle = pulse.next(0.4);
+  const settle = span(pulse.end, 0.4);
   play = play.to(1.2, pulse, { curve: ease.out }).to(1, settle, { curve: ease.inOut });
-  pulse = settle.next(0.3, 0.6);
+  pulse = span(settle.end + 0.6, 0.3);
 }
 
 const bob = span(0.9, 0.5)

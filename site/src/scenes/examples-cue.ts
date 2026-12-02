@@ -38,7 +38,7 @@ const PICTURES: ReadonlyArray<SceneElement> = [
 ];
 
 const FANS = [-24, 0, 24];
-const dealt = span(0.5, 0.4).cascade(PICTURES.length, 0.25);
+const dealt = Array.from({ length: PICTURES.length }, (_, i) => span(0.5 + i * 0.25, 0.4));
 const gather = span(4.9, 0.45);
 
 const hops = jumps([

@@ -219,7 +219,7 @@ describe("two steps on one track", () => {
       "Two steps move this track at once: one from 0s to 1s, and another at 0.5s, before the first ends.",
     );
     expect(error.fix).toBe(
-      "Start the later step at 1s or later: the first step's span.next(duration) starts where it ends.",
+      "Start the later step at 1s or later: the first step's span.end is where a step can start.",
     );
   });
 

@@ -10,6 +10,7 @@ import { hostOf } from "../host";
 import { resolveInstalled } from "../installed";
 import { loadTypeGpu } from "../load-typegpu";
 import { isObject, isString } from "../model/guards";
+import { settledAt } from "../model/time";
 import { isRecord, parse } from "../params";
 import type { Json, Param, Schema as ParamSchema, Values } from "../params";
 import { emitSvg, isScene } from "../render";
@@ -416,32 +417,36 @@ export const loadOptional = Effect.fn("loadOptional")(function* (name: string, c
   );
 });
 
-type Markers = Readonly<Record<string, number>>;
+type Stages = Readonly<Record<string, number>>;
 
-/** A time written as the name of one of the scene's markers; undefined for a number or nothing. */
-const markerTime = (
+/** The moment each stage of a scene's timeline is settled, by name: what `--times` and `--at` take in place of seconds. */
+export const stageTimes = (scene: Scene | undefined): Stages =>
+  Object.fromEntries((scene?.stages ?? []).map((stage) => [stage.name, settledAt(stage)]));
+
+/** A time written as the name of one of the scene's stages; undefined for a number or nothing. */
+const stageTime = (
   flag: string,
   text: string,
-  markers: Markers,
+  stages: Stages,
 ): Effect.Effect<number | undefined, CliError.UserError> => {
   const name = text.trim();
 
-  if (Object.hasOwn(markers, name)) {
-    return Effect.succeed(markers[name]);
+  if (Object.hasOwn(stages, name)) {
+    return Effect.succeed(stages[name]);
   }
 
   if (name === "" || !Number.isNaN(Number(name))) {
     return Effect.undefined;
   }
 
-  const known = Object.keys(markers);
+  const known = Object.keys(stages);
 
   return Effect.fail(
     usage(
-      `--${flag} has "${name}", which is neither a number nor a marker of the scene. ${
+      `--${flag} has "${name}", which is neither a number nor a stage of the scene. ${
         known.length === 0
-          ? "The scene has no markers; add them with scene({ markers: { name: seconds } })."
-          : `Known markers: ${known.join(", ")}.`
+          ? "The scene has no stages; name them with timeline({ ... }) and scene({ timeline })."
+          : `Known stages: ${known.join(", ")}.`
       }`,
     ),
   );
@@ -451,7 +456,7 @@ const markerTime = (
 export const frameTimes = Effect.fn("frameTimes")(function* (
   times: string | undefined,
   count: number | undefined,
-  markers: Markers = {},
+  stages: Stages = {},
 ) {
   if (times !== undefined && count !== undefined) {
     return yield* usage("Pass --times or --count, not both.");
@@ -461,8 +466,8 @@ export const frameTimes = Effect.fn("frameTimes")(function* (
     const parsed = yield* Effect.forEach(times.split(","), (time) =>
       time.trim() === ""
         ? Effect.fail(usage(`--times has an empty entry: "${times}".`))
-        : markerTime("times", time, markers).pipe(
-            Effect.map((marker) => marker ?? Number(time.trim())),
+        : stageTime("times", time, stages).pipe(
+            Effect.map((stage) => stage ?? Number(time.trim())),
           ),
     );
 
@@ -476,12 +481,12 @@ export const frameTimes = Effect.fn("frameTimes")(function* (
     : yield* usage(`--count needs a positive whole number, got ${frames}.`);
 });
 
-/** Times for check: seconds from 0 or marker names, separated by commas. */
-export const checkTimes = (flag: string, text: string, markers: Markers = {}) =>
+/** Times for check: seconds from 0 or stage names, separated by commas. */
+export const checkTimes = (flag: string, text: string, stages: Stages = {}) =>
   Effect.forEach(text.split(","), (time) =>
-    markerTime(flag, time, markers).pipe(
-      Effect.flatMap((marker) => {
-        const parsed = marker ?? (time.trim() === "" ? Number.NaN : Number(time.trim()));
+    stageTime(flag, time, stages).pipe(
+      Effect.flatMap((stage) => {
+        const parsed = stage ?? (time.trim() === "" ? Number.NaN : Number(time.trim()));
 
         return Number.isFinite(parsed) && parsed >= 0
           ? Effect.succeed(parsed)

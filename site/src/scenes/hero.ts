@@ -43,12 +43,19 @@ const STARS: Array<Vec> = [
 ];
 
 const BEAT = 1.4;
-const lines = span(1.55, 0.35).cascade(4, BEAT);
-const marks = span(2.2, 0.25).cascade(4, BEAT);
-const pops = span(2.32, 0.45).cascade(4, BEAT);
+/** Four spans of `over` seconds, one `BEAT` after another from `start`. */
+const beats = (start: number, over: number): [Span, Span, Span, Span] => {
+  const nth = (i: number) => span(start + i * BEAT, over);
+
+  return [nth(0), nth(1), nth(2), nth(3)];
+};
+
+const lines = beats(1.55, 0.35);
+const marks = beats(2.2, 0.25);
+const pops = beats(2.32, 0.45);
 
 /** Each piece settles a moment after it pops, and its extras follow: rays and stars, the far hill, the string, the drift. */
-const [sunUp, hillsUp, kiteUp, cloudUp] = span(2.62, 0.45).cascade(4, BEAT);
+const [sunUp, hillsUp, kiteUp, cloudUp] = beats(2.62, 0.45);
 
 const landings = marks.map((m) => m.start);
 const finale = 7.9;

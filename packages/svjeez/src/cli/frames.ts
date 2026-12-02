@@ -14,7 +14,7 @@ import {
   times,
   toggle,
 } from "./flags";
-import { build, frameTimes } from "./load";
+import { build, frameTimes, stageTimes } from "./load";
 import { attempt, warnAll } from "./runtime";
 
 /** A frame or sheet an earlier run wrote, which this run replaces. */
@@ -53,7 +53,7 @@ export const frames = Command.make(
 
     yield* warnAll([...built.warnings, ...validateSvg(built.svg).warnings]);
 
-    const when = yield* frameTimes(values.times, values.count, built.scene?.markers);
+    const when = yield* frameTimes(values.times, values.count, stageTimes(built.scene));
     const rendered = yield* attempt(() =>
       renderFrames(built.svg, {
         ...when,

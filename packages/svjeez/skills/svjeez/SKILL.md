@@ -20,8 +20,8 @@ A scene is **done** only when `svjeez check` reports **0 errors and 0 warnings**
 
 ## Mental model
 
-- **Scene contract:** `scene({ size: [w, h], title, desc?, duration?, theme?, loop?, still?, markers? }, (canvas) => child)`. `size` (inline `[w, h]` or `as [number, number]`) and `title` are required. `duration` must be `> 0` (or omitted when the root is `sequence({ when: span(0, n) }, ...)`). `canvas` is a `Bounds` (`x, y, width, height, size, center, rect`). Callbacks return one element or an array of elements.
-- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `series`, `rig`. Factories with optional props can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ font, size, fill }, ...)`; styled spans use `run(...)` inside it. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
+- **Scene contract:** `scene({ size: [w, h], title, desc?, timeline? | duration?, speed?, theme?, loop?, still? }, (canvas) => child)`. `size` (inline `[w, h]` or `as [number, number]`) and `title` are required. Length comes from `timeline` (see Timing), or `duration > 0`, or the root `sequence({ when: span(0, n) }, ...)`; not both `timeline` and `duration`. `speed` (default 1) scales every time in the scene. `canvas` is a `Bounds` (`x, y, width, height, size, center, rect`). Callbacks return one element or an array of elements.
+- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `rig`. Factories with optional props can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ font, size, fill }, ...)`; styled spans use `run(...)` inside it. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
 - **Fonts are explicit:** There is no default or inherited font. Pass a `Font` or `FontFamily` (from `font()` or `@svjeez/fonts`) to every `text()`. Load every weight/italic you use; missing glyphs are a build error.
 - **Colors are hex or tokens:** `#rgb`, `#rrggbb`, `#rrggbbaa`, or `tokens({ light, dark })` (pass as `scene({ theme })`). Derive with `mix(from, to, progress)` and `alpha(c, 0..1)`; `scheme: "light" | "dark"` shows a node in one scheme only.
 - **Coordinates:** Top-left origin `[0, 0]`, y down. `offset` moves the node's own `[0, 0]`; `at` + `anchor` pins its bounding box. Use `at` or `offset`, never both.
@@ -33,14 +33,28 @@ Organic shapes (brush, limb, rig, scatter) with cost table, textures/noise/layer
 
 Most scene errors happen here. See [examples/timing.ts](examples/timing.ts) and [examples/morph.ts](examples/morph.ts).
 
-### Clocks, `sequence`, and `series`
+**Declare a `timeline` first and never write absolute stage times by hand.** Stages run in order (`gap` between); a stage is a span, so it goes wherever a span does, and retiming or inserting a stage moves everything after it.
+
+```ts
+const t = timeline({ type: 2.6, build: 3, done: 2 }, { gap: 0.4 });
+
+scene({ size: [800, 450], title: "Demo", timeline: t, still: t.build }, () => [
+  shape({ geometry: rect(80, 40), fill: "#0A6CFF", opacity: shown(t.build) }), // fades in and out with the stage
+  shape({ geometry: rect(80, 40), fill: "#C2185B", offset: track<Vec>([0, 0]).to([200, 0], t.build.at(0.5, 1)) }),
+  shape({ geometry: rect(80, 40), fill: "#1A7F37", motion: enter(t.done) }),
+]);
+```
+
+`t.end` is the loop length, `t.type.at(0.5, 1)` a span inside a stage, `shown([t.type, t.done])` visible in several stages; `svjeez frames --times type,build` takes stage names. More: [reference.md](reference.md#timeline).
+
+### Clocks and `sequence`
 
 - Every `span` is in seconds on the clock of its nearest enclosing `sequence` (root clock = scene). Nested `sequence` offsets add: `span(0.5, 1)` inside `sequence({ when: span(2, 6) })` inside `sequence({ when: span(1, 3) })` runs at `3.5s..4.5s`.
 - Nothing may run past its clock's end, and one `Track` cannot be read on two different clocks.
 - `sequence({ when: span(s, o) }, children)` shifts children by `s` with length `o`; `span(s)` runs to scene end. `sequence({ clock: clock("name", span(s, o)) }, children)` plays on a page-driven clock (`svjeez/page`).
-- `series({ gap: g }, children)` plays children sequentially (`g` seconds between; negative overlaps). Each child must have `sequence({ when: span(0, length) }, ...)` at its root—start at `0`. `durationOf(el)` reads its total length.
+- Put a self-contained clip on a stage with `sequence({ when: t.stage }, ...)`: its children count seconds from the stage start.
 
-Derived values (`map`, `with`, `window`), `markers`, and `span` arithmetic (`shift`, `next`, `chain`, `cascade`, `distribute`, `pace`, `t.span`, `t.timeAt`): [reference.md](reference.md#timing-extras).
+Derived values (`map`, `with`, `window`) and `span` arithmetic (`shift`, `chain`, `distribute`, `pace`, `t.span`, `t.timeAt`): [reference.md](reference.md#timing-extras).
 
 ### Tracks and `track.keyframes`
 
@@ -53,7 +67,7 @@ Derived values (`map`, `with`, `window`), `markers`, and `span` arithmetic (`shi
 
 - Bare nodes are visible from `0s`. `enter(span, { from?, curve? })` starts hidden and enters; `exit(span, { to?, curve? })` hides before end. Compose layers with `motion: [layerA, cond && layerB]`. Other layers: `ride`, `wiggle`, `sampled`, `sampled.all`.
 - `loop` defaults to `true`. Set `loop: false` for one-shots, or return every property to `0s` with `exit()`/`.rewind()`.
-- `still` sets the `prefers-reduced-motion: reduce` frame (default `0.85 * duration`, or `false`). Hidden `group`s held at `opacity: 0` cost nothing (filters included) unless `still` shows them.
+- `still` sets the `prefers-reduced-motion: reduce` frame: seconds, a stage (just before it ends), or `false` (default `0.85 * duration`). Hidden `group`s held at `opacity: 0` cost nothing (filters included) unless `still` shows them.
 
 `morph` and `morph.between` (stable `key`s, shared elements across shots): [reference.md](reference.md#morph-and-morphbetween).
 
@@ -66,7 +80,7 @@ Every scene command accepts `--params data.json` and `--param key=value`. On Nod
 | Command | Use |
 |---|---|
 | `svjeez check <file>` | Static model + TS check (`--browser`, `--at 0,1.5`, `--fail-on error|warning`, `--json`) |
-| `svjeez frames <file>` | PNG frames (`--sheet`, `--count 6`, `--times 0,1`, `--scale 2`, `--out dir`) |
+| `svjeez frames <file>` | PNG frames (`--sheet`, `--count 6`, `--times 0,1` or stage names, `--scale 2`, `--out dir`) |
 | `svjeez perf <file>` | Playback smoothness in headless Chromium (`--fail-under <fps>`) |
 | `svjeez svg <file>` | Self-contained SVG (`--out file.svg`) |
 | `svjeez video <file>` | MP4/WebM via `@svjeez/video` (`--out`, `--fps`, `--quality`) |

@@ -1,6 +1,6 @@
 import { google } from "@svjeez/fonts";
 import { arc, ease, enter, exit, group, sequence, span, text } from "svjeez";
-import type { Child, Geometry, Paint, SceneElement, Vec } from "svjeez";
+import type { Child, Geometry, Paint, SceneElement, Span, Vec } from "svjeez";
 
 export const W = 1280;
 export const H = 720;
@@ -24,27 +24,27 @@ export const clay = "#D97757";
 export const oat = "#E3DACC";
 
 /**
- * A shot: a `sequence()` of `length` seconds whose contents fade in over the first `FADE` and out over the last, so
- * shots in a `series({ gap: -FADE })` crossfade. `first`/`last` skip the fade at the film's ends.
+ * A shot: a `sequence()` over its stage, whose contents fade in over the first `FADE` and out over the last, so
+ * stages of a `timeline({ ... }, { gap: -FADE })` crossfade. `first`/`last` skip the fade at the film's ends.
  */
 export const shot = (
   {
-    length,
+    when,
     first = false,
     last = false,
   }: {
-    readonly length: number;
+    readonly when: Span;
     readonly first?: boolean;
     readonly last?: boolean;
   },
   children: Child,
 ): SceneElement =>
-  sequence({ when: span(0, length) }, [
+  sequence({ when }, [
     group(
       {
         motion: [
           !first && enter(span(0, FADE), { curve: ease.inOut }),
-          !last && exit(span(length - FADE, FADE), { curve: ease.inOut }),
+          !last && exit(span(when.duration - FADE, FADE), { curve: ease.inOut }),
         ],
       },
       children,

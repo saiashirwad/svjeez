@@ -100,7 +100,9 @@ const shots: ReadonlyArray<Shot> = [
 ];
 
 const opening = span(0, 3.2);
-const cuts = span(opening.end - 0.6, hold).cascade(shots.length, hold - dissolve);
+const cuts = Array.from({ length: shots.length }, (_, i) =>
+  span(opening.end - 0.6 + i * (hold - dissolve), hold),
+);
 const closing = span(required(cuts.at(-1)).end - 0.4, 3.6);
 const duration = closing.end;
 

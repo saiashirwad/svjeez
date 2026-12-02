@@ -80,7 +80,7 @@ stack({ gap: 8 }, [title, ...rows.map(row)])      props, then children
 text({ font, size: 12, fill }, ["n = ", count(n)]) text and inline run()s
 ```
 
-The nodes are `shape`, `text`, `run`, `picture`, `group`, `stack`, `grid`, `center`, `align`, `arrow`, `slot`, `shader`, `rig`, `sequence`, and `series`. `key` names a node among its siblings for `morph()` and `ref().part()`; `id` names it for `ref("id")` and the page.
+The nodes are `shape`, `text`, `run`, `picture`, `group`, `stack`, `grid`, `center`, `align`, `arrow`, `slot`, `shader`, `rig`, and `sequence`. `key` names a node among its siblings for `morph()` and `ref().part()`; `id` names it for `ref("id")` and the page.
 
 A helper is just a function that returns nodes. Wrap it in `component()` for a name that survives minification and, optionally, a [Standard Schema](https://standardschema.dev) that checks its props. A component is called like any container, and `context()` passes a value down without threading it through props:
 

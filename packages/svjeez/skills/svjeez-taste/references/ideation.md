@@ -59,7 +59,7 @@ Then lock it down with the four questions in [SKILL.md](../SKILL.md) and apply [
 ## Anti-anchoring rules
 
 - **Never copy this skill's own examples as defaults.** Treat `sales.ts`, bar charts, and sample diagrams in these references as illustrations of principles, not a menu of motifs.
-- **Vary visual grammar across shots.** In a multi-shot film, avoid repeating the same composition twice in a row unless continuity (`series({ share })`) is the point.
+- **Vary visual grammar across shots.** In a multi-shot film, avoid repeating the same composition twice in a row unless continuity (one keyed element carried across the cut) is the point.
 
 ## Flagship films: separate contexts
 

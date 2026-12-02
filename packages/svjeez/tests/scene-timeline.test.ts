@@ -18,7 +18,6 @@ import {
 import type { SceneElement, Vec } from "svjeez";
 import { isLane } from "svjeez/render";
 import type { Model } from "svjeez/render";
-import type { Span } from "../src/author/span";
 import { blendVec, valueAt } from "../src/model/sample";
 
 const made = (build: () => SceneElement, duration = 4): Model.Scene =>
@@ -373,14 +372,6 @@ describe("springs, arrows and parts", () => {
     expect(knob.at(-1)).toEqual([4, knob[0]![1]]);
     expect(fill.at(-1)).toEqual([4, fill[0]![1]]);
   });
-
-  test("cascade() returns as many spans as it is asked for, typed as a tuple", () => {
-    const [first, second, third] = span(0, 1).cascade(3, 0.5);
-    const pair: [Span, Span] = span(1, 1).cascade(2, 0.25);
-
-    expect([first.start, second.start, third.start]).toEqual([0, 0.5, 1]);
-    expect(pair[1].start).toBe(1.25);
-  });
 });
 
 const blinkAComponentCanMakeItsOwnTracksAndWrite = (
@@ -389,17 +380,17 @@ const blinkAComponentCanMakeItsOwnTracksAndWrite = (
 ) => {
   const lit = glow.to(1, span(at, 0.1));
 
-  return lit.to(0.2, lit.span.next(0.1, 0.3));
+  return lit.to(0.2, span(lit.span.end + 0.3, 0.1));
 };
 
 describe("spans", () => {
-  test("span is the step written last, and next() chains the next step after it", () => {
+  test("span is the step written last, and its end is where the next step can start", () => {
     const model = made(() => {
       const first = track<Vec>([0, 0]).to([1, 0], span(0, 1));
 
       expect([first.span.start, first.span.duration, first.span.end]).toEqual([0, 1, 1]);
 
-      const dot = first.to([2, 0], first.span.next(1, 0.5));
+      const dot = first.to([2, 0], span(first.span.end + 0.5, 1));
 
       return shape({ fill: "#000000", key: "dot", geometry: circle(4), anchor: "center", at: dot });
     }, 10);
@@ -411,24 +402,6 @@ describe("spans", () => {
     expect(() => track(0).span).toThrow("this track has no step yet");
     expect(track(1).to(0, span(1, 2)).span.end).toBe(3);
     expect(track(0).set(1, span(2)).span.duration).toBe(0);
-  });
-
-  test("cascade starts each step a step after the one before", () => {
-    const model = made(() => {
-      const spans = span(0, 1).cascade(3, 0.25);
-      const fades = spans.map((when) => track(0).to(1, when));
-
-      return group(
-        fades.map((fade, i) =>
-          shape({ fill: "#000000", key: String(i), geometry: circle(2), opacity: fade }),
-        ),
-      );
-    });
-
-    const lit = (key: string) =>
-      times(own(find(model, key)).opacity).find(([, value]) => value === 1)![0];
-
-    expect(["0", "1", "2"].map(lit)).toEqual([1, 1.25, 1.5]);
   });
 
   test("a component can make its own tracks and write them in scene order", () => {
@@ -462,7 +435,7 @@ describe("tracks", () => {
 
   test("two steps that overlap throw, naming both spans and how to fix it", () => {
     expect(() => track<Vec>([0, 0]).to([1, 0], span(0, 1)).to([2, 1], span(0.5, 1))).toThrow(
-      "Two steps move this track at once: one from 0s to 1s, and another from 0.5s to 1.5s, before the first ends. Start the later step at 1s or later: the first step's span.next(duration) starts where it ends.",
+      "Two steps move this track at once: one from 0s to 1s, and another from 0.5s to 1.5s, before the first ends. Start the later step at 1s or later: the first step's span.end is where a step can start.",
     );
     expect(() => track(1).to(0, span(0, 1)).to(1, span(0.5, 1))).toThrow(
       "Two steps move this track at once",

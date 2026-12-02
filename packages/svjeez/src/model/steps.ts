@@ -99,7 +99,7 @@ const collision = <V>(shared: keyof V, a: Step<V>, b: Step<V>): SceneError => {
 
   return new SceneError(
     `Two steps move ${what} at once: one ${when(first)}, and another ${when(second)}, before the first ends.`,
-    `Start the later step at ${num(end(first))}s or later: the first step's span.next(duration) starts where it ends.`,
+    `Start the later step at ${num(end(first))}s or later: the first step's span.end is where a step can start.`,
   );
 };
 

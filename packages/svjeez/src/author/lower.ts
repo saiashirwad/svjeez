@@ -1,8 +1,10 @@
 import type { Font } from "../font/font";
 import { num } from "../model/format";
-import { EPSILON } from "../model/time";
+import { EPSILON, settledAt } from "../model/time";
 import type { Seconds } from "../model/time";
 import { checkWindow } from "./span";
+import { isStage, stagesOf } from "./timeline";
+import type { Stage } from "./timeline";
 import type { Clock } from "./clock";
 import {
   lengthOf as outlineLength,
@@ -41,9 +43,6 @@ import type {
 import { atRest, isLane, pair } from "../model/lane";
 import { morphed } from "./morph";
 import type { Taken, MorphElement } from "./morph";
-import { shareAcross } from "./shared";
-import type { Played } from "./shared";
-import type { Seams } from "./series-share";
 import { flat, sceneElement } from "./nodes";
 import type {
   Backdrop,
@@ -121,22 +120,22 @@ const PROBE: Box = { x: 0, y: 0, width: 1, height: 1 };
 
 export interface SceneOptions {
   readonly size: Vec;
-  /** How long it plays. Left out, it is the length of the root: where its last `sequence()` ends. */
+  /** How long it plays. Left out, it is the length of the root: where its last `sequence()` ends. Not with `timeline`. */
   readonly duration?: Seconds;
+  /** The named stages of the scene, from `timeline()`: they set the loop length (`t.end`), and the CLI takes their names as times. */
+  readonly timeline?: { readonly end: Seconds };
+  /** How many times faster everything in the scene plays, clocks and sub-loops included: 1.25 plays 25% faster, so the loop takes `duration / speed` seconds. Default 1. */
+  readonly speed?: number;
   readonly title: string;
   readonly desc?: string;
   readonly theme?: Theme;
   readonly loop?: boolean;
   /**
    * The moment shown, held still, to viewers who ask for reduced motion: a time in seconds (85% of the duration if
-   * left out), or false to play the motion for them too.
+   * left out), a stage of the timeline (the moment just before it ends, once it has settled), or false to play the
+   * motion for them too.
    */
-  readonly still?: Seconds | false;
-  /**
-   * Named moments, in seconds, that `svjeez frames --times` and `svjeez check --at` take in place of a number:
-   * `markers: { handoff: 4.5 }` makes `--times handoff,10` work.
-   */
-  readonly markers?: Readonly<Record<string, Seconds>>;
+  readonly still?: Seconds | Stage | false;
 }
 
 interface Ctx {
@@ -153,14 +152,6 @@ interface Ctx {
    * as written, by the key's full path. Set over all the states at once, so a node is named alike in each.
    */
   readonly owners: Map<string, string>;
-  /** Each `series({ share })`, by the keys of its children's top nodes: its seams are tweened once the scene is settled. */
-  readonly series: Array<Series>;
-}
-
-interface Series {
-  readonly lists: ReadonlyArray<ReadonlyArray<string>>;
-  readonly played: ReadonlyArray<Played>;
-  readonly seams: Seams;
 }
 
 const keep = <T>(value: T): T => value;
@@ -1480,10 +1471,6 @@ const lowerEach = (
   elements.flatMap((element): Array<SceneNode> => {
     const given = sceneElement(element, parent ? ctx.notes.names.named(parent) : "The scene");
 
-    if (given.type === "fragment" && given.seams) {
-      return lowerSeries(ctx, given, timing, parent, taken);
-    }
-
     if (given.type === "fragment") {
       return lowerAll(ctx, given.children, timing, parent, taken);
     }
@@ -1576,91 +1563,6 @@ const lowerEach = (
       throw error instanceof Error ? located(error, ctx.notes.names.whereOf(key)) : error;
     }
   });
-
-/** A `series({ share })`: its children lowered one by one, then its shared nodes tweened across the seams between them. */
-const lowerSeries = (
-  ctx: Ctx,
-  given: Extract<SceneElement, { readonly type: "fragment" }>,
-  timing: Timing,
-  parent: string,
-  taken: Taken,
-): Array<SceneNode> => {
-  if (timing.clock.named) {
-    throw new SceneError(
-      `A series({ share }) plays inside sequence({ clock: "${timing.clock.named.name}" }), and its tweens run on the scene's clock.`,
-      "Put the series on the scene's clock, or share inside each child with morph().",
-    );
-  }
-
-  const played = given.children.map((child) => {
-    if (child.type !== "sequence" || child.duration === undefined) {
-      throw new SceneError(
-        "A series({ share }) child didn't expand to a sequence() of a set length.",
-      );
-    }
-
-    const start = timing.clock.offset + child.start;
-
-    return { start, end: start + child.duration };
-  });
-
-  const lists = given.children.map((child) => lowerAll(ctx, [child], timing, parent, taken));
-  const { seams } = given;
-  if (!seams) {
-    throw new SceneError("A series({ share }) needs its expanded seams.");
-  }
-
-  ctx.series.push({
-    lists: lists.map((list) => list.map((node) => node.key)),
-    played,
-    seams,
-  });
-
-  return lists.flat();
-};
-
-/** The tree with each node `swaps` has a node for, by key, swapped for it. */
-const swappedIn = (tree: GroupNode, swaps: ReadonlyMap<string, SceneNode>): GroupNode => {
-  const swapped = (node: SceneNode): SceneNode =>
-    swaps.get(node.key) ??
-    (node.kind === "group" ? { ...node, children: node.children.map(swapped) } : node);
-
-  return { ...tree, children: tree.children.map(swapped) };
-};
-
-/** Tweens the shared nodes of each `series({ share })` across its seams, in the settled tree, where every place is final. */
-const shared = (ctx: Ctx, root: GroupNode): GroupNode => {
-  let tree = root;
-
-  for (const { lists, played, seams } of ctx.series) {
-    const found = new Map<string, SceneNode>();
-
-    const index = (node: SceneNode): void => {
-      found.set(node.key, node);
-
-      if (node.kind === "group") {
-        node.children.forEach(index);
-      }
-    };
-
-    index(tree);
-    const children = lists.map((keys) =>
-      keys.map((key) => {
-        const node = found.get(key);
-        if (!node) {
-          throw new SceneError(`Shared node "${key}" is missing from the settled tree.`);
-        }
-        return node;
-      }),
-    );
-    const done = shareAcross(children, played, seams, sceneTiming(ctx), ctx.notes.names).flat();
-    const swaps = new Map(done.map((node) => [node.key, node]));
-
-    tree = swappedIn(tree, swaps);
-  }
-
-  return tree;
-};
 
 interface ClaimedName {
   readonly name: string | undefined;
@@ -2400,7 +2302,7 @@ const checkSlots = (root: GroupNode): void => {
 };
 
 const isBare = (el: SceneElement): boolean =>
-  (el.type === "fragment" && el.seams === undefined) ||
+  el.type === "fragment" ||
   (el.type === "group" && Object.keys(el.props).length === 0 && el.settle === undefined);
 
 /**
@@ -2433,9 +2335,42 @@ const lowerScene = (
     );
   }
 
-  if (options.still !== undefined && options.still !== false && !Number.isFinite(options.still)) {
+  const stages = options.timeline === undefined ? undefined : stagesOf(options.timeline);
+
+  if (options.timeline !== undefined && !stages) {
     throw new SceneError(
-      `scene() needs still as a time in seconds, or false, got ${String(options.still)}.`,
+      "scene() needs timeline from timeline().",
+      "Write const t = timeline({ intro: 2, main: 4 }), then scene({ timeline: t, ... }).",
+    );
+  }
+
+  if (options.timeline !== undefined && options.duration !== undefined) {
+    throw new SceneError(
+      "scene() takes a timeline or a duration, not both: the timeline's end is the duration.",
+      "Drop duration to play as long as the timeline (t.end), or drop timeline for a scene with no stages.",
+    );
+  }
+
+  if (options.speed !== undefined && !(options.speed > 0 && options.speed < Infinity)) {
+    throw new SceneError(`scene() needs a positive speed, got ${String(options.speed)}.`);
+  }
+
+  if (
+    options.still !== undefined &&
+    options.still !== false &&
+    !isStage(options.still) &&
+    !Number.isFinite(options.still)
+  ) {
+    throw new SceneError(
+      `scene() needs still as a time in seconds, a stage, or false, got ${String(options.still)}.`,
+      "Pass seconds, a stage such as t.measure, or false.",
+    );
+  }
+
+  if (isStage(options.still) && !stages?.some((stage) => stage === options.still)) {
+    throw new SceneError(
+      `scene() needs still to be a stage of the timeline it was given, but ${options.still.name} is not one.`,
+      "Pass timeline: t alongside still: t.measure, with both from the same timeline().",
     );
   }
 
@@ -2446,7 +2381,7 @@ const lowerScene = (
 
   const top = sceneElement(expand(rootElement), "scene()'s callback");
 
-  const duration = options.duration ?? rootLength(top);
+  const duration = options.duration ?? options.timeline?.end ?? rootLength(top);
 
   if (duration === undefined) {
     throw new SceneError(
@@ -2459,15 +2394,6 @@ const lowerScene = (
     throw new SceneError(`scene() needs a positive duration, got ${duration}.`);
   }
 
-  for (const [name, time] of Object.entries(options.markers ?? {})) {
-    if (!(Number.isFinite(time) && time >= 0 && time <= duration)) {
-      throw new SceneError(
-        `scene() needs the marker "${name}" at a time from 0 to the duration, ${duration}s, got ${String(time)}.`,
-        "Put each marker inside the scene, as in markers: { handoff: 4.5 }.",
-      );
-    }
-  }
-
   const ctx: Ctx = {
     tokens: new Map(),
     fonts: new FontBook(),
@@ -2478,7 +2404,6 @@ const lowerScene = (
     reads: new Map(),
     clocks: new Map(),
     owners: new Map(),
-    series: [],
   };
 
   for (const token of Object.values(options.theme ?? {})) {
@@ -2503,14 +2428,20 @@ const lowerScene = (
     children,
   };
 
-  const root = shared(ctx, settle(drafted, ctx.notes, duration));
+  const root = settle(drafted, ctx.notes, duration);
 
   checkSlots(root);
 
   const still =
     options.still === false
       ? undefined
-      : Math.max(0, Math.min(duration, options.still ?? duration * 0.85));
+      : Math.max(
+          0,
+          Math.min(
+            duration,
+            isStage(options.still) ? settledAt(options.still) : (options.still ?? duration * 0.85),
+          ),
+        );
 
   return {
     size,
@@ -2519,7 +2450,8 @@ const lowerScene = (
     ...(options.desc !== undefined && { desc: options.desc }),
     loop: options.loop ?? true,
     ...(still !== undefined && { still }),
-    ...(options.markers && Object.keys(options.markers).length > 0 && { markers: options.markers }),
+    ...(options.speed !== undefined && options.speed !== 1 && { speed: options.speed }),
+    ...(stages && { stages: stages.map(({ name, start, end }) => ({ name, start, end })) }),
     tokens: Object.fromEntries(ctx.tokens),
     fonts: ctx.fonts.families(),
     root,

@@ -22,6 +22,7 @@ import {
   span,
   stack,
   text,
+  timeline,
   tokens,
   track,
 } from "svjeez";
@@ -70,14 +71,21 @@ const THIS_RUN = "#47";
 const total = STAGES.reduce((sum, { seconds }) => sum + seconds, 0);
 const past = [171, 166, 174, 158, 162, 153].map((seconds, i) => [`#${41 + i}`, seconds] as const);
 
-const appear = span(0.3, 0.5);
-const typing = appear.next(1.2);
-const handoff = typing.next(0.4);
-const pipeline = handoff.next(4.2);
+const t = timeline({
+  lead: 0.3,
+  appear: 0.5,
+  typing: 1.2,
+  handoff: 0.4,
+  pipeline: 4.2,
+  live: 0.4,
+  hold: 1.4,
+  leave: 0.5,
+  tail: 0.1,
+});
+
+const { appear, typing, handoff, pipeline, live, leave } = t;
 const weights = STAGES.map(({ seconds }) => seconds);
 const runs = pipeline.pace(weights, { gap: 0.2 });
-const live = pipeline.next(0.4);
-const leave = live.next(0.5, 1.4);
 
 const pop = ease.spring({ stiffness: 320, damping: 14 });
 
@@ -160,7 +168,7 @@ const swap = (from: number) => track(from).to(1 - from, live);
 export default scene(
   {
     size: [640, 340],
-    duration: leave.end + 0.1,
+    timeline: t,
     title: "A commit deploys",
     desc: "A commit card types in a change to a spring, and an arrow hands it to a deploy card. Build, Test and Deploy run in turn: each ring fills while its time counts up, then a green check springs in. The status turns Live, this deploy's time lands on a chart of recent ones, and both cards leave before the loop.",
     theme,

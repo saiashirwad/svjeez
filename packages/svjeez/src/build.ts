@@ -11,7 +11,16 @@ export interface SvgBuild {
   readonly warnings: ReadonlyArray<string>;
   readonly lanes: ReadonlyArray<LaneReport>;
   /** Present when the scene is animated. */
-  readonly clock?: { readonly duration: number; readonly loop: boolean };
+  readonly clock?: {
+    readonly duration: number;
+    readonly loop: boolean;
+    /** The named stages of the scene's timeline, in scene seconds, for a scrubber to mark. */
+    readonly stages?: ReadonlyArray<{
+      readonly name: string;
+      readonly start: number;
+      readonly end: number;
+    }>;
+  };
 }
 
 export interface BuildOptions {
@@ -51,7 +60,13 @@ export const emitBuild = (
     svg: out,
     warnings: [...diagnosed, ...validateSvg(out).warnings],
     lanes,
-    ...(isScene(value) && { clock: { duration: value.duration, loop: value.loop } }),
+    ...(isScene(value) && {
+      clock: {
+        duration: value.duration,
+        loop: value.loop,
+        ...(value.stages && { stages: value.stages }),
+      },
+    }),
   };
 };
 

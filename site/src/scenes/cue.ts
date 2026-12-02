@@ -37,7 +37,7 @@ const [fall, bounce] = span(4.55, 0.2).chain(0.1);
 const trip = track(0)
   .to(-72, fall, { curve: ease.in })
   .to(-64, bounce, { curve: ease.out })
-  .to(0, bounce.next(0.45, 0.35), { curve: ease.pop });
+  .to(0, span(bounce.end + 0.35, 0.45), { curve: ease.pop });
 
 const look = track<Vec>([0, 0])
   .to([6, 0], span(0.2, 0.2))
@@ -48,7 +48,7 @@ const look = track<Vec>([0, 0])
   .to([0, 0], span(7.6, 0.3));
 
 const flash = span(2.3, 0.1);
-const glow = track<Paint>(BLIP.yellow).to("#FFF3B0", flash).to(BLIP.yellow, flash.next(0.5));
+const glow = track<Paint>(BLIP.yellow).to("#FFF3B0", flash).to(BLIP.yellow, span(flash.end, 0.5));
 
 export default scene(
   {

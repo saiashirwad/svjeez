@@ -8,7 +8,7 @@ Detail moved out of [SKILL.md](SKILL.md). Read the section you need.
 
 ## Mental model details
 
-- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `series`, `rig`. Factories with optional props (`group`, `stack`, `center`, `align`, `series`, `run`) can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ font, size, fill }, ...)`; inline styled spans use `run(...)` inside `text(...)`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
+- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `rig`. Factories with optional props (`group`, `stack`, `center`, `align`, `run`) can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ font, size, fill }, ...)`; inline styled spans use `run(...)` inside `text(...)`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
 - **Colors are hex or tokens:** Pass `#rgb`, `#rrggbb`, `#rrggbbaa`, or `tokens({ light, dark })` values (passed as `scene({ theme })` so light/dark CSS variables emit). Derive shades with `mix(from, to, progress)` (0 gives `from`, 1 gives `to`) and `alpha(c, 0..1)`. Use `scheme: "light" | "dark"` to show a node in one scheme only.
 - **Coordinates:** Top-left origin `[0, 0]`, y down. `offset` moves the node's own `[0, 0]` (`circle(r)` is centered); `at` + `anchor` pins its bounding box (`top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`; `text()` also accepts `baseline-*`). Use `at` or `offset`, never both.
 
@@ -52,23 +52,43 @@ Detail moved out of [SKILL.md](SKILL.md). Read the section you need.
 |---|---|---|---|
 | `span(1, 2)` | `[1, 2]` | `3` | Interval; `span(2)` is open (`end = Infinity`) |
 | `span(1, 2).shift(0.5)` | `[1.5, 2]` | `3.5` | Shift start by `dt` |
-| `span(1, 2).next(1)` | `[3, 1]` | `4` | Starts where this span ends |
-| `span(1, 2).next(1, 0.5)` | `[3.5, 1]` | `4.5` | Gap `0.5s` (`-0.5` overlaps to `[2.5, 1]`) |
 | `span(1, 2).chain(0.5, 1)` | `[1, 2]`, `[3, 0.5]`, `[3.5, 1]` | `4.5` | This span plus back-to-back lengths |
-| `span(1, 2).cascade(3, 0.2)` | `[1, 2]`, `[1.2, 2]`, `[1.4, 2]` | `3.4` | Same length, staggered by `step` |
 | `span(1, 2).distribute(3, 0.5)` | `[1, 0.5]`, `[1.75, 0.5]`, `[2.5, 0.5]` | `3` | First starts at `start`, last ends at `end` |
 | `span(0, 4).pace([1, 2, 1])` | `[0, 1]`, `[1, 2]`, `[3, 1]` | `4` | Proportional lengths; `{ gap: 0.5 }` gives `0.75, 1.5, 0.75` |
+
+Start a span where another ends with `span(a.end + gap, length)`; stagger equal spans with `Array.from({ length: n }, (_, i) => span(start + i * step, over))`.
 
 Read a track's last step span with `t.span`, and when it hits a value with `t.timeAt(value)`.
 
 - Derived values: `t.map(fn, { tolerance? })`, `t1.with(t2).map((a, b) => ...)`, `track.map(val, fn)` (plain or track), `t.window(low, high)` / `track.window(t, low, high)` (0..1 progress). Move points as one track: `track([0, 0]).to([0, -55], s)`.
 
-- `markers: { handoff: 4.5 }` names moments for `frames --times` and `check --at/--times`.
+### `timeline`
+
+`timeline(plan, { gap? })` names every stage of a scene once; stage values are durations in seconds, laid out in insertion order with `gap` idle seconds between (default 0; a negative gap overlaps stages, as a crossfade wants).
+
+| Expression | Meaning |
+|---|---|
+| `timeline({ intro: 1, handle: { zoom: 1, panel: 2 } })` | An object value is a stage with sub-stages inside it: `t.handle.zoom`, `t.handle.panel` |
+| `t.packet` | A `Stage`: a `Span` (`start`, `duration`, `end`, `shift`, `chain`, `distribute`, `pace`) plus `name` (`handle.zoom` for a sub-stage) |
+| `t.packet.at(0.5, 1)` | Span 0.5 s into the stage, 1 s long; a negative offset counts from the end (`at(-0.4)` is the last 0.4 s); no duration runs to the stage end |
+| `t.from(t.type, t.done)` | Span from the start of the first to the end of the second |
+| `t.end` | Total length in seconds |
+| `shown(t.build)` | `Track<number>` opacity: 0 outside, fades to 1 at the start and back to 0 at the end; `{ fade }` (default 0.3 s, inside the span, at most half of it) |
+| `shown([t.type, t.done])` | Visible in several disjoint spans |
+
+Stage names are plain identifiers and may not be `end`, `from`, `name`, `start`, `duration`, `at`, `shift`, `chain`, `distribute` or `pace`.
+
+Scene options that use it:
+
+- `scene({ timeline: t })` sets the duration to `t.end`; `timeline` with `duration` is an error.
+- `still: t.measure` shows the moment just before that stage ends (its settled state).
+- `speed: 1.25` plays everything in the scene 25% faster (clocks and sub-loops included): the loop is `t.end / 1.25` s. Times in `check --at` and `frames --times` stay in scene seconds.
+- `svjeez frames --times type,measure` and `check --at`/`--times` take stage names (the `still` moment); sub-stages are `handle.zoom`. `svjeez dev` lists the stages under the scrubber.
 
 ## `morph` and `morph.between`
 
 - `morph(before, after, when, opts?)` and `morph.between(states, spans, opts?)` blend between trees. Give changing parts stable `key`s (`stagger`, `each`, `enter`, `exit`, `curve`).
-- Shared elements across shots: `series({ gap: -0.6, share: "horizon" }, [sequence(...), sequence(...)])` tweens matching `key`s across the seam.
+- Shots that overlap (a crossfade) are `sequence({ when: t.shot })` clips on a `timeline({ ... }, { gap: -0.5 })`; carry one element across a cut with `morph.between` inside a single clip.
 
 ## Core API surface (`svjeez`)
 
@@ -81,7 +101,7 @@ Read a track's last step span with `t.span`, and when it hits a value with `t.ti
 | Drawing | `brush`, `limb`, `rig`, `scatter` |
 | Geometry ops & measure | `moved`, `rotated`, `scaled`, `mirrored`, `merge`, `around`, `reversed`, `subtract`, `bounds`, `length`, `pointAt`, `along` |
 | Color, paint & effects | `tokens`, `mix`, `alpha`, `linear`, `radial`, `pattern`, `noise`, `blur`, `shadow`, `adjust`, `displace`, `emboss` |
-| Time & motion | `span`, `clock`, `track`, `ease`, `enter`, `exit`, `ride`, `sampled`, `wiggle`, `sequence`, `series`, `durationOf`, `morph` |
+| Time & motion | `span`, `clock`, `track`, `ease`, `enter`, `exit`, `ride`, `sampled`, `wiggle`, `sequence`, `timeline`, `shown`, `morph` |
 | Text & fonts | `font`, `count`, `numeral`, `typed` |
 
 Subpaths: `svjeez/render` (`emitSvg`, `check`, `describe`, `RULES`, `SceneError`, `expand`, `isScene`, `valueAt`, `boxesOf`, `costOf`, `validateSvg`), `svjeez/type-errors` (`typeErrors`), `svjeez/params` (`param`, `defaults`, `parse`), `svjeez/frames` (`renderFrames`, `openScene`, `checkPixels`, `measurePerf`, `formatPerf`), `svjeez/page` (`mount`, `player`, `scrolled`, `pointer`, `hovered`, `seen`, `restyle`, `seek`, `loopLength`).

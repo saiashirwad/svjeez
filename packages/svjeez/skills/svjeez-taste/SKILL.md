@@ -41,7 +41,7 @@ Load the guide matching the decision or audit you are doing:
 | Choosing what a scene or shot should demonstrate, simplifying real code/UI/data, or cutting filler shots | [references/subject.md](references/subject.md) |
 | Writing or auditing headlines, captions, tile labels, badges, or closing cards | [references/copy.md](references/copy.md) |
 | Framing the stage, checking layout hierarchy, micro-optical alignment, or diagnosing slide-deck / bento slop | [references/design.md](references/design.md) |
-| Picking curves, durations, entrances, non-crossing lanes, pauses, `morph()` / `series()` continuity, or reviewing pacing | [references/motion.md](references/motion.md) |
+| Picking curves, durations, entrances, non-crossing lanes, pauses, `morph()` continuity and shot timelines, or reviewing pacing | [references/motion.md](references/motion.md) |
 
 Load all six when starting a new promo film or hero graphic from scratch. Load one when running a targeted pass (e.g. a copy audit or aesthetic refresh on an existing film).
 

@@ -63,14 +63,14 @@ describe("span()", () => {
     expect([launch.start, launch.duration]).toEqual([crouch.end, 0.12]);
     expect([rise.start, rise.duration]).toEqual([launch.end, 0.25]);
     expect(clock(2, 1).chain()).toHaveLength(1);
-    expect(() => clock(1, 1).chain(-1)).toThrow("next() needs a length of 0 or more, got -1.");
+    expect(() => clock(1, 1).chain(-1)).toThrow("chain() needs a length of 0 or more, got -1.");
 
     const [a, b, c] = clock(0.1, 0.3).chain(0.12, 0.25);
 
     const byHand = track<Vec>(x(0))
       .to(x(5), clock(0.1, 0.3))
-      .to(x(9), clock(0.1, 0.3).next(0.12))
-      .to(x(0), clock(0.1, 0.3).next(0.12).next(0.25));
+      .to(x(9), clock(clock(0.1, 0.3).end, 0.12))
+      .to(x(0), clock(clock(clock(0.1, 0.3).end, 0.12).end, 0.25));
 
     const chained = track<Vec>(x(0)).to(x(5), a).to(x(9), b).to(x(0), c);
 
@@ -79,7 +79,7 @@ describe("span()", () => {
 
   test("a span knows its end, and shifts and chains into new spans", () => {
     const reach = clock(0, 0.7);
-    const grab = reach.next(1, 0.2);
+    const grab = clock(reach.end + 0.2, 1);
 
     expect(reach.end).toBeCloseTo(0.7, 9);
     expect([grab.start, grab.duration, grab.end]).toEqual(
@@ -87,7 +87,7 @@ describe("span()", () => {
       [0.9, 1, 1.9].map((n) => expect.closeTo(n, 9)),
     );
     expect(clock(1, 2).shift(2)).toMatchObject({ start: 3, duration: 2 });
-    expect(clock(1, 2).next(1)).toMatchObject({ start: 3, duration: 1 });
+    expect(clock(1, 2).chain(1)[1]).toMatchObject({ start: 3, duration: 1 });
   });
 
   test("a span is not a thenable, so awaiting or returning one from an async function works", async () => {
@@ -95,7 +95,7 @@ describe("span()", () => {
     expect("then" in clock(1)).toBe(false);
     // Awaiting this non-thenable is the regression: a span must not be assimilated as a promise.
     expect(await clock(1, 2)).toMatchObject({ start: 1, duration: 2 });
-    expect(await (async () => clock(1, 2).next(1))()).toMatchObject({ start: 3, duration: 1 });
+    expect(await (async () => clock(1, 2).chain(1)[1])()).toMatchObject({ start: 3, duration: 1 });
   });
 
   test("a span without over runs to the end, and never ends", () => {
@@ -104,18 +104,6 @@ describe("span()", () => {
     expect(open.duration).toBeUndefined();
     expect(open.end).toBe(Infinity);
     expect(open.shift(1).start).toBe(3);
-  });
-
-  test(".cascade() lays out spans step apart, each as long as the first", () => {
-    const cascade = clock(1, 0.5).cascade(3, 0.25);
-
-    expect(cascade.map((s) => [s.start, s.duration])).toEqual([
-      [1, 0.5],
-      [1.25, 0.5],
-      [1.5, 0.5],
-    ]);
-    expect(cascade.at(-1)!.end).toBe(2);
-    expect(clock(0, 1).cascade(2, 0)[1]).toMatchObject({ start: 0, duration: 1 });
   });
 
   test("a span before 0, or with a negative or infinite length throws", () => {
@@ -172,7 +160,7 @@ describe(".repeat()", () => {
     const out = box(
       track<Vec>(x(0))
         .to(x(10), clock(0, 1), { curve: ease.linear })
-        .to(x(0), clock(0, 1).next(1), { curve: ease.linear })
+        .to(x(0), clock(1, 1), { curve: ease.linear })
         .repeat(3),
     );
 
@@ -320,7 +308,7 @@ describe(".repeat()", () => {
 const outRewind = () => track<Vec>(x(0)).to(x(50), clock(0, 2), { curve: ease.linear });
 
 const homeAddsNothingToAMotionThatIsAlreadyHome = () =>
-  track<Vec>(x(0)).to(x(5), clock(0, 1)).to(x(0), clock(0, 1).next(1));
+  track<Vec>(x(0)).to(x(5), clock(0, 1)).to(x(0), clock(1, 1));
 
 describe(".rewind()", () => {
   test("glides every channel back to its initial value, ending at the scene's end", () => {

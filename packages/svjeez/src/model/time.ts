@@ -2,6 +2,15 @@ import { SceneError } from "./scene-error";
 
 export type Seconds = number;
 
+/** The moment a stage is settled, just before it ends: what `still` and the CLI's stage names mean. */
+export const settledAt = ({
+  start,
+  end,
+}: {
+  readonly start: Seconds;
+  readonly end: Seconds;
+}): Seconds => Math.max(start, end - 0.01);
+
 declare const easeBrand: unique symbol;
 
 export type Ease = { readonly [easeBrand]: true } & EaseBody;

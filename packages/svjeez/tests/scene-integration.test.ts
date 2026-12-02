@@ -496,7 +496,7 @@ describe("anchors follow whatever moves their node", () => {
     const model = made(() => {
       const a = ref();
       const pos = track<Vec>([0, 0]).to([80, 40], span(0, 1));
-      const turn = track(0).to(90, pos.span.next(1));
+      const turn = track(0).to(90, span(pos.span.end, 1));
 
       return group([
         shape({ key: "a", ref: a, geometry: rect(10, 10), fill: red, at: pos, rotate: turn }),
@@ -614,7 +614,7 @@ describe("springs across slices", () => {
   test("a step hands a spring's speed on to the next step", () => {
     const model = made(() => {
       const first = track<Vec>([0, 0]).to([60, 0], span(0, 0.4), { curve: ease.spring(settle) });
-      const dot = first.to([60, 60], first.span.next(1.5), { curve: ease.spring(settle) });
+      const dot = first.to([60, 60], span(first.span.end, 1.5), { curve: ease.spring(settle) });
 
       return shape({ key: "dot", geometry: circle(4), anchor: "center", at: dot, fill: red });
     });

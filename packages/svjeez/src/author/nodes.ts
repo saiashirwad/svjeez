@@ -22,8 +22,6 @@ import type { Geometry, Paint } from "./values";
 import type { Paints } from "./paint";
 import { isArray, isNumber, isObject, isString } from "../model/guards";
 import { inList, traced } from "./identity";
-import { seamsOf } from "./series-share";
-import type { Seams, Share } from "./series-share";
 import { isTrack } from "./track";
 
 export { ref } from "./refs";
@@ -250,23 +248,12 @@ export type SceneElement =
   | {
       readonly type: "fragment";
       readonly children: ReadonlyArray<SceneElement>;
-      /** Set on what a `series({ share })` expands to: each child is a `sequence()`, and the keyed nodes carry over. */
-      readonly seams?: Seams;
     }
-  | MorphElement
-  | {
-      readonly type: "series";
-      readonly gap: Seconds;
-      readonly share?: Seams;
-      readonly children: ReadonlyArray<SceneElement>;
-    };
-
-/** Authoring nodes removed by expansion before a scene is lowered. */
-export type Authoring = Extract<SceneElement, { readonly type: "series" }>;
+  | MorphElement;
 
 export type NodeElement = Exclude<
   SceneElement,
-  { readonly type: "fragment" | "sequence" | "morph" | "run" | Authoring["type"] }
+  { readonly type: "fragment" | "sequence" | "morph" | "run" }
 >;
 
 export type Child = SceneElement | boolean | "" | null | undefined | ReadonlyArray<Child>;
@@ -280,7 +267,6 @@ export const ELEMENT_TYPES: ReadonlySet<string> = new Set([
   "sequence",
   "fragment",
   "morph",
-  "series",
 ]);
 
 export const isSceneElement = (value: unknown): value is SceneElement =>
@@ -364,13 +350,13 @@ const TYPES: ReadonlySet<string> = new Set([
 
 const isPlaceable = (
   value: SceneElement,
-): value is Exclude<SceneElement, { readonly type: "run" | Authoring["type"] }> =>
+): value is Exclude<SceneElement, { readonly type: "run" }> =>
   isObject(value) && value.type !== "run" && TYPES.has(value.type);
 
 export const sceneElement = (
   value: SceneElement,
   where: string,
-): Exclude<SceneElement, { readonly type: "run" | Authoring["type"] }> => {
+): Exclude<SceneElement, { readonly type: "run" }> => {
   if (isObject(value) && value.type === "run") {
     throw new SceneError(
       `${where} holds a run(), which draws only inside a text(). Put it in one, as in text({ font, size, fill }, ["a ", run({ weight: 600 }, "bold"), " word"]).`,
@@ -492,41 +478,3 @@ export const sequence = ({ when, clock }: SequenceProps, children?: Child): Scen
     children: flat(children),
   });
 };
-
-export interface SeriesProps {
-  /** Seconds between one child's end and the next one's start. Negative overlaps them, as a crossfade wants: `{ gap: -0.4 }` starts each child 0.4s before the one before it ends. */
-  readonly gap?: Seconds;
-  /**
-   * Keys of nodes that carry over from one child to the next, a shared-element transition: where two neighbours both
-   * draw a node with the key, both copies tween from the outgoing version to the incoming one over the seam (geometry,
-   * paint, stroke, transform, as `morph` blends), so the crossfade shows one node changing rather than two swapping.
-   * Each copy stays in its own groups, which may sit, scale or drift apart: the tween runs in scene space. The tween runs over the children's overlap (a negative `gap`); pass `{ keys, over }` to tween over `over` seconds
-   * centered on a seam that doesn't overlap, which otherwise snaps.
-   *
-   * @example
-   * series({ gap: -0.6, share: "horizon" }, [
-   *   sequence({ when: span(0, 4) }, [shape({ key: "horizon", geometry: arc({ radius: 300, start: -100, sweep: 20 }), ... })]),
-   *   sequence({ when: span(0, 4) }, [shape({ key: "horizon", geometry: arc({ radius: 900, start: -95, sweep: 10 }), ... })]),
-   * ])
-   */
-  readonly share?: Share;
-}
-
-/** Plays its children one after another: each starts `gap` (default 0) after the one before it ends. Each needs a length, as a root of `sequence({ when: span(0, n) })` gives it. */
-export function series(props?: SeriesProps, children?: Child): SceneElement;
-export function series(children?: Child): SceneElement;
-export function series(propsOrChildren?: SeriesProps | Child, children?: Child): SceneElement {
-  const args = splitArgs<SeriesProps, Child>(propsOrChildren, children);
-  const { gap = 0, share } = args.props;
-
-  if (!Number.isFinite(gap)) {
-    throw new SceneError(`series() needs a finite gap, got ${gap}.`);
-  }
-
-  return traced({
-    type: "series",
-    gap,
-    ...(share !== undefined && { share: seamsOf(share) }),
-    children: flat(args.children),
-  });
-}

@@ -53,7 +53,7 @@ const desktop = ({ x, start, from, to }: DesktopProps): SceneElement => {
   const cursor = ref();
   const grip = win.part("titlebar");
   const reach = span(0, 0.7);
-  const held = reach.next(1.3, 0.05);
+  const held = span(reach.end + 0.05, 1.3);
   const drag = span(held.start + 0.15, 1);
 
   const winAt = track<Vec>(from)
@@ -63,7 +63,7 @@ const desktop = ({ x, start, from, to }: DesktopProps): SceneElement => {
   const cursorAt = track<Vec>(IDLE)
     .to(grip.center, reach, { curve: ease.inOut })
     .to(grip.center, drag, { curve: ease.inOut })
-    .to(IDLE, held.next(0.5, 0.1), { curve: ease.inOut });
+    .to(IDLE, span(held.end + 0.1, 0.5), { curve: ease.inOut });
 
   return group({ offset: [x, 30] }, [
     shape({

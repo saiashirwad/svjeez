@@ -28,8 +28,8 @@ Grounded in Emil Kowalski's and Jakub Krehel's motion principles, mapped to `svj
 
 - **Micro-beats (`0.2s–0.45s`):** label reveals, caret moves, highlights, checkmarks, panel appearances.
 - **Main state changes (`0.5s–1.0s`):** `draw` strokes, `morph()` transitions rearranging bars or equations, map route arcs.
-- **Tight staggers:** use `span(start, dur).cascade(n, step)` with `step` around `0.06s–0.16s` for sibling items (bars, cards, rows). Long `0.5s` gaps between identical items drag unless each item triggers its own distinct event.
-- **Overlap exits and entrances.** Avoid dead blank gaps between shots. Overlap transitions by `0.15s–0.3s` with `series({ gap: -0.25 }, [...])`, or carry a shared keyed element across the cut with `series({ gap: -0.5, share: "frame" }, [...])`.
+- **Tight staggers:** stagger `span(start + i * step, dur)` with `step` around `0.06s–0.16s` for sibling items (bars, cards, rows). Long `0.5s` gaps between identical items drag unless each item triggers its own distinct event.
+- **Overlap exits and entrances.** Avoid dead blank gaps between shots. Overlap transitions by `0.15s–0.3s` with `timeline({ ... }, { gap: -0.25 })` and a `sequence({ when: t.shot })` per shot.
 - **Leave real cognitive breath.** Hold still for `0.8s–1.5s` after every key morph or reveal (longer when there is code or text to read). First-time viewers need roughly twice the reading time the author expects.
 
 ## Choreography and continuity
@@ -40,7 +40,7 @@ Grounded in Emil Kowalski's and Jakub Krehel's motion principles, mapped to `svj
 - **Stroke before fill.** When an outline draws onto the canvas, delay its under-curve or interior fill until the stroke finishes (or nears completion) so the fill never leaks ahead of the drawing pen.
 - **Avoid universal fade-up monotony.** Do not enter every shape, curve, and card with the same generic `offset: [0, 10]` fade-up. Match the entrance to the object's physical role (`draw` for paths, `ride()` for trajectories, `morph()` for transformations, `scale` from anchor for stems and bars).
 - **Prefer `morph()` over fade-swap.** When a chart reorders, an equation rearranges, or code edits in place, give shared nodes matching `key`s and call `morph()` (or `morph.between()`) so the eye tracks identity instead of re-parsing a new image.
-- **Preserve continuity across shots.** Use `series({ gap: -0.5, share: "stage" }, [...])` when an outer frame, pill, or element carries from one shot into the next.
+- **Preserve continuity across shots.** Keep an outer frame, pill, or element that carries from one shot into the next outside the per-shot `sequence()`s, so it never cuts.
 - **Move in reading order.** Left-to-right or top-to-bottom for pipelines, code, and equations; hub-to-destination for map routes.
 
 ## Loops, `still`, and playback smoothness
