@@ -2021,3 +2021,30 @@ button.row:hover {
   border: 1px solid var(--hair);
   border-radius: var(--radius);
 }
+
+.spelling {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+/* A note of the chord: its name over its degree, a tone in the tone colour and a tension in the tension's. */
+.spell {
+  display: grid;
+  min-width: 44px;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  text-align: center;
+  line-height: 1.3;
+}
+.spell.tone {
+  color: var(--tone);
+}
+.spell.tension {
+  color: var(--tension);
+}
+.spell b {
+  color: var(--text);
+  font-weight: 600;
+}

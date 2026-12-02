@@ -11,6 +11,7 @@ import { IconButton } from "../ui/IconButton.ts";
 import { Icon } from "../ui/icons.ts";
 import { alternativesOf, lineOf, momentsOf } from "./harmony.ts";
 import { StudyCard } from "./StudyCard.ts";
+import { StudyChord } from "./StudyChord.ts";
 import { StudyTab } from "./StudyTab.ts";
 
 type H = Html.H<TabPlayerMessage>;
@@ -49,6 +50,11 @@ export const Study = (
     .find(({ index }) => index === model.studyNote?.beat)
     ?.notes.find(({ note }) => note.string === model.studyNote?.string);
   const at = line.findIndex(({ index }) => index === picked?.index);
+  // The chord panel follows the picked note, or else the measure's first chord, and looks on to the chord after it.
+  const shownChord = picked?.chord ?? mine.find(({ chord }) => chord)?.chord;
+  const afterShown = moments
+    .slice((picked?.index ?? mine[0]?.index ?? 0) + 1)
+    .find(({ chord }) => chord && chord.name !== shownChord?.name)?.chord;
   const last = chords.at(-1);
   const next = moments
     .slice((mine.at(-1)?.index ?? 0) + 1)
@@ -95,6 +101,7 @@ export const Study = (
             after: line[at + 1],
             alternatives: picked ? alternativesOf(picked, tuning) : [],
           }),
+          StudyChord(h, { chord: shownChord, next: afterShown }),
         ),
       ),
     );
