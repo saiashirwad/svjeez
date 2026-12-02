@@ -131,7 +131,7 @@ const dabs = (() => {
       shape({
         key: i,
         geometry: ellipse(10 + rnd() * 34, 2 + rnd() * 5),
-        offset: p,
+        at: p,
         rotate: deg + (rnd() - 0.5) * 24,
         origin: "own",
         fill: alpha(required(tones[i % tones.length]), 0.2 + rnd() * 0.3),
@@ -147,7 +147,7 @@ const reserve = (): SceneElement =>
   group({ effects: wobble(12, 21) }, [
     shape({
       geometry: ellipse(230, 215),
-      offset: [RIDER_X + 20, 410],
+      at: [RIDER_X + 20, 410],
       fill: radial({
         center: [0, 0],
         radius: 230,
@@ -161,7 +161,7 @@ const reserve = (): SceneElement =>
   ]);
 
 const hill = (): SceneElement =>
-  group({ offset: [cx, cy] }, [
+  group({ at: [cx, cy] }, [
     group({ effects: wobble(4, 9) }, [
       shape({
         geometry: circle(R),
@@ -226,7 +226,7 @@ const rain = ({
 }): SceneElement =>
   shape({
     geometry: rect(W + 2 * w, H + 2 * h),
-    offset: [-w, -h],
+    at: [-w, -h],
     fill: rainTile(w, h, count, tone, width),
     opacity,
     motion: {
@@ -260,7 +260,7 @@ const ripples = (): SceneElement =>
       return shape({
         key: i,
         geometry: ellipse(rx, rx * 0.24),
-        offset: [x, y],
+        at: [x, y],
         scale: grow,
         origin: "own",
         opacity: fade,
@@ -273,10 +273,10 @@ const rider = (): SceneElement => {
   const { point, angle } = ground.at(RIDER_X);
   const s = 1.6;
 
-  return group({ offset: [point[0], point[1] + 3], rotate: angle, origin: "own" }, [
+  return group({ at: [point[0], point[1] + 3], rotate: angle, origin: "own" }, [
     shape({
       geometry: ellipse(78, 6),
-      offset: [6, 4],
+      at: [6, 4],
       fill: alpha("#2F4A24", 0.4),
       effects: [blur(6)],
     }),
@@ -326,7 +326,7 @@ export const watercolour = (): SceneElement =>
     shape({
       key: "horizon",
       geometry: ground.visible(ground.reach),
-      offset: ground.center,
+      at: ground.center,
       stroke: { paint: alpha("#3C5F27", 0.55), width: 3 },
     }),
     granulation(),

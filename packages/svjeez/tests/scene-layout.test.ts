@@ -209,11 +209,14 @@ describe("baseline-center", () => {
 describe("containers", () => {
   test("a row places each child's box in its slot, whatever its geometry", () => {
     const model = made(() =>
-      stack({ key: "row", direction: "row", gap: 5, align: "center", at: [10, 20] }, [
-        shape({ fill: "#000000", key: "a", geometry: circle(3) }),
-        shape({ fill: "#000000", key: "b", geometry: rect(10, 20) }),
-        shape({ fill: "#000000", key: "c", geometry: arc({ radius: 4, sweep: 90 }) }),
-      ]),
+      stack(
+        { key: "row", direction: "row", gap: 5, align: "center", at: [10, 20], anchor: "top-left" },
+        [
+          shape({ fill: "#000000", key: "a", geometry: circle(3) }),
+          shape({ fill: "#000000", key: "b", geometry: rect(10, 20) }),
+          shape({ fill: "#000000", key: "c", geometry: arc({ radius: 4, sweep: 90 }) }),
+        ],
+      ),
     );
 
     expect(placed(find(model, "row/a"))).toEqual({ x: 10, y: 27, width: 6, height: 6 });
@@ -256,7 +259,7 @@ describe("containers", () => {
 
   test("align places against the canvas wherever it sits in the tree", () => {
     const model = made(() =>
-      group({ key: "moved", offset: [30, 40] }, [
+      group({ key: "moved", at: [30, 40] }, [
         align({ key: "corner", place: "bottom-right", inset: 5 }, [
           shape({ fill: "#000000", key: "dot", geometry: circle(4) }),
         ]),
@@ -356,6 +359,7 @@ describe("containers that draw themselves", () => {
           stroke: { paint: "#000000", width: 2 },
           radius: 3,
           at: [10, 10],
+          anchor: "top-left",
         },
         [
           shape({ fill: "#000000", key: "a", geometry: rect(20, 10) }),
@@ -439,10 +443,21 @@ describe("containers that draw themselves", () => {
 
   test("center lays its children over each other, centered, and can draw a pill around them", () => {
     const model = made(() =>
-      center({ key: "pill", width: 60, height: 24, radius: 12, fill: "#cccccc", at: [20, 30] }, [
-        shape({ fill: "#000000", key: "dot", geometry: circle(4) }),
-        shape({ fill: "#000000", key: "bar", geometry: rect(30, 2) }),
-      ]),
+      center(
+        {
+          key: "pill",
+          width: 60,
+          height: 24,
+          radius: 12,
+          fill: "#cccccc",
+          at: [20, 30],
+          anchor: "top-left",
+        },
+        [
+          shape({ fill: "#000000", key: "dot", geometry: circle(4) }),
+          shape({ fill: "#000000", key: "bar", geometry: rect(30, 2) }),
+        ],
+      ),
     );
 
     expect(find(model, "pill").box).toEqual({ x: 20, y: 30, width: 60, height: 24 });
@@ -542,7 +557,7 @@ describe("anchors", () => {
 
     const model = made(() =>
       group([
-        group({ key: "left", offset: [5, 5] }, [
+        group({ key: "left", at: [5, 5] }, [
           shape({
             fill: "#000000",
             key: "pin",
@@ -551,8 +566,13 @@ describe("anchors", () => {
             at: target.part("box").bottomRight,
           }),
         ]),
-        group({ key: "target", ref: target, offset: [50, 20] }, [
-          shape({ fill: "#000000", key: "box", geometry: rect(20, 10), at: [3, 4] }),
+        group({ key: "target", ref: target, at: [50, 20] }, [
+          shape({
+            fill: "#000000",
+            key: "box",
+            geometry: rect(20, 10),
+            at: [3, 4],
+          }),
         ]),
       ]),
     );
@@ -565,7 +585,7 @@ describe("anchors", () => {
 
     const model = made(() =>
       group([
-        group({ offset: [100, 50], rotate: 90, scale: 2, origin: [0, 0] }, [
+        group({ at: [100, 50], rotate: 90, scale: 2, origin: [0, 0] }, [
           shape({ fill: "#000000", key: "target", ref: target, geometry: rect(10, 4) }),
         ]),
         shape({
@@ -589,10 +609,10 @@ describe("anchors", () => {
 
     const model = made(() =>
       group([
-        group({ offset: track([0, 0]).to([100, 40], span(1, 2), { curve: ease.inOut }) }, [
+        group({ at: track([0, 0]).to([100, 40], span(1, 2), { curve: ease.inOut }) }, [
           shape({ fill: "#000000", key: "target", ref: target, geometry: rect(10, 10) }),
         ]),
-        group({ key: "other", offset: [7, 3] }, [
+        group({ key: "other", at: [7, 3] }, [
           shape({
             fill: "#000000",
             key: "pin",
@@ -629,7 +649,7 @@ describe("anchors", () => {
       group([
         group(
           {
-            offset: [100, 50],
+            at: [100, 50],
             rotate: track(0).to(360, span(0, 4), { curve: ease.linear }).loop(4),
           },
           [
@@ -732,8 +752,20 @@ describe("arrows", () => {
   test("between two still nodes it is still geometry, stopping gap short of each edge", () => {
     const model = made(() =>
       group([
-        shape({ fill: "#000000", key: "a", ref: a, geometry: rect(20, 20), at: [0, 0] }),
-        shape({ fill: "#000000", key: "b", ref: b, geometry: rect(20, 20), at: [100, 0] }),
+        shape({
+          fill: "#000000",
+          key: "a",
+          ref: a,
+          geometry: rect(20, 20),
+          at: [0, 0],
+        }),
+        shape({
+          fill: "#000000",
+          key: "b",
+          ref: b,
+          geometry: rect(20, 20),
+          at: [100, 0],
+        }),
         arrow({ key: "link", from: a.right, to: b.left, inset: 5, stroke: { paint: "#000000" } }),
       ]),
     );
@@ -1104,7 +1136,7 @@ describe("a group's own width and height", () => {
 
     const model = made(() =>
       group([
-        group({ key: "g", ref: a, height: 40, offset: [10, 0] }, [
+        group({ key: "g", ref: a, height: 40, at: [10, 0] }, [
           shape({ fill: "#000000", geometry: rect(20, 10), at: [3, 5] }),
         ]),
         shape({ fill: "#000", key: "pin", geometry: circle(1), anchor: "center", at: a.bottom }),

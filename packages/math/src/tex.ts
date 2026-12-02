@@ -74,6 +74,8 @@ const fractionOf = (anchor: TextAnchorPlace): Vec => {
     if (anchor.length === 2 && anchor.every(Number.isFinite)) {
       return anchor;
     }
+  } else if (anchor === "origin") {
+    return [0, 0];
   } else if (Object.hasOwn(PLACES, anchor)) {
     return PLACES[anchor];
   }
@@ -313,6 +315,7 @@ export const tex = Object.assign(
                 key: `${outlines.length}`,
                 geometry,
                 at: place,
+                anchor: "top-left",
                 stroke: { paint, width: round(size * 0.025), join: "round" },
                 draw: track.window(draw, begin, begin + share * 0.7),
                 opacity: track.map(
@@ -327,6 +330,7 @@ export const tex = Object.assign(
             key,
             geometry,
             at: place,
+            anchor: "top-left",
             fill: paint,
             ...(draw !== undefined && {
               opacity: track.window(draw, begin + share * 0.5, begin + share),
@@ -337,7 +341,7 @@ export const tex = Object.assign(
 
       const glyphs = build(treeOf(laid.marks, source));
 
-      return group({ ...common, ...(at !== undefined && { offset: at }) }, [
+      return group({ ...common, ...(at !== undefined && { at }) }, [
         glyphs,
         draw !== undefined && group({ key: "writing" }, outlines),
       ]);

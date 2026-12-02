@@ -17,7 +17,7 @@ npm install @svjeez/icons svjeez
 - **Single `color` paint prop:** Outline icons are stroked with `color`; solid icons (`*Filled`) are filled with `color`. `color` accepts theme tokens or `track<Paint>(...)`. There is no `fill` or `strokeWidth` prop.
 - **`stroke` and `draw` are outline-only:** `stroke: { width }` is in the icon's 24-grid units (default `2`, scaled by `size / grid`). `draw` takes `Anim<number>` (all strokes together) or `(piece, pieces) => Anim<number>` to stagger strokes. Passing `draw` or `stroke` on a solid icon throws; animate solid icons with `motion: enter(...)`.
 - **Naming:** Kebab-case names become camelCase (`arrow-right` → `arrowRight`). Reserved words or digit-prefixed names get an `icon` prefix (`iconFunction`, `iconSwitch`). Tabler uses `playerPlay`/`playerPause` and `*Filled` variants; Lucide is outline-only and uses `play`/`pause`.
-- **Layout and morph:** `icon()` wraps keyed `shape({ key: "piece-N" })` nodes in a `group()` taking all `Common` props (`at`, `offset`, `motion`, `ref`, `key`). `morph()` works between two `icon()`s with the same path count; otherwise cross-fade with `enter`/`exit`.
+- **Layout and morph:** `icon()` wraps keyed `shape({ key: "piece-N" })` nodes in a `group()` taking all `Common` props (`at`, `anchor`, `motion`, `ref`, `key`). `morph()` works between two `icon()`s with the same path count; otherwise cross-fade with `enter`/`exit`.
 
 ## API map
 

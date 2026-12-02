@@ -180,10 +180,10 @@ export const theory = (): SceneElement => {
     shape({
       key: "horizon",
       geometry: world.visible(world.reach),
-      offset: world.center,
+      at: world.center,
       stroke: { paint: alpha(ink, 0.75), width: 2 },
     }),
-    group({ offset: BIKE, scale: S, origin: "own" }, [
+    group({ at: BIKE, scale: S, origin: "own" }, [
       pelican({ look, phase }),
       shape({ geometry: pose.thigh, stroke: { paint: hue.a, width: 2.2 / S, cap: "round" } }),
       shape({ geometry: pose.shin, stroke: { paint: hue.b, width: 2.2 / S, cap: "round" } }),

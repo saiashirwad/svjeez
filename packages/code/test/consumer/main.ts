@@ -26,7 +26,10 @@ const props: CodeProps = {
 
 export const out: string = emitSvg(
   scene({ size: [240, 60], duration: 1, title: "Code" }, (canvas) =>
-    group([shape({ geometry: canvas.rect, fill: "#FFFFFF" }), code({ ...props, at: [10, 10] })]),
+    group([
+      shape({ geometry: canvas.rect, fill: "#FFFFFF" }),
+      code({ ...props, at: [10, 10], anchor: "top-left" }),
+    ]),
   ),
 );
 

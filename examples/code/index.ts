@@ -64,6 +64,7 @@ export default scene(
         lineHeight: 1.4,
         palette: tomorrow,
         at: [LEFT, TOP],
+        anchor: "top-left",
         typing: span(0.3, 1.8),
         source: `function find(xs: number[], x: number) {
   let lo = 0, hi = xs.length;

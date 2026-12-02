@@ -27,7 +27,7 @@ const outlined = (width: number, height: number, radius: number) => ({
 });
 
 const keycap = ({ label, held }: { readonly label: string; readonly held: Span }): SceneElement =>
-  group({ offset: [16, 184] }, [
+  group({ at: [16, 184] }, [
     shape({ ...outlined(48, 40, 9), fill: theme.surface }),
     shape({
       key: "lit",
@@ -65,7 +65,7 @@ const desktop = ({ x, start, from, to }: DesktopProps): SceneElement => {
     .to(grip.center, drag, { curve: ease.inOut })
     .to(IDLE, span(held.end + 0.1, 0.5), { curve: ease.inOut });
 
-  return group({ offset: [x, 30] }, [
+  return group({ at: [x, 30] }, [
     shape({
       geometry: rect(290, 240, { radius: 14 }),
       fill: theme.background,
@@ -77,6 +77,7 @@ const desktop = ({ x, start, from, to }: DesktopProps): SceneElement => {
         {
           ref: win,
           at: winAt,
+          anchor: "top-left",
           width: 104,
           height: 72,
           stretch: true,
@@ -112,6 +113,7 @@ const desktop = ({ x, start, from, to }: DesktopProps): SceneElement => {
         fill: theme.text,
         stroke: { paint: theme.background, width: 1.2, join: "round" },
         at: cursorAt,
+        anchor: "top-left",
       }),
     ]),
   ]);

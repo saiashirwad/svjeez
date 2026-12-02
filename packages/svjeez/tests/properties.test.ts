@@ -188,7 +188,7 @@ const build = (spec: SceneSpec, exact = true): Model.Scene => {
   const node = (each: NodeSpec, id: string): Child => {
     const common = {
       id,
-      offset: authored(each.offset, duration, exact),
+      at: authored(each.offset, duration, exact),
       rotate: authored(each.rotate, duration, exact),
       scale: authored(each.scale, duration, exact),
       skew: authored(each.skew, duration, exact),
@@ -550,7 +550,7 @@ const runScene = (nodes: ReadonlyArray<ReadonlyArray<RunSpec>>, loop: boolean): 
         fill: "#3366cc",
         geometry: rect(40, 30),
         ...(offset && {
-          offset: runTrack<Vec>(offset, (step) => {
+          at: runTrack<Vec>(offset, (step) => {
             const x = value(offset, 60, 7)(step);
 
             return [x, 40 + x / 2];

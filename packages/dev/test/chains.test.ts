@@ -13,7 +13,7 @@ const spin = track(0).to(360, span(0.5, 1), { curve: ease.out }).rewind(0.5, { c
 const other = track(0).to(90, span(0.5, 1), { curve: ease.in });
 
 export default scene({ size: [100, 100], duration: 4, title: "Spin", desc: "A dot turns." }, () =>
-  shape({ geometry: circle(10), fill: "#888888", offset: [50, 50], rotate: spin, opacity: other.map((t) => t / 90) })
+  shape({ geometry: circle(10), fill: "#888888", at: [50, 50], rotate: spin, opacity: other.map((t) => t / 90) })
 );
 `;
 
@@ -26,7 +26,7 @@ const fade = track(0).to(1, intro);
 const grow = track(1).to(2, span(0, 1));
 
 export default scene({ size: [100, 100], duration: 2, title: "Twins", desc: "Two equal spans." }, () =>
-  shape({ geometry: circle(10), fill: "#888888", offset: [50, 50], opacity: fade, scale: grow })
+  shape({ geometry: circle(10), fill: "#888888", at: [50, 50], opacity: fade, scale: grow })
 );
 `;
 

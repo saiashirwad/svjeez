@@ -228,7 +228,7 @@ export default scene(
         reach: 22,
       }),
       group(
-        { offset: travel, origin: "at", motion: appear },
+        { at: travel, origin: "at", motion: appear },
         pivot(
           { around: GROUND, at: [0, 0] },
           blip({

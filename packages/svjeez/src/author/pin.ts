@@ -6,11 +6,11 @@ import type { Place } from "./refs";
 import { isPoint } from "../model/guards";
 import { sub } from "../model/vec";
 
-/** Where on a box an anchor pins: one of the nine places, or two fractions `[across, down]` of the box. */
-export type AnchorPlace = Place | readonly [across: number, down: number];
+/** What `anchor` takes: `"origin"` (the node's own [0, 0]), one of the nine places, or two fractions `[across, down]` of the box. */
+export type AnchorPlace = Place | "origin" | readonly [across: number, down: number];
 
 /**
- * What `anchor` takes on a `text()`: an AnchorPlace ("top-left", "top", "top-right", "left", "center", "right",
+ * What `anchor` takes on a `text()`: an AnchorPlace ("origin", "top-left", "top", "top-right", "left", "center", "right",
  * "bottom-left", "bottom", "bottom-right", or `[across, down]`) or a point on the text's baseline: "baseline-left",
  * "baseline" (centered; "baseline-center" is an alias) or "baseline-right".
  */
@@ -62,7 +62,7 @@ export const pinned = (
   where: string,
   baseline?: number,
 ): Vec => {
-  if (anchor === undefined) {
+  if (anchor === undefined || anchor === "origin") {
     return [box.x, box.y];
   }
   const named = isName(anchor) && isPlace(anchor) ? PLACES[anchor] : undefined;
@@ -80,7 +80,9 @@ export const pinned = (
     );
   }
 
-  if (box.width === 0 && box.height === 0) {
+  const [u, v] = named ?? (isPoint(anchor) ? anchor : [0, 0]);
+
+  if (box.width === 0 && box.height === 0 && (along !== undefined || u !== 0 || v !== 0)) {
     throw new SceneError(
       `anchor on ${where} names a point of its box, but the box is empty: it draws nothing at rest. Drop anchor and place it by at alone.`,
     );
@@ -89,7 +91,6 @@ export const pinned = (
   if (along !== undefined && baseline !== undefined) {
     return [box.x + box.width * along, baseline];
   }
-  const [u, v] = named ?? (isPoint(anchor) ? anchor : [0, 0]);
 
   return [box.x + box.width * u, box.y + box.height * v];
 };

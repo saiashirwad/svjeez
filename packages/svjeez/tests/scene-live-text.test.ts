@@ -274,18 +274,18 @@ const paint = async (svg: string, time: number) =>
 describe("the reduced-motion still frame", () => {
   const scenes = {
     "styled words, then typing": () =>
-      text({ font: mono, size: 10, fill: INK, at: [2, 2] }, [
+      text({ font: mono, size: 10, fill: INK, at: [2, 2], anchor: "top-left" }, [
         run({ fill: GREEN }, "$ "),
         typed("ship deploy", span(0.5, 1.5)),
       ]),
     "a styled count": () =>
-      text({ font: mono, size: 10, fill: INK, at: [2, 2] }, [
+      text({ font: mono, size: 10, fill: INK, at: [2, 2], anchor: "top-left" }, [
         "p99 ",
         run({ fill: ACCENT }, count(track(0).to(184, span(0.5, 1)))),
         run({ fill: MUTED }, " ms"),
       ]),
     "typing over runs, then more words": () =>
-      text({ font: mono, size: 10, fill: INK, at: [2, 2] }, [
+      text({ font: mono, size: 10, fill: INK, at: [2, 2], anchor: "top-left" }, [
         typed([run({ fill: GREEN }, "ok "), "go"], span(0.5, 1)),
         "!",
       ]),

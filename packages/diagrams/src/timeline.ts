@@ -130,7 +130,7 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
     tint: Color,
     strong: boolean,
   ) =>
-    group({ key, offset: [x, y] }, [
+    group({ key, at: [x, y] }, [
       shape({
         key: "box",
         geometry: rect(cardW, boxH(rows), { radius: 6 }),
@@ -174,7 +174,7 @@ export function timeline(spec: TimelineSpec, options: TimelineOptions): Timeline
 
         return s.label === ""
           ? null
-          : group({ key: `section-${i}`, offset: [PAD + index * pitch, bandTop] }, [
+          : group({ key: `section-${i}`, at: [PAD + index * pitch, bandTop] }, [
               shape({ key: "band", geometry: rect(w, bandH, { radius: 6 }), fill: band }),
               text(
                 {

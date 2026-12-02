@@ -26,15 +26,18 @@ const panel = (
   },
   children: Child,
 ): SceneElement =>
-  group({ offset: at, clip: rect(PW, PH) }, [
+  group({ at, clip: rect(PW, PH) }, [
     paper,
     children,
-    text({ font: "mono", size: 11, letterSpacing: 1.5, fill: ink, at: [18, 26] }, label),
+    text(
+      { font: "mono", size: 11, letterSpacing: 1.5, fill: ink, at: [18, 26], anchor: "top-left" },
+      label,
+    ),
   ]);
 
 /** The rig, scaled to the panel and stood on its ground line. */
 const rider = (child: SceneElement): SceneElement =>
-  group({ offset: [PW / 2 - 14, GROUND], scale: SCALE, origin: "own" }, child);
+  group({ at: [PW / 2 - 14, GROUND], scale: SCALE, origin: "own" }, child);
 
 export default scene(
   { fonts, size: [W, H], duration: 2, title: "Claude Pelican 1: texture lab", loop: true },
@@ -43,7 +46,7 @@ export default scene(
       panel({ at: [0, 0], paper: studioSweep({ w: PW, h: PH }), label: "STUDIO", ink: "#5A5247" }, [
         shape({
           geometry: ellipse(130, 7),
-          offset: [PW / 2, GROUND + 1],
+          at: [PW / 2, GROUND + 1],
           fill: "#2A2520",
           opacity: 0.25,
           effects: [blur(6)],
@@ -68,10 +71,7 @@ export default scene(
         ],
       ),
       panel({ at: [PW, PH], paper: risoPaper(), label: "RISOGRAPH · TWO DRUMS", ink: "#0078BF" }, [
-        group(
-          { blend: "multiply" },
-          rider(group({ offset: [1.4, 0.9] }, pelican({ look: risoPink }))),
-        ),
+        group({ blend: "multiply" }, rider(group({ at: [1.4, 0.9] }, pelican({ look: risoPink })))),
         group({ blend: "multiply" }, rider(pelican({ look: risoBlue }))),
       ]),
     ]),

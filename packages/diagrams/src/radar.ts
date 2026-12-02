@@ -215,7 +215,7 @@ export function radar<const C extends Record<string, ReadonlyArray<number> | Rad
           },
           [spec.title],
         ),
-      group({ key: "grid", offset: [cx, cy] }, [
+      group({ key: "grid", at: [cx, cy] }, [
         Array.from({ length: ticks }, (_, i) =>
           shape({
             key: `ring-${i + 1}`,
@@ -249,7 +249,7 @@ export function radar<const C extends Record<string, ReadonlyArray<number> | Rad
         return group(
           {
             key: c.id,
-            offset: [cx, cy],
+            at: [cx, cy],
             motion: when && enter(when, { from: { opacity: 0, scale: 0.6 }, curve: ease.pop }),
           },
           [

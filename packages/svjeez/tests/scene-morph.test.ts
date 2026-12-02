@@ -81,10 +81,10 @@ const shapeNode = (model: Model.Scene, key: string): Model.ShapeNode => {
 };
 
 const labelTextThatChangesItsWordsCrossfadesTextThatKeeps = (words: string, x: number) =>
-  text({ key: "t", font: mono, size: 10, fill: "#ffffff", at: [x, 20] }, words);
+  text({ key: "t", font: mono, size: 10, fill: "#ffffff", at: [x, 20], anchor: "top-left" }, words);
 
 const labelTextWhoseWordsComeBackInAChainReuses = (words: string) =>
-  text({ key: "t", font: mono, size: 10, fill: "#ffffff", at: [0, 20] }, words);
+  text({ key: "t", font: mono, size: 10, fill: "#ffffff", at: [0, 20], anchor: "top-left" }, words);
 
 const atAChainOfStatesGoesThroughEachInTurn = (x: number) =>
   shape({ fill: "#000000", key: "a", geometry: rect(1, 1), at: [x, 0] });
@@ -124,8 +124,18 @@ describe("morph", () => {
   test("a node in both states moves, resizes and recolors over the span", () => {
     const model = made(() =>
       morph(
-        shape({ key: "a", geometry: rect(10, 10), at: [0, 0], fill: "#ff0000" }),
-        shape({ key: "a", geometry: rect(40, 20), at: [50, 30], fill: "#0000ff" }),
+        shape({
+          key: "a",
+          geometry: rect(10, 10),
+          at: [0, 0],
+          fill: "#ff0000",
+        }),
+        shape({
+          key: "a",
+          geometry: rect(40, 20),
+          at: [50, 30],
+          fill: "#0000ff",
+        }),
         span(1, 2),
       ),
     );
@@ -148,8 +158,13 @@ describe("morph", () => {
   test("id acts as fallback key in morph() without explicit key, and duplicate sibling ids still throw", () => {
     const model = made(() =>
       morph(
-        shape({ id: "dot", geometry: circle(4), at: [0, 0], fill: "#ff0000" }),
-        shape({ id: "dot", geometry: rect(12, 12), at: [40, 20], fill: "#0000ff" }),
+        shape({ id: "dot", geometry: circle(4), at: [0, 0], anchor: "top-left", fill: "#ff0000" }),
+        shape({
+          id: "dot",
+          geometry: rect(12, 12),
+          at: [40, 20],
+          fill: "#0000ff",
+        }),
         span(0, 1),
       ),
     );
@@ -258,7 +273,7 @@ describe("morph", () => {
         group({ key: "g" }, [
           shape({ fill: "#000000", key: "dot", geometry: circle(2), anchor: "center", at: [0, 0] }),
         ]),
-        group({ key: "g", offset: [10, 0] }, [
+        group({ key: "g", at: [10, 0] }, [
           shape({ fill: "#000000", key: "dot", geometry: circle(2), anchor: "center", at: [5, 5] }),
         ]),
         span(0, 1),
@@ -378,7 +393,12 @@ describe("morph", () => {
       made(() =>
         morph(
           shape({ key: "a", geometry: circle(10), fill: "#ff0000" }),
-          shape({ key: "a", geometry: rect(30, 20), at: [40, 0], fill: "#00ff00" }),
+          shape({
+            key: "a",
+            geometry: rect(30, 20),
+            at: [40, 0],
+            fill: "#00ff00",
+          }),
           span(0, 3),
           { curve: ease.spring({ stiffness: 170, damping: 14 }) },
         ),
@@ -397,9 +417,24 @@ describe("morph", () => {
       made(() =>
         morph.between(
           [
-            shape({ key: "a", geometry: rect(10, 10), at: [0, 0], fill: "#ff0000" }),
-            shape({ key: "a", geometry: rect(10, 10), at: [10, 0], fill: "#ff0000" }),
-            shape({ key: "a", geometry: rect(10, 10), at: [20, 0], fill: "#ff0000" }),
+            shape({
+              key: "a",
+              geometry: rect(10, 10),
+              at: [0, 0],
+              fill: "#ff0000",
+            }),
+            shape({
+              key: "a",
+              geometry: rect(10, 10),
+              at: [10, 0],
+              fill: "#ff0000",
+            }),
+            shape({
+              key: "a",
+              geometry: rect(10, 10),
+              at: [20, 0],
+              fill: "#ff0000",
+            }),
           ],
           [span(0, 1), span(2, 1)],
           { curve: [ease.linear, ease.in] },
@@ -434,6 +469,7 @@ describe("morph", () => {
           geometry: circle(10),
           fill: "#ff0000",
           at: track([0, 0] as const).to([10, 0] as const, span(0, 1)),
+          anchor: "top-left",
         }),
       ),
       "b",
@@ -551,7 +587,13 @@ describe("morph", () => {
       made(() =>
         morph(
           shape({ fill: "#000000", key: "a", geometry: rect(1, 1), rotate: spin }),
-          shape({ fill: "#000000", key: "a", geometry: rect(1, 1), rotate: spin, at: [5, 0] }),
+          shape({
+            fill: "#000000",
+            key: "a",
+            geometry: rect(1, 1),
+            rotate: spin,
+            at: [5, 0],
+          }),
           span(2, 1),
         ),
       ),
@@ -635,7 +677,12 @@ describe("morph", () => {
             at: [20, 20],
             fill: "#ff0000",
           }),
-          shape({ key: "a", geometry: rect(40, 20), at: [60, 30], fill: "#0000ff" }),
+          shape({
+            key: "a",
+            geometry: rect(40, 20),
+            at: [60, 30],
+            fill: "#0000ff",
+          }),
           span(1, 1),
         ),
       ),
@@ -651,8 +698,20 @@ describe("morph ids", () => {
     const model = made(() =>
       group([
         morph(
-          shape({ key: "a", id: "shape", geometry: rect(10, 10), at: [0, 0], fill: "#ff0000" }),
-          shape({ key: "a", id: "shape", geometry: rect(40, 20), at: [50, 30], fill: "#0000ff" }),
+          shape({
+            key: "a",
+            id: "shape",
+            geometry: rect(10, 10),
+            at: [0, 0],
+            fill: "#ff0000",
+          }),
+          shape({
+            key: "a",
+            id: "shape",
+            geometry: rect(40, 20),
+            at: [50, 30],
+            fill: "#0000ff",
+          }),
           span(1, 2),
         ),
         arrow({
@@ -757,7 +816,7 @@ const pictureBoxesAndHitTests = () =>
   made(() =>
     group([
       shape({ fill: "#000000", key: "back", geometry: rect(200, 100) }),
-      group({ key: "card", offset: [50, 20] }, [
+      group({ key: "card", at: [50, 20] }, [
         shape({ fill: "#000000", key: "face", geometry: rect(40, 40) }),
         shape({ fill: "#000000", key: "pip", geometry: circle(5), anchor: "center", at: [20, 20] }),
       ]),

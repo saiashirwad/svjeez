@@ -116,10 +116,11 @@ export const outline = (box: Rect, radii: Radii = NONE) => {
     .close();
 };
 
-/** What a shape needs to draw `box`: its geometry, and where `at` puts it. */
+/** What a shape needs to draw `box`: its geometry, and where `at` puts its top-left corner. */
 export interface Placed {
   readonly geometry: Geometry;
   readonly at?: Vec;
+  readonly anchor?: "top-left";
 }
 
 /**
@@ -136,6 +137,7 @@ export const rounded = (box: Rect, radii: Radii | undefined, stroke = 0): Placed
       ...(radii && { radius: [radii[0][0], radii[1][0], radii[2][0], radii[3][0]] }),
     }),
     at: [box.x - stroke / 2, box.y - stroke / 2],
+    anchor: "top-left",
   };
 };
 

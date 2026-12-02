@@ -57,6 +57,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): Array<SceneElem
         key: "@face",
         geometry: circle(r - 0.5),
         at: [x + 0.5, y + 0.5],
+        anchor: "top-left",
         fill: FACE,
         stroke: { paint: edge, width: 1 },
       }),
@@ -68,6 +69,7 @@ export const control = (kind: Control, box: Rect, ctx: Context): Array<SceneElem
           key: "@dot",
           geometry: circle(r * 0.46),
           at: [x + r - r * 0.46, y + r - r * 0.46],
+          anchor: "top-left",
           fill: accent.rgba,
         }),
       );

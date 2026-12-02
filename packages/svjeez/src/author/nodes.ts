@@ -36,14 +36,19 @@ export interface Common {
    */
   readonly id?: string;
   readonly ref?: Ref;
-  /** Puts the anchor point of this node's box here (the top-left unless `anchor` says otherwise). Not with `offset`. It places the box (the bounds), so a <Code> whose split drops its first column, or a group holding a caret at x=-6, shifts: use `offset` to place the node's own [0, 0]. */
+  /**
+   * Where the `anchor` point of this node goes: a point, a track of points, or an anchor of another node. Defaults to
+   * [0, 0], so `anchor` alone is fine. With the default anchor `"origin"` the node's own [0, 0] lands here, so a circle
+   * drawn around [0, 0] is centered on `at`; a `text()`'s origin is the start of its first baseline, as in SVG.
+   * Moving it during the animation is `at: track(...)`; a motion layer's `offset` is separate.
+   */
   readonly at?: Anim<Vec> | Anchor | undefined;
   /**
-   * Moves this node's own coordinate frame by this vector: what it draws around [0, 0] lands at the offset. A circle
-   * drawn around [0, 0] goes to `offset={[120, 44]}` with no anchor; a text's own [0, 0] is the top-left of its first line.
-   * The same as the `offset` of a motion layer, but static or a track. Not with `at` or `anchor`.
+   * Which point of this node lands on `at`: `"origin"` (the default: the node's own [0, 0]) or a point of its box:
+   * `"center"`, `"top-left"`, `"top"`, `"top-right"`, `"left"`, `"right"`, `"bottom-left"`, `"bottom"`,
+   * `"bottom-right"`. A box is the bounds, so a <Code> whose split drops its first column, or a group holding a caret
+   * at x=-6, shifts when anchored by a box point: use the default to place the node's own [0, 0].
    */
-  readonly offset?: Anim<Vec> | Anchor | undefined;
   readonly anchor?: AnchorPlace;
   readonly origin?: Origin | undefined;
   readonly rotate?: Anim<number> | undefined;

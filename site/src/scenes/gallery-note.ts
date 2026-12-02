@@ -30,7 +30,7 @@ export const note = (size: string) => {
     () =>
       group([
         group(
-          { at: [SHIFT, 0] },
+          { at: [SHIFT, 0], anchor: "top-left" },
           lettering({ font: hand, text: size, width: 104, y: 40, from: DELAY, ink: page.ink }),
         ),
         arrow({

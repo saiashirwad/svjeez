@@ -108,7 +108,9 @@ describe("noise()", () => {
 
   test("paints text() too", () => {
     const out = emitted(
-      made(() => text({ font: mono, size: 20, at: [10, 40], fill: paper }, "Kraft")),
+      made(() =>
+        text({ font: mono, size: 20, at: [10, 40], anchor: "top-left", fill: paper }, "Kraft"),
+      ),
     );
 
     expect(out).toContain("<feTurbulence");
@@ -119,7 +121,7 @@ describe("noise()", () => {
     const model = made(() =>
       group([
         shape({ geometry: rect(200, 100), fill: theme.paper }),
-        shape({ geometry: rect(40, 20), at: [10, 10], fill: paper }),
+        shape({ geometry: rect(40, 20), at: [10, 10], anchor: "top-left", fill: paper }),
       ]),
     );
 
@@ -142,7 +144,14 @@ describe("noise()", () => {
     expect(() =>
       made(() =>
         text(
-          { font: mono, size: 20, at: [10, 40], fill: paper, stroke: { paint: "#000" } },
+          {
+            font: mono,
+            size: 20,
+            at: [10, 40],
+            anchor: "top-left",
+            fill: paper,
+            stroke: { paint: "#000" },
+          },
           "Kraft",
         ),
       ),
@@ -178,7 +187,14 @@ describe("noise rotate", () => {
           fill: ["#FF0000", { paint: turnNoiseRotate(45) }],
         }),
         text(
-          { key: "word", font: mono, size: 20, at: [10, 40], fill: turnNoiseRotate(-20) },
+          {
+            key: "word",
+            font: mono,
+            size: 20,
+            at: [10, 40],
+            anchor: "top-left",
+            fill: turnNoiseRotate(-20),
+          },
           "Kraft",
         ),
       ]),
@@ -220,6 +236,7 @@ describe("layered fills", () => {
         key: "part",
         geometry: rect(40, 20),
         at: [10, 10],
+        anchor: "top-left",
         fill: [base, { paint: paper, blend: "multiply", opacity: 0.5 }],
         stroke: { paint: "#000000", width: 2 },
       }),
@@ -251,6 +268,7 @@ describe("layered fills", () => {
         key: "part",
         geometry: rect(40, 20),
         at: [10, 10],
+        anchor: "top-left",
         fill: [base, "#00000040"],
         stroke: { paint: "#000000", width: 2, under: true },
       }),
@@ -341,15 +359,25 @@ describe('"none"', () => {
     const model = made(() =>
       group([
         shape({ geometry: rect(200, 100), fill: theme.paper }),
-        shape({ key: "gone", geometry: rect(10, 10), at: [10, 10], fill: "none" }),
+        shape({
+          key: "gone",
+          geometry: rect(10, 10),
+          at: [10, 10],
+          anchor: "top-left",
+          fill: "none",
+        }),
         shape({
           key: "also",
           geometry: rect(10, 10),
           at: [10, 10],
+          anchor: "top-left",
           fill: "none",
           stroke: { paint: "none" },
         }),
-        text({ key: "words", font: mono, size: 12, at: [10, 40], fill: "none" }, "Hi"),
+        text(
+          { key: "words", font: mono, size: 12, at: [10, 40], anchor: "top-left", fill: "none" },
+          "Hi",
+        ),
       ]),
     );
 
@@ -367,7 +395,13 @@ describe('"none"', () => {
 
     const stroked = emitted(
       made(() =>
-        shape({ geometry: rect(40, 20), at: [10, 10], fill: "none", stroke: { paint: "#000000" } }),
+        shape({
+          geometry: rect(40, 20),
+          at: [10, 10],
+          anchor: "top-left",
+          fill: "none",
+          stroke: { paint: "#000000" },
+        }),
       ),
     );
 
@@ -397,6 +431,7 @@ describe("emboss()", () => {
         shape({
           geometry: circle(30),
           at: [100, 50],
+          anchor: "top-left",
           stroke: { paint: "#C08040", width: 8 },
           effects: [emboss({ light: { azimuth: 200, elevation: 30 }, depth: 4, specular: 0.8 })],
         }),

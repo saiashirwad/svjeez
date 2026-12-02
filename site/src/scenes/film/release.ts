@@ -27,7 +27,7 @@ export default scene(
     group([
       shape({ geometry: canvas.rect, fill: theme.paper }),
       group(
-        { offset: [120, 172] },
+        { at: [120, 172] },
         pipeline(stages, {
           progress,
           gateMark: signOff(span(5.2, 0.4)),

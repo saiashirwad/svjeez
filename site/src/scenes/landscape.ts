@@ -64,7 +64,7 @@ interface PieceProps {
 
 /** A disc with ten rays that come in over `shine` and turn slowly; at night the rays go dark and a bite makes a moon. */
 export const sun = ({ at, motion, shine, out }: PieceProps & { shine: Span; out: Span }) =>
-  group({ offset: at }, [
+  group({ at }, [
     group(
       {
         origin: "at",
@@ -78,7 +78,7 @@ export const sun = ({ at, motion, shine, out }: PieceProps & { shine: Span; out:
     ),
     group({ origin: "at", motion }, [
       shape({ geometry: circle(30), fill: scenery.sun }),
-      shape({ geometry: circle(25), offset: [13, -9], fill: scenery.bite }),
+      shape({ geometry: circle(25), at: [13, -9], fill: scenery.bite }),
     ]),
   ]);
 
@@ -97,7 +97,7 @@ export const stars = ({
     points.map((at, i) =>
       shape({
         geometry: circle(2.5),
-        offset: at,
+        at,
         fill: scenery.star,
         motion: enter(when.shift(i * 0.15), { from: { scale: 0 }, curve: ease.pop }),
       }),
@@ -118,7 +118,7 @@ export const hills = ({ size: [w, h], rise: [near, far], out }: HillsProps) => {
     exit(out, { to: { offset: [0, depth], opacity: 1 }, curve: ease.in }),
   ];
 
-  return group({ offset: [0, h] }, [
+  return group({ at: [0, h] }, [
     shape({
       geometry: path.parse(`M0 -40C120 -70 220 -130 330 -112C380 -104 400 -96 ${w} -92V0H0Z`),
       fill: scenery.far,
@@ -153,7 +153,7 @@ export const kite = ({
       motion: exit(out),
     }),
     group(
-      { offset: [x, y], origin: "at", motion },
+      { at: [x, y], origin: "at", motion },
       shape({ geometry: polygon([0, -64], [22, -34], [0, 0], [-22, -34]), fill: BLIP.cheek }),
     ),
   ]);
@@ -161,7 +161,7 @@ export const kite = ({
 /** A puffy cloud. */
 export const cloud = ({ at, motion }: PieceProps) =>
   group(
-    { offset: at, origin: "at", motion },
+    { at, origin: "at", motion },
     shape({
       geometry: path.parse(
         "M-46 14C-62 14 -62 -8 -46 -10C-46 -28 -22 -34 -12 -20C-4 -38 26 -36 28 -14C46 -18 56 4 40 14Z",
@@ -199,6 +199,6 @@ export const burst = ({ bursts, angles, reach, fill = BLIP.yellow }: BurstProps)
   };
 
   return group(
-    angles.map((deg) => shape({ geometry: circle(3.5), offset: where, fill, motion: fly(deg) })),
+    angles.map((deg) => shape({ geometry: circle(3.5), at: where, fill, motion: fly(deg) })),
   );
 };

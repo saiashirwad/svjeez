@@ -281,8 +281,17 @@ describe("gradients", () => {
       made(() =>
         group([
           shape({ geometry: rect(40, 20), at: [10, 10], fill: sky }),
-          shape({ geometry: rect(40, 20), at: [9.5, 9.5], stroke: { paint: sky } }),
-          shape({ geometry: rect(40, 20, { radius: [4, 0, 0, 0] }), at: [10, 10], fill: sky }),
+          shape({
+            geometry: rect(40, 20),
+            at: [9.5, 9.5],
+            anchor: "top-left",
+            stroke: { paint: sky },
+          }),
+          shape({
+            geometry: rect(40, 20, { radius: [4, 0, 0, 0] }),
+            at: [10, 10],
+            fill: sky,
+          }),
         ]),
       ),
     );
@@ -357,7 +366,7 @@ describe("gradients", () => {
 describe("patterns", () => {
   const dots = pattern({
     size: [10, 10],
-    tile: shape({ geometry: circle(2), at: [5, 5], fill: "#FF0000" }),
+    tile: shape({ geometry: circle(2), at: [5, 5], anchor: "top-left", fill: "#FF0000" }),
   });
 
   test("a pattern lowers its children into a tile, once however many nodes it paints", () => {
@@ -413,6 +422,7 @@ describe("patterns", () => {
         shape({
           geometry: rect(40, 20),
           at: [5, 0],
+          anchor: "top-left",
           fill: pattern({
             size: [10, 10],
             tile: shape({ geometry: rect(5, 5), fill: "#000000" }),
@@ -472,6 +482,7 @@ describe("gradients on text", () => {
             font: mono,
             size: 10,
             at: [20, 30],
+            anchor: "top-left",
             fill: linear({ from: [0, 0], to: [40, 0], stops: ["#000000", "#FFFFFF"] }),
           },
           "Hi",
@@ -486,7 +497,7 @@ describe("gradients on text", () => {
   test("a span takes a gradient with points, in the text's frame", () => {
     const out = emitted(
       made(() =>
-        text({ font: mono, size: 10, at: [20, 30], fill: "#000000" }, [
+        text({ font: mono, size: 10, at: [20, 30], anchor: "top-left", fill: "#000000" }, [
           "a ",
           run({ fill: linear({ from: [0, 0], to: [40, 0], stops: ["#FF0000", "#0000FF"] }) }, "b"),
         ]),
@@ -649,7 +660,7 @@ describe("clips and masks", () => {
       group(
         {
           key: "card",
-          offset: [20, 10],
+          at: [20, 10],
           rotate: 30,
           clip: subtract(rect(60, 40), polygon([20, 10], [40, 10], [30, 30])),
         },
@@ -675,7 +686,12 @@ describe("clips and masks", () => {
   test("a shape placed by its own coordinates takes its clip moved there", () => {
     const out = emitted(
       made(() =>
-        shape({ geometry: rect(40, 20), at: [10, 10], fill: "#FF0000", clip: rect(20, 20) }),
+        shape({
+          geometry: rect(40, 20),
+          at: [10, 10],
+          fill: "#FF0000",
+          clip: rect(20, 20),
+        }),
       ),
     );
 
@@ -709,7 +725,7 @@ describe("clips and masks", () => {
       group(
         {
           key: "card",
-          offset: [50, 20],
+          at: [50, 20],
           mask: shape({
             geometry: rect(30, 30),
             at: track<Vec>([-30, 0]).to([0, 0], span(0, 1)),
@@ -840,6 +856,7 @@ describe("clips and masks sized by the node's box", () => {
             shape({
               geometry: own.rect,
               at: track<Vec>([-own.width, 0]).to([0, 0], span(0, 1)),
+              anchor: "top-left",
               fill: "#000000",
             }),
         },
@@ -884,10 +901,22 @@ describe("clips and masks sized by the node's box", () => {
     expect(() =>
       made(() =>
         group([
-          shape({ key: "card", ref: card, geometry: rect(10, 10), at: [50, 50], fill: "#000000" }),
+          shape({
+            key: "card",
+            ref: card,
+            geometry: rect(10, 10),
+            at: [50, 50],
+            fill: "#000000",
+          }),
           group(
             { key: "g", clip: (own) => own.rect },
-            shape({ key: "dot", geometry: circle(2), at: card.center, fill: "#000000" }),
+            shape({
+              key: "dot",
+              geometry: circle(2),
+              at: card.center,
+              anchor: "top-left",
+              fill: "#000000",
+            }),
           ),
         ]),
       ),

@@ -24,7 +24,7 @@ const day = (d: number): number => Date.UTC(2024, 0, d);
 
 const draw = (child: Child) =>
   scene({ size: [1200, 800], duration: 6, title: "Gantt", loop: false }, () =>
-    group({ offset: [20, 20] }, [child]),
+    group({ at: [20, 20] }, [child]),
   );
 
 const errorsOf = (child: Child) =>

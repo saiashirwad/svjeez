@@ -37,7 +37,7 @@ export default scene(
       shape({ geometry: canvas.rect, fill: theme.background }),
       shape({
         geometry: circle(RADIUS),
-        offset: CENTER,
+        at: CENTER,
         stroke: { paint: theme.border, width: 1.5 },
       }),
       shape({
@@ -53,9 +53,9 @@ export default scene(
         rotate: theta.map((t) => -t),
         stroke: { paint: theme.text, width: 2, cap: "round" },
       }),
-      shape({ geometry: circle(4), offset: CENTER, fill: theme.text }),
-      shape({ geometry: circle(7), offset: theta.map(onDial), fill: theme.blue }),
-      shape({ geometry: circle(7), offset: theta.map(onWave), fill: theme.orange }),
+      shape({ geometry: circle(4), at: CENTER, fill: theme.text }),
+      shape({ geometry: circle(7), at: theta.map(onDial), fill: theme.blue }),
+      shape({ geometry: circle(7), at: theta.map(onWave), fill: theme.orange }),
       shape({
         geometry: rect(WAVE.width, 10, { radius: 5 }),
         at: [WAVE.x, 262],
@@ -64,6 +64,7 @@ export default scene(
       shape({
         geometry: theta.map((t) => rect(10 + (t / 360) * (WAVE.width - 10), 10, { radius: 5 })),
         at: [WAVE.x, 262],
+        anchor: "top-left",
         fill: theme.green,
       }),
       text({ size: 12, at: [WAVE.x, 252], anchor: "baseline-left", fill: theme.muted }, "0°"),

@@ -83,10 +83,10 @@ export default scene(
           }),
           shape({
             geometry: scatter(PETAL, { along: circle(9), count: 7, angle: -90 }),
-            offset: STEM.at(-1),
+            at: STEM.at(-1),
             fill: "#F2C14E",
           }),
-          shape({ geometry: circle(6), offset: STEM.at(-1), fill: "#E07A5F" }),
+          shape({ geometry: circle(6), at: STEM.at(-1), fill: "#E07A5F" }),
         ],
       ),
       shape({
@@ -101,7 +101,11 @@ export default scene(
         ),
         fill: "#C1663E",
       }),
-      shape({ geometry: rect(150, 18, { radius: 6 }), at: [245, 290], fill: "#A9512F" }),
+      shape({
+        geometry: rect(150, 18, { radius: 6 }),
+        at: [245, 290],
+        fill: "#A9512F",
+      }),
       rig({
         root: SHOULDER,
         bones: BONES,
@@ -127,7 +131,7 @@ export default scene(
         shape({
           key: `drop-${drop}`,
           geometry: circle(3),
-          offset: track<Vec>([290, 140]).to([296, 286], span(1.6 + drop * 0.25, 0.7), {
+          at: track<Vec>([290, 140]).to([296, 286], span(1.6 + drop * 0.25, 0.7), {
             curve: ease.in,
           }),
           fill: "#6FA8DC",

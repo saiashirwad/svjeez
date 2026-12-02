@@ -196,7 +196,7 @@ export const element = (
   return group(
     {
       key,
-      offset: add(sub(origin, parent), placed?.translate ?? [0, 0]),
+      at: add(sub(origin, parent), placed?.translate ?? [0, 0]),
       ...(turned && {
         origin: "at",
         rotate: placed.rotate,

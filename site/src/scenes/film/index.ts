@@ -62,10 +62,10 @@ export default scene(
     group([
       shape({ geometry: canvas.rect, fill: theme.paper }),
       group({ motion: exit(span(3.75, 0.24)) }, [
-        text({ ...label, at: [84, 118] }, "$ claude"),
+        text({ ...label, at: [84, 118], anchor: "top-left" }, "$ claude"),
         shape({
           geometry: line([0, -10], [11, 0], [0, 10]),
-          offset: [84, 182],
+          at: [84, 182],
           stroke: { paint: theme.signal, width: 4, join: "round", cap: "round" },
         }),
         text(
@@ -81,8 +81,8 @@ export default scene(
         ),
       ]),
       group({ motion: [enter(span(4.05, 0.32)), exit(span(inspect.start - 0.33, 0.28))] }, [
-        text({ ...label, at: [84, 96] }, "release.ts"),
-        group({ offset: [84, 122] }, edit(insert)),
+        text({ ...label, at: [84, 96], anchor: "top-left" }, "release.ts"),
+        group({ at: [84, 122] }, edit(insert)),
       ]),
       group({ clip: canvas.rect }, [
         group(camera, [
@@ -115,7 +115,7 @@ export default scene(
         },
         [
           shape({ geometry: canvas.rect, fill: reverse.paper }),
-          group({ offset: page }, pipeline(stages, { ink: reverse })),
+          group({ at: page }, pipeline(stages, { ink: reverse })),
           embedded(reverse),
         ],
       ),

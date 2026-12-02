@@ -112,6 +112,7 @@ describe("sequence({ clock })", () => {
             geometry: rect(5, 5),
             fill: "#000000",
             at: [10, 0],
+            anchor: "top-left",
             motion: enter(span(0, 0.4)),
           }),
         ]),
@@ -124,7 +125,7 @@ describe("sequence({ clock })", () => {
   test("keeps the clock of a group whose only child is lifted into it", () => {
     const out = emitted(() =>
       sequence({ clock: open }, [
-        group({ at: [10, 10] }, [
+        group({ at: [10, 10], anchor: "top-left" }, [
           shape({ geometry: rect(5, 5), fill: "#000000", motion: enter(span(0, 0.4)) }),
         ]),
       ]),

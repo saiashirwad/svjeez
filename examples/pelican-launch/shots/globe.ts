@@ -83,7 +83,10 @@ const pin = ({
       [
         shape({ geometry: circle(4), fill: route }),
         shape({ geometry: circle(9), stroke: { paint: route, width: 1.2 } }),
-        text({ font: "mono", size: 11, letterSpacing: 2, fill: ink, at: label }, name),
+        text(
+          { font: "mono", size: 11, letterSpacing: 2, fill: ink, at: label, anchor: "top-left" },
+          name,
+        ),
       ],
     ),
   ]);
@@ -91,7 +94,7 @@ const pin = ({
 export const globe = (): SceneElement =>
   group([
     shape({ geometry: rect(W, H), fill: paper }),
-    group({ offset: rim.center }, [
+    group({ at: rim.center }, [
       shape({ geometry: circle(R + 18), fill: air }),
       shape({ geometry: earth.sphere, fill: sea }),
       globeShape({ of: earth.graticule(15), stroke: { paint: alpha(ink, 0.14), width: 0.6 } }),
@@ -117,10 +120,10 @@ export const globe = (): SceneElement =>
     shape({
       key: "horizon",
       geometry: rim.visible(rim.reach),
-      offset: rim.center,
+      at: rim.center,
       stroke: { paint: ink, width: 1.6 },
     }),
-    group({ offset: SEAT.point, rotate: SEAT.angle, scale: 0.7, origin: "own" }, [
+    group({ at: SEAT.point, rotate: SEAT.angle, scale: 0.7, origin: "own" }, [
       pelican({ look: studio }),
     ]),
     chapter({ numeral: "X", medium: "Cartography", fill: ink, length: GLOBE }),

@@ -464,7 +464,7 @@ export function c4<
     const top = PAD_Y + c.lid / 2 + glyph;
     const nameH = Math.ceil(l.size * 1.5);
 
-    return group({ key: c.id, offset: [round(b.x), round(b.y)], motion: at && pop(at) }, [
+    return group({ key: c.id, at: [round(b.x), round(b.y)], motion: at && pop(at) }, [
       shape({ key: "shape", geometry, fill: fill(c), stroke }),
       lid && shape({ key: "lid", geometry: lid, stroke }),
       c.kind === "person" &&
@@ -539,7 +539,7 @@ export function c4<
     return group(
       {
         key: `${key}:label`,
-        offset: [round(b.x), round(b.y)],
+        at: [round(b.x), round(b.y)],
         motion: t && pop(span(t.start + t.duration, LABEL)),
       },
       [
@@ -598,7 +598,7 @@ export function c4<
         const at = wallAt(id);
         const label = wallLabel(w);
 
-        return group({ key: id, offset: [round(b.x), round(b.y)], motion: at && pop(at) }, [
+        return group({ key: id, at: [round(b.x), round(b.y)], motion: at && pop(at) }, [
           shape({
             key: "frame",
             geometry: rect(b.w, b.h, { radius: 10 }),

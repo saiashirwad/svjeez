@@ -143,7 +143,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
           ? path().moveTo([-5, 6.5]).curveTo([-3, 2.5], [3, 2.5], [5, 6.5])
           : line([-4.5, 4.5], [4.5, 4.5]);
 
-    return group({ key: "face", offset: [cx, cy] }, [
+    return group({ key: "face", at: [cx, cy] }, [
       shape({
         key: "head",
         geometry: circle(FACE),
@@ -215,7 +215,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
 
       return s.label === ""
         ? null
-        : group({ key: `section-${i}`, offset: [left + index * pitch, bandTop] }, [
+        : group({ key: `section-${i}`, at: [left + index * pitch, bandTop] }, [
             shape({ key: "band", geometry: rect(w, bandH, { radius: 6 }), fill: band }),
             text(
               {
@@ -306,7 +306,7 @@ export function journey(spec: JourneySpec, options: JourneyOptions): Journey {
           { x: c.x, y: cardsTop },
         ],
       }),
-      group({ key: "card", offset: [x0, cardsTop] }, [
+      group({ key: "card", at: [x0, cardsTop] }, [
         shape({
           key: "box",
           geometry: rect(cardW, cardH, { radius: 6 }),

@@ -10,8 +10,19 @@ export default scene({ size: [200, 100], duration: 4, title: "Lanes" }, () =>
       opacity: track(0).to(1, span(0.5, 1)),
     }),
     morph(
-      shape({ key: "blob", geometry: rect(40, 20), fill: "#FF0000", at: [60, 20] }),
-      shape({ key: "blob", geometry: circle(12), fill: "#FF0000", at: [60, 20] }),
+      shape({
+        key: "blob",
+        geometry: rect(40, 20),
+        fill: "#FF0000",
+        at: [60, 20],
+      }),
+      shape({
+        key: "blob",
+        geometry: circle(12),
+        fill: "#FF0000",
+        at: [60, 20],
+        anchor: "top-left",
+      }),
       span(1, 1),
     ),
     shape({

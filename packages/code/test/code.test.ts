@@ -33,7 +33,7 @@ const thrown = (build: () => SceneElement): SceneError => {
 describe("code()", () => {
   test("draws a text per line, keyed by line number, and skips an empty one", () => {
     const frame = describeScene(
-      made(() => snippet({ key: "code", at: [10, 10] })),
+      made(() => snippet({ key: "code", at: [10, 10], anchor: "top-left" })),
       [0],
     ).frames[0]!;
 
@@ -68,12 +68,19 @@ describe("code()", () => {
     const frame = describeScene(
       made((canvas) =>
         group([
-          snippet({ key: "code", ref: listing, keys: ["head", "gap", "tail"], at: [4, 4] }),
+          snippet({
+            key: "code",
+            ref: listing,
+            keys: ["head", "gap", "tail"],
+            at: [4, 4],
+            anchor: "top-left",
+          }),
           shape({
             key: "marker",
             geometry: canvas.rect,
             fill: "#000000",
             at: listing.part("tail").topLeft,
+            anchor: "top-left",
           }),
         ]),
       ),
@@ -119,11 +126,12 @@ describe("code()", () => {
 
   test("morph pairs lines by key: a kept line moves, a changed one crossfades", () => {
     const states = [
-      snippet({ key: "code", keys: ["a", "b", "c"], at: [0, 0] }),
+      snippet({ key: "code", keys: ["a", "b", "c"], at: [0, 0], anchor: "top-left" }),
       snippet({
         key: "code",
         keys: ["c", "b", "a"],
         at: [0, 0],
+        anchor: "top-left",
         source: "return a;\n\nconst a = 1;",
       }),
     ];
@@ -146,7 +154,7 @@ describe("code()", () => {
 
   test("a scene of code checks clean", () => {
     const found = check(
-      made(() => snippet({ at: [10, 10], typing: span(0, 1) }), 3, false),
+      made(() => snippet({ at: [10, 10], anchor: "top-left", typing: span(0, 1) }), 3, false),
     ).problems;
 
     expect(found.filter(({ severity }) => severity !== "info")).toEqual([]);
@@ -428,7 +436,9 @@ describe("codeLayout()", () => {
   });
 
   test("the text's box sits inside its cell where code() draws it", () => {
-    const built = made(() => snippet({ key: "code", at: [10, 20], lineHeight: 2, by: codeTokens }));
+    const built = made(() =>
+      snippet({ key: "code", at: [10, 20], anchor: "top-left", lineHeight: 2, by: codeTokens }),
+    );
 
     const node = describeScene(built, [0]).frames[0]!.nodes.find(
       ({ key }) => key === "code/return#0",

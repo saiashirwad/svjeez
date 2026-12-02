@@ -491,7 +491,7 @@ export const drawNode = ({ look: l, ...n }: NodeProps): SceneElement => {
   const detail = detailOf(form, w, h);
   const stroke = { paint: tint, width: n.style?.width ?? 1.5, dash: n.style?.dash };
 
-  return group({ key: n.key, offset: [round(n.box.x), round(n.box.y)], motion: n.motion }, [
+  return group({ key: n.key, at: [round(n.box.x), round(n.box.y)], motion: n.motion }, [
     shape({
       key: "shape",
       geometry: outline(form, w, h),
@@ -499,7 +499,7 @@ export const drawNode = ({ look: l, ...n }: NodeProps): SceneElement => {
       stroke,
     }),
     detail &&
-      group({ key: "detail", offset: form === "double" ? [RING, RING] : [0, 0] }, [
+      group({ key: "detail", at: form === "double" ? [RING, RING] : [0, 0] }, [
         shape({ geometry: detail, stroke }),
       ]),
     text(
@@ -579,7 +579,7 @@ const drawMark = ({ look: l, ...m }: MarkProps): SceneElement => {
     return group(
       {
         key: m.key,
-        offset: [round(m.tip.x - m.ux * HEAD * 0.5), round(m.tip.y - m.uy * HEAD * 0.5)],
+        at: [round(m.tip.x - m.ux * HEAD * 0.5), round(m.tip.y - m.uy * HEAD * 0.5)],
       },
       [
         shape({
@@ -698,6 +698,7 @@ export const drawChip = ({ look: l, ...c }: ChipProps): SceneElement =>
     {
       key: c.key,
       at: [round(c.box.x), round(c.box.y)],
+      anchor: "top-left",
       width: round(c.box.w),
       height: round(c.box.h),
       radius: 3,

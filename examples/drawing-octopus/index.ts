@@ -100,20 +100,20 @@ export default scene({ size: [640, 400], duration: D, title: "Swimming octopus" 
     shape({ geometry: canvas.rect, fill: "#06182E" }),
     group(
       {
-        offset: track<Vec>([0, 0])
+        at: track<Vec>([0, 0])
           .to([0, -10], span(0, D / 2), { curve: ease.inOut })
           .to([0, 0], span(D / 2, D / 2), { curve: ease.inOut }),
       },
       [
         Array.from({ length: ARMS }, (_, i) => tentacle(i)),
         shape({ geometry: MANTLE, fill: "#F0668A" }),
-        shape({ geometry: ellipse(28, 18), offset: [320, 214], fill: "#F0668A" }),
-        shape({ geometry: ellipse(30, 22), offset: [318, 128], fill: "#FF9DB5", opacity: 0.35 }),
+        shape({ geometry: ellipse(28, 18), at: [320, 214], fill: "#F0668A" }),
+        shape({ geometry: ellipse(30, 22), at: [318, 128], fill: "#FF9DB5", opacity: 0.35 }),
         [-1, 1].map((side) =>
-          group({ offset: [320 + side * 24, 184] }, [
+          group({ at: [320 + side * 24, 184] }, [
             shape({ geometry: circle(12), fill: "#FFF4E0" }),
-            shape({ geometry: circle(6), offset: [side * 2, 2], fill: "#101A2B" }),
-            shape({ geometry: circle(2), offset: [side * 2 - 2, -1], fill: "#FFFFFF" }),
+            shape({ geometry: circle(6), at: [side * 2, 2], fill: "#101A2B" }),
+            shape({ geometry: circle(2), at: [side * 2 - 2, -1], fill: "#FFFFFF" }),
           ]),
         ),
       ],
@@ -124,7 +124,7 @@ export default scene({ size: [640, 400], duration: D, title: "Swimming octopus" 
         fill: "#9FD8F2",
         opacity: 0.45,
         stroke: { paint: "#9FD8F2", width: 1.2 },
-        offset: track<Vec>([x, 410]).to([x + 14, -10], span(delay, RISE), { curve: ease.linear }),
+        at: track<Vec>([x, 410]).to([x + 14, -10], span(delay, RISE), { curve: ease.linear }),
         motion: [enter(span(delay, 0.05)), exit(span(delay + RISE - 0.05, 0.05))],
       }),
     ),

@@ -119,7 +119,7 @@ const card = (
 
 const dots = pattern({
   size: [20, 20],
-  tile: shape({ geometry: circle(1), offset: [10, 10], fill: theme.border, opacity: 0.35 }),
+  tile: shape({ geometry: circle(1), at: [10, 10], fill: theme.border, opacity: 0.35 }),
 });
 
 export default scene(
@@ -166,7 +166,7 @@ export default scene(
               }),
               shape({
                 geometry: circle(8.5),
-                offset: signal.map((v): Vec => [69, 52 - 28 * v]),
+                at: signal.map((v): Vec => [69, 52 - 28 * v]),
                 fill: theme.blue,
               }),
             ]),
@@ -204,12 +204,12 @@ export default scene(
               shape({ geometry: rect(138, 76, { radius: 8 }), fill: theme.background }),
               shape({
                 geometry: circle(28),
-                offset: [69, 38],
+                at: [69, 38],
                 stroke: { paint: theme.raised, width: 5.5 },
               }),
               shape({
                 geometry: circle(28),
-                offset: [69, 38],
+                at: [69, 38],
                 origin: "center",
                 rotate: -90,
                 stroke: { paint: theme.green, width: 5.5, cap: "round" },

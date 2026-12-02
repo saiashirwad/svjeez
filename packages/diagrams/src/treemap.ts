@@ -208,6 +208,7 @@ export function treemap<const N extends Record<string, TreemapNode>>(
         key: "box",
         geometry: rect(b.w, b.h, { radius: Math.min(4, Math.min(b.w, b.h) / 4) }),
         at: [left + b.x, top + b.y],
+        anchor: "top-left",
         fill: mix(c, l.colors.background, 0.88),
         stroke: { paint: c, width: 1 },
       }),

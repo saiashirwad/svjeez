@@ -464,15 +464,23 @@ export function classDiagram<
         const b = move(out.groups.get(id)!);
         const at = spaceAt(g);
 
-        return group({ key: id, offset: [b.x, b.y], motion: at && pop(at) }, [
+        return group({ key: id, at: [b.x, b.y], motion: at && pop(at) }, [
           shape({
             key: "frame",
             geometry: rect(b.w, b.h, { radius: 10 }),
             stroke: { paint: l.colors.line, width: 1, dash: [4, 3] },
           }),
-          text({ key: "label", font: l.font, size: l.small, fill: l.colors.muted, at: [12, 6] }, [
-            g.label ?? id,
-          ]),
+          text(
+            {
+              key: "label",
+              font: l.font,
+              size: l.small,
+              fill: l.colors.muted,
+              at: [12, 6],
+              anchor: "top-left",
+            },
+            [g.label ?? id],
+          ),
         ]);
       }),
       lines.map((e, i) =>
@@ -543,7 +551,7 @@ export function classDiagram<
             ]);
           });
 
-        return group({ key: c.id, offset: [round(b.x), round(b.y)], motion: at && pop(at) }, [
+        return group({ key: c.id, at: [round(b.x), round(b.y)], motion: at && pop(at) }, [
           group({ key: "fill", clip: rect(b.w, b.h, { radius: 6 }) }, [
             shape({ key: "body", geometry: rect(b.w, b.h), fill: l.wash("task", 0.06) }),
             shape({ key: "head", geometry: rect(b.w, c.head), fill: l.wash("task", 0.22) }),
@@ -600,7 +608,7 @@ export function classDiagram<
         return group(
           {
             key: `note-${i + 1}`,
-            offset: [round(b.x), round(b.y)],
+            at: [round(b.x), round(b.y)],
             motion: noteAt(i) && pop(noteAt(i)!),
           },
           [

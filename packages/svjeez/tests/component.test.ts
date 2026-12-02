@@ -513,8 +513,18 @@ describe('ref("id")', () => {
   test("anchors an arrow to nodes by id, as an anonymous ref would", () => {
     const byId = made(() =>
       group([
-        shape({ id: "name", geometry: rect(20, 20), at: [10, 10], fill: "#000000" }),
-        shape({ id: "note", geometry: rect(20, 20), at: [150, 10], fill: "#000000" }),
+        shape({
+          id: "name",
+          geometry: rect(20, 20),
+          at: [10, 10],
+          fill: "#000000",
+        }),
+        shape({
+          id: "note",
+          geometry: rect(20, 20),
+          at: [150, 10],
+          fill: "#000000",
+        }),
         arrow({
           key: "link",
           from: ref("name").right,
@@ -528,8 +538,18 @@ describe('ref("id")', () => {
       const [name, note] = [ref(), ref()];
 
       return group([
-        shape({ ref: name, geometry: rect(20, 20), at: [10, 10], fill: "#000000" }),
-        shape({ ref: note, geometry: rect(20, 20), at: [150, 10], fill: "#000000" }),
+        shape({
+          ref: name,
+          geometry: rect(20, 20),
+          at: [10, 10],
+          fill: "#000000",
+        }),
+        shape({
+          ref: note,
+          geometry: rect(20, 20),
+          at: [150, 10],
+          fill: "#000000",
+        }),
         arrow({ key: "link", from: name.right, to: note.left, stroke: { paint: "#000000" } }),
       ]);
     });
@@ -542,7 +562,12 @@ describe('ref("id")', () => {
     const model = made(() =>
       group([
         NoteCard({ id: "card1", title: "hi" }),
-        shape({ id: "other", geometry: rect(20, 20), at: [200, 10], fill: "#000000" }),
+        shape({
+          id: "other",
+          geometry: rect(20, 20),
+          at: [200, 10],
+          fill: "#000000",
+        }),
         arrow({
           key: "link",
           from: ref("card1/box").right,
@@ -555,7 +580,12 @@ describe('ref("id")', () => {
     const near = made(() =>
       group([
         NoteCard({ id: "card1", title: "hi" }),
-        shape({ id: "other", geometry: rect(20, 20), at: [200, 10], fill: "#000000" }),
+        shape({
+          id: "other",
+          geometry: rect(20, 20),
+          at: [200, 10],
+          fill: "#000000",
+        }),
         arrow({
           key: "link",
           from: ref("card1/note").right,
@@ -574,8 +604,18 @@ describe('ref("id")', () => {
       name: "Pair",
       render: () =>
         group([
-          shape({ id: "a", geometry: rect(10, 10), at: [0, 0], fill: "#000000" }),
-          shape({ id: "b", geometry: rect(10, 10), at: [100, 0], fill: "#000000" }),
+          shape({
+            id: "a",
+            geometry: rect(10, 10),
+            at: [0, 0],
+            fill: "#000000",
+          }),
+          shape({
+            id: "b",
+            geometry: rect(10, 10),
+            at: [100, 0],
+            fill: "#000000",
+          }),
           arrow({
             key: "link",
             from: ref("a").right,
@@ -587,9 +627,14 @@ describe('ref("id")', () => {
 
     const model = made(() =>
       group([
-        shape({ id: "a", geometry: rect(10, 10), at: [250, 150], fill: "#000000" }),
+        shape({
+          id: "a",
+          geometry: rect(10, 10),
+          at: [250, 150],
+          fill: "#000000",
+        }),
         Pair({ id: "p1" }),
-        group({ at: [0, 100] }, [Pair({ id: "p2" })]),
+        group({ at: [0, 100], anchor: "top-left" }, [Pair({ id: "p2" })]),
       ]),
     );
 
@@ -608,7 +653,12 @@ describe('ref("id")', () => {
       const card = ref();
 
       return group([
-        shape({ ref: card, geometry: rect(20, 20), at: [10, 10], fill: "#000000" }),
+        shape({
+          ref: card,
+          geometry: rect(20, 20),
+          at: [10, 10],
+          fill: "#000000",
+        }),
         arrow({ key: "link", from: card.right, to: [100, 20], stroke: { paint: "#000000" } }),
       ]);
     });
@@ -620,7 +670,12 @@ describe('ref("id")', () => {
     const error = thrown(() =>
       made(() =>
         group([
-          shape({ id: "here", geometry: rect(20, 20), at: [10, 10], fill: "#000000" }),
+          shape({
+            id: "here",
+            geometry: rect(20, 20),
+            at: [10, 10],
+            fill: "#000000",
+          }),
           arrow({
             key: "link",
             from: ref("missing").right,

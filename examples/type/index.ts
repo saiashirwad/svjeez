@@ -30,7 +30,7 @@ export default scene(
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
-      stack({ at: [32, 32], gap: 14 }, [
+      stack({ at: [32, 32], anchor: "top-left", gap: 14 }, [
         text({ weight: 600, size: 24, fill: theme.text }, "Type, measured"),
         text({ size: 14, lineHeight: 1.5, width: WIDTH, fill: theme.muted }, [
           "Every run is measured with its own face when the scene compiles, so ",

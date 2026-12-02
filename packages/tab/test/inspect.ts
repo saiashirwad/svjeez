@@ -99,7 +99,7 @@ export const problemsOf = (props: TabProps, face: Font, row?: TabRow): ReadonlyA
   const { size } = measureTab(props);
   const [width, height] = [Math.ceil(size[0]), row?.height ?? Math.ceil(size[1])];
   const made = scene({ size: [width, height], title: "Tab", duration: 1 }, () =>
-    row ? group({ offset: [0, -row.top] }, [row.draw()]) : group([tab(props)]),
+    row ? group({ at: [0, -row.top] }, [row.draw()]) : group([tab(props)]),
   );
   const { ascent, descent } = face.metrics;
   const capHeight = face.metrics.capHeight ?? 0.7;

@@ -39,6 +39,7 @@ const barASceneSTextInAPlainGroupKeeps = (x: number) =>
     key: x,
     geometry: box(10, 10),
     at: [x, 20],
+    anchor: "top-left",
     fill: "#0000FF",
     stroke: { paint: "#0000FF", width: 1 },
   });
@@ -164,12 +165,15 @@ describe("inherit", () => {
 
   test("a scene's text in a plain group keeps its paint when stroked bars sit beside it", () => {
     const labels = g([
-      text({ key: 0, at: [0, 10], font: mono, size: 12, fill: "#888888" }, "1"),
-      text({ key: 20, at: [20, 10], font: mono, size: 12, fill: "#888888" }, "2"),
+      text({ key: 0, at: [0, 10], anchor: "top-left", font: mono, size: 12, fill: "#888888" }, "1"),
+      text(
+        { key: 20, at: [20, 10], anchor: "top-left", font: mono, size: 12, fill: "#888888" },
+        "2",
+      ),
     ]);
 
     const made = scene({ size: [60, 40], duration: 1, title: "Bars" }, () =>
-      g({ offset: [5, 5] }, [
+      g({ at: [5, 5] }, [
         labels,
         barASceneSTextInAPlainGroupKeeps(0),
         barASceneSTextInAPlainGroupKeeps(20),

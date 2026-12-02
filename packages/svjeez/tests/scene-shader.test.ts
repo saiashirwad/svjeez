@@ -66,6 +66,7 @@ describe("shader()", () => {
           width: 80,
           height: 60,
           at: [10, 20],
+          anchor: "top-left",
           inputs: { storm },
           fragment: gradient,
         },
@@ -187,12 +188,19 @@ describe("shader()", () => {
 
     const out = emitted(() =>
       group([
-        shape({ ref: target, geometry: rect(40, 20), at: [100, 90], fill: "#ff0000" }),
+        shape({
+          ref: target,
+          geometry: rect(40, 20),
+          at: [100, 90],
+          anchor: "top-left",
+          fill: "#ff0000",
+        }),
         shader({
           name: "sky",
           width: 80,
           height: 60,
           at: [30, 50],
+          anchor: "top-left",
           inputs: { focus: target.center },
           fragment: solid,
         }),
@@ -210,8 +218,14 @@ describe("shader()", () => {
 
     const out = emitted(() =>
       group([
-        shape({ ref: target, geometry: rect(10, 10), at: [200, 150], fill: "#ff0000" }),
-        stack({ at: [20, 20], gap: 10 }, [
+        shape({
+          ref: target,
+          geometry: rect(10, 10),
+          at: [200, 150],
+          anchor: "top-left",
+          fill: "#ff0000",
+        }),
+        stack({ at: [20, 20], anchor: "top-left", gap: 10 }, [
           shape({ geometry: rect(30, 30), fill: "#0000ff" }),
           shader({
             name: "sky",
@@ -237,7 +251,7 @@ describe("shader()", () => {
 
   test("keeps its fallback and sits in a layout like a slot()", () => {
     const model = made(() =>
-      stack({ key: "column", at: [10, 20], gap: 5 }, [
+      stack({ key: "column", at: [10, 20], anchor: "top-left", gap: 5 }, [
         shape({ key: "bar", geometry: rect(30, 10), fill: "#ff0000" }),
         shader({ key: "fx", name: "fx", width: 80, height: 50, fragment: solid }, fallback),
       ]),

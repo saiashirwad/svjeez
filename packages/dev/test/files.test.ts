@@ -14,8 +14,8 @@ import { palette } from "./theme";
 export default scene(
   { size: [200, 120], duration: 2, title: "Files", desc: "A dot whose size lives in another file." },
   () => group([
-    shape({ geometry: circle(palette.dot), offset: [100, 60], fill: palette.ink }),
-    shape({ geometry: rect(80, 20), offset: [100, 100], fill: "#FFFFFF" }),
+    shape({ geometry: circle(palette.dot), at: [100, 60], fill: palette.ink }),
+    shape({ geometry: rect(80, 20), at: [100, 100], fill: "#FFFFFF" }),
   ]),
 );
 `;

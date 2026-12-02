@@ -93,7 +93,7 @@ export function project(data: GeoData, options: MapOptions): GeoMap {
   if (!(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)) {
     throw new SceneError(
       `project() needs a size of [width, height] greater than 0, got ${JSON.stringify(size)}.`,
-      "The map is drawn from [0, 0] to its size; place it with a group({ offset: … }, …).",
+      "The map is drawn from [0, 0] to its size; place it with a group({ at: … }, …).",
     );
   }
 

@@ -425,7 +425,7 @@ export function mindmap<const N extends Record<string, MindSpec<string>>>(
         return group(
           {
             key: n.id,
-            offset: [Math.round(n.x * 100) / 100, Math.round(n.y * 100) / 100],
+            at: [Math.round(n.x * 100) / 100, Math.round(n.y * 100) / 100],
             motion: at && pop(at),
           },
           [

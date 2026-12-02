@@ -20,6 +20,7 @@ const out = emitSvg(
         palette: tomorrow,
         source: "const answer = 42;",
         at: [10, 10],
+        anchor: "top-left",
       }),
     ]),
   ),

@@ -56,13 +56,13 @@ export default scene({ size: [320, 200], duration: 4, title: "Integration", them
 
   return group([
     shape({ geometry: rect(320, 200), fill: theme.paper }),
-    grid({ key: "grid", ref: gridRef, columns: 2, gap: 4, at: [12, 12] }, [
+    grid({ key: "grid", ref: gridRef, columns: 2, gap: 4, at: [12, 12], anchor: "top-left" }, [
       shape({ key: "a", geometry: rect(16, 16), fill: theme.cool }),
       shape({ key: "b", geometry: rect(16, 16), fill: theme.accent, opacity: dim }),
       group({ rotate: turn }, shape({ geometry: rect(16, 16), fill: theme.ink })),
       picture({ src: badge, width: 16 }),
     ]),
-    group({ key: "card", ref: card, offset: cardAt }, [
+    group({ key: "card", ref: card, at: cardAt }, [
       shape({ geometry: rect(70, 40, { radius: 6 }), fill: theme.soft }),
       text(
         { font: mono, size: 11, width: 60, at: [6, 16], anchor: "baseline-left", fill: theme.ink },
@@ -77,7 +77,7 @@ export default scene({ size: [320, 200], duration: 4, title: "Integration", them
       inset: 4,
     }),
     group(
-      { offset: [150, 20] },
+      { at: [150, 20] },
       morph(
         stack({ key: "row", direction: "row", gap: 6, align: "center" }, [
           shape({ key: "x", geometry: rect(20, 20), fill: theme.cool }),
@@ -107,8 +107,8 @@ export default scene({ size: [320, 200], duration: 4, title: "Integration", them
       at: angle.map((a) => [250 + a / 6, 186] as const),
     }),
     arrow({ head: "none", from: [250, 160], to: dot.top, stroke: { paint: theme.cool } }),
-    group({ offset: [20, 170] }, star),
-    group({ offset: [44, 170], scale: 1.5 }, star),
+    group({ at: [20, 170] }, star),
+    group({ at: [44, 170], scale: 1.5 }, star),
     sequence(
       { when: span(1) },
       sequence(

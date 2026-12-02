@@ -103,15 +103,12 @@ const drawGlyph = (props: {
   readonly at: Point;
   readonly size: number;
 }): SceneElement =>
-  group(
-    { key: props.key, offset: [round(props.at.x), round(props.at.y)], scale: props.size / 24 },
-    [
-      shape({
-        geometry: path.parse(GLYPHS[props.icon]),
-        stroke: { paint: props.look.colors.accent, width: 1.6, cap: "round", join: "round" },
-      }),
-    ],
-  );
+  group({ key: props.key, at: [round(props.at.x), round(props.at.y)], scale: props.size / 24 }, [
+    shape({
+      geometry: path.parse(GLYPHS[props.icon]),
+      stroke: { paint: props.look.colors.accent, width: 1.6, cap: "round", join: "round" },
+    }),
+  ]);
 
 const horizontal = (side: Side): boolean => side === "L" || side === "R";
 
@@ -403,29 +400,27 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
           const at = groupAt(id);
           const left = g.icon === undefined ? 12 : 12 + 20;
 
-          return group(
-            { key: id, offset: [round(b.x + dx), round(b.y + dy)], motion: at && pop(at) },
-            [
-              shape({
-                key: "frame",
-                geometry: rect(round(b.w), round(b.h), { radius: 12 }),
-                stroke: { paint: l.colors.line, width: 1, dash: [4, 3] },
-              }),
-              g.icon !== undefined &&
-                drawGlyph({ key: "icon", look: l, icon: g.icon, at: { x: 10, y: 9 }, size: 16 }),
-              g.label !== undefined &&
-                text(
-                  {
-                    key: "label",
-                    font: l.font,
-                    size: l.small,
-                    fill: l.colors.muted,
-                    at: [left, 8],
-                  },
-                  [g.label],
-                ),
-            ],
-          );
+          return group({ key: id, at: [round(b.x + dx), round(b.y + dy)], motion: at && pop(at) }, [
+            shape({
+              key: "frame",
+              geometry: rect(round(b.w), round(b.h), { radius: 12 }),
+              stroke: { paint: l.colors.line, width: 1, dash: [4, 3] },
+            }),
+            g.icon !== undefined &&
+              drawGlyph({ key: "icon", look: l, icon: g.icon, at: { x: 10, y: 9 }, size: 16 }),
+            g.label !== undefined &&
+              text(
+                {
+                  key: "label",
+                  font: l.font,
+                  size: l.small,
+                  fill: l.colors.muted,
+                  at: [left, 8],
+                  anchor: "top-left",
+                },
+                [g.label],
+              ),
+          ]);
         }),
       lines.map((e, i) => {
         /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
@@ -458,11 +453,12 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
         const y = c.y + dy;
         const t = (cw - tile) / 2;
 
-        return group({ key: id, offset: [round(x), round(y)], motion: at && pop(at) }, [
+        return group({ key: id, at: [round(x), round(y)], motion: at && pop(at) }, [
           shape({
             key: "tile",
             geometry: rect(tile, tile, { radius: 10 }),
             at: [round(t), 0],
+            anchor: "top-left",
             fill: wash,
             stroke: { paint: l.colors.accent, width: 1.5 },
           }),
@@ -496,6 +492,7 @@ export function architecture(spec: ArchitectureSpec, options: ArchitectureOption
           key: id,
           geometry: circle(4),
           at: [round(c.x), round(c.y)],
+          anchor: "top-left",
           fill: l.colors.line,
           motion: at && pop(at),
         });

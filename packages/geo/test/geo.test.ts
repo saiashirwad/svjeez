@@ -199,9 +199,9 @@ describe("globe", () => {
     for (const piece of still.land.pieces) {
       expect(piece).toMatchObject({ kind: "path" });
     }
-    const { offset, opacity } = still.place([0, 20]);
+    const { at, opacity } = still.place([0, 20]);
 
-    expect(offset).toEqual([0, expect.closeTo(0, 9)]);
+    expect(at).toEqual([0, expect.closeTo(0, 9)]);
     expect(opacity).toBe(1);
   });
 
@@ -216,7 +216,7 @@ describe("globe", () => {
   test("draws turning outlines clipped to its disc", () => {
     const out = emit(
       () =>
-        group({ offset: [200, 150] }, [
+        group({ at: [200, 150] }, [
           shape({ geometry: turning.sphere, fill: "#102030" }),
           globeShape({ of: turning.land, fill: "#88AACC" }),
           globeShape({
@@ -317,7 +317,7 @@ describe("globe", () => {
 
     const out = emit(
       () =>
-        group({ offset: [200, 150] }, [
+        group({ at: [200, 150] }, [
           globeShape({ of: flight, stroke: { paint: "#F00", width: 2 }, draw: 0.5 }),
         ]),
       8,
@@ -352,7 +352,7 @@ describe("globe", () => {
 
     const out = emit(
       () =>
-        group({ offset: [200, 150] }, [
+        group({ at: [200, 150] }, [
           group({ motion: rider }, [
             shape({ geometry: turning.sphere, fill: "#F00", scale: 0.02 }),
           ]),

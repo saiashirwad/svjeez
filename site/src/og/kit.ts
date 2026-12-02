@@ -50,7 +50,7 @@ export const timeline = ({
 }: TimelineProps): SceneElement => {
   const width = SIZE[0] - 2 * MARGIN;
 
-  return group({ at: [MARGIN, y] }, [
+  return group({ at: [MARGIN, y], anchor: "top-left" }, [
     shape({
       geometry: line([0, 0], [width, 0]),
       stroke: { paint: theme.raised, width: 4, cap: "round" },
@@ -125,7 +125,7 @@ export const cardWindow = (
     title !== undefined &&
       title !== "" &&
       text({ font: "mono", size: 12, at: [62, BAR / 2], anchor: "left", fill: theme.muted }, title),
-    group({ at: [0, BAR] }, [
+    group({ at: [0, BAR], anchor: "top-left" }, [
       shape({ geometry: rect(w, h - BAR), fill: theme.surface, opacity: 0 }),
       children,
     ]),
@@ -171,7 +171,7 @@ export const glow = ({
 }): SceneElement =>
   shape({
     geometry: circle(r),
-    offset: at,
+    at,
     fill: radial({
       stops: [
         [0, `${color}59`],

@@ -145,6 +145,7 @@ const cursor = (beats: ReadonlyArray<Beat>): SceneElement | undefined => {
       key: "arrow",
       geometry: ARROW,
       at,
+      anchor: "top-left",
       origin: "top-left",
       scale,
       opacity,

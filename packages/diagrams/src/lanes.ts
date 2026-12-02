@@ -215,7 +215,7 @@ export function lanes<const L extends Record<string, Labelled>>(
         }
         const tint = l.tint(s.role ?? role(s.lane));
 
-        return group({ key: `span-${i + 1}`, offset: [b.x + dx, b.y + dy] }, [
+        return group({ key: `span-${i + 1}`, at: [b.x + dx, b.y + dy] }, [
           shape({
             key: "bar",
             geometry: reveal
@@ -236,6 +236,7 @@ export function lanes<const L extends Record<string, Labelled>>(
                 size: l.small,
                 fill: l.colors.muted,
                 at: [8, b.h + 3],
+                anchor: "top-left",
                 motion: reveal && enter(at(s.at, 0.2)),
               },
               [s.label],
@@ -315,6 +316,7 @@ export function lanes<const L extends Record<string, Labelled>>(
           at: track([area.x, area.y]).to([area.x + area.w, area.y], at(0, out.end), {
             curve: ease.linear,
           }),
+          anchor: "top-left",
         }),
     ]);
 

@@ -122,6 +122,7 @@ const state = (listing: string, typing?: Span): SceneElement =>
     lineHeight: style.lineHeight,
     palette: editor,
     at: codeAt,
+    anchor: "top-left",
     by: typing ? lines : codeTokens.across(before, after),
     typing,
     source: listing,
@@ -138,7 +139,7 @@ export const source = (): SceneElement =>
     shape({
       key: "horizon",
       geometry: ground.visible(ground.reach),
-      offset: ground.center,
+      at: ground.center,
       stroke: { paint: alpha(slate, 0.5), width: 1 },
     }),
     group(
@@ -146,7 +147,7 @@ export const source = (): SceneElement =>
       [
         shape({
           geometry: rect(card.width + 64, card.height + 56, { radius: 14 }),
-          offset: [card.x - 32, card.y - 28],
+          at: [card.x - 32, card.y - 28],
           fill: EDITOR,
         }),
         ...changed.map((line) => {
@@ -155,7 +156,7 @@ export const source = (): SceneElement =>
           return shape({
             key: line,
             geometry: rect(box.width + 20, box.height, { radius: 5 }),
-            offset: [box.x - 10, box.y],
+            at: [box.x - 10, box.y],
             fill: clay,
             opacity: track(0)
               .to(0.3, span(SWAP.start - 0.2, 0.3))
@@ -169,8 +170,8 @@ export const source = (): SceneElement =>
         ]),
       ],
     ),
-    group({ offset: [0, 0] }, [
-      group({ offset: [rider.point[0], rider.point[1] + 2], rotate: rider.angle, origin: "own" }, [
+    group({ at: [0, 0] }, [
+      group({ at: [rider.point[0], rider.point[1] + 2], rotate: rider.angle, origin: "own" }, [
         group({ scale: 1.6, origin: "own" }, [pelican({ look: dressed, phase: 0 })]),
       ]),
     ]),

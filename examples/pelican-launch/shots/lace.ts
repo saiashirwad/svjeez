@@ -156,7 +156,7 @@ const esprits = merge(
 );
 
 const doily = (): SceneElement =>
-  group({ offset: [cx, cy] }, [
+  group({ at: [cx, cy] }, [
     // Fine net in the band, a very open net in the centre.
     shape({
       geometry: subtract(circle(R - 6), circle(R - 76)),
@@ -252,13 +252,13 @@ const bird = ({ at, flip }: { readonly at: Vec; readonly flip: boolean }): Scene
   const scale: Vec = [flip ? -SIZE : SIZE, SIZE];
 
   return group([
-    group({ offset: [at[0] + 2.4, at[1] + 3.6], scale, origin: "own", opacity: 0.75 }, [
+    group({ at: [at[0] + 2.4, at[1] + 3.6], scale, origin: "own", opacity: 0.75 }, [
       pelican({ look: cast }),
     ]),
-    group({ offset: [at[0] - 0.7, at[1] - 0.9], scale, origin: "own", opacity: 0.45 }, [
+    group({ at: [at[0] - 0.7, at[1] - 0.9], scale, origin: "own", opacity: 0.45 }, [
       pelican({ look: lit }),
     ]),
-    group({ offset: at, scale, origin: "own" }, [pelican({ look })]),
+    group({ at, scale, origin: "own" }, [pelican({ look })]),
   ]);
 };
 
@@ -340,7 +340,7 @@ export const lace = (): SceneElement =>
       shape({
         key: "horizon",
         geometry: rim.visible(rim.reach),
-        offset: rim.center,
+        at: rim.center,
         stroke: { paint: cream, width: 4 },
       }),
       pair(),

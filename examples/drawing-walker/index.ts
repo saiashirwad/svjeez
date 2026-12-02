@@ -184,25 +184,25 @@ export default scene(
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: "#1F2A44" }),
-      shape({ geometry: circle(46), offset: [500, 90], fill: "#F7E8C4" }),
+      shape({ geometry: circle(46), at: [500, 90], fill: "#F7E8C4" }),
       shape({ geometry: rect(640, 70), at: [0, GROUND], fill: "#2B3A5C" }),
-      shape({ geometry: rail(GROUND), fill: "#4A5F8C", offset: [0, 0] }),
+      shape({ geometry: rail(GROUND), fill: "#4A5F8C", at: [0, 0] }),
       shape({
         geometry: scatter(DASH, { along: rail(GROUND + 22), count: 12 }),
         fill: "#4A5F8C",
-        offset: scroll(80, 40),
+        at: scroll(80, 40),
       }),
       shape({
         geometry: scatter(PEBBLE, { along: rail(GROUND + 48), count: 6, alternate: true }),
         fill: "#5C7099",
-        offset: scroll(160, 80),
+        at: scroll(160, 80),
       }),
-      group({ offset: [320, HIP_Y] }, [
+      group({ at: [320, HIP_Y] }, [
         leg({ hip: 66, phase: 0.5, bend: -1, color: "#3B4F7A", joint: "#2A3A5C" }),
         leg({ hip: -48, phase: 0, bend: 1, color: "#3B4F7A", joint: "#2A3A5C" }),
         group(
           {
-            offset: sampled((t): Vec => [0, bob(t)], WHOLE, {
+            at: sampled((t): Vec => [0, bob(t)], WHOLE, {
               tolerance: 0.05,
               step: DURATION / 80,
             }),
@@ -231,7 +231,11 @@ export default scene(
                 }),
             }),
             shape({ geometry: BODY, fill: "#5B7DB1" }),
-            shape({ geometry: rect(70, 10, { radius: 5 }), at: [-30, -8], fill: "#3D5A80" }),
+            shape({
+              geometry: rect(70, 10, { radius: 5 }),
+              at: [-30, -8],
+              fill: "#3D5A80",
+            }),
             shape({
               geometry: brush(
                 [
@@ -243,8 +247,8 @@ export default scene(
               fill: "#3D5A80",
             }),
             shape({ geometry: HEAD, fill: "#7BA0D6" }),
-            shape({ geometry: circle(8), offset: [130, -50], fill: "#F7E8C4" }),
-            shape({ geometry: circle(4), offset: [132, -50], fill: "#1F2A44" }),
+            shape({ geometry: circle(8), at: [130, -50], fill: "#F7E8C4" }),
+            shape({ geometry: circle(4), at: [132, -50], fill: "#1F2A44" }),
             antenna([110, -74], 0),
             antenna([126, -76], Math.PI),
           ],

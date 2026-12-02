@@ -446,7 +446,7 @@ export const tab = (props: TabProps): SceneElement => {
       ? [sequence({ clock: clock(play.clock, span(play.start, length * whole)) }, parts)]
       : parts;
 
-  return group({ key: props.key, offset: props.at ?? [0, 0] }, timed);
+  return group({ key: props.key, at: props.at ?? [0, 0] }, timed);
 };
 
 /** Every beat with the line it landed on, numbered across the tab. */
@@ -558,7 +558,7 @@ export const tabRows = (props: TabProps): TabRows => {
       height: bottom - top,
       key: hashOf(content),
       draw: () =>
-        group({ key: props.key, offset: [dx, dy] }, [
+        group({ key: props.key, at: [dx, dy] }, [
           group({ key: `line.${row}` }, [
             staffOf(look, system, row, final),
             rhythmOf(look, system),
@@ -1114,7 +1114,7 @@ const rhythmOf = (look: Look, system: System): SceneElement => {
           shape({
             key: `dot.${id}.${d}`,
             geometry: circle(0.12 * size),
-            offset: [
+            at: [
               x + 0.5 + (0.38 + 0.3 * d) * size,
               beat.duration === 1 ? stemTop + 0.4 * size : stemTop + (end - stemTop) * 0.55,
             ],

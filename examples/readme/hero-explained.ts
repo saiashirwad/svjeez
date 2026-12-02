@@ -105,10 +105,11 @@ const row = ({ index, dot, name, api }: RowProps, children: Child): Child => {
     shape({
       geometry: rect(ROW_W, ROW_H, { radius: 10 }),
       at: [ROW_X, y],
+      anchor: "top-left",
       fill: theme.surface,
       stroke: { paint: theme.raised, width: 1 },
     }),
-    shape({ geometry: circle(3.5), offset: [ROW_X + 18, y + 20], fill: dot }),
+    shape({ geometry: circle(3.5), at: [ROW_X + 18, y + 20], fill: dot }),
     text(
       {
         size: 12,
@@ -130,6 +131,7 @@ const row = ({ index, dot, name, api }: RowProps, children: Child): Child => {
     shape({
       geometry: rect(PREVIEW_W, PREVIEW_H, { radius: 6 }),
       at: [px, py],
+      anchor: "top-left",
       fill: theme.background,
       stroke: { paint: theme.raised, width: 1 },
     }),
@@ -155,11 +157,12 @@ const offsetPreview = group([
   shape({
     geometry: rect(40, 14, { radius: 3 }),
     at: [o1x + 36, o1y + 20],
+    anchor: "top-left",
     stroke: { paint: theme.border, width: 1, dash: [2, 3] },
   }),
   shape({
     geometry: rect(40, 14, { radius: 3 }),
-    offset: signal.map((v): Vec => [o1x + 36, o1y + 20 - LIFT * v]),
+    at: signal.map((v): Vec => [o1x + 36, o1y + 20 - LIFT * v]),
     fill: theme.magenta,
   }),
 ]);
@@ -212,13 +215,14 @@ const arrowPreview = group([
     ref: fixed,
     geometry: rect(18, 12, { radius: 3 }),
     at: [a1x + 18, a1y + 14],
+    anchor: "top-left",
     fill: theme.raised,
     stroke: { paint: theme.border, width: 1 },
   }),
   shape({
     ref: moving,
     geometry: rect(18, 12, { radius: 3 }),
-    offset: signal.map((v): Vec => [a1x + 76, a1y + 20 - 12 * v]),
+    at: signal.map((v): Vec => [a1x + 76, a1y + 20 - 12 * v]),
     fill: theme.magenta,
   }),
   arrow({
@@ -233,10 +237,10 @@ const [d1x, d1y] = previewAt(3);
 const RING: Vec = [d1x + PREVIEW_W / 2, d1y + PREVIEW_H / 2];
 
 const drawPreview = group([
-  shape({ geometry: circle(13), offset: RING, stroke: { paint: theme.raised, width: 3.5 } }),
+  shape({ geometry: circle(13), at: RING, stroke: { paint: theme.raised, width: 3.5 } }),
   shape({
     geometry: circle(13),
-    offset: RING,
+    at: RING,
     origin: "center",
     rotate: -90,
     stroke: { paint: theme.green, width: 3.5, cap: "round" },
@@ -286,16 +290,17 @@ export default scene(
         ),
       ),
       ROWS.map((i) =>
-        shape({ geometry: circle(2.5), offset: [ROW_X, rowY(i) + ROW_H / 2], fill: theme.blue }),
+        shape({ geometry: circle(2.5), at: [ROW_X, rowY(i) + ROW_H / 2], fill: theme.blue }),
       ),
 
       shape({
         geometry: rect(PANEL_W, PANEL_H, { radius: 12 }),
         at: PANEL,
+        anchor: "top-left",
         fill: theme.surface,
         stroke: { paint: theme.raised, width: 1 },
       }),
-      shape({ geometry: circle(4), offset: [PANEL[0] + 18, PANEL[1] + 20], fill: theme.blue }),
+      shape({ geometry: circle(4), at: [PANEL[0] + 18, PANEL[1] + 20], fill: theme.blue }),
       text(
         {
           size: 12,
@@ -351,13 +356,13 @@ export default scene(
         [
           shape({
             geometry: line([0, PLOT[1] + 8], [0, ZERO_Y + 8]),
-            offset: clockX.map((x): Vec => [AXIS_X + x, 0]),
+            at: clockX.map((x): Vec => [AXIS_X + x, 0]),
             stroke: { paint: theme.border, width: 1 },
             opacity: 0.6,
           }),
           shape({
             geometry: circle(4.5),
-            offset: clockX.with(signal).map((x, v): Vec => [AXIS_X + x, ZERO_Y - v * UNIT]),
+            at: clockX.with(signal).map((x, v): Vec => [AXIS_X + x, ZERO_Y - v * UNIT]),
             fill: theme.blue,
             stroke: { paint: theme.background, width: 2 },
           }),

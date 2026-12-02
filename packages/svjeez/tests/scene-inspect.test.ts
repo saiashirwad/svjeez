@@ -78,7 +78,9 @@ suite("never-visible", () => {
 
   test("a group hidden at every time is reported once, not for each thing it holds", () => {
     const found = only(
-      made(() => group({ key: "g", opacity: 0 }, [dot(), dot({ at: [40, 20] })])),
+      made(() =>
+        group({ key: "g", opacity: 0 }, [dot(), dot({ at: [40, 20], anchor: "top-left" })]),
+      ),
       "never-visible",
     );
 
@@ -169,7 +171,7 @@ suite("never-visible", () => {
       codes(
         made(() =>
           group([
-            dot({ at: track([20, 20]).to([150, 20], span(1, 1)) }),
+            dot({ at: track([20, 20]).to([150, 20], span(1, 1)), anchor: "top-left" }),
             shape({ geometry: rect(60, 60), fill: "#FFFFFF" }),
           ]),
         ),
@@ -199,7 +201,7 @@ suite("zero-size", () => {
 suite("off-canvas", () => {
   test("outside the canvas at every time is an error, with where it stays", () => {
     const [found] = only(
-      made(() => dot({ key: "far", at: [300, 10] })),
+      made(() => dot({ key: "far", at: [300, 10], anchor: "top-left" })),
       "off-canvas",
     );
 
@@ -208,14 +210,14 @@ suite("off-canvas", () => {
   });
 
   test("something that flies in from outside is on the canvas at some time", () => {
-    expect(codes(made(() => dot({ at: track([300, 10]).to([10, 10], span(1, 1)) })))).not.toContain(
-      "off-canvas",
-    );
+    expect(
+      codes(made(() => dot({ at: track([300, 10]).to([10, 10], span(1, 1)), anchor: "top-left" }))),
+    ).not.toContain("off-canvas");
   });
 
   test("cut by an edge at rest is a warning that says how far", () => {
     const [found] = only(
-      made(() => dot({ at: [192, 10] })),
+      made(() => dot({ at: [192, 10], anchor: "top-left" })),
       "off-canvas",
     );
 
@@ -227,8 +229,12 @@ suite("off-canvas", () => {
     expect(
       codes(made(() => shape({ geometry: rect(220, 120), at: [-10, -10], fill: "#FFFFFF" }))),
     ).not.toContain("off-canvas");
-    expect(codes(made(() => dot({ at: [198, 10] })))).not.toContain("off-canvas");
-    expect(codes(made(() => dot({ at: [190, 10] })))).not.toContain("off-canvas");
+    expect(codes(made(() => dot({ at: [198, 10], anchor: "top-left" })))).not.toContain(
+      "off-canvas",
+    );
+    expect(codes(made(() => dot({ at: [190, 10], anchor: "top-left" })))).not.toContain(
+      "off-canvas",
+    );
   });
 });
 
@@ -236,7 +242,8 @@ const say = (
   words: string,
   at: readonly [number, number],
   extra: Partial<TextProps> = {},
-): SceneElement => text({ font: mono, size: 12, fill: "#000000", at, ...extra }, words);
+): SceneElement =>
+  text({ font: mono, size: 12, fill: "#000000", at, anchor: "top-left", ...extra }, words);
 
 const wipeOverlapStaysSilentForTwoTextsThatComplementaryClip =
   (from: number, to: number) => (w: number) =>
@@ -330,7 +337,10 @@ suite("text", () => {
       group([say("same", [20, 50]), say("same", [22, 50])]),
       group([
         say("first", [20, 50]),
-        say("second", [24, 50], { at: track([200, 50]).to([-100, 50], span(0, 4)) }),
+        say("second", [24, 50], {
+          at: track([200, 50]).to([-100, 50], span(0, 4)),
+          anchor: "top-left",
+        }),
       ]),
       group([
         say("first", [20, 50]),
@@ -362,7 +372,10 @@ const onLowContrast = (fill: Paint | undefined, ink: Paint): Model.Scene =>
   made(() =>
     group([
       fill !== undefined && shape({ key: "back", geometry: rect(200, 100), fill }),
-      text({ key: "words", font: mono, size: 12, fill: ink, at: [20, 50] }, "words"),
+      text(
+        { key: "words", font: mono, size: 12, fill: ink, at: [20, 50], anchor: "top-left" },
+        "words",
+      ),
     ]),
   );
 
@@ -370,12 +383,18 @@ const streakAMovingThinLineIsJudgedByTheBackdrop = (from: Vec, to: Vec = [200, 0
   made(() =>
     group([
       shape({ key: "sky", geometry: rect(200, 100), fill: "#000000" }),
-      shape({ key: "moon", geometry: rect(20, 100), at: [90, 0], fill: "#FFFFFF" }),
+      shape({
+        key: "moon",
+        geometry: rect(20, 100),
+        at: [90, 0],
+        fill: "#FFFFFF",
+      }),
       shape({
         key: "rain",
         geometry: line([0, 0], [0, 20]),
         stroke: { paint: "#FFFFFF", width: 1 },
         at: track(from).to(to, span(0, 4)),
+        anchor: "top-left",
       }),
     ]),
   );
@@ -386,7 +405,7 @@ const countingACountSDigitsRolledOutOfTheirWindow = (y: number) =>
       shape({ key: "bar", geometry: rect(200, 36), fill: "#808080" }),
       remember(
         text(
-          { key: "n", font: mono, size: 12, fill: "#808080", at: [20, y] },
+          { key: "n", font: mono, size: 12, fill: "#808080", at: [20, y], anchor: "top-left" },
           count(track(179).to(70, span(0, 2))),
         ),
         { fileName: "scene.ts", lineNumber: 9, columnNumber: 3 },
@@ -422,7 +441,15 @@ suite("low-contrast", () => {
           opacity: shown,
         }),
         text(
-          { key: "words", font: mono, size: 12, fill: "#FFFFFF", at: [20, 50], opacity: shown },
+          {
+            key: "words",
+            font: mono,
+            size: 12,
+            fill: "#FFFFFF",
+            at: [20, 50],
+            anchor: "top-left",
+            opacity: shown,
+          },
           "words",
         ),
       ]),
@@ -475,31 +502,37 @@ suite("low-contrast", () => {
 });
 
 const pinnedMovingBox = (props: Partial<GroupProps>) =>
-  made(() => group(props, dot({ at: track<Vec>([0, 0]).to([100, 0], span(0, 2)) })));
+  made(() =>
+    group(props, dot({ at: track<Vec>([0, 0]).to([100, 0], span(0, 2)), anchor: "top-left" })),
+  );
 
 suite("moving-box", () => {
   test("a group pinned by at whose content moves is flagged", () => {
-    const [found] = only(pinnedMovingBox({ at: [0, 0] }), "moving-box");
+    const [found] = only(pinnedMovingBox({ at: [0, 0], anchor: "top-left" }), "moving-box");
 
     expect(found).toMatchObject({ severity: "warning" });
     expect(found!.message).toContain("100");
   });
 
   test("offset, or content that holds still, is not", () => {
-    expect(codes(pinnedMovingBox({ offset: [0, 0] }))).not.toContain("moving-box");
+    expect(codes(pinnedMovingBox({ at: [0, 0] }))).not.toContain("moving-box");
     expect(codes(pinnedMovingBox({}))).not.toContain("moving-box");
-    expect(codes(made(() => group({ at: [50, 50] }, dot({ at: [0, 0] }))))).not.toContain(
-      "moving-box",
-    );
+    expect(
+      codes(
+        made(() =>
+          group({ at: [50, 50], anchor: "top-left" }, dot({ at: [0, 0], anchor: "top-left" })),
+        ),
+      ),
+    ).not.toContain("moving-box");
   });
 });
 
 const lapLoopSeamOffCanvas = (on: boolean) =>
   made(() =>
-    group({ offset: track<Vec>([-60, 0]).to([260, 0], span(0, 4), { curve: ease.linear }) }, [
-      dot({ at: [0, 20] }),
-      dot({ at: [20, 20], opacity: 0 }),
-      on && dot({ at: [200, 20] }),
+    group({ at: track<Vec>([-60, 0]).to([260, 0], span(0, 4), { curve: ease.linear }) }, [
+      dot({ at: [0, 20], anchor: "top-left" }),
+      dot({ at: [20, 20], anchor: "top-left", opacity: 0 }),
+      on && dot({ at: [200, 20], anchor: "top-left" }),
     ]),
   );
 
@@ -516,7 +549,7 @@ suite("loop-seam off canvas", () => {
 suite("loop-seam", () => {
   test("a value that ends where it didn't start jumps, by how far in scene units", () => {
     const [found] = only(
-      made(() => dot({ key: "a", at: track([0, 0]).to([50, 0], span(0, 1)) })),
+      made(() => dot({ key: "a", at: track([0, 0]).to([50, 0], span(0, 1)), anchor: "top-left" })),
       "loop-seam",
     );
 
@@ -526,12 +559,21 @@ suite("loop-seam", () => {
 
   test("silent when the motion comes back, plays once, loops on its own period, or the node is hidden at the seam", () => {
     const near = [
-      made(() => dot({ at: track([0, 0]).to([50, 0], span(0, 1)).to([0, 0], span(2, 1)) })),
-      made(() => dot({ at: track([0, 0]).to([50, 0], span(0, 1)) }), 4, false),
+      made(() =>
+        dot({
+          at: track([0, 0]).to([50, 0], span(0, 1)).to([0, 0], span(2, 1)),
+          anchor: "top-left",
+        }),
+      ),
+      made(() => dot({ at: track([0, 0]).to([50, 0], span(0, 1)), anchor: "top-left" }), 4, false),
       made(() => dot({ rotate: track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2) })),
       made(() => dot({ rotate: track(0).to(360, span(0, 4)) })),
       made(() =>
-        dot({ at: track([0, 0]).to([50, 0], span(0, 1)), opacity: track(1).to(0, span(3, 0.5)) }),
+        dot({
+          at: track([0, 0]).to([50, 0], span(0, 1)),
+          anchor: "top-left",
+          opacity: track(1).to(0, span(3, 0.5)),
+        }),
       ),
     ];
 
@@ -549,6 +591,7 @@ const countedACountSOwnStripsAndSlotsAreNot = () =>
         size: 12,
         fill: "#808080",
         at: [20, 20],
+        anchor: "top-left",
         opacity: track(0).to(1, span(1, 0.2)),
       },
       count(track(179).to(70, span(0, 0.8))),
@@ -591,6 +634,7 @@ suite("timing", () => {
           key: "a",
           opacity: track(0).to(1, span(2, 0.5)),
           at: track([0, 0]).to([10, 0], span(0, 1)),
+          anchor: "top-left",
         }),
       ),
       "wasted-motion",
@@ -603,6 +647,7 @@ suite("timing", () => {
           dot({
             opacity: track(0).to(1, span(2, 0.5)),
             at: track([0, 0]).to([10, 0], span(2, 1)),
+            anchor: "top-left",
           }),
         ),
       ),
@@ -613,7 +658,7 @@ suite("timing", () => {
     const words = track("one").to("two", span(1, 0.1)).to("three", span(2, 0.1));
 
     const swapped = (fill: Paint | Track<Color>) =>
-      made(() => text({ font: mono, size: 12, fill, at: [10, 20] }, words));
+      made(() => text({ font: mono, size: 12, fill, at: [10, 20], anchor: "top-left" }, words));
 
     expect(
       only(swapped(track<Color>("#112233").to("#445566", span(3, 0.5))), "wasted-motion"),
@@ -702,8 +747,8 @@ suite("capabilities and the model alone", () => {
   test("findings come errors first, then warnings, then info, and are the same every time", () => {
     const model = made(() =>
       group([
-        dot({ key: "far", at: [300, 10] }),
-        dot({ key: "cut", at: [192, 10] }),
+        dot({ key: "far", at: [300, 10], anchor: "top-left" }),
+        dot({ key: "cut", at: [192, 10], anchor: "top-left" }),
         dot({ key: "spin", rotate: track(0).to(360, span(0, 2), { curve: ease.linear }).loop(2) }),
       ]),
     );
@@ -724,7 +769,7 @@ suite("capabilities and the model alone", () => {
 
 const rowAStackSChildrenCarriedOverEachOtherOverlap = (offset: number) =>
   made(() =>
-    stack({ key: "row", direction: "row", at: [20, 20] }, [
+    stack({ key: "row", direction: "row", at: [20, 20], anchor: "top-left" }, [
       shape({ key: "a", geometry: rect(10, 10), fill: "#FF0000" }),
       shape({
         key: "b",
@@ -737,7 +782,18 @@ const rowAStackSChildrenCarriedOverEachOtherOverlap = (offset: number) =>
 
 const wrappedAWordWiderThanTheWidthItWrapsTo = (words: string) =>
   made(() =>
-    text({ key: "t", font: mono, size: 10, width: 40, fill: "#FFFFFF", at: [10, 20] }, words),
+    text(
+      {
+        key: "t",
+        font: mono,
+        size: 10,
+        width: 40,
+        fill: "#FFFFFF",
+        at: [10, 20],
+        anchor: "top-left",
+      },
+      words,
+    ),
   );
 
 suite("what the model keeps of how the scene was written", () => {
@@ -768,7 +824,11 @@ suite("describe", () => {
   const model = made(() =>
     group([
       shape({ key: "back", geometry: rect(200, 100), fill: "#FFFFFF" }),
-      group({ key: "row" }, [dot({ at: [10, 10] }), dot({ at: [30, 10] }), dot({ at: [50, 10] })]),
+      group({ key: "row" }, [
+        dot({ at: [10, 10], anchor: "top-left" }),
+        dot({ at: [30, 10], anchor: "top-left" }),
+        dot({ at: [50, 10], anchor: "top-left" }),
+      ]),
       shape({
         key: "ball",
         geometry: circle(5),
@@ -783,6 +843,7 @@ suite("describe", () => {
           size: 12,
           fill: "#000000",
           at: [20, 90],
+          anchor: "top-left",
           opacity: track(0).to(1, span(0.5, 0.5)),
         },
         "A title",
@@ -857,7 +918,13 @@ suite("loop-seam for what enters and stays", () => {
         const b = ref();
 
         return group([
-          shape({ key: "a", ref: a, geometry: rect(30, 20), at: [20, 30], fill: "#336699" }),
+          shape({
+            key: "a",
+            ref: a,
+            geometry: rect(30, 20),
+            at: [20, 30],
+            fill: "#336699",
+          }),
           shape({
             key: "b",
             ref: b,
@@ -885,6 +952,7 @@ suite("describe what is drawn", () => {
           key: "trimmed",
           geometry: line([0, 0], [50, 0]),
           at: [10, 40],
+          anchor: "top-left",
           stroke: { paint: "#222222" },
           trim: [0.5, 0.5],
         }),
@@ -892,6 +960,7 @@ suite("describe what is drawn", () => {
           key: "drawn",
           geometry: line([0, 0], [50, 0]),
           at: [10, 60],
+          anchor: "top-left",
           stroke: { paint: "#222222" },
           trim: track<Vec>([0, 0]).to([0, 1], span(1, 1)),
         }),

@@ -56,7 +56,7 @@ const chalky = (
   );
 
 const cross = ({ at, size }: { readonly at: Vec; readonly size: number }): SceneElement =>
-  group({ offset: at }, [
+  group({ at }, [
     shape({ geometry: line([-size, 0], [size, 0]), stroke: { paint: faint, width: 0.8 } }),
     shape({ geometry: line([0, -size], [0, size]), stroke: { paint: faint, width: 0.8 } }),
     shape({
@@ -87,7 +87,7 @@ const construction = (): SceneElement =>
         shape({
           key: gap,
           geometry: arc({ radius: ground.radius + gap, start: -90 - 24, sweep: 48 }),
-          offset: ground.center,
+          at: ground.center,
           stroke: { paint: faint, width: 1.1, dash: [9, 7] },
           draw: track(0).to(1, span(0.8 + i * 0.3, 1.8), { curve: ease.inOut }),
         }),
@@ -122,7 +122,7 @@ const construction = (): SceneElement =>
 /** The deck: a doubled arc with radial struts and their brackets, turning slowly under the rider. Each stroke is a wide faint pass under a thin bright one, like chalk pressed hard. */
 const deck = (): SceneElement =>
   chalky({ seed: 9, floor: 0.2 }, [
-    group({ offset: ground.center }, [
+    group({ at: ground.center }, [
       group(
         { rotate: track(0).to(-5, span(0, BLUEPRINT), { curve: ease.linear }), origin: "own" },
         [
@@ -161,7 +161,7 @@ const deck = (): SceneElement =>
               }),
               shape({
                 geometry: rect(10, 14, { radius: 1, anchor: "center" }),
-                offset: at(ground.radius - 26),
+                at: at(ground.radius - 26),
                 rotate: deg + 90,
                 stroke: { paint: chalk, width: 1.2 },
               }),
@@ -176,26 +176,47 @@ const deck = (): SceneElement =>
 const notes = (): SceneElement =>
   group({ motion: enter(span(3, 0.8)) }, [
     text(
-      { font: "mono", size: 11, fill: faint, at: [48, 168], letterSpacing: 1.5 },
+      {
+        font: "mono",
+        size: 11,
+        fill: faint,
+        at: [48, 168],
+        anchor: "top-left",
+        letterSpacing: 1.5,
+      },
       "ELEVATION A — PELICAN, SEATED, PEDALLING",
     ),
     text(
-      { font: "mono", size: 10, fill: faint, at: [48, 186], letterSpacing: 1.5 },
+      {
+        font: "mono",
+        size: 10,
+        fill: faint,
+        at: [48, 186],
+        anchor: "top-left",
+        letterSpacing: 1.5,
+      },
       "DATUM +0.00 · PLUMB AT MIDSPAN",
     ),
     text(
-      { font: "mono", size: 10, fill: faint, at: [48, 204], letterSpacing: 1.5 },
+      {
+        font: "mono",
+        size: 10,
+        fill: faint,
+        at: [48, 204],
+        anchor: "top-left",
+        letterSpacing: 1.5,
+      },
       "R = 1500 · ARC 70°",
     ),
-    group({ offset: [W - 300, 630] }, [
+    group({ at: [W - 300, 630] }, [
       shape({ geometry: rect(260, 60), fill: "#10346C", stroke: { paint: faint, width: 1 } }),
       shape({ geometry: line([0, 30], [260, 30]), stroke: { paint: faint, width: 0.7 } }),
       text(
-        { font: "mono", size: 11, fill: chalk, at: [12, 9], letterSpacing: 1 },
+        { font: "mono", size: 11, fill: chalk, at: [12, 9], anchor: "top-left", letterSpacing: 1 },
         "CLAUDE PELICAN 1",
       ),
       text(
-        { font: "mono", size: 10, fill: faint, at: [12, 39], letterSpacing: 1 },
+        { font: "mono", size: 10, fill: faint, at: [12, 39], anchor: "top-left", letterSpacing: 1 },
         "SHEET 1 OF 1 · SCALE 1:1",
       ),
     ]),
@@ -212,15 +233,15 @@ export const blueprint = (): SceneElement =>
     shape({
       key: "horizon",
       geometry: ground.visible(ground.reach),
-      offset: ground.center,
+      at: ground.center,
       stroke: { paint: chalk, width: 2.6 },
     }),
     chalky({ seed: 21, floor: 0.35 }, [
-      group({ offset: [cx, cy] }, [
+      group({ at: [cx, cy] }, [
         group({ motion: ride(ground.visible(70), travel, { turn: true }) }, [
           group(
             {
-              offset: [0, -3],
+              at: [0, -3],
               scale: 1.5,
               origin: "own",
               motion: enter(span(1.4, 1), { from: { opacity: 0 } }),

@@ -141,7 +141,7 @@ describe("culling what holds at opacity 0", () => {
 
   test("a group that sets its own transform gets the toggle on a group around it", () => {
     const placed = emit(() =>
-      group({ at: [5, 5], motion: [exit(span(2, 0.5))] }, [
+      group({ at: [5, 5], anchor: "top-left", motion: [exit(span(2, 0.5))] }, [
         shape({
           geometry: rect(10, 10),
           fill: "#FF0000",

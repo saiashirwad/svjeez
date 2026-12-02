@@ -74,12 +74,12 @@ export default scene(
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
 
-      shape({ geometry: card, at: corner(0), fill: sky }),
+      shape({ geometry: card, at: corner(0), anchor: "top-left", fill: sky }),
       label(0, "gradient shifts"),
 
       group(
         {
-          offset: corner(1),
+          at: corner(1),
           rotate: track(0)
             .to(30, span(0.4, 2), { curve: ease.inOut })
             .to(0, span(3.4, 1.6), { curve: ease.inOut }),
@@ -96,7 +96,7 @@ export default scene(
 
       group(
         {
-          offset: corner(2),
+          at: corner(2),
           mask: (own) =>
             shape({
               geometry: rect(own.width + FEATHER, own.height),
@@ -118,7 +118,7 @@ export default scene(
             geometry: card,
             fill: radial({ center: "top-left", stops: [theme.yellow, theme.red] }),
           }),
-          shape({ geometry: circle(18), offset: [56, 56], fill: theme.background }),
+          shape({ geometry: circle(18), at: [56, 56], fill: theme.background }),
         ],
       ),
       label(2, "masked reveal"),
@@ -126,6 +126,7 @@ export default scene(
       shape({
         geometry: card,
         at: corner(3),
+        anchor: "top-left",
         fill: theme.green,
         opacity: track(0).to(1, span(0.4, 1.2)).set(0, span(2)),
         effects: [blur(track(12).to(1.5, span(0.4, 1.4), { curve: ease.out }))],
@@ -133,6 +134,7 @@ export default scene(
       shape({
         geometry: card,
         at: corner(3),
+        anchor: "top-left",
         fill: theme.green,
         opacity: track(0).to(1, span(1.7, 0.3)).to(0, span(5.4, 0.6)),
       }),
@@ -141,6 +143,7 @@ export default scene(
       shape({
         geometry: card,
         at: corner(4),
+        anchor: "top-left",
         fill: theme.surface,
         stroke: { paint: theme.border, width: 1 },
         scale: track(1)

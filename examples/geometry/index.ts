@@ -57,11 +57,12 @@ export default scene(
         at: track<Vec>([center(0)[0] - 18, MIDDLE - 18])
           .to([center(0)[0] - 48, MIDDLE - 32], span(0.4, 1.4), { curve: ease.inOut })
           .rewind(0.8, { curve: ease.inOut }),
+        anchor: "top-left",
         fill: theme.blue,
       }),
       label(0, "rect grows"),
 
-      group({ offset: center(1) }, [
+      group({ at: center(1) }, [
         shape({
           geometry: arc({ radius: 38, start: -90, sweep: 300 }),
           stroke: { paint: theme.raised, width: 8, cap: "round" },
@@ -75,7 +76,7 @@ export default scene(
       ]),
       label(1, "arc opens"),
 
-      group({ offset: center(2) }, [
+      group({ at: center(2) }, [
         shape({
           geometry: track(star)
             .to(heart, span(0.6, 1.2), { curve: ease.inOut })
@@ -87,7 +88,7 @@ export default scene(
 
       shape({
         geometry: circle(30),
-        offset: center(3),
+        at: center(3),
         stroke: {
           paint: theme.green,
           width: track(2)
@@ -97,10 +98,10 @@ export default scene(
       }),
       label(3, "stroke swells"),
 
-      shape({ geometry: circle(36), offset: center(4), stroke: { paint: theme.raised, width: 6 } }),
+      shape({ geometry: circle(36), at: center(4), stroke: { paint: theme.raised, width: 6 } }),
       shape({
         geometry: circle(36),
-        offset: center(4),
+        at: center(4),
         rotate: -90,
         stroke: { paint: theme.orange, width: 6, cap: "round" },
         trim: track<Vec>([0, 0])

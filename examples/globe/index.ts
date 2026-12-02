@@ -45,10 +45,10 @@ export default scene(
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
-      group({ offset: [656, 270] }, [
+      group({ at: [656, 270] }, [
         shape({
           geometry: circle(RADIUS + 14),
-          offset: [0, 0],
+          at: [0, 0],
           fill: theme.cyan,
           opacity: 0.08,
           effects: [blur(10)],
@@ -74,7 +74,7 @@ export default scene(
           ]),
         ),
       ]),
-      group({ offset: [64, 200] }, [
+      group({ at: [64, 200] }, [
         text(
           { ...label, size: 11, fill: theme.orange, at: [0, 10], anchor: "baseline-left" },
           "21 JUNE 2026",

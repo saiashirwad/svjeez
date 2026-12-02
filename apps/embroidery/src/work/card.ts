@@ -173,7 +173,7 @@ const stagesOf = (
 const lines = (of: Pattern, width: number, cap: boolean, drawn?: Span) =>
   (of.lines ?? []).map((l) =>
     group(
-      { offset: l.at, scale: l.scale, origin: "own" },
+      { at: l.at, scale: l.scale, origin: "own" },
       shape({
         geometry: path.parse(l.d),
         stroke: {
@@ -198,7 +198,7 @@ export const card = (look: CardLook) => {
     () =>
       group([
         [...border, rails, ...inside].map((x) =>
-          group({ offset: x.at }, worked(look.finish, tint(x.patches), x.weave)),
+          group({ at: x.at }, worked(look.finish, tint(x.patches), x.weave)),
         ),
         lines(p, 2.4, true),
       ]),
@@ -286,7 +286,7 @@ export const stitched = (look: CardLook, pace: Pace, masked: boolean) => {
             stroke: { paint: "#FFFFFF", width: Math.round(w.weave.pitch * 12) / 10, join: "round" },
             draw: track(0).to(1, w.needle.at, { curve: ease.linear }),
           });
-          return group({ offset: w.at }, masked ? group({ mask: needle }, silk) : silk);
+          return group({ at: w.at }, masked ? group({ mask: needle }, silk) : silk);
         }),
         lines(p, 2.4, true, masked ? plan.lines : undefined),
       ]),
@@ -299,7 +299,7 @@ export const thumbnail = (pattern: PatternId, finish: Finish, weave: WeaveId) =>
   return scene(
     { size: [600, 530], title: p.name, desc: `${p.name}, in miniature.`, duration: 1 },
     () =>
-      group({ offset: [-60, -110] }, [
+      group({ at: [-60, -110] }, [
         cloth(weave, ground, ...CARD_SIZE),
         worked(finish, tint([...p.fine, ...p.hero]), { pitch: 5, float: 9, seed: 3 }),
         lines(p, 4, false),
@@ -397,7 +397,7 @@ export const heirloom = (layer: (typeof HEIRLOOM)[number], pattern: PatternId, s
               return group({ id }, [
                 shape({
                   geometry: crease,
-                  offset: [1.6, 0.8],
+                  at: [1.6, 0.8],
                   stroke: { paint: alpha(SHADE, 0.26 * wear.strength), width: 1.4 },
                 }),
                 shape({

@@ -328,7 +328,7 @@ const painted = (): SceneElement =>
     }),
     RIDERS.map(({ deg, scale }, i) =>
       group({ key: i, rotate: deg, origin: { frame: [0, 0] } }, [
-        group({ offset: [0, -GROUND], scale, origin: "own" }, [pelican({ look, phase: i * 1.9 })]),
+        group({ at: [0, -GROUND], scale, origin: "own" }, [pelican({ look, phase: i * 1.9 })]),
       ]),
     ),
     CHIPS.map((chip, i) =>
@@ -344,7 +344,7 @@ const painted = (): SceneElement =>
       group({ key: `crack-${i}` }, [
         shape({
           geometry: spline(points),
-          offset: [0.8, 0.9],
+          at: [0.8, 0.9],
           stroke: { paint: alpha("#F7C79A", 0.35), width: 0.7, cap: "round" },
         }),
         shape({
@@ -372,7 +372,7 @@ const backdrop = (): SceneElement =>
 export const pottery = (): SceneElement =>
   group([
     backdrop(),
-    group({ offset: [cx, cy] }, [
+    group({ at: [cx, cy] }, [
       clay(),
       rules(),
       painted(),
@@ -402,7 +402,7 @@ export const pottery = (): SceneElement =>
     shape({
       key: "horizon",
       geometry: vase.visible(vase.reach),
-      offset: vase.center,
+      at: vase.center,
       stroke: { paint: "#E8B98A", width: 1.6 },
     }),
     shape({

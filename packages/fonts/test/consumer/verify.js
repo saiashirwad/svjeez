@@ -21,7 +21,7 @@ try {
 
   const svg = emitSvg(
     scene({ size: [200, 60], duration: 1, title: "Hello" }, () =>
-      text({ at: [10, 10], font: geist, size: 24, fill: "#000000" }, "Hello"),
+      text({ at: [10, 10], anchor: "top-left", font: geist, size: 24, fill: "#000000" }, "Hello"),
     ),
   );
 

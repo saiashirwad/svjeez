@@ -86,7 +86,7 @@ const revenue = ({ name, bars, change }: Quarter): SceneElement =>
     }),
     group({ key: "badge" }, [
       change === ""
-        ? shape({ key: "shape", geometry: circle(14), offset: [520, 110], fill: theme.raised })
+        ? shape({ key: "shape", geometry: circle(14), at: [520, 110], fill: theme.raised })
         : shape({
             key: "shape",
             geometry: rect(96, 40, { radius: 10 }),

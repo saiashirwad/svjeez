@@ -338,7 +338,13 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
       offset += s.tasks.length;
 
       return group({ key: `section-${i}` }, [
-        i % 2 === 0 && shape({ key: "band", geometry: rect(total, h), at: [0, y], fill: band }),
+        i % 2 === 0 &&
+          shape({
+            key: "band",
+            geometry: rect(total, h),
+            at: [0, y],
+            fill: band,
+          }),
         s.label !== "" &&
           text(
             {
@@ -454,6 +460,7 @@ export function gantt(spec: GanttSpec, options: GanttOptions): Gantt {
         key: "bar",
         geometry: when ? track(barOf(0)).to(barOf(w), when, { curve: ease.linear }) : barOf(w),
         at: [x0, y],
+        anchor: "top-left",
         fill: c.fill,
         stroke: { paint: c.stroke, width: 1 },
       }),

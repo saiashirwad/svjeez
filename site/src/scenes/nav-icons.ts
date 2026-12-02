@@ -58,7 +58,7 @@ export const github = scene({ size: [28, 28], duration: D, title: "GitHub", stil
 
   return group([
     group(
-      { offset: [14, 26], origin: "at", rotate: wave },
+      { at: [14, 26], origin: "at", rotate: wave },
       shape({ geometry: moved(octocat, [2 - 14, 3 - 26]), fill: page.ink }),
     ),
     shape({
@@ -89,7 +89,7 @@ export const sun = scene({ size: [24, 24], duration: D, title: "Light", still: f
     }),
     shape({
       geometry: circle(4),
-      offset: [12, 12],
+      at: [12, 12],
       origin: "center",
       stroke,
       scale: track(1)
@@ -114,7 +114,7 @@ export const moon = scene({ size: [24, 24], duration: D, title: "Dark", still: f
 
   return group([
     group(
-      { offset: [12, 20], origin: "at", rotate: rock },
+      { at: [12, 20], origin: "at", rotate: rock },
       shape({
         geometry: moved(crescent, [-12, -20]),
         stroke: { paint: page.ink, width: 1.8, join: "round" },
@@ -144,12 +144,12 @@ export const system = scene({ size: [24, 24], duration: D, title: "System", stil
   const ink = { paint: page.ink, width: 1.8, cap: "round" } as const;
 
   return group([
-    group({ offset: rise }, [
+    group({ at: rise }, [
       shape({
         geometry: path.parse("M12 4V0.5"),
         stroke: { paint: "#E3A100", width: 1.6, cap: "round" },
       }),
-      shape({ geometry: circle(1.6), offset: [12, 0.8], fill: GOLD }),
+      shape({ geometry: circle(1.6), at: [12, 0.8], fill: GOLD }),
     ]),
     shape({
       geometry: moved(rect(18, 12.5, { radius: 2 }), [3, 4]),

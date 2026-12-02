@@ -82,6 +82,8 @@ interface Note {
   readonly anchor?: Anchor;
   readonly arranged?: true;
   readonly placed: boolean;
+  /** Its `at` was not written: an `anchor` alone puts the node at [0, 0]. */
+  readonly implied?: boolean;
   readonly framed?: true;
   readonly still?: true;
   readonly kind: Kind;
@@ -215,7 +217,7 @@ interface Written {
   readonly rotate?: unknown;
   readonly skew?: unknown;
   readonly at?: unknown;
-  readonly offset?: unknown;
+  readonly implied?: boolean;
   readonly still?: boolean;
   readonly anchor?: TextAnchorPlace;
   readonly origin?: Origin | undefined;
@@ -296,7 +298,7 @@ export const note = (
 ): void => {
   const { ref } = props;
   const { names } = into;
-  const point = props.at ?? props.offset;
+  const point = props.at;
   const pose = poseOf(props);
 
   if (ref) {
@@ -329,11 +331,13 @@ export const note = (
 
   into.nodes.set(key, {
     ...(isAnchor(point) && { anchor: point }),
-    placed: props.at !== undefined || props.offset !== undefined,
-    ...(props.offset !== undefined && { framed: true }),
+    placed: props.at !== undefined,
+    ...(props.implied && { implied: true }),
+    ...(props.at !== undefined &&
+      (props.anchor === undefined || props.anchor === "origin") && { framed: true }),
     ...(props.still && { still: true }),
     kind,
-    ...(props.anchor !== undefined && { pin: props.anchor }),
+    ...(props.anchor !== undefined && props.anchor !== "origin" && { pin: props.anchor }),
     origin: props.origin,
     ...(pose && { pose }),
     ...(settle && { settle }),
@@ -487,7 +491,7 @@ export const clippedBox = (box: Box, clip: SceneNode["clip"]): Box => {
  * - a place name, such as `"center"` (the default) or `"topLeft"`, on the node's box
  * - `[x, y]` measured from the box's top-left
  * - `"at"` for the point its `at` places
- * - `"own"` for the node's own `[0, 0]`, wherever its `offset` puts it
+ * - `"own"` for the node's own `[0, 0]`, wherever its `at` puts it
  * - `{ own: [x, y] }` for a point in the node's own coordinates
  * - `{ frame: [x, y] }` for a point in the parent's coordinates
  */
@@ -548,7 +552,7 @@ export const originOf = (
 
   if (!Object.hasOwn(PLACES, origin)) {
     throw new SceneError(
-      `origin on ${names.named(key)} takes a place, one of ${PLACE_LIST}, a point measured from its box's top-left, such as [20, 0], "own" for its own [0, 0] (where its offset puts it), { own: [x, y] } in its own coordinates, { frame: [x, y] } in its parent's coordinates, or "at" for the point its at places, got ${JSON.stringify(origin)}.`,
+      `origin on ${names.named(key)} takes a place, one of ${PLACE_LIST}, a point measured from its box's top-left, such as [20, 0], "own" for its own [0, 0] (where its at puts it), { own: [x, y] } in its own coordinates, { frame: [x, y] } in its parent's coordinates, or "at" for the point its at places, got ${JSON.stringify(origin)}.`,
       undefined,
       names.whereOf(key),
     );
@@ -1347,12 +1351,10 @@ const placedInside = (names: Names, key: string, note: Note | undefined, label: 
     );
   }
 
-  if (note?.placed) {
-    const prop = note.framed ? "offset" : "at";
-
+  if (note?.placed && !note.implied) {
     throw new SceneError(
-      `${names.named(key)} has its own ${prop}, but the ${label} it sits in places it.`,
-      `Drop its ${prop}; to nudge it, give it a motion layer with an offset.`,
+      `${names.named(key)} has its own at, but the ${label} it sits in places it.`,
+      "Drop its at; to nudge it, give it a motion layer with an offset.",
       names.whereOf(key),
     );
   }

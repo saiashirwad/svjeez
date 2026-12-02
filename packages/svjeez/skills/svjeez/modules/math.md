@@ -19,7 +19,7 @@ npm install @svjeez/math svjeez
   - Color sub-expressions with `\textcolor{name}{...}` plus `colors: { name: theme.blue }`.
   - Name sub-expressions with `\cssId{name}{...}`: inspect sizes ahead of time via `tex.measure(src, { size }).part("name")`, and pin callouts with `ref()` (`eq.part("name").bottom` + `at` + `anchor: "top"`).
   - `draw: track(0).to(1, span(...))` strokes each glyph on then fills it.
-- **Coordinate planes (`plane()`):** Math coordinates have **y up**. `plane({ x: [min, max], y: [min, max], size: [w, h] })` returns pure geometry builders (`plot`, `parametric`, `area`, `riemann`, `tangent`, `secant`, `vector`, `polygon`, `segment`, `grid`, `axes`). Place `axes({ plane: p, ... })` and plotted `shape()`s inside the same `group({ offset: [x, y] }, [...])`.
+- **Coordinate planes (`plane()`):** Math coordinates have **y up**. `plane({ x: [min, max], y: [min, max], size: [w, h] })` returns pure geometry builders (`plot`, `parametric`, `area`, `riemann`, `tangent`, `secant`, `vector`, `polygon`, `segment`, `grid`, `axes`). Place `axes({ plane: p, ... })` and plotted `shape()`s inside the same `group({ at: [x, y] }, [...])`.
 - **Linear transformations:** `const shear = base.transform([[1, 0.4], [0, 1]])` preserves grid/polygon topology so `track(base.grid(1)).to(shear.grid(1), span)` tweens smoothly.
 - **Constructions are in pixel space (y down):** `compass`, `crossings`, `meet`, `midpoint`, `angle`, `rightAngle`, `brace`, `ticks`, `foot`, `bisect`, `extend`, `distance` operate on pixel `Vec`s. Positive `compass` `sweep` is clockwise on screen; convert plane coordinates with `p.point([x, y])`.
 
@@ -53,7 +53,7 @@ export default scene(
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
-      group({ offset: [40, 90] }, [
+      group({ at: [40, 90] }, [
         axes({
           plane: graph,
           ticks: [1, 2],

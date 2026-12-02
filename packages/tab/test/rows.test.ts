@@ -40,7 +40,7 @@ const boxes = (props: TabProps, rows: boolean) => {
         Object.entries(
           boxesOf(
             scene({ size: [width, row.height], title: "Row", duration: 1 }, () =>
-              group({ offset: [0, -row.top] }, [row.draw()]),
+              group({ at: [0, -row.top] }, [row.draw()]),
             ),
           ),
         ).map(([path, box]) => [path, { ...box, y: box.y + row.top }] as const),

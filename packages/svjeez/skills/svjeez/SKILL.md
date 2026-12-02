@@ -24,8 +24,8 @@ A scene is **done** only when `svjeez check` reports **0 errors and 0 warnings**
 - **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `rig`. Factories with optional props can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ size, fill }, ...)`; styled spans use `run(...)` inside it, and `typed(...)` / `count(...)` go anywhere in it, next to strings and runs: `text({ size }, [run({ fill: green }, "$ "), typed("ship deploy", t.type)])`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
 - **Fonts are set once, by role:** `scene({ fonts: { sans: await google("Inter"), mono: await google("JetBrains Mono") } })`. `text({ size })` sets in `sans`; `text({ font: "mono", size })` picks a role (a font value also works). An undefined role is a `SceneError`. With no `fonts` (or `fonts: "system"`) nothing is embedded and text uses the system stacks with estimated widths. Embedded fonts are always subset to the glyphs the scene draws; load every weight/italic you use. A character the font lacks falls back to the system font with a `missing-glyph` check warning.
 - **Colors are hex or tokens:** `#rgb`, `#rrggbb`, `#rrggbbaa`, or `tokens({ light, dark })` (pass as `scene({ theme })`). Derive with `mix(from, to, progress)` and `alpha(c, 0..1)`; `scheme: "light" | "dark"` shows a node in one scheme only.
-- **Coordinates:** Top-left origin `[0, 0]`, y down. `offset` moves the node's own `[0, 0]`; `at` + `anchor` pins its bounding box. Use `at` or `offset`, never both.
-- **Layout:** `stack`, `grid`, `center`, `align` place children. Omit `at`/`offset` on layout children; nudge via `motion: { offset }`.
+- **Coordinates:** Top-left origin `[0, 0]`, y down. `at` puts a point of the node somewhere (default `[0, 0]`); `anchor` says which point: `"origin"` (default: the node's own `[0, 0]`, so `circle` is centered on `at` and `text` starts on its baseline) or a box point such as `"center"` or `"top-left"`. `circle({ r: 6, at: [120, 80] })`, `rect({ size: [80, 30], at: [400, 225], anchor: "center" })`.
+- **Layout:** `stack`, `grid`, `center`, `align` place children. Omit `at`/`anchor` on layout children; nudge via `motion: { offset }`.
 
 Organic shapes (brush, limb, rig, scatter) with cost table, textures/noise/layers/relief, gradients, transforms/clips/refs, components/context, geometry, and full layout details: see [reference.md](reference.md).
 
@@ -40,7 +40,7 @@ const t = timeline({ type: 2.6, build: 3, done: 2 }, { gap: 0.4 });
 
 scene({ size: [800, 450], title: "Demo", timeline: t, still: t.build }, () => [
   shape({ geometry: rect(80, 40), fill: "#0A6CFF", opacity: shown(t.build) }), // fades in and out with the stage
-  shape({ geometry: rect(80, 40), fill: "#C2185B", offset: track<Vec>([0, 0]).to([200, 0], t.build.at(0.5, 1)) }),
+  shape({ geometry: rect(80, 40), fill: "#C2185B", at: track<Vec>([0, 0]).to([200, 0], t.build.at(0.5, 1)) }),
   shape({ geometry: rect(80, 40), fill: "#1A7F37", motion: enter(t.done) }),
 ]);
 ```

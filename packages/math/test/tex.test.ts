@@ -133,7 +133,7 @@ describe("tex()", () => {
 
   test("sits in a stack() like any node", () => {
     const model = made(() =>
-      stack({ direction: "row", gap: 10, at: [10, 10] }, [
+      stack({ direction: "row", gap: 10, at: [10, 10], anchor: "top-left" }, [
         shape({ key: "left", geometry: rect(20, 20), fill: "#000000" }),
         tex({ key: "eq", size: 30, fill: "#000000", source: "x^2" }),
       ]),

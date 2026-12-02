@@ -313,10 +313,10 @@ describe("runs", () => {
     expect(
       boxesOf(
         made(() =>
-          text({ key: "t", font: space, size: 10, fill: "#000000", at: [5, 50] }, [
-            "a ",
-            run({ font: abeezee }, "b"),
-          ]),
+          text(
+            { key: "t", font: space, size: 10, fill: "#000000", at: [5, 50], anchor: "top-left" },
+            ["a ", run({ font: abeezee }, "b")],
+          ),
         ),
       ).t!.y,
     ).toBeCloseTo(50);
@@ -483,6 +483,7 @@ const strokedTextStrokes = (stroke: Partial<TextStrokeProps>, props: { scale?: n
       size: 20,
       fill: "#000000",
       at: [50, 50],
+      anchor: "top-left",
       stroke: { paint: "#ff0000", ...stroke },
       ...props,
     },
@@ -595,10 +596,10 @@ describe("text along an outline", () => {
     expect(out).toMatch(/<textPath href="#\w+" startOffset="90">Hi<\/textPath>/);
   });
 
-  test("writes the node's placement into the path, which a textPath reads untransformed", () => {
-    const out = emit(alongTextAlongAnOutline({ offset: [30, 20] }));
+  test("puts the start of the path at at, which a textPath reads untransformed", () => {
+    const out = emit(alongTextAlongAnOutline({ at: [30, 20] }));
 
-    expect(out).toMatch(/<defs>\s*<path d="M30 70L210 70" id="\w+"\/>\s*<\/defs>/);
+    expect(out).toMatch(/<defs>\s*<path d="M30 20L210 20" id="\w+"\/>\s*<\/defs>/);
   });
 
   test("a start track animates startOffset", () => {

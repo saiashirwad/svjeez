@@ -22,7 +22,7 @@ const pair = [
 describe("slot()", () => {
   test("takes its width by height in a layout, and marks its group with its name and box", () => {
     const model = made(() =>
-      stack({ key: "column", at: [10, 20], gap: 5 }, [
+      stack({ key: "column", at: [10, 20], anchor: "top-left", gap: 5 }, [
         shape({ key: "bar", geometry: rect(30, 10), fill: "#ff0000" }),
         slot({ key: "fx", name: "fx", width: 80, height: 50 }, fallback),
       ]),
@@ -54,7 +54,18 @@ describe("slot()", () => {
 
     const model = made(() =>
       group([
-        slot({ ref: box, key: "fx", name: "fx", width: 80, height: 40, at: [100, 60] }, fallback),
+        slot(
+          {
+            ref: box,
+            key: "fx",
+            name: "fx",
+            width: 80,
+            height: 40,
+            at: [100, 60],
+            anchor: "top-left",
+          },
+          fallback,
+        ),
         arrow({ key: "arrow", from: [10, 80], to: box.left, stroke: { paint: "#000000" } }),
       ]),
     );

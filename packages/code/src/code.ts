@@ -126,6 +126,7 @@ export const code = component<CodeProps>({
             size,
             fill: palette.plain,
             at: [col === 0 ? 0 : face.measure(before, size), line * lineHeight * size],
+            anchor: "top-left",
             clip:
               when &&
               ((box) =>

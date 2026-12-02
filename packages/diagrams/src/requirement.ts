@@ -268,6 +268,7 @@ export function requirementDiagram<
           key: "ring",
           geometry: rect(2 * RING, 2 * RING, { radius: RING }),
           at: [round(cx - RING), round(cy - RING)],
+          anchor: "top-left",
           fill: l.colors.background,
           stroke: mark,
         }),
@@ -316,7 +317,7 @@ export function requirementDiagram<
         }
         const tint = l.tint(c.role);
 
-        return group({ key: c.id, offset: [round(b.x), round(b.y)], motion: at && pop(at) }, [
+        return group({ key: c.id, at: [round(b.x), round(b.y)], motion: at && pop(at) }, [
           group({ key: "fill", clip: rect(b.w, b.h, { radius: 6 }) }, [
             shape({ key: "body", geometry: rect(b.w, b.h), fill: l.wash(c.role, 0.05) }),
             shape({ key: "head", geometry: rect(b.w, c.head), fill: l.wash(c.role, 0.22) }),

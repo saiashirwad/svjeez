@@ -199,6 +199,7 @@ export default scene(
       stack(
         {
           at: [1, 1],
+          anchor: "top-left",
           gap: 16,
           padding: 20,
           radius: 20,

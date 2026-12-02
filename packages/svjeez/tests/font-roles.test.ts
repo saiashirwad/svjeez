@@ -27,8 +27,8 @@ describe("fonts by role", () => {
       made("system", () =>
         group([
           text({ size: 14, fill: "#000000" }, "a"),
-          text({ font: "serif", size: 14, fill: "#000000", at: [0, 20] }, "b"),
-          text({ font: "mono", size: 14, fill: "#000000", at: [0, 40] }, "c"),
+          text({ font: "serif", size: 14, fill: "#000000", at: [0, 20], anchor: "top-left" }, "b"),
+          text({ font: "mono", size: 14, fill: "#000000", at: [0, 40], anchor: "top-left" }, "c"),
         ]),
       ),
     );
@@ -43,7 +43,7 @@ describe("fonts by role", () => {
       made({ sans, mono }, () =>
         group([
           text({ size: 14, fill: "#000000" }, "ab"),
-          text({ font: "mono", size: 9, fill: "#000000", at: [0, 30] }, "cd"),
+          text({ font: "mono", size: 9, fill: "#000000", at: [0, 30], anchor: "top-left" }, "cd"),
         ]),
       ),
     );

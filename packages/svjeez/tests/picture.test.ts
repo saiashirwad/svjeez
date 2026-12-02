@@ -325,7 +325,7 @@ describe("picture()", () => {
   });
 
   test("the picture's bytes go in as its data URI", () => {
-    expect(emitPicture(() => picture({ src: photo, at: [10, 20] }))).toContain(
+    expect(emitPicture(() => picture({ src: photo, at: [10, 20], anchor: "top-left" }))).toContain(
       `href="${photo.href}"`,
     );
   });

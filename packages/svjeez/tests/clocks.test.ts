@@ -613,7 +613,7 @@ const slotted = () =>
             },
           },
           [
-            slot({ name: "field", width: 80, height: 50, at: [20, 30] }, [
+            slot({ name: "field", width: 80, height: 50, at: [20, 30], anchor: "top-left" }, [
               shape({ geometry: rect(80, 50), fill: "#00aa00" }),
             ]),
           ],

@@ -420,7 +420,7 @@ const travel = track(0.455).to(0.462, span(0, SUN), { curve: ease.linear });
 export const sun = (): SceneElement =>
   group([
     sky(),
-    group({ offset: [cx, cy] }, [
+    group({ at: [cx, cy] }, [
       turning(),
       limb(),
       spicules(),
@@ -431,8 +431,8 @@ export const sun = (): SceneElement =>
           }),
         },
         [
-          group({ offset: [0, 2], scale: 1.15, origin: "own" }, [
-            group({ offset: [0.9, 1.4], opacity: 0.75 }, [pelican({ look: rim })]),
+          group({ at: [0, 2], scale: 1.15, origin: "own" }, [
+            group({ at: [0.9, 1.4], opacity: 0.75 }, [pelican({ look: rim })]),
             pelican({ look }),
           ]),
         ],

@@ -22,7 +22,7 @@ import {
   track,
 } from "svjeez";
 import type { SceneElement, ShapeProps, StrokeProps, Vec } from "svjeez";
-import { boxesOf, describe as described, hitTest, isLane } from "svjeez/render";
+import { boxesOf, describe as described, emitSvg, hitTest, isLane } from "svjeez/render";
 import type { Model } from "svjeez/render";
 import { fontFixture } from "../../../fixtures/fonts";
 
@@ -45,8 +45,19 @@ describe("at places the anchor point of the box", () => {
   test("a shape's box goes top-left at at, whatever its geometry, anchor names another point, and with no at it stays where its geometry is", () => {
     const found = boxes(() =>
       group([
-        shape({ fill: "#000000", key: "rect", geometry: rect(20, 10), at: [10, 10] }),
-        shape({ fill: "#000000", key: "circle", geometry: circle(5), at: [10, 10] }),
+        shape({
+          fill: "#000000",
+          key: "rect",
+          geometry: rect(20, 10),
+          at: [10, 10],
+        }),
+        shape({
+          fill: "#000000",
+          key: "circle",
+          geometry: circle(5),
+          at: [10, 10],
+          anchor: "top-left",
+        }),
         shape({
           fill: "#000000",
           key: "centered",
@@ -93,7 +104,7 @@ describe("at places the anchor point of the box", () => {
     const found = boxes(() =>
       group([
         shape({ fill: "#000000", key: "kept", geometry: curve }),
-        shape({ fill: "#000000", key: "placed", geometry: curve, at: [0, 0] }),
+        shape({ fill: "#000000", key: "placed", geometry: curve, at: [0, 0], anchor: "top-left" }),
         shape({ fill: "#000000", key: "line", geometry: line([10, 50], [90, 50]) }),
         shape({
           fill: "#000000",
@@ -124,7 +135,10 @@ describe("at places the anchor point of the box", () => {
 
     const model = made(() =>
       group([
-        text({ key: "top", font: mono, size: 10, at: [10, 20], fill: "#000000" }, "Hi"),
+        text(
+          { key: "top", font: mono, size: 10, at: [10, 20], anchor: "top-left", fill: "#000000" },
+          "Hi",
+        ),
         text(
           {
             key: "base",
@@ -178,17 +192,47 @@ describe("at places the anchor point of the box", () => {
     const found = boxes(() =>
       group([
         picture({ key: "image", src: pic, at: [10, 10], anchor: "center" }),
-        group({ key: "group", at: [20, 30] }, [
-          shape({ fill: "#000000", key: "a", geometry: rect(10, 10), at: [5, 5] }),
-          shape({ fill: "#000000", key: "b", geometry: rect(10, 10), at: [35, 15] }),
+        group({ key: "group", at: [20, 30], anchor: "top-left" }, [
+          shape({
+            fill: "#000000",
+            key: "a",
+            geometry: rect(10, 10),
+            at: [5, 5],
+          }),
+          shape({
+            fill: "#000000",
+            key: "b",
+            geometry: rect(10, 10),
+            at: [35, 15],
+          }),
         ]),
-        group({ key: "framed", offset: [20, 30] }, [
-          shape({ fill: "#000000", key: "a", geometry: rect(10, 10), at: [5, 5] }),
-          shape({ fill: "#000000", key: "b", geometry: rect(10, 10), at: [35, 15] }),
+        group({ key: "framed", at: [20, 30] }, [
+          shape({
+            fill: "#000000",
+            key: "a",
+            geometry: rect(10, 10),
+            at: [5, 5],
+          }),
+          shape({
+            fill: "#000000",
+            key: "b",
+            geometry: rect(10, 10),
+            at: [35, 15],
+          }),
         ]),
         group({ key: "middle", at: [100, 50], anchor: "center" }, [
-          shape({ fill: "#000000", key: "a", geometry: rect(10, 10), at: [5, 5] }),
-          shape({ fill: "#000000", key: "b", geometry: rect(10, 10), at: [35, 15] }),
+          shape({
+            fill: "#000000",
+            key: "a",
+            geometry: rect(10, 10),
+            at: [5, 5],
+          }),
+          shape({
+            fill: "#000000",
+            key: "b",
+            geometry: rect(10, 10),
+            at: [35, 15],
+          }),
         ]),
       ]),
     );
@@ -301,6 +345,7 @@ describe("a box is what the shape paints", () => {
           key: "s",
           geometry: rect(20, 10),
           at: [10, 10],
+          anchor: "top-left",
           stroke: { paint: "#000000", width: 4 },
         }),
       ).s,
@@ -357,7 +402,7 @@ describe("a box is what the shape paints", () => {
 
   test("a stack places painted boxes, so a gap of 0 never overlaps", () => {
     const found = boxes(() =>
-      stack({ key: "col", gap: 0, at: [10, 10] }, [
+      stack({ key: "col", gap: 0, at: [10, 10], anchor: "top-left" }, [
         shape({ key: "a", geometry: rect(20, 10), stroke: { paint: "#000000", width: 2 } }),
         shape({ key: "b", geometry: rect(20, 10), stroke: { paint: "#000000", width: 2 } }),
       ]),
@@ -377,6 +422,7 @@ describe("a box is what the shape paints", () => {
           ref: card,
           geometry: rect(40, 20),
           at: [10, 10],
+          anchor: "top-left",
           stroke: { paint: "#000000", width: 6 },
         }),
         shape({
@@ -403,7 +449,13 @@ describe("tracks move the anchor point", () => {
       const dot = track<Vec>([20, 20]).to([100, 50], one).to(pin.center, two);
 
       return group([
-        shape({ fill: "#000000", key: "pin", ref: pin, geometry: rect(20, 20), at: [150, 10] }),
+        shape({
+          fill: "#000000",
+          key: "pin",
+          ref: pin,
+          geometry: rect(20, 20),
+          at: [150, 10],
+        }),
         shape({ fill: "#000000", key: "dot", geometry: circle(5), at: dot, anchor: "center" }),
       ]);
     });
@@ -425,6 +477,7 @@ describe("tracks move the anchor point", () => {
       return shape({
         key: "mark",
         at: mark,
+        anchor: "top-left",
         geometry: path().moveTo([40, 40]).lineTo([60, 50]),
         stroke: { paint: "#000000", width: 0 },
       });
@@ -445,7 +498,12 @@ describe("morph and describe follow the rule", () => {
   test("a node whose anchor changes between states moves so each state's anchor point is where it says", () => {
     const model = made(() =>
       morph(
-        shape({ fill: "#000000", key: "dot", geometry: rect(10, 10), at: [50, 50] }),
+        shape({
+          fill: "#000000",
+          key: "dot",
+          geometry: rect(10, 10),
+          at: [50, 50],
+        }),
         shape({
           fill: "#000000",
           key: "dot",
@@ -469,7 +527,12 @@ describe("morph and describe follow the rule", () => {
         ]),
         group({ key: "g", at: [100, 50], anchor: "center" }, [
           shape({ fill: "#000000", key: "a", geometry: rect(10, 10) }),
-          shape({ fill: "#000000", key: "b", geometry: rect(10, 10), at: [30, 0] }),
+          shape({
+            fill: "#000000",
+            key: "b",
+            geometry: rect(10, 10),
+            at: [30, 0],
+          }),
         ]),
         span(0, 1),
       ),
@@ -487,6 +550,7 @@ describe("morph and describe follow the rule", () => {
             key: "card",
             geometry: rect(40, 20),
             at: [30, 20],
+            anchor: "top-left",
             fill: "#FF0000",
             stroke: { paint: "#000000", width: 2 },
           }),
@@ -527,7 +591,13 @@ describe("the nine places", () => {
 
     const found = boxes(() =>
       group([
-        shape({ key: "card", ref: card, geometry: rect(40, 20), at: [60, 30], fill: "#000000" }),
+        shape({
+          key: "card",
+          ref: card,
+          geometry: rect(40, 20),
+          at: [60, 30],
+          fill: "#000000",
+        }),
         ...PLACES.map(([place, property]) =>
           shape({
             key: place,
@@ -580,7 +650,7 @@ const buildOwnFollowsAnAnimatedOffset = () =>
   group(
     {
       key: "g",
-      offset: track<Vec>([0, 0]).to([100, 50], span(0, 2), { curve: ease.linear }),
+      at: track<Vec>([0, 0]).to([100, 50], span(0, 2), { curve: ease.linear }),
       scale: 2,
       origin: "own",
     },
@@ -601,6 +671,7 @@ describe("origin is named on the box, as anchor is", () => {
           key: "circle",
           geometry: circle(5),
           at: [50, 50],
+          anchor: "top-left",
           fill: "#000000",
           origin: [0, 0],
         }),
@@ -635,7 +706,7 @@ describe("origin is named on the box, as anchor is", () => {
   test('"at" turns around the point at places: a group\'s [0, 0], or its anchor', () => {
     const found = originsOriginIsNamedOnTheBoxAsAnchorIs(() =>
       group([
-        group({ key: "frame", offset: [40, 40], origin: "at" }, [
+        group({ key: "frame", at: [40, 40], origin: "at" }, [
           shape({ geometry: rect(30, 10), at: [10, 10], fill: "#000000" }),
         ]),
         group({ key: "anchored", at: [40, 40], anchor: "bottom-right", origin: "at" }, [
@@ -655,7 +726,7 @@ describe("origin is named on the box, as anchor is", () => {
           stroke: { paint: "#000000" },
           origin: "at",
         }),
-        stack({ key: "row", at: [20, 20], origin: "at", gap: 4 }, [
+        stack({ key: "row", at: [20, 20], anchor: "top-left", origin: "at", gap: 4 }, [
           shape({ geometry: rect(10, 10), fill: "#000000" }),
           shape({ geometry: rect(10, 10), fill: "#000000" }),
         ]),
@@ -668,8 +739,13 @@ describe("origin is named on the box, as anchor is", () => {
     expect(found.row).toEqual([20, 20]);
 
     const turned = boxes(() =>
-      group({ key: "arm", offset: [100, 100], rotate: 90, origin: "at" }, [
-        shape({ key: "bar", geometry: rect(40, 4), at: [0, -2], fill: "#000000" }),
+      group({ key: "arm", at: [100, 100], rotate: 90, origin: "at" }, [
+        shape({
+          key: "bar",
+          geometry: rect(40, 4),
+          at: [0, -2],
+          fill: "#000000",
+        }),
       ]),
     );
 
@@ -678,7 +754,7 @@ describe("origin is named on the box, as anchor is", () => {
 
   test('"own" pivots around the node\'s own [0, 0], where its offset puts it', () => {
     const scaled = boxes(() =>
-      group({ key: "g", offset: [100, 100], scale: 2, origin: "own" }, [
+      group({ key: "g", at: [100, 100], scale: 2, origin: "own" }, [
         shape({ key: "r", geometry: rect(20, 20), fill: "#000000" }),
       ]),
     );
@@ -686,8 +762,13 @@ describe("origin is named on the box, as anchor is", () => {
     expect(scaled["g/r"]).toEqual([100, 100, 40, 40]);
 
     const turned = boxes(() =>
-      group({ key: "arm", offset: [100, 100], rotate: 90, origin: "own" }, [
-        shape({ key: "bar", geometry: rect(40, 4), at: [0, -2], fill: "#000000" }),
+      group({ key: "arm", at: [100, 100], rotate: 90, origin: "own" }, [
+        shape({
+          key: "bar",
+          geometry: rect(40, 4),
+          at: [0, -2],
+          fill: "#000000",
+        }),
       ]),
     );
 
@@ -710,7 +791,7 @@ describe("origin is named on the box, as anchor is", () => {
 
   test("{ own: [x, y] } pivots around a point in the node's own coordinates", () => {
     const found = boxes(() =>
-      group({ key: "g", offset: [100, 100], scale: 2, origin: { own: [5, 5] } }, [
+      group({ key: "g", at: [100, 100], scale: 2, origin: { own: [5, 5] } }, [
         shape({ key: "r", geometry: rect(20, 20), fill: "#000000" }),
       ]),
     );
@@ -727,7 +808,14 @@ describe("origin is named on the box, as anchor is", () => {
 
   test("a turn around the center keeps a circle where it is", () => {
     const found = boxes(() =>
-      shape({ key: "dot", geometry: circle(5), at: [20, 20], rotate: 180, fill: "#000000" }),
+      shape({
+        key: "dot",
+        geometry: circle(5),
+        at: [20, 20],
+        anchor: "top-left",
+        rotate: 180,
+        fill: "#000000",
+      }),
     );
 
     expect(found.dot).toEqual([20, 20, 10, 10]);
@@ -738,7 +826,7 @@ describe("origin is named on the box, as anchor is", () => {
       // @ts-expect-error: "middle" is not a place.
       made(() => shape({ key: "s", geometry: rect(10, 10), fill: "#000000", origin: "middle" })),
     ).toThrow(
-      'origin on shape() "s" takes a place, one of "top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right", a point measured from its box\'s top-left, such as [20, 0], "own" for its own [0, 0] (where its offset puts it), { own: [x, y] } in its own coordinates, { frame: [x, y] } in its parent\'s coordinates, or "at" for the point its at places, got "middle".',
+      'origin on shape() "s" takes a place, one of "top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right", a point measured from its box\'s top-left, such as [20, 0], "own" for its own [0, 0] (where its at puts it), { own: [x, y] } in its own coordinates, { frame: [x, y] } in its parent\'s coordinates, or "at" for the point its at places, got "middle".',
     );
   });
 });
@@ -772,24 +860,7 @@ describe("errors say what to write", () => {
     );
   });
 
-  test("offset moves any node's own [0, 0]: a circle, a text's own top-left, an image's corner", () => {
-    const found = boxes(() =>
-      group([
-        shape({ key: "dot", fill: "#000000", geometry: circle(5), offset: [120, 44] }),
-        shape({ key: "box", fill: "#000000", geometry: rect(10, 10), offset: [20, 30] }),
-        picture({ key: "image", src: pic, offset: [7, 9] }),
-        text({ key: "t", font: mono, size: 10, fill: "#000000", offset: [10, 50] }, "Hi"),
-      ]),
-    );
-
-    expect(found.dot).toEqual([115, 39, 10, 10]);
-    expect(found.box).toEqual([20, 30, 10, 10]);
-    expect(found.image).toEqual([7, 9, 40, 20]);
-    expect(found.t![0]).toBeCloseTo(10);
-    expect(found.t![1]).toBeCloseTo(50);
-  });
-
-  test("offset follows a track, and one that goes to an anchor", () => {
+  test("at follows a track, and one that goes to an anchor", () => {
     const target = ref();
 
     const model = made(() =>
@@ -799,13 +870,13 @@ describe("errors say what to write", () => {
           ref: target,
           fill: "#000000",
           geometry: rect(10, 10),
-          offset: [100, 40],
+          at: [100, 40],
         }),
         shape({
           key: "dot",
           fill: "#000000",
           geometry: circle(5),
-          offset: track<Vec>([10, 10]).to([50, 10], span(0, 1)).to(target.center, span(2, 1)),
+          at: track<Vec>([10, 10]).to([50, 10], span(0, 1)).to(target.center, span(2, 1)),
         }),
       ]),
     );
@@ -815,43 +886,119 @@ describe("errors say what to write", () => {
     expect(boxesOf(model, 3).dot).toMatchObject({ x: 100, y: 40 });
   });
 
-  test("offset and at are exclusive on every node", () => {
-    expect(() =>
-      made(() =>
-        shape({ key: "s", fill: "#000000", geometry: circle(5), at: [0, 0], offset: [1, 1] }),
-      ),
-    ).toThrow('shape() "s" has both at and offset.');
-    expect(() =>
-      made(() =>
-        shape({ key: "s", fill: "#000000", geometry: circle(5), offset: [1, 1], anchor: "center" }),
-      ),
-    ).toThrow('shape() "s" has anchor="center" and offset');
-    // @ts-expect-error align places itself, so it takes no offset.
-    expect(() => made(() => align({ offset: [1, 1] }))).toThrow("align() places itself");
+  test("anchor without at pins at [0, 0], and the default anchor is the node's own [0, 0]", () => {
+    const found = boxes(() =>
+      group([
+        shape({ key: "centered", fill: "#000000", geometry: rect(10, 10), anchor: "center" }),
+        shape({ key: "own", fill: "#000000", geometry: circle(5), anchor: "origin" }),
+      ]),
+    );
+
+    expect(found.centered).toEqual([-5, -5, 10, 10]);
+    expect(found.own).toEqual([-5, -5, 10, 10]);
   });
 
-  test("offset takes no at or anchor, and a container's child takes no offset", () => {
-    expect(() => made(() => group({ key: "g", at: [0, 0], offset: [10, 10] }))).toThrow(
-      'group() "g" has both at and offset. at puts a point of its box somewhere; offset moves its own [0, 0] there.',
-    );
-    expect(() =>
-      made(() =>
-        group({ key: "g", offset: [10, 10], anchor: "center" }, [
-          shape({ fill: "#000000", geometry: rect(10, 10) }),
-        ]),
+  test("every anchor puts its point of the box on at", () => {
+    const anchors = [
+      ["origin", 100, 50],
+      ["top-left", 100, 50],
+      ["top", 90, 50],
+      ["top-right", 80, 50],
+      ["left", 100, 45],
+      ["center", 90, 45],
+      ["right", 80, 45],
+      ["bottom-left", 100, 40],
+      ["bottom", 90, 40],
+      ["bottom-right", 80, 40],
+    ] as const;
+
+    const found = boxes(() =>
+      group(
+        anchors.map(([anchor]) =>
+          shape({
+            key: anchor,
+            fill: "#000000",
+            geometry: rect(20, 10),
+            at: [100, 50],
+            anchor,
+          }),
+        ),
       ),
-    ).toThrow('group() "g" has anchor="center" and offset');
+    );
+
+    for (const [anchor, x, y] of anchors) {
+      expect(found[anchor]).toEqual([x, y, 20, 10]);
+    }
+  });
+
+  test("a circle's origin is its center, a rect's is its top-left corner, an image's is its corner", () => {
+    const found = boxes(() =>
+      group([
+        shape({ key: "dot", fill: "#000000", geometry: circle(5), at: [120, 44] }),
+        shape({ key: "box", fill: "#000000", geometry: rect(10, 10), at: [20, 30] }),
+        picture({ key: "image", src: pic, at: [7, 9] }),
+      ]),
+    );
+
+    expect(found.dot).toEqual([115, 39, 10, 10]);
+    expect(found.box).toEqual([20, 30, 10, 10]);
+    expect(found.image).toEqual([7, 9, 40, 20]);
+  });
+
+  test("a rect's origin is its top-left corner, so the default and top-left emit the same SVG", () => {
+    const at = [30, 40] as const;
+    const drawn = (props: Partial<ShapeProps>) =>
+      emitSvg(made(() => shape({ fill: "#000000", geometry: rect(20, 10), at, ...props })));
+
+    expect(drawn({})).toBe(drawn({ anchor: "top-left" }));
+  });
+
+  test("a text's origin is the start of its baseline, as in SVG", () => {
+    const found = boxes(() =>
+      group([
+        text({ key: "origin", font: mono, size: 10, fill: "#000000", at: [10, 50] }, "Hi"),
+        text(
+          {
+            key: "baseline",
+            font: mono,
+            size: 10,
+            fill: "#000000",
+            at: [10, 50],
+            anchor: "baseline-left",
+          },
+          "Hi",
+        ),
+        text(
+          {
+            key: "corner",
+            font: mono,
+            size: 10,
+            fill: "#000000",
+            at: [10, 50],
+            anchor: "top-left",
+          },
+          "Hi",
+        ),
+      ]),
+    );
+
+    expect(found.corner![0]).toBeCloseTo(10);
+    expect(found.corner![1]).toBeCloseTo(50);
+    expect(found.origin![0]).toBeCloseTo(10);
+    expect(found.origin![1]).toBeLessThan(50);
+    expect(found.origin).toEqual(found.baseline);
+  });
+
+  test("a node's at is at [0, 0] when only the anchor is written, and a container's child takes no at", () => {
     expect(() =>
       made(() =>
         stack({ key: "col" }, [
-          group({ key: "g", offset: [10, 10] }, [
-            shape({ fill: "#000000", geometry: rect(10, 10) }),
-          ]),
+          group({ key: "g", at: [10, 10] }, [shape({ fill: "#000000", geometry: rect(10, 10) })]),
         ]),
       ),
-    ).toThrow(
-      'group() "g" has its own offset, but the stack() it sits in places it. Drop its offset',
-    );
+    ).toThrow('group() "g" has its own at, but the stack() it sits in places it. Drop its at');
+    // @ts-expect-error align places itself, so it takes no at.
+    expect(() => made(() => align({ at: [1, 1] }))).toThrow("align() places itself");
   });
 
   test("an align inside a stack is told it can't sit there, not that it has an offset", () => {
@@ -868,19 +1015,7 @@ describe("errors say what to write", () => {
     );
   });
 
-  test("an anchor on a path with no at, on a container's child, on align and on a connector", () => {
-    expect(() =>
-      made(() =>
-        shape({
-          key: "p",
-          geometry: path().moveTo([0, 0]).lineTo([10, 10]),
-          anchor: "center",
-          stroke: { paint: "#000000" },
-        }),
-      ),
-    ).toThrow(
-      'anchor on shape() "p" names the point its at places, but it has no at, so it stays where its coordinates put it. Add at, such as at={[100, 50]} anchor="center", or at={box.bottom} with a ref box to pin it to another node, or drop anchor.',
-    );
+  test("an anchor on a container's child, on align and on a connector", () => {
     expect(() =>
       made(() =>
         stack({ key: "col" }, [

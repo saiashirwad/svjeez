@@ -478,6 +478,7 @@ describe("strokes, scales and trims", () => {
       shape({
         geometry: rect(10, 10),
         at: [5, 5],
+        anchor: "top-left",
         fill: "#00FF00",
         stroke: { paint: "#FF0000", cap: "round" },
         trim: track<Vec>([0, 0]).to([0, 1], span(0, 1)),
@@ -548,6 +549,7 @@ describe("a dash under a trim", () => {
         key: "ring",
         geometry: circle(10),
         at: [50, 50],
+        anchor: "top-left",
         fill: "#00FF00",
         stroke: { paint: "#000000", width: 2, dash: [4, 2], cap: "round" },
         trim: track<Vec>([0, 0]).to([0, 1], span(0, 2)),
@@ -592,7 +594,7 @@ describe("images", () => {
   const pic = picture.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"/>');
 
   test("an image fills a frame of its own, keeping its ratio when given one side", () => {
-    const model = made(() => picture({ src: pic, at: [10, 10], width: 80 }));
+    const model = made(() => picture({ src: pic, at: [10, 10], anchor: "top-left", width: 80 }));
     const node = only(model);
 
     expect(node).toMatchObject({
@@ -621,9 +623,9 @@ describe("repeated drawings are shared", () => {
     const out = emitSvg(
       made(() =>
         group([
-          shape({ geometry: wing, fill: "#FF0000", at: [0, 0] }),
-          shape({ geometry: wing, fill: "#FF0000", at: [100, 0] }),
-          shape({ geometry: wing, fill: "#FF0000", at: [0, 100] }),
+          shape({ geometry: wing, fill: "#FF0000", at: [0, 0], anchor: "top-left" }),
+          shape({ geometry: wing, fill: "#FF0000", at: [100, 0], anchor: "top-left" }),
+          shape({ geometry: wing, fill: "#FF0000", at: [0, 100], anchor: "top-left" }),
         ]),
       ),
     );
@@ -642,9 +644,9 @@ describe("repeated drawings are shared", () => {
       made(() =>
         group(
           [10, 100, 200].map((x) =>
-            group({ key: String(x), offset: [x, 0] }, [
+            group({ key: String(x), at: [x, 0] }, [
               shape({ geometry: wing, fill: "#FF0000" }),
-              shape({ geometry: wing, fill: "#00FF00", at: [50, 50] }),
+              shape({ geometry: wing, fill: "#00FF00", at: [50, 50], anchor: "top-left" }),
             ]),
           ),
         ),
@@ -666,12 +668,14 @@ describe("repeated drawings are shared", () => {
             fill: "#FF0000",
             rotate: track(0).to(90, span(0, 1)),
             at: [100, 0],
+            anchor: "top-left",
           }),
           shape({
             geometry: wing,
             fill: "#FF0000",
             rotate: track(0).to(90, span(0, 1)),
             at: [0, 100],
+            anchor: "top-left",
           }),
         ]),
       ),
@@ -688,8 +692,8 @@ describe("repeated drawings are shared", () => {
     const out = emitSvg(
       made(() =>
         group([
-          shape({ geometry: circle(4), fill: "#FF0000", at: [0, 0] }),
-          shape({ geometry: circle(4), fill: "#FF0000", at: [50, 0] }),
+          shape({ geometry: circle(4), fill: "#FF0000", at: [0, 0], anchor: "top-left" }),
+          shape({ geometry: circle(4), fill: "#FF0000", at: [50, 0], anchor: "top-left" }),
         ]),
       ),
     );
@@ -701,9 +705,9 @@ describe("repeated drawings are shared", () => {
   test("sources: true shares nothing, so every node keeps its own element", () => {
     const model = made(() =>
       group([
-        shape({ geometry: wing, fill: "#FF0000", at: [0, 0] }),
-        shape({ geometry: wing, fill: "#FF0000", at: [100, 0] }),
-        shape({ geometry: wing, fill: "#FF0000", at: [0, 100] }),
+        shape({ geometry: wing, fill: "#FF0000", at: [0, 0], anchor: "top-left" }),
+        shape({ geometry: wing, fill: "#FF0000", at: [100, 0], anchor: "top-left" }),
+        shape({ geometry: wing, fill: "#FF0000", at: [0, 100], anchor: "top-left" }),
       ]),
     );
 

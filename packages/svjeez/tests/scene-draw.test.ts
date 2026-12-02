@@ -125,7 +125,13 @@ describe("Arrow head", () => {
             geometry: rect(10, 10),
             at: track<[number, number]>([10, 10]).to([10, 60], span(0, 1)),
           }),
-          shape({ key: "b", ref: b, fill: "#000000", geometry: rect(10, 10), at: [150, 10] }),
+          shape({
+            key: "b",
+            ref: b,
+            fill: "#000000",
+            geometry: rect(10, 10),
+            at: [150, 10],
+          }),
           arrow({
             key: "link",
             from: [20, 15],
