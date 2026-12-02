@@ -25,6 +25,7 @@ import { SoundPopover } from "../bar/Sound.ts";
 import { VampChip } from "../bar/VampChip.ts";
 import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { Takes } from "../bar/Takes.ts";
+import { Sidebar } from "../side/Sidebar.ts";
 import { CONNECT_AGENT, Thread } from "../bar/Thread.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
 import { Connection, SendMessage, SubmitOps } from "../connection/Connection.ts";
@@ -223,6 +224,9 @@ const takesFor = (model: TabPlayerModel) => {
 
 /** Seconds past a measure's start that the study view seeks to, so rounding never leaves the cursor in the measure before. */
 const ENTER = 0.01;
+
+/** The sidebar folded to its rail is this wide. */
+const RAIL = 44;
 
 const TabPlayerDef = Html.component({
   name: "TabPlayer",
@@ -796,6 +800,8 @@ export const TabPlayer = TabPlayerDef.make({
             : say(model.askText.trim()),
       BlurredAskField: () => $.evolve({ asking: false }),
       ClickedThreadFold: () => $.evolve({ threadOpen: !model.threadOpen }),
+      ClickedSideTab: ({ tab }) => $.evolve({ side: { ...model.side, open: true, tab } }),
+      ClickedCollapseSide: () => $.evolve({ side: { ...model.side, open: false } }),
       ClickedCopyConnect: () => $.run(CopyConnect.make()),
       AdjustedSize: ({ value }) => $.evolve({ size: value }),
       ClickedTuningPreset: ({ notes }) => retune(notes),
@@ -977,12 +983,58 @@ export const TabPlayer = TabPlayerDef.make({
             };
           });
 
+    const sideBodies = {
+      harmony: () =>
+        h.div
+          .class("side-section")
+          .children(h.p.class("muted", "note").children("Follows the playhead.")),
+      practice: () =>
+        h.div.class("side-section").children(
+          label !== undefined && SelectionBar(h, { label, takes: takes.length }),
+          model.vamp !== null && VampChip(h, model.vamp.symbol),
+          piece &&
+            Drills(h, {
+              key: "drills",
+              props: {
+                drills: model.drills,
+                places,
+                passage: selected,
+                passageLabel: label ?? "the piece",
+                bpm: piece.tempo,
+                sound: model.sound,
+              },
+              onEmit: { Applied: ({ sound }) => TabPlayerMessage.AppliedDrill({ sound }) },
+            }),
+          SoundPopover(h, model),
+          FretboardToggle(h, {}),
+          Settings(h, {
+            model,
+            tuning: piece ? tuningNames(piece.tuning) : [],
+            textLabel: label ?? "the piece",
+            error,
+          }),
+        ),
+      agent: () =>
+        h.div
+          .class("side-section")
+          .children(
+            h.p
+              .class("muted", "note")
+              .children(
+                model.agents.length === 0
+                  ? "No agent connected."
+                  : `Connected: ${model.agents.map((agent) => agent.name).join(", ")}`,
+              ),
+          ),
+    };
+
     return h.div
       .class(
         "app",
         drawing && model.drawn && model.fonts ? "ready" : "loading",
         !piece && "waiting",
       )
+      .attr("style", `--side-w: ${model.side.open ? model.side.width : RAIL}px`)
       .children(
         TransportBar(h, {
           props: {
@@ -1025,35 +1077,6 @@ export const TabPlayer = TabPlayerDef.make({
             PickedChord: ({ measure, mark }) => TabPlayerMessage.ClickedMapChord({ measure, mark }),
             SelectedMeasures: ({ from, to }) => TabPlayerMessage.DraggedChartMeasures({ from, to }),
           },
-          slots: {
-            selection: label !== undefined && SelectionBar(h, { label, takes: takes.length }),
-            sync: SyncIndicator(h, model),
-            view: FretboardToggle(h, {}),
-            practice:
-              piece &&
-              Drills(h, {
-                key: "drills",
-                props: {
-                  drills: model.drills,
-                  places,
-                  passage: selected,
-                  passageLabel: label ?? "the piece",
-                  bpm: piece.tempo,
-                  sound: model.sound,
-                },
-                onEmit: { Applied: ({ sound }) => TabPlayerMessage.AppliedDrill({ sound }) },
-              }),
-            sound: SoundPopover(h, model),
-            vamp: model.vamp !== null && VampChip(h, model.vamp.symbol),
-            settings: Settings(h, {
-              model,
-              tuning: piece ? tuningNames(piece.tuning) : [],
-              textLabel: label ?? "the piece",
-              error,
-            }),
-            lead: h.slots.lead,
-            tail: h.slots.tail,
-          },
         }),
         drawn &&
           Fretboard(h, {
@@ -1078,6 +1101,14 @@ export const TabPlayer = TabPlayerDef.make({
               tuning: drawn?.tuning ?? [],
             }),
           ),
+        Sidebar(h, {
+          model,
+          title: piece?.title || "Untitled",
+          lead: h.slots.lead,
+          tail: h.slots.tail,
+          status: SyncIndicator(h, model),
+          body: sideBodies[model.side.tab](),
+        }),
         model.study !== null &&
           shown &&
           drawn &&

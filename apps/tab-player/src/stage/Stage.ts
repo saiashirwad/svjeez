@@ -57,7 +57,7 @@ type TabArgs = Schema.Struct.Type<typeof TabArgs>;
 type Gesture = { kind: "press"; anchor: number } | { kind: "select"; anchor: number };
 
 /**
- * Scrolls the window so line `line` of the tab sits in the middle of what the sticky bar and fretboard leave visible.
+ * Scrolls the window so line `line` of the tab sits in the middle of what the fretboard and the footer leave visible.
  * A line taller than that space starts at its top.
  */
 const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
@@ -70,13 +70,15 @@ const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
   const scale = box.height / svg.viewBox.baseVal.height;
   const covered = Math.max(
     0,
-    ...[...document.querySelectorAll(".bar, .fretboard:not([hidden])")].map(
+    ...[...document.querySelectorAll(".fretboard:not([hidden])")].map(
       (sticky) => sticky.getBoundingClientRect().bottom,
     ),
   );
+  const floor =
+    document.querySelector(".bar-map")?.getBoundingClientRect().top ?? window.innerHeight;
   const top = box.top + extent.top * scale;
   const height = (extent.bottom - extent.top) * scale;
-  const room = window.innerHeight - covered;
+  const room = floor - covered;
   const target = height > room ? covered + 16 : covered + (room - height) / 2;
 
   window.scrollBy({ top: top - target, behavior: "smooth" });

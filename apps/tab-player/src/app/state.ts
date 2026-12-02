@@ -92,6 +92,16 @@ export const PLAIN_STUDY: StudyLook = {
   spot: null,
 };
 
+/** The sidebar's tabs: what is under the playhead, how to practice it, and the agent. */
+export const SideTab = Schema.Literals(["harmony", "practice", "agent"]);
+export type SideTab = typeof SideTab.Type;
+
+/** The sidebar beside the score: open or folded to its rail, how wide it is open, and the tab it is on. */
+export const Sidebar = Schema.Struct({ open: Schema.Boolean, width: Schema.Finite, tab: SideTab });
+export type Sidebar = typeof Sidebar.Type;
+
+export const SIDEBAR_WIDTH = { min: 280, max: 520, initial: 340 };
+
 export const TabPlayerModel = Schema.Struct({
   /** The piece in the address. */
   pieceId: Schema.String,
@@ -131,6 +141,7 @@ export const TabPlayerModel = Schema.Struct({
   /** The chord the band is looping for the player to practice over, if any. Page state only: never stored or sent. */
   vamp: Schema.NullOr(Vamp),
   popup: Schema.NullOr(Popup),
+  side: Sidebar,
   menu: ContextMenuState,
   /** Whether the Cmd-K input is open, and what is typed in it. */
   asking: Schema.Boolean,
@@ -239,6 +250,9 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   PressedAskKey: Key,
   BlurredAskField: {},
   ClickedThreadFold: {},
+  /** A tab of the sidebar was clicked, on its header or the rail: the sidebar opens on it. */
+  ClickedSideTab: { tab: SideTab },
+  ClickedCollapseSide: {},
   ClickedCopyConnect: {},
   AdjustedSize: { value: Schema.Finite },
   ClickedTuningPreset: { notes: Schema.String },
@@ -299,6 +313,7 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   sound: DEFAULT_SOUND,
   vamp: null,
   popup: null,
+  side: { open: true, width: SIDEBAR_WIDTH.initial, tab: "harmony" },
   menu: { open: false, target: null, query: "" },
   asking: false,
   askText: "",

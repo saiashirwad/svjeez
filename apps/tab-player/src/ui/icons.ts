@@ -60,6 +60,8 @@ const GLYPHS = {
   speaker: line("M3 6.5h2.5L9 3.75v8.5L5.5 9.5H3zM11.25 6a3 3 0 0 1 0 4"),
   speakerOff: line("M3 6.5h2.5L9 3.75v8.5L5.5 9.5H3zM11 6.5l3 3M14 6.5l-3 3"),
   fretboard: line("M2 4.5h12v7H2zM6 4.5v7M10 4.5v7M8 8h.01"),
+  harmony: line("M3.5 11.5v-3M6.5 13V3M9.5 11V5M12.5 9.5v-3"),
+  practice: line("M5.5 13.5h5L9.5 3h-3zM8 10.5l2-4.5M5 13.5h6"),
   library: line("M3 3.5h10v9H3zM6.5 3.5v9M8.5 6h2.5M8.5 8.5h2.5"),
   plus: line("M8 3.5v9M3.5 8h9"),
   pencil: line("M10.5 3.5l2 2L6 12l-2.5.5.5-2.5zM9.5 4.5l2 2"),

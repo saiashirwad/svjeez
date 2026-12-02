@@ -46,8 +46,7 @@
   --pad: 8px;
   --radius-lg: 10px;
   --h: 28px;
-  /* The header is --bar-h tall and the player footer --foot-h: what docks under the one or over the other uses them. */
-  --bar-h: 48px;
+  /* The player footer is --foot-h tall: what docks over it uses it. */
   --foot-h: 56px;
   --radius: 6px;
   --ease: 120ms ease;
@@ -86,20 +85,7 @@ textarea {
   outline-offset: 1px;
 }
 
-/* The bar: the page's own surface, one hairline under it. Controls are ghosts: no outline at rest, a wash on hover. */
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  height: var(--bar-h);
-  padding: 0 20px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--background);
-  border-bottom: 1px solid var(--hair);
-  white-space: nowrap;
-}
+/* Controls are ghosts: no outline at rest, a wash on hover. */
 /* The player: transport and chord, the song map, tempo, loop and the ▾ whole chart, fixed along the bottom of the window. */
 .bar-map {
   position: fixed;
@@ -325,7 +311,7 @@ textarea {
    label. Played runs are a soft neutral, the one playing is the accent, filled as far as it has played, and those to
    come are faint. The loop is outlined over its stretch. When the runs don't fit, the strip scrolls sideways with no
    scrollbar, and an end fades where there is more that way. */
-.bar:has(.chart-panel) {
+.bar-map:has(.chart-panel) {
   z-index: 13;
 }
 .map {
@@ -1299,7 +1285,6 @@ kbd {
   z-index: 0;
 }
 .scrim.below-bar {
-  top: var(--bar-h);
   z-index: 15;
   background: color-mix(in srgb, var(--background) 40%, transparent);
 }
@@ -1439,7 +1424,7 @@ button.row:hover {
 }
 .drawer {
   position: fixed;
-  top: var(--bar-h);
+  top: 0;
   bottom: 0;
   left: 0;
   z-index: 20;
@@ -1543,7 +1528,7 @@ button.row:hover {
 }
 .missing {
   position: fixed;
-  inset: var(--bar-h) 0 0;
+  inset: 0;
   z-index: 14;
   display: grid;
   place-items: center;
@@ -1574,10 +1559,10 @@ button.row:hover {
   gap: 8px;
 }
 
-/* The fretboard: docked under the bar, following the beat. The beat's notes are filled; chord tones and the scale are lighter. */
+/* The fretboard: docked at the top of the page, following the beat. The beat's notes are filled; chord tones and the scale are lighter. */
 .fretboard {
   position: sticky;
-  top: var(--bar-h);
+  top: 0;
   z-index: 9;
   padding: 6px 20px 2px;
   background: var(--background);
@@ -1877,12 +1862,12 @@ button.row:hover {
   color: var(--text);
 }
 
-/* The study view: over the score, under the bar, so the player stays in reach. One screen, no scrolling: a grid of the
+/* The study view: over the score and the sidebar, over the footer's edge, so the player stays in reach. One screen, no scrolling: a grid of the
    header, the harmony bar, the neck (which gives way) and the tab, in a column 1100px wide. Type: 11 labels, 12 small,
    13 text, 15 title, 28 the chord. Space: 4, 8, 16, 24. Colour is for what a note does against its chord. */
 .study {
   position: fixed;
-  inset: var(--bar-h) 0 var(--foot-h);
+  inset: 0 0 var(--foot-h);
   z-index: 12;
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
@@ -2615,5 +2600,126 @@ button.row:hover {
   .study-note {
     height: 60px;
     padding-block: 4px;
+  }
+}
+
+/* The sidebar: docked on the right, the score takes the rest. Folded it is a rail of icons. --side-w is the width the page
+   keeps for it, set on .app. Under 1000px it floats over the score as a sheet instead, with a scrim. */
+.app {
+  padding-right: var(--side-w, 44px);
+}
+.side {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: var(--foot-h);
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  border-left: 1px solid var(--hair);
+}
+.side.open {
+  width: var(--side-w);
+}
+.side.rail {
+  align-items: center;
+  width: 44px;
+  padding: 8px 0;
+  gap: 4px;
+}
+.side.rail .ib {
+  position: relative;
+}
+.side .grow {
+  flex: 1;
+}
+.side .dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+.side .dot.on {
+  border-color: var(--root);
+  background: var(--root);
+}
+.side-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  padding: 0 8px;
+}
+.side-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 4px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-tabs {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--hair);
+}
+.side-tab {
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--ease);
+}
+.side-tab:hover,
+.side-tab[aria-selected="true"] {
+  color: var(--text);
+}
+.side-tab[aria-selected="true"] {
+  border-bottom-color: var(--text);
+}
+.side-body {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.side-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+}
+.side-scrim {
+  display: none;
+}
+@media (max-width: 999px) {
+  .app {
+    padding-right: 44px;
+  }
+  .side.open {
+    z-index: 16;
+    width: min(var(--side-w), calc(100vw - 44px));
+    box-shadow: var(--shadow);
+  }
+  .side-scrim {
+    position: fixed;
+    inset: 0 0 var(--foot-h);
+    z-index: 15;
+    display: block;
+    background: color-mix(in srgb, var(--background) 40%, transparent);
   }
 }

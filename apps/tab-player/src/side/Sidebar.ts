@@ -1,0 +1,104 @@
+import type { View } from "@effect/ui";
+import type { Html } from "@effect/ui/html";
+import { TabPlayerMessage } from "../app/state.ts";
+import type { SideTab, TabPlayerModel } from "../app/state.ts";
+import { IconButton } from "../ui/IconButton.ts";
+import { Icon } from "../ui/icons.ts";
+import type { IconName } from "../ui/icons.ts";
+
+type H = Html.H<TabPlayerMessage>;
+
+/** What an element takes as a child: text, elements, falsy nothing, and lists of them. */
+type Child<R = never> = View.Input<TabPlayerMessage, R>;
+
+/** The tabs in order: what the rail and the header show for each. */
+const TABS: ReadonlyArray<{
+  readonly tab: SideTab;
+  readonly label: string;
+  readonly icon: IconName;
+}> = [
+  { tab: "harmony", label: "Harmony", icon: "harmony" },
+  { tab: "practice", label: "Practice", icon: "practice" },
+  { tab: "agent", label: "Agent", icon: "sparkle" },
+];
+
+/**
+ * The sidebar beside the score, docked on the right: the piece's title and library, a tab for what is under the playhead,
+ * one for practice and one for the agent. Folded, it is a rail of icons that open it on their tab. Only the tab on
+ * view builds its content.
+ */
+export const Sidebar = <const Body extends Child<unknown>>(
+  h: H,
+  options: {
+    readonly model: TabPlayerModel;
+    readonly title: string;
+    /** The library's toggle and the piece's menu, which the product fills. */
+    readonly lead: Child;
+    readonly tail: Child;
+    /** The content of the tab on view. */
+    readonly body: Body;
+    /** The page's sync status, which shows when it is offline. */
+    readonly status: Child;
+  },
+) => {
+  const { model, title, lead, tail, body, status } = options;
+  const { open, tab } = model.side;
+
+  return open
+    ? [
+        h.div.class("side-scrim").on("click", TabPlayerMessage.ClickedCollapseSide()),
+        h.aside
+          .class("side", "open")
+          .attrs({ "aria-label": "Sidebar" })
+          .children(
+            h.header.class("side-head").children(
+              lead,
+              h.h2.attrs({ title }).children(title),
+              status,
+              tail,
+              IconButton(h, {
+                label: "Fold the sidebar",
+                icon: "next",
+                onClick: TabPlayerMessage.ClickedCollapseSide(),
+              }),
+            ),
+            h.div
+              .class("side-tabs")
+              .attrs({ role: "tablist" })
+              .children(
+                TABS.map((each) =>
+                  h.button
+                    .key(each.tab)
+                    .class("side-tab")
+                    .attrs({
+                      type: "button",
+                      role: "tab",
+                      "aria-selected": String(each.tab === tab),
+                    })
+                    .on("click", TabPlayerMessage.ClickedSideTab({ tab: each.tab }))
+                    .children(each.label),
+                ),
+              ),
+            h.div.class("side-body").attrs({ role: "tabpanel", "aria-label": tab }).children(body),
+          ),
+      ]
+    : h.aside
+        .class("side", "rail")
+        .attrs({ "aria-label": "Sidebar" })
+        .children(
+          lead,
+          TABS.map((each) =>
+            h.button
+              .key(each.tab)
+              .class("ib")
+              .attrs({ type: "button", title: each.label, "aria-label": each.label })
+              .on("click", TabPlayerMessage.ClickedSideTab({ tab: each.tab }))
+              .children(
+                Icon(h, each.icon),
+                each.tab === "agent" && h.i.class("dot", model.agents.length > 0 && "on"),
+              ),
+          ),
+          h.span.class("grow"),
+          status,
+        );
+};
