@@ -881,7 +881,7 @@ const beatOf = (look: Look, slots: ReadonlyArray<Slot>, slot: Slot): SceneElemen
       ? []
       : [
           group(
-            { key: `chordname.${id}` },
+            { key: `chordname.${id}`, ...(look.ids && { id: `chord.${id}` }) },
             typeset(look.face, beat.chord, look.metrics.size).pieces.map((piece) => {
               const at: Vec = [
                 x + 0.5 - look.halfOf(beat.notes[0] ?? REST_NOTE) + piece.x,
