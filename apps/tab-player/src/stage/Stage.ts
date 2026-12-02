@@ -87,7 +87,7 @@ const SVG = "http://www.w3.org/2000/svg";
  * when they are on screen or near it, otherwise when they scroll near or the page is idle. Off-screen rows skip layout
  * and paint.
  */
-const stackIn = (node: HTMLElement) => {
+export const stackIn = (node: HTMLElement) => {
   const stack = document.createElement("div");
   const under = document.createElementNS(SVG, "svg");
   const rows = document.createElement("div");

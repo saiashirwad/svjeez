@@ -1852,242 +1852,390 @@ button.row:hover {
   color: var(--text);
 }
 
-/* The study view: over the score, under the bar, so the player stays in reach. */
+/* The study view: over the score, under the bar, so the player stays in reach. One screen, no scrolling: a grid of the
+   header, the harmony bar, the neck (which gives way) and the tab, in a column 1100px wide. Type: 11 labels, 12 small,
+   13 text, 15 title, 28 the chord. Space: 4, 8, 16, 24. Colour is for what a note does against its chord. */
 .study {
   position: fixed;
   inset: 52px 0 0;
   z-index: 12;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  row-gap: 12px;
+  padding: 0 max(24px, calc((100vw - 1100px) / 2)) 16px;
+  overflow: hidden;
   background: var(--background);
+}
+.study > * {
+  min-width: 0;
 }
 .study-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--hair);
+  gap: 4px;
+  height: 48px;
+  margin: 0 -8px;
 }
 .study-head h2 {
-  margin: 0;
-  font-size: 18px;
+  margin: 0 8px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 .study-head h2 .muted {
   font-weight: 400;
 }
-.study-next {
-  color: var(--muted);
-}
 .study-head .grow {
   flex: 1;
 }
-.study-body {
-  flex: 1;
-  overflow: auto;
-  padding: 16px 20px 40px;
+
+.study-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 8px 0;
+  border-block: 1px solid var(--hair);
 }
-.study-tab {
-  display: block;
-  width: 100%;
-  max-width: 1200px;
-  height: auto;
-  margin: 0 auto;
-  user-select: none;
+.sb-chords {
+  display: flex;
+  gap: 4px;
 }
-.st-string {
-  stroke: var(--border);
-  opacity: 0.5;
-}
-.st-bar {
-  stroke: var(--text);
-  opacity: 0.4;
-}
-.st-tuning {
-  font-size: 13px;
-  fill: var(--muted);
-}
-.st-chord {
-  font-size: 18px;
-  font-weight: 600;
-  fill: var(--text);
-}
-.st-note {
-  cursor: pointer;
-}
-.st-note circle {
-  fill: var(--background);
-  stroke: var(--border);
-  stroke-width: 1.5;
-}
-.st-note text {
-  font-size: 15px;
+.chord-symbol {
+  font-size: 28px;
   font-weight: 500;
-  fill: var(--text);
-  pointer-events: none;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
-.st-note:hover circle {
-  fill: var(--hover);
+.chord-symbol sup {
+  margin-left: 1px;
+  font-size: 0.58em;
+  font-weight: 500;
+  line-height: 0;
+  vertical-align: 0.62em;
 }
-
-/* Notes by function: a tone, a tension, or outside the chord. A root is ringed in the root green. */
-.st-note.tone {
-  color: var(--tone);
+.chord-symbol .acc {
+  margin-left: 1px;
+  font-size: 0.62em;
+  vertical-align: 0.3em;
 }
-.st-note.tension {
-  color: var(--tension);
+.chord-symbol .quality {
+  font-size: 0.85em;
 }
-.st-note.outside {
-  color: var(--outside);
+.chord-symbol .bass {
+  font-size: 0.8em;
+  opacity: 0.7;
 }
-.st-note.tone circle:not(.st-ring),
-.st-note.tension circle:not(.st-ring),
-.st-note.outside circle:not(.st-ring) {
-  fill: color-mix(in srgb, currentColor 20%, var(--background));
-  stroke: currentColor;
-}
-.st-note circle.st-ring {
-  fill: none;
-  stroke: var(--root);
-  stroke-width: 2;
-}
-.st-note .st-degree {
-  font-size: 14px;
-  font-weight: 600;
-  fill: currentColor;
-}
-.st-note.root .st-degree {
-  fill: var(--root);
-}
-/* The picked note glows. */
-.st-note.picked circle:not(.st-ring) {
-  stroke-width: 3;
-  filter: drop-shadow(0 0 6px currentColor);
-}
-.st-note.picked circle.st-ring {
-  filter: drop-shadow(0 0 5px var(--root));
-}
-.st-note:hover:not(.picked) circle:not(.st-ring) {
-  stroke-width: 2.5;
-}
-
-.study-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(260px, 1fr);
-  gap: 24px;
-  max-width: 1200px;
-  margin: 24px auto 0;
-}
-.study-grid h3 {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 600;
-}
-.study-grid p {
-  margin: 4px 0;
-}
-.study-grid dl {
-  display: grid;
-  grid-template-columns: 72px 1fr;
-  gap: 6px 12px;
-  margin: 12px 0 0;
-}
-.study-grid dt {
-  color: var(--muted);
-}
-.study-grid dd {
-  margin: 0;
-}
-.role {
-  font-weight: 600;
-}
-.role.tone {
-  color: var(--tone);
-}
-.role.tension {
-  color: var(--tension);
-}
-.role.outside {
-  color: var(--outside);
-}
-.alternatives {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.chip-static {
-  padding: 2px 8px;
-  border: 1px solid var(--hair);
-  border-radius: var(--radius);
-}
-
-.spelling {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 6px 0 4px;
-}
-/* A note of the chord: its name over its degree, a tone in the tone colour and a tension in the tension's. */
-.spell {
-  display: grid;
-  min-width: 44px;
-  padding: 4px 8px;
-  border: 1px solid currentColor;
-  border-radius: var(--radius);
-  text-align: center;
-  line-height: 1.3;
-}
-.spell.tone {
-  color: var(--tone);
-}
-.spell.tension {
-  color: var(--tension);
-}
-.spell b {
+.sb-chord {
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--text);
+}
+.sb-chord.tab {
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background var(--ease),
+    color var(--ease);
+}
+.sb-chord.tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.sb-chord.tab[aria-pressed="true"] {
+  background: var(--press);
+  color: var(--text);
+}
+/* The chord under the playback cursor is lit. */
+.sb-chord.tab.playing {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.sb-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sb-group.pills {
+  gap: 4px;
+}
+.sb-group.listen {
+  gap: 0;
+  margin-left: auto;
+}
+.study-bar .label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tone);
+  cursor: pointer;
+  line-height: 22px;
+  transition: background var(--ease);
+}
+.pill.tension {
+  color: var(--tension);
+}
+.pill.outside {
+  color: var(--outside);
+}
+.pill.root {
+  color: var(--root);
+}
+.pill b {
+  font-size: 13px;
   font-weight: 600;
 }
+.pill span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.pill:hover,
+.pill.on {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.pill.on {
+  border-color: currentColor;
+}
+.study-bar .seg {
+  display: inline-flex;
+}
+.study-bar .seg-item {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.guide {
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.guide i {
+  margin-right: 4px;
+  color: var(--muted);
+  font-style: normal;
+}
+.guide:hover,
+.guide:focus-visible,
+.guide.on {
+  background: var(--hover);
+  outline: none;
+}
 
-/* The neck in the study view: the notes, by function. Its dots are the tab's notes in the neck's scale. */
+/* The neck: dots by function, the rest of the chosen scale as faint ghosts. */
 .study-fretboard {
-  max-width: 1200px;
-  margin: 24px auto 0;
+  display: flex;
+  align-items: center;
+  min-height: 0;
 }
 .study-fretboard svg {
   display: block;
   width: 100%;
-  max-width: 900px;
-  height: auto;
+  max-height: 100%;
   user-select: none;
 }
-.study-fretboard .fb-note {
-  cursor: default;
+.fb-fret,
+.fb-string {
+  stroke: var(--border);
+  opacity: 0.45;
 }
-.study-fretboard .fb-note text {
+.fb-string {
+  opacity: 0.6;
+}
+.fb-inlay {
+  fill: var(--hover);
+}
+.fb-label {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.fb-label.fret {
   font-size: 11px;
-  font-weight: 600;
-  fill: currentColor;
 }
-.study-fretboard .fb-note.root text {
+.fb-ghost {
+  fill: var(--muted);
+  opacity: 0.3;
+}
+.fb-ghost.root {
   fill: var(--root);
+  opacity: 0.55;
 }
-.fb-off {
-  margin: 4px 0 0;
-}
-
-/* The triad groups under the tab: a bracket over the run, and what it spells. Approach notes show the tone they lead to. */
-.st-triad path {
+.fb-alternative {
   fill: none;
   stroke: var(--muted);
+  stroke-dasharray: 3 3;
+  stroke-width: 1.25;
+}
+.fb-note {
+  color: var(--tone);
+  cursor: pointer;
+  transition: opacity var(--ease);
+}
+.fb-note.tension {
+  color: var(--tension);
+}
+.fb-note.outside {
+  color: var(--outside);
+}
+.fb-dot {
+  fill: color-mix(in srgb, currentColor 16%, var(--background));
+  stroke: currentColor;
   stroke-width: 1.5;
 }
-.st-triad text {
-  font-size: 13px;
-  font-weight: 500;
-  fill: var(--text);
+.fb-ring {
+  fill: none;
+  stroke: var(--root);
+  stroke-width: 2;
 }
-.st-note .st-approach {
+.fb-note text {
+  fill: currentColor;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.fb-note.root text {
+  fill: var(--root);
+}
+.fb-note.other {
+  opacity: 0.45;
+}
+.fb-note.dim {
+  opacity: 0.25;
+}
+.fb-note.lit .fb-dot {
+  fill: color-mix(in srgb, currentColor 30%, var(--background));
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.fb-note.picked .fb-dot {
+  stroke: var(--accent);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px var(--accent));
+}
+.fb-note.playing .fb-dot,
+.fb-note.playing .fb-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: study-pulse 0.6s ease-in-out infinite;
+}
+@keyframes study-pulse {
+  50% {
+    transform: scale(1.22);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-note.playing .fb-dot,
+  .fb-note.playing .fb-ring {
+    animation: none;
+    stroke-width: 3;
+  }
+}
+.fb-guide line,
+.fb-guide path {
+  fill: none;
+  stroke: var(--text);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+.fb-guide circle {
+  fill: var(--background);
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.fb-guide text {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* The tab, drawn by the score's own renderer; under it each note's degree, in the staff's own coordinates. */
+.study-score {
+  display: flex;
+  flex-direction: column;
+}
+.study-staff {
+  margin-top: -12px;
+  cursor: default;
+  touch-action: auto;
+}
+/* The rows are not the menu's .row: no padding, so the notes sit where the timeline says. */
+.study-staff .row {
+  display: block;
+  padding: 0;
+}
+.staff-mark.picked {
+  filter: drop-shadow(0 0 5px var(--accent));
+}
+.study-degrees {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: -16px;
+  user-select: none;
+}
+.sd-note rect {
+  fill: transparent;
+  cursor: pointer;
+}
+.sd-note text {
+  fill: var(--tone);
   font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  transition: opacity var(--ease);
+}
+.sd-note.tension text {
+  fill: var(--tension);
+}
+.sd-note.outside text {
   fill: var(--outside);
+}
+.sd-note.root text {
+  fill: var(--root);
+}
+.sd-note.dim {
+  opacity: 0.3;
+}
+.sd-note.picked text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sd-approach {
+  fill: none;
+  stroke: var(--outside);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.25;
+}
+.sd-triad path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.25;
+}
+.sd-triad text {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.study-caption {
+  min-height: 20px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
 }

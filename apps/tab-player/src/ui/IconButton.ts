@@ -13,6 +13,7 @@ export const IconButton = <M>(
     readonly onClick: M;
     readonly active?: boolean;
     readonly small?: boolean;
+    readonly disabled?: boolean;
   },
 ) =>
   h.button
@@ -20,6 +21,7 @@ export const IconButton = <M>(
     .attrs({
       type: "button",
       title: options.label,
+      disabled: options.disabled === true ? "" : undefined,
       "aria-label": options.label,
       "aria-pressed": options.active === undefined ? undefined : String(options.active),
     })

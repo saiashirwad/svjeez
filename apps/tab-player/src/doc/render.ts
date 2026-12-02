@@ -1,4 +1,4 @@
-import { tabRows, tabTimeline } from "@svjeez/tab";
+import { parse, tabRows, tabTimeline } from "@svjeez/tab";
 import type { PlayMarks, TabProps, Timeline } from "@svjeez/tab";
 import { Data, Effect } from "effect";
 import { font, group, scene } from "svjeez";
@@ -21,6 +21,8 @@ export interface RenderInput {
   readonly look: Look;
   /** Restyles single notes; the layers' highlighters. */
   readonly notes: TabProps["notes"] | undefined;
+  /** Spreads the measures to fill the width when they fit on one line with room to spare, as the study view wants. */
+  readonly fill?: boolean;
 }
 
 /** One line of the tab, drawn on its own. */
@@ -129,7 +131,7 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
       Effect.fromResult(
         fromTab((): Rendered => {
           const { ink, line, muted, accent } = input.look.colors ?? {};
-          const props = {
+          const natural = {
             score: input.score,
             font: loadedFont,
             width: input.width - 2 * MARGIN,
@@ -144,7 +146,25 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
             ...(input.look.style && { style: input.look.style }),
             ...(input.notes && { notes: input.notes }),
             play: { start: 0, bpm: input.bpm },
-          };
+          } satisfies TabProps;
+          // Each measure asks for the share of the room left over, so one line of them reaches the right margin.
+          const [only, ...more] = tabTimeline({ ...natural, at: [MARGIN, MARGIN] }).lines;
+          const share =
+            input.fill === true && only && more.length === 0
+              ? (input.width - MARGIN - only.left) / Math.max(1, only.right - only.left)
+              : 1;
+          const props: TabProps =
+            share > 1
+              ? {
+                  ...natural,
+                  score: {
+                    measures: parse(input.score).measures.map((measure) => ({
+                      ...measure,
+                      width: share,
+                    })),
+                  },
+                }
+              : natural;
 
           return {
             ...rowsOf(props, input.width),

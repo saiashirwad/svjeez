@@ -458,6 +458,34 @@ export const toneName = (pitch: number, chord: Chord): string => {
   return semitones === 0 ? "root" : semitones <= 4 ? "3rd" : semitones <= 8 ? "5th" : "7th";
 };
 
+const ROLES = { tone: "chord tone", tension: "tension", outside: "outside" } as const;
+
+/**
+ * One line on a picked note, between the notes either side of it in the line: "A3 · 5 of Bm11 · chord tone · → C#4, up
+ * a M3 · from D3, up a P5".
+ */
+export const captionOf = (
+  played: Played,
+  before: Played | undefined,
+  after: Played | undefined,
+  symbol: (chord: Chord) => string = (chord) => chord.name,
+): string => {
+  const name = (each: Played) =>
+    nameOf(each.pitch, { flats: each.chord !== undefined && flatsOf(each.chord) });
+  const approach = approachOf(played, after, symbol)?.text;
+
+  return [
+    name(played),
+    played.chord && played.degree ? `${played.degree} of ${symbol(played.chord)}` : undefined,
+    played.role ? ROLES[played.role] : undefined,
+    approach,
+    after ? `→ ${name(after)}, ${stepName(played.pitch, after.pitch)}` : undefined,
+    before ? `from ${name(before)}, ${stepName(before.pitch, played.pitch)}` : undefined,
+  ]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+};
+
 /**
  * What a note leads to when it is outside and a half step from the chord tone that follows: the tone it approaches, as
  * "3rd", and the sentence "chromatic approach into the 3rd of Em11".

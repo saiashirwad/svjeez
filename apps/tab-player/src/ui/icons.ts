@@ -69,6 +69,9 @@ const GLYPHS = {
   history: line("M3 8a5 5 0 1 0 1.6-3.7M3 2.8v2.7h2.7M8 5.5V8l2 1.5"),
   download: line("M8 2.5v7M5 7l3 3 3-3M3.5 12.5h9"),
   undo: line("M4 6.5h5.5a3 3 0 0 1 0 6H6M6.5 3.5l-3 3 3 3"),
+  listenChord: line("M8 3.5h.01M8 8h.01M8 12.5h.01M4.5 8h.01M11.5 8h.01"),
+  listenScale: line("M2.5 12.5h3v-3h3v-3h3v-3h2"),
+  listenGuide: line("M2.5 5.5h10M10 3l2.5 2.5L10 8M2.5 11h10M10 8.5l2.5 2.5-2.5 2.5"),
   redo: line("M12 6.5H6.5a3 3 0 0 0 0 6H10M9.5 3.5l3 3-3 3"),
 } satisfies Record<string, Glyph>;
 

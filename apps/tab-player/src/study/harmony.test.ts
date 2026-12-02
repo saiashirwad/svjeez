@@ -3,6 +3,7 @@ import { chordNamed, parse, pitchOf } from "@svjeez/tab";
 import {
   alternativesOf,
   approachOf,
+  captionOf,
   chordScaleOf,
   degreeLabel,
   degreeName,
@@ -259,5 +260,20 @@ describe("guide lines and neck spots", () => {
     expect(stepName(57, 61)).toBe("up a M3");
     expect(stepName(62, 55)).toBe("down a P5");
     expect(stepName(50, 50)).toBe("repeated");
+  });
+});
+
+describe("a picked note's caption", () => {
+  test("says what it is, where it goes and where it came from", () => {
+    const [first, second, third] = lineOver("Bm11", [
+      [3, 4],
+      [3, 5],
+      [3, 7],
+    ]);
+
+    expect(second && captionOf(second, first, third)).toMatch(
+      /^C\d · b9 of Bm11 · outside · → D\d, up a M2 · from B\d, up a m2$/,
+    );
+    expect(first && captionOf(first, undefined, second)).not.toContain("from");
   });
 });

@@ -8,7 +8,7 @@ import { ok } from "../../model/testing.ts";
 import { formatText, pieceFromText, readText } from "../../model/text.ts";
 import type { View } from "../connection/Connection.ts";
 import { SendMessage, SubmitOps } from "../connection/Connection.ts";
-import { PlayVamp } from "../audio/Sound.ts";
+import { PlayPhrase, PlayVamp } from "../audio/Sound.ts";
 import { spanOfBeats } from "../doc/spans.ts";
 import { ControlPlayer } from "../stage/playback.ts";
 import { TabPlayerMessage } from "./state.ts";
@@ -353,5 +353,50 @@ describe("the study view", () => {
       s.send(TabPlayerMessage.ReadStudyAddress({ from: 0, to: 1 }));
       expect(settle(s).at(-1)?.args).toMatchObject({ hash: "#m1-2" });
       expect(s.model.study).not.toBeNull();
+    }).pipe(Effect.scoped, Effect.runPromise));
+});
+
+describe("the study view's harmony bar", () => {
+  test("a degree chip's hover is passing, its click stays and a second click lets go", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ClickedStudyMeasure({ measure: 0 }));
+      settle(s);
+      s.send(TabPlayerMessage.HoveredStudyDegree({ degree: "b3" }));
+      expect(s.model.studyLook.hover).toBe("b3");
+      s.send(TabPlayerMessage.HoveredStudyDegree({ degree: null }));
+      s.send(TabPlayerMessage.ClickedStudyDegree({ degree: "b3" }));
+      s.send(TabPlayerMessage.ClickedStudyDegree({ degree: "5" }));
+      expect(s.model.studyLook).toMatchObject({ hover: null, degrees: ["b3", "5"] });
+      s.send(TabPlayerMessage.ClickedStudyDegree({ degree: "b3" }));
+      expect(s.model.studyLook.degrees).toEqual(["5"]);
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("another chord starts with its own scale and degrees, and opening a measure clears them", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ClickedStudyMeasure({ measure: 0 }));
+      settle(s);
+      s.send(TabPlayerMessage.ClickedStudyScale({ name: "Aeolian" }));
+      s.send(TabPlayerMessage.ClickedStudyDegree({ degree: "5" }));
+      s.send(TabPlayerMessage.ClickedStudyChord({ index: 1 }));
+      expect(s.model.studyLook).toMatchObject({ chord: 1, scale: null, degrees: [] });
+      s.send(TabPlayerMessage.ClickedStudyScale({ name: "Lydian" }));
+      s.send(TabPlayerMessage.ClickedStudyMeasure({ measure: 1 }));
+      settle(s);
+      expect(s.model.studyLook).toMatchObject({ chord: null, scale: null, degrees: [] });
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("listening plays the phrase and pauses the tab", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+      const phrase = [{ at: 0, pitches: [50, 57] }];
+
+      s.send(TabPlayerMessage.ClickedStudyListen({ phrase }));
+      expect(argsOf(s, "sound/PlayPhrase")).toMatchObject({ phrase });
+      expect(argsOf(s, "playback/ControlPlayer")).toMatchObject({ control: { _tag: "Pause" } });
+      s.resolve(PlayPhrase, Component.noop).resolve(ControlPlayer, Component.noop);
     }).pipe(Effect.scoped, Effect.runPromise));
 });

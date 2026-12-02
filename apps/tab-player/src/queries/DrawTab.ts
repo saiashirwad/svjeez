@@ -30,13 +30,15 @@ export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
     width: Schema.Finite,
     look: Look,
     layers: Schema.Array(HighlightLayer),
+    /** Spread the measures across the width. */
+    fill: Schema.Boolean,
   },
   success: Drawing,
   error: DrawingFailed,
   staleTime: "Infinity",
   idleTimeToLive: "30 seconds",
 }) {
-  static readonly layer = this.toLayer(({ score, tuning, size, bpm, width, look, layers }) =>
+  static readonly layer = this.toLayer(({ score, tuning, size, bpm, width, look, layers, fill }) =>
     render({
       score,
       tuning,
@@ -44,6 +46,7 @@ export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
       bpm,
       width,
       look,
+      fill,
       // Each layer is a highlighter, over everything or within a range; later layers win field by field.
       notes:
         layers.length === 0

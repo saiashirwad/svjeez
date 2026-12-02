@@ -4,6 +4,7 @@ import { TakeId } from "../../model/passage.ts";
 import { Span } from "../../model/piece.ts";
 import { Band, DEFAULT_SOUND, SoundSettings, SourceName } from "../../model/sound.ts";
 import { PresetId } from "../audio/settings.ts";
+import { Phrase } from "../audio/phrase.ts";
 import { Vamp } from "../audio/vamp.ts";
 import { View } from "../connection/Connection.ts";
 import { BeatRange } from "../doc/layers.ts";
@@ -53,6 +54,29 @@ export const TextDraft = Schema.Struct({
 });
 export type TextDraft = typeof TextDraft.Type;
 
+/**
+ * What the study view looks at beyond its measures: the degrees marked (the chips clicked, and the one hovered), the
+ * scale chosen by name, the chord picked among the measure's, the guide tone hovered, and the beat playing.
+ */
+export const StudyLook = Schema.Struct({
+  degrees: Schema.Array(Schema.String),
+  hover: Schema.NullOr(Schema.String),
+  scale: Schema.NullOr(Schema.String),
+  chord: Schema.NullOr(Schema.Int),
+  guide: Schema.NullOr(Schema.Literals(["3rd", "7th"])),
+  beat: Schema.NullOr(Schema.Int),
+});
+export type StudyLook = typeof StudyLook.Type;
+
+export const PLAIN_STUDY: StudyLook = {
+  degrees: [],
+  hover: null,
+  scale: null,
+  chord: null,
+  guide: null,
+  beat: null,
+};
+
 export const TabPlayerModel = Schema.Struct({
   /** The piece in the address. */
   pieceId: Schema.String,
@@ -68,6 +92,7 @@ export const TabPlayerModel = Schema.Struct({
   studyLoop: Schema.NullOr(Span),
   /** The note picked in the study view: its beat across the piece (from 0) and its string. */
   studyNote: Schema.NullOr(Schema.Struct({ beat: Schema.Int, string: Schema.Int })),
+  studyLook: StudyLook,
   layers: Schema.Array(Layer),
   /** The take shown and played in place of its span, if any. */
   audition: Schema.NullOr(TakeId),
@@ -161,6 +186,18 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ClosedStudy: {},
   /** The note on string `string` of beat `beat` (from 0, across the piece) was picked in the study view; again, let go. */
   ClickedStudyNote: { beat: Schema.Int, string: Schema.Int },
+  /** The pointer is over the degree chip `degree`, or has left it. */
+  HoveredStudyDegree: { degree: Schema.NullOr(Schema.String) },
+  /** The degree chip `degree` was clicked: its notes stay marked; again, they don't. */
+  ClickedStudyDegree: { degree: Schema.String },
+  ClickedStudyScale: { name: Schema.String },
+  /** The `index`th chord (from 0) of the study view's measures was picked. */
+  ClickedStudyChord: { index: Schema.Int },
+  HoveredStudyGuide: { tone: Schema.NullOr(Schema.Literals(["3rd", "7th"])) },
+  /** The study view's Listen buttons: this phrase is played once. */
+  ClickedStudyListen: { phrase: Phrase },
+  /** The beat playing across the piece (from 0) while the study view is open; null when stopped. */
+  MovedStudyBeat: { beat: Schema.NullOr(Schema.Int) },
   /** Auditions a take; null for the passage's first. */
   ClickedTake: { take: Schema.NullOr(TakeId) },
   ClickedTakeLink: { take: TakeId },
@@ -218,6 +255,7 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   study: null,
   studyLoop: null,
   studyNote: null,
+  studyLook: PLAIN_STUDY,
   // Roots are marked from the start, so each chord's root shows wherever the line plays it.
   layers: [{ id: "roots", span: "all" }],
   audition: null,

@@ -1,23 +1,29 @@
 import type { Html } from "@effect/ui/html";
-import type { TabPlayerMessage } from "../app/state.ts";
-import type { Moment } from "./harmony.ts";
+import type { Fretted } from "@svjeez/tab";
+import { TabPlayerMessage } from "../app/state.ts";
+import { chordText } from "../doc/score.ts";
+import type { Moment, Spot } from "./harmony.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
-/** The frets shown, first to last. */
+/** The frets shown, first to last, and the drawing's size: a cell a fret wide, the strings' labels in the margin. */
 const FIRST = 2;
 const LAST = 12;
-const CELL = 70;
+const WIDTH = 1100;
 const NUT = 56;
-const TOP = 22;
-const GAP = 30;
+const CELL = (WIDTH - NUT - 24) / (LAST - FIRST + 1);
+const TOP = 20;
+const GAP = 50;
+const RADIUS = 14;
 const MARKS = [3, 5, 7, 9];
 
 const fix = (value: number) => String(Math.round(value * 10) / 10);
 
 /**
- * The neck from fret 2 to 12 with the strings named by the tuning, and the measures' notes on it: coloured by function,
- * labelled by degree, roots ringed. The picked note glows. Notes off this stretch are counted rather than shown.
+ * The neck from fret 2 to 12, strings named by the tuning, with the measure's notes on it: dots labelled by degree and
+ * coloured by function, roots ringed. The notes of the degrees marked are lit and the rest step back; the note
+ * playing pulses and the one picked glows with its other places dashed. The chosen scale is faint dots across the
+ * neck, and a guide tone hovered is an arrow to where it goes.
  */
 export const StudyFretboard = (
   h: H,
@@ -25,43 +31,100 @@ export const StudyFretboard = (
     readonly moments: ReadonlyArray<Moment>;
     readonly tuning: ReadonlyArray<string>;
     readonly picked: { readonly beat: number; readonly string: number } | null;
+    /** The notes lit by the degrees marked, as "beat/string", and whether any degree is marked. */
+    readonly lit: ReadonlySet<string>;
+    readonly marked: boolean;
+    /** The chord shown: notes of another chord of the measures step back. */
+    readonly chord: string | undefined;
+    /** The chosen scale's places and the root's. */
+    readonly scale: ReadonlyArray<Spot>;
+    readonly scaleRoot: number | undefined;
+    /** The beat playing, across the piece. */
+    readonly playing: number | null;
+    /** Other places for the picked note. */
+    readonly alternatives: ReadonlyArray<Fretted>;
+    /** The guide tone hovered: where it is, where it goes and what they are called. */
+    readonly guide:
+      | {
+          readonly from: Spot;
+          readonly to: Spot;
+          readonly fromName: string;
+          readonly toName: string;
+        }
+      | undefined;
   },
 ) => {
-  const { moments, tuning, picked } = options;
-  const played = moments.flatMap((moment) =>
-    moment.notes.map((each) => ({
-      ...each,
-      here: picked?.beat === moment.index && picked.string === each.note.string,
-    })),
-  );
-  // One dot a place, the picked one over the rest.
-  const spots = new Map<string, (typeof played)[number]>();
-
-  for (const each of played) {
-    const { fret, string } = each.note;
-    const key = `${string}/${fret}`;
-
-    if (
-      typeof fret === "number" &&
-      fret >= FIRST &&
-      fret <= LAST &&
-      (each.here || !spots.get(key)?.here)
-    ) {
-      spots.set(key, each);
-    }
-  }
-  const off = played.filter(
-    ({ note }) => typeof note.fret !== "number" || note.fret < FIRST || note.fret > LAST,
-  ).length;
+  const {
+    moments,
+    tuning,
+    picked,
+    lit,
+    marked,
+    chord,
+    scale,
+    scaleRoot,
+    playing,
+    alternatives,
+    guide,
+  } = options;
   const bottom = TOP + (tuning.length - 1) * GAP;
-  const width = NUT + (LAST - FIRST + 1) * CELL + 8;
   const x = (fret: number) => NUT + (fret - FIRST + 0.5) * CELL;
   const y = (string: number) => TOP + (string - 1) * GAP;
+  // One dot a place: the picked note's, else a lit one's, else the first.
+  const spots = new Map<
+    string,
+    {
+      readonly beat: number;
+      readonly note: Moment["notes"][number];
+      readonly here: boolean;
+      readonly lit: boolean;
+      readonly playing: boolean;
+    }
+  >();
+
+  for (const moment of moments) {
+    for (const note of moment.notes) {
+      const { fret, string } = note.note;
+      const key = `${string}/${fret}`;
+      const found = {
+        beat: moment.index,
+        note,
+        here: picked?.beat === moment.index && picked.string === string,
+        lit: lit.has(`${moment.index}/${string}`),
+        playing: playing === moment.index,
+      };
+      const kept = spots.get(key);
+
+      if (typeof fret === "number" && fret >= FIRST && fret <= LAST) {
+        spots.set(
+          key,
+          kept
+            ? {
+                ...kept,
+                here: kept.here || found.here,
+                lit: kept.lit || found.lit,
+                playing: kept.playing || found.playing,
+              }
+            : found,
+        );
+      }
+    }
+  }
+  const arrow = guide && {
+    x1: x(guide.from.fret),
+    y1: y(guide.from.string),
+    x2: x(guide.to.fret),
+    y2: y(guide.to.string),
+  };
+  const length = arrow ? Math.hypot(arrow.x2 - arrow.x1, arrow.y2 - arrow.y1) : 0;
+  const [ux, uy] =
+    arrow && length > 0 ? [(arrow.x2 - arrow.x1) / length, (arrow.y2 - arrow.y1) / length] : [0, 0];
 
   return h.section.class("study-fretboard").children(
     h.svg
       .attrs({
-        viewBox: `0 0 ${width} ${bottom + TOP + 18}`,
+        preserveAspectRatio: "xMidYMid meet",
+        viewBox: `0 0 ${WIDTH} ${bottom + 40}`,
         role: "img",
         "aria-label": "The measure's notes on the neck, frets 2 to 12",
       })
@@ -70,21 +133,21 @@ export const StudyFretboard = (
           h.circle
             .class("fb-inlay")
             .key(`i${fret}`)
-            .attrs({ cx: fix(x(fret)), cy: fix((TOP + bottom) / 2), r: "5" }),
+            .attrs({ cx: fix(x(fret)), cy: fix((TOP + bottom) / 2), r: "7" }),
         ),
-        [0.3, 0.7].map((share) =>
+        [0.25, 0.75].map((share) =>
           h.circle
             .class("fb-inlay")
             .key(`d${share}`)
-            .attrs({ cx: fix(x(12)), cy: fix(TOP + (bottom - TOP) * share), r: "5" }),
+            .attrs({ cx: fix(x(12)), cy: fix(TOP + (bottom - TOP) * share), r: "6" }),
         ),
         Array.from({ length: LAST - FIRST + 2 }, (_, at) =>
           h.line
-            .class(at === 0 ? "fb-nut" : "fb-fret")
+            .class("fb-fret")
             .key(`f${at}`)
             .attrs({
-              x1: String(NUT + at * CELL),
-              x2: String(NUT + at * CELL),
+              x1: fix(NUT + at * CELL),
+              x2: fix(NUT + at * CELL),
               y1: String(TOP),
               y2: String(bottom),
             }),
@@ -93,7 +156,7 @@ export const StudyFretboard = (
           h.g.key(`s${at}`).children(
             h.line.class("fb-string").attrs({
               x1: String(NUT),
-              x2: String(NUT + (LAST - FIRST + 1) * CELL),
+              x2: String(WIDTH - 24),
               y1: String(y(at + 1)),
               y2: String(y(at + 1)),
             }),
@@ -110,39 +173,93 @@ export const StudyFretboard = (
         ),
         Array.from({ length: LAST - FIRST + 1 }, (_, at) =>
           h.svgText
-            .class("fb-label")
+            .class("fb-label", "fret")
             .key(`n${at}`)
-            .attrs({ x: fix(x(FIRST + at)), y: String(bottom + 18), "text-anchor": "middle" })
+            .attrs({ x: fix(x(FIRST + at)), y: String(bottom + 32), "text-anchor": "middle" })
             .children(String(FIRST + at)),
         ),
-        [...spots.values()].map(({ note, role, degree, here }) =>
+        scale.map(({ string, fret, pitch }) =>
+          h.circle
+            .class("fb-ghost", pitch % 12 === scaleRoot && "root")
+            .key(`g${string}/${fret}`)
+            .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: "4" }),
+        ),
+        alternatives.map(({ string, fret }) =>
+          h.circle
+            .class("fb-alternative")
+            .key(`a${string}/${fret}`)
+            .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: String(RADIUS + 3) }),
+        ),
+        [...spots.entries()].map(([key, { beat, note, here, lit: on, playing: sounding }]) =>
           h.g
-            .key(`${note.string}/${note.fret}`)
-            .class("st-note", "fb-note", role, degree === "R" && "root", here && "picked")
+            .key(key)
+            .class(
+              "fb-note",
+              note.role,
+              note.degree === "R" && "root",
+              here && "picked",
+              on && "lit",
+              marked && !on && "dim",
+              note.chord?.name !== chord && "other",
+              sounding && "playing",
+            )
+            .attr("role", "button")
+            .on("click", TabPlayerMessage.ClickedStudyNote({ beat, string: note.note.string }))
             .children(
-              degree === "R" &&
-                h.circle
-                  .class("st-ring")
-                  .attrs({ cx: fix(x(Number(note.fret))), cy: String(y(note.string)), r: "14" }),
-              h.circle.attrs({
-                cx: fix(x(Number(note.fret))),
-                cy: String(y(note.string)),
-                r: "11",
+              note.degree === "R" &&
+                h.circle.class("fb-ring").attrs({
+                  cx: fix(x(Number(note.note.fret))),
+                  cy: String(y(note.note.string)),
+                  r: String(RADIUS + 4),
+                }),
+              h.circle.class("fb-dot").attrs({
+                cx: fix(x(Number(note.note.fret))),
+                cy: String(y(note.note.string)),
+                r: String(RADIUS),
               }),
               h.svgText
                 .attrs({
-                  x: fix(x(Number(note.fret))),
-                  y: String(y(note.string)),
+                  x: fix(x(Number(note.note.fret))),
+                  y: String(y(note.note.string)),
                   "text-anchor": "middle",
                   "dominant-baseline": "central",
                 })
-                .children(degree ?? String(note.fret)),
+                .children(note.degree ?? String(note.note.fret)),
             ),
         ),
+        guide &&
+          arrow &&
+          h.g.class("fb-guide").children(
+            h.line.attrs({
+              x1: fix(arrow.x1 + ux * (RADIUS + 3)),
+              y1: fix(arrow.y1 + uy * (RADIUS + 3)),
+              x2: fix(arrow.x2 - ux * (RADIUS + 5)),
+              y2: fix(arrow.y2 - uy * (RADIUS + 5)),
+            }),
+            h.path.attrs({
+              d: `M${fix(arrow.x2 - ux * (RADIUS + 3))} ${fix(arrow.y2 - uy * (RADIUS + 3))}l${fix(-ux * 9 + uy * 5)} ${fix(-uy * 9 - ux * 5)}m${fix(ux * 9 - uy * 5)} ${fix(uy * 9 + ux * 5)}l${fix(-ux * 9 - uy * 5)} ${fix(-uy * 9 + ux * 5)}`,
+            }),
+            [
+              { at: guide.from, name: guide.fromName },
+              { at: guide.to, name: guide.toName },
+            ].map(({ at, name }) =>
+              h.g.key(name).children(
+                h.circle.attrs({
+                  cx: fix(x(at.fret)),
+                  cy: String(y(at.string)),
+                  r: String(RADIUS),
+                }),
+                h.svgText
+                  .attrs({
+                    x: fix(x(at.fret)),
+                    y: String(y(at.string)),
+                    "text-anchor": "middle",
+                    "dominant-baseline": "central",
+                  })
+                  .children(chordText(name)),
+              ),
+            ),
+          ),
       ),
-    off > 0 &&
-      h.p
-        .class("muted", "fb-off")
-        .children(`${off} note${off === 1 ? "" : "s"} outside frets 2 to 12`),
   );
 };

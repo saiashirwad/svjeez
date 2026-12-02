@@ -2,7 +2,7 @@ import { Command, Component, Mount, Subscription } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { ToastProvider } from "@effect/ui-kit";
 import type { ToastData } from "@effect/ui-kit/Toast";
-import { parse, tuningPitches } from "@svjeez/tab";
+import { format, parse, tuningPitches } from "@svjeez/tab";
 import type { BeatRange } from "@svjeez/tab";
 import { Effect, Hash, Option, Result, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -16,7 +16,7 @@ import type { ClientMessage } from "../../model/protocol.ts";
 import { formatText } from "../../model/text.ts";
 import type { SoundSettings } from "../../model/sound.ts";
 import { presetOf, withPreset, withSource } from "../audio/settings.ts";
-import { ApplySound, PlayVamp, storedSound } from "../audio/Sound.ts";
+import { ApplySound, PlayPhrase, PlayVamp, storedSound } from "../audio/Sound.ts";
 import { chordAt, vampAfter } from "../audio/vamp.ts";
 import { CommandBar } from "../bar/CommandBar.ts";
 import { SelectionBar } from "../bar/SelectionBar.ts";
@@ -51,10 +51,10 @@ import { bindings } from "../stage/bindings.ts";
 import type { KeyPress } from "../stage/bindings.ts";
 import { Control, ControlPlayer, Playback, VampAtCursor } from "../stage/playback.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
-import { Study } from "../study/Study.ts";
+import { Study, STUDY_SIZE, STUDY_WIDTH } from "../study/Study.ts";
 import { Chart } from "./Chart.ts";
 import { auditionOf, textGesture, toolGesture } from "./edit.ts";
-import { initialModel, TabPlayerMessage, TabPlayerModel } from "./state.ts";
+import { initialModel, PLAIN_STUDY, TabPlayerMessage, TabPlayerModel } from "./state.ts";
 import type { ContextMenuState } from "./state.ts";
 
 // ---------------------------------------------------------------------------
@@ -227,6 +227,32 @@ const TabPlayerDef = Html.component({
   message: TabPlayerMessage,
   slots: ["lead", "tail"],
   queries: {
+    /** The study view's measures, drawn on their own and larger. */
+    study: {
+      query: DrawTab,
+      args: ({ model }) => {
+        const shown = shownOf(model);
+        const drawn = shown && model.width > 0 && drawnOf(shown.piece);
+        const resolved = drawn && model.study && resolveSpan(drawn.line, model.study);
+        const parsed = drawn && Result.try(() => parse(drawn.score));
+
+        if (!drawn || !resolved || resolved === "orphaned" || !parsed || Result.isFailure(parsed)) {
+          return undefined;
+        }
+        const { from, to } = resolved.measures;
+
+        return {
+          score: format({ measures: parsed.success.measures.slice(from, to + 1) }),
+          tuning: drawn.tuning,
+          bpm: drawn.bpm,
+          size: STUDY_SIZE,
+          width: STUDY_WIDTH,
+          look: model.look,
+          layers: [],
+          fill: true,
+        };
+      },
+    },
     drawing: {
       query: DrawTab,
       args: ({ model }) => {
@@ -244,6 +270,7 @@ const TabPlayerDef = Html.component({
           size: model.size,
           width: model.width,
           look: model.look,
+          fill: false,
           layers: model.layers.flatMap(({ id, span }) => {
             const range = span === "all" ? ("all" as const) : beatsOfSpan(shown.piece, span);
 
@@ -442,6 +469,7 @@ export const TabPlayer = TabPlayerDef.make({
           study: span,
           studyLoop: model.study ? model.studyLoop : model.loop,
           studyNote: null,
+          studyLook: { ...PLAIN_STUDY, beat: model.studyLook.beat },
           loop: span,
           popup: null,
         })
@@ -452,7 +480,13 @@ export const TabPlayer = TabPlayerDef.make({
     const closeStudy = () => {
       const seconds = piece && model.studyLoop ? secondsOfSpan(piece, model.studyLoop) : undefined;
 
-      return $.evolve({ study: null, studyLoop: null, studyNote: null, loop: model.studyLoop })
+      return $.evolve({
+        study: null,
+        studyLoop: null,
+        studyNote: null,
+        studyLook: PLAIN_STUDY,
+        loop: model.studyLoop,
+      })
         .run(ControlPlayer.make({ control: Control.SetLoop({ loop: seconds ?? null }) }))
         .run(WriteStudyAddress.make({ hash: "" }));
     };
@@ -668,7 +702,31 @@ export const TabPlayer = TabPlayerDef.make({
             model.studyNote?.beat === beat && model.studyNote.string === string
               ? null
               : { beat, string },
+          studyLook: { ...model.studyLook, chord: null },
         }),
+      HoveredStudyDegree: ({ degree }) =>
+        $.evolve({ studyLook: { ...model.studyLook, hover: degree } }),
+      ClickedStudyDegree: ({ degree }) =>
+        $.evolve({
+          studyLook: {
+            ...model.studyLook,
+            degrees: model.studyLook.degrees.includes(degree)
+              ? model.studyLook.degrees.filter((each) => each !== degree)
+              : [...model.studyLook.degrees, degree],
+          },
+        }),
+      ClickedStudyScale: ({ name }) => $.evolve({ studyLook: { ...model.studyLook, scale: name } }),
+      // Another chord has its own scales, degrees and guide tones.
+      ClickedStudyChord: ({ index }) =>
+        $.evolve({
+          studyLook: { ...model.studyLook, chord: index, scale: null, degrees: [], guide: null },
+        }),
+      HoveredStudyGuide: ({ tone }) => $.evolve({ studyLook: { ...model.studyLook, guide: tone } }),
+      ClickedStudyListen: ({ phrase }) =>
+        (model.vamp ? stopVamp() : $)
+          .run(PlayPhrase.make({ phrase, bpm }))
+          .run(ControlPlayer.make({ control: Control.Pause() })),
+      MovedStudyBeat: ({ beat }) => $.evolve({ studyLook: { ...model.studyLook, beat } }),
       ClickedTake: ({ take }) => audition(take ?? takesFor(model)[0]?.id ?? null),
       ClickedTakeLink: ({ take }) => {
         const found = model.takes.find((each) => each.id === take);
@@ -810,6 +868,15 @@ export const TabPlayer = TabPlayerDef.make({
         Stream.filter(Boolean),
         Stream.map(() => TabPlayerMessage.StartedPlayer()),
       ),
+    ),
+    Subscription.make("studyBeat", model.study !== null, (open) =>
+      open
+        ? Stream.unwrap(Effect.map(Effect.service(Playback), (playback) => playback.changes)).pipe(
+            Stream.map(({ playing, beat }) => (playing ? (beat?.index ?? null) : null)),
+            Stream.changes,
+            Stream.map((beat) => TabPlayerMessage.MovedStudyBeat({ beat })),
+          )
+        : Stream.empty,
     ),
     Subscription.make(
       "tempo",
@@ -970,7 +1037,14 @@ export const TabPlayer = TabPlayerDef.make({
         model.study !== null &&
           shown &&
           drawn &&
-          Study(h, { model, piece: shown.piece, score: drawn.score, tuning: drawn.tuning }),
+          Study(h, {
+            model,
+            piece: shown.piece,
+            score: drawn.score,
+            tuning: drawn.tuning,
+            main: drawing,
+            staff: Option.getOrUndefined(AsyncResult.value(h.queries.study)),
+          }),
         CommandBar(h, model, label),
         label !== undefined && Takes(h, { label, takes, audition: model.audition }),
         Thread(h, model),
