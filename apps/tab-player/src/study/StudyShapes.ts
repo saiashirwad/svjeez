@@ -13,7 +13,7 @@ import type { Shape } from "./shapes.ts";
 type H = Html.H<TabPlayerMessage>;
 
 /** The room the tab keeps above its staff for the brackets, and what a numeral takes. */
-const ROOM = 26;
+const ROOM = 22;
 const CHARACTER = 8;
 
 /** The room above the staff for these shapes' brackets: none for a measure with no notes to play. */

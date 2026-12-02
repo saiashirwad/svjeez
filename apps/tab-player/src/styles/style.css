@@ -2593,3 +2593,27 @@ button.row:hover {
   stroke-linejoin: round;
   stroke-width: 1.25;
 }
+
+/* On a short screen the header and the note panel give up some height to the neck. */
+@media (max-height: 800px) {
+  .study {
+    row-gap: 4px;
+  }
+  .study-head {
+    height: 32px;
+  }
+  /* The neck's switches move up beside the close button, so the neck gets their row. */
+  .study-fretboard {
+    display: flex;
+  }
+  .fb-tools {
+    position: fixed;
+    top: 56px;
+    right: calc(max(24px, (100vw - 1100px) / 2) + 40px);
+    z-index: 13;
+  }
+  .study-note {
+    height: 60px;
+    padding-block: 4px;
+  }
+}

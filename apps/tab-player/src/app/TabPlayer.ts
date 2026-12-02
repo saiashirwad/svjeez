@@ -52,7 +52,7 @@ import type { KeyPress } from "../stage/bindings.ts";
 import { Control, ControlPlayer, Playback, VampAtCursor } from "../stage/playback.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
 import { momentsOf } from "../study/harmony.ts";
-import { Study, STUDY_SIZE, STUDY_WIDTH } from "../study/Study.ts";
+import { Study, STUDY_SIZE, STUDY_SIZE_SHORT, STUDY_WIDTH } from "../study/Study.ts";
 import { roomOf } from "../study/StudyDegrees.ts";
 import { bracketRoomOf, positionsRoomOf } from "../study/StudyShapes.ts";
 import { shapesOf } from "../study/shapes.ts";
@@ -252,7 +252,7 @@ const TabPlayerDef = Html.component({
           score: format({ measures: parsed.success.measures.slice(from, to + 1) }),
           tuning: drawn.tuning,
           bpm: drawn.bpm,
-          size: STUDY_SIZE,
+          size: (globalThis.innerHeight ?? 900) <= 800 ? STUDY_SIZE_SHORT : STUDY_SIZE,
           width: STUDY_WIDTH,
           look: model.look,
           layers: [],

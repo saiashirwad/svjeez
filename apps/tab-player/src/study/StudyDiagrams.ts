@@ -8,11 +8,11 @@ type H = Html.H<TabPlayerMessage>;
 
 /** The drawing is as big as the neck's, so one gives way to the other without anything moving. */
 const WIDTH = 1100;
-const HEIGHT = 334;
+const HEIGHT = 270;
 const STRING = 40;
-const FRET = 36;
-const RADIUS = 13;
-const TOP = 44;
+const FRET = 30;
+const RADIUS = 12;
+const TOP = 36;
 
 const fix = (value: number) => String(Math.round(value * 10) / 10);
 
@@ -168,7 +168,7 @@ export const StudyDiagrams = (
                       ]
                     : h.circle.class("fb-dot", "open").attrs({
                         cx: fix(x(note.note.string)),
-                        cy: fix(TOP - 14),
+                        cy: fix(TOP - 12),
                         r: "6",
                       }),
                 ),

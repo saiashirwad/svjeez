@@ -212,26 +212,28 @@ export const StudyFretboard = (
       : h.svg
           .attrs({
             preserveAspectRatio: "xMidYMid meet",
-            viewBox: `0 0 ${WIDTH} ${bottom + 64}`,
+            viewBox: `0 0 ${WIDTH} ${bottom + 52}`,
             role: "img",
             "aria-label": "The measure's notes on the neck, frets 2 to 12",
           })
           .children(
             spans.map(({ shape, index, left, right }) => {
               const base = bottom + 44;
+              const middle = (left + right) / 2;
 
               return h.g
                 .key(`b${index}`)
                 .class("fb-span", index === current ? "current" : "next")
                 .children(
                   h.path.attrs({
-                    d: `M${fix(left)} ${fix(base - 5)}V${fix(base)}H${fix(right)}V${fix(base - 5)}`,
+                    d: `M${fix(left)} ${fix(base - 5)}V${fix(base)}H${fix(middle - 14)}M${fix(middle + 14)} ${fix(base)}H${fix(right)}V${fix(base - 5)}`,
                   }),
                   h.svgText
                     .attrs({
-                      x: fix((left + right) / 2),
-                      y: fix(base + 14),
+                      x: fix(middle),
+                      y: fix(base),
                       "text-anchor": "middle",
+                      "dominant-baseline": "central",
                     })
                     .children(romanOf(shape.position)),
                 );

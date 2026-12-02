@@ -37,6 +37,8 @@ type H = Html.H<TabPlayerMessage>;
 /** The measures are drawn this wide and with fret numbers this big: the score's own renderer, only larger. */
 export const STUDY_WIDTH = 1100;
 export const STUDY_SIZE = 17;
+/** On a short screen (800px or less) the fret numbers are drawn smaller, so the neck keeps room. */
+export const STUDY_SIZE_SHORT = 12;
 
 /** The colour a note is marked with: its function against the chord, and a root in the root green. */
 const colorOf = (role: "tone" | "tension" | "outside" | undefined, degree: string | undefined) =>
