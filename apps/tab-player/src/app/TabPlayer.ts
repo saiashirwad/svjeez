@@ -51,7 +51,9 @@ import { bindings } from "../stage/bindings.ts";
 import type { KeyPress } from "../stage/bindings.ts";
 import { Control, ControlPlayer, Playback, VampAtCursor } from "../stage/playback.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
+import { momentsOf } from "../study/harmony.ts";
 import { Study, STUDY_SIZE, STUDY_WIDTH } from "../study/Study.ts";
+import { roomOf } from "../study/StudyDegrees.ts";
 import { Chart } from "./Chart.ts";
 import { auditionOf, textGesture, toolGesture } from "./edit.ts";
 import { initialModel, PLAIN_STUDY, TabPlayerMessage, TabPlayerModel } from "./state.ts";
@@ -251,6 +253,11 @@ const TabPlayerDef = Html.component({
           layers: [],
           fill: true,
           firstMeasure: from,
+          roomBelow: roomOf(
+            momentsOf(parsed.success, drawn.tuning).filter(
+              ({ measure }) => measure >= from && measure <= to,
+            ),
+          ),
         };
       },
     },
@@ -273,6 +280,7 @@ const TabPlayerDef = Html.component({
           look: model.look,
           fill: false,
           firstMeasure: 0,
+          roomBelow: 0,
           layers: model.layers.flatMap(({ id, span }) => {
             const range = span === "all" ? ("all" as const) : beatsOfSpan(shown.piece, span);
 

@@ -105,6 +105,8 @@ export interface LayoutOptions {
   /** Room left of the staff for the tuning. */
   readonly gutter: number;
   readonly extentOf: (beat: Beat) => Extent;
+  /** Pixels kept free under the bottom string of each line, before the rhythm. */
+  readonly roomBelow?: number;
 }
 
 /** The space between two strings, in whole pixels so lines land on the pixel grid. */
@@ -229,7 +231,8 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
     floor += named ? SPACING.chord * size : 0;
     const band = y;
     const top = Math.round(y + floor + SPACING.above * size);
-    y = top + staff + Math.round((SPACING.below + SPACING.between) * size);
+    y =
+      top + staff + Math.round((SPACING.below + SPACING.between) * size) + (options.roomBelow ?? 0);
 
     return {
       band,

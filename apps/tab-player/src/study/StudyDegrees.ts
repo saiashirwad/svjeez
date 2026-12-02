@@ -1,21 +1,33 @@
 import type { Html } from "@effect/ui/html";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { Drawing } from "../queries/DrawTab.ts";
+import { lineOf, triadGroups } from "./harmony.ts";
 import type { Moment } from "./harmony.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
-/** The height of a row of degrees, and the space above the first. */
-const ROW = 20;
-const TOP = 6;
-/** A group's bracket and label take this much, and a label's width a character takes, to see two overlap. */
-const LEVEL = 34;
+/** The space under the staff before the first row of degrees, a row's height, and a bracket's with its label. */
+const GAP = 10;
+const ROW = 18;
+const LEVEL = 26;
+/** What a character of a label takes, to see two labels overlap. */
 const CHARACTER = 6.6;
+/** Brackets stacked more deeply than this overflow the room the tab keeps for them. */
+const LEVELS = 2;
+
+/**
+ * The room the tab keeps under its staff for these beats' degrees: a row for the most notes a beat has, and a level of
+ * brackets for the triads the line spells, two at most.
+ */
+export const roomOf = (moments: ReadonlyArray<Moment>) =>
+  GAP +
+  Math.max(1, ...moments.map(({ notes }) => notes.length)) * ROW +
+  Math.min(LEVELS, triadGroups(lineOf(moments)).length) * LEVEL;
 
 const fix = (value: number) => String(Math.round(value * 10) / 10);
 
 /**
- * Under the staff, in its coordinates so each sits under its note: the note's degree over its chord, coloured by what
+ * Under the staff, in the drawing's coordinates so each sits right under its note: the note's degree over its chord, coloured by what
  * it does against it, highest note first. An approach note has a small arrow after it, and a run that spells a triad a
  * bracket under the degrees with what it implies. Clicking a degree picks its note.
  */
@@ -45,8 +57,11 @@ export const StudyDegrees = (
     return h.div.class("study-degrees");
   }
   const rows = Math.max(1, ...moments.map(({ notes }) => notes.length));
-  const below = TOP + rows * ROW;
+  const { lines } = drawing.timeline;
+  // Where the room under the staff starts, on the line a beat is on.
+  const under = (beat: number) => (lines[beats[beat]?.line ?? 0]?.bottom ?? 0) + GAP;
   const xOf = (beat: number) => beats[moments.findIndex(({ index }) => index === beat)]?.x ?? 0;
+  const atOf = (beat: number) => moments.findIndex(({ index }) => index === beat);
   // Each group goes on the first level whose last bracket ends before it begins.
   const ends: Array<number> = [];
   const placed = groups.map(({ first, last, label }) => {
@@ -59,15 +74,22 @@ export const StudyDegrees = (
     const level = found === -1 ? ends.length : found;
     ends[level] = reach[1];
 
-    return { first, label, left, right, middle: Math.max(half + 4, middle), level };
+    return {
+      first,
+      label,
+      left,
+      right,
+      middle: Math.max(half + 4, middle),
+      level,
+      y: under(atOf(first)) + rows * ROW + level * LEVEL,
+    };
   });
-  const height = below + (placed.length > 0 ? 8 + ends.length * LEVEL : 0);
   const marked = lit.size > 0;
 
   return h.svg
     .class("study-degrees")
     .attrs({
-      viewBox: `0 0 ${drawing.width} ${height}`,
+      viewBox: `0 0 ${drawing.width} ${drawing.height}`,
       role: "img",
       "aria-label": "The degree of each note against its chord",
     })
@@ -78,7 +100,7 @@ export const StudyDegrees = (
             .toSorted((a, b) => a.note.string - b.note.string)
             .map(({ note, role, degree }, row) => {
               const x = beats[at]?.x ?? 0;
-              const y = TOP + row * ROW + ROW / 2;
+              const y = under(at) + row * ROW + ROW / 2;
               const target = approaches.get(`${moment.index}/${note.string}`);
               const here = picked?.beat === moment.index && picked.string === note.string;
               const on = lit.has(`${moment.index}/${note.string}`);
@@ -121,21 +143,19 @@ export const StudyDegrees = (
             }),
         ),
       ),
-      placed.map(({ first, label, left, right, middle, level }) => {
-        const line = below + 8 + level * LEVEL;
-
-        return h.g
+      placed.map(({ first, label, left, right, middle, y }) =>
+        h.g
           .class("sd-triad")
           .key(`t${first}`)
           .children(
             h.path.attr(
               "d",
-              `M${fix(left)} ${fix(line - 5)}V${fix(line)}H${fix(right)}V${fix(line - 5)}`,
+              `M${fix(left)} ${fix(y + 1)}V${fix(y + 6)}H${fix(right)}V${fix(y + 1)}`,
             ),
             h.svgText
-              .attrs({ x: fix(middle), y: fix(line + 15), "text-anchor": "middle" })
+              .attrs({ x: fix(middle), y: fix(y + 19), "text-anchor": "middle" })
               .children(label),
-          );
-      }),
+          ),
+      ),
     );
 };

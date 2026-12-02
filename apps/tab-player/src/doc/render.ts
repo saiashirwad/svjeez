@@ -25,6 +25,8 @@ export interface RenderInput {
   readonly fill?: boolean;
   /** The number of the first measure, from 0, when the score is a stretch from the middle of a piece. */
   readonly firstMeasure?: number;
+  /** Pixels kept under each line's bottom string, before the rhythm. */
+  readonly roomBelow?: number;
 }
 
 /** One line of the tab, drawn on its own. */
@@ -151,6 +153,7 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
             ...(input.look.style && { style: input.look.style }),
             ...(input.notes && { notes: input.notes }),
             firstMeasure: input.firstMeasure ?? 0,
+            roomBelow: input.roomBelow ?? 0,
             play: { start: 0, bpm: input.bpm },
           } satisfies TabProps;
           // Each measure asks for the share of the room left over, so one line of them reaches the right margin.

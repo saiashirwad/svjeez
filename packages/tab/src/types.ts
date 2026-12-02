@@ -234,6 +234,8 @@ export interface TabProps {
   readonly size?: number;
   /** Tuning, highest string first. Its length sets the string count. Default standard six-string. */
   readonly tuning?: ReadonlyArray<string>;
+  /** Pixels of room kept between the bottom string and the stems, for a page to set its own marks in, such as each note's degree. Default 0. */
+  readonly roomBelow?: number;
   /** The number of the first measure, from 0: a tab of measures taken from the middle of a piece counts on from it. Default 0. */
   readonly firstMeasure?: number;
   /** Moves a cursor through the tab at `bpm` quarter notes a minute, from `start` seconds. */

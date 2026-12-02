@@ -2183,8 +2183,12 @@ button.row:hover {
   display: flex;
   flex-direction: column;
 }
-.study-staff {
+/* The degrees are drawn over the tab, in its own coordinates, in the room it keeps under the staff. */
+.study-tab {
+  position: relative;
   margin-top: -12px;
+}
+.study-staff {
   cursor: default;
   touch-action: auto;
 }
@@ -2196,12 +2200,16 @@ button.row:hover {
 .staff-mark.picked {
   filter: drop-shadow(0 0 5px var(--accent));
 }
-.study-degrees {
-  display: block;
+.study-tab .study-degrees {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
-  margin-top: -16px;
+  height: 100%;
+  pointer-events: none;
   user-select: none;
+}
+.sd-note {
+  pointer-events: all;
 }
 .sd-note rect {
   fill: transparent;

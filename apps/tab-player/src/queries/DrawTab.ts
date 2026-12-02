@@ -34,6 +34,8 @@ export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
     fill: Schema.Boolean,
     /** The number of the first measure, from 0, for a stretch of a piece drawn on its own. */
     firstMeasure: Schema.Int,
+    /** Pixels kept under each line's bottom string, before the rhythm, for marks the page sets there. */
+    roomBelow: Schema.Int,
   },
   success: Drawing,
   error: DrawingFailed,
@@ -41,7 +43,7 @@ export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
   idleTimeToLive: "30 seconds",
 }) {
   static readonly layer = this.toLayer(
-    ({ score, tuning, size, bpm, width, look, layers, fill, firstMeasure }) =>
+    ({ score, tuning, size, bpm, width, look, layers, fill, firstMeasure, roomBelow }) =>
       render({
         score,
         tuning,
@@ -51,6 +53,7 @@ export class DrawTab extends Query.Service<DrawTab>()("tab/DrawTab", {
         look,
         fill,
         firstMeasure,
+        roomBelow,
         // Each layer is a highlighter, over everything or within a range; later layers win field by field.
         notes:
           layers.length === 0

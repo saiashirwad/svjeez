@@ -396,6 +396,7 @@ export const lookOf = (props: TabProps): Look => {
     strings: tuning.length,
     gutter: widestName + 0.6 * size,
     extentOf: extentOf(face, metrics, halfOf, lead),
+    ...(props.roomBelow !== undefined && { roomBelow: props.roomBelow }),
   });
   const whole = props.play && (4 * 60) / props.play.bpm;
   const length = score.measures
@@ -536,6 +537,7 @@ export const tabRows = (props: TabProps): TabRows => {
     inks,
     dx,
     props.firstMeasure ?? 0,
+    props.roomBelow ?? 0,
   ]);
   const cursor = cssOf(inks.cursor.paint);
   const measure = cssOf(inks.measure.paint);
@@ -1257,7 +1259,7 @@ const rhythmOf = (look: Look, system: System): SceneElement => {
   const { layout, props, metrics, inks } = look;
   const stemAt = snapOf(inks.stems.width);
   const { size, stemGap, stemLength, beam, beamStep, flagSpace } = metrics;
-  const stemTop = system.top + layout.staff + stemGap;
+  const stemTop = system.top + layout.staff + stemGap + (props.roomBelow ?? 0);
   const beamY = stemTop + stemLength;
   const parts: Array<SceneElement> = [];
 

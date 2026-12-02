@@ -226,23 +226,25 @@ export const Study = (
         guide: guide && hop && { ...hop, fromName: guide.fromName, toName: guide.toName },
       }),
       h.section.class("study-score").children(
-        StudyStaff(h, {
-          drawing: staff,
-          offset: main?.timeline.beats[base]?.start ?? 0,
-          strings: tuning.length,
-          marks,
-          onClick: ({ beat, string }) =>
-            TabPlayerMessage.ClickedStudyNote({ beat: base + beat, string }),
-        }),
-        staff &&
-          StudyDegrees(h, {
+        h.div.class("study-tab").children(
+          StudyStaff(h, {
             drawing: staff,
-            moments: mine,
-            picked: model.studyNote,
-            lit,
-            groups,
-            approaches,
+            offset: main?.timeline.beats[base]?.start ?? 0,
+            strings: tuning.length,
+            marks,
+            onClick: ({ beat, string }) =>
+              TabPlayerMessage.ClickedStudyNote({ beat: base + beat, string }),
           }),
+          staff &&
+            StudyDegrees(h, {
+              drawing: staff,
+              moments: mine,
+              picked: model.studyNote,
+              lit,
+              groups,
+              approaches,
+            }),
+        ),
         h.p
           .class("study-caption")
           .children(
