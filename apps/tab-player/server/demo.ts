@@ -25,7 +25,7 @@ export const DEMO_TRIADS = `# Triad pairs and chromatic approaches; every bar st
 @key:A @Dmaj7#11 e r s 5/5h 9/5 e. 7/4p s 6/4h 3{ e 9/4 9/3 8/2p } s 6/2 9/3p e 7/3 |
 @Bm11 q. 6/3 s 9/4p 6/4 6{ s 8/5h 9/5 7/4 6/3h 9/3p 8/3p } s 7/3p 6/3 e r |
 @Gmaj7#11 s r 9/4p 5/4 5/5h e 7/5 7/4 3{ q 6/3h 9/3p 6/3 } |
-@F#7#9 5{ s 7/3p 5/3 7/4 9/5p 5/5h } e. 7/5 s 5/4h e 7/4 5/3 e r s 7/4p 5/4 |
+@F#7#9 s 7/3 7/4 9/3p 5/3 3{ e 9/5 5/3 7/2 } s 8/4 r 9/3p 7/3p s 5/3 7/5 e 5/4 |
 @Bm9 e. 9/5 s 7/4 3{ e 6/3 9/4p 6/4 } s 6/3h 9/3p e 7/3p e 6/3p s 5/3 9/4 |
 @Em11 s 7/4 6/3h 9/3 r e. 7/3 s 5/4 @A13 3{ s 8/5 7/4 5/3h } 3{ s 8/3 8/4p 5/4 } e. 8/5p s 6/5 |
 @Fmaj7#11 e 7/5h s 8/5 7/4h q. 9/4 3{ e 7/3p 5/3 7/4h } s 9/4p 7/4 |
