@@ -35,7 +35,7 @@ score that is not yours or shared with you, 403 for a write by a viewer.
 
 | Route                      | What                                                                                      |
 | -------------------------- | ----------------------------------------------------------------------------------------- |
-| `GET /scores/:id/ws?client=` | WebSocket. Sends a `Snapshot`; then `Submit` in, `Applied` (to everyone) or `Rejected` (to the sender) out. |
+| `GET /scores/:id/ws?client=&since=` | WebSocket. Sends a `Snapshot`; then `Submit` in, `Applied` (to everyone) or `Rejected` (to the sender) out. A reconnect sends `since`, the last seq it saw: the ops after it come first, as `Applied`, then the `Snapshot` (more than `replayOps` behind: the `Snapshot` alone, and the client rebases its unsent edits over the difference). |
 | `GET /scores/:id`          | `{ seq, doc }` as JSON, for agents and MCP.                                              |
 | `POST /scores/:id/ops`     | Body is a `Submit`. Answers `Applied` (200, also broadcast to the sockets) or `Rejected` (422). |
 | `GET /scores/:id/history?before=&limit=` | Log entries newest first: `seq, id, client, user, at` and a summary of the op (measures removed and inserted at an index, or the new tuning). `next` is the `before` for the next page. Default 50, at most 200. |
@@ -63,6 +63,7 @@ All in `src/limits.ts`. An over-limit Submit is answered `Rejected` with the rea
 | Tuning strings | 12 | Rejected |
 | Ops per connection | 20 per second, burst 40 (token bucket) | Rejected, "rate limit" |
 | Sockets per score | 32 | the upgrade gets 429 |
+| Missed ops replayed on a reconnect | 500 | the `Snapshot` alone |
 
 The bucket is per WebSocket connection, and per `cf-connecting-ip` for POSTs. It lives in the object's memory, so a rebuilt
 object gives everyone a full bucket again. A POST body is checked by `content-length` and again once read; a chunked body

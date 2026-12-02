@@ -9,7 +9,7 @@ import type { TabPlayerModel } from "../app/state.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
-const TuningPopover = (h: H, model: TabPlayerModel) => {
+const TuningPopover = (h: H, model: TabPlayerModel, locked: boolean) => {
   const preset = TUNINGS.find(
     (tuning) => words(tuning.notes).join(" ") === words(model.tuning).join(" "),
   );
@@ -60,6 +60,7 @@ const TuningPopover = (h: H, model: TabPlayerModel) => {
                       "aria-label": "Custom tuning",
                       placeholder: "Custom, highest string first",
                       spellcheck: "false",
+                      readonly: locked ? "" : undefined,
                     })
                     .value(model.tuning)
                     .on("input", ({ value }) =>
@@ -113,7 +114,7 @@ const LookPopover = (h: H, model: TabPlayerModel, timeline: Timeline | undefined
       ),
   });
 
-const ScorePopover = (h: H, model: TabPlayerModel, error: string | undefined) =>
+const ScorePopover = (h: H, model: TabPlayerModel, error: string | undefined, locked: boolean) =>
   Popover(h, {
     key: "score",
     props: { open: model.popup === "score", align: "end", sideOffset: 8 },
@@ -138,7 +139,12 @@ const ScorePopover = (h: H, model: TabPlayerModel, error: string | undefined) =>
           popover.positioner(h.div.class("positioner")).children(
             popover.popup(h.div.class("panel").attr("style", "width: 560px")).children(
               h.textarea
-                .attrs({ "aria-label": "Score", spellcheck: "false", rows: "16" })
+                .attrs({
+                  "aria-label": "Score",
+                  spellcheck: "false",
+                  rows: "16",
+                  readonly: locked ? "" : undefined,
+                })
                 .value(model.doc.score)
                 .on("input", ({ value }) => TabPlayerMessage.UpdatedScore({ text: value })),
               error !== undefined && h.p.class("problem").children(error),
@@ -156,15 +162,17 @@ export const Settings = (
     readonly timeline: Timeline | undefined;
     /** Why the last drawing failed, if it did. */
     readonly error: string | undefined;
+    /** The score may not change: a viewer's, or a past version. */
+    readonly locked: boolean;
   },
 ) => {
-  const { model, timeline, error } = options;
+  const { model, timeline, error, locked } = options;
   const problem = error ?? model.configError ?? undefined;
 
   return [
-    TuningPopover(h, model),
+    TuningPopover(h, model, locked),
     LookPopover(h, model, timeline),
-    ScorePopover(h, model, error),
+    ScorePopover(h, model, error, locked),
     problem !== undefined &&
       h.span.class("alert").attrs({ role: "alert", title: problem }).children(h.i, problem),
   ];

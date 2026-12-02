@@ -18,6 +18,8 @@ export const LIMITS = {
   maxSocketsPerScore: 32,
   /** A snapshot of the doc is stored every this many ops, so replaying history reads at most this many. */
   snapshotEvery: 200,
+  /** Most missed ops a reconnecting client is sent one by one; further behind, it gets the Snapshot alone. */
+  replayOps: 500,
   /** Least time between two R2 backups of a score. */
   backupIntervalMs: 10 * 60 * 1000,
   /** Entries per history page when the request says nothing, and the most it may ask for. */

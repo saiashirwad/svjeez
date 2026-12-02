@@ -104,7 +104,7 @@ const Key = { key: Schema.String };
 export const TabPlayerMessage = UiSchema.TaggedEnum({
   CompletedLoadFonts: {},
   ChangedDoc: {},
-  ReceivedSyncedDoc: { doc: SyncDoc },
+  ReceivedSyncedDoc: { doc: SyncDoc, made: Schema.Int },
   ChangedSyncStatus: { status: SyncStatus },
   DroppedEdit: { op: SyncOp, reason: Schema.String },
   CompletedSyncUndo: { direction: Direction, done: Schema.Boolean, skipped: Schema.Finite },

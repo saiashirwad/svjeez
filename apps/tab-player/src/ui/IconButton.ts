@@ -26,6 +26,14 @@ export const IconButton = <M>(
     .on("click", options.onClick)
     .children(Icon(h, options.icon));
 
+/** Focuses the field as it appears and selects what is in it, as a rename starts. */
+export const FocusSelect = Mount.make("FocusSelect", {}, (node: HTMLInputElement) =>
+  Effect.sync(() => {
+    node.focus();
+    node.select();
+  }).pipe(Effect.as(Component.noop)),
+);
+
 /** Focuses the element as it appears, as a field the user just asked for. */
 export const FocusField = Mount.make("FocusField", {}, (node: HTMLElement) =>
   Effect.sync(() => node.focus()).pipe(Effect.as(Component.noop)),

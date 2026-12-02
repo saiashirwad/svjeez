@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { Effect, Stream } from "effect";
-import { connect, initial, local, OfflineStore, receive, statusOf } from "../src/client.ts";
+import {
+  connect,
+  edit,
+  initial,
+  local,
+  OfflineStore,
+  receive,
+  statusOf,
+  view,
+} from "../src/client.ts";
 import type { SyncStatus } from "../src/client.ts";
 import type { Op } from "../src/core.ts";
 import { doc, line } from "./helpers.ts";
@@ -22,6 +31,29 @@ describe("statusOf", () => {
   test("offline whenever the socket is closed", () => {
     expect(statusOf(initial(), "closed")).toBe("offline");
     expect(statusOf(synced, "closed")).toBe("offline");
+  });
+});
+
+describe("edit", () => {
+  test("an edit made on a doc the view has moved on from lands on the measure it was made on", () => {
+    const base = doc([line(1), line(2), line(3)]);
+    const synced = receive(initial(), { _tag: "Snapshot", seq: 0, doc: base }).state;
+    // Someone else inserts a measure at the start while the page still shows `base`.
+    const moved = receive(synced, {
+      _tag: "Applied",
+      seq: 1,
+      id: "theirs",
+      client: "other",
+      op: { _tag: "ReplaceMeasures", from: 0, count: 0, lines: [line(9)] },
+    }).state;
+    const made = edit(moved, base, [
+      { id: "a", op: { _tag: "ReplaceMeasures", from: 1, count: 1, lines: [line(5)] } },
+      { id: "b", op: { _tag: "ReplaceMeasures", from: 3, count: 0, lines: [line(6)] } },
+    ]);
+
+    expect(view(made).measures).toEqual([line(9), line(1), line(5), line(3), line(6)]);
+    expect(made.made).toBe(1);
+    expect(made.pending.map(({ id }) => id)).toEqual(["a", "b"]);
   });
 });
 
@@ -132,12 +164,105 @@ describe("OfflineStore", () => {
       expect(kept.other).toBe("{}");
       expect(kept.missing).toBeUndefined();
       expect(JSON.parse(kept.pending ?? "[]")).toEqual([{ id: "old", op: insert }]);
-      expect(kept.first._tag === "Some" && kept.first.value.measures).toEqual([line(1), line(2)]);
+      expect(kept.first._tag === "Some" && kept.first.value.doc.measures).toEqual([
+        line(1),
+        line(2),
+      ]);
       expect(legacy.size).toBe(0);
       expect(submitted).toEqual([{ _tag: "Submit", id: "old", base: 0, op: insert }]);
     } finally {
       await server.stop(true);
       Reflect.deleteProperty(globalThis, "localStorage");
     }
+  });
+});
+
+describe("connect reconnect", () => {
+  test("a reconnect says the last seq it saw, so the server can send what it missed", async () => {
+    const urls: Array<string> = [];
+    const server = Bun.serve({
+      port: 0,
+      fetch: (request, self) => {
+        urls.push(request.url);
+
+        return self.upgrade(request) ? undefined : new Response("no");
+      },
+      websocket: {
+        open: (ws) => {
+          ws.send(JSON.stringify({ _tag: "Snapshot", seq: 7, doc: doc([line(1)]) }));
+          if (urls.length === 1) {
+            setTimeout(() => ws.close(), 50);
+          }
+        },
+        message: () => {},
+      },
+    });
+
+    try {
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            yield* connect({
+              url: `ws://localhost:${server.port}/`,
+              scoreId: "since-test",
+              clientId: "c",
+            });
+            while (urls.length < 2) {
+              yield* Effect.sleep("10 millis");
+            }
+          }).pipe(Effect.provide(OfflineStore.layer), Effect.timeout("5 seconds")),
+        ),
+      );
+    } finally {
+      await server.stop(true);
+    }
+    expect(urls.map((url) => new URL(url).searchParams.get("since"))).toEqual([null, "7"]);
+  });
+});
+
+describe("connect offline", () => {
+  test("the browser going offline shows as offline at once, though the socket has not closed", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch: (request, self) => (self.upgrade(request) ? undefined : new Response("no")),
+      websocket: {
+        open: (ws) => {
+          ws.send(JSON.stringify({ _tag: "Snapshot", seq: 0, doc: doc([line(1)]) }));
+        },
+        message: () => {},
+      },
+    });
+    const seen: Array<SyncStatus> = [];
+
+    try {
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const connection = yield* connect({
+              url: `ws://localhost:${server.port}/`,
+              scoreId: "offline-test",
+              clientId: "c",
+            });
+
+            yield* connection.status.pipe(
+              Stream.tap((status) =>
+                Effect.sync(() => {
+                  seen.push(status);
+                  if (status === "synced" && !seen.includes("offline")) {
+                    dispatchEvent(new Event("offline"));
+                  }
+                }),
+              ),
+              Stream.takeUntil((status) => status === "offline"),
+              Stream.runDrain,
+              Effect.timeout("5 seconds"),
+            );
+          }).pipe(Effect.provide(OfflineStore.layer)),
+        ),
+      );
+    } finally {
+      await server.stop(true);
+    }
+    expect(seen).toEqual(["connecting", "synced", "offline"]);
   });
 });

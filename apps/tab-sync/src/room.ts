@@ -346,7 +346,30 @@ export default class ScoreRoom extends DurableObject<ScoreRoom>()(
             yield* socket
               .setAttachment(Attachment, { client, conn: crypto.randomUUID(), user, role })
               .pipe(Effect.orDie);
-            yield* socket.send(yield* encodeServer(yield* head).pipe(Effect.orDie));
+            // A client back from a drop says the last seq it saw: the ops it missed come first, in order, so it rebases
+            // its unsent edits over them. Too far back, or a seq this room never had, gets the Snapshot alone.
+            const current = yield* head;
+            const since = url.searchParams.get("since") ?? "";
+            if (
+              /^\d+$/.test(since) &&
+              Number(since) <= current.seq &&
+              current.seq - Number(since) <= LIMITS.replayOps
+            ) {
+              const missed = yield* (yield* sql.exec<{
+                seq: number;
+                id: string;
+                client: string;
+                op: string;
+              }>(
+                "SELECT seq, id, client, op FROM ops WHERE seq > ? ORDER BY seq",
+                Number(since),
+              )).toArray();
+              for (const row of missed) {
+                const applied = { _tag: "Applied", ...row, op: yield* decodeOp(row.op) } as const;
+                yield* socket.send(yield* encodeServer(applied).pipe(Effect.orDie));
+              }
+            }
+            yield* socket.send(yield* encodeServer(current).pipe(Effect.orDie));
             return response;
           }
           if (request.method === "POST" && path === "/ops") {

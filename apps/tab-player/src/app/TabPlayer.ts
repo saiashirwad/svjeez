@@ -44,6 +44,7 @@ import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
 import { SoundPopover } from "../bar/Sound.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
 import { SyncIndicator } from "../bar/SyncIndicator.ts";
+import { Preview } from "../product/model.ts";
 import { ValueChip } from "../bar/ValueChip.ts";
 
 // ---------------------------------------------------------------------------
@@ -183,18 +184,18 @@ interface Notice {
   readonly toast: ToastData;
 }
 
-const notice = (title: string, error = false): Notice => ({
+export const notice = (title: string, error = false): Notice => ({
   _tag: "RequestedAdd",
   toast: { id: "notice", title, type: error ? "error" : "info", timeout: error ? 6000 : 4000 },
 });
 
-/** What the tab is drawn from: `score`, and the rest as the model has it; nothing until the page is measured. */
-const drawArgs = (model: TabPlayerModel, score: string) =>
+/** What the tab is drawn from: `score` and `tuning`, and the rest as the model has it; nothing until the page is measured. */
+const drawArgs = (model: TabPlayerModel, score: string, tuning: string) =>
   model.width <= 0
     ? undefined
     : {
         score,
-        tuning: words(model.tuning),
+        tuning: words(tuning),
         size: model.size,
         width: model.width,
         look: model.look,
@@ -207,25 +208,37 @@ const drawArgs = (model: TabPlayerModel, score: string) =>
 
 const TabPlayerDef = Html.component({
   name: "TabPlayer",
+  props: Schema.Struct({
+    /** A viewer of a shared score: nothing here may change it. */
+    readOnly: Schema.Boolean,
+    /** An older version shown in place of the score, also read-only. */
+    preview: Schema.NullOr(Preview),
+  }),
   model: TabPlayerModel,
   message: TabPlayerMessage,
+  slots: ["lead", "tail"],
   queries: {
     // Edits draw at once. While the score editor is typing, this keeps the drawing from before the typing began, and
     // `typed` draws what is typed once it holds still.
     drawing: {
       query: DrawTab,
-      args: ({ model }) =>
+      args: ({ model, props }) =>
         drawArgs(
           model,
-          model.history.typing
-            ? (model.history.past.at(-1)?.score ?? model.doc.score)
-            : model.doc.score,
+          props.preview?.score ??
+            (model.history.typing
+              ? (model.history.past.at(-1)?.score ?? model.doc.score)
+              : model.doc.score),
+          props.preview?.tuning ?? model.tuning,
         ),
     },
     typed: {
       query: DrawTab,
       debounce: "200 millis",
-      args: ({ model }) => (model.history.typing ? drawArgs(model, model.doc.score) : undefined),
+      args: ({ model, props }) =>
+        model.history.typing && props.preview === null
+          ? drawArgs(model, model.doc.score, model.tuning)
+          : undefined,
     },
   },
 });
@@ -244,7 +257,16 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       .run(RestoreSound.make());
   },
   update: ($, message) => {
-    const { model } = $;
+    const { model, props } = $;
+    const locked = props.readOnly || props.preview !== null;
+    // An edit of the score while it is view-only, or a past version is on show, goes nowhere.
+    const refuse = () =>
+      $.send(
+        ToastProvider,
+        notice(
+          props.preview === null ? "This score is view only" : "Go back to the latest to edit",
+        ),
+      );
     // The drawing to show: what is being typed once it drew, else the latest, or the last good one while a newer one
     // failed or is on its way.
     const drawing = Option.getOrUndefined(
@@ -301,6 +323,9 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
     // A synced score undoes only this page's edits, through the sync client; the view it sends back comes in as
     // ReceivedSyncedDoc. Otherwise the whole document steps back or forward.
     const history = (direction: Direction) => {
+      if (locked) {
+        return refuse();
+      }
       if (model.sync) {
         return $.evolve({ history: { ...model.history, typing: false } }).run(
           UndoSynced.make({ direction }),
@@ -318,7 +343,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         case "LoopSelection":
           return loopOver(target);
         case "RunTool":
-          return attempt(withTool(model, intent.id));
+          return locked ? refuse() : attempt(withTool(model, intent.id));
         case "Copy":
           return target ? copy(target) : $;
         case "Undo":
@@ -338,21 +363,28 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         const current = docOf(model);
         const ops = model.sync?.shared && current ? diffOps(model.sync.shared, current) : [];
 
-        return model.sync && current && ops.length > 0
-          ? $.evolve({ sync: { ...model.sync, shared: current } }).run(
-              SubmitOps.make({ ops, group: model.history.typing ? model.history.steps : null }),
+        return model.sync?.shared && current && ops.length > 0
+          ? $.evolve({
+              sync: { ...model.sync, shared: current, sent: model.sync.sent + 1 },
+            }).run(
+              SubmitOps.make({
+                base: model.sync.shared,
+                ops,
+                group: model.history.typing ? model.history.steps : null,
+              }),
             )
           : model;
       },
-      ReceivedSyncedDoc: ({ doc }) => {
+      ReceivedSyncedDoc: ({ doc, made }) => {
         const { sync } = model;
         const current = docOf(model);
 
-        // Not news: what this page sent, as the server has it. Or the page has an edit not sent yet; the view
-        // comes again once it is.
+        // Passed over: a view from before the client took this page's last edit; what this page sent, as the server
+        // has it; or the page has text not sent yet, or not reading yet as a measure is typed. A view with all of the
+        // page's edits comes once they are sent.
         return !sync ||
-          (sync.shared && same(doc, sync.shared)) ||
-          (sync.shared && current && !same(current, sync.shared))
+          made < sync.sent ||
+          (sync.shared && (same(doc, sync.shared) || !current || !same(current, sync.shared)))
           ? model
           : $.set(adopt(model, doc));
       },
@@ -405,7 +437,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         const shortcut = bindings.tools.find((tool) => tool.match(press));
 
         if (shortcut) {
-          return range ? attempt(withTool(model, shortcut.id)) : model;
+          return locked ? refuse() : range ? attempt(withTool(model, shortcut.id)) : model;
         }
         const { keys } = bindings;
 
@@ -454,8 +486,9 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       RequestedOpenTuningPopover: () => $.evolve({ popup: "tuning" }),
       RequestedCloseTuningPopover: () =>
         model.popup === "tuning" ? $.evolve({ popup: null }) : model,
-      ClickedTuningPreset: ({ notes }) => $.evolve({ tuning: notes, popup: null }),
-      UpdatedCustomTuning: ({ text: typed }) => $.evolve({ tuning: typed }),
+      ClickedTuningPreset: ({ notes }) =>
+        locked ? refuse() : $.evolve({ tuning: notes, popup: null }),
+      UpdatedCustomTuning: ({ text: typed }) => (locked ? refuse() : $.evolve({ tuning: typed })),
       PressedCustomTuningKey: () => $.evolve({ popup: null }),
       RequestedOpenLookPopover: () => $.evolve({ popup: "look" }),
       RequestedCloseLookPopover: () => (model.popup === "look" ? $.evolve({ popup: null }) : model),
@@ -500,7 +533,8 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       RequestedOpenScorePopover: () => $.evolve({ popup: "score" }),
       RequestedCloseScorePopover: () =>
         model.popup === "score" ? $.evolve({ popup: null }) : model,
-      UpdatedScore: ({ text: typed }) => $.set(changed(model, { score: typed }, true)),
+      UpdatedScore: ({ text: typed }) =>
+        locked ? refuse() : $.set(changed(model, { score: typed }, true)),
       PausedTyping: () => $.evolve({ history: { ...model.history, typing: false } }),
       RequestedOpenContextMenu: () => $.evolve({ menu: { ...model.menu, open: true, query: "" } }),
       RequestedCloseContextMenu: () => $.evolve({ menu: { ...model.menu, ...closedMenu } }),
@@ -520,11 +554,14 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       RequestedContextMenuQuery: ({ query }) => $.evolve({ menu: { ...model.menu, query } }),
       ConnectedBridge: () => $.run(PostState.make({ state: snapshot(model) })),
       ReceivedAgentCommand: ({ id, command }) =>
-        Result.match(applyAgentCommand(model, command), {
-          onSuccess: (next) =>
-            $.set(next).run(AckAgentCommand.make({ ack: { id, state: snapshot(next) } })),
-          onFailure: ({ message }) => $.run(AckAgentCommand.make({ ack: { id, error: message } })),
-        }),
+        locked
+          ? $.run(AckAgentCommand.make({ ack: { id, error: "this score is view only" } }))
+          : Result.match(applyAgentCommand(model, command), {
+              onSuccess: (next) =>
+                $.set(next).run(AckAgentCommand.make({ ack: { id, state: snapshot(next) } })),
+              onFailure: ({ message }) =>
+                $.run(AckAgentCommand.make({ ack: { id, error: message } })),
+            }),
       ReceivedAskStatus: ({ id, status, message: said }) =>
         // A "waiting" the page already knows of changes nothing.
         status === "waiting"
@@ -593,8 +630,8 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
             Stream.mergeAll(
               [
                 sync.view.pipe(
-                  Stream.map((doc): TabPlayerMessage =>
-                    TabPlayerMessage.ReceivedSyncedDoc({ doc }),
+                  Stream.map(({ doc, made }): TabPlayerMessage =>
+                    TabPlayerMessage.ReceivedSyncedDoc({ doc, made }),
                   ),
                 ),
                 sync.dropped.pipe(
@@ -659,7 +696,14 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
               props: { label: "Size", unit: "size", value: model.size, min: 9, max: 20 },
               onEmit: { Adjusted: ({ value }) => TabPlayerMessage.AdjustedSizeChip({ value }) },
             }),
-            settings: Settings(h, { model, timeline, error }),
+            settings: Settings(h, {
+              model,
+              timeline,
+              error,
+              locked: h.props.readOnly || h.props.preview !== null,
+            }),
+            lead: h.slots.lead,
+            tail: h.slots.tail,
           },
         }),
         h.main

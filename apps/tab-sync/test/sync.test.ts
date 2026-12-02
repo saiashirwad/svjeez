@@ -53,7 +53,13 @@ const stepOf: fc.Arbitrary<Step> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("connect" as const), peer: fc.nat(2) }) },
 );
 
-const simulate = (peerCount: number, steps: ReadonlyArray<Step>) => {
+/**
+ * How a reconnect catches up, as the room does it: "replay" sends the ops the peer missed, then the Snapshot;
+ * "snapshot" sends the Snapshot alone, as when the peer is too far behind.
+ */
+type Mode = "replay" | "snapshot";
+
+const simulate = (peerCount: number, steps: ReadonlyArray<Step>, mode: Mode = "replay") => {
   let server: ServerState = { doc: doc([line(1), line(2), line(3)]), seq: 0, log: [] };
   const first = server.doc;
   const peers: Array<Peer> = Array.from({ length: peerCount }, (_, n) => ({
@@ -80,8 +86,23 @@ const simulate = (peerCount: number, steps: ReadonlyArray<Step>) => {
   };
 
   const connect = (peer: Peer) => {
+    const since = peer.state.seq;
+
     peer.connected = true;
-    peer.down = [{ _tag: "Snapshot", seq: server.seq, doc: server.doc }];
+    peer.down = [
+      ...(mode === "replay"
+        ? server.log
+            .filter((entry) => entry.seq > since)
+            .map(({ seq, id, client, op }): ServerMessage => ({
+              _tag: "Applied",
+              seq,
+              id,
+              client,
+              op,
+            }))
+        : []),
+      { _tag: "Snapshot", seq: server.seq, doc: server.doc },
+    ];
   };
 
   const deliverUp = (peer: Peer) => {
@@ -202,8 +223,9 @@ describe("convergence", () => {
       fc.property(
         fc.integer({ min: 2, max: 3 }),
         fc.array(stepOf, { maxLength: 80 }),
-        (count, steps) => {
-          const { server, first, peers, made, reported } = simulate(count, steps);
+        fc.constantFrom<Mode>("replay", "snapshot"),
+        (count, steps, mode) => {
+          const { server, first, peers, made, reported } = simulate(count, steps, mode);
 
           for (const peer of peers) {
             expect(peer.state.pending).toEqual([]);
@@ -232,7 +254,7 @@ describe("convergence", () => {
           }
         },
       ),
-      { seed: 42, numRuns: 400 },
+      { seed: 42, numRuns: 800 },
     );
   });
 
@@ -263,4 +285,53 @@ describe("convergence", () => {
     expect(server.log).toHaveLength(2);
     expect(server.doc.measures).toHaveLength(6);
   });
+
+  test.each<Mode>(["replay", "snapshot"])(
+    "an edit made offline lands on the measure it was made on, though others inserted before it (%s)",
+    (mode) => {
+      const { server } = simulate(
+        2,
+        [
+          { kind: "disconnect", peer: 0, delivered: false },
+          // Peer 0 replaces its third measure, line(3), offline.
+          { kind: "edit", peer: 0, what: 1, at: 2, n: 4 },
+          // Peer 1 inserts a measure at the start, and the server takes it.
+          { kind: "edit", peer: 1, what: 0, at: 0, n: 5 },
+          { kind: "up", peer: 1 },
+          { kind: "connect", peer: 0 },
+        ],
+        mode,
+      );
+
+      expect(server.doc.measures).toEqual([line(5, 1), line(6, 1), line(1), line(2), line(4, 3)]);
+    },
+  );
+
+  test.each<Mode>(["replay", "snapshot"])(
+    "an edit the server took before the drop, its answer lost, is not made twice (%s)",
+    (mode) => {
+      const { server, peers } = simulate(
+        2,
+        [
+          // Peer 0 inserts at the end; it reaches the server, the Applied does not reach peer 0.
+          { kind: "edit", peer: 0, what: 0, at: 3, n: 4 },
+          { kind: "disconnect", peer: 0, delivered: true },
+          { kind: "edit", peer: 1, what: 0, at: 0, n: 5 },
+          { kind: "up", peer: 1 },
+          { kind: "connect", peer: 0 },
+        ],
+        mode,
+      );
+
+      expect(server.doc.measures).toEqual([
+        line(5, 1),
+        line(6, 1),
+        line(1),
+        line(2),
+        line(3),
+        line(4, 4),
+      ]);
+      expect(peers.map((peer) => view(peer.state))).toEqual([server.doc, server.doc]);
+    },
+  );
 });

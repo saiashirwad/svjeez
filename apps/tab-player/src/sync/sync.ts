@@ -13,6 +13,8 @@ export const SyncState = Schema.Struct({
   status: SyncStatus,
   /** The doc as last sent to or taken from the server; null until the first Snapshot (or the copy the last visit left) arrives. */
   shared: Schema.NullOr(Doc),
+  /** How many edits this page has sent. A view that has fewer (`made`) is from before the last one, and is passed over. */
+  sent: Schema.Int,
 });
 export type SyncState = typeof SyncState.Type;
 
@@ -42,7 +44,7 @@ export const startSync = (): SyncState | null => {
   const id =
     typeof location === "undefined" ? null : new URLSearchParams(location.search).get("score");
 
-  return id === null || id === "" ? null : { id, status: "connecting", shared: null };
+  return id === null || id === "" ? null : { id, status: "connecting", shared: null, sent: 0 };
 };
 
 /** Beats in the score, to keep a selection inside it. */
@@ -93,13 +95,20 @@ const clientId = () => {
 export class Sync extends Context.Service<
   Sync,
   {
-    /** The doc to show, on each change: the copy the last visit left, if any, then from the first Snapshot on. */
-    readonly view: Stream.Stream<Doc>;
+    /**
+     * The doc to show, on each change: the copy the last visit left, if any, then from the first Snapshot on. `made`
+     * counts the `submit`s in it.
+     */
+    readonly view: Stream.Stream<{ readonly doc: Doc; readonly made: number }>;
     /** Edits that did not make it. */
     readonly dropped: Stream.Stream<Dropped>;
     readonly status: Stream.Stream<SyncStatus>;
-    /** Sends the ops of an edit; those of one `group` (a typing burst) undo as one step. */
-    readonly submit: (ops: ReadonlyArray<Op>, group: number | null) => Effect.Effect<void>;
+    /** Sends the ops of an edit made on `base`; those of one `group` (a typing burst) undo as one step. */
+    readonly submit: (
+      base: Doc,
+      ops: ReadonlyArray<Op>,
+      group: number | null,
+    ) => Effect.Effect<void>;
     /** Takes this page's own last edit back, or makes it again, leaving others' edits be. */
     readonly undo: (direction: Direction) => Effect.Effect<Omit<Undone, "state">>;
   }
@@ -131,33 +140,35 @@ export class Sync extends Context.Service<
       return Sync.of({
         view: Stream.concat(
           Stream.fromIterable(
-            cached === undefined ? [] : Option.toArray(Schema.decodeOption(Cached)(cached)),
+            cached === undefined
+              ? []
+              : Option.toArray(Schema.decodeOption(Cached)(cached)).map((doc) => ({
+                  doc,
+                  made: 0,
+                })),
           ),
           connection.view.pipe(
-            Stream.tap((doc) => store.set("view", state.id, Schema.encodeSync(Cached)(doc))),
+            Stream.tap(({ doc }) => store.set("view", state.id, Schema.encodeSync(Cached)(doc))),
           ),
         ),
         dropped: connection.dropped,
         status: connection.status,
-        submit: (ops, group) =>
-          Effect.forEach(ops, (op) => connection.submit(op, group ?? undefined), {
-            discard: true,
-          }),
+        submit: (base, ops, group) => connection.submit(base, ops, group ?? undefined),
         undo: connection.undo,
       });
     }),
   );
 }
 
-/** Sends the ops of a local edit; `group` is the typing burst it is part of, if any. */
+/** Sends the ops of a local edit, made on `base`; `group` is the typing burst it is part of, if any. */
 export class SubmitOps extends Command.Service<SubmitOps>()("sync/SubmitOps", {
-  args: { ops: Schema.Array(Op), group: Schema.NullOr(Schema.Finite) },
+  args: { base: Doc, ops: Schema.Array(Op), group: Schema.NullOr(Schema.Finite) },
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const sync = yield* Sync;
 
-      return ({ ops, group }) => sync.submit(ops, group);
+      return ({ base, ops, group }) => sync.submit(base, ops, group);
     }),
   );
 }

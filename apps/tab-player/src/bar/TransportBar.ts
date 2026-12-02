@@ -43,7 +43,7 @@ export const TransportBar = Html.component({
   }),
   model: Schema.Struct({ transport: Transport, hover: Schema.NullOr(Schema.Finite) }),
   message: TransportBarMessage,
-  slots: ["selection", "size", "sync", "sound", "settings"],
+  slots: ["lead", "selection", "size", "sync", "sound", "settings", "tail"],
 }).make({
   init: () => ({ transport: IDLE, hover: null }),
   update: {
@@ -113,6 +113,7 @@ export const TransportBar = Html.component({
       .class("bar")
       .attr("role", "toolbar")
       .children(
+        h.slots.lead,
         h.div.class("group").children(
           IconButton(h, {
             label: "Back to start",
@@ -236,6 +237,7 @@ export const TransportBar = Html.component({
         h.slots.sync,
         h.slots.sound,
         h.slots.settings,
+        h.slots.tail,
       );
   },
 });

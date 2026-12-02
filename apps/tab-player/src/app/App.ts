@@ -6,9 +6,9 @@ import { DrawTab } from "../queries/DrawTab.ts";
 import { SoundLive } from "../audio/Sound.ts";
 import { PlaybackLive } from "../stage/playback.ts";
 import { SyncLive } from "../sync/sync.ts";
-import { TabPlayer } from "./TabPlayer.ts";
+import { Product } from "../product/Product.ts";
 
-/** The page: the player, and the toasts it posts, over one player and one drawing cache. */
+/** The page: the player in its library and account, and the toasts they post, over one player and one drawing cache. */
 const AppNoDeps = Html.component({
   name: "App",
   model: Schema.Null,
@@ -21,7 +21,7 @@ const AppNoDeps = Html.component({
       props: { timeout: 4000, limit: 1 },
       view: (toastProvider) =>
         h.div.children(
-          TabPlayer(h, {}),
+          Product(h, {}),
           toastProvider.viewport(h.div.class("toasts")).children(
             toastProvider.toasts.map((toast) =>
               toastProvider

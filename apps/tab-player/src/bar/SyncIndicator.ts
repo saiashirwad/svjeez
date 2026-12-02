@@ -16,4 +16,4 @@ export const SyncIndicator = (h: H, sync: SyncState) =>
   h.span
     .class("sync", sync.status)
     .attrs({ role: "status", title: `Score "${sync.id}"` })
-    .children(h.span.class("dot"), `${LABELS[sync.status]} · ${sync.id}`);
+    .children(h.span.class("dot"), LABELS[sync.status]);

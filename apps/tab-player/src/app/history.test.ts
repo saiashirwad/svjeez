@@ -9,7 +9,7 @@ const SCORE = "q 0/6 2/6 3/6 5/6 |\nq 7/6 8/6 10/6 12/6 |\n";
 describe("history", () => {
   test("keystrokes merge into one step until typing pauses", () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(TabPlayer, {});
+      const s = yield* Story.make(TabPlayer, { readOnly: false, preview: null });
       s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
       s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
       s.send(TabPlayerMessage.UpdatedScore({ text: "a" }));

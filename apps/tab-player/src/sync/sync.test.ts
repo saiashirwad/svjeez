@@ -32,7 +32,10 @@ describe("docOf", () => {
   });
 
   test("a doc from the server goes into the page as its text, comments and all", () => {
-    const model = { ...initialModel(), sync: { id: "s", status: "synced" as const, shared: null } };
+    const model = {
+      ...initialModel(),
+      sync: { id: "s", status: "synced" as const, shared: null, sent: 0 },
+    };
     const doc = docOf({ doc: { ...model.doc, score: SCORE }, tuning: TUNING });
     const next = doc && adopt(model, doc);
 
@@ -57,7 +60,7 @@ describe("synced undo", () => {
 
   test("a typing burst is sent as one group, and Cmd+Z asks the sync client, not the page's history", () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(TabPlayer, {});
+      const s = yield* Story.make(TabPlayer, { readOnly: false, preview: null });
       s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
       s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
       const shared = docOf({
@@ -68,13 +71,14 @@ describe("synced undo", () => {
       if (!shared) {
         throw new Error("the score does not read");
       }
-      s.send(TabPlayerMessage.ReceivedSyncedDoc({ doc: shared }));
+      s.send(TabPlayerMessage.ReceivedSyncedDoc({ doc: shared, made: 0 }));
       s.send(TabPlayerMessage.UpdatedScore({ text: "q 1/1 |\nq 3/2 |" }));
       const group = s.model.history.steps;
 
       s.send(TabPlayerMessage.ChangedDoc())
         .expectExact(
           SubmitOps.make({
+            base: shared,
             ops: [{ _tag: "ReplaceMeasures", from: 1, count: 1, lines: ["q 3/2 |"] }],
             group,
           }),
@@ -84,6 +88,7 @@ describe("synced undo", () => {
       s.send(TabPlayerMessage.ChangedDoc())
         .expectExact(
           SubmitOps.make({
+            base: { ...shared, measures: ["q 1/1 |", "q 3/2 |"] },
             ops: [{ _tag: "ReplaceMeasures", from: 1, count: 1, lines: ["q 4/2 |"] }],
             group,
           }),
@@ -107,7 +112,7 @@ describe("synced undo", () => {
 
   test("a step someone else changed is passed over with a notice", () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(TabPlayer, {});
+      const s = yield* Story.make(TabPlayer, { readOnly: false, preview: null });
       s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
       s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
       s.send(press(false));
@@ -124,5 +129,74 @@ describe("synced undo", () => {
           timeout: 4000,
         },
       });
+    }).pipe(Effect.scoped, Effect.runPromise));
+});
+
+describe("a view from the server never rolls back the page's text", () => {
+  beforeAll(() => {
+    Object.defineProperty(globalThis, "location", {
+      configurable: true,
+      value: { search: "?score=view-test" },
+    });
+  });
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, "location");
+  });
+
+  test("a late view, from before the client took the page's last edit, is passed over", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(TabPlayer, { readOnly: false, preview: null });
+      s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
+      s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
+      const read = (score: string) => {
+        const doc = docOf({ doc: { ...s.model.doc, score }, tuning: s.model.tuning });
+
+        if (!doc) {
+          throw new Error("the score does not read");
+        }
+        return doc;
+      };
+      s.send(TabPlayerMessage.ReceivedSyncedDoc({ doc: read("q 1/1 |\nq 2/2 |"), made: 0 }));
+      s.send(TabPlayerMessage.UpdatedScore({ text: "q 1/1 |\nq 3/2 |" }));
+      s.send(TabPlayerMessage.ChangedDoc())
+        .expectExact(
+          SubmitOps.make({
+            base: read("q 1/1 |\nq 2/2 |"),
+            ops: [{ _tag: "ReplaceMeasures", from: 1, count: 1, lines: ["q 3/2 |"] }],
+            group: s.model.history.steps,
+          }),
+        )
+        .resolve(SubmitOps, Component.noop);
+      // Someone else's edit, in a view the client made before it took this page's edit.
+      s.send(
+        TabPlayerMessage.ReceivedSyncedDoc({ doc: read("q 5/5 |\nq 1/1 |\nq 2/2 |"), made: 0 }),
+      );
+      expect(s.model.doc.score).toBe("q 1/1 |\nq 3/2 |");
+      // The view with the page's edit rebased over theirs.
+      s.send(
+        TabPlayerMessage.ReceivedSyncedDoc({ doc: read("q 5/5 |\nq 1/1 |\nq 3/2 |"), made: 1 }),
+      );
+      expect(s.model.doc.score).toBe("q 5/5 |\nq 1/1 |\nq 3/2 |");
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("a measure still being typed, which does not read yet, is not replaced", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(TabPlayer, { readOnly: false, preview: null });
+      s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
+      s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
+      const read = (score: string) => {
+        const doc = docOf({ doc: { ...s.model.doc, score }, tuning: s.model.tuning });
+
+        if (!doc) {
+          throw new Error("the score does not read");
+        }
+        return doc;
+      };
+      s.send(TabPlayerMessage.ReceivedSyncedDoc({ doc: read("q 1/1 |\nq 2/2 |"), made: 0 }));
+      s.send(TabPlayerMessage.UpdatedScore({ text: "q 1/1 |\nq 2/2 |\nq" }));
+      s.send(
+        TabPlayerMessage.ReceivedSyncedDoc({ doc: read("q 5/5 |\nq 1/1 |\nq 2/2 |"), made: 0 }),
+      );
+      expect(s.model.doc.score).toBe("q 1/1 |\nq 2/2 |\nq");
     }).pipe(Effect.scoped, Effect.runPromise));
 });

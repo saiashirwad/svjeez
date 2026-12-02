@@ -46,6 +46,8 @@ export interface State {
   readonly undo: ReadonlyArray<Step>;
   /** Steps taken back, newest last, to make again. A new edit clears them. */
   readonly redo: ReadonlyArray<Step>;
+  /** How many times `edit` ran. A view carries it, so the page can tell one made before its last edit was in. */
+  readonly made: number;
 }
 
 /** An edit that did not make it, and why. */
@@ -81,6 +83,7 @@ export const initial = (pending: ReadonlyArray<Pending> = []): State => ({
   sent: undefined,
   undo: [],
   redo: [],
+  made: 0,
 });
 
 /** What the client shows: the server's doc with the pending edits on it, in order, skipping any that do not apply. */
@@ -177,6 +180,36 @@ export const local = (state: State, id: string, op: Op, group?: number): State =
   };
 };
 
+/**
+ * Makes the page's edits here: `edits`, made one after another on `base`, the doc the page last took from the view.
+ * When the view has moved on since (others' edits came in while the page held text of its own), each is first
+ * rebased over the difference, so it lands on the measures it was made on. One edit that the difference already
+ * removed is not made. Counts one in `made`.
+ */
+export const edit = (
+  state: State,
+  base: Doc,
+  edits: ReadonlyArray<Pending>,
+  group?: number,
+): State => {
+  let next = state;
+  let before = base;
+
+  for (const { id, op } of edits) {
+    let moved: Op | undefined = op;
+
+    for (const each of diffOps(before, view(next))) {
+      moved = moved && transform(moved, each);
+    }
+    const made = apply(before, op);
+
+    before = made.ok ? made.doc : before;
+    next = moved === undefined ? next : local(next, id, moved, group);
+  }
+
+  return { ...next, made: state.made + 1 };
+};
+
 export interface Undone {
   readonly state: State;
   /** Whether a step was taken back (or made again). */
@@ -267,38 +300,108 @@ export const next = (state: State): Sending => {
 };
 
 /**
+ * `pending`, made on `before`, rebased to land on `after`, which `ops` from others made of it. Under the first edit
+ * that is `ops` themselves, transformed just as the server transforms them, since the edit may be on its way. Under
+ * each later one it is the difference between the doc it was made on and the one it now lands on: `transform` is not
+ * symmetric, so the ops rebased past an edit are not always what the docs say. `over` is what changed under the
+ * view, for the undo steps.
+ */
+const rebasePending = (
+  pending: ReadonlyArray<Pending>,
+  before: Doc,
+  after: Doc,
+  ops: ReadonlyArray<Op>,
+) => {
+  const dropped: Array<Dropped> = [];
+  const rebased: Array<Pending> = [];
+  let made = before;
+  let landed = after;
+  let over = ops;
+
+  for (const edit of pending) {
+    let moved: Op | undefined = edit.op;
+
+    for (const op of over) {
+      moved = moved && transform(moved, op);
+    }
+    if (moved === undefined) {
+      dropped.push({ id: edit.id, op: edit.op, reason: "superseded by another edit" });
+    } else {
+      rebased.push({ id: edit.id, op: moved });
+    }
+    const onMade = apply(made, edit.op);
+    const onLanded = moved && apply(landed, moved);
+
+    made = onMade.ok ? onMade.doc : made;
+    landed = onLanded?.ok ? onLanded.doc : landed;
+    over = diffOps(made, landed);
+  }
+
+  return { pending: rebased, dropped, over };
+};
+
+/**
  * Takes a message from the server. Edits that are gone from the pending list because of it are in `dropped`. The undo
- * and redo steps are rebased over the change to the view: an Applied from others as it lands after the pending edits,
- * or, for a Snapshot or a Rejected, the difference between the views.
+ * and redo steps are rebased over the change to the view: what others did as it lands after the pending edits, or,
+ * for a Rejected, the difference between the views.
+ *
+ * A Snapshot after the first is a reconnect. The server sends the ops missed while the socket was down first, as
+ * Applied, when it still can; then the Snapshot is the doc the client already has. Otherwise the difference between
+ * the confirmed doc and the Snapshot's is what others did, and the pending edits are rebased over it.
  */
 export const receive = (state: State, message: ServerMessage): Received => {
-  if (message._tag === "Snapshot" || message._tag === "Rejected") {
-    const dropped: Array<Dropped> =
-      message._tag === "Rejected"
-        ? state.pending
-            .filter(({ id }) => id === message.id)
-            .map(({ id, op }) => ({ id, op, reason: message.reason }))
-        : [];
-    const next: State =
-      message._tag === "Snapshot"
-        ? // The pending edits stay and are sent again; `sent` is per connection.
-          { ...state, confirmed: message.doc, seq: message.seq, sent: undefined }
-        : {
-            ...state,
-            pending: state.pending.filter(({ id }) => id !== message.id),
-            sent: state.sent === message.id ? undefined : state.sent,
-          };
+  if (message._tag === "Rejected") {
+    const next: State = {
+      ...state,
+      pending: state.pending.filter(({ id }) => id !== message.id),
+      sent: state.sent === message.id ? undefined : state.sent,
+    };
     let { undo, redo } = next;
 
-    // A Snapshot brings what others did while the socket was down; a Rejected takes back this client's own edit.
+    // A Rejected takes back this client's own edit.
     for (const op of diffOps(view(state), view(next))) {
-      undo = rebase(undo, op, message._tag === "Snapshot");
-      redo = rebase(redo, op, message._tag === "Snapshot");
+      undo = rebase(undo, op, false);
+      redo = rebase(redo, op, false);
     }
 
     return {
       state: { ...next, undo, redo },
-      dropped,
+      dropped: state.pending
+        .filter(({ id }) => id === message.id)
+        .map(({ id, op }) => ({ id, op, reason: message.reason })),
+    };
+  }
+  if (message._tag === "Snapshot") {
+    const taken: State = { ...state, confirmed: message.doc };
+    // Before the first Snapshot the pending edits (kept from the last visit) were made on a doc this client does not
+    // know: they are taken as made on this one.
+    const rebased =
+      state.seq < 0
+        ? { pending: state.pending, dropped: [], over: diffOps(view(state), view(taken)) }
+        : rebasePending(
+            state.pending,
+            state.confirmed,
+            message.doc,
+            diffOps(state.confirmed, message.doc),
+          );
+    let { undo, redo } = state;
+
+    for (const op of rebased.over) {
+      undo = rebase(undo, op, true);
+      redo = rebase(redo, op, true);
+    }
+
+    return {
+      // The pending edits are sent again; `sent` is per connection.
+      state: {
+        ...taken,
+        seq: message.seq,
+        pending: rebased.pending,
+        sent: undefined,
+        undo,
+        redo,
+      },
+      dropped: rebased.dropped,
     };
   }
   const mine = state.pending.some(({ id }) => id === message.id);
@@ -319,51 +422,25 @@ export const receive = (state: State, message: ServerMessage): Received => {
   if (mine) {
     return { state: { ...state, confirmed, seq: message.seq, pending: rest, sent }, dropped: [] };
   }
-  const dropped: Array<Dropped> = [];
-  const pending: Array<Pending> = [];
-  // Each pending edit is rebased over what changed under it. Under the first that is the op from others, transformed
-  // just as the server transforms it, since it may be on its way. Under each later one it is the difference between
-  // the doc it was made on and the one it now lands on: `transform` is not symmetric, so the op from others rebased
-  // past an edit is not always what the server's doc says.
-  let before = state.confirmed;
-  let after = confirmed;
-  let over: ReadonlyArray<Op> = [message.op];
-
-  for (const edit of rest) {
-    let moved: Op | undefined = edit.op;
-
-    for (const op of over) {
-      moved = moved && transform(moved, op);
-    }
-    if (moved === undefined) {
-      dropped.push({ id: edit.id, op: edit.op, reason: "superseded by another edit" });
-    } else {
-      pending.push({ id: edit.id, op: moved });
-    }
-    const made = apply(before, edit.op);
-    const landed = moved && apply(after, moved);
-
-    before = made.ok ? made.doc : before;
-    after = landed?.ok ? landed.doc : after;
-    over = diffOps(before, after);
-  }
+  const rebased = rebasePending(rest, state.confirmed, confirmed, [message.op]);
   let { undo, redo } = state;
 
-  for (const op of over) {
+  for (const op of rebased.over) {
     undo = rebase(undo, op, true);
     redo = rebase(redo, op, true);
   }
 
   return {
     state: {
+      ...state,
       confirmed,
       seq: message.seq,
-      pending,
-      sent: pending.some(({ id }) => id === sent) ? sent : undefined,
+      pending: rebased.pending,
+      sent: rebased.pending.some(({ id }) => id === sent) ? sent : undefined,
       undo,
       redo,
     },
-    dropped,
+    dropped: rebased.dropped,
   };
 };
 
@@ -455,21 +532,28 @@ export class OfflineStore extends Context.Service<
 }
 
 export interface Connection {
-  /** The doc to show, on each change: the server's with this client's pending edits on it. Starts at the first Snapshot. */
-  readonly view: Stream.Stream<Doc>;
+  /**
+   * The doc to show, on each change: the server's with this client's pending edits on it, and how many `submit`s
+   * it has (`State.made`). Starts at the first Snapshot.
+   */
+  readonly view: Stream.Stream<{ readonly doc: Doc; readonly made: number }>;
   /** Edits that did not make it. */
   readonly dropped: Stream.Stream<Dropped>;
   /** How the connection is, on each change: connecting until the first Snapshot, then synced, syncing while edits wait for the server, offline while the socket is down. */
   readonly status: Stream.Stream<SyncStatus>;
-  /** Makes an edit here and sends it. It is kept, and sent after a reconnect, until the server answers. Edits of one `group` undo as one step. */
-  readonly submit: (op: Op, group?: number) => Effect.Effect<void>;
+  /**
+   * Makes edits here, made on `base` (see `edit`), and sends them. Each is kept, and sent after a reconnect, until
+   * the server answers. Edits of one `group` undo as one step.
+   */
+  readonly submit: (base: Doc, ops: ReadonlyArray<Op>, group?: number) => Effect.Effect<void>;
   /** Takes this client's last edit back, or makes the last one taken back again, and sends that. */
   readonly undo: (direction: Direction) => Effect.Effect<Omit<Undone, "state">>;
 }
 
 /**
  * Opens a WebSocket to a score's Durable Object at `url` as `clientId`, and keeps it open: after a drop it reconnects
- * with a backoff, takes the new Snapshot and sends the pending edits again. They persist in `OfflineStore` under
+ * with a backoff, saying the last seq it saw (`since`) so the server sends the ops it missed before the Snapshot,
+ * rebases the pending edits over what others did and sends them again. They persist in `OfflineStore` under
  * `scoreId`. The connection ends with the scope.
  */
 export const connect = Effect.fn("tab-sync.connect")(function* (options: {
@@ -483,10 +567,6 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
     stored === undefined
       ? []
       : Option.getOrElse(Schema.decodeUnknownOption(Persisted)(stored), () => []);
-  const target = new URL(options.url);
-
-  target.searchParams.set("client", options.clientId);
-
   const state = yield* SubscriptionRef.make(initial(restored));
   const link = yield* SubscriptionRef.make<Link>("connecting");
   const inbox = yield* Queue.unbounded<string>();
@@ -544,43 +624,72 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
     Effect.forkScoped,
   );
 
-  const session = Effect.callback<void>((resume) => {
-    const ws = new WebSocket(target.href);
+  const session = Effect.gen(function* () {
+    const { seq } = yield* SubscriptionRef.get(state);
+    const target = new URL(options.url);
 
-    ws.onopen = () => {
-      socket = ws;
-      Effect.runSync(SubscriptionRef.set(link, "open"));
-    };
-    ws.onmessage = (event) => {
-      if (typeof event.data === "string") {
-        Queue.offerUnsafe(inbox, event.data);
-      }
-    };
-    ws.onerror = () => ws.close();
-    ws.onclose = () => {
-      socket = undefined;
-      Effect.runSync(SubscriptionRef.set(link, "closed"));
-      resume(Effect.void);
-    };
+    target.searchParams.set("client", options.clientId);
+    if (seq >= 0) {
+      target.searchParams.set("since", String(seq));
+    }
+    yield* Effect.callback<void>((resume) => {
+      const ws = new WebSocket(target.href);
 
-    return Effect.sync(() => {
-      ws.onclose = null;
-      ws.close();
-      socket = undefined;
+      ws.onopen = () => {
+        socket = ws;
+        Effect.runSync(SubscriptionRef.set(link, "open"));
+      };
+      ws.onmessage = (event) => {
+        if (typeof event.data === "string") {
+          Queue.offerUnsafe(inbox, event.data);
+        }
+      };
+      // The browser going offline drops the socket at once: a dead connection can stay open, or closing, for
+      // minutes, and the edits made meanwhile should show as offline, not as on their way.
+      const drop = () => {
+        removeEventListener("offline", drop);
+        ws.onclose = null;
+        ws.onmessage = null;
+        ws.close();
+        socket = undefined;
+        Effect.runSync(SubscriptionRef.set(link, "closed"));
+        resume(Effect.void);
+      };
+
+      ws.onerror = () => ws.close();
+      ws.onclose = drop;
+      addEventListener("offline", drop);
+
+      return Effect.sync(() => {
+        removeEventListener("offline", drop);
+        ws.onclose = null;
+        ws.close();
+        socket = undefined;
+      });
     });
   });
 
   yield* Effect.gen(function* () {
     while (true) {
       yield* session;
-      yield* Effect.sleep(Math.min(30_000, 250 * 2 ** attempt++));
+      // The backoff, cut short when the browser is back online.
+      yield* Effect.raceFirst(
+        Effect.sleep(Math.min(30_000, 250 * 2 ** attempt++)),
+        Effect.callback<void>((resume) => {
+          const online = () => resume(Effect.void);
+
+          addEventListener("online", online, { once: true });
+
+          return Effect.sync(() => removeEventListener("online", online));
+        }),
+      );
     }
   }).pipe(Effect.forkScoped);
 
   const connection: Connection = {
     view: SubscriptionRef.changes(state).pipe(
       Stream.filter(({ seq }) => seq >= 0),
-      Stream.map(view),
+      Stream.map((current) => ({ doc: view(current), made: current.made })),
       Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
     ),
     dropped: Stream.fromQueue(failed),
@@ -588,9 +697,14 @@ export const connect = Effect.fn("tab-sync.connect")(function* (options: {
       Stream.map(([current, open]) => statusOf(current, open)),
       Stream.changes,
     ),
-    submit: (op, group) =>
+    submit: (base, ops, group) =>
       SubscriptionRef.update(state, (current) =>
-        local(current, crypto.randomUUID(), op, group),
+        edit(
+          current,
+          base,
+          ops.map((op) => ({ id: crypto.randomUUID(), op })),
+          group,
+        ),
       ).pipe(Effect.andThen(flush)),
     undo: (direction) =>
       SubscriptionRef.modify(state, (current) => {
