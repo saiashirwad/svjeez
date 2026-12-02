@@ -1022,6 +1022,64 @@ kbd {
 .thread-ask[data-status="done"] .agent {
   color: var(--text);
 }
+/* No agent yet: a pill at the bottom right, opening to the command that connects one. */
+.connect-pill {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--ease);
+}
+.connect-pill:hover {
+  background: var(--raised);
+}
+.connect-pill .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.thread.connect {
+  width: 360px;
+}
+.connect-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--hair);
+}
+.connect-body p {
+  margin: 0;
+  line-height: 1.45;
+}
+.connect-body pre {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  background: var(--background);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.connect-body code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
 .thread-ask .agent.failed {
   color: color-mix(in srgb, var(--red) 85%, var(--muted));
 }

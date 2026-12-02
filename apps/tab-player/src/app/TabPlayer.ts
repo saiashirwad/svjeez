@@ -1,4 +1,4 @@
-import { Command, Mount, Subscription } from "@effect/ui";
+import { Command, Component, Mount, Subscription } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { ToastProvider } from "@effect/ui-kit";
 import type { ToastData } from "@effect/ui-kit/Toast";
@@ -79,6 +79,24 @@ const CopyText = Command.make("CopyText", { args: { text: Schema.String } }, ({ 
       onSuccess: () => TabPlayerMessage.SucceededCopyText(),
       onFailure: () => TabPlayerMessage.FailedCopyText(),
     }),
+  ),
+);
+
+/** Copies the command that connects an agent; where the clipboard is refused, selects it to copy by hand. */
+const CopyConnect = Command.make("CopyConnect", {}, () =>
+  Effect.tryPromise(() => navigator.clipboard.writeText(CONNECT_AGENT)).pipe(
+    Effect.as(TabPlayerMessage.SucceededCopyText()),
+    Effect.catch(() =>
+      Effect.sync(() => {
+        const code = document.querySelector(".connect code");
+
+        if (code) {
+          getSelection()?.selectAllChildren(code);
+        }
+
+        return Component.noop;
+      }),
+    ),
   ),
 );
 
@@ -325,27 +343,18 @@ export const TabPlayer = TabPlayerDef.make({
 
       return model.audition === take ? sent.evolve({ audition: null }) : sent;
     };
-    const say = (text: string) => {
-      const id = crypto.randomUUID();
-      const asked = send({ _tag: "Say", id, text, ...(selected && { span: selected }) }).evolve({
+    // With no agent connected, the thread opens on how to connect one, with what was said under it.
+    const say = (text: string) =>
+      send({
+        _tag: "Say",
+        id: crypto.randomUUID(),
+        text,
+        ...(selected && { span: selected }),
+      }).evolve({
         asking: false,
         askText: "",
         threadOpen: true,
       });
-
-      return model.agents.length > 0 || !model.online
-        ? asked
-        : asked.evolve({
-            notes: [
-              ...model.notes,
-              {
-                id: crypto.randomUUID(),
-                text: `No agent is connected. Start one in a terminal: ${CONNECT_AGENT}`,
-                after: id,
-              },
-            ],
-          });
-    };
     const retune = (notes: string) => {
       const tuning = Result.try(() => tuningPitches(words(notes)));
 
@@ -578,6 +587,7 @@ export const TabPlayer = TabPlayerDef.make({
             : say(model.askText.trim()),
       BlurredAskField: () => $.evolve({ asking: false }),
       ClickedThreadFold: () => $.evolve({ threadOpen: !model.threadOpen }),
+      ClickedCopyConnect: () => $.run(CopyConnect.make()),
       AdjustedSize: ({ value }) => $.evolve({ size: value }),
       ClickedTuningPreset: ({ notes }) => retune(notes),
       UpdatedCustomTuning: ({ text: typed }) => $.evolve({ tuningDraft: typed }),

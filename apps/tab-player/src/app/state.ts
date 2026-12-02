@@ -157,6 +157,7 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   PressedAskKey: Key,
   BlurredAskField: {},
   ClickedThreadFold: {},
+  ClickedCopyConnect: {},
   AdjustedSize: { value: Schema.Finite },
   ClickedTuningPreset: { notes: Schema.String },
   UpdatedCustomTuning: { text: Schema.String },
@@ -215,7 +216,7 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   menu: { open: false, target: null, query: "" },
   asking: false,
   askText: "",
-  threadOpen: true,
+  threadOpen: false,
   notes: [],
   text: { span: null, text: "", error: null },
 });

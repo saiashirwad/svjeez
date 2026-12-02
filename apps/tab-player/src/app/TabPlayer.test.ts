@@ -211,7 +211,7 @@ describe("the player", () => {
       s.resolve(SubmitOps, Component.noop);
     }).pipe(Effect.scoped, Effect.runPromise));
 
-  test("asking with no agent connected says how to connect one", () =>
+  test("asking with no agent connected opens the thread on how to connect one", () =>
     Effect.gen(function* () {
       const s = yield* start();
 
@@ -221,8 +221,8 @@ describe("the player", () => {
       expect(argsOf(s, "connection/SendMessage")).toMatchObject({
         message: { _tag: "Say", text: "make it bebop" },
       });
-      expect(s.model.notes[0]?.text).toContain("claude --mcp-config");
-      expect(s.model.notes[0]?.text).toContain("http://localhost:5300/mcp");
+      expect(s.model.threadOpen).toBe(true);
+      expect(s.model.notes).toEqual([]);
       s.resolve(SendMessage, Component.noop);
     }).pipe(Effect.scoped, Effect.runPromise));
 
