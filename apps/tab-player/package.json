@@ -15,8 +15,7 @@
     "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@4ac356c",
     "@svjeez/tab": "workspace:*",
     "effect": "^4.1.4",
-    "svjeez": "workspace:*",
-    "tab-sync": "workspace:*"
+    "svjeez": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "latest",
