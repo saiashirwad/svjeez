@@ -443,8 +443,7 @@ textarea {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-/* The whole chart, dropped under the bar: 8 measures a row, 4 when narrow. The measure playing is the accent, those
-   played shaded, and the loop (or a drag across cells) outlined. */
+/* The whole chart, dropped under the bar: 8 bars a row, 4 when narrow. */
 .panel.chart-panel {
   position: absolute;
   top: calc(100% + 6px);
@@ -459,23 +458,25 @@ textarea {
 .chart-grid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  gap: 4px;
+  border-top: 1px solid var(--hair);
+  border-left: 1px solid var(--hair);
 }
 @container (max-width: 520px) {
   .chart-grid {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+/* A bar of the chart: flat on the panel, hairline barlines round it, as on a printed lead sheet. */
 .chart-cell {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  height: 52px;
-  padding: 6px 8px;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--text) 4%, transparent);
+  height: 54px;
+  padding: 5px 8px 6px;
+  border-right: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
   cursor: pointer;
   user-select: none;
   transition: background var(--ease);
@@ -483,51 +484,67 @@ textarea {
 .chart-cell:hover {
   background: var(--hover);
 }
-.chart-cell.past {
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-}
 .chart-cell.now {
-  background: var(--tint);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
-.chart-cell.looped {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
+/* The score's selection, in the tab's own blue. */
+.chart-cell.selected {
+  background: color-mix(in srgb, var(--select) 12%, transparent);
+  border-color: color-mix(in srgb, var(--select) 55%, transparent);
+}
+/* The loop: a straight accent outline round its bars, open between bars it runs on through. */
+.chart-cell.looped::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-block: 1.5px solid var(--accent);
+  pointer-events: none;
+}
+.chart-cell.loop-start::after {
+  border-left: 1.5px solid var(--accent);
+}
+.chart-cell.loop-end::after {
+  border-right: 1.5px solid var(--accent);
 }
 .chart-num {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 9.5px;
+  line-height: 1;
 }
-/* A bar's chords side by side, each as wide as it lasts; the one sounding is the accent. */
+/* A bar's chords side by side, each as wide as it lasts. */
 .chart-parts {
   display: flex;
   flex: 1;
-  gap: 4px;
+  gap: 6px;
   min-height: 0;
-  margin: 0 -3px;
 }
 .chart-part {
   display: flex;
   flex-basis: 0;
   align-items: center;
   min-width: 0;
-  padding: 0 3px;
-  border-radius: 4px;
-}
-.chart-part.now {
-  background: var(--accent);
-  color: #fff;
 }
 .chart-chord {
-  align-self: start;
+  align-self: center;
   max-width: 100%;
   padding: 0;
   border: 0;
   background: transparent;
+  color: var(--text);
   font-size: 14px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+.chart-cell.past .chart-chord {
+  color: var(--muted);
+}
+/* The chord sounding is the accent, as in the tab. */
+.chart-part.now .chart-chord {
+  color: var(--accent);
 }
 .chart-chord:hover {
   text-decoration: underline;
@@ -540,9 +557,6 @@ textarea {
 .chart-same {
   color: var(--muted);
   font-size: 14px;
-}
-.chart-part.now .chart-same {
-  color: color-mix(in srgb, #fff 75%, transparent);
 }
 /* The tip follows the pointer, fixed under the bar, so the strip's scrolling doesn't clip it. */
 .map .tip {

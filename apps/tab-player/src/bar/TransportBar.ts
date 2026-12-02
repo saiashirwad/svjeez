@@ -46,13 +46,13 @@ export const TransportBarMessage = UiSchema.TaggedEnum({
 /**
  * The loop button asks the page: off when looping, else the passage or the measure `measure` (from 0). A chord on
  * the song map or the chart asks it to vamp on the `mark`th chord written in measure `measure`; a drag across the
- * chart, to loop measures `from` to `to`.
+ * chart, to select measures `from` to `to` in the score.
  */
 export const TransportBarEvents = UiSchema.TaggedEnum({
   ToggledLoop: { measure: Schema.NullOr(Schema.Finite) },
   ClearedLoop: {},
   PickedChord: { measure: Schema.Finite, mark: Schema.Finite },
-  LoopedMeasures: { from: Schema.Finite, to: Schema.Finite },
+  SelectedMeasures: { from: Schema.Finite, to: Schema.Finite },
 });
 
 /**
@@ -71,6 +71,8 @@ export const TransportBar = Html.component({
     harmony: Schema.Array(Schema.Array(Schema.Struct({ at: Schema.Finite, chord: Schema.String }))),
     /** Every chord symbol written, by the beat (from 0) it is written at, in order; "-" ends the chord before. */
     changes: Schema.Array(Schema.Struct({ beat: Schema.Finite, chord: Schema.String })),
+    /** The passage's measures (from 0), first and last, which the chart shows selected; null with none. */
+    selected: Schema.NullOr(Schema.Struct({ from: Schema.Finite, to: Schema.Finite })),
     /** Whether there is a passage, which the loop button loops. */
     passage: Schema.Boolean,
     /** The piece's tempo: the tempo chip shows it times the speed. */
@@ -132,31 +134,41 @@ export const TransportBar = Html.component({
     PressedChartCell: ($, { measure }) => $.evolve({ drag: { from: measure, to: measure } }),
     EnteredChartCell: ($, { measure }) =>
       $.model.drag ? $.evolve({ drag: { ...$.model.drag, to: measure } }) : $,
-    // A press let go where it started goes there and closes the chart; a drag loops the measures it covered.
+    // Letting go selects the measures the drag covered in the score; a press let go where it started also goes there.
+    // The chart stays open, showing the selection.
     ReleasedChart: ($) => {
       const { drag } = $.model;
+
       if (!drag) {
         return $;
       }
+      const selected = $.evolve({ drag: null }).emit(
+        TransportBarEvents.SelectedMeasures({
+          from: Math.min(drag.from, drag.to),
+          to: Math.max(drag.from, drag.to),
+        }),
+      );
       const start = $.props.measures[drag.from]?.start;
 
-      return drag.from !== drag.to
-        ? $.evolve({ drag: null }).emit(TransportBarEvents.LoopedMeasures(drag))
-        : start === undefined
-          ? $.evolve({ drag: null })
-          : $.evolve({ drag: null, chart: false, resume: $.model.resume + 1 }).run(
-              ControlPlayer.make({ control: Control.Seek({ time: start }) }),
-            );
+      return drag.from !== drag.to || start === undefined
+        ? selected
+        : selected
+            .evolve({ resume: $.model.resume + 1 })
+            .run(ControlPlayer.make({ control: Control.Seek({ time: start }) }));
     },
   },
   subscriptions: ({ model }) => [
     // G opens and closes the chart, outside a field; Esc closes it. A drag ends wherever the pointer is let go.
-    HtmlSubscription.onDocument("keydown", ({ key, shift, ctrl, meta, alt, editable }) =>
-      key === bindings.keys.chart && !shift && !ctrl && !meta && !alt && !editable
-        ? TransportBarMessage.ToggledChart()
-        : key === "Escape" && model.chart
-          ? TransportBarMessage.ClosedChart()
-          : undefined,
+    HtmlSubscription.onDocument(
+      "keydown",
+      ({ key, shift, ctrl, meta, alt, editable }) =>
+        key === bindings.keys.chart && !shift && !ctrl && !meta && !alt && !editable
+          ? TransportBarMessage.ToggledChart()
+          : key === "Escape" && model.chart
+            ? TransportBarMessage.ClosedChart()
+            : undefined,
+      // Heard first and taken, so Esc closes only the chart: the selection it shows stays.
+      { preventDefault: true, capture: true },
     ),
     model.drag !== null &&
       HtmlSubscription.onDocument("pointerup", () => TransportBarMessage.ReleasedChart()),
@@ -169,7 +181,7 @@ export const TransportBar = Html.component({
   ],
   view: (h, { transport, hover, resume, chart, drag }) => {
     const { time, duration, playing, rate, loop, beat } = transport;
-    const { measures, harmony, changes, passage, bpm } = h.props;
+    const { measures, harmony, changes, selected, passage, bpm } = h.props;
     const current = beat?.measure ?? 0;
     // The measure readout keeps its width: "08 / 09", "008 / 120".
     const digits = Math.max(2, String(measures.length).length);
@@ -398,8 +410,9 @@ export const TransportBar = Html.component({
         }),
         chart && [
           h.div.class("scrim").on("click", TransportBarMessage.ClosedChart()),
-          // The whole chart: a cell per measure, numbered, with every chord written in it. A click goes to the
-          // measure, a drag loops the measures it covers, and a chord's name vamps on it.
+          // The whole chart, as a lead sheet: a bar per measure, numbered, with every chord written in it. A click
+          // selects the measure in the score and goes there, a drag selects the measures it covers, and a chord's
+          // name vamps on it.
           h.div
             .class("panel", "chart-panel")
             .attrs({ role: "dialog", "aria-label": "The whole chart" })
@@ -409,22 +422,23 @@ export const TransportBar = Html.component({
                 measures.map((measure) => {
                   const marks = harmony[measure.index] ?? [];
                   const length = measure.end - measure.start;
-                  const dragged =
-                    drag !== null &&
-                    measure.index >= Math.min(drag.from, drag.to) &&
-                    measure.index <= Math.max(drag.from, drag.to);
-                  const looped =
-                    drag === null &&
-                    loop !== null &&
-                    measure.start < loop[1] &&
-                    measure.end > loop[0];
+                  // While dragging, the cells dragged over show selected; otherwise the score's selection.
+                  const [first, last] = drag
+                    ? [Math.min(drag.from, drag.to), Math.max(drag.from, drag.to)]
+                    : selected
+                      ? [selected.from, selected.to]
+                      : [-1, -1];
+                  const looped = loop !== null && measure.start < loop[1] && measure.end > loop[0];
 
                   return h.div
                     .key(String(measure.index))
                     .class(
                       "chart-cell",
                       measure.index < current ? "past" : measure.index === current && "now",
-                      (dragged || looped) && "looped",
+                      measure.index >= first && measure.index <= last && "selected",
+                      looped && "looped",
+                      looped && measure.start <= loop[0] && "loop-start",
+                      looped && measure.end >= loop[1] && "loop-end",
                     )
                     .on("pointerdown", ({ button }) =>
                       button === 0

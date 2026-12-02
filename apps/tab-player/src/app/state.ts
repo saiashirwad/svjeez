@@ -114,7 +114,7 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
    * on as if clicked in the tab.
    */
   ClickedMapChord: { measure: Schema.Finite, mark: Schema.Finite },
-  /** Measures `from` to `to` (from 0, either order), dragged across in the chord chart: looped. */
+  /** Measures `from` to `to` (from 0, either order), picked in the chord chart: selected. */
   DraggedChartMeasures: { from: Schema.Finite, to: Schema.Finite },
   ClickedStopVamp: {},
   /** The player started playing. */
