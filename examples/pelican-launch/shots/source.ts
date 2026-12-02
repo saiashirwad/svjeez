@@ -111,7 +111,9 @@ const layout = codeLayout(before, style);
 const codeAt = layout.origin;
 
 /** Lines that differ between the two sources: where the highlight goes. */
-const changed = before.split("\n").flatMap((text, i) => (text === after.split("\n")[i] ? [] : [i]));
+const changed = before
+  .split("\n")
+  .flatMap((text, i) => (text === after.split("\n")[i] ? [] : [i + 1]));
 
 const state = (listing: string, typing?: Span): SceneElement =>
   code({
@@ -154,7 +156,7 @@ export const source = (): SceneElement =>
           const box = layout.box(line);
 
           return shape({
-            key: line,
+            key: line - 1,
             geometry: rect(box.width + 20, box.height, { radius: 5 }),
             at: [box.x - 10, box.y],
             fill: clay,

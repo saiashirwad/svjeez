@@ -372,6 +372,7 @@ svjeez no longer has a JSX runtime. Rename each `.tsx` scene to `.ts`, drop `jsx
 | `snapshot(svg, options, caller)` | `snapshot(svg, { ...options, caller })` from `@svjeez/og/render` |
 | Rig and globe windows named `over` | `when` for an interval, `duration` for a length |
 | `codeLayout(style, source)` | `codeLayout(source, style)` |
+| `codeLayout` lines and `CodePart.line` counted from 0 | counted from 1, as a code panel shows them |
 | DOM `film`, `compile`, `snap` and globe `ride` option `ease` | `curve` |
 | Video result `playTime`; `workers` / `--workers` | `duration` in seconds; `pages` / `--pages` |
 | `DiagramOptions.draw` on every diagram | `EdgeDiagramOptions.draw` on diagrams with drawable edges; charts use `reveal` |

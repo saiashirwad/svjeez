@@ -11,6 +11,8 @@ export interface Tick {
 }
 
 export interface Layout {
+  /** Bars grow to the right: `yTicks` then sit along the horizontal axis, `xTicks` and `bands` down the vertical one. */
+  readonly horizontal: boolean;
   readonly plot: Plot;
   readonly width: number;
   readonly height: number;
@@ -136,7 +138,7 @@ const checkSeries = (series: ReadonlyArray<Series>, x: XScale): void => {
   }
 };
 
-export const layoutOf = (
+const verticalLayout = (
   [width, height]: readonly [number, number],
   x: XScale,
   y: YScale,
@@ -237,6 +239,7 @@ export const layoutOf = (
     });
 
     return {
+      horizontal: false,
       width,
       height,
       yTicks,
@@ -264,7 +267,7 @@ export const layoutOf = (
 
           return start + bandwidth / 2;
         },
-        y: (value) => yScale(value),
+        y: (value) => yScale(Number(value)),
       },
     };
   }
@@ -303,6 +306,7 @@ export const layoutOf = (
   const xFormat = x.format ?? compact;
 
   return {
+    horizontal: false,
     width,
     height,
     yTicks,
@@ -317,7 +321,61 @@ export const layoutOf = (
       size: [width, bottom],
       bandwidth: 0,
       x: (value) => xScale(Number(value)),
-      y: (value) => yScale(value),
+      y: (value) => yScale(Number(value)),
+    },
+  };
+};
+
+export const layoutOf = (
+  [width, height]: readonly [number, number],
+  x: XScale,
+  y: YScale,
+  series: ReadonlyArray<Series>,
+  orientation: "vertical" | "horizontal" = "vertical",
+): Layout => {
+  if (orientation !== "vertical" && orientation !== "horizontal") {
+    fail(
+      `orientation is ${JSON.stringify(orientation)}.`,
+      'Give "vertical" (the default) or "horizontal".',
+    );
+  }
+
+  if (orientation === "vertical") {
+    return verticalLayout([width, height], x, y, series);
+  }
+
+  const wrong = series.find((s) => s.kind !== "bars");
+
+  if (wrong) {
+    fail(
+      `${labelOf(wrong)} cannot be drawn in a horizontal chart.`,
+      'Only bars() grow sideways: draw bars(), or drop orientation: "horizontal".',
+    );
+  }
+
+  if (!(width > 0) || !(height > 0) || !Number.isFinite(width + height)) {
+    fail(
+      `size is [${width}, ${height}].`,
+      "Give the plot area a positive width and height: size={[380, 260]}.",
+    );
+  }
+
+  // Lay the chart out upright with its axes swapped, then read each position back across the diagonal.
+  const upright = verticalLayout([height, width], x, y, series);
+  const across = (at: number): number => upright.height - at;
+
+  return {
+    ...upright,
+    horizontal: true,
+    width,
+    height,
+    yTicks: upright.yTicks.map((tick) => ({ ...tick, at: across(tick.at) })),
+    zero: across(upright.zero),
+    plot: {
+      size: [width, height],
+      bandwidth: upright.plot.bandwidth,
+      x: (value) => across(upright.plot.y(Number(value))),
+      y: (value) => upright.plot.x(value),
     },
   };
 };

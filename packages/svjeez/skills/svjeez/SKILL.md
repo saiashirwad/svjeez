@@ -109,7 +109,7 @@ Full descriptions: [reference.md](reference.md#companion-modules).
 | Package | Reach for it when… |
 |---|---|
 | [`@svjeez/fonts`](modules/fonts.md) | Google Fonts, offline cache, handwriting |
-| [`@svjeez/charts`](modules/charts.md) | x/y `bars`, `line`, `area` |
+| [`@svjeez/charts`](modules/charts.md) | x/y `bars` (vertical or horizontal), `line`, `area` |
 | [`@svjeez/code`](modules/code.md) | Highlighted code, typing, diffs |
 | [`@svjeez/diagrams`](modules/diagrams.md) | `flowchart`, `sequence`, `stateMachine`, `tree`, `lanes`, `pie`, `gantt` |
 | [`@svjeez/mermaid`](modules/mermaid.md) | Mermaid text to diagram |
