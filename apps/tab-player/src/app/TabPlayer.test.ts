@@ -356,6 +356,45 @@ describe("the study view", () => {
     }).pipe(Effect.scoped, Effect.runPromise));
 });
 
+describe("the sidebar", () => {
+  test("a tab opens it, the fold button folds it, and its tab is kept", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      expect(s.model.side).toMatchObject({ open: true, tab: "harmony" });
+      s.send(TabPlayerMessage.ClickedCollapseSide());
+      expect(s.model.side.open).toBe(false);
+      s.send(TabPlayerMessage.ClickedSideTab({ tab: "practice" }));
+      expect(s.model.side).toMatchObject({ open: true, tab: "practice" });
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("S opens the study view on the measure the Harmony tab follows: the one playing, else the cursor's, else the first", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(key("s"));
+      settle(s);
+      expect(s.model.study).not.toBeNull();
+      s.send(key("s"));
+      settle(s);
+      expect(s.model.study).toBeNull();
+
+      // Playing in the second measure (beats 4 to 7).
+      s.send(TabPlayerMessage.MovedStudyBeat({ beat: 5, cursor: 5 }));
+      s.send(key("s"));
+      settle(s);
+      expect(s.model.study).toEqual(secondSpan ?? null);
+      s.send(key("Escape"));
+      settle(s);
+
+      // Stopped with the cursor in it.
+      s.send(TabPlayerMessage.MovedStudyBeat({ beat: null, cursor: 6 }));
+      s.send(key("s"));
+      settle(s);
+      expect(s.model.study).toEqual(secondSpan ?? null);
+    }).pipe(Effect.scoped, Effect.runPromise));
+});
+
 describe("reloading on the study view's address", () => {
   test("the first drawing seeks the player into the measures, and later ones leave it", () =>
     Effect.gen(function* () {

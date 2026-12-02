@@ -7,14 +7,15 @@ import type { Shape } from "./shapes.ts";
 type H = Html.H<TabPlayerMessage>;
 
 /** The drawing is as big as the neck's, so one gives way to the other without anything moving. */
-const WIDTH = 1100;
-const HEIGHT = 270;
-const STRING = 40;
-const FRET = 30;
-const RADIUS = 12;
-const TOP = 36;
+const FULL = { width: 1100, height: 270, string: 40, fret: 30, radius: 12, top: 36, label: 22 };
+/** The sidebar's strip: a diagram is 96px wide, drawn at its own size, and the strip scrolls when there are more than fit. */
+const COMPACT = { cell: 104, string: 14, fret: 17, radius: 7, top: 30, label: 16 };
 
 const fix = (value: number) => String(Math.round(value * 10) / 10);
+
+/** The frets a shape's box covers, top to bottom. */
+const rowsOf = (shape: Shape) =>
+  Math.max(shape.position + 3, shape.frets.max) - Math.min(shape.position, shape.frets.min) + 1;
 
 /** A label broken into lines of about this many characters, at spaces. */
 const wrap = (text: string, width: number) =>
@@ -48,19 +49,29 @@ export const StudyDiagrams = (
     readonly chord: string | undefined;
     /** How many strings the tuning has: the diagrams span them all but a top string nothing plays. */
     readonly strings: number;
+    /** The sidebar's strip: smaller diagrams, lit by hovering and pinned by a click. */
+    readonly compact?: boolean;
   },
 ) => {
-  const { played, shapes, current, tierOf, playing, chord, strings } = options;
+  const { played, shapes, current, tierOf, playing, chord, strings, compact } = options;
+  const dim = compact ? { ...FULL, ...COMPACT } : FULL;
+  const { string: STRING, fret: FRET, radius: RADIUS, top: TOP } = dim;
   const low = played.some(({ note }) => note.string === 1) ? 1 : 2;
   const high = strings;
   const width = (high - low) * STRING;
-  const cell = Math.min(260, (WIDTH - 48) / Math.max(1, shapes.length));
-  const left = (WIDTH - cell * shapes.length) / 2;
+  const cell = compact
+    ? COMPACT.cell
+    : Math.min(260, (dim.width - 48) / Math.max(1, shapes.length));
+  const [totalWidth, totalHeight] = compact
+    ? [cell * shapes.length, TOP + Math.max(...shapes.map(rowsOf)) * FRET + 2 * COMPACT.label + 12]
+    : [dim.width, dim.height];
+  const left = (totalWidth - cell * shapes.length) / 2;
 
   return h.svg
     .attrs({
       preserveAspectRatio: "xMidYMid meet",
-      viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
+      viewBox: `0 0 ${totalWidth} ${totalHeight}`,
+      ...(compact && { width: String(totalWidth), height: String(totalHeight) }),
       role: "img",
       "aria-label": "The measure's hand shapes, in order",
     })
@@ -96,11 +107,18 @@ export const StudyDiagrams = (
             }
           }
         }
-        const lines = wrap(shape.label, 22);
+        const lines = wrap(shape.label, compact ? 12 : 22);
 
         return h.g
           .key(`d${index}`)
           .class("fd-shape", index === current && "current")
+          .attr("role", compact ? "button" : undefined)
+          .on("mouseenter", () =>
+            compact ? TabPlayerMessage.HoveredStudyShape({ shape: index }) : undefined,
+          )
+          .on("mouseleave", () =>
+            compact ? TabPlayerMessage.HoveredStudyShape({ shape: null }) : undefined,
+          )
           .children(
             h.svgText
               .class("fd-numeral")
@@ -179,7 +197,7 @@ export const StudyDiagrams = (
                 .key(`l${row}`)
                 .attrs({
                   x: fix(centre),
-                  y: fix(TOP + rows * FRET + 22 + row * 16),
+                  y: fix(TOP + rows * FRET + dim.label + row * 16),
                   "text-anchor": "middle",
                 })
                 .children(row === 0 ? `${romanOf(shape.position)} · ${text}` : text),
@@ -189,11 +207,12 @@ export const StudyDiagrams = (
                 h.svgText
                   .attrs({
                     x: fix(centre + cell / 2),
-                    y: fix(TOP + (rows * FRET) / 2 - 6),
+                    y: fix(compact ? TOP - 10 : TOP + (rows * FRET) / 2 - 6),
                     "text-anchor": "middle",
                   })
                   .children(`→ ${next.shift > 0 ? "+" : "−"}${Math.abs(next.shift)}`),
-                next.guide !== undefined &&
+                !compact &&
+                  next.guide !== undefined &&
                   h.svgText
                     .attrs({
                       x: fix(centre + cell / 2),

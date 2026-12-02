@@ -52,6 +52,8 @@ import { bindings } from "../stage/bindings.ts";
 import type { KeyPress } from "../stage/bindings.ts";
 import { Control, ControlPlayer, Playback, VampAtCursor } from "../stage/playback.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
+import { Harmony, harmonyMeasure } from "../side/Harmony.ts";
+import { analysed } from "../study/analysis.ts";
 import { momentsOf } from "../study/harmony.ts";
 import { Study, STUDY_SIZE, STUDY_SIZE_SHORT, STUDY_WIDTH } from "../study/Study.ts";
 import { roomOf } from "../study/StudyDegrees.ts";
@@ -509,6 +511,13 @@ export const TabPlayer = TabPlayerDef.make({
         .run(ControlPlayer.make({ control: Control.Seek({ time: seconds[0] + ENTER }) }))
         .run(WriteStudyAddress.make({ hash: address }));
     };
+    const studyHere = () => {
+      const read = shown && analysed(drawnOf(shown.piece).score, drawnOf(shown.piece).tuning);
+      const measure = shown && read && harmonyMeasure(model, shown.piece, read.moments);
+      const span = shown && measure !== undefined && spanOfMeasures(shown.piece, measure, measure);
+
+      return span ? openStudy(span) : $;
+    };
     const closeStudy = () => {
       const seconds = piece && model.studyLoop ? secondsOfSpan(piece, model.studyLoop) : undefined;
 
@@ -678,6 +687,9 @@ export const TabPlayer = TabPlayerDef.make({
             return range ? vampAt(range.from) : $.run(VampAtCursor.make({}));
           case keys.loopSelection:
             return loopOver(selected);
+          // S opens the study view on the measure the Harmony tab is on; again, closes it.
+          case keys.study:
+            return model.study ? closeStudy() : studyHere();
           // The loop's ends at the cursor: the player's own, until a span is looped again.
           case keys.loopStart:
             return $.evolve({ loop: null }).run(
@@ -774,7 +786,8 @@ export const TabPlayer = TabPlayerDef.make({
         (model.vamp ? stopVamp() : $)
           .run(PlayPhrase.make({ phrase, bpm }))
           .run(ControlPlayer.make({ control: Control.Pause() })),
-      MovedStudyBeat: ({ beat }) => $.evolve({ studyLook: { ...model.studyLook, beat } }),
+      MovedStudyBeat: ({ beat, cursor }) =>
+        $.evolve({ studyLook: { ...model.studyLook, beat }, cursor }),
       ClickedTake: ({ take }) => audition(take ?? takesFor(model)[0]?.id ?? null),
       ClickedTakeLink: ({ take }) => {
         const found = model.takes.find((each) => each.id === take);
@@ -919,14 +932,23 @@ export const TabPlayer = TabPlayerDef.make({
         Stream.map(() => TabPlayerMessage.StartedPlayer()),
       ),
     ),
-    Subscription.make("studyBeat", model.study !== null, (open) =>
-      open
-        ? Stream.unwrap(Effect.map(Effect.service(Playback), (playback) => playback.changes)).pipe(
-            Stream.map(({ playing, beat }) => (playing ? (beat?.index ?? null) : null)),
-            Stream.changes,
-            Stream.map((beat) => TabPlayerMessage.MovedStudyBeat({ beat })),
-          )
-        : Stream.empty,
+    // The study view and the Harmony tab follow the beat: playing, and where the cursor rests.
+    Subscription.make(
+      "studyBeat",
+      model.study !== null || (model.side.open && model.side.tab === "harmony"),
+      (open) =>
+        open
+          ? Stream.unwrap(
+              Effect.map(Effect.service(Playback), (playback) => playback.changes),
+            ).pipe(
+              Stream.map(({ playing, beat }) => ({
+                beat: playing ? (beat?.index ?? null) : null,
+                cursor: beat?.index ?? null,
+              })),
+              Stream.changesWith((a, b) => a.beat === b.beat && a.cursor === b.cursor),
+              Stream.map((moved) => TabPlayerMessage.MovedStudyBeat(moved)),
+            )
+          : Stream.empty,
     ),
     Subscription.make(
       "tempo",
@@ -985,9 +1007,14 @@ export const TabPlayer = TabPlayerDef.make({
 
     const sideBodies = {
       harmony: () =>
-        h.div
-          .class("side-section")
-          .children(h.p.class("muted", "note").children("Follows the playhead.")),
+        piece && drawn
+          ? Harmony(h, {
+              model,
+              piece: shown?.piece ?? piece,
+              score: drawn.score,
+              tuning: drawn.tuning,
+            })
+          : h.div.class("side-section"),
       practice: () =>
         h.div.class("side-section").children(
           label !== undefined && SelectionBar(h, { label, takes: takes.length }),

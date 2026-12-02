@@ -43,6 +43,8 @@ export const bindings = {
     fretboard: "n",
     /** Shows or hides the whole chord chart under the bar. */
     chart: "g",
+    /** Opens the study view on the measure the sidebar's Harmony tab is on; again, closes it. */
+    study: "s",
   },
   /** What menus show next to an action. */
   hints: {
@@ -51,6 +53,7 @@ export const bindings = {
     practice: "B",
     vamp: "V",
     chart: "G",
+    study: "S",
     undo: "⌘Z",
     redo: "⇧⌘Z",
     history: "⇧⌘H",

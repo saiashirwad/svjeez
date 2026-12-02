@@ -33,6 +33,10 @@ export const StudyBar = (
     readonly scale: Candidate | undefined;
     readonly guides: ReadonlyArray<GuideLine>;
     readonly guide: string | null;
+    /** The chord after, shown beside the chord in the compact form. */
+    readonly after?: Chord | undefined;
+    /** The sidebar's form: the rows stacked, the scales on one line. */
+    readonly compact?: boolean;
     readonly phrases: {
       readonly chord: Phrase;
       readonly scale: Phrase;
@@ -40,7 +44,7 @@ export const StudyBar = (
     };
   },
 ) => {
-  const { chords, chord, marked, scales, scale, guides, guide, phrases } = options;
+  const { chords, chord, marked, scales, scale, guides, guide, phrases, after, compact } = options;
   const listen = (label: string, icon: IconName, phrase: Phrase) =>
     h.button
       .class("ib")
@@ -54,7 +58,7 @@ export const StudyBar = (
       .children(Icon(h, icon));
 
   return h.section
-    .class("study-bar")
+    .class("study-bar", compact === true && "compact")
     .attrs({ "aria-label": "Harmony" })
     .children(
       h.div.class("sb-chords").children(
@@ -68,6 +72,9 @@ export const StudyBar = (
                 .on("click", TabPlayerMessage.ClickedStudyChord({ index }))
                 .children(ChordSymbol(h, each.name)),
         ),
+        compact === true &&
+          after &&
+          h.span.class("sb-next").children("→ ", ChordSymbol(h, after.name)),
       ),
       chord &&
         h.div.class("sb-group", "pills").children(

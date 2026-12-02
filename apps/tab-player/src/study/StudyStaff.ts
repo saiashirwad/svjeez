@@ -1,12 +1,12 @@
 import { Mount } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
-import { beatNear } from "@svjeez/tab";
 import { pointIn, rowPlayer } from "@svjeez/tab/page";
 import type { TabPlayer } from "@svjeez/tab/page";
 import { Effect, Schema, Stream } from "effect";
 import { Queue } from "effect";
 import type { TabPlayerMessage } from "../app/state.ts";
 import { Drawing } from "../queries/DrawTab.ts";
+import { drawMarks, noteNear, NoteMark } from "../stage/notes.ts";
 import { Playback } from "../stage/playback.ts";
 import { stackIn } from "../stage/Stage.ts";
 
@@ -14,24 +14,13 @@ type H = Html.H<TabPlayerMessage>;
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** A note of the staff marked over it: lit by a degree chip, or the one picked. */
-export const StaffMark = Schema.Struct({
-  /** The beat's number in the drawing, from 0. */
-  beat: Schema.Int,
-  string: Schema.Int,
-  kind: Schema.Literals(["lit", "picked", "shape"]),
-  /** A CSS color. */
-  color: Schema.String,
-});
-export type StaffMark = typeof StaffMark.Type;
-
 const StaffArgs = {
   drawing: Drawing,
   /** Seconds on the player's clock where the drawing's first beat plays. */
   offset: Schema.Finite,
   /** How many strings the staff has. */
   strings: Schema.Int,
-  marks: Schema.Array(StaffMark),
+  marks: Schema.Array(NoteMark),
 };
 
 /** A note of the staff clicked: the beat's number in the drawing and its string. */
@@ -76,25 +65,21 @@ export const AttachStaff = Mount.makeStream(
                 );
               }
             };
-            // Where a string sits on its line of the drawing, and how far apart strings are.
-            const place = (line: { top: number; bottom: number }, string: number) => {
-              const gap = (line.bottom - line.top) / Math.max(1, (args?.strings ?? 6) - 1);
-
-              return { y: line.top + (string - 1) * gap, gap };
-            };
             const paint = () => {
               for (const element of recolored) {
                 element.style.removeProperty("fill");
               }
-              layer.replaceChildren();
               recolored = [];
 
               if (!args) {
+                layer.replaceChildren();
+
                 return;
               }
               const { timeline } = args.drawing;
               const firsts = new Map<number, number>();
 
+              drawMarks(layer, timeline, args.strings, args.marks);
               for (const beat of timeline.beats) {
                 firsts.set(
                   beat.measure,
@@ -103,24 +88,8 @@ export const AttachStaff = Mount.makeStream(
               }
               for (const mark of args.marks) {
                 const beat = timeline.beats[mark.beat];
-                const line = beat && timeline.lines[beat.line];
 
-                if (!beat || !line) {
-                  continue;
-                }
-                const { y, gap } = place(line, mark.string);
-                const ring = document.createElementNS(SVG, "circle");
-                ring.setAttribute("cx", String(beat.x));
-                ring.setAttribute("cy", String(y));
-                ring.setAttribute("r", String(gap * (mark.kind === "picked" ? 0.62 : 0.55)));
-                ring.style.fill = mark.color;
-                ring.style.fillOpacity = mark.kind === "picked" ? "0.16" : "0.2";
-                ring.style.stroke = mark.color;
-                ring.style.strokeWidth = mark.kind === "picked" ? "2" : "1.25";
-                ring.classList.add("staff-mark", mark.kind);
-                layer.append(ring);
-
-                if (mark.kind === "picked") {
+                if (mark.kind === "picked" && beat) {
                   const number = stack.rows.children[beat.line]?.querySelector<SVGElement>(
                     `[data-svz-id="fret.${beat.measure}.${beat.index - (firsts.get(beat.measure) ?? 0)}.${mark.string}"]`,
                   );
@@ -132,31 +101,14 @@ export const AttachStaff = Mount.makeStream(
                 }
               }
             };
-            // The note under a pointer: the beat nearest it, then the string, when it is close enough to mean it.
-            const noteAt = (event: MouseEvent): StaffClick | undefined => {
-              if (!args) {
-                return undefined;
-              }
-              const { timeline } = args.drawing;
-              const at = pointIn(stack.over, event.clientX, event.clientY);
-              const beat = beatNear(timeline, at);
-              const line = beat && timeline.lines[beat.line];
-
-              if (!beat || !line) {
-                return undefined;
-              }
-              const found = beat.notes
-                .map(({ string }) => {
-                  const { y, gap } = place(line, string);
-
-                  return { string, gap, away: Math.abs(y - at[1]) };
-                })
-                .toSorted((a, b) => a.away - b.away)[0];
-
-              return found && found.away <= found.gap * 0.6 && Math.abs(beat.x - at[0]) <= found.gap
-                ? { beat: beat.index, string: found.string }
-                : undefined;
-            };
+            // The note under a pointer, when it is close enough to mean it.
+            const noteAt = (event: MouseEvent): StaffClick | undefined =>
+              args &&
+              noteNear(
+                args.drawing.timeline,
+                args.strings,
+                pointIn(stack.over, event.clientX, event.clientY),
+              );
             const click = (event: MouseEvent) => {
               const hit = noteAt(event);
 
@@ -215,7 +167,7 @@ export const StudyStaff = (
     readonly drawing: Drawing | undefined;
     readonly offset: number;
     readonly strings: number;
-    readonly marks: ReadonlyArray<StaffMark>;
+    readonly marks: ReadonlyArray<NoteMark>;
     readonly onClick: (click: StaffClick) => TabPlayerMessage;
   },
 ) => {

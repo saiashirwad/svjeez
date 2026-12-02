@@ -115,6 +115,8 @@ export const TabPlayerModel = Schema.Struct({
   study: Schema.NullOr(Span),
   /** The loop that was there before the study view opened, given back when it closes. */
   studyLoop: Schema.NullOr(Span),
+  /** The beat under the cursor across the piece (from 0), playing or not; null before the player has one. */
+  cursor: Schema.NullOr(Schema.Int),
   /** The note picked in the study view: its beat across the piece (from 0) and its string. */
   studyNote: Schema.NullOr(Schema.Struct({ beat: Schema.Int, string: Schema.Int })),
   studyLook: StudyLook,
@@ -234,8 +236,11 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   ChangedStudyDots: { dots: Schema.Literals(["degrees", "fingers"]) },
   /** The study view's Listen buttons: this phrase is played once. */
   ClickedStudyListen: { phrase: Phrase },
-  /** The beat playing across the piece (from 0) while the study view is open; null when stopped. */
-  MovedStudyBeat: { beat: Schema.NullOr(Schema.Int) },
+  /**
+   * The beat playing across the piece (from 0) while the study view or the Harmony tab is on view, null when stopped;
+   * and the beat the cursor is on, playing or not.
+   */
+  MovedStudyBeat: { beat: Schema.NullOr(Schema.Int), cursor: Schema.NullOr(Schema.Int) },
   /** Auditions a take; null for the passage's first. */
   ClickedTake: { take: Schema.NullOr(TakeId) },
   ClickedTakeLink: { take: TakeId },
@@ -295,6 +300,7 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   loop: null,
   study: null,
   studyLoop: null,
+  cursor: null,
   studyNote: null,
   studyLook: PLAIN_STUDY,
   // Roots are marked from the start, so each chord's root shows wherever the line plays it.

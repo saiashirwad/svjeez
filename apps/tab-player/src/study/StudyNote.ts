@@ -21,16 +21,18 @@ export const StudyNote = (
     readonly alternatives: ReadonlyArray<Fretted>;
     readonly tuning: ReadonlyArray<string>;
     readonly spot: { readonly string: number; readonly fret: number } | null;
+    /** The sidebar's form: a label and its value to a row, stacked. */
+    readonly compact?: boolean;
   },
 ) => {
-  const { reading, why, alternatives, tuning, spot } = options;
+  const { reading, why, alternatives, tuning, spot, compact } = options;
   const move = (step: Reading["next"]) =>
     step
       ? h.span.class("sn-move").children(h.b.children(chordText(step.name)), ` · ${step.step}`)
       : h.span.class("sn-move", "none").children("none");
 
   return h.section
-    .class("study-note")
+    .class("study-note", compact === true && "compact")
     .attrs({ "aria-label": "Note", "aria-live": "polite" })
     .children(
       reading

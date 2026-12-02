@@ -9,15 +9,18 @@ import type { Shape } from "./shapes.ts";
 
 type H = Html.H<TabPlayerMessage>;
 
-/** The frets shown, first to last, and the drawing's size: a cell a fret wide, the strings' labels in the margin. */
-const FIRST = 2;
-const LAST = 12;
-const WIDTH = 1100;
-const NUT = 56;
-const CELL = (WIDTH - NUT - 24) / (LAST - FIRST + 1);
-const TOP = 20;
-const GAP = 50;
-const RADIUS = 14;
+/**
+ * The neck's drawing: the frets shown, first to last, its size, a cell a fret wide and the strings' labels in the margin.
+ * The study view shows frets 2 to 12 across 1100; the sidebar a window of six around the hand, across its own width.
+ */
+const FULL = { first: 2, last: 12, width: 1100, nut: 56, top: 20, gap: 50, radius: 14 };
+const COMPACT = { width: 340, nut: 28, top: 14, gap: 26, radius: 10 };
+
+const geometryOf = (window: { readonly first: number; readonly last: number } | undefined) => {
+  const base = window ? { ...COMPACT, ...window } : FULL;
+
+  return { ...base, cell: (base.width - base.nut - 8) / (base.last - base.first + 1) };
+};
 const TIERS = ["now", "shape", "rest"] as const;
 const MARKS = [3, 5, 7, 9, 12];
 
@@ -71,8 +74,13 @@ export const StudyFretboard = (
           readonly toName: string;
         }
       | undefined;
+    /** The sidebar's form: only these frets, in a drawing as wide as the sidebar, with no choice of the shapes view. */
+    readonly window?: { readonly first: number; readonly last: number };
+    /** The first shape of the measure after, drawn dashed when it lies in the window. */
+    readonly upcoming?: Shape | undefined;
   },
 ) => {
+  const geo = geometryOf(options.window);
   const {
     moments,
     shapes,
@@ -94,10 +102,12 @@ export const StudyFretboard = (
     alternatives,
     spot,
     guide,
+    upcoming,
   } = options;
-  const bottom = TOP + (tuning.length - 1) * GAP;
-  const x = (fret: number) => NUT + (fret - FIRST + 0.5) * CELL;
-  const y = (string: number) => TOP + (string - 1) * GAP;
+  const compact = options.window !== undefined;
+  const bottom = geo.top + (tuning.length - 1) * geo.gap;
+  const x = (fret: number) => geo.nut + (fret - geo.first + 0.5) * geo.cell;
+  const y = (string: number) => geo.top + (string - 1) * geo.gap;
   // One dot a place: the picked note's, else a lit one's, else the first.
   const spots = new Map<
     string,
@@ -125,7 +135,7 @@ export const StudyFretboard = (
       };
       const kept = spots.get(key);
 
-      if (typeof fret === "number" && fret >= FIRST && fret <= LAST) {
+      if (typeof fret === "number" && fret >= geo.first && fret <= geo.last) {
         spots.set(
           key,
           kept
@@ -142,19 +152,19 @@ export const StudyFretboard = (
     }
   }
   // Each shape's position is a thin bracket along the fret numbers: the four frets it covers, and its numeral.
-  const spans = shapes.flatMap((shape, index) => {
+  const spans = [...shapes, ...(upcoming ? [upcoming] : [])].flatMap((shape, index) => {
     const [first, last] = [
-      Math.max(FIRST, Math.min(shape.position, shape.frets.min)),
-      Math.min(LAST, Math.max(shape.position + 3, shape.frets.max)),
+      Math.max(geo.first, Math.min(shape.position, shape.frets.min)),
+      Math.min(geo.last, Math.max(shape.position + 3, shape.frets.max)),
     ];
 
-    return index === current || index === next
+    return (index === current || index === next || index === shapes.length) && first <= last
       ? [
           {
             shape,
             index,
-            left: NUT + (first - FIRST) * CELL + 4,
-            right: NUT + (last - FIRST + 1) * CELL - 4,
+            left: geo.nut + (first - geo.first) * geo.cell + 4,
+            right: geo.nut + (last - geo.first + 1) * geo.cell - 4,
           },
         ]
       : [];
@@ -169,7 +179,7 @@ export const StudyFretboard = (
   const [ux, uy] =
     arrow && length > 0 ? [(arrow.x2 - arrow.x1) / length, (arrow.y2 - arrow.y1) / length] : [0, 0];
 
-  return h.section.class("study-fretboard").children(
+  return h.section.class("study-fretboard", compact && "compact").children(
     h.div.class("fb-tools").children(
       view === "neck" &&
         h.div
@@ -185,21 +195,22 @@ export const StudyFretboard = (
                 .children(each === "degrees" ? "Degrees" : "Fingers"),
             ),
           ),
-      h.div
-        .class("seg")
-        .attrs({ role: "group", "aria-label": "Neck or shapes" })
-        .children(
-          (["neck", "shapes"] as const).map((each) =>
-            h.button
-              .class("seg-item")
-              .key(each)
-              .attrs({ type: "button", "aria-pressed": String(each === view) })
-              .on("click", TabPlayerMessage.ChangedStudyView({ view: each }))
-              .children(each === "neck" ? "Neck" : "Shapes"),
+      !compact &&
+        h.div
+          .class("seg")
+          .attrs({ role: "group", "aria-label": "Neck or shapes" })
+          .children(
+            (["neck", "shapes"] as const).map((each) =>
+              h.button
+                .class("seg-item")
+                .key(each)
+                .attrs({ type: "button", "aria-pressed": String(each === view) })
+                .on("click", TabPlayerMessage.ChangedStudyView({ view: each }))
+                .children(each === "neck" ? "Neck" : "Shapes"),
+            ),
           ),
-        ),
     ),
-    view === "shapes"
+    view === "shapes" && !compact
       ? StudyDiagrams(h, {
           played,
           shapes,
@@ -212,9 +223,9 @@ export const StudyFretboard = (
       : h.svg
           .attrs({
             preserveAspectRatio: "xMidYMid meet",
-            viewBox: `0 0 ${WIDTH} ${bottom + 52}`,
+            viewBox: `0 0 ${geo.width} ${bottom + (compact ? 64 : 52)}`,
             role: "img",
-            "aria-label": "The measure's notes on the neck, frets 2 to 12",
+            "aria-label": `The measure's notes on the neck, frets ${geo.first} to ${geo.last}`,
           })
           .children(
             spans.map(({ shape, index, left, right }) => {
@@ -226,12 +237,14 @@ export const StudyFretboard = (
                 .class("fb-span", index === current ? "current" : "next")
                 .children(
                   h.path.attrs({
-                    d: `M${fix(left)} ${fix(base - 5)}V${fix(base)}H${fix(middle - 14)}M${fix(middle + 14)} ${fix(base)}H${fix(right)}V${fix(base - 5)}`,
+                    d: compact
+                      ? `M${fix(left)} ${fix(base - 5)}V${fix(base)}H${fix(right)}V${fix(base - 5)}`
+                      : `M${fix(left)} ${fix(base - 5)}V${fix(base)}H${fix(middle - 14)}M${fix(middle + 14)} ${fix(base)}H${fix(right)}V${fix(base - 5)}`,
                   }),
                   h.svgText
                     .attrs({
                       x: fix(middle),
-                      y: fix(base),
+                      y: fix(compact ? base + 12 : base),
                       "text-anchor": "middle",
                       "dominant-baseline": "central",
                     })
@@ -239,7 +252,7 @@ export const StudyFretboard = (
                 );
             }),
             // The position marks are small and faint along the bottom edge, clear of the strings and the scale.
-            MARKS.flatMap((fret) =>
+            MARKS.filter((fret) => fret >= geo.first && fret <= geo.last).flatMap((fret) =>
               (fret === 12 ? [-5, 5] : [0]).map((shift) =>
                 h.circle
                   .class("fb-inlay")
@@ -247,29 +260,29 @@ export const StudyFretboard = (
                   .attrs({ cx: fix(x(fret) + shift), cy: String(bottom + 14), r: "2.5" }),
               ),
             ),
-            Array.from({ length: LAST - FIRST + 2 }, (_, at) =>
+            Array.from({ length: geo.last - geo.first + 2 }, (_, at) =>
               h.line
                 .class("fb-fret")
                 .key(`f${at}`)
                 .attrs({
-                  x1: fix(NUT + at * CELL),
-                  x2: fix(NUT + at * CELL),
-                  y1: String(TOP),
+                  x1: fix(geo.nut + at * geo.cell),
+                  x2: fix(geo.nut + at * geo.cell),
+                  y1: String(geo.top),
                   y2: String(bottom),
                 }),
             ),
             tuning.map((name, at) =>
               h.g.key(`s${at}`).children(
                 h.line.class("fb-string").attrs({
-                  x1: String(NUT),
-                  x2: String(WIDTH - 24),
+                  x1: String(geo.nut),
+                  x2: String(geo.width - (compact ? 8 : 24)),
                   y1: String(y(at + 1)),
                   y2: String(y(at + 1)),
                 }),
                 h.svgText
                   .class("fb-label")
                   .attrs({
-                    x: String(NUT - 14),
+                    x: String(geo.nut - 14),
                     y: String(y(at + 1)),
                     "text-anchor": "middle",
                     "dominant-baseline": "central",
@@ -277,12 +290,16 @@ export const StudyFretboard = (
                   .children(name),
               ),
             ),
-            Array.from({ length: LAST - FIRST + 1 }, (_, at) =>
+            Array.from({ length: geo.last - geo.first + 1 }, (_, at) =>
               h.svgText
                 .class("fb-label", "fret")
                 .key(`n${at}`)
-                .attrs({ x: fix(x(FIRST + at)), y: String(bottom + 32), "text-anchor": "middle" })
-                .children(String(FIRST + at)),
+                .attrs({
+                  x: fix(x(geo.first + at)),
+                  y: String(bottom + 32),
+                  "text-anchor": "middle",
+                })
+                .children(String(geo.first + at)),
             ),
             // A ghost never shows through a note on its place.
             scale
@@ -301,7 +318,7 @@ export const StudyFretboard = (
               h.circle
                 .class("fb-alternative", spot?.string === string && spot.fret === fret && "hover")
                 .key(`a${string}/${fret}`)
-                .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: String(RADIUS + 3) }),
+                .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: String(geo.radius + 3) }),
             ),
             [...spots.entries()].map(
               ([key, { beat, note, here, lit: on, playing: sounding, tier }]) =>
@@ -328,12 +345,12 @@ export const StudyFretboard = (
                       h.circle.class("fb-ring").attrs({
                         cx: fix(x(Number(note.note.fret))),
                         cy: String(y(note.note.string)),
-                        r: String(RADIUS + 4),
+                        r: String(geo.radius + 4),
                       }),
                     h.circle.class("fb-dot").attrs({
                       cx: fix(x(Number(note.note.fret))),
                       cy: String(y(note.note.string)),
-                      r: String(RADIUS),
+                      r: String(geo.radius),
                     }),
                     h.svgText
                       .attrs({
@@ -353,13 +370,13 @@ export const StudyFretboard = (
               arrow &&
               h.g.class("fb-guide").children(
                 h.line.attrs({
-                  x1: fix(arrow.x1 + ux * (RADIUS + 3)),
-                  y1: fix(arrow.y1 + uy * (RADIUS + 3)),
-                  x2: fix(arrow.x2 - ux * (RADIUS + 5)),
-                  y2: fix(arrow.y2 - uy * (RADIUS + 5)),
+                  x1: fix(arrow.x1 + ux * (geo.radius + 3)),
+                  y1: fix(arrow.y1 + uy * (geo.radius + 3)),
+                  x2: fix(arrow.x2 - ux * (geo.radius + 5)),
+                  y2: fix(arrow.y2 - uy * (geo.radius + 5)),
                 }),
                 h.path.attrs({
-                  d: `M${fix(arrow.x2 - ux * (RADIUS + 3))} ${fix(arrow.y2 - uy * (RADIUS + 3))}l${fix(-ux * 9 + uy * 5)} ${fix(-uy * 9 - ux * 5)}m${fix(ux * 9 - uy * 5)} ${fix(uy * 9 + ux * 5)}l${fix(-ux * 9 - uy * 5)} ${fix(-uy * 9 + ux * 5)}`,
+                  d: `M${fix(arrow.x2 - ux * (geo.radius + 3))} ${fix(arrow.y2 - uy * (geo.radius + 3))}l${fix(-ux * 9 + uy * 5)} ${fix(-uy * 9 - ux * 5)}m${fix(ux * 9 - uy * 5)} ${fix(uy * 9 + ux * 5)}l${fix(-ux * 9 - uy * 5)} ${fix(-uy * 9 + ux * 5)}`,
                 }),
                 [
                   { at: guide.from, name: guide.fromName },
@@ -369,7 +386,7 @@ export const StudyFretboard = (
                     h.circle.attrs({
                       cx: fix(x(at.fret)),
                       cy: String(y(at.string)),
-                      r: String(RADIUS),
+                      r: String(geo.radius),
                     }),
                     h.svgText
                       .attrs({
