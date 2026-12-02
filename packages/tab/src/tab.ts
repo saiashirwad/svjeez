@@ -259,7 +259,7 @@ const markOf = (
   }
   const w = shapeOf === "circle" ? Math.max(width, height) : width;
   const radius =
-    shapeOf === "box" ? 1.5 : shapeOf === "circle" ? height / 2 : Math.min(4, height / 2);
+    shapeOf === "box" ? 1.5 : shapeOf === "circle" ? height / 2 : Math.min(4.5, height / 2);
   const geometry = rect(w, height, { radius: Math.min(radius, w / 2) });
 
   return [
@@ -376,7 +376,7 @@ export const lookOf = (props: TabProps): Look => {
   // A harmonic has a small diamond left of its number.
   const diamond = (note: Note) => note.harmonic === true && label(note) === String(note.fret);
   // A mark reaches a little past its number; a circle at least as wide as it is tall.
-  const markHeight = Math.min((face.metrics.capHeight ?? 0.72) * size + 6, metrics.gap - 3);
+  const markHeight = Math.min((face.metrics.capHeight ?? 0.72) * size + 8, metrics.gap - 2);
   const halfOf = (note: Note) => {
     const mark = decor.get(note)?.mark;
     const text = face.measure(label(note), size) / 2;
@@ -386,7 +386,7 @@ export const lookOf = (props: TabProps): Look => {
     }
     const circle = isMarkStyle(mark) && mark.shape === "circle";
 
-    return circle ? Math.max(text + 2, markHeight / 2) : text + 2;
+    return circle ? Math.max(text + 4.5, markHeight / 2) : text + 4.5;
   };
   const lead = (note: Note) => (diamond(note) ? (DIAMOND.gap + DIAMOND.width) * size : 0);
   const widestName = Math.max(0, ...tuning.map((name) => face.measure(name, 0.7 * size)));
@@ -1101,7 +1101,7 @@ const noteOf = (
       : color;
   const cap = (face.metrics.capHeight ?? 0.72) * size;
   // The mark sits in the string's gap, and never reaches the next string's numbers.
-  const markHeight = Math.min(cap + 6, look.metrics.gap - 3);
+  const markHeight = Math.min(cap + 8, look.metrics.gap - 2);
   const marker =
     own?.mark === undefined ? [] : markOf(own.mark, id, [x, y], 2 * half, markHeight, cap);
 
