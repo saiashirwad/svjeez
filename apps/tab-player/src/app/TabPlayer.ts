@@ -436,6 +436,18 @@ export const TabPlayer = TabPlayerDef.make({
         piece ? select(spanOfBeats(piece, dragged) ?? null) : model,
       ClickedTab: () => select(null),
       ClickedChord: ({ beat }) => vampAt(beat),
+      // The measure's first chord symbol, as a beat of the tab.
+      ClickedMapChord: ({ measure }) => {
+        const score = shown && Result.try(() => parse(drawnOf(shown.piece).score));
+        const measures = score && Result.isSuccess(score) ? score.success.measures : [];
+        const before = measures.slice(0, measure).reduce((sum, m) => sum + m.beats.length, 0);
+        const at =
+          measures[measure]?.beats.findIndex(
+            (each) => each.chord !== undefined && each.chord !== "-",
+          ) ?? -1;
+
+        return at === -1 ? toast("No chord here") : vampAt(before + at);
+      },
       ClickedStopVamp: () => stopVamp(),
       StartedPlayer: () => (model.vamp ? stopVamp() : model),
       ContextClickedTab: ({ range: target }) =>
@@ -745,12 +757,14 @@ export const TabPlayer = TabPlayerDef.make({
             measures: drawing
               ? drawing.timeline.measures.map(({ index, start, end }) => ({ index, start, end }))
               : [],
+            chords: shown ? shown.piece.measures.map((m) => m.harmony[0]?.chord ?? null) : [],
             passage: selected !== null,
             bpm: piece?.tempo ?? 100,
           },
           onEmit: {
             ToggledLoop: ({ measure }) => TabPlayerMessage.ToggledLoop({ measure }),
             ClearedLoop: () => TabPlayerMessage.ClearedLoop(),
+            PickedChord: ({ measure }) => TabPlayerMessage.ClickedMapChord({ measure }),
           },
           slots: {
             selection: label !== undefined && SelectionBar(h, { label, takes: takes.length }),

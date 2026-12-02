@@ -262,51 +262,79 @@ textarea {
   color: var(--text);
 }
 
-/* The scrubber: a thin progress track, a dot at the position, the loop as a stronger stretch of the track. */
-.scrub {
+/* The song map: one segment per measure, as wide as the measure is long. Played measures are a soft neutral, the one
+   playing is the accent, filled as far as it has played, and those to come are faint. The loop is outlined over its
+   segments. */
+.map {
   position: relative;
   flex: 1;
-  min-width: 80px;
+  min-width: 120px;
   height: var(--h);
   margin: 0 16px;
   cursor: pointer;
   touch-action: none;
   border-radius: 4px;
 }
-.track {
+.map-seg {
   position: absolute;
-  inset: 12.5px 0;
-  border-radius: 2px;
-  background: var(--hair);
-  overflow: hidden;
-}
-.elapsed {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--accent);
-}
-.band {
-  position: absolute;
-  top: 11px;
-  bottom: 11px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  min-width: 1px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  transition: background var(--ease);
 }
-.head {
+.map-seg.past {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+}
+.map-seg.now {
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--played),
+    color-mix(in srgb, var(--accent) 72%, transparent) var(--played)
+  );
+}
+.map:hover .map-seg.next {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.map-chord {
+  flex: none;
+  max-width: 100%;
+  height: 100%;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.map-seg.past .map-chord {
+  color: var(--text);
+}
+.map-seg.now .map-chord {
+  color: #fff;
+}
+.map-chord:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.map .band {
   position: absolute;
-  top: 9px;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  border-radius: 50%;
-  background: var(--accent);
-  transform: scale(0.4);
-  transition: transform var(--ease);
+  top: -3px;
+  bottom: -3px;
+  margin-left: -3px;
+  padding-right: 4px;
+  border: 1.5px solid var(--accent);
+  border-radius: 5px;
+  box-sizing: content-box;
   pointer-events: none;
-}
-.scrub:hover .head,
-.scrub:focus-visible .head {
-  transform: scale(1);
 }
 .tip {
   position: absolute;

@@ -12,6 +12,10 @@ import { stepOf } from "../ui/keys.ts";
 const Measure = Schema.Struct({ index: Schema.Finite, start: Schema.Finite, end: Schema.Finite });
 type Measure = typeof Measure.Type;
 
+/** A chord symbol as text: △ for maj, ♭ and ♯ for b and #. No other part of a symbol has a b. */
+const chordText = (symbol: string) =>
+  symbol.replace("maj", "△").replaceAll("b", "♭").replaceAll("#", "♯");
+
 export const TransportBarMessage = UiSchema.TaggedEnum({
   ChangedPlayer: { transport: Transport },
   ClickedSkipBack: {},
@@ -23,12 +27,17 @@ export const TransportBarMessage = UiSchema.TaggedEnum({
   AdjustedTempoChip: { value: Schema.Finite },
   ClickedLoop: {},
   ClickedClearLoop: {},
+  ClickedMapChord: { measure: Schema.Finite },
 });
 
-/** The loop button asks the page: off when looping, else the passage or the measure `measure` (from 0). */
+/**
+ * The loop button asks the page: off when looping, else the passage or the measure `measure` (from 0). A chord on
+ * the song map asks it to vamp on the chord written in measure `measure`.
+ */
 export const TransportBarEvents = UiSchema.TaggedEnum({
   ToggledLoop: { measure: Schema.NullOr(Schema.Finite) },
   ClearedLoop: {},
+  PickedChord: { measure: Schema.Finite },
 });
 
 /**
@@ -40,6 +49,8 @@ export const TransportBar = Html.component({
   name: "TransportBar",
   props: Schema.Struct({
     measures: Schema.Array(Measure),
+    /** Per measure, the chord written at its start, or null where the chord before carries on. */
+    chords: Schema.Array(Schema.NullOr(Schema.String)),
     /** Whether there is a passage, which the loop button loops. */
     passage: Schema.Boolean,
     /** The piece's tempo: the tempo chip shows it times the speed. */
@@ -81,6 +92,7 @@ export const TransportBar = Html.component({
     ClickedLoop: ($) =>
       $.emit(TransportBarEvents.ToggledLoop({ measure: $.model.transport.beat?.measure ?? null })),
     ClickedClearLoop: ($) => $.emit(TransportBarEvents.ClearedLoop()),
+    ClickedMapChord: ($, { measure }) => $.emit(TransportBarEvents.PickedChord({ measure })),
   },
   subscriptions: () => [
     Subscription.make(
@@ -92,7 +104,8 @@ export const TransportBar = Html.component({
   ],
   view: (h, { transport, hover }) => {
     const { time, duration, playing, rate, loop, beat } = transport;
-    const { measures, passage, bpm } = h.props;
+    const { measures, chords, passage, bpm } = h.props;
+    const current = beat?.measure ?? 0;
     const pct = (value: number) =>
       `${(duration > 0 ? Num.clamp(value / duration, { minimum: 0, maximum: 1 }) : 0) * 100}%`;
     const tipMeasure =
@@ -134,8 +147,10 @@ export const TransportBar = Html.component({
           ),
         h.slots.selection,
         h.slots.vamp,
+        // The song map: a segment per measure, as wide as it is long, with the chord written at its start. Played
+        // measures are shaded, the one playing filled as far as it has played, and the loop outlined.
         h.div
-          .class("scrub")
+          .class("map")
           .attrs({
             role: "slider",
             tabindex: "0",
@@ -167,14 +182,40 @@ export const TransportBar = Html.component({
             ),
           )
           .children(
+            measures.map((measure) => {
+              const chord = chords[measure.index] ?? null;
+              const played = Num.clamp((time - measure.start) / (measure.end - measure.start), {
+                minimum: 0,
+                maximum: 1,
+              });
+
+              return h.div
+                .key(String(measure.index))
+                .class(
+                  "map-seg",
+                  measure.index < current ? "past" : measure.index === current ? "now" : "next",
+                )
+                .attr(
+                  "style",
+                  `left: ${pct(measure.start)}; width: calc(${pct(measure.end - measure.start)} - 2px); --played: ${played * 100}%`,
+                )
+                .children(
+                  chord !== null &&
+                    h.button
+                      .class("map-chord")
+                      .attrs({
+                        type: "button",
+                        tabindex: "-1",
+                        title: `Vamp on ${chordText(chord)} (m. ${measure.index + 1})`,
+                      })
+                      .on("click", TransportBarMessage.ClickedMapChord({ measure: measure.index }))
+                      .children(chordText(chord)),
+                );
+            }),
             loop &&
               h.div
                 .class("band")
                 .attr("style", `left: ${pct(loop[0])}; width: ${pct(loop[1] - loop[0])}`),
-            h.div
-              .class("track")
-              .children(h.div.class("elapsed").attr("style", `width: ${pct(time)}`)),
-            h.div.class("head").attr("style", `left: ${pct(time)}`),
             hover !== null &&
               h.div
                 .class("tip")
