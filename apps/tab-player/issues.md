@@ -7,6 +7,7 @@
 - [x] **Sidebar is too noisy; rethink the tabs**: the tab strip now leads the sidebar, Display is its own tab, and the fretboard toggle no longer crowds the header (`7cdca66e`, `8e218c44`).
 - [x] **Agent: a small popup with just the connect command, and the thread only once an agent is connected**: a floating button beside the sidebar opens a popover with only the connection status, the command and Copy (`c9e3c022`, `e87f50ad`). The Agent tab keeps its thread and its own connection block, as agreed.
 - [x] **Harmony tab is too bold**: the degrees-as-noise rows, the fingering, the chord/scale/guide bar and the "Open study view" button are gone; the degree chips stay, and the shapes are bigger, stacked vertically, labelled with the first fret ("3fr") instead of a Roman numeral, each a box that opens the study view (`104cf9fc`).
+- [x] **Chord shapes below the neck**: the stacked shapes close the tab under a "Shapes" heading, folded away by default, the fold kept between visits (`c77d3a7d`).
 - [x] **Practice: drop the preset segments; chords, bass and drums as combo boxes; no Speed (tempo is in the transport bar); no Note labels; Display its own tab** (`ac49d7cd`, `7cdca66e`).
 - [x] **Tabs at the very top of the sidebar, with nothing above them** (`7cdca66e`).
 - [x] **Remove the top sticky fretboard panel and its toggle** (`8e218c44`).
