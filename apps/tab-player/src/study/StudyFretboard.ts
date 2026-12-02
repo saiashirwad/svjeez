@@ -15,7 +15,7 @@ const CELL = (WIDTH - NUT - 24) / (LAST - FIRST + 1);
 const TOP = 20;
 const GAP = 50;
 const RADIUS = 14;
-const MARKS = [3, 5, 7, 9];
+const MARKS = [3, 5, 7, 9, 12];
 
 const fix = (value: number) => String(Math.round(value * 10) / 10);
 
@@ -132,17 +132,14 @@ export const StudyFretboard = (
         "aria-label": "The measure's notes on the neck, frets 2 to 12",
       })
       .children(
-        MARKS.map((fret) =>
-          h.circle
-            .class("fb-inlay")
-            .key(`i${fret}`)
-            .attrs({ cx: fix(x(fret)), cy: fix((TOP + bottom) / 2), r: "7" }),
-        ),
-        [0.25, 0.75].map((share) =>
-          h.circle
-            .class("fb-inlay")
-            .key(`d${share}`)
-            .attrs({ cx: fix(x(12)), cy: fix(TOP + (bottom - TOP) * share), r: "6" }),
+        // The position marks are small and faint along the bottom edge, clear of the strings and the scale.
+        MARKS.flatMap((fret) =>
+          (fret === 12 ? [-5, 5] : [0]).map((shift) =>
+            h.circle
+              .class("fb-inlay")
+              .key(`i${fret}/${shift}`)
+              .attrs({ cx: fix(x(fret) + shift), cy: String(bottom + 14), r: "2.5" }),
+          ),
         ),
         Array.from({ length: LAST - FIRST + 2 }, (_, at) =>
           h.line
@@ -188,7 +185,11 @@ export const StudyFretboard = (
             h.circle
               .class("fb-ghost", pitch % 12 === scaleRoot && "root")
               .key(`g${string}/${fret}`)
-              .attrs({ cx: fix(x(fret)), cy: String(y(string)), r: "4" }),
+              .attrs({
+                cx: fix(x(fret)),
+                cy: String(y(string)),
+                r: pitch % 12 === scaleRoot ? "6" : "4.5",
+              }),
           ),
         alternatives.map(({ string, fret }) =>
           h.circle

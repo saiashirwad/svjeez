@@ -2072,7 +2072,8 @@ button.row:hover {
   opacity: 0.6;
 }
 .fb-inlay {
-  fill: var(--hover);
+  fill: var(--muted);
+  opacity: 0.35;
 }
 .fb-label {
   fill: var(--muted);
@@ -2081,13 +2082,17 @@ button.row:hover {
 .fb-label.fret {
   font-size: 11px;
 }
+/* The scale's other places are hollow rings; its root is a ring in the root colour. */
 .fb-ghost {
-  fill: var(--muted);
-  opacity: 0.3;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.25;
+  opacity: 0.6;
 }
 .fb-ghost.root {
-  fill: var(--root);
-  opacity: 0.55;
+  stroke: var(--root);
+  stroke-width: 2;
+  opacity: 1;
 }
 .fb-alternative.hover {
   fill: color-mix(in srgb, var(--accent) 25%, transparent);
