@@ -46,9 +46,9 @@
   --pad: 8px;
   --radius-lg: 10px;
   --h: 28px;
-  /* The header is --bar-h tall and the song map footer --foot-h: what docks under the one or over the other uses them. */
-  --bar-h: 52px;
-  --foot-h: 42px;
+  /* The header is --bar-h tall and the player footer --foot-h: what docks under the one or over the other uses them. */
+  --bar-h: 48px;
+  --foot-h: 56px;
   --radius: 6px;
   --ease: 120ms ease;
   font-family: "Geist", system-ui, sans-serif;
@@ -100,7 +100,7 @@ textarea {
   border-bottom: 1px solid var(--hair);
   white-space: nowrap;
 }
-/* The song map and the ▾ whole chart, fixed along the bottom of the window at full width, a hairline over it. */
+/* The player: transport and chord, the song map, tempo, loop and the ▾ whole chart, fixed along the bottom of the window. */
 .bar-map {
   position: fixed;
   right: 0;
@@ -325,13 +325,14 @@ textarea {
    label. Played runs are a soft neutral, the one playing is the accent, filled as far as it has played, and those to
    come are faint. The loop is outlined over its stretch. When the runs don't fit, the strip scrolls sideways with no
    scrollbar, and an end fades where there is more that way. */
-.bar-map:has(.chart-panel) {
+.bar:has(.chart-panel) {
   z-index: 13;
 }
 .map {
   position: relative;
   flex: 1;
   min-width: 0;
+  margin: 0 12px;
   border-radius: 4px;
 }
 .map::before,
@@ -2127,42 +2128,6 @@ button.row:hover {
   white-space: nowrap;
 }
 /* A hand shape's position is a thin bracket along the fret numbers: firm for the one now, dashed and faint for the next. */
-/* The shapes view: chord boxes, the shape now firm and the others dim. */
-.fd-fret,
-.fd-string {
-  stroke: var(--border);
-  stroke-width: 1;
-  opacity: 0.5;
-}
-.fd-shape {
-  opacity: 0.55;
-  transition: opacity var(--ease);
-}
-.fd-shape.current {
-  opacity: 1;
-}
-.fd-numeral {
-  fill: var(--muted);
-  font-size: 18px;
-  font-weight: 600;
-}
-.fd-label {
-  fill: var(--text);
-  font-size: 15px;
-}
-.fd-shift {
-  fill: var(--muted);
-  font-size: 15px;
-}
-.fd-shift text {
-  fill: var(--muted);
-}
-.fd-shape .fb-note text {
-  font-size: 14px;
-}
-.fb-dot.open {
-  fill: none;
-}
 .fb-span path {
   fill: none;
   stroke: var(--muted);

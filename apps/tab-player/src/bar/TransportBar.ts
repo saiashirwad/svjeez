@@ -259,11 +259,22 @@ export const TransportBar = Html.component({
       .class("bar")
       .attr("role", "toolbar")
       .children(
-        // Two rows. The first has two zones: playing and where you are on the left, and on the right the tempo,
-        // practice and sound, then the view and editing. The second is the song map, across the whole width.
-        h.div.class("bar-row").children(
+        // The bar keeps the sidebar and the selection on the left, and on the right practice and sound, then the view
+        // and editing. The player is the footer, fixed along the bottom of the window: transport and chord, the song
+        // map between, then tempo, loop and the whole chart.
+        h.div.class("zone").children(h.slots.lead, h.slots.selection, h.slots.vamp),
+        h.div
+          .class("zone", "right")
+          .children(
+            h.slots.practice,
+            h.slots.sound,
+            h.slots.sync,
+            h.span.class("divider"),
+            h.div.class("group").children(h.slots.view, h.slots.settings),
+            h.slots.tail,
+          ),
+        h.div.class("bar-map").children(
           h.div.class("zone").children(
-            h.slots.lead,
             h.div.class("group").children(
               IconButton(h, {
                 label: "Back to start",
@@ -298,48 +309,7 @@ export const TransportBar = Html.component({
                 now && h.b.children(chordText(now)),
                 next && h.span.class("muted").children(`→ ${chordText(next)}`),
               ),
-            h.slots.selection,
-            h.slots.vamp,
           ),
-          h.div.class("zone", "right").children(
-            ValueChip(h, {
-              key: "tempo",
-              props: {
-                label: "Tempo",
-                unit: "bpm",
-                value: Math.round(bpm * rate),
-                min: 30,
-                max: 240,
-              },
-              onEmit: { Adjusted: ({ value }) => TransportBarMessage.AdjustedTempoChip({ value }) },
-            }),
-            h.div.class("group").children(
-              IconButton(h, {
-                label: loopLabel,
-                icon: "repeat",
-                active: loop !== null,
-                onClick: TransportBarMessage.ClickedLoop(),
-              }),
-              loop &&
-                h.span.class("loop-range").children(
-                  `${clock(loop[0])}–${clock(loop[1])}`,
-                  IconButton(h, {
-                    label: "Clear loop",
-                    icon: "x",
-                    small: true,
-                    onClick: TransportBarMessage.ClickedClearLoop(),
-                  }),
-                ),
-            ),
-            h.slots.practice,
-            h.slots.sound,
-            h.slots.sync,
-            h.span.class("divider"),
-            h.div.class("group").children(h.slots.view, h.slots.settings),
-            h.slots.tail,
-          ),
-        ),
-        h.div.class("bar-map").children(
           // The song map: a segment per span of one chord, as wide as it is long but never narrower than its label.
           // Played spans are shaded, the one playing filled as far as it has played, and the loop outlined. When the
           // spans don't fit, the strip scrolls and keeps the one playing in the middle.
@@ -444,98 +414,133 @@ export const TransportBar = Html.component({
                     tipMeasure && h.span.class("muted").children(` m. ${tipMeasure.index + 1}`),
                   ),
             ),
+          h.div.class("zone").children(
+            ValueChip(h, {
+              key: "tempo",
+              props: {
+                label: "Tempo",
+                unit: "bpm",
+                value: Math.round(bpm * rate),
+                min: 30,
+                max: 240,
+              },
+              onEmit: { Adjusted: ({ value }) => TransportBarMessage.AdjustedTempoChip({ value }) },
+            }),
+            h.div.class("group").children(
+              IconButton(h, {
+                label: loopLabel,
+                icon: "repeat",
+                active: loop !== null,
+                onClick: TransportBarMessage.ClickedLoop(),
+              }),
+              loop &&
+                h.span.class("loop-range").children(
+                  `${clock(loop[0])}–${clock(loop[1])}`,
+                  IconButton(h, {
+                    label: "Clear loop",
+                    icon: "x",
+                    small: true,
+                    onClick: TransportBarMessage.ClickedClearLoop(),
+                  }),
+                ),
+            ),
+          ),
           IconButton(h, {
             label: `Show the whole chart (${bindings.hints.chart})`,
             icon: "chevronDown",
             active: chart,
             onClick: TransportBarMessage.ToggledChart(),
           }),
-        ),
-        chart && [
-          h.div.class("scrim").on("click", TransportBarMessage.ClosedChart()),
-          // The whole chart, as a lead sheet: a bar per measure, numbered, with every chord written in it. A click
-          // selects the measure in the score and goes there, a drag selects the measures it covers, and a chord's
-          // name vamps on it.
-          h.div
-            .class("panel", "chart-panel")
-            .attrs({ role: "dialog", "aria-label": "The whole chart" })
-            .onMount(RevealNow())
-            .children(
-              h.div.class("chart-grid").children(
-                measures.map((measure) => {
-                  const marks = harmony[measure.index] ?? [];
-                  const length = measure.end - measure.start;
-                  // While dragging, the cells dragged over show selected; otherwise the score's selection.
-                  const [first, last] = drag
-                    ? [Math.min(drag.from, drag.to), Math.max(drag.from, drag.to)]
-                    : selected
-                      ? [selected.from, selected.to]
-                      : [-1, -1];
-                  const looped = loop !== null && measure.start < loop[1] && measure.end > loop[0];
+          chart && [
+            h.div.class("scrim").on("click", TransportBarMessage.ClosedChart()),
+            // The whole chart, as a lead sheet: a bar per measure, numbered, with every chord written in it. A click
+            // selects the measure in the score and goes there, a drag selects the measures it covers, and a chord's
+            // name vamps on it.
+            h.div
+              .class("panel", "chart-panel")
+              .attrs({ role: "dialog", "aria-label": "The whole chart" })
+              .onMount(RevealNow())
+              .children(
+                h.div.class("chart-grid").children(
+                  measures.map((measure) => {
+                    const marks = harmony[measure.index] ?? [];
+                    const length = measure.end - measure.start;
+                    // While dragging, the cells dragged over show selected; otherwise the score's selection.
+                    const [first, last] = drag
+                      ? [Math.min(drag.from, drag.to), Math.max(drag.from, drag.to)]
+                      : selected
+                        ? [selected.from, selected.to]
+                        : [-1, -1];
+                    const looped =
+                      loop !== null && measure.start < loop[1] && measure.end > loop[0];
 
-                  return h.div
-                    .key(String(measure.index))
-                    .class(
-                      "chart-cell",
-                      measure.index < current ? "past" : measure.index === current && "now",
-                      measure.index >= first && measure.index <= last && "selected",
-                      looped && "looped",
-                      looped && measure.start <= loop[0] && "loop-start",
-                      looped && measure.end >= loop[1] && "loop-end",
-                    )
-                    .on("pointerdown", ({ button }) =>
-                      button === 0
-                        ? TransportBarMessage.PressedChartCell({ measure: measure.index })
-                        : undefined,
-                    )
-                    .on("mouseenter", () =>
-                      TransportBarMessage.EnteredChartCell({ measure: measure.index }),
-                    )
-                    .children(
-                      h.span.class("chart-num").children(String(measure.index + 1)),
-                      // The measure split as a Real Book bar is: a part per chord, as wide as it lasts. Before the
-                      // first chord (or with none), the chord before carries on: "%".
-                      h.div.class("chart-parts").children(
-                        [
-                          ...(marks[0] === undefined || marks[0].at > 0
-                            ? [{ at: 0, chord: null, mark: -1 }]
-                            : []),
-                          ...marks.map(({ at, chord }, mark) => ({ at, chord, mark })),
-                        ].map(({ at, chord, mark }, i, parts) => {
-                          const until = parts[i + 1]?.at ?? 1;
-                          const sounding =
-                            measure.index === current &&
-                            time >= measure.start + at * length &&
-                            time < measure.start + until * length;
+                    return h.div
+                      .key(String(measure.index))
+                      .class(
+                        "chart-cell",
+                        measure.index < current ? "past" : measure.index === current && "now",
+                        measure.index >= first && measure.index <= last && "selected",
+                        looped && "looped",
+                        looped && measure.start <= loop[0] && "loop-start",
+                        looped && measure.end >= loop[1] && "loop-end",
+                      )
+                      .on("pointerdown", ({ button }) =>
+                        button === 0
+                          ? TransportBarMessage.PressedChartCell({ measure: measure.index })
+                          : undefined,
+                      )
+                      .on("mouseenter", () =>
+                        TransportBarMessage.EnteredChartCell({ measure: measure.index }),
+                      )
+                      .children(
+                        h.span.class("chart-num").children(String(measure.index + 1)),
+                        // The measure split as a Real Book bar is: a part per chord, as wide as it lasts. Before the
+                        // first chord (or with none), the chord before carries on: "%".
+                        h.div.class("chart-parts").children(
+                          [
+                            ...(marks[0] === undefined || marks[0].at > 0
+                              ? [{ at: 0, chord: null, mark: -1 }]
+                              : []),
+                            ...marks.map(({ at, chord }, mark) => ({ at, chord, mark })),
+                          ].map(({ at, chord, mark }, i, parts) => {
+                            const until = parts[i + 1]?.at ?? 1;
+                            const sounding =
+                              measure.index === current &&
+                              time >= measure.start + at * length &&
+                              time < measure.start + until * length;
 
-                          return h.div
-                            .key(String(mark))
-                            .class("chart-part", sounding && "now")
-                            .attr("style", `flex-grow: ${until - at}`)
-                            .children(
-                              chord === null
-                                ? h.span.class("chart-same").children("%")
-                                : h.button
-                                    .class("chart-chord")
-                                    .attrs({ type: "button", title: `Vamp on ${chordText(chord)}` })
-                                    // The press is the chord's own, not the cell's: it vamps, and doesn't seek.
-                                    .on("pointerdown", () => undefined)
-                                    .on(
-                                      "click",
-                                      TransportBarMessage.ClickedMapChord({
-                                        measure: measure.index,
-                                        mark,
-                                      }),
-                                    )
-                                    .children(chordText(chord)),
-                            );
-                        }),
-                      ),
-                    );
-                }),
+                            return h.div
+                              .key(String(mark))
+                              .class("chart-part", sounding && "now")
+                              .attr("style", `flex-grow: ${until - at}`)
+                              .children(
+                                chord === null
+                                  ? h.span.class("chart-same").children("%")
+                                  : h.button
+                                      .class("chart-chord")
+                                      .attrs({
+                                        type: "button",
+                                        title: `Vamp on ${chordText(chord)}`,
+                                      })
+                                      // The press is the chord's own, not the cell's: it vamps, and doesn't seek.
+                                      .on("pointerdown", () => undefined)
+                                      .on(
+                                        "click",
+                                        TransportBarMessage.ClickedMapChord({
+                                          measure: measure.index,
+                                          mark,
+                                        }),
+                                      )
+                                      .children(chordText(chord)),
+                              );
+                          }),
+                        ),
+                      );
+                  }),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
   },
 });
