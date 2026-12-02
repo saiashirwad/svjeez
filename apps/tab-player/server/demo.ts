@@ -21,15 +21,15 @@ export const DEMO = `# Lydian and dorian legato, stacked fourths, all in fifth p
  * scale) plus chromatic approach notes. Some pairs imply other harmony: C and D over F#7#9 and Eb and F over A13 and
  * A7#9b13 sound the tritone-substitute altered dominants. Also fifth position, frets 5-9, no first string.
  */
-export const DEMO_TRIADS = `# Lydian, dorian and altered triad pairs, chromatic approaches, mixed rhythms
-@key:A @Dmaj7#11 e r s 5/5h 9/5 e. 7/4p s 6/4h 3{ e 9/4 9/3 8/2h } e 9/2 r |
+export const DEMO_TRIADS = `# Triad pairs and chromatic approaches; every bar steps into the next
+@key:A @Dmaj7#11 e r s 5/5h 9/5 e. 7/4p s 6/4h 3{ e 9/4 9/3 8/2p } s 6/2 9/3p e 7/3 |
 @Bm11 q. 6/3 s 9/4p 6/4 6{ s 8/5h 9/5 7/4 6/3h 9/3p 8/3p } s 7/3p 6/3 e r |
 @Gmaj7#11 s r 9/4p 5/4 5/5h e 7/5 7/4 3{ q 6/3h 9/3p 6/3 } |
-@F#7#9 5{ s 5/5h 9/5 7/4 5/3h 7/3h } e. 9/3p s 5/3 e 7/4p 5/4 e r s 7/4p 5/4 |
+@F#7#9 5{ s 7/3p 5/3 7/4 9/5p 5/5h } e. 7/5 s 5/4h e 7/4 5/3 e r s 7/4p 5/4 |
 @Bm9 e. 9/5 s 7/4 3{ e 6/3 9/4p 6/4 } s 6/3h 9/3p e 7/3p e 6/3p s 5/3 9/4 |
-@Em11 s 5/4h 9/4 7/3 r e. 6/3 s 7/5h @A13 3{ s 8/5 7/4 5/3h } 3{ s 8/3 8/4p 5/4 } e. 8/5p s 6/5 |
+@Em11 s 7/4 6/3h 9/3 r e. 7/3 s 5/4 @A13 3{ s 8/5 7/4 5/3h } 3{ s 8/3 8/4p 5/4 } e. 8/5p s 6/5 |
 @Fmaj7#11 e 7/5h s 8/5 7/4h q. 9/4 3{ e 7/3p 5/3 7/4h } s 9/4p 7/4 |
-@Bbmaj7#11 e 8/4 s 7/3 5/2 e 9/3 r @A7#9b13 5{ s 8/5 7/4 5/3h 8/3p 6/3 } s 8/4p 5/4 e 9/5 |
+@Bbmaj7#11 e 8/4 s 7/3 5/2 e 9/3 r @A7#9b13 5{ s 5/2 8/3p 5/3 8/4p 5/4 } s 8/5 5/4h e 6/4 |
 @Dmaj7#11 w 5/5+7/4+6/3+8/2~ |
 `;
 
