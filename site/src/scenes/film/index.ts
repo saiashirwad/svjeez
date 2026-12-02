@@ -12,17 +12,17 @@ const desk: Vec = [120, 414];
 const page: Vec = [120, 260];
 
 const insert = span(6.9, 0.5);
-const reroute = insert.next(0.8, 0.32);
-const approach = reroute.next(1.8, 0.9);
-const inspect = approach.next(0.8, 0.8);
-const signed = inspect.next(0.3, 1.05);
-const confirm = signed.next(0.4, 0.28);
-const wide = confirm.next(0.72, 1.1);
-const deploy = wide.next(1.65, 0.2);
-const build = deploy.next(0.32, 1.15);
-const place = build.next(0.55, 2.65);
-const proof = place.next(1.12, 1.65);
-const restore = proof.next(0.9, 1.4);
+const reroute = span(insert.end + 0.32, 0.8);
+const approach = span(reroute.end + 0.9, 1.8);
+const inspect = span(approach.end + 0.8, 0.8);
+const signed = span(inspect.end + 1.05, 0.3);
+const confirm = span(signed.end + 0.28, 0.4);
+const wide = span(confirm.end + 1.1, 0.72);
+const deploy = span(wide.end + 0.2, 1.65);
+const build = span(deploy.end + 1.15, 0.32);
+const place = span(build.end + 2.65, 0.55);
+const proof = span(place.end + 1.65, 1.12);
+const restore = span(proof.end + 1.4, 0.9);
 const duration = Math.ceil(restore.end + 1.4);
 
 const journey = route(stages);
@@ -54,19 +54,6 @@ export default scene(
     theme,
     loop: false,
     still,
-    markers: {
-      brief: 1.3,
-      source: 5.1,
-      edit: insert.end,
-      gate: reroute.end + 0.4,
-      poster: still,
-      waiting: inspect.end + 0.5,
-      approved: confirm.end + 0.5,
-      deployed: deploy.end + 0.5,
-      build: build.end + 1,
-      readme: place.end + 0.8,
-      proof: proof.end + 0.5,
-    },
     title: "The approval gate",
     desc: `An agent adds approval to a TypeScript release diagram. Commit ${commit} passes preview, waits at the gate, and moves to production when Mara approves. The same diagram is compiled with svjeez and embedded in a README in light and dark.`,
   },

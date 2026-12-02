@@ -61,7 +61,7 @@ const run = lanes(
   },
 );
 
-const LEAVE = required(run.span).next(0.6, 1.2);
+const LEAVE = span(required(run.span).end + 1.2, 0.6);
 
 export default scene(
   {

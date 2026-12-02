@@ -15,7 +15,7 @@ import { costOf } from "../svg/cost";
 import type { Cost } from "../svg/cost";
 import { validateSvg } from "../svg/validate";
 import { PARAM_FLAGS, TIMES, colorScheme, optional, sceneFile, times, toggle } from "./flags";
-import { checkTimes, loadValue, sceneDir } from "./load";
+import { checkTimes, loadValue, sceneDir, stageTimes } from "./load";
 import { attempt, exitCode, traced } from "./runtime";
 
 type Source = Model.Source;
@@ -129,10 +129,10 @@ type CheckValues = Command.Command.Config.Infer<typeof checkFlags>;
 /** Builds the scene and checks its model. A scene that fails to build is a compile error, not the end of the run. */
 const examineFile = Effect.fn("examineFile")(function* (values: CheckValues) {
   const value = yield* loadValue(values.file, values);
-  const markers = isScene(value) ? value.markers : undefined;
+  const stages = isScene(value) ? stageTimes(value) : undefined;
   const sampled =
-    values.times === undefined ? undefined : yield* checkTimes("times", values.times, markers);
-  const at = values.at === undefined ? undefined : yield* checkTimes("at", values.at, markers);
+    values.times === undefined ? undefined : yield* checkTimes("times", values.times, stages);
+  const at = values.at === undefined ? undefined : yield* checkTimes("at", values.at, stages);
 
   if (isScene(value)) {
     const examined = examine(value, sampled);

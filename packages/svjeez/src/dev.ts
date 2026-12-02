@@ -56,7 +56,17 @@ const Preview = Schema.Struct({
   svg: Schema.String,
   warnings: Schema.Array(Schema.String),
   lanes: Schema.Array(LaneReport),
-  clock: Schema.optional(Schema.Struct({ duration: Schema.Finite, loop: Schema.Boolean })),
+  clock: Schema.optional(
+    Schema.Struct({
+      duration: Schema.Finite,
+      loop: Schema.Boolean,
+      stages: Schema.optional(
+        Schema.Array(
+          Schema.Struct({ name: Schema.String, start: Schema.Finite, end: Schema.Finite }),
+        ),
+      ),
+    }),
+  ),
 });
 
 type Preview = typeof Preview.Type;
@@ -88,6 +98,8 @@ const page = (title: string) => `<!doctype html>
   #stage > svg { max-width: 100%; height: auto }
   #controls { display: flex; gap: 12px; align-items: center }
   #scrub { flex: 1; min-width: 0 }
+  #stages { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 4px }
+  .stage { font: inherit; font-size: 12px; padding: 1px 6px }
   #error, #findings { white-space: pre-wrap; overflow-wrap: anywhere }
   #error:empty, #warnings:empty { display: none }
   #warnings { padding-inline-start: 22px; margin: 0 }
@@ -103,6 +115,7 @@ const page = (title: string) => `<!doctype html>
 </style>
 <div id="stage"></div>
 <div id="controls"><button id="toggle">pause</button><input id="scrub" aria-label="Scene time" type="range" min="0" step="any" value="0"><span id="clock"></span></div>
+<div id="stages" aria-label="Timeline stages"></div>
 <pre id="error" role="alert"></pre>
 <ul id="warnings" aria-label="Compiler warnings"></ul>
 <details id="inspector">
@@ -117,6 +130,7 @@ const page = (title: string) => `<!doctype html>
   const byId = (id) => document.getElementById(id);
   const stage = byId("stage"), toggle = byId("toggle"), scrub = byId("scrub");
   const clock = byId("clock"), error = byId("error"), tracks = byId("tracks");
+  const stagesBar = byId("stages");
   const warnings = byId("warnings"), check = byId("check"), findings = byId("findings");
   let duration = 1, rate = 1, time = 0, playing = true, loop = true, last = performance.now();
   let version = 0, request = 0, lanes = [];
@@ -197,6 +211,12 @@ const page = (title: string) => `<!doctype html>
     scrub.max = duration;
     time = loop ? time % duration : Math.min(time, duration);
     lanes = data.lanes;
+    stagesBar.replaceChildren(...(data.clock?.stages ?? []).map((stage) => {
+      const button = text("button", stage.name, "stage");
+      button.title = stage.name + " · " + stage.start.toFixed(2) + "s to " + stage.end.toFixed(2) + "s";
+      button.onclick = () => jump(stage.start);
+      return button;
+    }));
     warnings.replaceChildren(...data.warnings.map((warning) => text("li", warning)));
     if (byId("inspector").open) fillTracks();
     playing ? play() : pause();

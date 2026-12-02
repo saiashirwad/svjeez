@@ -51,7 +51,7 @@ export default scene({ size: [320, 200], duration: 4, title: "Integration", them
     curve: ease.spring({ stiffness: 120, damping: 14 }),
   });
 
-  const turn = track(0).to(45, cardAt.span.next(0.8));
+  const turn = track(0).to(45, span(cardAt.span.end, 0.8));
   const lateAt = track<Vec>([90, 170]).to([130, 170], span(0, 0.8), { curve: ease.inOut });
 
   return group([

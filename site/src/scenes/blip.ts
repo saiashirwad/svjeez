@@ -61,7 +61,7 @@ const blinking = (blinks: ReadonlyArray<number>, from: number, to: number): Trac
   blinks.reduce((t, at) => {
     const shut = span(at, 0.04);
 
-    return t.to(to, shut).to(from, shut.next(0.08, 0.12));
+    return t.to(to, shut).to(from, span(shut.end + 0.12, 0.08));
   }, track(from));
 
 export interface BlipProps {
@@ -178,7 +178,7 @@ export const flashes = (times: ReadonlyArray<number>, lit: Paint = "#FFF3B0"): T
   times.reduce((t, at) => {
     const on = span(at, 0.05);
 
-    return t.to(lit, on).to(BLIP.yellow, on.next(0.45));
+    return t.to(lit, on).to(BLIP.yellow, span(on.end, 0.45));
   }, track<Paint>(BLIP.yellow));
 
 /**
@@ -196,11 +196,11 @@ export const jumps = (hops: ReadonlyArray<Hop>): Jumps => {
 
     const rise = span(start + 0.3, air);
     const crouch = span(start, 0.22);
-    const push = crouch.next(0.08);
+    const push = span(crouch.end, 0.08);
 
     body = body
       .to(up(-height), rise, { curve: ease.out })
-      .to(rest, rise.next(air), { curve: ease.in });
+      .to(rest, span(rise.end, air), { curve: ease.in });
 
     const [, climb, top] = push.chain(air / 2, air / 2);
     const [brace, squash, rebound, settle] = span(land - 0.08, 0.08).chain(0.06, 0.12, 0.14);
@@ -221,7 +221,7 @@ export const jumps = (hops: ReadonlyArray<Hop>): Jumps => {
     bulb = wobble.reduce(
       (t, beat, i) =>
         t.to(required([-2, 6, -4, 2.5, -1, 0][i]), beat, { curve: i < 2 ? ease.out : ease.inOut }),
-      bulb.to(5, lag).to(-5, lag.next(air), { curve: ease.inOut }),
+      bulb.to(5, lag).to(-5, span(lag.end, air), { curve: ease.inOut }),
     );
   }
 
@@ -247,12 +247,14 @@ export const waddle = (when: Span, steps: number): Walk => {
     of.reduce((t, i) => {
       const rising = span(required(strides[i]).start, half);
 
-      return t.to(up(height), rising, { curve }).to(rest, rising.next(half), { curve: ease.in });
+      return t
+        .to(up(height), rising, { curve })
+        .to(rest, span(rising.end, half), { curve: ease.in });
     }, track(rest));
 
   const rock = strides
     .reduce((t, stride, i) => t.to(i % 2 ? 5 : -5, stride, { curve: ease.inOut }), track(0))
-    .to(0, required(strides.at(-1)).next(0.15));
+    .to(0, span(required(strides.at(-1)).end, 0.15));
 
   const foot = (side: number) => ({
     offset: bounce(

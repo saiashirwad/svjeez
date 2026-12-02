@@ -19,7 +19,9 @@ const bulb = track(0)
 
 const light = span(10.8, 0.15);
 
-const glow = track<Paint>(BLIP.yellow).to("#FFEC99", light).to(BLIP.yellow, light.next(0.6, 0.25));
+const glow = track<Paint>(BLIP.yellow)
+  .to("#FFEC99", light)
+  .to(BLIP.yellow, span(light.end + 0.25, 0.6));
 
 export default scene(
   {

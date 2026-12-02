@@ -58,7 +58,9 @@ const card = ({ handle, title, dot, when, drift }: CardProps, body: string): Sce
   );
 
 const [measure, place, follow] = [ref(), ref(), ref()];
-const [first, second, third] = span(0.3, 0.5).cascade(3, 0.25);
+const first = span(0.3, 0.5);
+const second = span(0.3 + 0.25, 0.5);
+const third = span(0.3 + 2 * 0.25, 0.5);
 
 export default scene(
   {

@@ -1,6 +1,5 @@
 import {
   circle,
-  durationOf,
   ease,
   enter,
   exit,
@@ -10,9 +9,10 @@ import {
   ride,
   scene,
   sequence,
-  series,
   shape,
+  shown,
   span,
+  timeline,
   tokens,
   track,
   wiggle,
@@ -39,45 +39,20 @@ const theme = tokens({
   },
 });
 
-const route = path().moveTo([20, 90]).curveTo([60, 10], [140, 10], [180, 90]);
-const run = track(0).to(1, span(0.3, 1.5), { curve: ease.inOut });
-const [a, b, c] = span(0.2, 0.4).cascade(3, 0.15);
-const landed = run.timeAt(1) ?? 1.8;
+const t = timeline({ ride: 2, bars: 1, pulse: 1.5, steps: { dot: 1, ring: 1.2 } }, { gap: 0.2 });
 
-/** A series() plays its children one after another, each on its own clock from 0. */
-const steps = series({ gap: 0.2 }, [
-  sequence(
-    { when: span(0, 1) },
-    shape({
-      key: "s1",
-      geometry: circle(3),
-      offset: [150, 26],
-      fill: theme.cyan,
-      motion: exit(span(0.5, 0.3)),
-    }),
-  ),
-  sequence(
-    { when: span(0, 1.2) },
-    shape({
-      key: "s2",
-      geometry: circle(3),
-      offset: [165, 26],
-      fill: theme.cyan,
-      motion: enter(span(0, 0.3)),
-    }),
-  ),
-]);
+const route = path().moveTo([20, 90]).curveTo([60, 10], [140, 10], [180, 90]);
+const run = track(0).to(1, t.ride, { curve: ease.inOut });
 
 export default scene(
   {
     size: [200, 120],
-    duration: 4,
+    timeline: t,
     title: "Timing patterns",
-    desc: "A dot rides a curve while bars cascade in, followed by a sequence and series.",
+    desc: "A dot rides a curve while bars cascade in, followed by a pulse and two steps on their own clocks.",
     theme,
-    still: 3.5,
-    /** Names for review frames: `svjeez frames timing.ts --times landed`. */
-    markers: { landed },
+    // `svjeez frames timing.ts --times ride,pulse` takes the stage names.
+    still: t.pulse,
     loop: false,
   },
   (canvas) =>
@@ -87,9 +62,10 @@ export default scene(
       shape({
         geometry: circle(5),
         fill: theme.blue,
-        motion: [ride(route, run, { turn: true }), enter(span(0, 0.2))],
+        motion: [ride(route, run, { turn: true }), enter(t.ride.at(0, 0.2))],
       }),
-      ...[a, b, c].map((when, i) =>
+      // A stage's span splits as any span does: three bars, evenly spread across the bars stage.
+      ...t.bars.distribute(3, 0.4).map((when, i) =>
         shape({
           key: `bar${i}`,
           geometry: rect(20, 8, { radius: 3 }),
@@ -105,28 +81,46 @@ export default scene(
         fill: theme.orange,
         scale: track.keyframes([
           [0, 0],
-          [landed, 0],
-          [landed + 0.3, 1.6, ease.pop],
-          [landed + 0.7, 1],
+          [t.pulse.start, 0],
+          [t.pulse.start + 0.3, 1.6, ease.pop],
+          [t.pulse.start + 0.7, 1],
         ]),
         motion: wiggle({ offset: [2, 2] }, { seed: "pulse" }),
       }),
+      // shown() fades a node in at the start of a stage and out at its end.
+      shape({
+        geometry: rect(30, 6, { radius: 2 }),
+        at: [130, 100],
+        fill: theme.magenta,
+        opacity: shown(t.pulse),
+      }),
+      // A sequence() is a self-contained clip: its children count seconds from the start of its stage.
       sequence(
-        { when: span(2, 1.5) },
+        { when: t.steps.dot },
         shape({
-          geometry: rect(30, 6, { radius: 2 }),
-          at: [130, 100],
-          fill: theme.magenta,
-          opacity: track(0).to(1, span(0, 0.3)).to(0, span(1, 0.4)),
+          key: "s1",
+          geometry: circle(3),
+          offset: [150, 26],
+          fill: theme.cyan,
+          motion: exit(span(0.5, 0.3)),
         }),
       ),
-      steps,
-      // Spans the whole series: durationOf reads its length, so a footer never needs a hand-summed total.
+      sequence(
+        { when: t.steps.ring },
+        shape({
+          key: "s2",
+          geometry: circle(3),
+          offset: [165, 26],
+          fill: theme.cyan,
+          motion: enter(span(0, 0.3)),
+        }),
+      ),
+      // The footer spans the whole timeline, so it never needs a hand-summed total.
       shape({
         key: "footer",
         geometry: path().moveTo([20, 114]).lineTo([180, 114]),
         stroke: { paint: theme.border, width: 2 },
-        draw: track(0).to(1, span(0, durationOf(steps)), { curve: ease.linear }),
+        draw: track(0).to(1, span(0, t.end), { curve: ease.linear }),
       }),
     ]),
 );

@@ -184,7 +184,7 @@ const bob = span(0, 2);
 
 const bobbing = track(0)
   .to(-8, bob, { curve: ease.inOut })
-  .to(0, bob.next(2), { curve: ease.inOut })
+  .to(0, span(bob.end, 2), { curve: ease.inOut })
   .loop(4);
 
 /** How Blip holds itself on a card. Every part is optional; Blip's resting pose is the favicon. */

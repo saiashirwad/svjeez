@@ -1892,12 +1892,13 @@ export const emitSvg = (scene: Scene, options: SvgOptions = {}): string => {
   const around = aroundOf(scene);
 
   const prefix = options.prefix ?? "";
+  const rate = (options.playbackRate ?? 1) * (scene.speed ?? 1);
 
   const canvas: Canvas = {
     width: scene.size[0],
     height: scene.size[1],
     duration: scene.duration,
-    playbackRate: options.playbackRate ?? 1,
+    playbackRate: rate,
     prefix,
     ...(scene.still !== undefined && { stillAt: scene.still }),
     loop: scene.loop,
@@ -1959,7 +1960,7 @@ export const emitSvg = (scene: Scene, options: SvgOptions = {}): string => {
       share: !ctx.sources,
       still: scene.still === undefined ? false : { at: scene.still },
       ...(options.prefix !== undefined && { prefix: options.prefix }),
-      ...(options.playbackRate !== undefined && { playbackRate: options.playbackRate }),
+      ...(rate !== 1 && { playbackRate: rate }),
       ...(Object.keys(around).length > 0 && {
         font: {
           ...(family !== undefined && { family }),

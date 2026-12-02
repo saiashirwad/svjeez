@@ -33,11 +33,11 @@ const EDGE_X = END - 24;
 const question: Vec = [EDGE_X, REST_Y - BULB / 2 - 12];
 
 const walkOut = span(0.2, 1.8);
-const atEdge = walkOut.next(0.2);
-const lean = atEdge.next(0.35);
+const atEdge = span(walkOut.end, 0.2);
+const lean = span(atEdge.end, 0.35);
 const wonder = span(lean.start + 0.2, 1.4);
-const settle = lean.next(1.1);
-const walkBack = settle.next(1.9);
+const settle = span(lean.end, 1.1);
+const walkBack = span(settle.end, 1.9);
 const LOOP = 6;
 
 const x = track(START + 20)

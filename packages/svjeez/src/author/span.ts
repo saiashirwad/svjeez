@@ -35,12 +35,6 @@ export const transitionInterval = (when: When, curve: Curve, what: string): Inte
 export const isWhen = (when: When | Seconds | null | undefined): when is When =>
   typeof when === "object" && when !== null && Number.isFinite(when.start);
 
-type Spans<N extends number, Done extends Array<Span> = []> = number extends N
-  ? Array<Span>
-  : Done["length"] extends N
-    ? Done
-    : Spans<N, [...Done, Span]>;
-
 export interface PaceOptions {
   readonly gap?: Seconds;
 }
@@ -48,11 +42,9 @@ export interface PaceOptions {
 export interface Span extends Interval {
   readonly end: Seconds;
   shift(dt: Seconds): Span;
-  next(duration: Seconds, gap?: Seconds): Span;
   chain<const O extends ReadonlyArray<Seconds>>(
     ...overs: O
   ): [Span, ...{ -readonly [K in keyof O]: Span }];
-  cascade<const N extends number>(count: N, step: Seconds): Spans<N>;
   /** Fits `count` spans of length `itemOver` evenly inside this span (first starts at `start`, last ends at `end`). */
   distribute(count: number, itemOver: Seconds): Array<Span>;
   /** Splits this span proportionally across `weights` (e.g. stroke lengths), with an optional `gap` between consecutive spans. */
@@ -70,7 +62,7 @@ const finite = (value: number, what: string): void => {
   }
 };
 
-class Range implements Span {
+export class Range implements Span {
   constructor(
     readonly start: Seconds,
     readonly duration: Seconds,
@@ -86,12 +78,6 @@ class Range implements Span {
     return build(this.start + dt, this.duration, "shift()");
   }
 
-  next(duration: Seconds, gap: Seconds = 0): Range {
-    finite(gap, "next()");
-
-    return build(this.end + gap, duration, "next()");
-  }
-
   chain<const O extends ReadonlyArray<Seconds>>(
     ...overs: O
   ): [Span, ...{ -readonly [K in keyof O]: Span }] {
@@ -99,27 +85,13 @@ class Range implements Span {
     let previous: Span = this;
 
     for (const duration of overs) {
-      previous = previous.next(duration);
+      previous = build(previous.end, duration, "chain()");
       out.push(previous);
     }
 
     // SAFETY: out holds this span and one per entry of overs, in order, which is the tuple the signature names.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return out as [Span, ...{ -readonly [K in keyof O]: Span }];
-  }
-
-  cascade<const N extends number>(count: N, step: Seconds): Spans<N> {
-    if (!Number.isInteger(count) || count < 0 || !Number.isFinite(step)) {
-      throw new SceneError(
-        `cascade() needs a whole count of 0 or more and a finite step, got count ${count} and step ${step}.`,
-      );
-    }
-
-    // SAFETY: the array holds count spans, which is the tuple Spans<N> names for a literal count.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    return Array.from({ length: count }, (_, i) =>
-      build(this.start + i * step, this.duration, "cascade()"),
-    ) as Spans<N>;
   }
 
   distribute(count: number, itemOver: Seconds): Array<Span> {

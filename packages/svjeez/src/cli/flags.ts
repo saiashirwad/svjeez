@@ -57,7 +57,7 @@ export const scale = (what: string) =>
   optional(Flag.Finite("scale").pipe(Flag.withDescription(`pixels per SVG unit in the ${what}`)));
 
 export const TIMES =
-  "comma-separated scene seconds, or the names of the scene's markers (scene({ markers: { handoff: 4.5 } }), then --times handoff,10)";
+  "comma-separated scene seconds, or the names of the scene's timeline stages (scene({ timeline: t }), then --times type,measure, each the moment that stage has settled)";
 
 export const times = (description: string) =>
   optional(Flag.String("times").pipe(Flag.withAlias("t"), Flag.withDescription(description)));

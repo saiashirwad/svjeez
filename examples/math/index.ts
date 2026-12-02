@@ -14,8 +14,8 @@ const graph = plane({ x: [-4, 2], y: [0, 9], size: [440, 340] });
 
 const fadeIn = span(0.2, 0.5);
 const drawn = span(0.6, 1.6);
-const change = drawn.next(1);
-const note = change.next(0.5);
+const change = span(drawn.end, 1);
+const note = span(change.end, 0.5);
 const leave = span(D - 0.6, 0.5);
 
 export default scene(
@@ -45,7 +45,7 @@ export default scene(
               FORMULA.at[1] + cross.y + cross.height + 6,
             ],
             anchor: "top",
-            motion: [enter(note), exit(note.next(0.5, 2))],
+            motion: [enter(note), exit(span(note.end + 2, 0.5))],
           },
           [
             shape({

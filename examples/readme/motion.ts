@@ -2,7 +2,7 @@ import { ease, group, rect, scene, shape, span, track } from "svjeez";
 import { theme } from "../theme";
 
 const fadeIn = span(1, 0.5);
-const shrink = fadeIn.next(0.4, 2);
+const shrink = span(fadeIn.end + 2, 0.4);
 
 export default scene(
   {

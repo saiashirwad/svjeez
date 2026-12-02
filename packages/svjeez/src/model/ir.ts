@@ -8,8 +8,14 @@ export interface Scene {
   readonly desc?: string;
   readonly loop: boolean;
   readonly still?: Seconds;
-  /** Named moments, in seconds, that the CLI takes in place of a time. */
-  readonly markers?: Readonly<Record<string, Seconds>>;
+  /** How many times faster the whole scene plays: the loop takes `duration / speed` seconds. */
+  readonly speed?: number;
+  /** The stages of the scene's timeline, which the CLI takes by name in place of a time. */
+  readonly stages?: ReadonlyArray<{
+    readonly name: string;
+    readonly start: Seconds;
+    readonly end: Seconds;
+  }>;
   readonly tokens: Readonly<Record<string, TokenValue>>;
   readonly fonts: Readonly<Record<string, FontFamily>>;
   readonly root: GroupNode;

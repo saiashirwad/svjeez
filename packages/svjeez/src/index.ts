@@ -4,7 +4,6 @@ export {
   group,
   run,
   sequence,
-  series,
   shape,
   text,
   ref,
@@ -19,7 +18,6 @@ export {
   type RunProps,
   type RunStyle,
   type SequenceProps,
-  type SeriesProps,
   type StrokeProps,
   type TextChild,
   type TextStrokeProps,
@@ -37,7 +35,7 @@ export {
   type ComponentOptions,
 } from "./author/component";
 
-export { context, durationOf, type Context } from "./author/expand";
+export { context, type Context } from "./author/expand";
 
 export type { StandardJSONSchemaV1, StandardSchemaV1, JsonSchema } from "./author/standard";
 
@@ -200,6 +198,16 @@ export {
 
 export { clock, type Clock } from "./author/clock";
 
+export {
+  shown,
+  timeline,
+  type Plan,
+  type Stage,
+  type ShownOptions,
+  type Timeline,
+  type TimelineOptions,
+} from "./author/timeline";
+
 export { slot, type SlotProps } from "./author/slot";
 
 export {
@@ -247,5 +255,3 @@ export { type TextFitOptions, type TextAlign } from "./author/text";
 export { type Vec, type Scene, type Scheme } from "./model/ir";
 
 export type { Ease, Seconds } from "./model/time";
-
-export { type SeriesShare, type Share } from "./author/series-share";

@@ -608,25 +608,44 @@ test("svjeez check includes ambient declarations from the project's tsconfig", (
   }
 }, 60_000);
 
-const markers = join(import.meta.dir, "fixtures/check/markers.ts");
+const stages = join(import.meta.dir, "fixtures/check/stages.ts");
 
-test("svjeez check --at takes marker names mixed with numbers", () => {
-  const out = cli("check", markers, "--at", "handoff,2,outro").stdout.toString();
-  expect(out).toContain("at 1.5s:");
+test("svjeez check --at takes stage names mixed with numbers", () => {
+  const out = cli("check", stages, "--at", "intro,2,outro").stdout.toString();
+  expect(out).toContain("at 1.49s:");
   expect(out).toContain("at 2s:");
-  expect(out).toContain("at 3s:");
+  expect(out).toContain("at 3.99s:");
 });
 
-test("svjeez check --at with an unknown marker lists the scene's markers", () => {
-  const result = cli("check", markers, "--at", "handof");
+test("svjeez check --at with an unknown stage lists the scene's stages", () => {
+  const result = cli("check", stages, "--at", "handof");
   expect(result.exitCode).toBe(1);
   expect(result.stderr.toString()).toContain(
-    '--at has "handof", which is neither a number nor a marker of the scene. Known markers: handoff, outro.',
+    '--at has "handof", which is neither a number nor a stage of the scene. Known stages: intro, handoff, outro.',
   );
 });
 
-test("svjeez check --times with an unknown marker is an error too", () => {
-  const result = cli("check", markers, "--times", "nope,1");
+test("svjeez frames --times takes stage names, each the moment its stage has settled", () => {
+  const dir = mkdtempSync(join(tmpdir(), "svjeez-stages-"));
+  const result = cli("frames", stages, "--out", dir, "--times", "intro,2,outro");
+
+  if (result.exitCode !== 0 && /Chromium|playwright-core/.test(result.stderr.toString())) {
+    return;
+  }
+  expect(result.exitCode).toBe(0);
+  expect(readdirSync(dir).sort()).toEqual([
+    "frame-00-1_490s.png",
+    "frame-01-2_000s.png",
+    "frame-02-3_990s.png",
+  ]);
+
+  const unknown = cli("frames", stages, "--out", dir, "--times", "intr");
+  expect(unknown.exitCode).toBe(1);
+  expect(unknown.stderr.toString()).toContain("Known stages: intro, handoff, outro.");
+}, 60_000);
+
+test("svjeez check --times with an unknown stage is an error too", () => {
+  const result = cli("check", stages, "--times", "nope,1");
   expect(result.exitCode).toBe(1);
   expect(result.stderr.toString()).toContain('--times has "nope"');
 });

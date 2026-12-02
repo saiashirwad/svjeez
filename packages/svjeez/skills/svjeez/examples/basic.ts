@@ -30,7 +30,7 @@ export default scene(
         geometry: circle(7),
         offset: [216, 90],
         fill: theme.accent,
-        motion: enter(draw.next(0.4), { from: { scale: 0 }, curve: ease.pop }),
+        motion: enter(span(draw.end, 0.4), { from: { scale: 0 }, curve: ease.pop }),
       }),
     ]),
 );

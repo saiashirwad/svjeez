@@ -142,7 +142,11 @@ const cumulative = lengths([...trace, required(trace[0])]);
 const total = required(cumulative.at(-1));
 
 const drawing = span(0.8, 10);
-const [shown, fill, gone] = [span(drawing.start, 0.5), drawing.next(0.6), drawing.next(0.6, 2)];
+const [shown, fill, gone] = [
+  span(drawing.start, 0.5),
+  span(drawing.end, 0.6),
+  span(drawing.end + 2, 0.6),
+];
 
 const drawn = (t: number): number => {
   const u = Math.min(1, t / drawing.duration) * TRACE;

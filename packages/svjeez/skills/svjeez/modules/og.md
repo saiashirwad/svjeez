@@ -18,7 +18,7 @@ Keep the two entry points separate:
 ## Mental model
 
 - **`ogScene(options, build)` is `scene()` with defaults `size: [1200, 630]`, `duration: 4`, `still: 0`.**
-- **Frame 0 must be complete:** `renderOg` captures `time = 0` by default (what social crawlers see). Animate cards with a returning loop (e.g. `.to(-12, s).to(0, s.next(2)).loop(4)`) rather than `enter()` from opacity 0—otherwise frame 0 is blank and `check` warns `loop-seam`.
+- **Frame 0 must be complete:** `renderOg` captures `time = 0` by default (what social crawlers see). Animate cards with a returning loop (e.g. `.to(-12, s).to(0, span(s.end, 2)).loop(4)`) rather than `enter()` from opacity 0—otherwise frame 0 is blank and `check` warns `loop-seam`.
 - **`renderOg(source, opts)`** accepts a `Scene` or SVG string. Defaults: `time: 0`, `scheme: "light"`, `format: "jpeg"`, `quality: 0.9`, `scale: 1`. Returns `{ bytes, type, width, height }`. JPEG fills transparency with white; pass `format: "png"` for alpha.
 - **`ogResponse(source, opts)`** returns a web `Response` with `Content-Type`, deterministic `ETag` (`imageName`), and `Cache-Control: public, max-age=3600, stale-while-revalidate=86400`.
 - **`renderStill(source, opts)`** captures a transparent `scale: 2` PNG at the scene's **still moment** (`stillTime`, or 72% of duration) and returns raw `Uint8Array` bytes—wrap with `picture.from(await renderStill(otherScene))` and pass it as `picture({ src })` to embed a scene preview inside a card.
@@ -48,7 +48,7 @@ const theme = tokens({
 });
 
 const bob = span(0, 2);
-const bobbing = track(0).to(-12, bob, { curve: ease.inOut }).to(0, bob.next(2), { curve: ease.inOut }).loop(4);
+const bobbing = track(0).to(-12, bob, { curve: ease.inOut }).to(0, span(bob.end, 2), { curve: ease.inOut }).loop(4);
 
 export default ogScene({ theme, title: "Post card", desc: "A link preview with a title and bobbing dot." }, (canvas) =>
   group([

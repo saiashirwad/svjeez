@@ -48,11 +48,13 @@ export const github = scene({ size: [28, 28], duration: D, title: "GitHub", stil
     .to(0, rest, { curve: ease.inOut });
 
   const grow = span(0.15, 0.35);
-  const pop = track(0).to(1.2, grow, { curve: ease.pop }).to(0, grow.next(0.4), { curve: ease.in });
+  const pop = track(0)
+    .to(1.2, grow, { curve: ease.pop })
+    .to(0, span(grow.end, 0.4), { curve: ease.in });
 
   const spin = track(0)
     .to(90, grow, { curve: ease.pop })
-    .to(180, grow.next(0.4), { curve: ease.in });
+    .to(180, span(grow.end, 0.4), { curve: ease.in });
 
   return group([
     group(
@@ -92,7 +94,7 @@ export const sun = scene({ size: [24, 24], duration: D, title: "Light", still: f
       stroke,
       scale: track(1)
         .to(1.25, half, { curve: ease.out })
-        .to(1, half.next(D / 2), { curve: ease.in }),
+        .to(1, span(half.end, D / 2), { curve: ease.in }),
     }),
   ]);
 });
@@ -126,7 +128,7 @@ export const moon = scene({ size: [24, 24], duration: D, title: "Dark", still: f
       fill: GOLD,
       scale: track(0)
         .to(1, twinkle, { curve: ease.pop })
-        .to(0, twinkle.next(0.4), { curve: ease.in }),
+        .to(0, span(twinkle.end, 0.4), { curve: ease.in }),
     }),
   ]);
 });
@@ -137,7 +139,7 @@ export const system = scene({ size: [24, 24], duration: D, title: "System", stil
 
   const rise = track<Vec>([0, 6])
     .to([0, 0], up, { curve: ease.pop })
-    .to([0, 6], up.next(0.3, 0.5), { curve: ease.in });
+    .to([0, 6], span(up.end + 0.5, 0.3), { curve: ease.in });
 
   const ink = { paint: page.ink, width: 1.8, cap: "round" } as const;
 
