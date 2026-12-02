@@ -1,0 +1,205 @@
+import { describe, expect, test } from "bun:test";
+import { chordNamed, parse, pitchOf } from "@svjeez/tab";
+import {
+  alternativesOf,
+  approachOf,
+  chordScaleOf,
+  degreeLabel,
+  degreeName,
+  guideMotion,
+  intervalName,
+  lineOf,
+  momentsOf,
+  roleOf,
+  scaleName,
+  spellingOf,
+  triadGroups,
+} from "./harmony.ts";
+
+const FOURTHS = ["F", "C", "G", "D", "A", "E"];
+const chord = chordNamed;
+const pitch = (name: string) => pitchOf(name);
+
+describe("degrees", () => {
+  test("count from the chord's root and name extensions as the chord does", () => {
+    const d = chord("Dmaj7#11");
+
+    expect(degreeLabel(pitch("D3"), d)).toBe("R");
+    expect(degreeLabel(pitch("E3"), d)).toBe("9");
+    expect(degreeLabel(pitch("G#3"), d)).toBe("#11");
+    expect(degreeLabel(pitch("B3"), d)).toBe("13");
+    expect(degreeLabel(pitch("C#4"), d)).toBe("7");
+  });
+
+  test("a bare triad keeps the plain names", () => {
+    const c = chord("C");
+
+    expect([1, 2, 5, 6, 8, 9].map((s) => degreeName(s, c))).toEqual([
+      "b2",
+      "2",
+      "4",
+      "b5",
+      "b6",
+      "6",
+    ]);
+  });
+
+  test("a dominant's altered tensions", () => {
+    const a = chord("A7#9b13");
+
+    expect(degreeLabel(pitch("C4"), a)).toBe("#9");
+    expect(degreeLabel(pitch("F4"), a)).toBe("b13");
+    expect(degreeLabel(pitch("Bb4"), a)).toBe("b9");
+  });
+});
+
+describe("function", () => {
+  test("tone, tension or outside", () => {
+    const d = chord("Dmaj7#11");
+
+    expect(roleOf(pitch("F#3"), d)).toBe("tone");
+    expect(roleOf(pitch("G#3"), d)).toBe("tension");
+    expect(roleOf(pitch("E3"), d)).toBe("tension");
+    expect(roleOf(pitch("F3"), d)).toBe("outside");
+  });
+
+  test("the chord-scale makes tensions of notes the symbol doesn't name", () => {
+    expect(roleOf(pitch("G3"), chord("Dmaj7"))).toBe("tension");
+    expect(roleOf(pitch("G#3"), chord("Bm7"))).toBe("tension");
+    expect(roleOf(pitch("G3"), chord("Bm7"))).toBe("outside");
+  });
+});
+
+describe("chord-scales", () => {
+  test.each([
+    ["Bm9", "B Dorian"],
+    ["Dmaj7#11", "D Lydian"],
+    ["A7#9b13", "A altered"],
+    ["C13", "C Mixolydian"],
+    ["Fm7b5", "F Locrian"],
+    ["Cmaj7", "C Ionian"],
+    ["G7#11", "G Lydian dominant"],
+  ])("%s is %s", (symbol, name) => {
+    expect(scaleName(chord(symbol))).toBe(name);
+  });
+
+  test("steps", () => {
+    expect(chordScaleOf(chord("Bm11")).steps).toEqual([0, 2, 3, 5, 7, 9, 10]);
+  });
+});
+
+describe("chord spelling and guide tones", () => {
+  test("spells tones and tensions with degrees", () => {
+    expect(spellingOf(chord("Bm11")).map((s) => `${s.name}:${s.degree}`)).toEqual([
+      "B:R",
+      "C#:9",
+      "D:b3",
+      "E:11",
+      "F#:5",
+      "A:b7",
+    ]);
+  });
+
+  test("a ii–V moves the 7th to the 3rd and the 3rd to the 7th", () => {
+    expect(guideMotion(chord("Bm11"), chord("E7"))).toEqual([
+      { from: "D", to: "D" },
+      { from: "A", to: "G#" },
+    ]);
+  });
+});
+
+describe("intervals", () => {
+  test("in words", () => {
+    expect(intervalName(60, 63)).toBe("up a minor 3rd");
+    expect(intervalName(60, 55)).toBe("down a perfect 4th");
+    expect(intervalName(60, 60)).toBe("repeated");
+  });
+});
+
+/** A score of single notes, a quarter each, over one chord, in the tuning of fourths. */
+const lineOver = (symbol: string, frets: ReadonlyArray<readonly [string: number, fret: number]>) =>
+  lineOf(momentsOf(parse(`q @${symbol} ${frets.map(([s, f]) => `${f}/${s}`).join(" ")}`), FOURTHS));
+
+describe("lines", () => {
+  test("a chord marker carries to the beats after it", () => {
+    const moments = momentsOf(parse("q @Bm7 7/6 | q 2/5"), FOURTHS);
+
+    expect(moments.map((m) => m.chord?.name)).toEqual(["Bm7", "Bm7"]);
+    expect(moments[0]?.notes[0]).toMatchObject({ degree: "R", role: "tone" });
+  });
+});
+
+describe("approach notes", () => {
+  test("an outside note a half step under a chord tone approaches it", () => {
+    // F-string-1 tuning: string 4 is D; fret 3 is F, a half step under F#, the 3rd of D major.
+    const line = lineOver("D", [
+      [4, 3],
+      [4, 4],
+    ]);
+
+    expect(line.map((p) => p.role)).toEqual(["outside", "tone"]);
+    expect(approachOf(line, 0)).toBe("chromatic approach into the 3rd of D");
+    expect(approachOf(line, 1)).toBeUndefined();
+  });
+});
+
+describe("triad groups", () => {
+  test("three notes of E major over D name what they imply", () => {
+    // Strings 4, 3, 2 are D, G, C: frets chosen for E (D+2), G# (G+1), B (C+... ) as below.
+    const line = lineOver("Dmaj7", [
+      [4, 2],
+      [3, 1],
+      [2, 11],
+    ]);
+    const [group] = triadGroups(line);
+
+    expect(line.map((p) => p.pitch % 12)).toEqual([4, 8, 11]);
+    expect(group).toMatchObject({
+      from: 0,
+      to: 2,
+      triad: "E",
+      label: "E triad over Dmaj7 → 9 · #11 · 13",
+    });
+  });
+
+  test("two notes are no group", () => {
+    expect(
+      triadGroups(
+        lineOver("Dmaj7", [
+          [4, 2],
+          [3, 1],
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  test("a run goes on as long as it keeps to the triad", () => {
+    const line = lineOver("Dmaj7", [
+      [4, 2],
+      [3, 1],
+      [2, 11],
+      [3, 1],
+      [4, 2],
+      [4, 3],
+    ]);
+
+    expect(triadGroups(line).map(({ from, to }) => [from, to])).toEqual([[0, 4]]);
+  });
+});
+
+describe("alternative fingerings", () => {
+  test("frets 2 to 12, no top string, none open, not the note itself", () => {
+    const played = lineOver("Bm7", [[3, 4]])[0];
+    const found = played ? alternativesOf(played, FOURTHS) : [];
+
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.length).toBeLessThanOrEqual(3);
+
+    for (const spot of found) {
+      expect(spot.string).not.toBe(1);
+      expect(spot.fret).toBeGreaterThanOrEqual(2);
+      expect(spot.fret).toBeLessThanOrEqual(12);
+      expect(spot.string === 3 && spot.fret === 4).toBe(false);
+    }
+  });
+});
