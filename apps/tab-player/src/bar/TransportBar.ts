@@ -1,13 +1,13 @@
-import { Component, Mount, Subscription, UiSchema } from "@effect/ui";
+import { Mount, Subscription, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema, Stream, Number as Num } from "effect";
 import { ControlPlayer, Control, IDLE, Playback, Transport } from "../stage/playback.ts";
-import { TrackPointer } from "../ui/pointer.ts";
 import { clock } from "../doc/score.ts";
 import { IconButton } from "../ui/IconButton.ts";
 import { Icon } from "../ui/icons.ts";
 import { ValueChip } from "./ValueChip.ts";
 import { stepOf } from "../ui/keys.ts";
+import { ScrollStrip } from "../ui/strip.ts";
 
 const Measure = Schema.Struct({ index: Schema.Finite, start: Schema.Finite, end: Schema.Finite });
 type Measure = typeof Measure.Type;
@@ -20,9 +20,9 @@ export const TransportBarMessage = UiSchema.TaggedEnum({
   ChangedPlayer: { transport: Transport },
   ClickedSkipBack: {},
   ClickedPlayButton: {},
-  PressedScrubber: { share: Schema.Finite },
-  MovedOverScrubber: { share: Schema.Finite, held: Schema.Boolean },
-  LeftScrubber: {},
+  PressedMap: { time: Schema.Finite },
+  MovedOverMap: { time: Schema.Finite, x: Schema.Finite, held: Schema.Boolean },
+  LeftMap: {},
   PressedScrubberKey: { key: Schema.String, shift: Schema.Boolean },
   AdjustedTempoChip: { value: Schema.Finite },
   ClickedLoop: {},
@@ -58,27 +58,35 @@ export const TransportBar = Html.component({
     /** The piece's tempo: the tempo chip shows it times the speed. */
     bpm: Schema.Finite,
   }),
-  model: Schema.Struct({ transport: Transport, hover: Schema.NullOr(Schema.Finite) }),
+  model: Schema.Struct({
+    transport: Transport,
+    /** Where the pointer is over the song map: the time there, and its x on the page for the tip. */
+    hover: Schema.NullOr(Schema.Struct({ time: Schema.Finite, x: Schema.Finite })),
+    /** Counts seeks and clicks from the bar, each of which sets the song map following playback again. */
+    resume: Schema.Finite,
+  }),
   message: TransportBarMessage,
   events: TransportBarEvents,
   slots: ["lead", "selection", "vamp", "practice", "sync", "view", "sound", "settings", "tail"],
 }).make({
-  init: () => ({ transport: IDLE, hover: null }),
+  init: () => ({ transport: IDLE, hover: null, resume: 0 }),
   update: {
     ChangedPlayer: ($, { transport }) => $.evolve({ transport }),
-    ClickedSkipBack: ($) => $.run(ControlPlayer.make({ control: Control.Seek({ time: 0 }) })),
-    ClickedPlayButton: ($) => $.run(ControlPlayer.make({ control: Control.Toggle() })),
-    PressedScrubber: ($, { share }) =>
-      $.run(
-        ControlPlayer.make({ control: Control.Seek({ time: share * $.model.transport.duration }) }),
+    ClickedSkipBack: ($) =>
+      $.evolve({ resume: $.model.resume + 1 }).run(
+        ControlPlayer.make({ control: Control.Seek({ time: 0 }) }),
       ),
-    MovedOverScrubber: ($, { share, held }) => {
-      const time = share * $.model.transport.duration;
-      const hovered = $.evolve({ hover: time });
+    ClickedPlayButton: ($) => $.run(ControlPlayer.make({ control: Control.Toggle() })),
+    PressedMap: ($, { time }) =>
+      $.evolve({ resume: $.model.resume + 1 }).run(
+        ControlPlayer.make({ control: Control.Seek({ time }) }),
+      ),
+    MovedOverMap: ($, { time, x, held }) => {
+      const hovered = $.evolve({ hover: { time, x } });
 
       return held ? hovered.run(ControlPlayer.make({ control: Control.Seek({ time }) })) : hovered;
     },
-    LeftScrubber: ($) => $.evolve({ hover: null }),
+    LeftMap: ($) => $.evolve({ hover: null }),
     PressedScrubberKey: ($, { key, shift }) => {
       const { time, duration } = $.model.transport;
       const next = Num.clamp(time + stepOf(key) * (shift ? 10 : 1), {
@@ -86,7 +94,9 @@ export const TransportBar = Html.component({
         maximum: duration,
       });
 
-      return $.run(ControlPlayer.make({ control: Control.Seek({ time: next }) }));
+      return $.evolve({ resume: $.model.resume + 1 }).run(
+        ControlPlayer.make({ control: Control.Seek({ time: next }) }),
+      );
     },
     AdjustedTempoChip: ($, { value }) =>
       $.run(ControlPlayer.make({ control: Control.SetRate({ rate: value / $.props.bpm }) })),
@@ -104,7 +114,7 @@ export const TransportBar = Html.component({
       ),
     ),
   ],
-  view: (h, { transport, hover }) => {
+  view: (h, { transport, hover, resume }) => {
     const { time, duration, playing, rate, loop, beat } = transport;
     const { measures, chords, changes, passage, bpm } = h.props;
     const current = beat?.measure ?? 0;
@@ -116,10 +126,8 @@ export const TransportBar = Html.component({
     const next = changes
       .slice(at + 1)
       .find((change) => change.chord !== "-" && change.chord !== now)?.chord;
-    const pct = (value: number) =>
-      `${(duration > 0 ? Num.clamp(value / duration, { minimum: 0, maximum: 1 }) : 0) * 100}%`;
     const tipMeasure =
-      hover === null ? undefined : (measures.findLast((m) => m.start <= hover) ?? measures[0]);
+      hover === null ? undefined : (measures.findLast((m) => m.start <= hover.time) ?? measures[0]);
     // Measures under one chord make one segment: a new segment starts where a different chord is written.
     const runs: Array<{ first: Measure; last: Measure; chord: string | null }> = [];
 
@@ -133,6 +141,7 @@ export const TransportBar = Html.component({
         runs.push({ first: measure, last: measure, chord });
       }
     }
+    const playingRun = runs.find((run) => run.first.index <= current && current <= run.last.index);
     const tipChord =
       tipMeasure && runs.findLast((run) => run.first.index <= tipMeasure.index)?.chord;
     const loopLabel = loop
@@ -184,8 +193,9 @@ export const TransportBar = Html.component({
           h.slots.selection,
           h.slots.vamp,
         ),
-        // The song map: a segment per measure, as wide as it is long, with the chord written at its start. Played
-        // measures are shaded, the one playing filled as far as it has played, and the loop outlined.
+        // The song map: a segment per run of measures under one chord, as wide as it is long but never narrower than
+        // its label. Played runs are shaded, the one playing filled as far as it has played, and the loop outlined.
+        // When the runs don't fit, the strip scrolls and keeps the one playing in the middle.
         h.div
           .class("map")
           .attrs({
@@ -206,69 +216,81 @@ export const TransportBar = Html.component({
             { preventDefault: true },
           )
           .onMount(
-            TrackPointer().pipe(
+            ScrollStrip({ current: playingRun?.first.index ?? 0, playing, time, resume }).pipe(
               Mount.map((fact) =>
                 fact._tag === "Pressed"
-                  ? TransportBarMessage.PressedScrubber({ share: fact.share })
+                  ? TransportBarMessage.PressedMap({ time: fact.time })
                   : fact._tag === "Moved"
-                    ? TransportBarMessage.MovedOverScrubber({ share: fact.share, held: fact.held })
-                    : fact._tag === "Left"
-                      ? TransportBarMessage.LeftScrubber()
-                      : Component.noop,
+                    ? TransportBarMessage.MovedOverMap({
+                        time: fact.time,
+                        x: fact.x,
+                        held: fact.held,
+                      })
+                    : TransportBarMessage.LeftMap(),
               ),
             ),
           )
           .children(
-            runs.map(({ first, last, chord }) => {
-              const text = chord === null ? "" : chordText(chord);
-              const played = Num.clamp((time - first.start) / (last.end - first.start), {
-                minimum: 0,
-                maximum: 1,
-              });
-              const span =
-                first === last
-                  ? `m. ${first.index + 1}`
-                  : `m. ${first.index + 1}–${last.index + 1}`;
+            h.div.class("map-scroll").children(
+              h.div.class("map-track").children(
+                runs.map(({ first, last, chord }) => {
+                  const text = chord === null ? "" : chordText(chord);
+                  const length = last.end - first.start;
+                  const share = (at: number) =>
+                    length > 0
+                      ? Num.clamp((at - first.start) / length, { minimum: 0, maximum: 1 })
+                      : 0;
+                  const looped = loop !== null && loop[0] < last.end && loop[1] > first.start;
+                  const span =
+                    first === last
+                      ? `m. ${first.index + 1}`
+                      : `m. ${first.index + 1}–${last.index + 1}`;
 
-              return h.div
-                .key(String(first.index))
-                .class(
-                  "map-seg",
-                  last.index < current ? "past" : first.index <= current ? "now" : "next",
-                )
-                .attr(
-                  "style",
-                  `left: ${pct(first.start)}; width: calc(${pct(last.end - first.start)} - 1px); --played: ${played * 100}%`,
-                )
-                .children(
-                  chord !== null &&
-                    h.button
-                      // How long the label is, so a segment too narrow for it shows none (see the CSS).
-                      .class(
-                        "map-chord",
-                        text.length <= 3
-                          ? "fit-s"
-                          : text.length <= 5
-                            ? "fit-m"
-                            : text.length <= 7
-                              ? "fit-l"
-                              : "fit-xl",
-                      )
-                      .attrs({ type: "button", tabindex: "-1", title: `Vamp on ${text} (${span})` })
-                      .on("click", TransportBarMessage.ClickedMapChord({ measure: first.index }))
-                      .children(text),
-                );
-            }),
-            loop &&
-              h.div
-                .class("band")
-                .attr("style", `left: ${pct(loop[0])}; width: ${pct(loop[1] - loop[0])}`),
+                  return h.div
+                    .key(String(first.index))
+                    .class(
+                      "map-seg",
+                      last.index < current ? "past" : first.index <= current ? "now" : "next",
+                      looped && "looped",
+                      looped && loop[0] >= first.start && "loop-start",
+                      looped && loop[1] <= last.end && "loop-end",
+                    )
+                    .attrs({
+                      "data-start": String(first.start),
+                      "data-end": String(last.end),
+                      style: [
+                        `flex-grow: ${length}`,
+                        `--played: ${share(time) * 100}%`,
+                        loop && `--loop-from: ${share(loop[0]) * 100}%`,
+                        loop && `--loop-to: ${(1 - share(loop[1])) * 100}%`,
+                      ]
+                        .filter(Boolean)
+                        .join("; "),
+                    })
+                    .children(
+                      chord !== null &&
+                        h.button
+                          .class("map-chord")
+                          .attrs({
+                            type: "button",
+                            tabindex: "-1",
+                            title: `Vamp on ${text} (${span})`,
+                          })
+                          .on(
+                            "click",
+                            TransportBarMessage.ClickedMapChord({ measure: first.index }),
+                          )
+                          .children(text),
+                    );
+                }),
+              ),
+            ),
             hover !== null &&
               h.div
                 .class("tip")
-                .attr("style", `left: ${pct(hover)}`)
+                .attr("style", `left: ${hover.x}px`)
                 .children(
-                  clock(hover),
+                  clock(hover.time),
                   tipChord && ` ${chordText(tipChord)}`,
                   tipMeasure && h.span.class("muted").children(` m. ${tipMeasure.index + 1}`),
                 ),

@@ -299,30 +299,84 @@ textarea {
   color: var(--text);
 }
 
-/* The song map: one segment per measure, as wide as the measure is long. Played measures are a soft neutral, the one
-   playing is the accent, filled as far as it has played, and those to come are faint. The loop is outlined over its
-   segments. */
+/* The song map: a segment per run of measures under one chord, as wide as it is long and never narrower than its
+   label. Played runs are a soft neutral, the one playing is the accent, filled as far as it has played, and those to
+   come are faint. The loop is outlined over its stretch. When the runs don't fit, the strip scrolls sideways with no
+   scrollbar, and an end fades where there is more that way. */
 .map {
   position: relative;
   flex: 1;
   min-width: 120px;
-  height: var(--h);
   margin: 0 16px;
-  cursor: pointer;
-  touch-action: none;
   border-radius: 4px;
 }
-.map-seg {
+.map::before,
+.map::after {
+  content: "";
   position: absolute;
   top: 0;
   bottom: 0;
+  z-index: 1;
+  width: 32px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ease);
+}
+.map::before {
+  left: 0;
+  background: linear-gradient(to right, var(--background), transparent);
+}
+.map::after {
+  right: 0;
+  background: linear-gradient(to left, var(--background), transparent);
+}
+.map.more-left::before,
+.map.more-right::after {
+  opacity: 1;
+}
+.map-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+  scrollbar-width: none;
+}
+.map-scroll::-webkit-scrollbar {
+  display: none;
+}
+.map-track {
+  position: relative;
   display: flex;
+  gap: 1px;
+  width: max-content;
+  min-width: 100%;
+  height: var(--h);
+  cursor: pointer;
+}
+.map-seg {
+  position: relative;
+  display: flex;
+  flex-basis: 0;
+  flex-shrink: 0;
   align-items: center;
-  min-width: 2px;
-  container-type: inline-size;
+  min-width: 56px;
   border-radius: 3px;
   background: color-mix(in srgb, var(--text) 5%, transparent);
   transition: background var(--ease);
+}
+/* A segment with a chord is never narrower than its label, nor than 56px: both share one grid cell, so the cell is
+   as wide as the wider. The label itself stays its own width, so the rest of the segment still seeks. */
+.map-seg:has(.map-chord) {
+  display: grid;
+  justify-items: start;
+  min-width: max-content;
+}
+.map-seg:has(.map-chord)::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 56px;
+}
+.map-seg:has(.map-chord) .map-chord {
+  grid-area: 1 / 1;
 }
 .map-seg.past {
   background: color-mix(in srgb, var(--text) 13%, transparent);
@@ -336,6 +390,30 @@ textarea {
 }
 .map:hover .map-seg.next {
   background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+/* The loop's outline: top and bottom over each looped segment, closed at the ends it starts and stops in. */
+.map-seg.looped::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: var(--loop-from);
+  right: calc(var(--loop-to) - 1px);
+  border-block: 1.5px solid var(--accent);
+  pointer-events: none;
+}
+.map-seg.loop-start::after {
+  left: calc(var(--loop-from) - 3px);
+  border-left: 1.5px solid var(--accent);
+  border-radius: 5px 0 0 5px;
+}
+.map-seg.loop-end::after {
+  right: calc(var(--loop-to) - 3px);
+  border-right: 1.5px solid var(--accent);
+  border-radius: 0 5px 5px 0;
+}
+.map-seg.loop-start.loop-end::after {
+  border-radius: 5px;
 }
 .map-chord {
   flex: none;
@@ -353,28 +431,6 @@ textarea {
   white-space: nowrap;
   cursor: pointer;
 }
-/* A label shows only where its segment has room for all of it, so labels never crowd: by its length, roughly 7px a
-   character at 11px, plus the padding. */
-@container (max-width: 34px) {
-  .map-chord {
-    display: none;
-  }
-}
-@container (max-width: 48px) {
-  .map-chord:is(.fit-m, .fit-l, .fit-xl) {
-    display: none;
-  }
-}
-@container (max-width: 62px) {
-  .map-chord:is(.fit-l, .fit-xl) {
-    display: none;
-  }
-}
-@container (max-width: 84px) {
-  .map-chord.fit-xl {
-    display: none;
-  }
-}
 .map-seg.past .map-chord {
   color: var(--text);
 }
@@ -385,16 +441,10 @@ textarea {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.map .band {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  margin-left: -3px;
-  padding-right: 4px;
-  border: 1.5px solid var(--accent);
-  border-radius: 5px;
-  box-sizing: content-box;
-  pointer-events: none;
+/* The tip follows the pointer, fixed under the bar, so the strip's scrolling doesn't clip it. */
+.map .tip {
+  position: fixed;
+  top: 48px;
 }
 .tip {
   position: absolute;
