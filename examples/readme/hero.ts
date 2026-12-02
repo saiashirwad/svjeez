@@ -108,9 +108,9 @@ const card = (
       stack({ direction: "row", width: width - 30, justify: "spread", align: "center" }, [
         stack({ direction: "row", gap: 7, align: "center" }, [
           shape({ geometry: circle(4), fill: dot }),
-          text({ font: mono, size: 12, fill: theme.text }, title),
+          text({ size: 12, fill: theme.text }, title),
         ]),
-        text({ font: mono, size: 11, fill: theme.muted }, tag),
+        text({ size: 11, fill: theme.muted }, tag),
       ]),
       children,
       footer,
@@ -124,6 +124,7 @@ const dots = pattern({
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [720, 276],
     duration: 6,
     title: "Composable zero-JS SVG",
@@ -144,7 +145,7 @@ export default scene(
               title: "track",
               tag: "spring",
               width: 168,
-              footer: text({ font: mono, size: 11, fill: theme.muted }, [
+              footer: text({ size: 11, fill: theme.muted }, [
                 "value ",
                 count(signal, { format: numeral({ decimals: 2 }), rate: 14 }),
               ]),
@@ -179,7 +180,7 @@ export default scene(
               tag: "ref()",
               width: 176,
               lift: true,
-              footer: text({ font: mono, size: 11, fill: theme.muted }, "grid → bars · ref()"),
+              footer: text({ size: 11, fill: theme.muted }, "grid → bars · ref()"),
             },
             group([
               shape({ geometry: rect(146, 76, { radius: 8 }), fill: theme.background }),
@@ -197,7 +198,7 @@ export default scene(
               title: "count",
               tag: "0 KB JS",
               width: 168,
-              footer: text({ font: mono, size: 11, fill: theme.muted }, "pure css + smil"),
+              footer: text({ size: 11, fill: theme.muted }, "pure css + smil"),
             },
             group([
               shape({ geometry: rect(138, 76, { radius: 8 }), fill: theme.background }),
@@ -214,7 +215,7 @@ export default scene(
                 stroke: { paint: theme.green, width: 5.5, cap: "round" },
                 draw: signal.map((v) => clamp(v, 0.02, 1)),
               }),
-              text({ font: mono, size: 14, at: [69, 38], anchor: "center", fill: theme.text }, [
+              text({ size: 14, at: [69, 38], anchor: "center", fill: theme.text }, [
                 count(
                   signal.map((v) => clamp(v) * 100),
                   { rate: 16 },
@@ -241,7 +242,7 @@ export default scene(
 
       align({ place: "bottom", inset: 16 }, [
         text(
-          { font: mono, size: 11, fill: theme.muted },
+          { size: 11, fill: theme.muted },
           "one spring track · keyed morph() · moving ref() anchors · zero-JS count()",
         ),
       ]),

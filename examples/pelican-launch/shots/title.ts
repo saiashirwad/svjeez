@@ -14,7 +14,7 @@ import {
   track,
 } from "svjeez";
 import type { SceneElement, Vec } from "svjeez";
-import { H, W, clay, ivory, mono, serif, slate } from "../kit";
+import { H, W, clay, ivory, slate } from "../kit";
 import { studio } from "../looks";
 import { pelican } from "../rig";
 
@@ -67,7 +67,7 @@ export const title = (): SceneElement =>
     paper(),
     text(
       {
-        font: serif,
+        font: "serif",
         size: 96,
         letterSpacing: -2.6,
         fill: slate,
@@ -79,7 +79,7 @@ export const title = (): SceneElement =>
     ),
     text(
       {
-        font: serif,
+        font: "serif",
         italic: true,
         size: 30,
         letterSpacing: -0.2,
@@ -100,7 +100,7 @@ export const title = (): SceneElement =>
     ]),
     text(
       {
-        font: mono,
+        font: "mono",
         size: 13,
         letterSpacing: 2.6,
         fill: clay,

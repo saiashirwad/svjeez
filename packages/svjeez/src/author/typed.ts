@@ -58,15 +58,15 @@ export interface Typed {
  *
  * Give it words and the span (or timeline stage) they are typed over; the words may hold `run()`s, which keep their style:
  *
- *     text({ font: mono, size: 14, fill: ink }, [run({ fill: green }, "$ "), typed("ship deploy --prod", t.type)]);
- *     text({ font: mono, size: 14 }, typed([run({ fill: green }, "$ "), "ship deploy"], t.type, { caret: true }));
+ *     text({ font: "mono", size: 14, fill: ink }, [run({ fill: green }, "$ "), typed("ship deploy --prod", t.type)]);
+ *     text({ font: "mono", size: 14 }, typed([run({ fill: green }, "$ "), "ship deploy"], t.type, { caret: true }));
  *
  * Or give it a string track: each `.to(next, span(…))` erases back to what the two strings share, then types the rest,
  * a unit at a time (`by`: `"chars"`, `"words"` or a split of your own), the span's curve pacing them. A string track's
  * steps are linear unless given a curve.
  *
  *     const title = track("").to("Save drafts", span(0.2, 1)).to("Save offline", span(2, 0.8));
- *     text({ font: inter, size: 14, fill: ink }, typed(title, { by: "words", caret: true }));
+ *     text({ size: 14, fill: ink }, typed(title, { by: "words", caret: true }));
  */
 export function typed(
   content: Anim<string> | TextChild,

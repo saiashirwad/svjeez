@@ -16,6 +16,7 @@ export const serif = await google.family("Source Serif 4", [
 
 export const sans = await google.family("Instrument Sans", [{ weight: 400 }, { weight: 600 }]);
 export const mono = await google("JetBrains Mono", { ligatures: false });
+export const fonts = { serif, mono };
 
 /** Anthropic-ish warm neutrals and the clay accent. */
 export const ivory = "#F0EEE6";
@@ -73,7 +74,7 @@ export const caption = (
 ): SceneElement =>
   text(
     {
-      font: serif,
+      font: "serif",
       italic,
       size,
       letterSpacing: -size * 0.012,
@@ -136,7 +137,7 @@ export const chapter = ({
 }): SceneElement =>
   text(
     {
-      font: mono,
+      font: "mono",
       size: 12,
       letterSpacing: 2.4,
       fill,

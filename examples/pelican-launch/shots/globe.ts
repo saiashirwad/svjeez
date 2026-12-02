@@ -4,7 +4,7 @@ import { globe as makeGlobe, globeShape } from "@svjeez/geo";
 import type { LonLat, Topology } from "@svjeez/geo";
 import { alpha, circle, ease, enter, group, radial, rect, shape, span, text, track } from "svjeez";
 import type { SceneElement, Vec } from "svjeez";
-import { caption, chapter, H, W, horizon, mono } from "../kit";
+import { caption, chapter, H, W, horizon } from "../kit";
 import { studio } from "../looks";
 import { pelican } from "../rig";
 
@@ -83,7 +83,7 @@ const pin = ({
       [
         shape({ geometry: circle(4), fill: route }),
         shape({ geometry: circle(9), stroke: { paint: route, width: 1.2 } }),
-        text({ font: mono, size: 11, letterSpacing: 2, fill: ink, at: label }, name),
+        text({ font: "mono", size: 11, letterSpacing: 2, fill: ink, at: label }, name),
       ],
     ),
   ]);

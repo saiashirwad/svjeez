@@ -26,7 +26,6 @@ const corner = (i: number): Vec => [GAP + i * (TILE + GAP) + (TILE - CARD[0]) / 
 const label = (i: number, content: string): SceneElement =>
   text(
     {
-      font: mono,
       size: 12,
       at: [GAP + i * (TILE + GAP) + TILE / 2, 196],
       anchor: "baseline",
@@ -63,6 +62,7 @@ const FEATHER = 48;
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [776, 220],
     duration: 6,
     title: "Paint and effects",

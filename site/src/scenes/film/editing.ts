@@ -4,7 +4,7 @@ import { mono, theme } from "./ink";
 import type { Stage } from "./pipeline";
 import { direct, stages } from "./release";
 
-const type = { font: mono, size: 31, fill: theme.type };
+const type = { font: "mono", size: 31, fill: theme.type };
 const indent = mono.measure("  ", type.size);
 
 /** Key the stops themselves so production moves aside as the agent inserts approval. */

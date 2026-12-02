@@ -2,7 +2,10 @@ import { mix } from "svjeez";
 import type { Token } from "svjeez";
 import { theme as palette } from "../../../../examples/colors";
 import { opposite } from "../../palettes";
-export { geist, mono } from "../../../../examples/fonts/faces";
+import { geist, mono } from "../../../../examples/fonts/faces";
+
+export { geist, mono };
+export const fonts = { sans: geist, mono };
 
 // One signal color for the traveled rail, its stations, and their small labels.
 const inks = (swatch: (token: Token) => Token, oppositePaper: Token) => ({

@@ -57,6 +57,7 @@ const ticks = Array.from({ length: (END - START) / TICK + 1 }, (_, i) => START +
 
 export default scene(
   {
+    fonts: { sans: geist, mono },
     size: SIZE,
     duration: LOOP,
     title: "Page not found",
@@ -70,8 +71,8 @@ export default scene(
       align(
         { place: "top-left", inset: MARGIN },
         stack({ gap: 4, align: "start" }, [
-          text({ font: mono, size: 13, fill: theme.muted }, "404"),
-          text({ font: geist, weight: 600, size: 30, fill: theme.text }, "Page not found"),
+          text({ font: "mono", size: 13, fill: theme.muted }, "404"),
+          text({ weight: 600, size: 30, fill: theme.text }, "Page not found"),
         ]),
       ),
       shape({
@@ -94,7 +95,6 @@ export default scene(
       bulb({ mood: "lost", size: BULB, at: [0, 0], motion: { offset: body, rotate: tip } }),
       text(
         {
-          font: geist,
           weight: 600,
           size: 26,
           at: question,

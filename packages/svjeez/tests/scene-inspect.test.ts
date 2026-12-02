@@ -344,10 +344,14 @@ suite("text", () => {
     }
   });
 
-  test("characters the face has no glyph for are an error that names them, and space never is", () => {
-    expect(() => made(() => say("a日b", [20, 50]))).toThrow(
-      'draws "a日b" in Space Mono 400, which has no glyph for "日" (U+65E5).',
+  test("characters the face has no glyph for are a warning that names them, and space never is", () => {
+    const [found] = only(
+      made(() => say("a日b", [20, 50])),
+      "missing-glyph",
     );
+
+    expect(found?.severity).toBe("warning");
+    expect(found?.message).toContain('"日" (U+65E5), which Space Mono 400 has no glyph for');
     expect(codes(made(() => say("plain\ttext\u200d\ufe0f", [20, 50])))).not.toContain(
       "missing-glyph",
     );

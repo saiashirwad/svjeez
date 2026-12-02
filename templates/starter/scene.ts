@@ -113,7 +113,7 @@ const card = ({ handle, icon: glyph, title, aside }: CardProps, children: Child)
       stack({ direction: "row", justify: "spread", align: "center", width: INNER }, [
         stack({ direction: "row", gap: 8, align: "center" }, [
           icon({ icon: glyph, size: 18, color: theme.muted }),
-          text({ font: sans, weight: 600, size: 14, fill: theme.text }, title),
+          text({ weight: 600, size: 14, fill: theme.text }, title),
         ]),
         aside,
       ]),
@@ -153,10 +153,10 @@ const stage = ({ name, icon: glyph, seconds, run }: StageProps): Child =>
         ]),
       ]),
       icon({ icon: glyph, size: 16, color: theme.muted }),
-      text({ font: sans, size: 13, fill: theme.text }, name),
+      text({ size: 13, fill: theme.text }, name),
     ]),
     text(
-      { font: mono, size: 12, fill: theme.muted, align: "end" },
+      { font: "mono", size: 12, fill: theme.muted, align: "end" },
       count(track(0).to(seconds, run, { curve: ease.linear }), {
         format: (n) => `${Math.round(n)}s`,
       }),
@@ -167,6 +167,7 @@ const swap = (from: number) => track(from).to(1 - from, live);
 
 export default scene(
   {
+    fonts: { sans, mono },
     size: [640, 340],
     timeline: t,
     title: "A commit deploys",
@@ -192,7 +193,7 @@ export default scene(
                   handle: commit,
                   icon: gitCommit,
                   title: "Tune the spring",
-                  aside: text({ font: mono, size: 12, fill: theme.muted }, "a7c7a1e"),
+                  aside: text({ font: "mono", size: 12, fill: theme.muted }, "a7c7a1e"),
                 },
                 stack({ padding: 12, radius: 8, fill: theme.background }, [
                   code({
@@ -212,13 +213,12 @@ export default scene(
                   title: "Deploy",
                   aside: center([
                     text(
-                      { key: "running", font: sans, size: 12, fill: theme.muted, opacity: swap(1) },
+                      { key: "running", size: 12, fill: theme.muted, opacity: swap(1) },
                       "Running…",
                     ),
                     text(
                       {
                         key: "live",
-                        font: sans,
                         weight: 600,
                         size: 12,
                         fill: theme.green,

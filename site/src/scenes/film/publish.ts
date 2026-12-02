@@ -7,7 +7,7 @@ const command = "$ svjeez svg release.ts --out ";
 const tag = '<img src="';
 const filename = "release.svg";
 const size = 34;
-const lettering = { font: mono, size, anchor: "baseline-left" } as const;
+const lettering = { font: "mono", size, anchor: "baseline-left" } as const;
 const at: Vec = [84, 596];
 const filenameAt = (prefix: string): Vec => [at[0] + mono.measure(prefix, size), at[1]];
 

@@ -15,7 +15,7 @@ import {
   track,
 } from "svjeez";
 import type { SceneElement, Vec } from "svjeez";
-import { caption, chapter, H, W, horizon, mono } from "../kit";
+import { caption, chapter, H, W, horizon } from "../kit";
 import { pelican } from "../rig";
 import type { Look } from "../rig";
 import { blueprintPaper } from "../textures";
@@ -176,26 +176,26 @@ const deck = (): SceneElement =>
 const notes = (): SceneElement =>
   group({ motion: enter(span(3, 0.8)) }, [
     text(
-      { font: mono, size: 11, fill: faint, at: [48, 168], letterSpacing: 1.5 },
+      { font: "mono", size: 11, fill: faint, at: [48, 168], letterSpacing: 1.5 },
       "ELEVATION A — PELICAN, SEATED, PEDALLING",
     ),
     text(
-      { font: mono, size: 10, fill: faint, at: [48, 186], letterSpacing: 1.5 },
+      { font: "mono", size: 10, fill: faint, at: [48, 186], letterSpacing: 1.5 },
       "DATUM +0.00 · PLUMB AT MIDSPAN",
     ),
     text(
-      { font: mono, size: 10, fill: faint, at: [48, 204], letterSpacing: 1.5 },
+      { font: "mono", size: 10, fill: faint, at: [48, 204], letterSpacing: 1.5 },
       "R = 1500 · ARC 70°",
     ),
     group({ offset: [W - 300, 630] }, [
       shape({ geometry: rect(260, 60), fill: "#10346C", stroke: { paint: faint, width: 1 } }),
       shape({ geometry: line([0, 30], [260, 30]), stroke: { paint: faint, width: 0.7 } }),
       text(
-        { font: mono, size: 11, fill: chalk, at: [12, 9], letterSpacing: 1 },
+        { font: "mono", size: 11, fill: chalk, at: [12, 9], letterSpacing: 1 },
         "CLAUDE PELICAN 1",
       ),
       text(
-        { font: mono, size: 10, fill: faint, at: [12, 39], letterSpacing: 1 },
+        { font: "mono", size: 10, fill: faint, at: [12, 39], letterSpacing: 1 },
         "SHEET 1 OF 1 · SCALE 1:1",
       ),
     ]),

@@ -2,7 +2,7 @@ import { required } from "../required.ts";
 import { align, group, stack, ease, enter, exit, ref, scene, span, track, wiggle } from "svjeez";
 import type { Span, Vec, Layer, Layers } from "svjeez";
 
-import { theme } from "../../../examples/theme";
+import { mono, theme } from "../../../examples/theme";
 import { BLIP, blip, GROUND, pivot, flashes, flight, jumps } from "./blip";
 import type { Hop } from "./blip";
 import { BAR, codeLine, listing, ROW, selection, squiggle, editorWindow, word } from "./editor";
@@ -140,6 +140,7 @@ const night = NIGHT.split("\n");
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [W, H],
     duration: D,
     title: "Blip hops down a scene's source and builds its picture",

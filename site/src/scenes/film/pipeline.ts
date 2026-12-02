@@ -13,7 +13,7 @@ import {
   track,
 } from "svjeez";
 import type { Anim, Geometry, SceneElement, Span } from "svjeez";
-import { geist, mono, theme } from "./ink";
+import { theme } from "./ink";
 import type { Inks } from "./ink";
 
 export type Stage = "build" | "preview" | "approval" | "production";
@@ -58,7 +58,7 @@ const revision = (ink: Inks): SceneElement =>
   group([
     shape({ geometry: line([0, -41], [0, 0]), stroke: { paint: ink.signal, width: 2 } }),
     shape({ geometry: circle(10), fill: ink.signal }),
-    text({ font: mono, size: 23, fill: ink.signal, at: [0, -50], anchor: "baseline" }, commit),
+    text({ font: "mono", size: 23, fill: ink.signal, at: [0, -50], anchor: "baseline" }, commit),
   ]);
 
 // Trace the right pause bar upwards so the two bottom ends meet at the elbow of the check.
@@ -119,7 +119,6 @@ export const pipeline = (
         ]),
         text(
           {
-            font: geist,
             weight: 600,
             size: 33,
             letterSpacing: -1.1,

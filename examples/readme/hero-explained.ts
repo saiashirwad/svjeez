@@ -111,7 +111,6 @@ const row = ({ index, dot, name, api }: RowProps, children: Child): Child => {
     shape({ geometry: circle(3.5), offset: [ROW_X + 18, y + 20], fill: dot }),
     text(
       {
-        font: mono,
         size: 12,
         at: [ROW_X + 28, y + 24],
         anchor: "baseline-left",
@@ -121,7 +120,6 @@ const row = ({ index, dot, name, api }: RowProps, children: Child): Child => {
     ),
     text(
       {
-        font: mono,
         size: 11,
         at: [ROW_X + 14, y + 42],
         anchor: "baseline-left",
@@ -250,7 +248,6 @@ const [c1x, c1y] = previewAt(4);
 
 const countPreview = text(
   {
-    font: mono,
     size: 16,
     at: [c1x + PREVIEW_W / 2, c1y + PREVIEW_H / 2],
     anchor: "center",
@@ -267,6 +264,7 @@ const countPreview = text(
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [WIDTH, HEIGHT],
     duration: DURATION,
     title: "How the hero works",
@@ -300,7 +298,6 @@ export default scene(
       shape({ geometry: circle(4), offset: [PANEL[0] + 18, PANEL[1] + 20], fill: theme.blue }),
       text(
         {
-          font: mono,
           size: 12,
           at: [PANEL[0] + 28, PANEL[1] + 24],
           anchor: "baseline-left",
@@ -310,7 +307,6 @@ export default scene(
       ),
       text(
         {
-          font: mono,
           size: 11,
           at: [PANEL[0] + PANEL_W - 14, PANEL[1] + 24],
           anchor: "baseline-right",
@@ -334,7 +330,6 @@ export default scene(
       }),
       text(
         {
-          font: mono,
           size: 10,
           at: [AXIS_X - 5, ZERO_Y - UNIT],
           anchor: "right",
@@ -342,10 +337,7 @@ export default scene(
         },
         "1",
       ),
-      text(
-        { font: mono, size: 10, at: [AXIS_X - 5, ZERO_Y], anchor: "right", fill: theme.muted },
-        "0",
-      ),
+      text({ size: 10, at: [AXIS_X - 5, ZERO_Y], anchor: "right", fill: theme.muted }, "0"),
       shape({
         geometry: curve,
         stroke: { paint: theme.blue, width: 1.75, join: "round", cap: "round" },
@@ -374,7 +366,6 @@ export default scene(
 
       text(
         {
-          font: mono,
           size: 11,
           at: [PANEL[0] + 16, PANEL[1] + PANEL_H - 18],
           anchor: "baseline-left",
@@ -384,7 +375,6 @@ export default scene(
       ),
       text(
         {
-          font: mono,
           size: 11,
           at: [PANEL[0] + PANEL_W - 14, PANEL[1] + PANEL_H - 18],
           anchor: "baseline-right",
@@ -436,7 +426,6 @@ export default scene(
 
       text(
         {
-          font: mono,
           size: 11,
           at: [WIDTH / 2, HEIGHT - 16],
           anchor: "baseline",

@@ -4,7 +4,7 @@
  */
 import { ease, exit, group, scene, span, timeline } from "svjeez";
 import { odometer } from "./hud";
-import { FADE, H, shot, W } from "./kit";
+import { FADE, fonts, H, shot, W } from "./kit";
 import { BLUEPRINT, blueprint } from "./shots/blueprint";
 import { GLOBE, globe } from "./shots/globe";
 import { KRAFT, kraft } from "./shots/kraft";
@@ -54,6 +54,7 @@ const film = group([
 
 export default scene(
   {
+    fonts,
     size: [W, H],
     timeline: t,
     title: "Claude Pelican 1",

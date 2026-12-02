@@ -8,7 +8,7 @@ Detail moved out of [SKILL.md](SKILL.md). Read the section you need.
 
 ## Mental model details
 
-- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `rig`. Factories with optional props (`group`, `stack`, `center`, `align`, `run`) can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ font, size, fill }, ...)`; inline styled spans use `run(...)` inside `text(...)`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
+- **Nodes only:** Every element comes from a lowercase factory: `shape`, `text`, `run`, `group`, `picture`, `arrow`, `slot`, `shader`, `stack`, `grid`, `center`, `align`, `sequence`, `rig`. Factories with optional props (`group`, `stack`, `center`, `align`, `run`) can be called as `fn(children)` or `fn(props, children)`. Text lives inside `text({ size, fill }, ...)` (`font` is a role name such as `"mono"`, default `"sans"`); inline styled spans use `run(...)` inside `text(...)`. Every `shape()` needs `fill` or `stroke`; `rule: "evenodd"` cuts holes in `merge(outer, inner)`.
 - **Colors are hex or tokens:** Pass `#rgb`, `#rrggbb`, `#rrggbbaa`, or `tokens({ light, dark })` values (passed as `scene({ theme })` so light/dark CSS variables emit). Derive shades with `mix(from, to, progress)` (0 gives `from`, 1 gives `to`) and `alpha(c, 0..1)`. Use `scheme: "light" | "dark"` to show a node in one scheme only.
 - **Coordinates:** Top-left origin `[0, 0]`, y down. `offset` moves the node's own `[0, 0]` (`circle(r)` is centered); `at` + `anchor` pins its bounding box (`top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`; `text()` also accepts `baseline-*`). Use `at` or `offset`, never both.
 
@@ -102,15 +102,15 @@ Scene options that use it:
 | Geometry ops & measure | `moved`, `rotated`, `scaled`, `mirrored`, `merge`, `around`, `reversed`, `subtract`, `bounds`, `length`, `pointAt`, `along` |
 | Color, paint & effects | `tokens`, `mix`, `alpha`, `linear`, `radial`, `pattern`, `noise`, `blur`, `shadow`, `adjust`, `displace`, `emboss` |
 | Time & motion | `span`, `clock`, `track`, `ease`, `enter`, `exit`, `ride`, `sampled`, `wiggle`, `sequence`, `timeline`, `shown`, `morph` |
-| Text & fonts | `font`, `count`, `numeral`, `typed` |
+| Text & fonts | `font`, `count`, `numeral`, `typed`; `scene({ fonts })` takes roles |
 
 Subpaths: `svjeez/render` (`emitSvg`, `check`, `describe`, `RULES`, `SceneError`, `expand`, `isScene`, `valueAt`, `boxesOf`, `costOf`, `validateSvg`), `svjeez/type-errors` (`typeErrors`), `svjeez/params` (`param`, `defaults`, `parse`), `svjeez/frames` (`renderFrames`, `openScene`, `checkPixels`, `measurePerf`, `formatPerf`), `svjeez/page` (`mount`, `player`, `scrolled`, `pointer`, `hovered`, `seen`, `restyle`, `seek`, `loopLength`).
 
 - **`count` / `typed`:** one content model. Both are ordinary `text()` / `run()` content, any number of times, next to strings and runs; what follows a changing part moves with it. Never split a text into nodes to mix them.
   ```ts
-  text({ font, size: 14 }, [run({ fill: green }, "$ "), typed("ship deploy now", t.type)]);
-  text({ font, size: 14 }, ["p99 ", run({ fill: accent, weight: 600 }, count(n)), run({ fill: muted }, " ms")]);
-  text({ font, size: 14 }, typed([run({ fill: green }, "$ "), "ship deploy"], t.type, { caret: true }));
+  text({ size: 14 }, [run({ fill: green }, "$ "), typed("ship deploy now", t.type)]);
+  text({ size: 14 }, ["p99 ", run({ fill: accent, weight: 600 }, count(n)), run({ fill: muted }, " ms")]);
+  text({ size: 14 }, typed([run({ fill: green }, "$ "), "ship deploy"], t.type, { caret: true }));
   ```
   `typed(words, span | stage, { by: "chars" | "words", caret })` types strings and `run()`s over a span or timeline stage, one unit at a time; the text after it lays out as it types. `typed(stringTrack, options)` types a track instead (it brings its own timing, so no span), erasing back to what two strings share. `count(track, { format: numeral({ decimals: 2, suffix: " km" }), rate })` rolls digit columns; its `text()` is one line (no `width`, no `along`, no line breaks), and `align` holds an edge still. Gate `caret: { opacity: track(0).set(1, span(firstKeystroke)) }` to avoid `visible-at-zero`.
 - **`param` (`svjeez/params`):** `export const params = { gap: param.number(40, { min: 10, max: 80 }) }` (or a Standard Schema) and default-export `(values) => scene(...)`. Pass `--param key=value` or `--params file.json`.
@@ -138,7 +138,7 @@ Filters (`effects`, `noise()` fills/textures) re-raster whenever they change; `n
 
 ## Check rule codes
 
-All 21 codes from `RULES`:
+All 24 codes from `RULES`:
 
 | Code | Fix |
 |---|---|
@@ -150,8 +150,11 @@ All 21 codes from `RULES`:
 | `off-canvas` | Move the node inside the canvas bounds (or grow `size`), or remove it. |
 | `text-overflow` | Move text inside the canvas, shorten it, add `width` to wrap, or reduce `size`. |
 | `overlap` | Separate overlapping `text()` nodes (or opaque shapes covering text), or hide one while the other shows. |
-| `missing-glyph` | Switch to a font with those characters, or remove unsupported glyphs. |
+| `missing-glyph` | Warning: the viewer draws those characters in its system font. Switch to a font with them, or remove them. |
 | `whole-font` | Info only: load a TTF with TrueType outlines, or pass `subset: false` to accept it. |
+| `subset-dropped` | Info only: the subset left out contextual alternates or mark positioning; fine unless you wanted them. |
+| `heavy-fonts` | Embedded fonts total over 60 KB: use fewer weights, or `fonts: "system"` to embed nothing. |
+| `estimated-widths` | Info only: text uses the system font stack, so widths are estimated; embed a font for exact layout. |
 | `low-contrast` | Pick theme tokens with sufficient contrast against the flat background in **both** light and dark schemes, or enlarge text. |
 | `loop-seam` | Set `loop: false` for one-shots, or return entering/moving nodes to their `0s` state with `exit()` / `.rewind()`. |
 | `visible-at-zero` | Start opacity/scale tracks hidden (`enter()`), animate `fillOpacity` after `draw`, or gate `typed` caret opacity. |

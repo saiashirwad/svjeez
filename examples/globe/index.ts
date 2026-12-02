@@ -30,10 +30,11 @@ const CITIES: ReadonlyArray<{ readonly name: string; readonly at: LonLat }> = [
   { name: "Los Angeles", at: [-118.24, 34.05] },
 ];
 
-const label = { font: mono, fill: theme.text } as const;
+const label = { fill: theme.text } as const;
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [960, 540],
     duration: DAY,
     title: "A day on a turning globe",

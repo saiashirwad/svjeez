@@ -44,10 +44,7 @@ export const editorWindow = (
     },
     [
       group([
-        center(
-          { width: w - 2, height: BAR },
-          text({ font: mono, size: 12, fill: theme.muted }, title),
-        ),
+        center({ width: w - 2, height: BAR }, text({ size: 12, fill: theme.muted }, title)),
         stack(
           { direction: "row", gap: 7, height: BAR, align: "center", padding: [14, 0] },
           [theme.red, theme.yellow, theme.green].map((fill) =>
@@ -131,7 +128,7 @@ export const codeLine = ({
   scheme?: "light" | "dark";
 }) =>
   text(
-    { key, font: mono, size: SIZE, motion, scheme },
+    { key, size: SIZE, motion, scheme },
     required(highlight(source, ts)[0]).map(([role, text]) => run({ fill: ink(role) }, text)),
   );
 

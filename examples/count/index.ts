@@ -36,8 +36,8 @@ const stat = ({ label, at }: StatProps, value: TextContent) =>
       motion: [enter(at, { from: { offset: [0, 8] } }), exit(leave)],
     },
     [
-      text({ font: geist, size: 12, fill: theme.muted }, label),
-      text({ font: geist, weight: 600, size: 26, fill: theme.text }, value),
+      text({ size: 12, fill: theme.muted }, label),
+      text({ weight: 600, size: 26, fill: theme.text }, value),
     ],
   );
 
@@ -46,6 +46,7 @@ const climb = (from: number, to: number, start: number) =>
 
 export default scene(
   {
+    fonts: { sans: geist },
     size: [660, 150],
     duration: 6,
     title: "Numbers that count",

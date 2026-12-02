@@ -4,7 +4,7 @@ import { ogScene } from "@svjeez/og";
 import { picture, group, shape, rect, align, random as svjeezRandom } from "svjeez";
 import { theme } from "@examples/theme";
 
-import { backdrop, cardWindow, copy, mascot } from "../../og/kit";
+import { backdrop, cardWindow, copy, fonts, mascot } from "../../og/kit";
 import { renderStill } from "@svjeez/og/render";
 import { example } from "../../examples";
 
@@ -69,7 +69,7 @@ export default (async ({ params }) => {
     await renderStill(scene.svg, { time: moment, background: theme.background.light }),
   );
 
-  return ogScene({ theme, title, desc: `The ${name} example, in a window.` }, () =>
+  return ogScene({ fonts, theme, title, desc: `The ${name} example, in a window.` }, () =>
     group([
       backdrop(),
       shape({ geometry: rect(PANEL.w, 630), at: [PANEL.x, 0], fill: accent, opacity: 0.14 }),

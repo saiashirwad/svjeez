@@ -1,7 +1,7 @@
 import { ogScene } from "@svjeez/og";
 import { align, group, shape, rect } from "svjeez";
 import { theme } from "@examples/theme";
-import { backdrop, copy, mascot, timeline, cardWindow } from "../../og/kit";
+import { backdrop, copy, fonts, mascot, timeline, cardWindow } from "../../og/kit";
 
 const [W, H] = [250, 170];
 
@@ -30,6 +30,7 @@ const example = ({ color, wide }: { color: typeof theme.red; wide: number }) =>
 
 export default ogScene(
   {
+    fonts,
     theme,
     title: "Examples",
     desc: "Three small windows, fanned out, each holding an svjeez example.",

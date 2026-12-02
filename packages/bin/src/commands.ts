@@ -8,11 +8,10 @@ import { tsconfigFor } from "./types";
 const STARTER = `import { google } from "@svjeez/fonts";
 import { circle, ease, enter, group, scene, shape, span, text, track } from "svjeez";
 
-// Fetched from Google Fonts on the first run, then read from ~/.cache/svjeez/fonts.
-const geist = await google("Geist");
-
 export default scene(
   {
+    // Fetched from Google Fonts on the first run, then read from ~/.cache/svjeez/fonts.
+    fonts: { sans: await google("Geist") },
     size: [320, 180],
     duration: 3,
     loop: false,
@@ -31,7 +30,7 @@ export default scene(
         motion: [enter(span(0.2, 0.3))],
       }),
       text(
-        { key: "word", font: geist, size: 28, at: [140, 100], fill: "#E5E5EA", motion: [enter(span(0.8, 0.5))] },
+        { key: "word", size: 28, at: [140, 100], fill: "#E5E5EA", motion: [enter(span(0.8, 0.5))] },
         "hello",
       ),
     ]),

@@ -21,10 +21,7 @@ const MIDDLE = 92;
 const center = (i: number): Vec => [CELL * i + CELL / 2, MIDDLE];
 
 const label = (i: number, content: string): SceneElement =>
-  text(
-    { font: mono, size: 12, at: [center(i)[0], 186], anchor: "baseline", fill: theme.muted },
-    content,
-  );
+  text({ size: 12, at: [center(i)[0], 186], anchor: "baseline", fill: theme.muted }, content);
 
 const star = polygon(
   ...Array.from({ length: 10 }, (_, k): Vec => {
@@ -41,6 +38,7 @@ const heart = path.parse(
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [640, 220],
     duration: 5,
     title: "Animated geometry",

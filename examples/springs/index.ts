@@ -40,7 +40,7 @@ const lane = ({
       fill: theme.surface,
       stroke: { paint: theme.border, width: 1 },
     }),
-    text({ font: mono, size: 12, at: [12, 20], anchor: "baseline-left", fill: theme.muted }, label),
+    text({ size: 12, at: [12, 20], anchor: "baseline-left", fill: theme.muted }, label),
     ...[HOME, ...STOPS.map(([point]) => point)].map((stop) =>
       shape({ geometry: circle(9), offset: stop, stroke: { paint: theme.border, width: 1.5 } }),
     ),
@@ -73,6 +73,7 @@ const card = (): SceneElement =>
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [520, 300],
     duration: 6,
     title: "Springs",

@@ -1,5 +1,5 @@
 import { ease, group, scene, shape, span, track } from "svjeez";
-import { theme } from "./ink";
+import { fonts, theme } from "./ink";
 import { commit, pipeline, route, signOff } from "./pipeline";
 
 export const direct = ["build", "preview", "production"] as const;
@@ -16,6 +16,7 @@ export default scene(
   {
     title: "Release to production",
     desc: `Commit ${commit} passes preview, waits for approval, then deploys to production.`,
+    fonts,
     size: [1280, 440],
     duration: 9,
     still: 8,

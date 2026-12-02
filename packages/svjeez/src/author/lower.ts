@@ -84,8 +84,9 @@ import { expand, rootLength } from "./expand";
 
 import { outlineOf, polygon, rect, rgbaOf } from "./values";
 import type { Geometry, Hex, Paint, Theme, Token } from "./values";
-import { FontBook, charName, faceOf, piecesOf } from "./runs";
-import type { Asked, AskedPiece } from "./runs";
+import { FontBook, faceOf, fontOfRole, piecesOf, rolesOf } from "./runs";
+import type { Asked, AskedPiece, FontRoles } from "./runs";
+import type { FontValue } from "../font/font";
 import { lookOf, paintedBoxOf } from "../model/painted";
 import { pinned } from "./pin";
 import { sub } from "../model/vec";
@@ -129,6 +130,15 @@ export interface SceneOptions {
   readonly speed?: number;
   readonly title: string;
   readonly desc?: string;
+  /**
+   * The fonts of the scene, by role. A `text()` picks one with `font: "mono"`, and with no `font` it sets in `sans`.
+   * `"system"` (the default) embeds nothing and uses the system stacks for `sans`, `serif` and `mono`, with widths estimated.
+   * A text may also take a font value directly, as in `text({ font: await google("Lora") }, ...)`.
+   *
+   * @example
+   * scene({ fonts: { sans: await google("Inter"), mono: await google("JetBrains Mono") }, ... }, ...)
+   */
+  readonly fonts?: "system" | Readonly<Record<string, FontValue>>;
   readonly theme?: Theme;
   readonly loop?: boolean;
   /**
@@ -142,6 +152,7 @@ export interface SceneOptions {
 interface Ctx {
   readonly tokens: Map<string, TokenValue>;
   readonly fonts: FontBook;
+  readonly roles: FontRoles;
   readonly size: Vec;
   readonly duration: Seconds;
   readonly notes: Notes;
@@ -780,11 +791,18 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
   const size = initialSize;
 
   const own: Asked = {
-    font: props.font,
+    font: props.font ?? "sans",
     fill: props.fill ?? (strokeOnly ? "#00000000" : undefined),
     ...(props.weight !== undefined && { weight: props.weight }),
     ...(props.italic !== undefined && { italic: props.italic }),
     ...(props.letterSpacing !== undefined && { letterSpacing: props.letterSpacing }),
+  };
+
+  const fontIn = (ref: FontValue | string): FontValue => fontOfRole(ctx.roles, ref, where);
+  const unseen = (look: RunLook, words: string): void => {
+    if (FontBook.missing(look.font, words).length > 0) {
+      ctx.fonts.fallBack(look.face.family);
+    }
   };
 
   const styles = new Map<Asked, RunLook | undefined>();
@@ -795,10 +813,8 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
       return styles.get(asked);
     }
 
-    const { face, font } = ctx.fonts.add(
-      asked.font,
-      faceOf(asked.font, asked.weight, asked.italic, where),
-    );
+    const chosen = fontIn(asked.font);
+    const { face, font } = ctx.fonts.add(chosen, faceOf(chosen, asked.weight, asked.italic, where));
 
     const given = asked.fill;
 
@@ -833,20 +849,6 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
     styles.set(asked, look);
 
     return look;
-  };
-
-  const unseen = (look: RunLook, words: string): void => {
-    const missing = FontBook.missing(look.font, words);
-
-    if (missing.length === 0) {
-      return;
-    }
-    const { family, weight, italic } = look.face;
-
-    throw new SceneError(
-      `${where} draws ${JSON.stringify(words.trim())} in ${family} ${weight}${italic ? " italic" : ""}, which has no glyph for ${missing.map(charName).join(", ")}.`,
-      `Use a font that has ${missing.length === 1 ? "it" : "them"}, or leave ${missing.length === 1 ? "it" : "them"} out: no other font fills in.`,
-    );
   };
 
   const swap = swapIn(props.children, where);
@@ -1095,7 +1097,7 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
         "Give the text() a fill, as in fill: theme.text, or the run() around these words one.",
       );
     }
-    const face = faceOf(wanted.font, wanted.weight, wanted.italic, where);
+    const face = faceOf(fontIn(wanted.font), wanted.weight, wanted.italic, where);
 
     const beside = [...found.slice(0, i).reverse(), ...found.slice(i + 1)].find(
       (look) => look !== undefined && look.font === face,
@@ -1178,13 +1180,18 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
 
   const wrapWidth = props.width ?? (props.fit && (props.fit.lines ?? 1) > 1 ? fitWidth : undefined);
 
-  const flat = layoutRuns(faceOf(props.font, props.weight, props.italic, where), pieces, where, {
-    size: resolvedSize,
-    ...(wrapWidth !== undefined && { width: wrapWidth }),
-    ...(props.lineHeight !== undefined && { lineHeight: props.lineHeight }),
-    ...(props.align !== undefined && { align: props.align }),
-    ...(props.balance && { balance: true }),
-  });
+  const flat = layoutRuns(
+    faceOf(fontIn(props.font ?? "sans"), props.weight, props.italic, where),
+    pieces,
+    where,
+    {
+      size: resolvedSize,
+      ...(wrapWidth !== undefined && { width: wrapWidth }),
+      ...(props.lineHeight !== undefined && { lineHeight: props.lineHeight }),
+      ...(props.align !== undefined && { align: props.align }),
+      ...(props.balance && { balance: true }),
+    },
+  );
 
   const start = animated(props.start ?? 0, keep, timing, mixNumber, `start on ${where}`);
 
@@ -2403,6 +2410,7 @@ const lowerScene = (
   const ctx: Ctx = {
     tokens: new Map(),
     fonts: new FontBook(),
+    roles: rolesOf(options.fonts),
     size,
     duration,
     notes: notes(names),

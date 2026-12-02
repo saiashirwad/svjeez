@@ -2,7 +2,7 @@ import { required } from "../../required.ts";
 import { ogScene } from "@svjeez/og";
 import { grid, group } from "svjeez";
 import { theme } from "@examples/theme";
-import { backdrop, chip, copy, mascot, sparkle } from "../../og/kit";
+import { backdrop, chip, copy, fonts, mascot, sparkle } from "../../og/kit";
 import { packages } from "../../packages";
 
 const colors = [
@@ -22,7 +22,12 @@ const [W, H, GAP] = [248, 42, 10];
 const SHELF = 560 - Math.ceil(packages.length / COLUMNS) * (H + GAP);
 
 export default ogScene(
-  { theme, title: "Packages", desc: "A shelf of the svjeez packages, each as a small chip." },
+  {
+    fonts,
+    theme,
+    title: "Packages",
+    desc: "A shelf of the svjeez packages, each as a small chip.",
+  },
   () =>
     group([
       backdrop(),

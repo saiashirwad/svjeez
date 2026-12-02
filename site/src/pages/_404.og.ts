@@ -1,11 +1,11 @@
 import { ogScene } from "@svjeez/og";
 import { align, group, text } from "svjeez";
-import { geist } from "@examples/fonts/faces";
 import { theme } from "@examples/theme";
-import { backdrop, copy, mascot, timeline } from "../og/kit";
+import { backdrop, copy, fonts, mascot, timeline } from "../og/kit";
 
 export default ogScene(
   {
+    fonts,
     theme,
     title: "Page not found",
     desc: "svjeez link preview: a lost light bulb mascot above a timeline with a missing frame.",
@@ -15,7 +15,6 @@ export default ogScene(
       backdrop(),
       text(
         {
-          font: geist,
           weight: 600,
           size: 300,
           at: [905, 262],
@@ -37,7 +36,6 @@ export default ogScene(
       }),
       text(
         {
-          font: geist,
           weight: 600,
           size: 60,
           at: [1010, 330],
@@ -49,7 +47,6 @@ export default ogScene(
       ),
       text(
         {
-          font: geist,
           weight: 600,
           size: 38,
           at: [1055, 375],

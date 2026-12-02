@@ -99,6 +99,8 @@ export interface EmbeddedFont {
   readonly bytes: number;
   /** Why the font was embedded whole instead of subset, if it was. */
   readonly reason?: string;
+  /** What the subset leaves out of the font, if it leaves anything. */
+  readonly dropped?: string;
 }
 
 /** Every `@font-face` with a data URI in an SVG, with its size and any subset-skip reason. */
@@ -113,12 +115,13 @@ export const embeddedFontsOf = (source: string): Array<EmbeddedFont> =>
     const weight = /font-weight:(\d+)/.exec(body)?.[1];
     const style = /font-style:([a-z]+)/.exec(body)?.[1];
     const reason = /\/\*\s*subset-skip:\s*([^*]+?)\s*\*\//.exec(body)?.[1];
+    const dropped = /\/\*\s*subset-dropped:\s*([^*]+?)\s*\*\//.exec(body)?.[1];
 
     const label = family
       ? `The embedded font "${family}"${weight ? ` ${weight}` : ""}${style === "italic" ? " italic" : ""}`
       : "An embedded font";
 
-    return [{ label, bytes: uri.length, ...(reason && { reason }) }];
+    return [{ label, bytes: uri.length, ...(reason && { reason }), ...(dropped && { dropped }) }];
   });
 
 const embeddedFonts = (source: string): Array<string> =>

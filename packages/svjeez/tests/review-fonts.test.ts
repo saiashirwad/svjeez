@@ -32,7 +32,7 @@ describe("font families in svg", () => {
 });
 
 describe("runs with supplied advances", () => {
-  test("skip the glyph-coverage check", async () => {
+  test("skip the glyph-coverage check, and a glyph the font lacks is laid out by estimate", async () => {
     const sans = await font.load(fontFixture("ABeeZee-Regular"));
 
     const draw = (advances?: Array<number>) => () =>
@@ -41,6 +41,6 @@ describe("runs with supplied advances", () => {
       );
 
     expect(draw([6, 12, 6])).not.toThrow();
-    expect(draw()).toThrow("no glyph");
+    expect(draw()).not.toThrow();
   });
 });

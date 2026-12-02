@@ -61,7 +61,6 @@ const slots = ({ x, list, side }: SlotsProps): Child =>
         }),
         text(
           {
-            font: mono,
             size: 12,
             at: [x + side * 58, required(ROWS[tile.row])],
             anchor: side < 0 ? "right" : "left",
@@ -118,18 +117,11 @@ interface LabelsProps {
 
 const labels = ({ top, bottom, title }: LabelsProps): Child =>
   group([
-    text(
-      { key: "title", font: mono, size: 12, at: [MID, 40], anchor: "baseline", fill: theme.text },
-      title,
-    ),
-    text(
-      { key: "top", font: mono, size: 11, at: [EXIT, ROWS[0]], anchor: "center", fill: theme.text },
-      top,
-    ),
+    text({ key: "title", size: 12, at: [MID, 40], anchor: "baseline", fill: theme.text }, title),
+    text({ key: "top", size: 11, at: [EXIT, ROWS[0]], anchor: "center", fill: theme.text }, top),
     text(
       {
         key: "bottom",
-        font: mono,
         size: 11,
         at: [ENTER, ROWS[2]],
         anchor: "center",
@@ -147,6 +139,7 @@ const BACK = span(3.9, 1.4);
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [720, 300],
     duration: 6.2,
     title: "How morph() matches keys",
@@ -164,14 +157,8 @@ export default scene(
         stroke: { paint: theme.raised, width: 1 },
       }),
 
-      text(
-        { font: mono, size: 12, at: [LEFT, 40], anchor: "baseline", fill: theme.muted },
-        "state A",
-      ),
-      text(
-        { font: mono, size: 12, at: [RIGHT, 40], anchor: "baseline", fill: theme.muted },
-        "state B",
-      ),
+      text({ size: 12, at: [LEFT, 40], anchor: "baseline", fill: theme.muted }, "state A"),
+      text({ size: 12, at: [RIGHT, 40], anchor: "baseline", fill: theme.muted }, "state B"),
 
       slots({ x: LEFT, list: A, side: -1 }),
       slots({ x: RIGHT, list: B, side: 1 }),
@@ -189,7 +176,7 @@ export default scene(
       matches.map(({ y }) =>
         group([
           pill({ y }),
-          text({ font: mono, size: 11, at: [MID, y], anchor: "center", fill: theme.text }, "tween"),
+          text({ size: 11, at: [MID, y], anchor: "center", fill: theme.text }, "tween"),
         ]),
       ),
       pill({ x: EXIT, y: ROWS[0] }),
@@ -204,7 +191,7 @@ export default scene(
       }),
 
       text(
-        { font: mono, size: 11, at: [MID, 268], anchor: "baseline", fill: theme.muted },
+        { size: 11, at: [MID, 268], anchor: "baseline", fill: theme.muted },
         "key in both → tween · only in source → exit · only in target → enter",
       ),
     ]),

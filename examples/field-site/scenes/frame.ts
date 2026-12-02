@@ -1,7 +1,7 @@
 import { group, line, merge, moved, rect, sequence, shape, span, text, track } from "svjeez";
 import { intro } from "./annotations";
 import { HEIGHT, STEP, UNIT, WIDTH, equipotential } from "./field";
-import { COOL, INK, MUTED, TEXT, WARM, mono } from "./style";
+import { COOL, INK, MUTED, TEXT, WARM } from "./style";
 
 /** The engineering frame: a hairline border, rulers along the top and left in u, and a scale bar. On the intro clock the border and ticks draw in and the numbers follow them. */
 const marksFixture = (length: number, every: number) =>
@@ -60,7 +60,6 @@ export const rulers = () => {
           {
             key: `x-${at}`,
             opacity: shownFixture(at, WIDTH),
-            font: mono,
             size: 10,
             fill: MUTED,
             at: [at + 4, 31],
@@ -74,7 +73,6 @@ export const rulers = () => {
           {
             key: `y-${at}`,
             opacity: shownFixture(at, HEIGHT),
-            font: mono,
             size: 10,
             fill: MUTED,
             at: [33, at + 8],
@@ -90,7 +88,6 @@ export const rulers = () => {
       }),
       text(
         {
-          font: mono,
           size: 12,
           fill: TEXT,
           at: [60 + UNIT + 12, 958],

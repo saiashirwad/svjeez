@@ -40,10 +40,7 @@ const row = ({
     },
     [
       shape({ geometry: rect(188, 30, { radius: 8 }), fill: theme.raised }),
-      text(
-        { font: geist, size: 13, at: [14, 19], anchor: "baseline-left", fill: theme.text },
-        label,
-      ),
+      text({ size: 13, at: [14, 19], anchor: "baseline-left", fill: theme.text }, label),
     ],
   );
 };
@@ -68,6 +65,7 @@ const bar = ({
 
 export default scene(
   {
+    fonts: { sans: geist, mono },
     size: [480, 300],
     duration: 4,
     title: "Clocks",
@@ -86,7 +84,7 @@ export default scene(
         stroke: { paint: theme.raised, width: 1.5 },
       }),
       group({ offset: [44, 44] }, [
-        text({ font: geist, weight: 600, size: 16, fill: theme.text }, "Settings"),
+        text({ weight: 600, size: 16, fill: theme.text }, "Settings"),
         sequence({ clock: open }, [
           shape({
             geometry: rect(40, 22, { radius: 11 }),
@@ -106,7 +104,7 @@ export default scene(
         ]),
       ]),
       group({ offset: [268, 44] }, [
-        text({ font: geist, weight: 600, size: 16, fill: theme.text }, "Usage"),
+        text({ weight: 600, size: 16, fill: theme.text }, "Usage"),
         group({ offset: [0, 40] }, [
           shape({ geometry: rect(176, 1.5), at: [0, 120], fill: theme.border }),
           sequence(
@@ -131,7 +129,7 @@ export default scene(
             .loop(1.6),
         }),
         text(
-          { font: mono, size: 11, at: [18, 9], anchor: "baseline-left", fill: theme.muted },
+          { font: "mono", size: 11, at: [18, 9], anchor: "baseline-left", fill: theme.muted },
           "synced",
         ),
       ]),
