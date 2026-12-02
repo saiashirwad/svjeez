@@ -1417,7 +1417,7 @@ button.row:hover {
   gap: 8px;
 }
 
-/* The sound popover's band: presets, then a labelled row of choices per part and the swing slider. */
+/* The sound popover's band: a labelled row of selects per part and the swing slider. */
 .backing-band {
   display: flex;
   flex-direction: column;
@@ -1426,23 +1426,11 @@ button.row:hover {
   padding-top: 10px;
   border-top: 1px solid var(--hair);
 }
-.band-presets {
-  grid-template-columns: repeat(2, 1fr);
-}
-.band-presets .seg-item {
-  padding: 0 4px;
-  font-size: 11px;
-  white-space: nowrap;
-}
 .band-row {
   display: grid;
   grid-template-columns: 48px 1fr;
   align-items: center;
   gap: 8px;
-}
-.band-row .seg-item {
-  padding: 0 2px;
-  font-size: 11px;
 }
 .band-swing {
   display: grid;
@@ -2758,6 +2746,79 @@ button.row:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+/* A select: the trigger reads like an input, and the kit puts its popup in the top layer, so the sidebar's overflow
+   can't clip it and it needs no portal of its own. */
+.select {
+  min-width: 0;
+}
+.select-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: var(--h);
+  padding: 0 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  background: var(--background);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--ease);
+}
+.select-trigger:hover {
+  background: var(--hover);
+}
+.select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  color: var(--muted);
+}
+/* The kit places this as a manual popover; the browser's own popover box goes, as on .positioner. */
+.select-positioner {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+/* .panel supplies the surface and shadow; an option list wants a tighter box than a form. */
+.select-popup {
+  gap: 2px;
+  width: max-content;
+  min-width: var(--anchor-width, 0);
+  max-height: var(--available-height, 320px);
+  padding: 4px;
+}
+.select-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--h);
+  padding: 0 8px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.select-item[data-highlighted] {
+  background: var(--hover);
+}
+.select-check {
+  margin-left: auto;
+  color: var(--text);
+}
+.select-check .icon {
+  width: 12px;
+  height: 12px;
 }
 .seg.four {
   grid-template-columns: repeat(4, 1fr);

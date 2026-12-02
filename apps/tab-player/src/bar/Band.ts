@@ -1,9 +1,10 @@
 import type { Html } from "@effect/ui/html";
 import { Number as Num } from "effect";
-import { BAND_PRESETS, bandOf, sameBand } from "../audio/settings.ts";
+import { bandOf } from "../audio/settings.ts";
 import type { Band } from "../../model/sound.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
+import { SelectMenu } from "../ui/SelectMenu.ts";
 import { stepOf } from "../ui/keys.ts";
 
 type H = Html.H<TabPlayerMessage>;
@@ -26,7 +27,7 @@ const DRUMS = [
   ["brushes", "Brushes"],
 ] as const;
 
-/** The band's controls: presets, then how the chords, the bass and the drums play, and the swing. */
+/** The band's controls: how the chords, the bass and the drums play, and the swing. */
 export const BandSection = (h: H, model: TabPlayerModel) => {
   const band = bandOf(model.sound);
   const percent = Math.round(band.swing * 100);
@@ -45,43 +46,20 @@ export const BandSection = (h: H, model: TabPlayerModel) => {
       .key(key)
       .children(
         h.span.class("muted").children(label),
-        h.div
-          .class("seg")
-          .attrs({
-            role: "group",
-            "aria-label": label,
-            style: `grid-template-columns: repeat(${options.length}, 1fr)`,
-          })
-          .children(
-            options.map(([value, text]) =>
-              h.button
-                .class("seg-item")
-                .key(value)
-                .attrs({ type: "button", "aria-pressed": String(band[key] === value) })
-                .on("click", choose({ [key]: value }))
-                .children(text),
-            ),
-          ),
+        SelectMenu(h, {
+          key,
+          props: {
+            label,
+            value: band[key],
+            items: options.map(([value, text]) => ({ value, label: text })),
+          },
+          onEmit: {
+            Picked: ({ value }) => choose({ [key]: value }),
+          },
+        }),
       );
 
   return h.div.class("backing-band").children(
-    h.div
-      .class("seg band-presets")
-      .attrs({ role: "group", "aria-label": "Band" })
-      .children(
-        BAND_PRESETS.map((preset) =>
-          h.button
-            .class("seg-item")
-            .key(preset.id)
-            .attrs({
-              type: "button",
-              "aria-pressed": String(sameBand(band, preset.band)),
-              title: preset.label,
-            })
-            .on("click", TabPlayerMessage.ChangedBand({ band: preset.band }))
-            .children(preset.label),
-        ),
-      ),
     Choice("comp", "Chords", COMPS),
     Choice("bass", "Bass", BASSES),
     Choice("drums", "Drums", DRUMS),

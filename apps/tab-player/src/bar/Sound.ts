@@ -1,10 +1,8 @@
 import type { Html } from "@effect/ui/html";
 import { Number as Num } from "effect";
-import { PRESETS, presetOf } from "../audio/settings.ts";
 import type { SourceName } from "../../model/sound.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
-import { bindings } from "../stage/bindings.ts";
 import { BandSection } from "./Band.ts";
 import { stepOf } from "../ui/keys.ts";
 
@@ -61,32 +59,11 @@ const Row = (h: H, model: TabPlayerModel, { name, label }: (typeof SOURCES)[numb
     );
 };
 
-/** What is heard: Tab, Backing and Both presets, then each source's switch and volume, the band and a mute. */
+/** What is heard: each source's switch and volume, the band and a mute. */
 export const SoundMix = (h: H, model: TabPlayerModel) => {
   const { sound } = model;
-  const preset = presetOf(sound);
 
   return h.div.class("side-mix").children(
-    h.div
-      .class("seg")
-      .attrs({ role: "group", "aria-label": "Sound mode" })
-      .children(
-        PRESETS.map((option) =>
-          h.button
-            .class("seg-item")
-            .key(option.id)
-            .attrs({
-              type: "button",
-              "aria-pressed": String(!sound.muted && preset?.id === option.id),
-              title:
-                option.id === "backing"
-                  ? `Backing and click only (${bindings.hints.practice})`
-                  : option.label,
-            })
-            .on("click", TabPlayerMessage.ClickedSoundPreset({ preset: option.id }))
-            .children(option.label),
-        ),
-      ),
     h.div.class("mix").children(SOURCES.map((source) => Row(h, model, source))),
     BandSection(h, model),
     h.div.class("mix-row", "mute").children(
