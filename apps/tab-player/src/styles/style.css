@@ -1843,25 +1843,25 @@ button.row:hover {
 }
 /* Below 1100px the bar is two rows: chord, degrees and listen above; scale and guide tones under them. */
 @media (max-width: 1100px) {
-  .study-bar {
+  .study .study-bar {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 8px 16px;
   }
-  .study-bar .sb-chords {
+  .study .study-bar .sb-chords {
     grid-area: 1 / 1;
   }
-  .study-bar .sb-group.pills {
+  .study .study-bar .sb-group.pills {
     flex-wrap: wrap;
     grid-area: 1 / 2;
   }
-  .study-bar .sb-group.listen {
+  .study .study-bar .sb-group.listen {
     grid-area: 1 / 3;
   }
-  .study-bar .sb-group.scale {
+  .study .study-bar .sb-group.scale {
     grid-area: 2 / 1 / 2 / 3;
   }
-  .study-bar .sb-group.guides {
+  .study .study-bar .sb-group.guides {
     grid-area: 2 / 2 / 2 / 4;
     justify-self: end;
   }
@@ -2465,16 +2465,16 @@ button.row:hover {
     height: 32px;
   }
   /* The neck's switches move up beside the close button, so the neck gets their row. */
-  .study-fretboard {
+  .study .study-fretboard {
     display: flex;
   }
-  .fb-tools {
+  .study .fb-tools {
     position: fixed;
     top: 56px;
     right: calc(max(24px, (100vw - 1100px) / 2) + 40px);
     z-index: 13;
   }
-  .study-note {
+  .study .study-note {
     height: 60px;
     padding-block: 4px;
   }
@@ -2586,6 +2586,9 @@ button.row:hover {
 @media (max-width: 999px) {
   .app {
     padding-right: 44px;
+  }
+  .side-grip {
+    display: none;
   }
   .side.open {
     z-index: 16;

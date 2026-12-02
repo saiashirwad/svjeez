@@ -60,6 +60,7 @@ import { Chart } from "./Chart.ts";
 import { auditionOf, textGesture, toolGesture } from "./edit.ts";
 import {
   initialModel,
+  isNarrow,
   NOTE_LABELS,
   PLAIN_STUDY,
   SIDEBAR_WIDTH,
@@ -705,11 +706,13 @@ export const TabPlayer = TabPlayerDef.make({
           case keys.clearSelection.toLowerCase():
             return model.study
               ? closeStudy()
-              : model.audition !== null
-                ? endAudition()
-                : model.vamp
-                  ? stopVamp()
-                  : select(null);
+              : model.side.open && isNarrow()
+                ? $.evolve({ side: { ...model.side, open: false } })
+                : model.audition !== null
+                  ? endAudition()
+                  : model.vamp
+                    ? stopVamp()
+                    : select(null);
           case keys.vamp:
             return range ? vampAt(range.from) : $.run(VampAtCursor.make({}));
           case keys.loopSelection:
@@ -842,7 +845,12 @@ export const TabPlayer = TabPlayerDef.make({
       BlurredAskField: () => $.evolve({ asking: false }),
       ClickedSideTab: ({ tab }) => $.evolve({ side: { ...model.side, open: true, tab } }),
       ClickedCollapseSide: () => $.evolve({ side: { ...model.side, open: false } }),
-      RestoredSidebar: ({ side }) => $.evolve({ side: side ?? model.side, restored: true }),
+      // A narrow window starts with the sheet closed, whatever the last visit left.
+      RestoredSidebar: ({ side }) =>
+        $.evolve({
+          side: { ...(side ?? model.side), open: (side ?? model.side).open && !isNarrow() },
+          restored: true,
+        }),
       DraggedSideEdge: ({ width }) =>
         $.evolve({
           side: {

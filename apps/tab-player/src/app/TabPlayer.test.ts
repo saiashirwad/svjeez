@@ -370,6 +370,26 @@ describe("the sidebar", () => {
       expect(s.model.side).toMatchObject({ open: true, tab: "practice" });
     }).pipe(Effect.scoped, Effect.runPromise));
 
+  test("in a narrow window it starts closed, and Esc closes the sheet", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+      const win = globalThis as { innerWidth?: number };
+
+      win.innerWidth = 800;
+      try {
+        s.send(
+          TabPlayerMessage.RestoredSidebar({ side: { open: true, width: 340, tab: "harmony" } }),
+        );
+        expect(s.model.side.open).toBe(false);
+        s.send(TabPlayerMessage.ClickedSideTab({ tab: "practice" }));
+        expect(s.model.side.open).toBe(true);
+        s.send(key("Escape"));
+        expect(s.model.side.open).toBe(false);
+      } finally {
+        delete win.innerWidth;
+      }
+    }).pipe(Effect.scoped, Effect.runPromise));
+
   test("dragging its edge sets the width between 280 and 520, and what was kept comes back", () =>
     Effect.gen(function* () {
       const s = yield* start();

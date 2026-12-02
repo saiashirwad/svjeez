@@ -109,6 +109,12 @@ export type Sidebar = typeof Sidebar.Type;
 
 export const SIDEBAR_WIDTH = { min: 280, max: 520, initial: 340 };
 
+/** Under this many pixels the open sidebar floats over the score as a sheet instead of docking beside it (the stylesheet's media query says the same). */
+export const NARROW = 1000;
+
+/** Whether the window is narrower than that. */
+export const isNarrow = () => (globalThis.innerWidth ?? Number.POSITIVE_INFINITY) < NARROW;
+
 export const TabPlayerModel = Schema.Struct({
   /** The piece in the address. */
   pieceId: Schema.String,
