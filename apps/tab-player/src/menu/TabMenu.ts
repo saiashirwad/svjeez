@@ -113,9 +113,11 @@ export const TabMenu = (
                   ? TabPlayerMessage.DraggedSelection({ range: fact.range })
                   : fact._tag === "ChordClicked"
                     ? TabPlayerMessage.ClickedChord({ beat: fact.beat })
-                    : fact._tag === "Clicked"
-                      ? TabPlayerMessage.ClickedTab()
-                      : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
+                    : fact._tag === "StudyAsked"
+                      ? TabPlayerMessage.ClickedStudyMeasure({ measure: fact.measure })
+                      : fact._tag === "Clicked"
+                        ? TabPlayerMessage.ClickedTab()
+                        : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
           }),
         ),
         contextMenu

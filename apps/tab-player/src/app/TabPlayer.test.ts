@@ -12,7 +12,14 @@ import { PlayVamp } from "../audio/Sound.ts";
 import { spanOfBeats } from "../doc/spans.ts";
 import { ControlPlayer } from "../stage/playback.ts";
 import { TabPlayerMessage } from "./state.ts";
-import { LoadFonts, notice, RestoreSound, TabPlayer } from "./TabPlayer.ts";
+import {
+  LoadFonts,
+  notice,
+  ReadStudyAddress,
+  RestoreSound,
+  TabPlayer,
+  WriteStudyAddress,
+} from "./TabPlayer.ts";
 
 const piece = ok(
   pieceFromText("q @C 0/5 2/5 3/5 5/5 |\nq @G7 7/6 8/6 10/6 12/6 |", { id: "p1", title: "Riff" }),
@@ -49,6 +56,7 @@ const start = (patch: Partial<View> = {}) =>
     s.resolve(LoadFonts, TabPlayerMessage.CompletedLoadFonts());
     s.resolve(RestoreSound, TabPlayerMessage.RestoredSound({ sound: null }));
     s.send(TabPlayerMessage.Synced({ view: view(patch) }));
+    s.resolve(ReadStudyAddress, Component.noop);
 
     return s;
   });
@@ -67,6 +75,20 @@ const argsOf = (
   expect(found).toBeDefined();
 
   return found?.command.args;
+};
+
+/** Settles what a study step asked of the player and the address, and says what the address was set to. */
+const settle = (s: Effect.Success<ReturnType<typeof start>>) => {
+  const asked = s.pending.map((p) => ({ name: p.command.name, args: p.command.args }));
+
+  while (s.pending.length > 0) {
+    s.resolve(
+      s.pending[0]?.command.name === "playback/ControlPlayer" ? ControlPlayer : WriteStudyAddress,
+      Component.noop,
+    );
+  }
+
+  return asked;
 };
 
 describe("vamping", () => {
@@ -254,5 +276,82 @@ describe("the player", () => {
       });
       expect(s.model.audition).toBeNull();
       s.resolve(SendMessage, Component.noop);
+    }).pipe(Effect.scoped, Effect.runPromise));
+});
+
+describe("the study view", () => {
+  test("opening a measure loops it and jumps into it, and closing gives back the loop from before", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ToggledLoop({ measure: 0 }));
+      settle(s);
+      const before = s.model.loop;
+      expect(before).not.toBeNull();
+
+      s.send(TabPlayerMessage.ClickedStudyMeasure({ measure: 1 }));
+      const asked = settle(s);
+      expect(s.model.study).not.toBeNull();
+      expect(s.model.studyLoop).toEqual(before);
+      expect(s.model.loop).toEqual(s.model.study);
+      expect(asked.map(({ name, args }) => [name, args])).toMatchObject([
+        ["playback/ControlPlayer", { control: { _tag: "SetLoop" } }],
+        ["playback/ControlPlayer", { control: { _tag: "Seek" } }],
+        ["WriteStudyAddress", { hash: "#m2" }],
+      ]);
+
+      s.send(TabPlayerMessage.ClosedStudy());
+      settle(s);
+      expect(s.model.study).toBeNull();
+      expect(s.model.loop).toEqual(before);
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("stepping moves the loop with it and keeps the loop to give back", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.ClickedStudyMeasure({ measure: 0 }));
+      settle(s);
+      s.send(TabPlayerMessage.ClickedStudyNote({ beat: 1, string: 5 }));
+      expect(s.model.studyNote).toEqual({ beat: 1, string: 5 });
+      s.send(
+        TabPlayerMessage.PressedKey({
+          key: "ArrowRight",
+          shift: false,
+          ctrl: false,
+          meta: false,
+          alt: false,
+        }),
+      );
+      settle(s);
+      expect(s.model.study).toEqual(secondSpan ?? null);
+      expect(s.model.loop).toEqual(s.model.study);
+      expect(s.model.studyNote).toBeNull();
+      expect(s.model.studyLoop).toBeNull();
+      // There is no measure after the last.
+      s.send(TabPlayerMessage.SteppedStudy({ by: 1 }));
+      expect(s.pending).toHaveLength(0);
+
+      s.send(key("Escape"));
+      settle(s);
+      expect(s.model.study).toBeNull();
+      expect(s.model.loop).toBeNull();
+    }).pipe(Effect.scoped, Effect.runPromise));
+
+  test("Enter opens the selection, and the address reopens it after a reload", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+
+      s.send(TabPlayerMessage.DraggedSelection({ range: { from: 4, to: 7 } }));
+      s.send(key("Enter"));
+      const asked = settle(s);
+      expect(s.model.study).toEqual(secondSpan ?? null);
+      expect(asked.at(-1)?.args).toMatchObject({ hash: "#m2" });
+
+      s.send(TabPlayerMessage.ClosedStudy());
+      settle(s);
+      s.send(TabPlayerMessage.ReadStudyAddress({ from: 0, to: 1 }));
+      expect(settle(s).at(-1)?.args).toMatchObject({ hash: "#m1-2" });
+      expect(s.model.study).not.toBeNull();
     }).pipe(Effect.scoped, Effect.runPromise));
 });

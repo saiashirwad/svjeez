@@ -332,18 +332,14 @@ export const toneName = (pitch: number, chord: Chord): string => {
   return semitones === 0 ? "root" : semitones <= 4 ? "3rd" : semitones <= 8 ? "5th" : "7th";
 };
 
-/** What a note leads to, when it is outside and a half step from a chord tone the line goes on to: "chromatic approach into the 3rd of Em11". */
-export const approachOf = (line: ReadonlyArray<Played>, at: number): string | undefined => {
-  const here = line[at];
-  const next = line[at + 1];
-
-  return here?.role === "outside" &&
-    next?.chord &&
-    next.role === "tone" &&
-    Math.abs(next.pitch - here.pitch) === 1
+/** What a note leads to when it is outside and a half step from the chord tone that follows: "chromatic approach into the 3rd of Em11". */
+export const approachOf = (here: Played, next: Played | undefined): string | undefined =>
+  here.role === "outside" &&
+  next?.chord &&
+  next.role === "tone" &&
+  Math.abs(next.pitch - here.pitch) === 1
     ? `chromatic approach into the ${toneName(next.pitch, next.chord)} of ${next.chord.name}`
     : undefined;
-};
 
 /** A run of the line that spells one triad. */
 export interface TriadGroup {

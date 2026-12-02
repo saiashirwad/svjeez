@@ -131,15 +131,17 @@ describe("lines", () => {
 
 describe("approach notes", () => {
   test("an outside note a half step under a chord tone approaches it", () => {
-    // F-string-1 tuning: string 4 is D; fret 3 is F, a half step under F#, the 3rd of D major.
+    // String 4 is D: fret 3 is F, a half step under F#, the 3rd of D major.
     const line = lineOver("D", [
       [4, 3],
       [4, 4],
     ]);
 
     expect(line.map((p) => p.role)).toEqual(["outside", "tone"]);
-    expect(approachOf(line, 0)).toBe("chromatic approach into the 3rd of D");
-    expect(approachOf(line, 1)).toBeUndefined();
+    const [first, second] = line;
+
+    expect(first && approachOf(first, second)).toBe("chromatic approach into the 3rd of D");
+    expect(second && approachOf(second, undefined)).toBeUndefined();
   });
 });
 

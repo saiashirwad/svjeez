@@ -62,6 +62,12 @@ export const TabPlayerModel = Schema.Struct({
   selected: Schema.NullOr(Span),
   /** What the player loops, kept as a span so it follows edits. */
   loop: Schema.NullOr(Span),
+  /** The measures the study view blows up, if it is open. While it is, the player loops them. */
+  study: Schema.NullOr(Span),
+  /** The loop that was there before the study view opened, given back when it closes. */
+  studyLoop: Schema.NullOr(Span),
+  /** The note picked in the study view: its beat across the piece (from 0) and its string. */
+  studyNote: Schema.NullOr(Schema.Struct({ beat: Schema.Int, string: Schema.Int })),
   layers: Schema.Array(Layer),
   /** The take shown and played in place of its span, if any. */
   audition: Schema.NullOr(TakeId),
@@ -146,6 +152,15 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   /** The bar's loop button: off when on, else the passage or the measure `measure` (from 0). */
   ToggledLoop: { measure: Schema.NullOr(Schema.Int) },
   ClearedLoop: {},
+  /** The measure `measure` (from 0) was asked for in the study view: from its icon on the tab, or a double click. */
+  ClickedStudyMeasure: { measure: Schema.Int },
+  /** The address names measures `from` to `to` (from 0): the study view they were left on. */
+  ReadStudyAddress: { from: Schema.Int, to: Schema.Int },
+  /** The study view moves to the measures `by` after it, or before for less than 0. */
+  SteppedStudy: { by: Schema.Int },
+  ClosedStudy: {},
+  /** The note on string `string` of beat `beat` (from 0, across the piece) was picked in the study view; again, let go. */
+  ClickedStudyNote: { beat: Schema.Int, string: Schema.Int },
   /** Auditions a take; null for the passage's first. */
   ClickedTake: { take: Schema.NullOr(TakeId) },
   ClickedTakeLink: { take: TakeId },
@@ -200,6 +215,9 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   waiting: 0,
   selected: null,
   loop: null,
+  study: null,
+  studyLoop: null,
+  studyNote: null,
   // Roots are marked from the start, so each chord's root shows wherever the line plays it.
   layers: [{ id: "roots", span: "all" }],
   audition: null,

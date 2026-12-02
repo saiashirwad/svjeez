@@ -9,7 +9,7 @@ import { AsyncResult } from "effect/reactivity";
 import { tuningNames } from "../../model/fret.ts";
 import { describe } from "../../model/log.ts";
 import type { Op } from "../../model/ops.ts";
-import { lengthOfMeasure, spanOfMeasures } from "../../model/piece.ts";
+import { lengthOfMeasure, resolveSpan, spanOfMeasures } from "../../model/piece.ts";
 import type { TakeId } from "../../model/passage.ts";
 import type { Span } from "../../model/piece.ts";
 import type { ClientMessage } from "../../model/protocol.ts";
@@ -51,6 +51,7 @@ import { bindings } from "../stage/bindings.ts";
 import type { KeyPress } from "../stage/bindings.ts";
 import { Control, ControlPlayer, Playback, VampAtCursor } from "../stage/playback.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
+import { Study } from "../study/Study.ts";
 import { Chart } from "./Chart.ts";
 import { auditionOf, textGesture, toolGesture } from "./edit.ts";
 import { initialModel, TabPlayerMessage, TabPlayerModel } from "./state.ts";
@@ -100,6 +101,30 @@ const CopyConnect = Command.make("CopyConnect", {}, () =>
   ),
 );
 
+/** Reads the measures the address names, such as #m3 or #m3-5, so a reload opens the study view again. */
+export const ReadStudyAddress = Command.make("ReadStudyAddress", {}, () =>
+  Effect.sync(() => {
+    const [, first, last] = /^#m(\d+)(?:-(\d+))?$/.exec(location.hash) ?? [];
+
+    return first === undefined
+      ? Component.noop
+      : TabPlayerMessage.ReadStudyAddress({
+          from: Number(first) - 1,
+          to: Number(last ?? first) - 1,
+        });
+  }),
+);
+
+/** Puts the study view's measures in the address, or takes them out for an empty one, without a new history entry. */
+export const WriteStudyAddress = Command.make(
+  "WriteStudyAddress",
+  { args: { hash: Schema.String } },
+  ({ hash }) =>
+    Effect.sync(() =>
+      history.replaceState(null, "", `${location.pathname}${location.search}${hash}`),
+    ).pipe(Effect.as(Component.noop)),
+);
+
 // ---------------------------------------------------------------------------
 // Keys
 // ---------------------------------------------------------------------------
@@ -113,10 +138,11 @@ const single = new Set([
 
 /**
  * The keys the page answers to anywhere: history, the History panel and the command bar always; the rest unless
- * typing or already taken. Enter and Backspace only while a take is auditioned, so they keep their usual jobs.
+ * typing or already taken. Backspace only while a take is auditioned, and Enter while one is or a passage is selected
+ * (it opens the study view), so they keep their usual jobs.
  */
 const keyMessage =
-  (auditioning: boolean) =>
+  (auditioning: boolean, selecting: boolean) =>
   (press: KeyPress & { readonly editable: boolean; readonly defaultPrevented: boolean }) => {
     if (press.defaultPrevented) {
       return undefined;
@@ -140,7 +166,9 @@ const keyMessage =
     if (press.editable || press.ctrl || press.meta || press.alt) {
       return undefined;
     }
-    const takeKey = press.key === bindings.keys.keepTake || press.key === bindings.keys.discardTake;
+    const takeKey =
+      (press.key === bindings.keys.keepTake && !selecting) ||
+      press.key === bindings.keys.discardTake;
 
     return (single.has(press.key) && (!takeKey || auditioning)) ||
       bindings.tools.some((tool) => tool.match(press))
@@ -391,6 +419,49 @@ export const TabPlayer = TabPlayerDef.make({
     };
     const hear = (sound: SoundSettings) => $.evolve({ sound }).run(ApplySound.make({ sound }));
     const select = (span: Span | null) => $.evolve({ selected: span });
+    // The study view loops the measures it shows: playback jumps into them and stays, and what was looped comes back on close.
+    const measuresOf = (span: Span) => {
+      const resolved = piece && resolveSpan(drawnOf(piece).line, span);
+
+      return resolved && resolved !== "orphaned" ? resolved.measures : undefined;
+    };
+    const openStudy = (span: Span) => {
+      const seconds = shown && secondsOfSpan(shown.piece, span);
+      const measures = measuresOf(span);
+
+      if (!seconds || !measures) {
+        return toast("No such measure", true);
+      }
+      const address =
+        measures.from === measures.to
+          ? `#m${measures.from + 1}`
+          : `#m${measures.from + 1}-${measures.to + 1}`;
+
+      return (model.vamp ? stopVamp() : $)
+        .evolve({
+          study: span,
+          studyLoop: model.study ? model.studyLoop : model.loop,
+          studyNote: null,
+          loop: span,
+          popup: null,
+        })
+        .run(ControlPlayer.make({ control: Control.SetLoop({ loop: seconds }) }))
+        .run(ControlPlayer.make({ control: Control.Seek({ time: seconds[0] }) }))
+        .run(WriteStudyAddress.make({ hash: address }));
+    };
+    const closeStudy = () => {
+      const seconds = piece && model.studyLoop ? secondsOfSpan(piece, model.studyLoop) : undefined;
+
+      return $.evolve({ study: null, studyLoop: null, studyNote: null, loop: model.studyLoop })
+        .run(ControlPlayer.make({ control: Control.SetLoop({ loop: seconds ?? null }) }))
+        .run(WriteStudyAddress.make({ hash: "" }));
+    };
+    const stepStudy = (by: number) => {
+      const measures = model.study ? measuresOf(model.study) : undefined;
+      const next = piece && measures && spanOfMeasures(piece, measures.from + by, measures.to + by);
+
+      return next ? openStudy(next) : $;
+    };
     const perform = (intent: Intent, target: BeatRange | null) => {
       const span = piece && target ? (spanOfBeats(piece, target) ?? null) : selected;
 
@@ -422,12 +493,18 @@ export const TabPlayer = TabPlayerDef.make({
         const alive = (span: Span | null) =>
           span && next && beatsOfSpan(next, span) ? span : null;
 
-        return $.evolve({
+        const synced = $.evolve({
           ...view,
           selected: alive(selected),
           loop: alive(model.loop),
+          study: alive(model.study),
+          studyLoop: alive(model.studyLoop),
+          studyNote: alive(model.study) ? model.studyNote : null,
           audition: view.takes.some((take) => take.id === model.audition) ? model.audition : null,
         });
+
+        // The first look at the piece reopens the study view the address names.
+        return model.piece === null && next ? synced.run(ReadStudyAddress.make()) : synced;
       },
       Noticed: ({ text }) => toast(text, true),
       ResizedFrame: ({ width }) => $.evolve({ width }),
@@ -502,19 +579,30 @@ export const TabPlayer = TabPlayerDef.make({
               ? stopVamp()
               : $.run(ControlPlayer.make({ control: Control.Toggle() }));
           case keys.stepForward.toLowerCase():
-            return takes
-              ? cycle(1)
-              : $.run(ControlPlayer.make({ control: Control.Step({ by: 1 }) }));
+            return model.study
+              ? stepStudy(1)
+              : takes
+                ? cycle(1)
+                : $.run(ControlPlayer.make({ control: Control.Step({ by: 1 }) }));
           case keys.stepBack.toLowerCase():
-            return takes
-              ? cycle(-1)
-              : $.run(ControlPlayer.make({ control: Control.Step({ by: -1 }) }));
+            return model.study
+              ? stepStudy(-1)
+              : takes
+                ? cycle(-1)
+                : $.run(ControlPlayer.make({ control: Control.Step({ by: -1 }) }));
+          // Enter keeps the take on audition; else it opens the study view on the selection.
           case keys.keepTake.toLowerCase():
-            return keep();
+            return model.audition !== null ? keep() : selected ? openStudy(selected) : model;
           case keys.discardTake.toLowerCase():
             return model.audition === null ? model : discard(model.audition);
           case keys.clearSelection.toLowerCase():
-            return model.audition !== null ? endAudition() : model.vamp ? stopVamp() : select(null);
+            return model.study
+              ? closeStudy()
+              : model.audition !== null
+                ? endAudition()
+                : model.vamp
+                  ? stopVamp()
+                  : select(null);
           case keys.vamp:
             return range ? vampAt(range.from) : $.run(VampAtCursor.make({}));
           case keys.loopSelection:
@@ -562,6 +650,25 @@ export const TabPlayer = TabPlayerDef.make({
         $.evolve({ loop: null }).run(
           ControlPlayer.make({ control: Control.SetLoop({ loop: null }) }),
         ),
+      ClickedStudyMeasure: ({ measure }) => {
+        const span = piece && spanOfMeasures(piece, measure, measure);
+
+        return span ? openStudy(span) : model;
+      },
+      ReadStudyAddress: ({ from, to }) => {
+        const span = piece && spanOfMeasures(piece, from, to);
+
+        return span ? openStudy(span) : model;
+      },
+      SteppedStudy: ({ by }) => stepStudy(by),
+      ClosedStudy: () => closeStudy(),
+      ClickedStudyNote: ({ beat, string }) =>
+        $.evolve({
+          studyNote:
+            model.studyNote?.beat === beat && model.studyNote.string === string
+              ? null
+              : { beat, string },
+        }),
       ClickedTake: ({ take }) => audition(take ?? takesFor(model)[0]?.id ?? null),
       ClickedTakeLink: ({ take }) => {
         const found = model.takes.find((each) => each.id === take);
@@ -679,9 +786,13 @@ export const TabPlayer = TabPlayerDef.make({
     });
   },
   subscriptions: ({ model, props }) => [
-    HtmlSubscription.onDocument("keydown", keyMessage(model.audition !== null), {
-      preventDefault: true,
-    }),
+    HtmlSubscription.onDocument(
+      "keydown",
+      keyMessage(model.audition !== null, model.selected !== null),
+      {
+        preventDefault: true,
+      },
+    ),
     // Space also clicks a focused button on keyup; the player takes it instead.
     HtmlSubscription.onDocument(
       "keyup",
@@ -856,6 +967,10 @@ export const TabPlayer = TabPlayerDef.make({
               tuning: drawn?.tuning ?? [],
             }),
           ),
+        model.study !== null &&
+          shown &&
+          drawn &&
+          Study(h, { model, piece: shown.piece, score: drawn.score, tuning: drawn.tuning }),
         CommandBar(h, model, label),
         label !== undefined && Takes(h, { label, takes, audition: model.audition }),
         Thread(h, model),

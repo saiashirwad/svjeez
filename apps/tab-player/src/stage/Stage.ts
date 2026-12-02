@@ -23,6 +23,8 @@ export type TabFact =
   | { readonly _tag: "Selected"; readonly range: Range }
   | { readonly _tag: "Clicked" }
   | { readonly _tag: "ChordClicked"; readonly beat: number }
+  /** A measure's expand icon or a double click on it asks for the study view; `measure` counts from 0. */
+  | { readonly _tag: "StudyAsked"; readonly measure: number }
   | { readonly _tag: "ContextClicked"; readonly range: Range | null };
 
 const TabArgs = {
@@ -271,6 +273,23 @@ const chordIdOf = (timeline: Timeline, beat: number) => {
   return at && first ? `chord.${at.measure}.${beat - first.index}` : undefined;
 };
 
+/** Where the tab's measure icon sits over a measure: above its staff, at its right end. */
+const ICON = 22;
+
+/** The measure under a point of the drawing, a little above and below its staff too, where chord symbols sit. */
+const measureAt = (timeline: Timeline, [x, y]: readonly [number, number]) =>
+  timeline.measures.find((measure) => {
+    const line = timeline.lines[measure.line];
+
+    return (
+      line !== undefined &&
+      x >= measure.left &&
+      x <= measure.right &&
+      y >= line.top - 2 * ICON &&
+      y <= line.bottom + ICON
+    );
+  });
+
 /** A press on a chord symbol vamps on it, a drag selects beats, a click puts the cursor there, and a right click says what the menu acts on. */
 const listen = (
   node: HTMLElement,
@@ -354,6 +373,58 @@ const listen = (
   const cancel = () => {
     gesture = undefined;
   };
+  // The measure under the pointer shows an expand icon at its top right; it and a double click open the study view.
+  const stack = node.querySelector(".stack");
+  const study = document.createElement("button");
+  let hovered: number | undefined;
+  study.className = "study-open";
+  study.hidden = true;
+  study.type = "button";
+  study.title = "Study this measure";
+  study.setAttribute("aria-label", "Study this measure");
+  study.innerHTML =
+    '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9"/></svg>';
+  stack?.append(study);
+  const hover = (event: PointerEvent) => {
+    const hit = pointOf(event);
+    const { drawing } = hit?.shown.args ?? {};
+    const measure = hit && drawing && measureAt(drawing.timeline, hit.at);
+    const line = measure && drawing?.timeline.lines[measure.line];
+    hovered = measure?.index;
+
+    if (!measure || !line || !drawing || !stack) {
+      study.hidden = true;
+
+      return;
+    }
+    const scale = stack.getBoundingClientRect().width / drawing.width;
+    study.style.left = `${(measure.right - ICON - 2) * scale}px`;
+    study.style.top = `${(line.top - ICON) * scale}px`;
+    study.hidden = false;
+  };
+  const leave = () => {
+    study.hidden = true;
+  };
+  const ask = () => {
+    if (hovered !== undefined) {
+      report({ _tag: "StudyAsked", measure: hovered });
+    }
+  };
+  const doubleClick = (event: MouseEvent) => {
+    const hit = pointOf(event);
+    const measure = hit && measureAt(hit.shown.args.drawing.timeline, hit.at);
+
+    if (measure) {
+      report({ _tag: "StudyAsked", measure: measure.index });
+    }
+  };
+  // A press on the icon is not a press on the tab.
+  study.addEventListener("pointerdown", (event) => event.stopPropagation());
+  study.addEventListener("pointerup", (event) => event.stopPropagation());
+  study.addEventListener("click", ask);
+  node.addEventListener("pointermove", hover);
+  node.addEventListener("pointerleave", leave);
+  node.addEventListener("dblclick", doubleClick);
   node.addEventListener("contextmenu", context);
   node.addEventListener("pointerdown", down);
   node.addEventListener("pointermove", move);
@@ -361,6 +432,10 @@ const listen = (
   node.addEventListener("pointercancel", cancel);
 
   return () => {
+    study.remove();
+    node.removeEventListener("pointermove", hover);
+    node.removeEventListener("pointerleave", leave);
+    node.removeEventListener("dblclick", doubleClick);
     node.removeEventListener("contextmenu", context);
     node.removeEventListener("pointerdown", down);
     node.removeEventListener("pointermove", move);
