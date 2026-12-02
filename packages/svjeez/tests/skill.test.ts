@@ -13,7 +13,7 @@ const packages = join(import.meta.dir, "../..");
 
 const moduleFiles = readdirSync(modulesDir).filter((name) => name.endsWith(".md"));
 
-const docs = ["SKILL.md", ...moduleFiles.map((name) => `modules/${name}`)];
+const docs = ["SKILL.md", "reference.md", ...moduleFiles.map((name) => `modules/${name}`)];
 
 const read = (file: string): string => readFileSync(join(root, file), "utf8");
 
@@ -162,8 +162,8 @@ describe("skill docs", () => {
     expect(skill.split("\n").length).toBeLessThanOrEqual(200);
   });
 
-  test("every value export of svjeez appears in SKILL.md", async () => {
-    const skill = read("SKILL.md");
+  test("every value export of svjeez appears in SKILL.md or reference.md", async () => {
+    const skill = read("SKILL.md") + read("reference.md");
     const names = Object.keys(await import("svjeez")).filter((name) => name !== "default");
 
     expect(names.length).toBeGreaterThan(40);
@@ -207,8 +207,9 @@ describe("skill docs", () => {
     expect(modules.size).toBeGreaterThanOrEqual(10);
   });
 
-  test("every check code is documented in SKILL.md, and only those", () => {
-    const skill = /\n## Check rule codes\n([\s\S]*?)(?:\n## |$)/.exec(read("SKILL.md"))?.[1] ?? "";
+  test("every check code is documented in reference.md, and only those", () => {
+    const skill =
+      /\n## Check rule codes\n([\s\S]*?)(?:\n## |$)/.exec(read("reference.md"))?.[1] ?? "";
 
     const known = Object.keys(RULES).sort();
     expect(codesOfEveryCheckCodeIsDocumentedInSKILLMdAnd(skill).sort()).toEqual(known);
@@ -223,7 +224,7 @@ describe("skill docs", () => {
     const everyHelp = [usage, ...commands.map((command) => help(command, "--help"))].join("\n");
 
     // init and browser belong to the standalone binary (@svjeez/bin), not to this CLI.
-    const skill = read("SKILL.md")
+    const skill = (read("SKILL.md") + read("reference.md"))
       .split("\n")
       .filter((line) => !line.includes("@svjeez/bin"))
       .join("\n");

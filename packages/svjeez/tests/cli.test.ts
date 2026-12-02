@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LaneReport } from "svjeez/render";
@@ -29,6 +37,7 @@ test("svjeez skill --install copies svjeez and svjeez-taste with their examples,
   }
   expect(readFileSync(join(dir, "svjeez/SKILL.md"), "utf8")).toBe(skill);
   expect(readFileSync(join(dir, "svjeez-taste/SKILL.md"), "utf8")).toBe(tasteSkill);
+  expect(existsSync(join(dir, "svjeez/reference.md"))).toBe(true);
 
   for (const folder of ["examples", "modules"]) {
     const shipped = readdirSync(join(import.meta.dir, "../skills/svjeez", folder)).sort();
