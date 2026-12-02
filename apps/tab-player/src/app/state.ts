@@ -159,7 +159,6 @@ export const TabPlayerModel = Schema.Struct({
   /** Whether the Cmd-K input is open, and what is typed in it. */
   asking: Schema.Boolean,
   askText: Schema.String,
-  threadOpen: Schema.Boolean,
   notes: Schema.Array(Note),
   text: TextDraft,
 });
@@ -274,7 +273,6 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   UpdatedAskText: { text: Schema.String },
   PressedAskKey: Key,
   BlurredAskField: {},
-  ClickedThreadFold: {},
   /** A tab of the sidebar was clicked, on its header or the rail: the sidebar opens on it. */
   ClickedSideTab: { tab: SideTab },
   ClickedCollapseSide: {},
@@ -343,7 +341,6 @@ export const initialModel = (pieceId: string): TabPlayerModel => ({
   menu: { open: false, target: null, query: "" },
   asking: false,
   askText: "",
-  threadOpen: false,
   notes: [],
   text: { span: null, text: "", error: null },
 });

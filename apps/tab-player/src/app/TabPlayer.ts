@@ -18,12 +18,11 @@ import type { SoundSettings } from "../../model/sound.ts";
 import { presetOf, withPreset, withSource } from "../audio/settings.ts";
 import { ApplySound, PlayPhrase, PlayVamp, storedSound } from "../audio/Sound.ts";
 import { chordAt, vampAfter } from "../audio/vamp.ts";
-import { CommandBar } from "../bar/CommandBar.ts";
 import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { Takes } from "../bar/Takes.ts";
+import { Agent, CONNECT_AGENT } from "../side/Agent.ts";
 import { Practice } from "../side/Practice.ts";
 import { Sidebar } from "../side/Sidebar.ts";
-import { CONNECT_AGENT, Thread } from "../bar/Thread.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
 import { Connection, SendMessage, SubmitOps } from "../connection/Connection.ts";
 import type { EditRefused } from "../doc/errors.ts";
@@ -438,9 +437,8 @@ export const TabPlayer = TabPlayerDef.make({
         text,
         ...(selected && { span: selected }),
       }).evolve({
-        asking: false,
         askText: "",
-        threadOpen: true,
+        side: { ...model.side, open: true, tab: "agent" },
       });
     const retune = (notes: string) => {
       const tuning = Result.try(() => tuningPitches(words(notes)));
@@ -652,7 +650,7 @@ export const TabPlayer = TabPlayerDef.make({
       ToggledSoundMute: () => hear({ ...model.sound, muted: !model.sound.muted }),
       PressedKey: (press) => {
         if (bindings.commandBar(press)) {
-          return $.evolve({ asking: true });
+          return $.evolve({ asking: true, side: { ...model.side, open: true, tab: "agent" } });
         }
         if (bindings.history(press)) {
           // The history opens beside the sidebar's Practice tab, which has its row.
@@ -821,7 +819,8 @@ export const TabPlayer = TabPlayerDef.make({
         seq === model.seq
           ? model
           : send({ _tag: "JumpTo", opId: crypto.randomUUID(), group: crypto.randomUUID(), seq }),
-      ClickedAsk: () => $.evolve({ asking: true }),
+      ClickedAsk: () =>
+        $.evolve({ asking: true, side: { ...model.side, open: true, tab: "agent" } }),
       UpdatedAskText: ({ text: typed }) => $.evolve({ askText: typed }),
       PressedAskKey: ({ key }) =>
         key === "Escape"
@@ -830,7 +829,6 @@ export const TabPlayer = TabPlayerDef.make({
             ? model
             : say(model.askText.trim()),
       BlurredAskField: () => $.evolve({ asking: false }),
-      ClickedThreadFold: () => $.evolve({ threadOpen: !model.threadOpen }),
       ClickedSideTab: ({ tab }) => $.evolve({ side: { ...model.side, open: true, tab } }),
       ClickedCollapseSide: () => $.evolve({ side: { ...model.side, open: false } }),
       ClickedCopyConnect: () => $.run(CopyConnect.make()),
@@ -1062,18 +1060,7 @@ export const TabPlayer = TabPlayerDef.make({
               onEmit: { Applied: ({ sound }) => TabPlayerMessage.AppliedDrill({ sound }) },
             }),
         }),
-      agent: () =>
-        h.div
-          .class("side-section")
-          .children(
-            h.p
-              .class("muted", "note")
-              .children(
-                model.agents.length === 0
-                  ? "No agent connected."
-                  : `Connected: ${model.agents.map((agent) => agent.name).join(", ")}`,
-              ),
-          ),
+      agent: () => Agent(h, model, label),
     };
 
     return h.div
@@ -1171,9 +1158,7 @@ export const TabPlayer = TabPlayerDef.make({
             main: drawing,
             staff: Option.getOrUndefined(AsyncResult.value(h.queries.study)),
           }),
-        CommandBar(h, model, label),
         label !== undefined && Takes(h, { label, takes, audition: model.audition }),
-        Thread(h, model),
       );
   },
 });

@@ -1111,76 +1111,11 @@ kbd {
   color: var(--muted);
 }
 
-/* The Cmd-K input, and the thread of what was sent to agents. */
-.cmdk {
-  position: fixed;
-  top: 18vh;
-  left: 50%;
-  z-index: 20;
-  width: min(520px, calc(100vw - 48px));
-  transform: translateX(-50%);
-  padding: 6px;
-  animation: cm-in 100ms ease-out;
-}
-.cmdk-input {
-  width: 100%;
-  height: 36px;
-  padding: 0 var(--pad);
-  border: 0;
-  background: transparent;
-  outline: none;
-  font-size: 14px;
-}
-.thread {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 10;
-  width: 300px;
-  gap: 0;
-  padding: 0;
-}
-.thread-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--h);
-  width: 100%;
-  height: 36px;
-  padding: 0 var(--pad) 0 12px;
-  border: 0;
-  background: transparent;
-  font-weight: 500;
-  cursor: pointer;
-}
-.thread-head .muted {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 400;
-}
-.thread-head .icon {
-  color: var(--muted);
-  transition: transform var(--ease);
-}
-.thread-head[aria-expanded="true"] .icon {
-  transform: rotate(180deg);
-}
-.thread-scroll {
-  display: flex;
-  flex-direction: column-reverse;
-  max-height: 280px;
-  overflow: auto;
-  border-top: 1px solid var(--hair);
-}
+/* The thread of what was said to agents, in the sidebar's Agent tab. */
 .thread-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 10px;
 }
 .thread-ask p {
   margin: 0;
@@ -1200,64 +1135,6 @@ kbd {
 }
 .thread-ask[data-status="done"] .agent {
   color: var(--text);
-}
-/* No agent yet: a pill at the bottom right, opening to the command that connects one. */
-.connect-pill {
-  position: fixed;
-  right: 16px;
-  bottom: calc(var(--foot-h) + 12px);
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--hair);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  color: var(--text);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background var(--ease);
-}
-.connect-pill:hover {
-  background: var(--raised);
-}
-.connect-pill .dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-.thread.connect {
-  width: 360px;
-}
-.connect-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-top: 1px solid var(--hair);
-}
-.connect-body p {
-  margin: 0;
-  line-height: 1.45;
-}
-.connect-body pre {
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--hair);
-  border-radius: var(--radius);
-  background: var(--background);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-.connect-body code {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 11.5px;
-  line-height: 1.5;
 }
 .thread-ask .agent.failed {
   color: color-mix(in srgb, var(--red) 85%, var(--muted));
@@ -2999,4 +2876,68 @@ button.row:hover {
 }
 .side-block .side-row + .side-row {
   margin-top: 4px;
+}
+
+/* The Agent tab: who is connected and how to connect, the thread, and the ask input fixed along its bottom. */
+.side-agent {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.side-agent > .side-block {
+  border-bottom: 1px solid var(--hair);
+}
+.side-agent .side-row .dot {
+  position: static;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+.side-agent .side-row .dot.on {
+  border-color: var(--root);
+  background: var(--root);
+}
+.side-agent .side-block > * + * {
+  margin-top: 8px;
+}
+.side-agent .connect {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  background: var(--surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.side-agent .connect code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.side-thread {
+  flex: 1;
+  border-bottom: 0;
+}
+.side-ask {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 16px 12px;
+  background: var(--background);
+  border-top: 1px solid var(--hair);
+}
+.side-ask-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  background: var(--background);
+  outline: none;
+  transition: border-color var(--ease);
+}
+.side-ask-input:focus {
+  border-color: var(--border);
 }

@@ -233,7 +233,7 @@ describe("the player", () => {
       s.resolve(SubmitOps, Component.noop);
     }).pipe(Effect.scoped, Effect.runPromise));
 
-  test("asking with no agent connected opens the thread on how to connect one", () =>
+  test("asking with no agent connected opens the Agent tab, on how to connect one", () =>
     Effect.gen(function* () {
       const s = yield* start();
 
@@ -243,7 +243,7 @@ describe("the player", () => {
       expect(argsOf(s, "connection/SendMessage")).toMatchObject({
         message: { _tag: "Say", text: "make it bebop" },
       });
-      expect(s.model.threadOpen).toBe(true);
+      expect(s.model.side).toMatchObject({ open: true, tab: "agent" });
       expect(s.model.notes).toEqual([]);
       s.resolve(SendMessage, Component.noop);
     }).pipe(Effect.scoped, Effect.runPromise));
