@@ -36,6 +36,8 @@ const CURVES = {
   pop: ease.pop,
   hold: ease.hold,
   steps3: ease.steps(3),
+  straight: (progress: number) => progress,
+  twice: (progress: number) => Math.min(1, 2 * progress),
 } satisfies Record<string, Curve | undefined>;
 
 type CurveName = keyof typeof CURVES;
@@ -486,6 +488,131 @@ test("every @keyframes is well-formed and nothing unwritable is written", () => 
         }
       }
     }),
+  );
+});
+
+// ---------------------------------------------------------------- runs the emitter thins
+
+/**
+ * A run of keys the emitter writes as one segment: to()s of one slope, a curve function that is straight (or straight
+ * in two pieces), holds evenly spaced in time and value. "bent" is a run of to()s with one key off the line, which the
+ * emitter must keep.
+ */
+interface RunSpec {
+  readonly kind: "chain" | "straight" | "twice" | "stairs" | "bent";
+  /** Ticks before the run starts. */
+  readonly wait: number;
+  readonly count: number;
+  /** Ticks each key of the run takes. */
+  readonly ticks: number;
+  readonly slope: number;
+}
+
+const runOf: fc.Arbitrary<RunSpec> = fc.record({
+  kind: fc.constantFrom("chain", "straight", "twice", "stairs", "bent"),
+  wait: fc.integer({ min: 0, max: 4 }),
+  count: fc.integer({ min: 2, max: 12 }),
+  ticks: fc.integer({ min: 1, max: 3 }),
+  slope: fc.integer({ min: -3, max: 3 }),
+});
+
+const RUN_TICKS = 4 + 12 * 3 + 1;
+
+const runTrack = <T>(run: RunSpec, at: (step: number) => T): Track<T> => {
+  // SAFETY: Goal<T> is T for a number and T | Anchor for a point; no anchors are made here.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const goal = (step: number) => at(step) as never;
+  const start = run.wait * TICK;
+  const each = run.ticks * TICK;
+
+  return run.kind === "straight" || run.kind === "twice"
+    ? track(at(0)).to(goal(run.count), span(start, run.count * each), { curve: CURVES[run.kind] })
+    : Array.from({ length: run.count }, (_, index) => index + 1).reduce(
+        (made, step) =>
+          made.to(goal(step), span(start + (step - 1) * each, each), {
+            curve: run.kind === "stairs" ? ease.hold : ease.linear,
+          }),
+        track(at(0)),
+      );
+};
+
+/** One rect per run set: its offset, rotate, scale and opacity each follow a run. */
+const runScene = (nodes: ReadonlyArray<ReadonlyArray<RunSpec>>, loop: boolean): Model.Scene => {
+  const value = (run: RunSpec, base: number, unit: number) => (step: number) =>
+    base +
+    run.slope * unit * step +
+    (run.kind === "bent" && step === Math.floor(run.count / 2) ? unit * 0.3 : 0);
+
+  return scene({ size: [240, 160], duration: RUN_TICKS * TICK, loop, title: "runs" }, () =>
+    nodes.map(([offset, rotate, scale, opacity], index) =>
+      shape({
+        id: "r" + index,
+        fill: "#3366cc",
+        geometry: rect(40, 30),
+        ...(offset && {
+          offset: runTrack<Vec>(offset, (step) => {
+            const x = value(offset, 60, 7)(step);
+
+            return [x, 40 + x / 2];
+          }),
+        }),
+        ...(rotate && { rotate: runTrack(rotate, value(rotate, 0, 9)) }),
+        ...(scale && { scale: runTrack(scale, value(scale, 1, 0.03)) }),
+        ...(opacity && { opacity: runTrack(opacity, value(opacity, 0.5, 0.01)) }),
+      }),
+    ),
+  );
+};
+
+test("long straight and evenly stepped runs are written in few stops, and play as the model says", () => {
+  // Printed values are off by half a digit and thinning may add half a digit more: far below these.
+  const tight = { corner: 0.1, alpha: 0.0015 };
+  const hair = RUN_TICKS * TICK * 1e-4;
+  const moments = Array.from({ length: RUN_TICKS * 8 }, (_, index) => (index * TICK) / 8 + 0.0123);
+  const edges = Array.from({ length: RUN_TICKS - 1 }, (_, index) => (index + 1) * TICK).flatMap(
+    (t) => [t - hair, t + hair],
+  );
+
+  holds(
+    fc.property(
+      fc.array(fc.array(runOf, { minLength: 1, maxLength: 4 }), { minLength: 1, maxLength: 3 }),
+      fc.boolean(),
+      (nodes, loop) => {
+        const model = runScene(nodes, loop);
+        const svg = emitSvg(model, { ids: true });
+        const played = interpret(svg);
+        const ids = shapesOf(model).map((node) => node.id ?? "");
+
+        for (const t of [...moments, ...edges]) {
+          const [expected, actual] = [modelAt(model, t), svgAt(played, ids, t)];
+
+          for (const id of ids) {
+            const off = apart(expected.get(id)!, actual.get(id)!);
+
+            if (!(off.corner <= tight.corner && off.alpha <= tight.alpha)) {
+              throw new Error(
+                id +
+                  " at " +
+                  t +
+                  "s is " +
+                  off.corner +
+                  " units, " +
+                  off.alpha +
+                  " alpha off.\n" +
+                  svg,
+              );
+            }
+          }
+        }
+
+        for (const [name, frames] of played.keyframes) {
+          // A run is at most 4 stops (its start, a stop just before a hold ends, its end, 100%); a bent one 4 more.
+          if (frames.length > 10) {
+            throw new Error("@keyframes " + name + " has " + frames.length + " stops.\n" + svg);
+          }
+        }
+      },
+    ),
   );
 });
 
