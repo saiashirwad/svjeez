@@ -110,7 +110,7 @@ const title = (size: number, sub: string) =>
   group([
     text(
       {
-        font: serif,
+        font: "serif",
         size,
         at: [320, 180],
         anchor: "center",
@@ -121,7 +121,6 @@ const title = (size: number, sub: string) =>
     ),
     text(
       {
-        font: geist,
         size: 10,
         at: [320, 180 + size * 0.75],
         anchor: "center",
@@ -134,6 +133,7 @@ const title = (size: number, sub: string) =>
 
 export default scene(
   {
+    fonts: { sans: geist, serif },
     size: [640, 360],
     duration,
     title: "Northbound, a film in six stills",
@@ -187,7 +187,7 @@ export default scene(
                 [
                   text(
                     {
-                      font: serif,
+                      font: "serif",
                       size: 18,
                       at: [320, bar + frame.height + bar / 2],
                       anchor: "center",

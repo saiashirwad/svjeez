@@ -38,7 +38,7 @@ const keycap = ({ label, held }: { readonly label: string; readonly held: Span }
         .to(1, span(held.start, 0.08))
         .to(0, span(held.end - 0.08, 0.08)),
     }),
-    text({ font: mono, size: 14, at: [24, 25], anchor: "baseline", fill: theme.text }, label),
+    text({ size: 14, at: [24, 25], anchor: "baseline", fill: theme.text }, label),
   ]);
 
 interface DesktopProps {
@@ -119,6 +119,7 @@ const desktop = ({ x, start, from, to }: DesktopProps): SceneElement => {
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [640, 300],
     duration: DURATION,
     title: "A clip",

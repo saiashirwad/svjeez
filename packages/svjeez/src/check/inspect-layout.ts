@@ -282,9 +282,9 @@ export const missingGlyphs = (survey: Survey): void => {
 
       add(survey, {
         code: "missing-glyph",
-        severity: "error",
+        severity: "warning",
         key: node.key,
-        message: `${spoken(node)} uses ${shown.join(", ")}, which ${face} has no glyph for, so each target draws something different there.`,
+        message: `${spoken(node)} uses ${shown.join(", ")}, which ${face} has no glyph for, so the viewer draws ${shown.length === 1 ? "it" : "them"} in its own system font, sized by an estimate.`,
         fix: "Load a face that has these characters, or write the text without them.",
       });
     }

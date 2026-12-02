@@ -1,7 +1,7 @@
 /** The same pelican rig in four surface treatments, side by side, for choosing textures. */
 import { blur, displace, ellipse, group, rect, scene, shape, text } from "svjeez";
 import type { Child, SceneElement, Vec } from "svjeez";
-import { H, W, mono } from "./kit";
+import { fonts, H, W } from "./kit";
 import { engraving, risoBlue, risoPink, studio, watercolor } from "./looks";
 import { pelican } from "./rig";
 import { coldPress, granulation, laidPaper, risoPaper, studioSweep } from "./textures";
@@ -29,7 +29,7 @@ const panel = (
   group({ offset: at, clip: rect(PW, PH) }, [
     paper,
     children,
-    text({ font: mono, size: 11, letterSpacing: 1.5, fill: ink, at: [18, 26] }, label),
+    text({ font: "mono", size: 11, letterSpacing: 1.5, fill: ink, at: [18, 26] }, label),
   ]);
 
 /** The rig, scaled to the panel and stood on its ground line. */
@@ -37,7 +37,7 @@ const rider = (child: SceneElement): SceneElement =>
   group({ offset: [PW / 2 - 14, GROUND], scale: SCALE, origin: "own" }, child);
 
 export default scene(
-  { size: [W, H], duration: 2, title: "Claude Pelican 1: texture lab", loop: true },
+  { fonts, size: [W, H], duration: 2, title: "Claude Pelican 1: texture lab", loop: true },
   () =>
     group([
       panel({ at: [0, 0], paper: studioSweep({ w: PW, h: PH }), label: "STUDIO", ink: "#5A5247" }, [

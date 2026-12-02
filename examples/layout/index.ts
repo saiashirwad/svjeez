@@ -51,9 +51,9 @@ const card = ({ handle, title, dot, when, drift }: CardProps, body: string): Sce
     [
       stack({ direction: "row", gap: 8, align: "center" }, [
         shape({ geometry: circle(4), fill: dot }),
-        text({ font: mono, size: 13, fill: theme.text }, title),
+        text({ size: 13, fill: theme.text }, title),
       ]),
-      text({ font: sans, size: 12.5, lineHeight: 1.4, width: TEXT, fill: theme.muted }, body),
+      text({ font: "body", size: 12.5, lineHeight: 1.4, width: TEXT, fill: theme.muted }, body),
     ],
   );
 
@@ -64,6 +64,7 @@ const third = span(0.3 + 2 * 0.25, 0.5);
 
 export default scene(
   {
+    fonts: { sans: mono, body: sans },
     size: [640, 300],
     duration: 7,
     title: "Layout",
@@ -110,7 +111,7 @@ export default scene(
       align(
         { place: "bottom", inset: 22 },
         text(
-          { font: mono, size: 11, fill: theme.border },
+          { size: 11, fill: theme.border },
           "each arrow is attached to two cards' edges, not to coordinates",
         ),
       ),

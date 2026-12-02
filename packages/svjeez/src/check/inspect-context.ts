@@ -13,8 +13,12 @@ export const RULES = {
   "off-canvas": "Outside the canvas at every time, or cut by its edge at rest.",
   "text-overflow": "Text past the canvas at rest, or a line wider than the width it wraps to.",
   overlap: "Two texts drawn over each other while both are fully shown.",
-  "missing-glyph": "Characters the text's face has no glyph for.",
+  "missing-glyph": "Characters the text's face has no glyph for, drawn in the system font stack.",
   "whole-font": "A font embedded whole, because it could not be subset to the glyphs drawn.",
+  "subset-dropped":
+    "A subset font that leaves out contextual alternates or mark positioning the text could meet.",
+  "heavy-fonts": "The embedded fonts together weigh more than 60 KB.",
+  "estimated-widths": "Text set in the system font stack, whose widths svjeez can only estimate.",
   "low-contrast": "Text or a thin line too close in color to the flat color behind it.",
   "loop-seam": "A looping scene jumps when it starts again.",
   "visible-at-zero": "Shown at 0s and cut straight back in, or filled while its stroke draws in.",

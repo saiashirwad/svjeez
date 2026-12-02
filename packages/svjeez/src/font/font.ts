@@ -106,6 +106,45 @@ const hash = (bytes: Uint8Array): string => {
   return (h >>> 0).toString(36);
 };
 
+/** Which system stack an unmeasured font is laid out like. */
+type Estimate = "sans" | "serif" | "mono";
+
+const NARROW = new Set(Array.from("iljtfI.,:;'|!()[]`"));
+const WIDE = new Set(Array.from("mwMW@%"));
+const DRAWS_NOTHING = /^[\s\p{Cc}\p{Cf}\u{FE00}-\u{FE0F}]$/u;
+
+/** A character's advance as a fraction of the size, for a face svjeez has no file for. */
+const estimatedEm = (char: string, kind: Estimate): number => {
+  const code = char.codePointAt(0) ?? 0;
+
+  if (code >= 0x2e_80) {
+    return 1;
+  }
+
+  if (kind === "mono") {
+    return 0.6;
+  }
+  const scale = kind === "serif" ? 0.94 : 1;
+
+  if (char === " ") {
+    return 0.28 * scale;
+  }
+
+  if (NARROW.has(char)) {
+    return 0.3 * scale;
+  }
+
+  if (WIDE.has(char)) {
+    return 0.86 * scale;
+  }
+
+  if (/\p{Lu}/u.test(char)) {
+    return 0.68 * scale;
+  }
+
+  return (/\d/.test(char) ? 0.56 : 0.54) * scale;
+};
+
 const UNREAD: Metrics = { unitsPerEm: 1, ascent: 0.8, descent: 0.2, lineGap: 0 };
 
 export type FontBytes = Uint8Array | ArrayBuffer;
@@ -157,7 +196,7 @@ export class Font {
   #typesetter: Typesetter | undefined;
   readonly #embeds = new Map<
     string,
-    { readonly href: `data:${string}`; readonly reason?: string }
+    { readonly href: `data:${string}`; readonly reason?: string; readonly dropped?: string }
   >();
   #family: string | undefined;
   #weight: number | undefined;
@@ -170,14 +209,17 @@ export class Font {
   #href: `data:${string}` | undefined;
   readonly #metrics: Metrics | undefined;
   readonly #options: FontOptions;
+  readonly #estimate: Estimate | undefined;
 
   constructor(
     bytes: Uint8Array | (() => FontBytes),
     format: FontKind | undefined,
     options: FontOptions,
+    estimate?: Estimate,
   ) {
     fontValues.add(this);
     this.#options = options;
+    this.#estimate = estimate;
     this.#metrics = options.metrics && { unitsPerEm: 1, lineGap: 0, ...options.metrics };
     this.subset = options.subset ?? true;
     this.ligatures = options.ligatures ?? true;
@@ -299,7 +341,29 @@ export class Font {
   get measurable(): boolean {
     this.#ensure();
 
-    return this.#sfnt !== undefined;
+    return this.#sfnt !== undefined || this.#estimate !== undefined;
+  }
+
+  /** Whether widths are a guess: this is a role's system font stack, which has no file to read. */
+  get estimated(): boolean {
+    return this.#estimate !== undefined;
+  }
+
+  /** Each character's advance at `size`, from the file, or a guess for a system stack and for a character the file lacks. */
+  #advanceList(text: string, size: number, what: string): Array<number> {
+    if (this.#estimate !== undefined) {
+      const kind = this.#estimate;
+
+      return Array.from(text, (char) => estimatedEm(char, kind) * size);
+    }
+    const scale = size / this.metrics.unitsPerEm;
+    const kind = this.fallback.includes("monospace") ? "mono" : "sans";
+
+    return this.#typeset(text, what).map((glyph) =>
+      glyph.glyph === 0 && !DRAWS_NOTHING.test(glyph.chars)
+        ? estimatedEm(glyph.chars, kind) * size
+        : glyph.advance * scale,
+    );
   }
 
   #readable(what: string): Sfnt {
@@ -325,7 +389,9 @@ export class Font {
 
   #embedEntry(
     texts: ReadonlyArray<string>,
-  ): { readonly href: `data:${string}`; readonly reason?: string } | undefined {
+  ):
+    | { readonly href: `data:${string}`; readonly reason?: string; readonly dropped?: string }
+    | undefined {
     this.#ensure();
     const font = this.#sfnt;
 
@@ -361,7 +427,10 @@ export class Font {
       const cut = subsetWithReason(this.#bytes, font, active, texts, this.ligatures);
 
       entry = cut.bytes
-        ? { href: `data:font/ttf;base64,${base64(cut.bytes)}` }
+        ? {
+            href: `data:font/ttf;base64,${base64(cut.bytes)}`,
+            ...(cut.dropped && { dropped: cut.dropped }),
+          }
         : { href: this.#href, ...(cut.reason && { reason: cut.reason }) };
       this.#embeds.set(key, entry);
     }
@@ -378,6 +447,11 @@ export class Font {
     return this.#embedEntry(texts)?.reason;
   }
 
+  /** What a subset leaves out of this font for `texts`, if it leaves anything a viewer's own shaping would have used. */
+  subsetDropped(texts: ReadonlyArray<string>): string | undefined {
+    return this.#embedEntry(texts)?.dropped;
+  }
+
   get metrics(): Metrics {
     if (this.#metrics) {
       return this.#metrics;
@@ -392,24 +466,25 @@ export class Font {
       return false;
     }
 
+    if (this.#estimate !== undefined) {
+      return true;
+    }
+
     this.#typesetter ??= typesetter(this.#readable("has()"), this.ligatures, this.features);
 
     return this.#typesetter.glyph(char) !== 0;
   }
 
   measure(text: string, size: number, options?: MeasureOptions): number {
-    const scale = size / this.metrics.unitsPerEm;
-    const glyphs = this.#typeset(text, "measure()");
+    const advances = this.#advanceList(text, size, "measure()");
     const letterSpacing = options?.letterSpacing ?? 0;
-    const base = glyphs.reduce((width, glyph) => width + glyph.advance * scale, 0);
+    const base = advances.reduce((width, advance) => width + advance, 0);
 
-    return base + (glyphs.length > 1 ? letterSpacing * (glyphs.length - 1) : 0);
+    return base + (advances.length > 1 ? letterSpacing * (advances.length - 1) : 0);
   }
 
   advances(text: string, size: number): Array<number> {
-    const scale = size / this.metrics.unitsPerEm;
-
-    return this.#typeset(text, "advances()").map((glyph) => glyph.advance * scale);
+    return this.#advanceList(text, size, "advances()");
   }
 
   get outlines(): boolean {
@@ -526,12 +601,13 @@ export const fontFaces = (value: FontValue, prefix = ""): FontFaces => {
       : [value.family, [value], value.fallback];
 
   const embedded = faces.some((font) => font.format !== "system");
+  const bare = !embedded && GENERIC.test(name.trim());
 
   return {
     family:
-      !embedded && GENERIC.test(name.trim())
+      bare && fallback.length === 1 && fallback[0] === "sans-serif"
         ? name.trim()
-        : [cssString((embedded ? prefix : "") + name), ...fallback].join(", "),
+        : [bare ? name.trim() : cssString((embedded ? prefix : "") + name), ...fallback].join(", "),
     faces: faces.map((font) => ({ name, font })),
   };
 };
@@ -545,7 +621,13 @@ export const fontFaceRule = (
     return "";
   }
   const reason = font.subsetSkipReason(texts);
-  const note = reason ? `/* subset-skip: ${reason.replaceAll("*/", "")} */` : "";
+  const dropped = font.subsetDropped(texts);
+
+  const note = reason
+    ? `/* subset-skip: ${reason.replaceAll("*/", "")} */`
+    : dropped
+      ? `/* subset-dropped: ${dropped.replaceAll("*/", "")} */`
+      : "";
 
   const features =
     font.features.length > 0
@@ -556,6 +638,40 @@ export const fontFaceRule = (
 };
 
 const SUPPORTED = Object.keys(FORMATS).join(", ");
+
+/** The system stacks behind `fonts: "system"`: nothing is embedded, and widths are estimated. */
+export const systemFonts = {
+  sans: new Font(
+    new Uint8Array(0),
+    "system",
+    {
+      family: "system-ui",
+      fallback: ["'Segoe UI'", "Roboto", "'Helvetica Neue'", "Arial", "sans-serif"],
+      metrics: { ascent: 0.92, descent: 0.24 },
+    },
+    "sans",
+  ),
+  serif: new Font(
+    new Uint8Array(0),
+    "system",
+    {
+      family: "ui-serif",
+      fallback: ["Georgia", "'Times New Roman'", "serif"],
+      metrics: { ascent: 0.92, descent: 0.24 },
+    },
+    "serif",
+  ),
+  mono: new Font(
+    new Uint8Array(0),
+    "system",
+    {
+      family: "ui-monospace",
+      fallback: ["'SF Mono'", "Menlo", "Consolas", "monospace"],
+      metrics: { ascent: 0.92, descent: 0.24 },
+    },
+    "mono",
+  ),
+};
 
 export const font = Object.assign(
   (source: FontSource, options: FontOptions = {}): Font => {

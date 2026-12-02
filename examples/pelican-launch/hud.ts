@@ -16,7 +16,7 @@ import {
   track,
 } from "svjeez";
 import type { SceneElement, Vec } from "svjeez";
-import { ivory, mono, slate } from "./kit";
+import { ivory, slate } from "./kit";
 const KM_PER_SECOND = 0.25;
 const WINDOW = 8; // seconds of cadence on the sparkline
 const PX_PER_SECOND = 12;
@@ -31,7 +31,7 @@ const plate = alpha(slate, 0.62);
 const cadence = (t: number): number => 60 + 7 * Math.sin(t * 0.9) + 4 * Math.sin(t * 2.3 + 1);
 
 const label = (children: string): SceneElement =>
-  text({ font: mono, size: 10, letterSpacing: 2.2, fill: faint }, children);
+  text({ font: "mono", size: 10, letterSpacing: 2.2, fill: faint }, children);
 
 /** The whole cadence trace as one static polyline, slid left at constant speed behind a window. */
 const sparkline = (length: number): SceneElement => {
@@ -84,7 +84,7 @@ export const odometer = ({ length }: { readonly length: number }): SceneElement 
           [
             label("DISTANCE"),
             text(
-              { font: mono, size: 17, fill: ink },
+              { font: "mono", size: 17, fill: ink },
               count(track(0).to(length * KM_PER_SECOND, span(0, length), { curve: ease.linear }), {
                 format: numeral({ decimals: 2, suffix: " km" }),
               }),

@@ -20,6 +20,7 @@ const leave = span(D - 0.6, 0.5);
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [960, 540],
     duration: D,
     title: "Expanding (a + b)²",
@@ -52,7 +53,7 @@ export default scene(
               geometry: brace(cross.width, { height: 12 }),
               stroke: { paint: theme.orange, width: 1.5, cap: "round", join: "round" },
             }),
-            text({ font: mono, size: 18, fill: theme.muted }, "cross term"),
+            text({ size: 18, fill: theme.muted }, "cross term"),
           ],
         ),
         group({ offset: [462, 84] }, [

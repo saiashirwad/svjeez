@@ -77,7 +77,7 @@ Every node is a function call. A leaf takes one props object. A container takes 
 shape({ key: "a", geometry: circle(4), fill })    leaf
 group([a, b])                                     children only
 stack({ gap: 8 }, [title, ...rows.map(row)])      props, then children
-text({ font, size: 12, fill }, ["n = ", count(n)]) text, run()s, count() and typed()
+text({ size: 12, fill }, ["n = ", count(n)])      text, run()s, count() and typed()
 ```
 
 The nodes are `shape`, `text`, `run`, `picture`, `group`, `stack`, `grid`, `center`, `align`, `arrow`, `slot`, `shader`, `rig`, and `sequence`. `key` names a node among its siblings for `morph()` and `ref().part()`; `id` names it for `ref("id")` and the page.
@@ -91,7 +91,7 @@ const card = component<{ readonly title: string }>({
   name: "Card",
   render: ({ title }, children) =>
     stack({ padding: 12, gap: 8, radius: 8, fill: theme.surface }, [
-      text({ font, size: 14, fill: Accent.read() }, title),
+      text({ size: 14, fill: Accent.read() }, title),
       children,
     ]),
 });

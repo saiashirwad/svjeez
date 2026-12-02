@@ -492,10 +492,8 @@ describe("misuse", () => {
     expect(error.source).toEqual({ file: "scene.tsx", line: 9, column: 5 });
   });
 
-  test("a glyph the font lacks is named", () => {
-    const error = thrownMisuse(() => buildText(["\u2603", count(track(0).to(5, span(0, 1)))]));
-
-    expect(error.problem).toContain("which has no glyph for");
+  test("a glyph the font lacks no longer stops the build", () => {
+    expect(() => buildText(["\u2603", count(track(0).to(5, span(0, 1)))])).not.toThrow();
   });
 });
 

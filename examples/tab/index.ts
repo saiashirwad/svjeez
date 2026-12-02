@@ -27,6 +27,7 @@ const { size, end = 0 } = measureTab(props);
 
 export default scene(
   {
+    fonts: { sans: geist },
     size: [960, 64 + size[1] + 32],
     duration: Math.ceil(end + 1),
     title: "Guitar tab",
@@ -36,7 +37,7 @@ export default scene(
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
-      text({ font: geist, weight: 600, size: 22, at: [40, 36], fill: theme.text }, "Song in E"),
+      text({ weight: 600, size: 22, at: [40, 36], fill: theme.text }, "Song in E"),
       tab(props),
     ]),
 );

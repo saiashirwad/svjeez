@@ -8,6 +8,8 @@ import { embeddedFontsOf } from "../svg/validate";
 import { surveyed } from "./inspect";
 import type { Problem } from "./inspect-context";
 
+const FONT_WARN_BYTES = 60 * 1024;
+
 export interface CheckOptions {
   /** Extra moments to sample, in scene seconds. */
   readonly times?: ReadonlyArray<Seconds>;
@@ -44,8 +46,53 @@ export const examine = (
         ],
   );
 
+  const embedded = embeddedFontsOf(emitted);
+  const total = embedded.reduce((sum, { bytes }) => sum + bytes, 0);
+
+  const heavy: Array<Problem> =
+    total > FONT_WARN_BYTES
+      ? [
+          {
+            code: "heavy-fonts",
+            severity: "warning",
+            key: "",
+            message: `The embedded fonts weigh ${Math.round(total / 1024)} KB together (${embedded.map(({ label, bytes }) => `${label.replace(/^The embedded font /, "")} ${Math.round(bytes / 1024)} KB`).join(", ")}), over ${FONT_WARN_BYTES / 1024} KB.`,
+            fix: 'Use fewer weights, a font that subsets smaller, or fonts: "system" to embed nothing.',
+          },
+        ]
+      : [];
+
+  const dropped = embedded.flatMap(({ label, dropped: left }): Array<Problem> =>
+    left === undefined
+      ? []
+      : [
+          {
+            code: "subset-dropped",
+            severity: "info",
+            key: "",
+            message: `${label} was subset, and ${left}.`,
+            fix: "Nothing to do if the plain glyphs are what you want; use a font without contextual alternates to see none dropped.",
+          },
+        ],
+  );
+
+  const faces = Object.values(scene.fonts).flatMap((family) => family.faces);
+
+  const estimated: Array<Problem> = faces.some((face) => face.estimated)
+    ? [
+        {
+          code: "estimated-widths",
+          severity: "info",
+          key: "",
+          message:
+            "Text is set in the system font stack, so its widths are estimated and a viewer's font may be wider or narrower.",
+          fix: 'Embed a font for exact layout: scene({ fonts: { sans: await google("Inter") } }).',
+        },
+      ]
+    : [];
+
   return {
-    problems: [...problems, ...whole],
+    problems: [...problems, ...whole, ...heavy, ...dropped, ...estimated],
     lanes,
     cost: { ...costOf(emitSvg(scene)), filters: Math.round(filters / 1e5) / 10 },
     svg: emitted,

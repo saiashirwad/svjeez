@@ -1,13 +1,14 @@
 import { theme } from "@examples/theme";
 import { ogScene } from "@svjeez/og";
 import { align, group, shape, ellipse } from "svjeez";
-import { backdrop, copy, glow, mascot, sparkle, timeline } from "../og/kit";
+import { backdrop, copy, fonts, glow, mascot, sparkle, timeline } from "../og/kit";
 
 const HERO = [920, 255] as const;
 const GROUND = [920, 340] as const;
 
 export default ogScene(
   {
+    fonts,
     theme,
     title: "svjeez",
     desc: "svjeez link preview: a yellow light bulb mascot above a timeline.",

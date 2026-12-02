@@ -1,7 +1,7 @@
 import { ease, enter, exit, group, line, rect, scene, shape, span, text, track } from "svjeez";
 import type { Vec } from "svjeez";
 import { edit } from "./editing";
-import { geist, mono, reverse, theme } from "./ink";
+import { fonts, reverse, theme } from "./ink";
 import { commit, pipeline, route, signOff, stations } from "./pipeline";
 import { embedded, publish } from "./publish";
 import { direct, stages } from "./release";
@@ -42,13 +42,14 @@ const camera = {
   scale: track(1).to(zoom, inspect, move).to(1, wide, move),
 } as const;
 
-const label = { font: mono, size: 22, fill: theme.muted, anchor: "baseline-left" } as const;
+const label = { font: "mono", size: 22, fill: theme.muted, anchor: "baseline-left" } as const;
 
 // A still of the edit and its consequence, both settled and legible without playing the film.
 const still = approach.end + 0.24;
 
 export default scene(
   {
+    fonts,
     size: [width, height],
     duration,
     theme,
@@ -69,7 +70,6 @@ export default scene(
         }),
         text(
           {
-            font: geist,
             weight: 600,
             size: 49,
             letterSpacing: -1.9,

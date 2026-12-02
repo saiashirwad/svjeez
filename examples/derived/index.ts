@@ -24,6 +24,7 @@ const wave = line(...Array.from({ length: 73 }, (_, i) => onWave(i * 5)));
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [640, 300],
     duration: 6,
     title: "Derived tracks",
@@ -65,13 +66,9 @@ export default scene(
         at: [WAVE.x, 262],
         fill: theme.green,
       }),
-      text(
-        { font: mono, size: 12, at: [WAVE.x, 252], anchor: "baseline-left", fill: theme.muted },
-        "0°",
-      ),
+      text({ size: 12, at: [WAVE.x, 252], anchor: "baseline-left", fill: theme.muted }, "0°"),
       text(
         {
-          font: mono,
           size: 12,
           at: [WAVE.x + WAVE.width, 252],
           anchor: "baseline-right",

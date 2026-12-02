@@ -14,10 +14,12 @@ npm install @svjeez/fonts svjeez
 
 ## Mental model
 
-- **No default or inherited font:** Every `text()`, `code()`, `chart()`, and diagram requires an explicit `Font` or `FontFamily` object (never a CSS string).
+- **Fonts are set once, by role:** `scene({ fonts: { sans: await google("Inter"), mono: await google("JetBrains Mono") } })`. `text({ size })` uses `sans`; `text({ font: "mono" })` picks a role; a font value passed as `font` also works. `code()`, `chart()` and the diagram builders still take a `Font` or `FontFamily` object (never a CSS string). `fonts: "system"` (the default with no `fonts`) embeds nothing and uses system stacks with estimated widths.
+- **Always subset:** an embedded TTF carries only the glyphs the scene draws, plus its ligatures (`liga`) and any `features` you ask for, whatever `ligatures` is set to. Contextual alternates and mark positioning are left out, and `check` says so (`subset-dropped`). `ligatures: false` still matters for rendering (one glyph per character) but no longer for size.
 - **Exact face matching:** `google()` returns one `Font` (one weight × one slant). Use `google.family()` to load every weight and italic you use—weights are never synthesized. `run({ weight: 700 }, ...)` requires an exact match in the family; `family.face(weight, italic)` picks the nearest loaded face.
 - **Measurable TTF/OTF:** svjeez measures glyphs at build time. TTF/OTF files embed and measure; WOFF/WOFF2 and `font.system()` cannot be measured and require `run({ advances: [...oneNumberPerChar] }, ...)`.
-- **No glyph fallback:** Any character missing from the loaded face is a build error. Check availability with `font.has(char)`.
+- **Missing glyphs fall back:** a character the loaded face lacks (say `✓`) is drawn by the viewer in the system font and `check` warns (`missing-glyph`); it is no longer a build error. Test with `font.has(char)`.
+- **60 KB budget:** `check` warns (`heavy-fonts`) when embedded fonts pass 60 KB together; use fewer weights, subset, or `fonts: "system"`.
 - **Handwriting is centerline strokes:** `casual()` loads EMS Casual Hand (`StrokeFont`). `lettering()` draws strokes at fixed width `3.4` centered across `width` at baseline `y`. Use `handwrite(font, text, opts)` to get `{ strokes: [{ d, at, duration }], end }` for custom stroke styling and scheduling after `pen.end`.
 
 ## API map
@@ -45,12 +47,12 @@ const hand = await casual();
 const pen = handwrite(hand, "svjeez", { width: 360, y: 115, from: 0.9, size: 32 });
 
 export default scene(
-  { size: [360, 150], duration: 3, title: "Fonts", desc: "Inter weights above handwritten strokes.", theme, still: 2.8, loop: false },
+  { size: [360, 150], duration: 3, title: "Fonts", fonts: { sans: inter }, desc: "Inter weights above handwritten strokes.", theme, still: 2.8, loop: false },
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
       stack({ direction: "row", gap: 8, at: [20, 16] }, [
-        text({ font: inter, size: 18, fill: theme.text, motion: enter(span(0, 0.4)) }, [
+        text({ size: 18, fill: theme.text, motion: enter(span(0, 0.4)) }, [
           "Regular and ",
           run({ weight: 700 }, "bold"),
         ]),
@@ -71,7 +73,8 @@ export default scene(
 ## Gotchas
 
 - `asks for Inter 700, but its font is the one face Inter 400` → Load all needed faces with `google.family("Inter", [{ weight: 400 }, { weight: 700 }])`.
-- `which has no glyph for "…"` → Switch to a font containing those codepoints or remove them; no fallback font fills in.
+- `missing-glyph` warning → The viewer draws those characters in its system font; switch to a font containing them or remove them.
+- `uses the font role "…", but scene({ fonts }) defines only …` → Add the role to `scene({ fonts })`, or pass a font value as `font`, or use `fonts: "system"`.
 - `Could not load "…" … is not cached` → Run once online to populate the cache, or point `SVJEEZ_FONTS_CACHE` at a pre-populated cache directory.
 - `Google Fonts has no "…" at weight W: HTTP 400` → Verify both the family spelling and that the family offers that exact weight/italic.
 - `a font svjeez can't measure, and gave no advances for it` → Use a TTF/OTF font, or wrap `font.system()` / WOFF2 text in `run({ advances: [...] }, ...)` with one number per character.

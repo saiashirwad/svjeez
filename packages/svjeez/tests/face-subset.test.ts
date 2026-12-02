@@ -153,14 +153,14 @@ describe("ligature lookups outside liga", () => {
   // makes it a lookup the subsetter does not carry, whose coverage holds "f", like Source Serif 4's
   // ccmp covers every lowercase letter.
 
-  test("subset when no whole ligature of the lookup occurs, even if its first glyph does", async () => {
+  test("note what a subset leaves out only when a whole ligature of the lookup occurs", async () => {
     const face = await ccmpLigatureLookupsOutsideLiga();
 
-    expect(face.subsetSkipReason(["if"])).toBeUndefined();
-    expect(face.subsetSkipReason(["fi"])).toContain("OpenType layout lookups");
+    expect(face.subsetDropped(["if"])).toBeUndefined();
+    expect(face.subsetDropped(["fi"])).toContain("contextual alternates");
   });
 
-  test("check says, as info, when a font embeds whole, with its size", async () => {
+  test("check says, as info, when a subset leaves a lookup out", async () => {
     const face = await ccmpLigatureLookupsOutsideLiga();
 
     const at = (words: string) =>
@@ -168,11 +168,11 @@ describe("ligature lookups outside liga", () => {
         scene({ size: [200, 100], duration: 1, title: "Whole" }, () =>
           text({ font: face, size: 20, fill: "#000000" }, words),
         ),
-      ).problems.filter((problem) => problem.code === "whole-font");
+      ).problems.filter((problem) => problem.code === "subset-dropped");
 
     expect(at("if")).toEqual([]);
     const [found] = at("fi");
     expect(found?.severity).toBe("info");
-    expect(found?.message).toMatch(/"Ccmp" 400 embeds whole, \d+ KB, because it uses OpenType/);
+    expect(found?.message).toMatch(/"Ccmp" 400 was subset, and its contextual alternates/);
   });
 });

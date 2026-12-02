@@ -38,7 +38,6 @@ const captions = steps.map(({ when, caption }) =>
   sequence({ when }, [
     text(
       {
-        font: mono,
         size: 13,
         fill: theme.muted,
         at: [W / 2, 180],
@@ -54,6 +53,7 @@ const captions = steps.map(({ when, caption }) =>
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: SIZE,
     timeline: t,
     title: "Code, one step at a time",

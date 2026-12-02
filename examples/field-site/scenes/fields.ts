@@ -155,7 +155,7 @@ const marker = (q: number, x: Clock, y: Clock) =>
             head: 5,
             stroke: { paint: MUTED, width: 1 },
           }),
-          text({ font: mono, size: 15, fill: TEXT, at: [58, -46], anchor: [0, 0.5] }, label(q)),
+          text({ size: 15, fill: TEXT, at: [58, -46], anchor: [0, 0.5] }, label(q)),
         ]),
       ]),
     ]),
@@ -219,13 +219,13 @@ const probe = () =>
               },
               [
                 sequence({ clock: strength }, [
-                  text({ font: mono, size: 13, fill: TEXT }, [
+                  text({ size: 13, fill: TEXT }, [
                     "|E| ",
                     count(strong, { format: figures, rate: 800 }),
                   ]),
                 ]),
                 sequence({ clock: potential }, [
-                  text({ font: mono, size: 13, fill: MUTED }, [
+                  text({ size: 13, fill: MUTED }, [
                     "φ   ",
                     count(level, { format: signed, rate: 400 }),
                   ]),
@@ -240,6 +240,7 @@ const probe = () =>
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [WIDTH, HEIGHT],
     duration: 1.2,
     loop: false,

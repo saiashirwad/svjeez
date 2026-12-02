@@ -379,6 +379,8 @@ const gsubLigatures = (ligatures: ReadonlyArray<UsedLigature>): Uint8Array | und
 export interface SubsetOutcome {
   readonly bytes?: Uint8Array;
   readonly reason?: string;
+  /** Set when the cut leaves out OpenType lookups (contextual alternates, mark positioning) that the text could meet. */
+  readonly dropped?: string;
 }
 
 export const subsetWithReason = (
@@ -390,12 +392,7 @@ export const subsetWithReason = (
 ): SubsetOutcome => {
   // cmap and shaping operate on code points rather than grapheme clusters.
   const runs = texts.map((text) => Array.from(text, typesetter.glyph));
-
-  if (layout && typesetter.beyond(runs)) {
-    return {
-      reason: "it uses OpenType layout lookups that subsetting does not preserve yet",
-    };
-  }
+  const dropped = layout && typesetter.beyond(runs);
 
   const shaped = layout ? texts.map((text) => typesetter.layoutGlyphs(text)) : [];
   const usedLigatures = new Map<string, UsedLigature>();
@@ -601,5 +598,11 @@ export const subsetWithReason = (
     tables.set("kern", kern);
   }
 
-  return { bytes: assemble(tables) };
+  return {
+    bytes: assemble(tables),
+    ...(dropped && {
+      dropped:
+        "its contextual alternates and mark positioning are left out, so the text draws as svjeez measured it",
+    }),
+  };
 };

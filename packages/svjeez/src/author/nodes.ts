@@ -122,7 +122,8 @@ export interface ShapeProps extends Common {
 }
 
 export interface RunStyle {
-  readonly font?: FontValue;
+  /** A role of `scene({ fonts })`, or a font value. */
+  readonly font?: FontValue | string;
   readonly weight?: number;
   readonly italic?: boolean;
   readonly fill?: Anim<Paint> | undefined;
@@ -154,7 +155,8 @@ export interface LoweredRunProps extends RunProps {
 
 export interface TextProps extends Omit<Common, "anchor"> {
   readonly anchor?: TextAnchorPlace;
-  readonly font: FontValue;
+  /** A role of `scene({ fonts })` such as `"mono"`, or a font value. Left out, the text sets in `sans`. */
+  readonly font?: FontValue | string;
   readonly weight?: number;
   readonly italic?: boolean;
   readonly size?: number;

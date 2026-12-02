@@ -125,7 +125,7 @@ const pill = ({
       shape({ geometry: circle(3.5), fill: color }),
       text(
         {
-          font: geist,
+          font: "ui",
           weight: 600,
           size: 11,
           letterSpacing: 1,
@@ -152,7 +152,6 @@ const scale = (): SceneElement =>
         major &&
           text(
             {
-              font: mono,
               size: 10,
               fill: theme.muted,
               at: [x, 12],
@@ -175,20 +174,18 @@ const readout = ({
   readonly stormy: string;
 }) =>
   stack({ gap: 4 }, [
-    text({ font: mono, size: 10, letterSpacing: 1, fill: theme.muted }, label),
+    text({ size: 10, letterSpacing: 1, fill: theme.muted }, label),
     sequence({ clock: storm }, [
       group([
-        text({ font: mono, size: 15, fill: theme.text, opacity: fading() }, calm),
-        text(
-          { font: mono, size: 15, fill: mix(theme.orange, theme.text, 0.65), opacity: rising() },
-          stormy,
-        ),
+        text({ size: 15, fill: theme.text, opacity: fading() }, calm),
+        text({ size: 15, fill: mix(theme.orange, theme.text, 0.65), opacity: rising() }, stormy),
       ]),
     ]),
   ]);
 
 export default scene(
   {
+    fonts: { sans: mono, ui: geist },
     size: [WIDTH + 42, 418],
     duration: 4,
     title: "Signal",
@@ -211,8 +208,8 @@ export default scene(
         [
           stack({ direction: "row", justify: "spread", align: "center", width: WIDTH }, [
             stack({ gap: 5 }, [
-              text({ font: geist, weight: 600, size: 18, fill: theme.text }, "Signal"),
-              text({ font: mono, size: 11, fill: theme.muted }, "ch 07 · 2.4 GHz · aurora"),
+              text({ font: "ui", weight: 600, size: 18, fill: theme.text }, "Signal"),
+              text({ size: 11, fill: theme.muted }, "ch 07 · 2.4 GHz · aurora"),
             ]),
             sequence({ clock: storm }, [
               center([
@@ -289,7 +286,7 @@ export default scene(
           fill: mix(theme.background, ground, 0.8),
           padding: [8, 4],
         },
-        text({ font: mono, size: 10, letterSpacing: 0.5, fill: theme.text }, "TypeGPU shader"),
+        text({ size: 10, letterSpacing: 0.5, fill: theme.text }, "TypeGPU shader"),
       ),
       arrow({
         from: field.topRight.map(([x, y]): Vec => [x - 70, y + 34]),

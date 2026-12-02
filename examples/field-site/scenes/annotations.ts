@@ -20,7 +20,7 @@ import {
 } from "svjeez";
 import type { Child, Span, Color, Vec } from "svjeez";
 import { CHARGES, FARTHEST, LONGEST, STEP } from "./field";
-import { COOL, MUTED, TEXT, WARM, mono } from "./style";
+import { COOL, MUTED, TEXT, WARM } from "./style";
 
 type Clock = ReturnType<typeof clock>;
 
@@ -163,7 +163,7 @@ export const distance = () =>
                   group({ rotate: turning(upright), origin: "at" }, [
                     sequence({ clock: gap }, [
                       text(
-                        { font: mono, size: 11, fill: MUTED, at: [0, 0], anchor: "center" },
+                        { size: 11, fill: MUTED, at: [0, 0], anchor: "center" },
                         count(
                           track(0).to(FARTHEST / 100, span(0, gap.duration), {
                             curve: ease.linear,
@@ -257,7 +257,6 @@ export const legend = (potential: Clock) =>
           }),
           text(
             {
-              font: mono,
               size: 10,
               fill: MUTED,
               at: [LEGEND.x - 7, height(phi)],
@@ -274,7 +273,6 @@ export const legend = (potential: Clock) =>
       }),
       text(
         {
-          font: mono,
           size: 12,
           fill: TEXT,
           at: [LEGEND.x + LEGEND.width / 2, LEGEND.top - 16],

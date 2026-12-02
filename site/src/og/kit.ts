@@ -19,6 +19,8 @@ import { geist, mono } from "@examples/fonts/faces";
 import { theme } from "@examples/theme";
 import { BLIP, blip, GROUND, pivot } from "../scenes/blip";
 
+export const fonts = { sans: geist, mono };
+
 export const SIZE: Vec = [...OG_SIZE];
 export const MARGIN = 80;
 
@@ -87,11 +89,9 @@ export const copy = ({
   width = 600,
 }: CopyProps): SceneElement =>
   stack({ gap: 28, align: "start" }, [
-    text({ font: geist, weight: 600, size: titleSize, width, fill: theme.text }, title),
-    body !== undefined &&
-      body !== "" &&
-      text({ font: geist, size: textSize, width, fill: theme.muted }, body),
-    note !== undefined && note !== "" && text({ font: mono, size: 22, fill: theme.border }, note),
+    text({ weight: 600, size: titleSize, width, fill: theme.text }, title),
+    body !== undefined && body !== "" && text({ size: textSize, width, fill: theme.muted }, body),
+    note !== undefined && note !== "" && text({ font: "mono", size: 22, fill: theme.border }, note),
   ]);
 
 interface WindowProps {
@@ -124,7 +124,7 @@ export const cardWindow = (
     ),
     title !== undefined &&
       title !== "" &&
-      text({ font: mono, size: 12, at: [62, BAR / 2], anchor: "left", fill: theme.muted }, title),
+      text({ font: "mono", size: 12, at: [62, BAR / 2], anchor: "left", fill: theme.muted }, title),
     group({ at: [0, BAR] }, [
       shape({ geometry: rect(w, h - BAR), fill: theme.surface, opacity: 0 }),
       children,
@@ -155,7 +155,7 @@ export const chip = ({ label, color, size: [w, h], at }: ChipProps): SceneElemen
     },
     [
       shape({ geometry: circle(5), fill: color }),
-      text({ font: mono, size: 18, fill: theme.text }, label),
+      text({ font: "mono", size: 18, fill: theme.text }, label),
     ],
   );
 

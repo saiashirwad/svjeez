@@ -1,5 +1,5 @@
 import { SceneError } from "../model/scene-error";
-import { Font, FontFamily } from "../font/font";
+import { Font, FontFamily, isFontValue, systemFonts } from "../font/font";
 import type { FontValue } from "../font/font";
 import type { Face } from "../model/ir";
 import type { LoweredRunProps, RunProps, RunStyle, SceneElement, TextChild } from "./nodes";
@@ -14,6 +14,52 @@ import type { Typed } from "./typed";
 import { isArray, isObject } from "../model/guards";
 
 export type Asked = RunStyle & Required<Pick<RunStyle, "font">>;
+
+/** The fonts a scene defines, by role. */
+export type FontRoles = Readonly<Record<string, FontValue>>;
+
+/** The roles of `scene({ fonts })`: the system stacks for `"system"` or nothing, else the fonts as given. */
+export const rolesOf = (fonts: "system" | FontRoles | undefined): FontRoles => {
+  if (fonts === undefined || fonts === "system") {
+    return systemFonts;
+  }
+
+  if (!isObject(fonts) || isFontValue(fonts)) {
+    throw new SceneError(
+      `scene() needs fonts as "system" or an object of roles, got ${String(fonts)}.`,
+      'Write fonts: { sans: await google("Inter"), mono: await google("JetBrains Mono") }, or fonts: "system".',
+    );
+  }
+
+  for (const [role, value] of Object.entries(fonts)) {
+    if (!isFontValue(value)) {
+      throw new SceneError(
+        `scene() has fonts.${role} that is not a font: got ${String(value)}.`,
+        'Give a font made by font(), font.load(), font.family() or @svjeez/fonts, and await google(...) before passing it, as in fonts: { sans: await google("Inter") }.',
+      );
+    }
+  }
+
+  return fonts;
+};
+
+/** The font a `text()` or `run()` means: a font value as given, or the scene's font for a role name. */
+export const fontOfRole = (roles: FontRoles, ref: FontValue | string, where: string): FontValue => {
+  if (typeof ref !== "string") {
+    return ref;
+  }
+  const found = Object.hasOwn(roles, ref) ? roles[ref] : undefined;
+
+  if (found) {
+    return found;
+  }
+  const defined = Object.keys(roles);
+
+  throw new SceneError(
+    `${where} uses the font role "${ref}", but scene({ fonts }) defines only ${defined.length === 0 ? "no roles" : defined.join(", ")}.`,
+    `Add ${ref} to scene({ fonts: { ${ref}: await google("Inter") } }), pass a font value as font, or use fonts: "system" for the sans, serif and mono system stacks.`,
+  );
+};
 
 export interface AskedPiece {
   readonly text: string;
@@ -166,12 +212,8 @@ export const faceOf = (
   // oxlint-disable-next-line @nkzw/no-instanceof -- Both classes own private data and must be constructed by the font API.
   if (!(value instanceof Font) && !(value instanceof FontFamily)) {
     throw new SceneError(
-      value === undefined
-        ? `${where} has no font.`
-        : `${where} takes a font made by font(), font.load(), font.family() or @svjeez/fonts, got ${String(value)}.`,
-      value === undefined
-        ? 'Give it one from @svjeez/fonts, such as font={await google("Inter")}, or load a file of your own with font.load(). There is no default font and nothing is inherited.'
-        : undefined,
+      `${where} takes a font role of the scene or a font made by font(), font.load(), font.family() or @svjeez/fonts, got ${String(value)}.`,
+      'Pass a role such as "sans" or "mono", or a font value; await google(...) before passing it.',
     );
   }
 
@@ -244,6 +286,12 @@ interface Family {
 
 export class FontBook {
   readonly #families = new Map<string, Family>();
+  readonly #fallbacks = new Set<string>();
+
+  /** Marks a family as drawing a character it lacks, so its CSS family list names the font's fallback stack. */
+  fallBack(family: string): void {
+    this.#fallbacks.add(family);
+  }
 
   add(value: FontValue, face: Font): Picked {
     const family = nameOf(value);
@@ -278,7 +326,11 @@ export class FontBook {
         const [first] = faces;
         return [
           name,
-          new FontFamily(name, faces, first?.format === "system" ? first.fallback : []),
+          new FontFamily(
+            name,
+            faces,
+            first && (first.format === "system" || this.#fallbacks.has(name)) ? first.fallback : [],
+          ),
         ];
       }),
     );

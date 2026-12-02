@@ -62,6 +62,7 @@ const elapsed = track(0).to(SECONDS, span(0, SECONDS), { curve: ease.linear });
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [960, 540],
     duration: SECONDS,
     title: "The pendulum wave",
@@ -104,7 +105,7 @@ export default scene(
           }),
         ]),
       ),
-      text({ font: mono, size: 12, at: [912, 512], anchor: "baseline-right", fill: theme.muted }, [
+      text({ size: 12, at: [912, 512], anchor: "baseline-right", fill: theme.muted }, [
         "t = ",
         count(elapsed, { format: numeral({ decimals: 1 }) }),
         " s",

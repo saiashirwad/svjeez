@@ -440,7 +440,6 @@ const label = ({ name, note, at: [x, y], to, stop, after = 0, end }: Note): Scen
     shape({ geometry: circle(size * 0.14), offset: to, fill: INK }),
     text(
       {
-        font: mono,
         size: Number(n(size, 2)),
         at: [x, y],
         anchor: end ? "baseline-right" : "baseline-left",
@@ -451,7 +450,6 @@ const label = ({ name, note, at: [x, y], to, stop, after = 0, end }: Note): Scen
     note !== undefined &&
       text(
         {
-          font: mono,
           size: Number(n(size * 0.8, 2)),
           at: [x, y + size * 1.2],
           anchor: end ? "baseline-right" : "baseline-left",
@@ -568,6 +566,7 @@ const train = ({
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [SIZE, SIZE],
     duration: D,
     title: "A watch movement running, from the barrel to the escapement",

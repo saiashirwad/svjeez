@@ -47,7 +47,7 @@ const tracedThrown = (build: () => Model.Scene): SceneError => {
   }
 };
 
-const textATextWithoutAFontSaysThereIsNo = (props: { readonly font?: string }) =>
+const textWithFont = (props: { readonly font?: unknown }) =>
   tracedThrown(() =>
     made(() =>
       text(
@@ -163,14 +163,16 @@ describe("SceneError", () => {
     }
   });
 
-  test("a text without a font says there is no default, and one with a bad font says what it takes", () => {
-    const none = textATextWithoutAFontSaysThereIsNo({});
+  test("a font role the scene doesn't define says which it does, and a bad font says what it takes", () => {
+    const role = textWithFont({ font: "Inter" });
 
-    expect(none.problem).toMatch(/has no font/);
-    expect(none.fix).toMatch(/There is no default font/);
-    expect(none.source?.line).toBeGreaterThan(0);
-    expect(textATextWithoutAFontSaysThereIsNo({ font: "Inter" }).problem).toMatch(
-      /takes a font made by .* got Inter/,
+    expect(role.problem).toMatch(
+      /uses the font role "Inter", but scene\(\{ fonts \}\) defines only sans, serif, mono/,
+    );
+    expect(role.fix).toMatch(/fonts: "system"/);
+    expect(role.source?.line).toBeGreaterThan(0);
+    expect(textWithFont({ font: 7 }).problem).toMatch(
+      /takes a font role of the scene or a font made by .* got 7/,
     );
   });
 

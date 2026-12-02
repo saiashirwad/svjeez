@@ -237,10 +237,16 @@ describe("embedding", () => {
     expect(cut.measure("fi", 100)).toBeCloseTo(black.measure("fi", 100), 6);
   });
 
-  test("text that could meet contextual alternates or mark positioning embeds the whole font", () => {
-    expect(written(jetbrains, "a // b")).toContain(jetbrains.href!);
-    expect(written(sans, "e\u0301")).toContain(sans.href!);
-    expect(written(jetbrains, "POST /login")).not.toContain(jetbrains.href!);
+  test("text that could meet contextual alternates or mark positioning still subsets, and says what it leaves out", () => {
+    for (const [face, words] of [
+      [jetbrains, "a // b"],
+      [sans, "e\u0301"],
+      [jetbrains, "POST /login"],
+    ] as const) {
+      expect(written(face, words)).not.toContain(face.href!);
+    }
+    expect(jetbrains.subsetDropped(["a // b"])).toContain("contextual alternates");
+    expect(jetbrains.subsetDropped(["POST /login"])).toBeUndefined();
   });
 
   test("with ligatures off, text draws one glyph per character and the font still cuts down", async () => {

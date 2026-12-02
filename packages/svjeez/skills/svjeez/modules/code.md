@@ -8,7 +8,7 @@ Syntax-highlighted `code()` blocks powered by Shiki (pure JS, no WASM/network), 
 npm install @svjeez/code @svjeez/fonts svjeez
 ```
 
-- Pass a measurable monospace TTF/OTF `font` (e.g. `await google("JetBrains Mono", { ligatures: false })`).
+- Pass a measurable monospace TTF/OTF `font` (e.g. `await google("JetBrains Mono")`).
 - Import grammars from `@svjeez/code` (or any Shiki grammar `import toml from "shiki/langs/toml.mjs"`).
 - Import built-in light/dark palettes from `@svjeez/code/palettes`, or construct a `Palette` from your `tokens()`.
 

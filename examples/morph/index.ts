@@ -54,7 +54,6 @@ const revenue = ({ name, bars, change }: Quarter): SceneElement =>
     text(
       {
         key: "quarter",
-        font: mono,
         size: 14,
         at: [LEFT, 40],
         anchor: "baseline-left",
@@ -76,7 +75,6 @@ const revenue = ({ name, bars, change }: Quarter): SceneElement =>
         text(
           {
             key: "label",
-            font: mono,
             size: 12,
             at: [x + WIDTH / 2, BASE + 20],
             anchor: "baseline",
@@ -99,7 +97,6 @@ const revenue = ({ name, bars, change }: Quarter): SceneElement =>
         text(
           {
             key: "change",
-            font: mono,
             size: 16,
             at: [520, 116],
             anchor: "baseline",
@@ -114,6 +111,7 @@ const STEP = 2.6;
 
 export default scene(
   {
+    fonts: { sans: mono },
     size: [640, 280],
     duration: STEP * 3,
     title: "Morph",

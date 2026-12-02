@@ -4,8 +4,6 @@ import type { Files } from "@svjeez/live";
 export const FONT_MODULE = "example-fonts";
 
 const NOTE_CARD = `import { component, ease, enter, group, moved, rect, shape, span, text, track } from "svjeez";
-import { sans } from "${FONT_MODULE}";
-
 // A props schema is any Standard Schema; this one also writes itself as JSON Schema,
 // and its "x-ui" hints tell an editor which control to draw for each prop.
 const isReveal = (value) => value === "fade" || value === "wipe";
@@ -73,7 +71,7 @@ export const noteCard = component({
           fill: accent,
         }),
         text(
-          { id: "note", font: sans, size: 15, fill: "#e2e8f0", at: [38, 55], anchor: "left" },
+          { id: "note", size: 15, fill: "#e2e8f0", at: [38, 55], anchor: "left" },
           note,
         ),
       ],
@@ -105,7 +103,7 @@ export const params = {
 };
 
 export default ({ guest }) =>
-  scene({ size: [420, 520], duration: 4, loop: false, title: "Invitation" }, () =>
+  scene({ fonts: { sans }, size: [420, 520], duration: 4, loop: false, title: "Invitation" }, () =>
     group({ id: "invitation" }, [
       shape({ id: "paper", geometry: rect(420, 520), fill: "#0f172a" }),
       shape({
@@ -120,7 +118,6 @@ export default ({ guest }) =>
       }),
       text(
         {
-          font: sans,
           size: 12,
           fill: "#f59e0b",
           at: [210, 76],
@@ -132,7 +129,6 @@ export default ({ guest }) =>
       text(
         {
           id: "title",
-          font: sans,
           size: 34,
           fill: "#f8fafc",
           at: [210, 122],
@@ -143,7 +139,6 @@ export default ({ guest }) =>
       ),
       text(
         {
-          font: sans,
           size: 16,
           fill: "#94a3b8",
           at: [210, 154],
@@ -175,7 +170,6 @@ export default ({ guest }) =>
       ]),
       text(
         {
-          font: sans,
           size: 12,
           fill: "#64748b",
           at: [210, 472],

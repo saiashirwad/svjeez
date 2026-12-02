@@ -26,7 +26,6 @@ Each entry says what the film needed and what changed in svjeez. The example sce
 
 Bugs, worst first:
 
-- **Source Serif 4 isn't subset.** `text({ font: serif }, "Hi")` embeds ~259 KB of font, while JetBrains Mono subsets to ~1.5 KB. Every shot preview with a `caption()` lands at 300–580 KB because of it; the film pays it once.
 - **`emboss` goes dark inside a mirrored group.** `group({ scale: [-1, 1], origin: "own", effects: [emboss()] }, [...])` lights the content as if from behind. The lace shot puts the emboss on an unflipped outer group.
 - **`blend` on a `Shape` inside a clipped `Group` doesn't blend with what's behind.** `group({ clip: … }, [shape({ blend: "multiply", fill: noise(...) })])` comes out opaque; the blend has to sit on the clipped group.
 - **`motion: { scale }` with `origin` drifts.** `group({ origin: [W / 2, H / 2], motion: { scale: track(1.02).to(1.05, …), offset: … } }, [...])` moved content ~20 px more than the scale explains, exposing the paper edge.

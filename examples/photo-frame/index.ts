@@ -10,7 +10,7 @@ const frames = [
 ] as const;
 
 export default scene(
-  { size: [380, 220], duration: 3, title: "Photo frames", loop: false },
+  { fonts: { sans: mono }, size: [380, 220], duration: 3, title: "Photo frames", loop: false },
   (canvas) =>
     group([
       shape({ geometry: canvas.rect, fill: theme.background }),
@@ -28,7 +28,7 @@ export default scene(
                 radius: radius === 55 ? [55, 55, 0, 0] : radius,
               }),
           }),
-          text({ font: mono, size: 9, at: [0, 164], fill: theme.text }, label),
+          text({ size: 9, at: [0, 164], fill: theme.text }, label),
         ]),
       ),
     ]),
