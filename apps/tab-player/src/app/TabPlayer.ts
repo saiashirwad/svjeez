@@ -156,11 +156,12 @@ const single = new Set([
 ]);
 
 /**
- * The keys the page answers to anywhere: history, the History panel and the command bar always; the rest unless
- * typing or already taken. Backspace only while a take is auditioned, and Enter while one is or a passage is selected
+ * The keys the page answers to anywhere: the History panel and the command bar always; the rest unless typing or
+ * already taken. Undo and redo are the page's too, but only outside a field, so ⌘Z there takes back typing instead of
+ * the piece's last edit. Backspace only while a take is auditioned, and Enter while one is or a passage is selected
  * (it opens the study view), so they keep their usual jobs.
  */
-const keyMessage =
+export const keyMessage =
   (auditioning: boolean, selecting: boolean) =>
   (press: KeyPress & { readonly editable: boolean; readonly defaultPrevented: boolean }) => {
     if (press.defaultPrevented) {
@@ -174,13 +175,11 @@ const keyMessage =
       alt: press.alt,
     });
 
-    if (
-      bindings.undo(press) ||
-      bindings.redo(press) ||
-      bindings.history(press) ||
-      bindings.commandBar(press)
-    ) {
+    if (bindings.history(press) || bindings.commandBar(press)) {
       return message;
+    }
+    if (bindings.undo(press) || bindings.redo(press)) {
+      return press.editable ? undefined : message;
     }
     if (press.editable || press.ctrl || press.meta || press.alt) {
       return undefined;

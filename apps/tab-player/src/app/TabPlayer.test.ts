@@ -13,6 +13,7 @@ import { spanOfBeats } from "../doc/spans.ts";
 import { ControlPlayer } from "../stage/playback.ts";
 import { TabPlayerMessage } from "./state.ts";
 import {
+  keyMessage,
   LoadFonts,
   notice,
   ReadStudyAddress,
@@ -49,6 +50,17 @@ const key = (k: string, mods: { shift?: boolean; meta?: boolean } = {}) =>
     meta: mods.meta ?? false,
     alt: false,
   });
+
+/** A ⌘Z or ⇧⌘Z press as the page hears it, with whether a field has focus. */
+const undoPress = (shift: boolean, editable: boolean) => ({
+  key: "z",
+  shift,
+  ctrl: false,
+  meta: true,
+  alt: false,
+  editable,
+  defaultPrevented: false,
+});
 
 const start = (patch: Partial<View> = {}) =>
   Effect.gen(function* () {
@@ -522,6 +534,18 @@ describe("reloading on the study view's address", () => {
       s.send(TabPlayerMessage.DrewTab());
       expect(settle(s).map(({ args }) => args)).toMatchObject([{ control: { _tag: "SetLoop" } }]);
     }).pipe(Effect.scoped, Effect.runPromise));
+});
+
+describe("the page's keys", () => {
+  test("undo and redo are the field's while one has focus, and the piece's otherwise", () => {
+    const keys = keyMessage(false, false);
+
+    // Typing ⌘Z in a chip, the ask field or the look config takes back the typing, not the last edit.
+    expect(keys(undoPress(false, true))).toBeUndefined();
+    expect(keys(undoPress(true, true))).toBeUndefined();
+    expect(keys(undoPress(false, false))).toEqual(key("z", { meta: true }));
+    expect(keys(undoPress(true, false))).toEqual(key("z", { meta: true, shift: true }));
+  });
 });
 
 describe("the study view's harmony bar", () => {
