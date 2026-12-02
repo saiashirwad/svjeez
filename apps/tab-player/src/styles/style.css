@@ -2048,3 +2048,30 @@ button.row:hover {
   color: var(--text);
   font-weight: 600;
 }
+
+/* The neck in the study view: the notes, by function. Its dots are the tab's notes in the neck's scale. */
+.study-fretboard {
+  max-width: 1200px;
+  margin: 24px auto 0;
+}
+.study-fretboard svg {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  height: auto;
+  user-select: none;
+}
+.study-fretboard .fb-note {
+  cursor: default;
+}
+.study-fretboard .fb-note text {
+  font-size: 11px;
+  font-weight: 600;
+  fill: currentColor;
+}
+.study-fretboard .fb-note.root text {
+  fill: var(--root);
+}
+.fb-off {
+  margin: 4px 0 0;
+}

@@ -12,6 +12,7 @@ import { Icon } from "../ui/icons.ts";
 import { alternativesOf, lineOf, momentsOf } from "./harmony.ts";
 import { StudyCard } from "./StudyCard.ts";
 import { StudyChord } from "./StudyChord.ts";
+import { StudyFretboard } from "./StudyFretboard.ts";
 import { StudyTab } from "./StudyTab.ts";
 
 type H = Html.H<TabPlayerMessage>;
@@ -103,6 +104,7 @@ export const Study = (
           }),
           StudyChord(h, { chord: shownChord, next: afterShown }),
         ),
+        StudyFretboard(h, { moments: mine, tuning, picked: model.studyNote }),
       ),
     );
 };
