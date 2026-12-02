@@ -10,36 +10,6 @@ import { stepOf } from "../ui/keys.ts";
 import { ScrollStrip } from "../ui/strip.ts";
 import { bindings } from "../stage/bindings.ts";
 
-const chordFit = new WeakMap<object, number>();
-
-/**
- * The width the chord readout needs for the widest "chord → next" pair in the piece, measured once per piece, so the
- * song map beside it doesn't move as the chords change.
- */
-const widestReadout = (changes: ReadonlyArray<{ chord: string }>) => {
-  const known = chordFit.get(changes);
-
-  if (known !== undefined) {
-    return known;
-  }
-  const canvas = document.createElement("canvas").getContext("2d");
-  const family = getComputedStyle(document.body).fontFamily;
-  const chords = [...new Set(changes.flatMap(({ chord }) => (chord === "-" ? [] : [chord])))];
-  const width = (text: string, font: string) => {
-    if (!canvas) {
-      return text.length * 9;
-    }
-    canvas.font = `${font} ${family}`;
-    return canvas.measureText(text).width;
-  };
-  const widest = Math.max(0, ...chords.map((chord) => width(chordText(chord), "600 15px")));
-  const next = Math.max(0, ...chords.map((chord) => width(`→ ${chordText(chord)}`, "400 12px")));
-  const fit = Math.ceil(widest + 8 + next);
-
-  chordFit.set(changes, fit);
-  return fit;
-};
-
 /** Scrolls the chart so the measure playing shows in the middle, as it opens. */
 const RevealNow = Mount.make("RevealNow", {}, (node: HTMLElement) =>
   Effect.sync(() => {
@@ -91,6 +61,7 @@ export const TransportBarEvents = UiSchema.TaggedEnum({
  */
 export const TransportBar = Html.component({
   name: "TransportBar",
+  slots: ["context"],
   props: Schema.Struct({
     measures: Schema.Array(Measure),
     /**
@@ -98,8 +69,6 @@ export const TransportBar = Html.component({
      * the bar line, 0.5 halfway). A measure with none carries the chord before on.
      */
     harmony: Schema.Array(Schema.Array(Schema.Struct({ at: Schema.Finite, chord: Schema.String }))),
-    /** Every chord symbol written, by the beat (from 0) it is written at, in order; "-" ends the chord before. */
-    changes: Schema.Array(Schema.Struct({ beat: Schema.Finite, chord: Schema.String })),
     /** The passage's measures (from 0), first and last, which the chart shows selected; null with none. */
     selected: Schema.NullOr(Schema.Struct({ from: Schema.Finite, to: Schema.Finite })),
     /** Whether there is a passage, which the loop button loops. */
@@ -209,16 +178,10 @@ export const TransportBar = Html.component({
   ],
   view: (h, { transport, hover, resume, chart, drag }) => {
     const { time, duration, playing, rate, loop, beat } = transport;
-    const { measures, harmony, changes, selected, passage, bpm } = h.props;
+    const { measures, harmony, selected, passage, bpm } = h.props;
     const current = beat?.measure ?? 0;
     // The measure readout keeps its width: "08 / 09", "008 / 120".
     const digits = Math.max(2, String(measures.length).length);
-    // The chord in effect is the last written at or before the beat; "-" means none. The next is the next different one.
-    const at = changes.findLastIndex((change) => change.beat <= (beat?.index ?? 0));
-    const now = changes[at]?.chord === "-" ? undefined : changes[at]?.chord;
-    const next = changes
-      .slice(at + 1)
-      .find((change) => change.chord !== "-" && change.chord !== now)?.chord;
     const tipMeasure =
       hover === null ? undefined : (measures.findLast((m) => m.start <= hover.time) ?? measures[0]);
     // The song map's segments are spans of one chord: a new one starts wherever a different chord is written, mid-measure
@@ -312,14 +275,7 @@ export const TransportBar = Html.component({
               h.span.class("now").children(String(current + 1).padStart(digits, "0")),
               h.span.class("muted").children(`/ ${String(measures.length).padStart(digits, "0")}`),
             ),
-          // The chord in effect, large, and the next one after it.
-          h.div
-            .class("now-chord", playing && "playing")
-            .attrs({ "aria-label": "Chord", style: `width: ${widestReadout(changes)}px` })
-            .children(
-              now && h.b.children(chordText(now)),
-              next && h.span.class("muted").children(`→ ${chordText(next)}`),
-            ),
+          h.slots.context,
         ),
         // The song map: a segment per span of one chord, as wide as it is long but never narrower than its label.
         // Played spans are shaded, the one playing filled as far as it has played, and the loop outlined. When the
@@ -396,21 +352,24 @@ export const TransportBar = Html.component({
                     })
                     .children(
                       chord !== null &&
-                        h.button
-                          .class("map-chord")
-                          .attrs({
-                            type: "button",
-                            tabindex: "-1",
-                            title: `Vamp on ${text} (${where})`,
-                          })
-                          .on(
-                            "click",
-                            TransportBarMessage.ClickedMapChord({
-                              measure: span.measure,
-                              mark: span.mark,
-                            }),
-                          )
-                          .children(text),
+                        chord !== "-" &&
+                        (chord === "N.C."
+                          ? h.span.class("map-chord", "muted").children(text)
+                          : h.button
+                              .class("map-chord")
+                              .attrs({
+                                type: "button",
+                                tabindex: "-1",
+                                title: `Vamp on ${text} (${where})`,
+                              })
+                              .on(
+                                "click",
+                                TransportBarMessage.ClickedMapChord({
+                                  measure: span.measure,
+                                  mark: span.mark,
+                                }),
+                              )
+                              .children(text)),
                     );
                 }),
               ),
@@ -524,8 +483,10 @@ export const TransportBar = Html.component({
                             .class("chart-part", sounding && "now")
                             .attr("style", `flex-grow: ${until - at}`)
                             .children(
-                              chord === null
-                                ? h.span.class("chart-same").children("%")
+                              chord === null || chord === "-" || chord === "N.C."
+                                ? h.span
+                                    .class("chart-same")
+                                    .children(chord === "N.C." ? "N.C." : "%")
                                 : h.button
                                     .class("chart-chord")
                                     .attrs({

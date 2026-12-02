@@ -4,9 +4,7 @@ import { Number as Num } from "effect";
 import { Basics, TextRow } from "../bar/Settings.ts";
 import { History } from "../bar/History.ts";
 import { LookEditor } from "../bar/LookEditor.ts";
-import { SelectionBar } from "../bar/SelectionBar.ts";
 import { SoundMix } from "../bar/Sound.ts";
-import { VampChip } from "../bar/VampChip.ts";
 import { NOTE_LABELS, TabPlayerMessage } from "../app/state.ts";
 import type { NoteLabels, TabPlayerModel } from "../app/state.ts";
 import { Icon } from "../ui/icons.ts";
@@ -37,7 +35,6 @@ export const Practice = <const Drills extends View.Input<TabPlayerMessage, unkno
     readonly model: TabPlayerModel;
     /** "m. 3–5" for the passage, if there is one. */
     readonly passage: string | undefined;
-    readonly takes: number;
     /** What the loop covers, if it is looping. */
     readonly loop: string | undefined;
     /** What "Edit as text" edits: "m. 3–4", or "the piece". */
@@ -67,13 +64,6 @@ export const Practice = <const Drills extends View.Input<TabPlayerMessage, unkno
         h.div
           .class("side-row")
           .children(
-            passage === undefined
-              ? h.span.class("muted").children("Select measures in the score")
-              : SelectionBar(h, { label: passage, takes: options.takes }),
-          ),
-        h.div
-          .class("side-row")
-          .children(
             h.span.class("muted").children("Loop"),
             h.b.children(loop ?? "Off"),
             h.span.class("grow"),
@@ -90,7 +80,6 @@ export const Practice = <const Drills extends View.Input<TabPlayerMessage, unkno
                     .on("click", TabPlayerMessage.ClickedLoopSelection())
                     .children(Icon(h, "repeat"), "Loop it"),
           ),
-        model.vamp !== null && h.div.class("side-row").children(VampChip(h, model.vamp.symbol)),
         h.div.class("side-row").children(h.span.class("muted").children("Drills"), drills),
       ),
     h.section

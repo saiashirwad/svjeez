@@ -18,6 +18,7 @@ import type { SoundSettings } from "../../model/sound.ts";
 import { presetOf, withPreset, withSource } from "../audio/settings.ts";
 import { ApplySound, PlayPhrase, PlayVamp, storedSound } from "../audio/Sound.ts";
 import { chordAt, vampAfter } from "../audio/vamp.ts";
+import { SelectionBar } from "../bar/SelectionBar.ts";
 import { SyncIndicator } from "../bar/SyncIndicator.ts";
 import { Takes } from "../bar/Takes.ts";
 import { Agent, CONNECT_AGENT } from "../side/Agent.ts";
@@ -25,6 +26,7 @@ import { keepSidebar, storedSidebar } from "../side/persist.ts";
 import { Practice } from "../side/Practice.ts";
 import { Sidebar } from "../side/Sidebar.ts";
 import { TransportBar } from "../bar/TransportBar.ts";
+import { VampChip } from "../bar/VampChip.ts";
 import { Connection, SendMessage, SubmitOps } from "../connection/Connection.ts";
 import type { EditRefused } from "../doc/errors.ts";
 import { Hex, parseLook, RHYTHM, withColor, withPart } from "../doc/look.ts";
@@ -1072,7 +1074,6 @@ export const TabPlayer = TabPlayerDef.make({
     const sidePractice = Practice(h, {
       model,
       passage: label,
-      takes: takes.length,
       loop: piece && model.loop ? spanLabel(piece, model.loop) : undefined,
       textLabel: label ?? "the piece",
       tuning: piece ? tuningNames(piece.tuning) : [],
@@ -1129,16 +1130,6 @@ export const TabPlayer = TabPlayerDef.make({
                   }));
                 })
               : [],
-            changes: drawn
-              ? Result.getOrElse(
-                  Result.try(() =>
-                    parse(drawn.score)
-                      .measures.flatMap((measure) => measure.beats)
-                      .flatMap(({ chord }, beat) => (chord === undefined ? [] : [{ beat, chord }])),
-                  ),
-                  () => [],
-                )
-              : [],
             selected:
               piece && selected
                 ? {
@@ -1148,6 +1139,14 @@ export const TabPlayer = TabPlayerDef.make({
                 : null,
             passage: selected !== null,
             bpm: piece?.tempo ?? 100,
+          },
+          slots: {
+            context: [
+              selected !== null &&
+                label !== undefined &&
+                SelectionBar(h, { label, takes: takes.length }),
+              model.vamp !== null && VampChip(h, model.vamp.symbol),
+            ],
           },
           onEmit: {
             ToggledLoop: ({ measure }) => TabPlayerMessage.ToggledLoop({ measure }),

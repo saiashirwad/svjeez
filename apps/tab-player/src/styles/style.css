@@ -125,29 +125,6 @@ textarea {
   margin: 0 6px;
   background: var(--hair);
 }
-/* The chord in effect, large, the next one muted after it; the accent while it plays. */
-.now-chord {
-  display: flex;
-  align-items: baseline;
-  flex: none;
-  gap: 8px;
-  max-width: 320px;
-  margin-left: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.now-chord b {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  transition: color var(--ease);
-}
-.now-chord.playing b {
-  color: var(--accent);
-}
-.now-chord .muted {
-  font-size: 12px;
-}
 
 .ib,
 .chip {
@@ -274,6 +251,10 @@ textarea {
 .sel .ib:hover:not(:disabled) {
   background: color-mix(in srgb, var(--select) 16%, transparent);
   color: var(--select);
+}
+.bar-map .sel {
+  margin: 0 4px;
+  flex: none;
 }
 
 .loop-range {
@@ -986,7 +967,7 @@ kbd {
   background: var(--hover);
 }
 .toasts {
-  inset: auto 0 24px;
+  inset: auto 0 calc(var(--foot-h) + 16px);
   width: max-content;
   max-width: min(560px, calc(100vw - 48px));
   margin: 0 auto;
@@ -1586,13 +1567,13 @@ button.row:hover {
 }
 
 /* The chord being vamped on, in the bar. */
-/* The × sits as far in from the right as the loop sign is from the left, and the chip stands as far from the chord
-   readout as from the song map. */
+/* The × sits as far in from the right as the loop sign is from the left. */
 .vamp {
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: 5px;
-  margin-left: 16px;
+  margin: 0 4px;
   padding: 0 3px 0 9px;
   height: 26px;
   border-radius: 13px;
