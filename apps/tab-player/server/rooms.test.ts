@@ -18,8 +18,8 @@ describe("rooms", () => {
         return yield* (yield* Rooms).list;
       }),
     );
-    expect(pieces.map((p) => p.title)).toEqual(["Demo"]);
-    expect(pieces[0]?.measures).toBe(20);
+    expect(pieces.map((p) => p.title)).toEqual(["Fusion study"]);
+    expect(pieces[0]?.measures).toBe(9);
   });
 
   test("a write is logged, stored, and a resent opId gets its entries again", async () => {

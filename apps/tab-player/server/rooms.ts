@@ -13,7 +13,7 @@ import type { Piece, Span } from "../model/piece.ts";
 import { PieceNotFound } from "../model/protocol.ts";
 import type { PieceExport, ServerMessage } from "../model/protocol.ts";
 import { pieceFromText } from "../model/text.ts";
-import { DEMO } from "./demo.ts";
+import { DEMO, DEMO_TUNING } from "./demo.ts";
 import { Store } from "./store.ts";
 import type { Listed } from "./store.ts";
 
@@ -160,7 +160,7 @@ export class Rooms extends Context.Service<
         });
 
       if ((yield* store.list).length === 0) {
-        const demo = pieceFromText(DEMO, { title: "Demo", tempo: 90 });
+        const demo = pieceFromText(DEMO, { title: "Fusion study", tempo: 96, tuning: DEMO_TUNING });
 
         if (Result.isSuccess(demo)) {
           yield* create(demo.success);
