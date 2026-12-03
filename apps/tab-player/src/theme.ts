@@ -15,6 +15,7 @@ export const theme = tokens({
     cyan: "#1B9AAA",
     blue: "#0A6CFF",
     magenta: "#9B51E0",
+    root: "#1F8A70",
   },
   dark: {
     background: "#090A0C",
@@ -30,5 +31,6 @@ export const theme = tokens({
     cyan: "#64D2FF",
     blue: "#5EA0FF",
     magenta: "#C58AFF",
+    root: "#3FC39B",
   },
 });

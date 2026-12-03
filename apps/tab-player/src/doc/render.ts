@@ -1,4 +1,4 @@
-import { tabRows, tabTimeline } from "@svjeez/tab";
+import { parse, tabRows, tabTimeline } from "@svjeez/tab";
 import type { PlayMarks, TabProps, Timeline } from "@svjeez/tab";
 import { Data, Effect } from "effect";
 import { font, group, scene } from "svjeez";
@@ -7,7 +7,6 @@ import type { SceneError } from "svjeez/render";
 import { fromTab } from "./errors.ts";
 import { theme } from "../theme.ts";
 import type { Look } from "./look.ts";
-import { BASE_BPM } from "./score.ts";
 
 export const MARGIN = 24;
 
@@ -15,11 +14,21 @@ export interface RenderInput {
   readonly score: string;
   readonly tuning: ReadonlyArray<string>;
   readonly size: number;
+  /** Quarter notes a minute at normal speed: the piece's tempo. */
+  readonly bpm: number;
   /** The width of the whole drawing, in pixels. */
   readonly width: number;
   readonly look: Look;
   /** Restyles single notes; the layers' highlighters. */
   readonly notes: TabProps["notes"] | undefined;
+  /** Spreads the measures to fill the width when they fit on one line with room to spare, as the study view wants. */
+  readonly fill?: boolean;
+  /** The number of the first measure, from 0, when the score is a stretch from the middle of a piece. */
+  readonly firstMeasure?: number;
+  /** Pixels kept under each line's bottom string, before the rhythm. */
+  readonly roomBelow?: number;
+  /** Pixels kept above each line's top string, under the chord symbols. */
+  readonly roomAbove?: number;
 }
 
 /** One line of the tab, drawn on its own. */
@@ -43,7 +52,7 @@ export interface Rendered {
 }
 
 const geist = font.load(
-  "https://cdn.jsdelivr.net/fontsource/fonts/geist@5.3.0/latin-400-normal.ttf",
+  "https://cdn.jsdelivr.net/fontsource/fonts/geist@5.3.0/latin-500-normal.ttf",
 );
 
 /** The Geist font didn't load, so nothing can be drawn. */
@@ -73,6 +82,7 @@ export const rowsOf = (props: TabProps, width: number): Omit<Rendered, "timeline
       const top = i === 0 ? 0 : row.top;
       const bottom = i === rows.length - 1 ? height : row.top + row.height;
       const key = `${row.key}:${width}`;
+      const shift = props.firstMeasure ?? 0;
 
       return {
         key,
@@ -95,7 +105,9 @@ export const rowsOf = (props: TabProps, width: number): Omit<Rendered, "timeline
                 duration: 1,
                 loop: false,
                 title:
-                  first === last ? `Measure ${first + 1}` : `Measures ${first + 1}–${last + 1}`,
+                  first === last
+                    ? `Measure ${first + 1 + shift}`
+                    : `Measures ${first + 1 + shift}–${last + 1 + shift}`,
                 theme,
               },
               () => group({ at: [0, -top] }, [row.draw()]),
@@ -128,7 +140,7 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
       Effect.fromResult(
         fromTab((): Rendered => {
           const { ink, line, muted, accent } = input.look.colors ?? {};
-          const props = {
+          const natural = {
             score: input.score,
             font: loadedFont,
             width: input.width - 2 * MARGIN,
@@ -142,8 +154,29 @@ export const render = (input: RenderInput): Effect.Effect<Rendered, FontUnavaila
             },
             ...(input.look.style && { style: input.look.style }),
             ...(input.notes && { notes: input.notes }),
-            play: { start: 0, bpm: BASE_BPM },
-          };
+            firstMeasure: input.firstMeasure ?? 0,
+            roomBelow: input.roomBelow ?? 0,
+            roomAbove: input.roomAbove ?? 0,
+            play: { start: 0, bpm: input.bpm },
+          } satisfies TabProps;
+          // Each measure asks for the share of the room left over, so one line of them reaches the right margin.
+          const [only, ...more] = tabTimeline({ ...natural, at: [MARGIN, MARGIN] }).lines;
+          const share =
+            input.fill === true && only && more.length === 0
+              ? (input.width - MARGIN - only.left) / Math.max(1, only.right - only.left)
+              : 1;
+          const props: TabProps =
+            share > 1
+              ? {
+                  ...natural,
+                  score: {
+                    measures: parse(input.score).measures.map((measure) => ({
+                      ...measure,
+                      width: share,
+                    })),
+                  },
+                }
+              : natural;
 
           return {
             ...rowsOf(props, input.width),
