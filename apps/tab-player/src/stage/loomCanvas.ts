@@ -20,6 +20,8 @@ import { BASE_BPM } from "../doc/score.ts";
 export interface LoomMetrics {
   readonly width: number;
   readonly height: number;
+  /** Optical reading scale applied to the SVG viewBox so large displays stay legible from playing distance. */
+  readonly scale: number;
   readonly seismoLeft: number;
   readonly reedX: number;
   readonly rightEdge: number;
@@ -525,16 +527,17 @@ export const computeLoomMetrics = (
   stringCount: number,
 ): LoomMetrics => {
   const strings = Math.max(1, stringCount);
-  const width = Math.max(640, Math.round(viewportWidth));
-  const height = Math.max(416, Math.round(viewportHeight));
+  const scale = Math.max(1, Math.min(1.85, Math.min(viewportWidth / 960, viewportHeight / 540)));
+  const width = Math.max(640, Math.round(viewportWidth / scale));
+  const height = Math.max(416, Math.round(viewportHeight / scale));
   const seismoLeft = 16;
   const reedX = Math.round(width * 0.155);
   const rightEdge = width - 30;
   const runwayW = Math.max(320, rightEdge - reedX);
-  const tlY = height - 44;
-  const railHitY = tlY - 26;
-  const headerBottom = 78;
-  const staffBudget = Math.max(200, railHitY - 46 - headerBottom);
+  const tlY = height - 42;
+  const railHitY = tlY - 24;
+  const headerBottom = 74;
+  const staffBudget = Math.max(200, railHitY - 40 - headerBottom);
   const idealGap = strings > 1 ? Math.floor(staffBudget / (strings - 1)) : 42;
   const strGap = Math.max(36, Math.min(78, idealGap));
   const staffHeight = (strings - 1) * strGap;
@@ -548,6 +551,7 @@ export const computeLoomMetrics = (
   return {
     width,
     height,
+    scale,
     seismoLeft,
     reedX,
     rightEdge,
@@ -565,12 +569,12 @@ export const computeLoomMetrics = (
 };
 
 /**
- * Elastic horizontal beat spacing inversely proportional to BPM (`PX_BEAT ∝ 1 / bpm`). Shows ~2 full 4/4 measures
- * on compact viewports and rewards wide displays with ~2.5–3+ measures of forward lookahead.
+ * Elastic horizontal beat spacing inversely proportional to BPM (`PX_BEAT ∝ 1 / bpm`). Shows ~1.8–2.4 full 4/4
+ * measures in logical viewBox units while keeping 16th/32nd-note passages roomy and readable.
  */
 export const pxPerQuarterOf = (metrics: LoomMetrics, rate: number): number => {
   const clampedRate = Math.max(0.4, Math.min(2.2, rate));
-  const basePxBeat = Math.max(76, Math.min(116, metrics.runwayW / 8.0));
+  const basePxBeat = Math.max(88, Math.min(132, metrics.runwayW / 6.8));
 
   return basePxBeat / clampedRate;
 };
@@ -982,7 +986,45 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     sweepBeatGroups,
   );
 
-  // 4. Borderless Translucent Harmonic Ink Plumes + Carved Fret Numerals (past & upcoming continuous stream)
+  // 4. Borderless Translucent Harmonic Ink Plumes + Carved Fret Numerals (two-pass cutouts then labels)
+  // Precompute per-(beat, string) nearest same-string horizontal spacing so dense 32nd-note trills never collide.
+  const sameStrDxByKey = new Map<number, number>();
+  const lastBeatIdxByStr = new Map<number, number>();
+  const lastXByStr = new Map<number, number>();
+
+  for (let bi = bStart; bi < bEnd; bi += 1) {
+    const b = score.beats[bi];
+
+    if (!b) {
+      continue;
+    }
+    const bx = reedX + (b.startQ - nowQ) * pxQ;
+
+    for (const ln of b.notes) {
+      if (ln.note.fret === "x" || ln.note.tied) {
+        continue;
+      }
+      const s = ln.note.string;
+      const key = bi * 16 + s;
+      const prevBi = lastBeatIdxByStr.get(s);
+      const prevX = lastXByStr.get(s);
+
+      if (prevBi !== undefined && prevX !== undefined) {
+        const dx = Math.abs(bx - prevX);
+        const prevKey = prevBi * 16 + s;
+        const prevMin = sameStrDxByKey.get(prevKey);
+
+        sameStrDxByKey.set(prevKey, prevMin === undefined ? dx : Math.min(prevMin, dx));
+        sameStrDxByKey.set(key, dx);
+      }
+      lastBeatIdxByStr.set(s, bi);
+      lastXByStr.set(s, bx);
+    }
+  }
+
+  const cutoutParts: Array<string> = [];
+  const labelParts: Array<string> = [];
+
   for (let bi = bStart; bi < bEnd; bi += 1) {
     const b = score.beats[bi];
 
@@ -1147,27 +1189,45 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         }
       }
 
-      // Carved inline fret numeral (clean canvas cutout, zero borders!)
+      // Carved inline fret numeral (symmetrical beat-centered cutout, adaptive sizing on dense trills!)
       if (bx >= leftEdge - 2 && bx < rightEdge - 12 && note.fret !== "x" && !note.tied) {
         const rawLabel = ln.layerLabel ?? (note.ghost ? `(${note.fret})` : `${note.fret}`);
-        const wBox = rawLabel.length >= 3 ? 22 : rawLabel.length === 2 ? 18 : 13;
-        const cxTxt = bx - 1 + wBox / 2;
+        const tightDx = sameStrDxByKey.get(bi * 16 + note.string) ?? Infinity;
+        const effectiveLen = tightDx < 18 ? Math.max(2, rawLabel.length) : rawLabel.length;
+        const charSpan = Math.max(1, effectiveLen) * 0.62;
+        const fontSize =
+          tightDx < 23 ? Math.max(7.2, Math.min(11, (tightDx - 2.6) / charSpan)) : 11;
+        const idealW = rawLabel.length * fontSize * 0.62 + (fontSize >= 10.5 ? 5.2 : 3.2);
+        const wBox = Math.min(
+          Math.max(fontSize * 0.9, idealW),
+          Number.isFinite(tightDx) ? Math.max(8, tightDx - 1.2) : idealW,
+        );
+        const hBox = Math.max(10.5, fontSize + 3);
+        const cxTxt = bx + 5.5;
         const txtFill = vis.colored ? col : "var(--s-ink)";
         const txtWeight = vis.colored || isNow ? 700 : 550;
         const txtOpacity = (note.ghost ? 0.65 : (ln.layerOpacity ?? 1)) * (isPast ? 0.56 : 1);
 
-        parts.push(
-          `<rect x="${(bx - 1).toFixed(1)}" y="${y - 7}" width="${wBox}" height="14" rx="3" fill="var(--s-bg)"/>`,
-          `<text x="${cxTxt.toFixed(1)}" y="${y + 3.8}" text-anchor="middle" font-size="11" font-family="var(--mono)" font-weight="${txtWeight}" fill="${txtFill}" opacity="${txtOpacity.toFixed(2)}">${escapeXml(rawLabel)}</text>`,
+        cutoutParts.push(
+          `<rect x="${(cxTxt - wBox / 2).toFixed(1)}" y="${(y - hBox / 2).toFixed(1)}" width="${wBox.toFixed(1)}" height="${hBox.toFixed(1)}" rx="3" fill="var(--s-bg)"/>`,
+        );
+        labelParts.push(
+          `<text x="${cxTxt.toFixed(1)}" y="${(y + fontSize * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fontSize.toFixed(1)}" font-family="var(--mono)" font-weight="${txtWeight}" fill="${txtFill}" opacity="${txtOpacity.toFixed(2)}">${escapeXml(rawLabel)}</text>`,
         );
         if (note.harmonic) {
-          parts.push(
+          labelParts.push(
             `<polygon points="${(cxTxt + wBox / 2 + 2).toFixed(1)},${y - 2.5} ${(cxTxt + wBox / 2 + 4.5).toFixed(1)},${y} ${(cxTxt + wBox / 2 + 2).toFixed(1)},${y + 2.5} ${(cxTxt + wBox / 2 - 0.5).toFixed(1)},${y}" fill="none" stroke="${col}" stroke-width="1" opacity="${(0.75 * pastDim).toFixed(2)}"/>`,
           );
         }
-        if (mode !== "clean" && vis.deg && vis.colored && ln.layerLabel === undefined) {
-          parts.push(
-            `<text x="${cxTxt.toFixed(1)}" y="${y - 9.5}" text-anchor="middle" font-size="8" font-family="var(--mono)" font-weight="650" fill="${col}" opacity="${(0.92 * pastDim).toFixed(2)}">${escapeXml(vis.deg)}</text>`,
+        if (
+          mode !== "clean" &&
+          vis.deg &&
+          vis.colored &&
+          ln.layerLabel === undefined &&
+          tightDx >= 15
+        ) {
+          labelParts.push(
+            `<text x="${cxTxt.toFixed(1)}" y="${(y - hBox / 2 - 2.5).toFixed(1)}" text-anchor="middle" font-size="8" font-family="var(--mono)" font-weight="650" fill="${col}" opacity="${(0.92 * pastDim).toFixed(2)}">${escapeXml(vis.deg)}</text>`,
           );
         }
       }
@@ -1175,6 +1235,8 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
   }
 
   parts.push(
+    ...cutoutParts,
+    ...labelParts,
     `<rect x="${leftEdge}" y="${metrics.topY - 40}" width="44" height="${bottomY - metrics.topY + 74}" fill="url(#seismoFade)" pointer-events="none"/>`,
     `<rect x="${rightEdge - 54}" y="${metrics.topY - 40}" width="56" height="${bottomY - metrics.topY + 64}" fill="url(#rightFade)" pointer-events="none"/>`,
     `</g>`,

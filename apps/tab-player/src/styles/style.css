@@ -173,8 +173,8 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px 20px 6px;
+  gap: clamp(12px, 1.4vw, 20px);
+  padding: clamp(8px, 1.1vh, 13px) clamp(18px, 2vw, 28px) clamp(6px, 0.85vh, 10px);
   border-bottom: 1px solid var(--s-border);
   background: var(--s-bg);
   flex: none;
@@ -185,7 +185,7 @@ textarea {
 .index-right {
   display: inline-flex;
   align-items: center;
-  gap: 16px;
+  gap: clamp(14px, 1.4vw, 22px);
   flex-wrap: wrap;
 }
 
@@ -193,10 +193,10 @@ textarea {
   appearance: none;
   border: none;
   background: transparent;
-  padding: 3px 0 5px;
-  margin-bottom: -7px;
+  padding: 3px 0 clamp(5px, 0.7vh, 8px);
+  margin-bottom: calc(-1 * clamp(7px, 0.95vh, 11px));
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: clamp(10.5px, 0.82vw, 13.5px);
   letter-spacing: 0.03em;
   color: var(--s-ink-2);
   cursor: pointer;
@@ -220,8 +220,8 @@ textarea {
 }
 
 .ink-chip {
-  width: 8px;
-  height: 8px;
+  width: clamp(8px, 0.62vw, 10px);
+  height: clamp(8px, 0.62vw, 10px);
   border-radius: 50%;
   display: inline-block;
   border: 1px solid rgba(128, 128, 128, 0.35);
@@ -294,13 +294,13 @@ textarea {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 14px;
-  padding: 0 20px;
-  height: 48px;
+  gap: clamp(14px, 1.4vw, 22px);
+  padding: 0 clamp(18px, 2vw, 28px);
+  height: clamp(48px, 5.4vh, 60px);
   border-top: 1px solid var(--s-border);
   background: var(--s-bg-2);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: clamp(10.5px, 0.82vw, 13.5px);
   font-variant-numeric: tabular-nums;
 }
 
@@ -308,7 +308,7 @@ textarea {
 .deck-right {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: clamp(14px, 1.4vw, 20px);
 }
 
 /* Bespoke tactile instrument triggers (NO rounded pill boxes!) */
@@ -318,7 +318,7 @@ textarea {
   background: transparent;
   color: var(--s-ink-2);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: clamp(10.5px, 0.82vw, 13.5px);
   letter-spacing: 0.04em;
   padding: 6px 2px;
   cursor: pointer;
@@ -370,8 +370,8 @@ textarea {
 }
 
 .vernier-svg {
-  width: 176px;
-  height: 30px;
+  width: clamp(176px, 14vw, 224px);
+  height: clamp(30px, 3.2vh, 36px);
   display: block;
   cursor: ew-resize;
   flex-shrink: 0;
@@ -381,7 +381,7 @@ textarea {
 .vernier-readout {
   color: var(--s-ink);
   font-weight: 600;
-  min-width: 52px;
+  min-width: 56px;
   text-align: left;
   letter-spacing: 0.02em;
 }
@@ -389,7 +389,7 @@ textarea {
 .vernier-unit {
   color: var(--s-ink-2);
   font-weight: 400;
-  font-size: 9.5px;
+  font-size: clamp(9.5px, 0.72vw, 11.5px);
 }
 
 /* Inline Harmonic Ink key (clickable to cycle ink modes directly from the deck) */
@@ -401,9 +401,9 @@ textarea {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: clamp(9px, 0.9vw, 13px);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: clamp(10px, 0.78vw, 12.5px);
   color: var(--s-ink-2);
   transition: opacity var(--ease);
 }

@@ -228,4 +228,39 @@ describe("buildLoomScore", () => {
       expect(oneDRes.success.shapes.length).toBe(0);
     }
   });
+
+  test("scales viewBox optically on large displays and prevents cutout clipping on 32nd-note trills", () => {
+    const bigMetrics = computeLoomMetrics(1728, 960, 6);
+    expect(bigMetrics.scale).toBeGreaterThan(1.5);
+    expect(bigMetrics.width).toBeLessThan(1150);
+    expect(bigMetrics.height).toBeLessThan(650);
+
+    const trillRes = buildLoomScore({
+      score: "t 7/1 10/1 7/1 10/1 7/1 10/1 7/1 10/1 q 9/2 |",
+      tuning: STANDARD,
+      layers: [],
+      highlighters: TEST_HIGHLIGHTERS,
+    });
+    expect(Result.isSuccess(trillRes)).toBe(true);
+    if (!Result.isSuccess(trillRes)) {
+      return;
+    }
+    const svg = renderLoomSvg({
+      score: trillRes.success,
+      metrics: bigMetrics,
+      time: 0,
+      playing: false,
+      rate: 1,
+      loop: null,
+      selection: null,
+      mode: "harmonic",
+      amp: [0, 0, 0, 0, 0, 0],
+      ampRole: ["neut", "neut", "neut", "neut", "neut", "neut"],
+    });
+    // All carved numeral cutouts must appear before the first carved numeral text so no rect can clip a neighbor
+    const lastCutoutIdx = svg.lastIndexOf('rx="3" fill="var(--s-bg)"/>');
+    const firstDigitTextIdx = svg.indexOf(">7</text>");
+    expect(lastCutoutIdx).toBeGreaterThan(-1);
+    expect(firstDigitTextIdx).toBeGreaterThan(lastCutoutIdx);
+  });
 });
