@@ -31,6 +31,7 @@ const TabArgs = {
   mode: InkModeSchema,
   muted: Schema.Boolean,
   width: Schema.Finite,
+  height: Schema.Finite,
 };
 
 type TabArgs = Schema.Struct.Type<typeof TabArgs>;
@@ -250,7 +251,6 @@ export const AttachTab = Mount.makeStream(
               if (playing || maxEnergy > 0 || rt.dirty) {
                 rt.dirty = false;
                 svg.setAttribute("viewBox", `0 0 ${metrics.width} ${metrics.height}`);
-                svg.style.height = `${metrics.height}px`;
                 svg.innerHTML = renderLoomSvg({
                   score: args.drawing,
                   metrics,
@@ -479,7 +479,7 @@ export const AttachTab = Mount.makeStream(
               Effect.gen(function* () {
                 synth.setMuted(args.muted);
                 const strings = Math.max(1, args.drawing.tuning.length);
-                const metrics = computeLoomMetrics(args.width, strings);
+                const metrics = computeLoomMetrics(args.width, args.height, strings);
 
                 if (!rt || rt.args.drawing !== args.drawing) {
                   unsubPlayer();
@@ -527,13 +527,22 @@ export const AttachTab = Mount.makeStream(
     ),
 );
 
-/** Measures the instrument frame width on mount and after resize settles. */
+export interface FrameSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Measures the instrument canvas host on mount and after resize settles. */
 export const MeasureFrame = Mount.makeStream("MeasureFrame", {}, (node: HTMLElement) =>
-  Stream.callback<number>((queue) =>
+  Stream.callback<FrameSize>((queue) =>
     Effect.acquireRelease(
       Effect.sync(() => {
         let id: ReturnType<typeof setTimeout> | undefined;
-        const measure = () => Queue.offerUnsafe(queue, Math.max(640, Math.floor(node.clientWidth)));
+        const measure = () =>
+          Queue.offerUnsafe(queue, {
+            width: Math.max(640, Math.floor(node.clientWidth)),
+            height: Math.max(380, Math.floor(node.clientHeight)),
+          });
         measure();
         const observer = new ResizeObserver(() => {
           clearTimeout(id);
@@ -560,6 +569,7 @@ export const Stage = <M>(
     readonly mode: InkMode;
     readonly muted: boolean;
     readonly width: number;
+    readonly height: number;
     readonly onFact: (fact: TabFact) => M;
   },
 ) => {
@@ -574,6 +584,7 @@ export const Stage = <M>(
           mode: options.mode,
           muted: options.muted,
           width: options.width,
+          height: options.height,
         }).pipe(Mount.map(options.onFact)),
       )
     : host;

@@ -137,7 +137,7 @@ export const TabMenu = (
         ];
       };
 
-      return h.div.children(
+      return h.div.class("menu-host").children(
         contextMenu.contextTrigger(h.div.class("tab-area")).children(
           Stage(h, {
             drawing,
@@ -145,6 +145,7 @@ export const TabMenu = (
             mode: model.inkMode,
             muted: model.muted,
             width: model.width,
+            height: model.height,
             onFact: (fact): TabPlayerMessage =>
               fact._tag === "Drew"
                 ? TabPlayerMessage.DrewTab()

@@ -293,7 +293,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
 
     return TabPlayerMessage.match(message, {
       CompletedLoadFonts: () => $.evolve({ fonts: true }),
-      ResizedFrame: ({ width }) => $.evolve({ width }),
+      ResizedFrame: ({ width, height }) => $.evolve({ width, height }),
       DrewTab: () => $.evolve({ drawn: true }),
       DraggedSelection: ({ range: dragged }) =>
         $.evolve({ doc: { ...model.doc, selected: dragged } }),
@@ -557,11 +557,17 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           h.main
             .class("instrument")
             .attr("data-palette", model.palette)
-            .onMount(
-              MeasureFrame().pipe(Mount.map((width) => TabPlayerMessage.ResizedFrame({ width }))),
-            )
             .children(
-              TabMenu(h, { model, drawing, range }),
+              h.div
+                .class("loom-host")
+                .onMount(
+                  MeasureFrame().pipe(
+                    Mount.map(({ width, height }) =>
+                      TabPlayerMessage.ResizedFrame({ width, height }),
+                    ),
+                  ),
+                )
+                .children(TabMenu(h, { model, drawing, range })),
               timeline && SelectionStrip(h, { model, timeline, range }),
               InstrumentDeck(h, {
                 props: {

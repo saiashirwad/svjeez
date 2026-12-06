@@ -98,7 +98,7 @@ describe("buildLoomScore", () => {
     expect(m1 - m0).toBeLessThanOrEqual(4);
     expect(beatAtQuarter(loom.beats, midQ)?.measure).toBe(400);
 
-    const metrics = computeLoomMetrics(960, 6);
+    const metrics = computeLoomMetrics(960, 520, 6);
     const svg = renderLoomSvg({
       score: loom,
       metrics,

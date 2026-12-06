@@ -50,19 +50,31 @@ const gaugesFor = (count: number): ReadonlyArray<number> => {
   });
 };
 
-export const computeLoomMetrics = (viewportWidth: number, stringCount: number): LoomMetrics => {
+export const computeLoomMetrics = (
+  viewportWidth: number,
+  viewportHeight: number,
+  stringCount: number,
+): LoomMetrics => {
   const strings = Math.max(1, stringCount);
   const width = Math.max(640, Math.round(viewportWidth));
+  const height = Math.max(416, Math.round(viewportHeight));
   const seismoLeft = 16;
   const reedX = Math.round(width * 0.155);
-  const rightEdge = width - 28;
+  const rightEdge = width - 30;
   const runwayW = Math.max(320, rightEdge - reedX);
-  const topY = 86;
-  const strGap = strings <= 6 ? 42 : Math.max(32, Math.round(210 / (strings - 1)));
+  const tlY = height - 44;
+  const railHitY = tlY - 26;
+  const headerBottom = 78;
+  const staffBudget = Math.max(200, railHitY - 46 - headerBottom);
+  const idealGap = strings > 1 ? Math.floor(staffBudget / (strings - 1)) : 42;
+  const strGap = Math.max(36, Math.min(78, idealGap));
+  const staffHeight = (strings - 1) * strGap;
+  const topY = Math.max(
+    headerBottom + 10,
+    Math.round(headerBottom + (staffBudget - staffHeight) / 2),
+  );
   const strY = Array.from({ length: strings }, (_, i) => topY + i * strGap);
   const bottomY = strY.at(-1) ?? topY;
-  const tlY = bottomY + 72;
-  const height = tlY + 48;
 
   return {
     width,
@@ -79,17 +91,17 @@ export const computeLoomMetrics = (viewportWidth: number, stringCount: number): 
     tlX: 20,
     tlW: width - 40,
     tlY,
-    railHitY: bottomY + 46,
+    railHitY,
   };
 };
 
 /**
- * Elastic horizontal beat spacing inversely proportional to BPM (`PX_BEAT ∝ 1 / bpm`), showing ~2 full 4/4 measures
- * ahead at normal tempo (~100 bpm) and breathing wider as tempo slows down.
+ * Elastic horizontal beat spacing inversely proportional to BPM (`PX_BEAT ∝ 1 / bpm`). Shows ~2 full 4/4 measures
+ * on compact viewports and rewards wide displays with ~2.5–3+ measures of forward lookahead.
  */
 export const pxPerQuarterOf = (metrics: LoomMetrics, rate: number): number => {
   const clampedRate = Math.max(0.4, Math.min(2.2, rate));
-  const basePxBeat = metrics.runwayW / 7.8;
+  const basePxBeat = Math.max(76, Math.min(116, metrics.runwayW / 8.0));
 
   return basePxBeat / clampedRate;
 };
@@ -236,10 +248,17 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
   const curIndex = curBeat?.index ?? -1;
   const activeChord = curBeat?.chord?.name ?? "";
 
+  const clipTop = Math.max(8, metrics.topY - 74);
   const clipBottom = bottomY + 38;
-  const jawTop = 52;
+  const jawTop = metrics.topY - 34;
   const jawBottom = bottomY + 20;
   const jawHeight = jawBottom - jawTop;
+  const barTop = metrics.topY - 36;
+  const mNumY = metrics.topY - 26;
+  const beatTop = metrics.topY - 10;
+  const chordY = metrics.topY - 48;
+  const capY = metrics.topY - 51;
+  const spineTop = metrics.topY - 38;
 
   const parts: Array<string> = [];
 
@@ -312,7 +331,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
 
   parts.push(
     `<clipPath id="rightClip">
-      <rect x="${reedX - 2}" y="12" width="${rightEdge - reedX + 2}" height="${clipBottom - 12}"/>
+      <rect x="${reedX - 2}" y="${clipTop}" width="${rightEdge - reedX + 2}" height="${clipBottom - clipTop}"/>
     </clipPath>
   </defs>`,
     `<g clip-path="url(#rightClip)" style="cursor:ew-resize">`,
@@ -388,8 +407,8 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
 
     if (bx >= reedX - 1 && bx <= rightEdge) {
       parts.push(
-        `<line x1="${bx.toFixed(1)}" y1="50" x2="${bx.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-ink-3)" stroke-width="1.05"/>`,
-        `<text x="${(bx + 5).toFixed(1)}" y="60" font-size="9.5" font-family="var(--mono)" font-weight="500" fill="var(--s-ink-2)" opacity="0.76">${m.index + 1}</text>`,
+        `<line x1="${bx.toFixed(1)}" y1="${barTop}" x2="${bx.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-ink-3)" stroke-width="1.05"/>`,
+        `<text x="${(bx + 5).toFixed(1)}" y="${mNumY}" font-size="9.5" font-family="var(--mono)" font-weight="500" fill="var(--s-ink-2)" opacity="0.76">${m.index + 1}</text>`,
       );
     }
 
@@ -403,7 +422,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         continue;
       }
       parts.push(
-        `<line x1="${gx.toFixed(1)}" y1="76" x2="${gx.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-grid)" stroke-width="0.8"/>`,
+        `<line x1="${gx.toFixed(1)}" y1="${beatTop}" x2="${gx.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-grid)" stroke-width="0.8"/>`,
       );
       if (pxQ > 50) {
         parts.push(
@@ -418,7 +437,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
 
   if (finalX >= reedX && finalX <= rightEdge) {
     parts.push(
-      `<line x1="${finalX.toFixed(1)}" y1="50" x2="${finalX.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-ink-3)" stroke-width="1.35"/>`,
+      `<line x1="${finalX.toFixed(1)}" y1="${barTop}" x2="${finalX.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-ink-3)" stroke-width="1.35"/>`,
     );
   }
 
@@ -441,7 +460,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     }
     lastChordX = cx;
     parts.push(
-      `<text x="${cx.toFixed(1)}" y="38" font-size="12" font-weight="600" letter-spacing="-0.015em" fill="var(--s-ink)" opacity="0.86">${escapeXml(b.chordChange)}</text>`,
+      `<text x="${cx.toFixed(1)}" y="${chordY}" font-size="12" font-weight="600" letter-spacing="-0.015em" fill="var(--s-ink)" opacity="0.86">${escapeXml(b.chordChange)}</text>`,
     );
   }
 
@@ -524,7 +543,8 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
 
       // Plume shapes (strictly borderless translucent washes — ZERO circular note beads or stroked boxes!)
       if (note.bend !== undefined && note.bend > 0) {
-        const lift = note.bend >= 1.5 ? 32 : note.bend >= 1 ? 26 : 15;
+        const liftScale = Math.min(1.4, metrics.strGap / 42);
+        const lift = Math.round((note.bend >= 1.5 ? 32 : note.bend >= 1 ? 26 : 15) * liftScale);
         const m1 = sx + w * 0.36;
         const m2 = sx + w * 0.54;
         parts.push(
@@ -630,7 +650,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
   }
 
   parts.push(
-    `<rect x="${rightEdge - 54}" y="46" width="56" height="${bottomY - 26}" fill="url(#rightFade)" pointer-events="none"/>`,
+    `<rect x="${rightEdge - 54}" y="${metrics.topY - 40}" width="56" height="${bottomY - metrics.topY + 64}" fill="url(#rightFade)" pointer-events="none"/>`,
     `</g>`,
     `<g style="cursor:pointer"><title>Click tuning to change string tuning</title>`,
   );
@@ -644,6 +664,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
   parts.push(`</g>`);
 
   // 5. Left-side Harmonic-Tinted Seismograph Decay Traces (compact ~15% wake -> ~82% forward runway)
+  const seismoScale = Math.min(1.45, metrics.strGap / 42);
   for (let s = 0; s < strings; s += 1) {
     const y = strY[s] ?? 86;
     const buf = seismoBuf[s];
@@ -669,18 +690,18 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         const u = (k - startIdx) / Math.max(1, count - 1);
         const px = seismoLeft + u * (reedX - seismoLeft);
         const v = buf[k] ?? 0;
-        const ampPx = Math.abs(v) * 13 * Math.pow(u, 0.45);
+        const ampPx = Math.abs(v) * 13 * seismoScale * Math.pow(u, 0.45);
         dEnv += ` L ${px.toFixed(1)} ${(y - ampPx).toFixed(1)}`;
-        dLine += ` L ${px.toFixed(1)} ${(y + v * 12.5 * Math.pow(u, 0.45)).toFixed(1)}`;
+        dLine += ` L ${px.toFixed(1)} ${(y + v * 12.5 * seismoScale * Math.pow(u, 0.45)).toFixed(1)}`;
       }
       for (let k = buf.length - 1; k >= startIdx; k -= 1) {
         const u = (k - startIdx) / Math.max(1, count - 1);
         const px = seismoLeft + u * (reedX - seismoLeft);
         const v = buf[k] ?? 0;
-        dEnv += ` L ${px.toFixed(1)} ${(y + Math.abs(v) * 13 * Math.pow(u, 0.45)).toFixed(1)}`;
+        dEnv += ` L ${px.toFixed(1)} ${(y + Math.abs(v) * 13 * seismoScale * Math.pow(u, 0.45)).toFixed(1)}`;
       }
       dEnv += " Z";
-      const tipY = y + (buf.at(-1) ?? 0) * 8.5;
+      const tipY = y + (buf.at(-1) ?? 0) * 8.5 * seismoScale;
       parts.push(
         `<path d="${dEnv}" fill="${traceCol}" fill-opacity="${live ? 0.14 : 0.055}"/>`,
         `<path d="${dLine}" fill="none" stroke="${traceCol}" stroke-opacity="${live ? 0.84 : 0.3}" stroke-width="${live ? 1.4 : 1.0}"/>`,
@@ -689,24 +710,24 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     }
   }
   parts.push(
-    `<rect x="${seismoLeft - 2}" y="58" width="32" height="${bottomY - 38}" fill="url(#seismoFade)" pointer-events="none"/>`,
-    `<line x1="${reedX}" y1="48" x2="${reedX}" y2="${bottomY + 22}" stroke="var(--s-root)" stroke-width="1.85"/>`,
+    `<rect x="${seismoLeft - 2}" y="${metrics.topY - 28}" width="32" height="${bottomY - metrics.topY + 56}" fill="url(#seismoFade)" pointer-events="none"/>`,
+    `<line x1="${reedX}" y1="${spineTop}" x2="${reedX}" y2="${bottomY + 22}" stroke="var(--s-root)" stroke-width="1.85"/>`,
     `<g style="cursor:pointer">
     <title>Click Pick-Reed cap to play / pause (Space)</title>
-    <circle cx="${reedX}" cy="35" r="11" fill="var(--s-bg)" stroke="var(--s-root)" stroke-width="${playing ? 1.4 : 1.1}" stroke-opacity="${playing ? 0.9 : 0.55}"/>
+    <circle cx="${reedX}" cy="${capY}" r="11" fill="var(--s-bg)" stroke="var(--s-root)" stroke-width="${playing ? 1.4 : 1.1}" stroke-opacity="${playing ? 0.9 : 0.55}"/>
     ${
       playing
-        ? `<line x1="${reedX - 2.5}" y1="31.2" x2="${reedX - 2.5}" y2="38.8" stroke="var(--s-root)" stroke-width="1.6" stroke-linecap="round"/><line x1="${reedX + 2.5}" y1="31.2" x2="${reedX + 2.5}" y2="38.8" stroke="var(--s-root)" stroke-width="1.6" stroke-linecap="round"/>`
-        : `<polygon points="${reedX - 2.6},30.8 ${reedX + 4.4},35 ${reedX - 2.6},39.2" fill="var(--s-root)"/>`
+        ? `<line x1="${reedX - 2.5}" y1="${capY - 3.8}" x2="${reedX - 2.5}" y2="${capY + 3.8}" stroke="var(--s-root)" stroke-width="1.6" stroke-linecap="round"/><line x1="${reedX + 2.5}" y1="${capY - 3.8}" x2="${reedX + 2.5}" y2="${capY + 3.8}" stroke="var(--s-root)" stroke-width="1.6" stroke-linecap="round"/>`
+        : `<polygon points="${reedX - 2.6},${capY - 4.2} ${reedX + 4.4},${capY} ${reedX - 2.6},${capY + 4.2}" fill="var(--s-root)"/>`
     }
-    <polygon points="${reedX - 3.6},46.5 ${reedX + 3.6},46.5 ${reedX},52" fill="var(--s-root)"/>
+    <polygon points="${reedX - 3.6},${capY + 11.5} ${reedX + 3.6},${capY + 11.5} ${reedX},${capY + 17}" fill="var(--s-root)"/>
   </g>`,
   );
 
   // Active chord anchored quietly just left of the Pick-Reed Cap (zero top header bar!)
   if (activeChord !== "") {
     parts.push(
-      `<text x="${reedX - 18}" y="39.5" text-anchor="end" font-size="14.5" font-weight="650" letter-spacing="-0.02em" fill="var(--s-ink)">${escapeXml(activeChord)}</text>`,
+      `<text x="${reedX - 18}" y="${(capY + 4.5).toFixed(1)}" text-anchor="end" font-size="14.5" font-weight="650" letter-spacing="-0.02em" fill="var(--s-ink)">${escapeXml(activeChord)}</text>`,
     );
   }
 
@@ -815,7 +836,9 @@ export const hitTestLoom = (
   const x = rect.width > 0 ? ((clientX - rect.left) / rect.width) * metrics.width : 0;
   const y = rect.height > 0 ? ((clientY - rect.top) / rect.height) * metrics.height : 0;
 
-  if (Math.abs(x - metrics.reedX) < 18 && y >= 14 && y <= 58) {
+  const capY = metrics.topY - 51;
+
+  if (Math.abs(x - metrics.reedX) < 18 && y >= capY - 20 && y <= capY + 24) {
     return { kind: "reedCap" };
   }
   if (x >= metrics.rightEdge && y >= metrics.topY - 24 && y <= metrics.bottomY + 24) {

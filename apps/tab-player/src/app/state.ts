@@ -74,8 +74,9 @@ export const TabPlayerModel = Schema.Struct({
   configOpen: Schema.Boolean,
   tuning: Schema.String,
   size: Schema.Finite,
-  /** The width of the instrument frame; 0 until measured. */
+  /** The dimensions of the instrument canvas; 0 until measured. */
   width: Schema.Finite,
+  height: Schema.Finite,
   fonts: Schema.Boolean,
   drawn: Schema.Boolean,
   rate: Schema.Finite,
@@ -95,7 +96,7 @@ const Key = { key: Schema.String };
 
 export const TabPlayerMessage = UiSchema.TaggedEnum({
   CompletedLoadFonts: {},
-  ResizedFrame: { width: Schema.Finite },
+  ResizedFrame: { width: Schema.Finite, height: Schema.Finite },
   DrewTab: {},
   DraggedSelection: { range: BeatRange },
   ContextClickedTab: { range: Schema.NullOr(BeatRange) },
@@ -210,6 +211,7 @@ export const initialModel = (): TabPlayerModel => {
     tuning: TUNINGS[0]?.notes ?? "",
     size: 12,
     width: 0,
+    height: 0,
     fonts: false,
     drawn: false,
     rate: 1,

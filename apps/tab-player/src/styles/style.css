@@ -115,8 +115,10 @@ html,
 body {
   margin: 0;
   padding: 0;
-  min-height: 100%;
-  background: var(--s-page);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--s-bg);
   color: var(--s-ink);
 }
 
@@ -142,16 +144,15 @@ textarea {
   outline-offset: 2px;
 }
 
-/* Page framing: serene architectural breathing room around the Reed Loom */
+/* Full-bleed viewport framing: zero wasted outer margins */
 .app {
-  min-height: 100vh;
-  background: var(--s-page);
+  width: 100vw;
+  height: 100dvh;
+  background: var(--s-bg);
   color: var(--s-ink);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 28px 24px 40px;
+  overflow: hidden;
 }
 
 .app.loading {
@@ -160,10 +161,11 @@ textarea {
 
 .shell {
   width: 100%;
-  max-width: 1120px;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 /* Whisper-quiet hairline editorial index bar (zero pill trays or chrome boxes) */
@@ -172,8 +174,10 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 2px 6px;
+  padding: 8px 20px 6px;
   border-bottom: 1px solid var(--s-border);
+  background: var(--s-bg);
+  flex: none;
   flex-wrap: wrap;
 }
 
@@ -223,14 +227,26 @@ textarea {
   border: 1px solid rgba(128, 128, 128, 0.35);
 }
 
-/* The Instrument Surface (zero top bar, pure architectural canvas + engraved lower deck) */
+/* The Instrument Surface (full-bleed edge-to-edge canvas + engraved lower deck) */
 .instrument {
-  border-radius: var(--rad);
-  border: 1px solid var(--s-border);
+  flex: 1;
+  min-height: 0;
   background: var(--s-bg);
   color: var(--s-ink);
   overflow: hidden;
   position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.loom-host,
+.menu-host,
+.tab-area,
+.canvas-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .canvas-wrap {
@@ -244,7 +260,8 @@ textarea {
 .reed-svg {
   display: block;
   width: 100%;
-  height: 416px;
+  height: 100%;
+  flex: 1;
 }
 
 /* Ephemeral hairline selection strip — appears only when a BeatRange or Ask is active */
@@ -273,11 +290,12 @@ textarea {
 
 /* Architectural bottom instrument deck — engraved hairlines, vernier tempo, living wave audio, clamp toggle */
 .deck {
+  flex: none;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 14px;
-  padding: 0 16px;
+  padding: 0 20px;
   height: 48px;
   border-top: 1px solid var(--s-border);
   background: var(--s-bg-2);
@@ -765,8 +783,8 @@ kbd {
 }
 
 @media (max-width: 720px) {
-  .app {
-    padding: 16px 12px 24px;
+  .index-bar {
+    padding: 8px 12px 6px;
   }
 
   .deck {
