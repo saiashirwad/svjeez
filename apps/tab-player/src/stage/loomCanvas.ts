@@ -539,7 +539,9 @@ export const computeLoomMetrics = (
   const headerBottom = 74;
   const staffBudget = Math.max(200, railHitY - 40 - headerBottom);
   const idealGap = strings > 1 ? Math.floor(staffBudget / (strings - 1)) : 42;
-  const strGap = Math.max(36, Math.min(78, idealGap));
+  // Keep all 6 strings inside a compact foveal reading band so the eye doesn't jump across tall gaps
+  // and 12-TET fretboard overlays stay closer to real guitar neck proportions.
+  const strGap = Math.max(34, Math.min(46, idealGap));
   const staffHeight = (strings - 1) * strGap;
   const topY = Math.max(
     headerBottom + 10,
