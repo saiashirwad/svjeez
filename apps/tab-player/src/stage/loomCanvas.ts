@@ -814,7 +814,9 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     </linearGradient>`);
   }
 
+  const stringMaskSlot = parts.length;
   parts.push(
+    "",
     `<clipPath id="loomClip">
       <rect x="${leftEdge}" y="${clipTop}" width="${rightEdge - leftEdge}" height="${clipBottom - clipTop}"/>
     </clipPath>
@@ -952,7 +954,9 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     );
   }
 
-  // 3. Six gauge-calibrated monochrome strings running edge-to-edge through the Pick-Reed
+  // 3. Six gauge-calibrated monochrome strings running edge-to-edge through the Pick-Reed,
+  // masked cleanly around fret numerals so numeral backgrounds stay 100% see-through.
+  parts.push(`<g mask="url(#stringMask)">`);
   for (let s = 0; s < strings; s += 1) {
     const y = strY[s] ?? 86;
     const gauge = strGauge[s] ?? 1.2;
@@ -967,6 +971,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
       `<line x1="${reedX}" y1="${y}" x2="${rightEdge}" y2="${y}" stroke="${live ? activeCol : "var(--s-ink)"}" stroke-opacity="${strokeOpacity}" stroke-width="${gauge.toFixed(2)}"/>`,
     );
   }
+  parts.push(`</g>`);
 
   // 3b. Full-encompassing 12-TET fretboard shape boxes (chords + forward/backward sweeps)
   const renderedChordBeats = new Set<number>();
@@ -1153,8 +1158,9 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
       } else {
         const halfH = note.tied ? 5.2 : isNow ? 8.2 : 7.0;
         const tiedOp = note.tied ? ` opacity="${(0.65 * pastDim).toFixed(2)}"` : opacityAttr;
+        const headR = Math.min(halfH, w * 0.35);
         parts.push(
-          `<path d="M ${sx.toFixed(1)} ${(y - halfH).toFixed(1)} C ${(sx + w * 0.24).toFixed(1)} ${(y - halfH).toFixed(1)}, ${(sx + w * 0.62).toFixed(1)} ${(y - halfH * 0.26).toFixed(1)}, ${ex.toFixed(1)} ${y} C ${(sx + w * 0.62).toFixed(1)} ${(y + halfH * 0.26).toFixed(1)}, ${(sx + w * 0.24).toFixed(1)} ${(y + halfH).toFixed(1)}, ${sx.toFixed(1)} ${(y + halfH).toFixed(1)} Z" fill="${vis.plumeFill}"${tiedOp}/>`,
+          `<path d="M ${(sx + headR).toFixed(1)} ${(y - halfH).toFixed(1)} C ${(sx + w * 0.28).toFixed(1)} ${(y - halfH).toFixed(1)}, ${(sx + w * 0.64).toFixed(1)} ${(y - halfH * 0.26).toFixed(1)}, ${ex.toFixed(1)} ${y} C ${(sx + w * 0.64).toFixed(1)} ${(y + halfH * 0.26).toFixed(1)}, ${(sx + w * 0.28).toFixed(1)} ${(y + halfH).toFixed(1)}, ${(sx + headR).toFixed(1)} ${(y + halfH).toFixed(1)} C ${sx.toFixed(1)} ${(y + halfH).toFixed(1)}, ${sx.toFixed(1)} ${(y - halfH).toFixed(1)}, ${(sx + headR).toFixed(1)} ${(y - halfH).toFixed(1)} Z" fill="${vis.plumeFill}"${tiedOp}/>`,
         );
       }
 
@@ -1191,7 +1197,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         }
       }
 
-      // Carved inline fret numeral (symmetrical beat-centered cutout, adaptive sizing on dense trills!)
+      // Inline fret numeral: background is 100% see-through (only the string line is masked behind each digit)
       if (bx >= leftEdge - 2 && bx < rightEdge - 12 && note.fret !== "x" && !note.tied) {
         const rawLabel = ln.layerLabel ?? (note.ghost ? `(${note.fret})` : `${note.fret}`);
         const tightDx = sameStrDxByKey.get(bi * 16 + note.string) ?? Infinity;
@@ -1211,7 +1217,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         const txtOpacity = (note.ghost ? 0.65 : (ln.layerOpacity ?? 1)) * (isPast ? 0.56 : 1);
 
         cutoutParts.push(
-          `<rect x="${(cxTxt - wBox / 2).toFixed(1)}" y="${(y - hBox / 2).toFixed(1)}" width="${wBox.toFixed(1)}" height="${hBox.toFixed(1)}" rx="3" fill="var(--s-bg)"/>`,
+          `<rect x="${(cxTxt - wBox / 2).toFixed(1)}" y="${(y - hBox / 2).toFixed(1)}" width="${wBox.toFixed(1)}" height="${hBox.toFixed(1)}" rx="3" fill="black"/>`,
         );
         labelParts.push(
           `<text x="${cxTxt.toFixed(1)}" y="${(y + fontSize * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fontSize.toFixed(1)}" font-family="var(--mono)" font-weight="${txtWeight}" fill="${txtFill}" opacity="${txtOpacity.toFixed(2)}">${escapeXml(rawLabel)}</text>`,
@@ -1236,8 +1242,13 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     }
   }
 
+  parts[stringMaskSlot] =
+    `<mask id="stringMask" maskUnits="userSpaceOnUse" x="${leftEdge}" y="${clipTop}" width="${rightEdge - leftEdge}" height="${clipBottom - clipTop}">
+    <rect x="${leftEdge}" y="${clipTop}" width="${rightEdge - leftEdge}" height="${clipBottom - clipTop}" fill="white"/>
+    ${cutoutParts.join("")}
+  </mask>`;
+
   parts.push(
-    ...cutoutParts,
     ...labelParts,
     `<rect x="${leftEdge}" y="${metrics.topY - 40}" width="44" height="${bottomY - metrics.topY + 74}" fill="url(#seismoFade)" pointer-events="none"/>`,
     `<rect x="${rightEdge - 54}" y="${metrics.topY - 40}" width="56" height="${bottomY - metrics.topY + 64}" fill="url(#rightFade)" pointer-events="none"/>`,

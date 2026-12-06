@@ -257,10 +257,11 @@ describe("buildLoomScore", () => {
       amp: [0, 0, 0, 0, 0, 0],
       ampRole: ["neut", "neut", "neut", "neut", "neut", "neut"],
     });
-    // All carved numeral cutouts must appear before the first carved numeral text so no rect can clip a neighbor
-    const lastCutoutIdx = svg.lastIndexOf('rx="3" fill="var(--s-bg)"/>');
-    const firstDigitTextIdx = svg.indexOf(">7</text>");
-    expect(lastCutoutIdx).toBeGreaterThan(-1);
-    expect(firstDigitTextIdx).toBeGreaterThan(lastCutoutIdx);
+    // Fret numerals have see-through backgrounds: cutouts mask only the string lines inside <mask id="stringMask">
+    expect(svg).toContain('<mask id="stringMask" maskUnits="userSpaceOnUse"');
+    expect(svg).toContain('mask="url(#stringMask)"');
+    expect(svg).not.toContain('rx="3" fill="var(--s-bg)"');
+    expect(svg).toContain(">7</text>");
+    expect(svg).toContain(">10</text>");
   });
 });
