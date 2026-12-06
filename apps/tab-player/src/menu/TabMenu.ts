@@ -1,14 +1,14 @@
 import type { Html } from "@effect/ui/html";
 import { Menu } from "@effect/ui-kit";
 import type { BeatRange } from "@svjeez/tab";
-import { actionsFor, matching } from "./actions.ts";
-import type { Action } from "./actions.ts";
-import type { Drawing } from "../queries/DrawTab.ts";
-import { Icon } from "../ui/icons.ts";
-import { customTools, highlighters, tools } from "../registry.ts";
-import { Stage } from "../stage/Stage.ts";
 import { TabPlayerMessage } from "../app/state.ts";
 import type { TabPlayerModel } from "../app/state.ts";
+import type { Drawing } from "../queries/DrawTab.ts";
+import { customTools, highlighters, tools } from "../registry.ts";
+import { Stage } from "../stage/Stage.ts";
+import { Icon } from "../ui/icons.ts";
+import { actionsFor, matching } from "./actions.ts";
+import type { Action } from "./actions.ts";
 import { targetLabel } from "./targets.ts";
 
 type H = Html.H<TabPlayerMessage>;
@@ -42,16 +42,13 @@ const Row = (h: H, action: Action, iconless: boolean) => [
 ];
 
 /**
- * The tab, and the menu a right click on it opens, in the style of a command palette: rows with icons and shortcut
- * chips, submenus that open on hover or the right arrow, and typing to filter over the whole tree, where what was
- * typed can also go to an agent.
+ * The Seismograph Reed Loom canvas and the command-palette context menu opened on right click.
  */
 export const TabMenu = (
   h: H,
   options: {
     readonly model: TabPlayerModel;
     readonly drawing: Drawing | undefined;
-    /** The selection, when its beats are in the drawing. */
     readonly range: BeatRange | null;
   },
 ) => {
@@ -67,7 +64,6 @@ export const TabMenu = (
   ];
   const target = menu.target ?? range;
   const iconless = !shown.some((action) => action.icon);
-  const color = model.look.selection?.color ?? "var(--select)";
 
   return Menu(h, {
     key: "context",
@@ -146,14 +142,17 @@ export const TabMenu = (
           Stage(h, {
             drawing,
             selection: range,
-            color,
-            opacity: model.look.selection?.opacity ?? 0.16,
+            mode: model.inkMode,
+            muted: model.muted,
+            width: model.width,
             onFact: (fact): TabPlayerMessage =>
               fact._tag === "Drew"
                 ? TabPlayerMessage.DrewTab()
                 : fact._tag === "Selected"
                   ? TabPlayerMessage.DraggedSelection({ range: fact.range })
-                  : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
+                  : fact._tag === "ClickedTuning"
+                    ? TabPlayerMessage.RequestedOpenTuningPopover()
+                    : TabPlayerMessage.ContextClickedTab({ range: fact.range }),
           }),
         ),
         contextMenu

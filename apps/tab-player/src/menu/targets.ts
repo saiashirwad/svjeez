@@ -2,7 +2,7 @@ import { beatNear, rangeOf } from "@svjeez/tab";
 import type { BeatRange, Timeline } from "@svjeez/tab";
 import type { Vec } from "svjeez";
 
-/** A name for what a range is: "m. 3–5", or "m. 7, beat 2" for one beat. */
+/** A bare numeral label for a range: "3–5", or "7 · beat 2" for one beat (never "m. 7"). */
 export const targetLabel = (timeline: Timeline, range: BeatRange): string => {
   const first = timeline.beats[range.from];
   const last = timeline.beats[range.to];
@@ -15,12 +15,12 @@ export const targetLabel = (timeline: Timeline, range: BeatRange): string => {
       (b) => b.measure === first.measure && b.index <= first.index,
     ).length;
 
-    return `m. ${first.measure + 1}, beat ${nth}`;
+    return `${first.measure + 1} · beat ${nth}`;
   }
 
   return first.measure === last.measure
-    ? `m. ${first.measure + 1}`
-    : `m. ${first.measure + 1}–${last.measure + 1}`;
+    ? `${first.measure + 1}`
+    : `${first.measure + 1}–${last.measure + 1}`;
 };
 
 /** How near a click must be to a beat to mean that beat, in scene pixels. */

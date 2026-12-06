@@ -4,23 +4,25 @@ import { ToastProvider } from "@effect/ui-kit";
 import type { ToastData } from "@effect/ui-kit/Toast";
 import { format, parse, select, spanOf } from "@svjeez/tab";
 import type { BeatRange } from "@svjeez/tab";
-import { Effect, Hash, Layer, Match, Option, Result, Schema, Stream } from "effect";
+import { Effect, Hash, Layer, Match, Option, Queue, Result, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import type { Intent } from "../menu/actions.ts";
 import { applyAgentCommand, withTool } from "../agent/apply.ts";
-import { bindings } from "../stage/bindings.ts";
-import type { KeyPress } from "../stage/bindings.ts";
 import { AgentBridge, bridgeEvents } from "../agent/bridge.ts";
-import { DrawTab } from "../queries/DrawTab.ts";
 import { Ack, Snapshot } from "../agent/protocol.ts";
-import { Hex, parseLook, RHYTHM, withColor, withPart } from "../doc/look.ts";
+import { snapshot } from "../agent/snapshot.ts";
+import { IndexBar, SelectionStrip } from "../bar/IndexBar.ts";
+import { InstrumentDeck } from "../bar/InstrumentDeck.ts";
 import { fromTab } from "../doc/errors.ts";
 import type { EditError } from "../doc/errors.ts";
+import { Hex, parseLook, RHYTHM, withColor, withPart } from "../doc/look.ts";
 import type { Look } from "../doc/look.ts";
+import { LONG_SONG, SONG, words } from "../doc/score.ts";
+import type { Intent } from "../menu/actions.ts";
+import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
+import { DrawTab } from "../queries/DrawTab.ts";
+import { bindings } from "../stage/bindings.ts";
+import type { KeyPress } from "../stage/bindings.ts";
 import { Control, ControlPlayer, Playback } from "../stage/playback.ts";
-import { words } from "../doc/score.ts";
-import { SelectionBar } from "../bar/SelectionBar.ts";
-import { Settings } from "../bar/Settings.ts";
 import { MeasureFrame } from "../stage/Stage.ts";
 import {
   changed,
@@ -31,16 +33,12 @@ import {
   undone,
 } from "./state.ts";
 import type { ContextMenuState } from "./state.ts";
-import { snapshot } from "../agent/snapshot.ts";
-import { ASK_TYPED, menuActions, TabMenu } from "../menu/TabMenu.ts";
-import { TransportBar } from "../bar/TransportBar.ts";
-import { ValueChip } from "../bar/ValueChip.ts";
 
 // ---------------------------------------------------------------------------
 // Commands
 // ---------------------------------------------------------------------------
 
-/** Waits for the page's font, so the first drawing shows in it and nothing reflows. */
+/** Waits for the page's font, so typography resolves cleanly. */
 export const LoadFonts = Command.make("LoadFonts", {}, () =>
   Effect.tryPromise(() => document.fonts.load("13px Geist")).pipe(
     Effect.ignore,
@@ -140,11 +138,31 @@ const keyMessage = (
     : undefined;
 };
 
+const noop = () => {};
+
+const systemColorSchemeStream = Stream.callback<TabPlayerMessage>((queue) => {
+  const onChange = (event: MediaQueryListEvent) => {
+    Queue.offerUnsafe(queue, TabPlayerMessage.SystemThemeChanged({ dark: event.matches }));
+  };
+
+  return Effect.acquireRelease(
+    Effect.sync(() => {
+      if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return noop;
+      }
+      const media = window.matchMedia("(prefers-color-scheme: dark)");
+      media.addEventListener("change", onChange);
+
+      return () => media.removeEventListener("change", onChange);
+    }),
+    (stop) => Effect.sync(stop),
+  );
+});
+
 // ---------------------------------------------------------------------------
 // Pure helpers
 // ---------------------------------------------------------------------------
 
-/** A request to the toast provider to show one notice, replacing the last. */
 interface Notice {
   readonly _tag: "RequestedAdd";
   readonly toast: ToastData;
@@ -155,18 +173,16 @@ const notice = (title: string, error = false): Notice => ({
   toast: { id: "notice", title, type: error ? "error" : "info", timeout: error ? 6000 : 4000 },
 });
 
-/** What the tab is drawn from: `score`, and the rest as the model has it; nothing until the page is measured. */
 const drawArgs = (model: TabPlayerModel, score: string) =>
   model.width <= 0
     ? undefined
     : {
         score,
         tuning: words(model.tuning),
-        size: model.size,
-        width: model.width,
-        look: model.look,
         layers: model.doc.layers,
       };
+
+const INK_ORDER = ["harmonic", "scale", "clean"] as const;
 
 // ---------------------------------------------------------------------------
 // The component
@@ -177,8 +193,6 @@ const TabPlayerDef = Html.component({
   model: TabPlayerModel,
   message: TabPlayerMessage,
   queries: {
-    // Edits draw at once. While the score editor is typing, this keeps the drawing from before the typing began, and
-    // `typed` draws what is typed once it holds still.
     drawing: {
       query: DrawTab,
       args: ({ model }) =>
@@ -207,13 +221,10 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
   init: ($) => $.set(initialModel()).run(LoadFonts.make()),
   update: ($, message) => {
     const { model } = $;
-    // The drawing to show: what is being typed once it drew, else the latest, or the last good one while a newer one
-    // failed or is on its way.
     const drawing = Option.getOrUndefined(
       Option.orElse(AsyncResult.value($.queries.typed), () => AsyncResult.value($.queries.drawing)),
     );
     const timeline = drawing?.timeline;
-    // A selection survives a new drawing while its beats are still in it.
     const range =
       drawing && model.doc.selected && model.doc.selected.to < drawing.timeline.beats.length
         ? model.doc.selected
@@ -221,14 +232,14 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
     const attempt = (result: Result.Result<TabPlayerModel, EditError>) =>
       Result.match(result, {
         onSuccess: (next) => $.set(next),
-        onFailure: ({ message }) => $.send(ToastProvider, notice(message, true)),
+        onFailure: ({ message: msg }) => $.send(ToastProvider, notice(msg, true)),
       });
     const copy = (target: BeatRange) =>
       Result.match(
         fromTab(() => format(select(parse(model.doc.score), target))),
         {
           onSuccess: (text) => $.run(CopyText.make({ text })),
-          onFailure: ({ message }) => $.send(ToastProvider, notice(message, true)),
+          onFailure: ({ message: msg }) => $.send(ToastProvider, notice(msg, true)),
         },
       );
     const sendAsk = (instruction: string) =>
@@ -291,6 +302,24 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           ? $.evolve({ doc: { ...model.doc, selected: target }, menu: { ...model.menu, target } })
           : $.evolve({ menu: { ...model.menu, ...closedMenu } }),
       ChangedTempo: ({ rate }) => $.evolve({ rate }),
+      SelectedInkMode: ({ mode }) => $.evolve({ inkMode: mode }),
+      CycledInkMode: () => {
+        const idx = INK_ORDER.indexOf(model.inkMode);
+
+        return $.evolve({ inkMode: INK_ORDER[(idx + 1) % INK_ORDER.length] ?? "harmonic" });
+      },
+      SelectedPalette: ({ palette }) => $.evolve({ palette, paletteLocked: true }),
+      SystemThemeChanged: ({ dark }) =>
+        model.paletteLocked ? model : $.evolve({ palette: dark ? "obsidian" : "archival" }),
+      ToggledMute: () => $.evolve({ muted: !model.muted }),
+      LoadedPresetScore: ({ preset }) =>
+        $.set({
+          ...changed(model, {
+            score: preset === "short" ? SONG : LONG_SONG,
+            selected: null,
+          }),
+          popup: null,
+        }).run(ControlPlayer.make({ control: Control.Seek({ time: 0 }) })),
       PressedKey: (press) => {
         if (bindings.undo(press) || bindings.redo(press)) {
           const next = bindings.undo(press) ? undone(model) : redone(model);
@@ -391,12 +420,11 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       ClickedRemoveLayer: ({ index }) =>
         $.set(changed(model, { layers: model.doc.layers.filter((_, i) => i !== index) })),
       ClickedConfigFold: () => $.evolve({ configOpen: !model.configOpen }),
-      UpdatedConfig: ({ text: typed }) => {
-        return Result.match(parseLook(typed), {
+      UpdatedConfig: ({ text: typed }) =>
+        Result.match(parseLook(typed), {
           onSuccess: (next) => $.evolve({ config: typed, look: next, configError: null }),
-          onFailure: ({ message }) => $.evolve({ config: typed, configError: message }),
-        });
-      },
+          onFailure: ({ message: msg }) => $.evolve({ config: typed, configError: msg }),
+        }),
       RequestedOpenScorePopover: () => $.evolve({ popup: "score" }),
       RequestedCloseScorePopover: () =>
         model.popup === "score" ? $.evolve({ popup: null }) : model,
@@ -432,7 +460,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
         Result.match(applyAgentCommand(model, command), {
           onSuccess: (next) =>
             $.set(next).run(AckAgentCommand.make({ ack: { id, state: snapshot(next) } })),
-          onFailure: ({ message }) => $.run(AckAgentCommand.make({ ack: { id, error: message } })),
+          onFailure: ({ message: msg }) => $.run(AckAgentCommand.make({ ack: { id, error: msg } })),
         }),
       ReceivedAskStatus: ({ id, status, message: said }) => {
         if (!model.ask || id !== model.ask.id || status === "waiting") {
@@ -461,7 +489,6 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
   },
   subscriptions: ({ model }) => [
     HtmlSubscription.onDocument("keydown", keyMessage, { preventDefault: true }),
-    // Space also clicks a focused button on keyup; the player takes it instead.
     HtmlSubscription.onDocument(
       "keyup",
       ({ key, editable }) =>
@@ -470,6 +497,7 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           : undefined,
       { preventDefault: true },
     ),
+    Subscription.make("system-theme", systemColorSchemeStream),
     Subscription.make(
       "tempo",
       Stream.unwrap(Effect.map(Effect.service(Playback), (playback) => playback.changes)).pipe(
@@ -494,7 +522,6 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
           ),
         ),
       ),
-    // Keyed on a number that changes when what an agent reads changes.
     import.meta.hot !== undefined &&
       Subscription.make(
         "snapshot",
@@ -521,30 +548,46 @@ export const TabPlayerNoDeps = TabPlayerDef.make({
       ? Option.getOrUndefined(AsyncResult.error(drawn))?.message
       : undefined;
 
-    return h.div.class("app", drawing && model.drawn && model.fonts ? "ready" : "loading").children(
-      TransportBar(h, {
-        props: {
-          measures: timeline
-            ? timeline.measures.map(({ index, start, end }) => ({ index, start, end }))
-            : [],
-          selection: timeline && range ? spanOf(timeline, range) : null,
-        },
-        slots: {
-          selection: timeline && range && SelectionBar(h, { model, timeline, range }),
-          size: ValueChip(h, {
-            key: "size",
-            props: { label: "Size", unit: "size", value: model.size, min: 9, max: 20 },
-            onEmit: { Adjusted: ({ value }) => TabPlayerMessage.AdjustedSizeChip({ value }) },
-          }),
-          settings: Settings(h, { model, timeline, error }),
-        },
-      }),
-      h.main
-        .onMount(
-          MeasureFrame().pipe(Mount.map((width) => TabPlayerMessage.ResizedFrame({ width }))),
-        )
-        .children(TabMenu(h, { model, drawing, range })),
-    );
+    return h.div
+      .class("app", drawing ? "ready" : "loading")
+      .attr("data-palette", model.palette)
+      .children(
+        h.div.class("shell").children(
+          IndexBar(h, { model, drawing, error }),
+          h.main
+            .class("instrument")
+            .attr("data-palette", model.palette)
+            .onMount(
+              MeasureFrame().pipe(Mount.map((width) => TabPlayerMessage.ResizedFrame({ width }))),
+            )
+            .children(
+              TabMenu(h, { model, drawing, range }),
+              timeline && SelectionStrip(h, { model, timeline, range }),
+              InstrumentDeck(h, {
+                props: {
+                  chapters: drawing
+                    ? drawing.chapters.map(({ name, measure, start, end }) => ({
+                        name,
+                        measure,
+                        start,
+                        end,
+                      }))
+                    : [],
+                  measures: timeline
+                    ? timeline.measures.map(({ index, start, end }) => ({ index, start, end }))
+                    : [],
+                  selection: timeline && range ? spanOf(timeline, range) : null,
+                  mode: model.inkMode,
+                  muted: model.muted,
+                },
+                onEmit: {
+                  ToggledMute: () => TabPlayerMessage.ToggledMute(),
+                  CycledInkMode: () => TabPlayerMessage.CycledInkMode(),
+                },
+              }),
+            ),
+        ),
+      );
   },
 });
 

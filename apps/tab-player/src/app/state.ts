@@ -1,11 +1,11 @@
 import { UiSchema } from "@effect/ui";
-import { AgentCommand, AskUpdate } from "../agent/protocol.ts";
 import { parse } from "@svjeez/tab";
 import { Schema } from "effect";
+import { AgentCommand, AskUpdate } from "../agent/protocol.ts";
 import type { Edit } from "../doc/edits.ts";
 import { BeatRange, HighlightLayer, shiftLayers } from "../doc/layers.ts";
 import { DEFAULT_LOOK, Look } from "../doc/look.ts";
-import { LONG_SONG, TUNINGS } from "../doc/score.ts";
+import { LONG_SONG, SONG, TUNINGS } from "../doc/score.ts";
 
 /** What undo and redo move between: the score, what is selected, and the highlight layers. */
 export const Doc = Schema.Struct({
@@ -34,9 +34,13 @@ export const Ask = Schema.Struct({
 });
 export type Ask = typeof Ask.Type;
 
-/** The bar's popups; one is open at a time. */
+/** The instrument's popups; one is open at a time. */
 export const Popup = Schema.Literals(["look", "score", "tuning", "tools", "highlight"]);
 export type Popup = typeof Popup.Type;
+
+export const InkModeSchema = Schema.Literals(["harmonic", "scale", "clean"]);
+export const SurfacePaletteSchema = Schema.Literals(["archival", "obsidian", "slate"]);
+export const PresetScoreSchema = Schema.Literals(["short", "long"]);
 
 /** The context menu: open or not, the beats it acts on, the submenu showing, and what was typed to filter it. */
 export const ContextMenuState = Schema.Struct({
@@ -70,12 +74,15 @@ export const TabPlayerModel = Schema.Struct({
   configOpen: Schema.Boolean,
   tuning: Schema.String,
   size: Schema.Finite,
-  /** The width the tab is drawn at; 0 until the page has measured it. */
+  /** The width of the instrument frame; 0 until measured. */
   width: Schema.Finite,
   fonts: Schema.Boolean,
-  /** Whether a drawing is on the page yet. Until then and the fonts, the page is hidden, so nothing shifts. */
   drawn: Schema.Boolean,
   rate: Schema.Finite,
+  inkMode: InkModeSchema,
+  palette: SurfacePaletteSchema,
+  paletteLocked: Schema.Boolean,
+  muted: Schema.Boolean,
   popup: Schema.NullOr(Popup),
   menu: ContextMenuState,
   ask: Schema.NullOr(Ask),
@@ -93,6 +100,12 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
   DraggedSelection: { range: BeatRange },
   ContextClickedTab: { range: Schema.NullOr(BeatRange) },
   ChangedTempo: { rate: Schema.Finite },
+  SelectedInkMode: { mode: InkModeSchema },
+  CycledInkMode: {},
+  SelectedPalette: { palette: SurfacePaletteSchema },
+  SystemThemeChanged: { dark: Schema.Boolean },
+  ToggledMute: {},
+  LoadedPresetScore: { preset: PresetScoreSchema },
   PressedKey: {
     key: Schema.String,
     shift: Schema.Boolean,
@@ -151,25 +164,66 @@ export const TabPlayerMessage = UiSchema.TaggedEnum({
 });
 export type TabPlayerMessage = typeof TabPlayerMessage.Type;
 
-export const initialModel = (): TabPlayerModel => ({
-  doc: { score: LONG_SONG, selected: null, layers: [] },
-  history: { past: [], future: [], typing: false, keystrokes: 0 },
-  look: DEFAULT_LOOK,
-  config: JSON.stringify(DEFAULT_LOOK, null, 2),
-  configError: null,
-  configOpen: false,
-  tuning: TUNINGS[0]?.notes ?? "",
-  size: 12,
-  width: 0,
-  fonts: false,
-  drawn: false,
-  rate: 1,
-  popup: null,
-  menu: { open: false, target: null, submenu: null, query: "" },
-  ask: null,
-  asking: false,
-  askText: "",
-});
+interface InitialEnv {
+  readonly palette: typeof SurfacePaletteSchema.Type;
+  readonly paletteLocked: boolean;
+  readonly inkMode: typeof InkModeSchema.Type;
+  readonly score: string;
+}
+
+const initialEnvironment = (): InitialEnv => {
+  if (typeof window === "undefined") {
+    return { palette: "archival", paletteLocked: false, inkMode: "harmonic", score: LONG_SONG };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const p = params.get("p");
+  const m = params.get("m");
+  const songParam = params.get("song");
+  const prefersDark =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+  const palette: typeof SurfacePaletteSchema.Type =
+    p === "archival" || p === "obsidian" || p === "slate"
+      ? p
+      : prefersDark
+        ? "obsidian"
+        : "archival";
+  const paletteLocked = p === "archival" || p === "obsidian" || p === "slate";
+  const inkMode: typeof InkModeSchema.Type =
+    m === "harmonic" || m === "scale" || m === "clean" ? m : "harmonic";
+  const score = songParam === "short" ? SONG : LONG_SONG;
+
+  return { palette, paletteLocked, inkMode, score };
+};
+
+export const initialModel = (): TabPlayerModel => {
+  const env = initialEnvironment();
+
+  return {
+    doc: { score: env.score, selected: null, layers: [] },
+    history: { past: [], future: [], typing: false, keystrokes: 0 },
+    look: DEFAULT_LOOK,
+    config: JSON.stringify(DEFAULT_LOOK, null, 2),
+    configError: null,
+    configOpen: false,
+    tuning: TUNINGS[0]?.notes ?? "",
+    size: 12,
+    width: 0,
+    fonts: false,
+    drawn: false,
+    rate: 1,
+    inkMode: env.inkMode,
+    palette: env.palette,
+    paletteLocked: env.paletteLocked,
+    muted: true,
+    popup: null,
+    menu: { open: false, target: null, submenu: null, query: "" },
+    ask: null,
+    asking: false,
+    askText: "",
+  };
+};
 
 const LIMIT = 200;
 
