@@ -37,29 +37,7 @@ const TabArgs = {
 type TabArgs = Schema.Struct.Type<typeof TabArgs>;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const SEISMO_SAMPLES = 72;
 const noop = () => {};
-
-const initialSeismoBuffers = (
-  count: number,
-  activeStrings: ReadonlyArray<number> = [],
-): Array<Float32Array> => {
-  const active = new Set(activeStrings);
-
-  return Array.from({ length: count }, (_, s) => {
-    const arr = new Float32Array(SEISMO_SAMPLES);
-
-    if (active.has(s)) {
-      for (let k = 0; k < SEISMO_SAMPLES; k += 1) {
-        const u = k / (SEISMO_SAMPLES - 1);
-        const burst = Math.exp(-Math.abs(u - (0.72 - (s % 2) * 0.28)) * 8.5);
-        arr[k] = burst * Math.sin(k * (1.15 + s * 0.25)) * 0.78;
-      }
-    }
-
-    return arr;
-  });
-};
 
 const initialUrlQuarter = (): number | undefined => {
   if (typeof window === "undefined") {
@@ -100,7 +78,6 @@ interface LoomRuntime {
   player: TabPlayer;
   amp: Array<number>;
   ampRole: Array<HarmonicRole>;
-  seismoBuf: Array<Float32Array>;
   lastBeatIndex: number;
   dirty: boolean;
 }
@@ -141,7 +118,6 @@ const resizeArrays = (rt: LoomRuntime, strings: number) => {
   }
   rt.amp = Array.from({ length: strings }, () => 0);
   rt.ampRole = Array.from({ length: strings }, (): HarmonicRole => "neut");
-  rt.seismoBuf = initialSeismoBuffers(strings);
 };
 
 const createPlayer = (
@@ -195,7 +171,7 @@ export const AttachTab = Mount.makeStream(
             let lastTs = performance.now();
             let unsubPlayer = noop;
 
-            const paint = (nowMs: number, dt: number) => {
+            const paint = (dt: number) => {
               if (!rt) {
                 return;
               }
@@ -216,32 +192,13 @@ export const AttachTab = Mount.makeStream(
 
               let maxEnergy = 0;
 
-              if (playing) {
-                for (let s = 0; s < rt.amp.length; s += 1) {
-                  const decayed = (rt.amp[s] ?? 0) * Math.pow(0.045, dt);
-                  const next = decayed < 0.004 ? 0 : decayed;
-                  rt.amp[s] = next;
+              for (let s = 0; s < rt.amp.length; s += 1) {
+                const decayed = (rt.amp[s] ?? 0) * Math.pow(0.045, dt);
+                const next = decayed < 0.004 ? 0 : decayed;
+                rt.amp[s] = next;
 
-                  if (next > maxEnergy) {
-                    maxEnergy = next;
-                  }
-                  const buf = rt.seismoBuf[s];
-
-                  if (buf) {
-                    buf.copyWithin(0, 1);
-                    const carrier = Math.sin(nowMs * (0.088 + (rt.amp.length - 1 - s) * 0.022));
-                    buf[buf.length - 1] = next * carrier;
-                  }
-                }
-              } else {
-                for (let s = 0; s < rt.amp.length; s += 1) {
-                  const decayed = (rt.amp[s] ?? 0) * Math.pow(0.045, dt);
-                  const next = decayed < 0.004 ? 0 : decayed;
-                  rt.amp[s] = next;
-
-                  if (next > maxEnergy) {
-                    maxEnergy = next;
-                  }
+                if (next > maxEnergy) {
+                  maxEnergy = next;
                 }
               }
 
@@ -262,7 +219,6 @@ export const AttachTab = Mount.makeStream(
                   mode: args.mode,
                   amp: rt.amp,
                   ampRole: rt.ampRole,
-                  seismoBuf: rt.seismoBuf,
                 });
               }
             };
@@ -270,7 +226,7 @@ export const AttachTab = Mount.makeStream(
             const loopFrame = (ts: number) => {
               const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
               lastTs = ts;
-              paint(ts, dt);
+              paint(dt);
               rafId = requestAnimationFrame(loopFrame);
             };
             rafId = requestAnimationFrame(loopFrame);
@@ -493,21 +449,12 @@ export const AttachTab = Mount.makeStream(
                       rt.dirty = true;
                     }
                   });
-                  const initialBeat = beatAtQuarter(
-                    args.drawing.beats,
-                    player.state.time * (BASE_BPM / 60),
-                  );
-                  const seededStrings =
-                    player.state.time > 0 && initialBeat
-                      ? initialBeat.notes.map((n) => n.note.string - 1)
-                      : [];
                   rt = {
                     args,
                     metrics,
                     player,
                     amp: Array.from({ length: strings }, () => 0),
                     ampRole: Array.from({ length: strings }, (): HarmonicRole => "neut"),
-                    seismoBuf: initialSeismoBuffers(strings, seededStrings),
                     lastBeatIndex: -1,
                     dirty: true,
                   };

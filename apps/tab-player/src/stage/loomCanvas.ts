@@ -228,21 +228,31 @@ export interface LoomRenderParams {
   readonly mode: InkMode;
   readonly amp: ReadonlyArray<number>;
   readonly ampRole: ReadonlyArray<HarmonicRole>;
-  readonly seismoBuf: ReadonlyArray<Float32Array>;
 }
 
 /**
- * Renders the complete Harmonic Ink Seismograph Reed Loom SVG markup for one animation frame.
+ * Renders the complete Harmonic Ink Reed Loom SVG markup for one animation frame.
  * Virtualized over visible beats & measures so 800-measure scores stay strictly O(visible beats).
  */
 export const renderLoomSvg = (params: LoomRenderParams): string => {
-  const { score, metrics, time, playing, rate, loop, selection, mode, amp, ampRole, seismoBuf } =
-    params;
-  const { width, seismoLeft, reedX, rightEdge, runwayW, strY, strGauge, bottomY, tlX, tlW, tlY } =
-    metrics;
+  const { score, metrics, time, playing, rate, loop, selection, mode, amp, ampRole } = params;
+  const {
+    width,
+    seismoLeft: leftEdge,
+    reedX,
+    rightEdge,
+    runwayW,
+    strY,
+    strGauge,
+    bottomY,
+    tlX,
+    tlW,
+    tlY,
+  } = metrics;
   const strings = strY.length;
   const pxQ = pxPerQuarterOf(metrics, rate);
   const nowQ = time * (BASE_BPM / 60);
+  const pastQ = (reedX - leftEdge) / pxQ;
   const runwayQ = runwayW / pxQ;
   const curBeat = beatAtQuarter(score.beats, nowQ);
   const curIndex = curBeat?.index ?? -1;
@@ -330,11 +340,12 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
   }
 
   parts.push(
-    `<clipPath id="rightClip">
-      <rect x="${reedX - 2}" y="${clipTop}" width="${rightEdge - reedX + 2}" height="${clipBottom - clipTop}"/>
+    `<clipPath id="loomClip">
+      <rect x="${leftEdge}" y="${clipTop}" width="${rightEdge - leftEdge}" height="${clipBottom - clipTop}"/>
     </clipPath>
   </defs>`,
-    `<g clip-path="url(#rightClip)" style="cursor:ew-resize">`,
+    `<g clip-path="url(#loomClip)" style="cursor:ew-resize">`,
+    `<rect x="${leftEdge}" y="${jawTop}" width="${Math.max(0, reedX - leftEdge)}" height="${jawHeight}" fill="var(--s-bg-2)" fill-opacity="0.32" pointer-events="none"/>`,
   );
 
   // Selection span wash (when Shift+dragged or selected via agent)
@@ -345,7 +356,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     if (first && last) {
       const sL = reedX + (first.startQ - nowQ) * pxQ;
       const sR = reedX + (last.endQ - nowQ) * pxQ;
-      const cl0 = Math.max(reedX, sL);
+      const cl0 = Math.max(leftEdge, sL);
       const cl1 = Math.min(rightEdge, sR);
 
       if (cl1 > cl0) {
@@ -353,12 +364,12 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
           `<rect x="${cl0.toFixed(1)}" y="${jawTop}" width="${(cl1 - cl0).toFixed(1)}" height="${jawHeight}" fill="var(--s-third)" fill-opacity="0.075"/>`,
         );
       }
-      if (sL >= reedX && sL <= rightEdge) {
+      if (sL >= leftEdge && sL <= rightEdge) {
         parts.push(
           `<line x1="${sL.toFixed(1)}" y1="${jawTop}" x2="${sL.toFixed(1)}" y2="${jawBottom}" stroke="var(--s-third)" stroke-width="1.2" stroke-opacity="0.65" stroke-dasharray="3 2.5"/>`,
         );
       }
-      if (sR >= reedX && sR <= rightEdge) {
+      if (sR >= leftEdge && sR <= rightEdge) {
         parts.push(
           `<line x1="${sR.toFixed(1)}" y1="${jawTop}" x2="${sR.toFixed(1)}" y2="${jawBottom}" stroke="var(--s-third)" stroke-width="1.2" stroke-opacity="0.65" stroke-dasharray="3 2.5"/>`,
         );
@@ -372,7 +383,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     const loopEndQ = loop[1] * (BASE_BPM / 60);
     const xL = reedX + (loopStartQ - nowQ) * pxQ;
     const xR = reedX + (loopEndQ - nowQ) * pxQ;
-    const cl0 = Math.max(reedX, xL);
+    const cl0 = Math.max(leftEdge, xL);
     const cl1 = Math.min(rightEdge, xR);
 
     if (cl1 > cl0) {
@@ -380,12 +391,12 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         `<rect x="${cl0.toFixed(1)}" y="${jawTop}" width="${(cl1 - cl0).toFixed(1)}" height="${jawHeight}" fill="var(--s-root)" fill-opacity="0.04"/>`,
       );
     }
-    if (xL >= reedX && xL <= rightEdge) {
+    if (xL >= leftEdge && xL <= rightEdge) {
       parts.push(
         `<path d="M ${(xL + 6).toFixed(1)} ${jawTop} H ${xL.toFixed(1)} V ${jawBottom} H ${(xL + 6).toFixed(1)}" fill="none" stroke="var(--s-root)" stroke-width="1.3" stroke-opacity="0.72"/>`,
       );
     }
-    if (xR >= reedX && xR <= rightEdge) {
+    if (xR >= leftEdge && xR <= rightEdge) {
       parts.push(
         `<path d="M ${(xR - 6).toFixed(1)} ${jawTop} H ${xR.toFixed(1)} V ${jawBottom} H ${(xR - 6).toFixed(1)}" fill="none" stroke="var(--s-root)" stroke-width="1.3" stroke-opacity="0.72"/>`,
       );
@@ -393,7 +404,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
   }
 
   // 1. Virtualized measure barlines, bare measure numerals (7, 8, 12 — NEVER m.7), and beat hairlines
-  const [mStart, mEnd] = visibleMeasureSlice(score.measures, nowQ - 0.5, nowQ + runwayQ + 1);
+  const [mStart, mEnd] = visibleMeasureSlice(score.measures, nowQ - pastQ - 1, nowQ + runwayQ + 1);
   const gridBottom = bottomY + 18;
   const beatNumY = bottomY + 32;
 
@@ -404,11 +415,12 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
       continue;
     }
     const bx = reedX + (m.startQ - nowQ) * pxQ;
+    const pastBar = bx < reedX - 1;
 
-    if (bx >= reedX - 1 && bx <= rightEdge) {
+    if (bx >= leftEdge && bx <= rightEdge) {
       parts.push(
-        `<line x1="${bx.toFixed(1)}" y1="${barTop}" x2="${bx.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-ink-3)" stroke-width="1.05"/>`,
-        `<text x="${(bx + 5).toFixed(1)}" y="${mNumY}" font-size="9.5" font-family="var(--mono)" font-weight="500" fill="var(--s-ink-2)" opacity="0.76">${m.index + 1}</text>`,
+        `<line x1="${bx.toFixed(1)}" y1="${barTop}" x2="${bx.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-ink-3)" stroke-opacity="${pastBar ? 0.55 : 1}" stroke-width="1.05"/>`,
+        `<text x="${(bx + 5).toFixed(1)}" y="${mNumY}" font-size="9.5" font-family="var(--mono)" font-weight="500" fill="var(--s-ink-2)" opacity="${pastBar ? 0.42 : 0.76}">${m.index + 1}</text>`,
       );
     }
 
@@ -418,15 +430,16 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     for (let k = 1; k < wholeBeats; k += 1) {
       const gx = reedX + (m.startQ + k - nowQ) * pxQ;
 
-      if (gx < reedX - 1 || gx > rightEdge) {
+      if (gx < leftEdge || gx > rightEdge) {
         continue;
       }
+      const pastTick = gx < reedX - 1;
       parts.push(
-        `<line x1="${gx.toFixed(1)}" y1="${beatTop}" x2="${gx.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-grid)" stroke-width="0.8"/>`,
+        `<line x1="${gx.toFixed(1)}" y1="${beatTop}" x2="${gx.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-grid)" stroke-opacity="${pastTick ? 0.6 : 1}" stroke-width="0.8"/>`,
       );
       if (pxQ > 50) {
         parts.push(
-          `<text x="${gx.toFixed(1)}" y="${beatNumY}" text-anchor="middle" font-size="8.5" font-family="var(--mono)" fill="var(--s-ink-2)" opacity="0.45">${k + 1}</text>`,
+          `<text x="${gx.toFixed(1)}" y="${beatNumY}" text-anchor="middle" font-size="8.5" font-family="var(--mono)" fill="var(--s-ink-2)" opacity="${pastTick ? 0.28 : 0.45}">${k + 1}</text>`,
         );
       }
     }
@@ -435,16 +448,16 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
   // Final closing barline
   const finalX = reedX + (score.totalQ - nowQ) * pxQ;
 
-  if (finalX >= reedX && finalX <= rightEdge) {
+  if (finalX >= leftEdge && finalX <= rightEdge) {
     parts.push(
       `<line x1="${finalX.toFixed(1)}" y1="${barTop}" x2="${finalX.toFixed(1)}" y2="${gridBottom}" stroke="var(--s-ink-3)" stroke-width="1.35"/>`,
     );
   }
 
   // 2. Virtualized visible beats: chord names above changes, strings, plumes, and carved fret digits
-  const [bStart, bEnd] = visibleBeatSlice(score.beats, nowQ - 0.5, nowQ + runwayQ + 1);
+  const [bStart, bEnd] = visibleBeatSlice(score.beats, nowQ - pastQ - 1, nowQ + runwayQ + 1);
 
-  // Chord changes floating directly above the staff (y = 38)
+  // Chord changes floating directly above the staff (upcoming runway; active chord sits left of Reed Cap)
   let lastChordX = -Infinity;
 
   for (let bi = bStart; bi < bEnd; bi += 1) {
@@ -464,23 +477,23 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     );
   }
 
-  // 3. Six gauge-calibrated monochrome strings
+  // 3. Six gauge-calibrated monochrome strings running edge-to-edge through the Pick-Reed
   for (let s = 0; s < strings; s += 1) {
     const y = strY[s] ?? 86;
     const gauge = strGauge[s] ?? 1.2;
     const energy = amp[s] ?? 0;
     const live = energy > 0.1;
     const activeCol = mode === "clean" ? "var(--s-root)" : roleColorVar(ampRole[s] ?? "neut");
-    const strokeOpacity = live
-      ? (0.34 + energy * 0.52).toFixed(2)
-      : (0.15 + (s / Math.max(1, strings - 1)) * 0.125).toFixed(2);
+    const baseOpacity = 0.15 + (s / Math.max(1, strings - 1)) * 0.125;
+    const strokeOpacity = live ? (0.34 + energy * 0.52).toFixed(2) : baseOpacity.toFixed(2);
 
     parts.push(
+      `<line x1="${leftEdge}" y1="${y}" x2="${reedX}" y2="${y}" stroke="${live ? activeCol : "var(--s-ink)"}" stroke-opacity="${(Number(strokeOpacity) * 0.62).toFixed(2)}" stroke-width="${gauge.toFixed(2)}"/>`,
       `<line x1="${reedX}" y1="${y}" x2="${rightEdge}" y2="${y}" stroke="${live ? activeCol : "var(--s-ink)"}" stroke-opacity="${strokeOpacity}" stroke-width="${gauge.toFixed(2)}"/>`,
     );
   }
 
-  // 4. Borderless Translucent Harmonic Ink Plumes + Carved Fret Numerals
+  // 4. Borderless Translucent Harmonic Ink Plumes + Carved Fret Numerals (past & upcoming continuous stream)
   for (let bi = bStart; bi < bEnd; bi += 1) {
     const b = score.beats[bi];
 
@@ -491,13 +504,15 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     const bx = reedX + (b.startQ - nowQ) * pxQ;
     const bw = b.durQ * pxQ;
 
-    if (bx + bw < reedX - 2 || bx > rightEdge) {
+    if (bx + bw < leftEdge - 2 || bx > rightEdge) {
       continue;
     }
     const isNow = b.index === curIndex;
+    const isPast = bx < reedX - 2 && !isNow;
+    const pastDim = isPast ? 0.5 : 1;
 
     // Quiet vertical strum-rake hairline tying simultaneous notes
-    if (b.notes.length > 1 && bx >= reedX - 1) {
+    if (b.notes.length > 1 && bx >= leftEdge && bx <= rightEdge) {
       let minY = Infinity;
       let maxY = -Infinity;
 
@@ -515,7 +530,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
       }
       if (minY < maxY) {
         parts.push(
-          `<line x1="${(bx + 2).toFixed(1)}" y1="${minY}" x2="${(bx + 2).toFixed(1)}" y2="${maxY}" stroke="var(--s-ink-3)" stroke-width="1.2"/>`,
+          `<line x1="${(bx + 2).toFixed(1)}" y1="${minY}" x2="${(bx + 2).toFixed(1)}" y2="${maxY}" stroke="var(--s-ink-3)" stroke-opacity="${pastDim}" stroke-width="1.2"/>`,
         );
       }
     }
@@ -526,20 +541,20 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
       if (y === undefined) {
         continue;
       }
-      const sx = Math.max(reedX, bx);
+      const sx = Math.max(leftEdge, bx);
       const continuesTied =
         nextB?.notes.some((nn) => nn.note.string === ln.note.string && nn.note.tied) ?? false;
       const ex = Math.min(rightEdge, bx + (continuesTied ? bw + 1 : Math.max(22, bw - 3)));
 
-      if (ex <= reedX) {
+      if (ex <= leftEdge) {
         continue;
       }
       const w = ex - sx;
       const { note } = ln;
       const vis = resolveNoteVisual(ln, mode, isNow);
       const col = vis.color;
-      const opacityAttr =
-        ln.layerOpacity !== undefined ? ` opacity="${ln.layerOpacity.toFixed(2)}"` : "";
+      const effOpacity = (ln.layerOpacity ?? 1) * pastDim;
+      const opacityAttr = effOpacity < 0.99 ? ` opacity="${effOpacity.toFixed(2)}"` : "";
 
       // Plume shapes (strictly borderless translucent washes — ZERO circular note beads or stroked boxes!)
       if (note.bend !== undefined && note.bend > 0) {
@@ -549,11 +564,11 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         const m2 = sx + w * 0.54;
         parts.push(
           `<path d="M ${sx.toFixed(1)} ${y} C ${m1.toFixed(1)} ${y}, ${m2.toFixed(1)} ${y - lift}, ${ex.toFixed(1)} ${y - lift} L ${ex.toFixed(1)} ${y} Z" fill="${vis.plumeFill}"${opacityAttr}/>`,
-          `<path d="M ${sx.toFixed(1)} ${y} C ${m1.toFixed(1)} ${y}, ${m2.toFixed(1)} ${y - lift}, ${ex.toFixed(1)} ${y - lift}" fill="none" stroke="${col}" stroke-opacity="0.78" stroke-width="1.8" stroke-linecap="round"/>`,
+          `<path d="M ${sx.toFixed(1)} ${y} C ${m1.toFixed(1)} ${y}, ${m2.toFixed(1)} ${y - lift}, ${ex.toFixed(1)} ${y - lift}" fill="none" stroke="${col}" stroke-opacity="${(0.78 * pastDim).toFixed(2)}" stroke-width="1.8" stroke-linecap="round"/>`,
         );
         if (w > 28) {
           parts.push(
-            `<text x="${(ex - 2).toFixed(1)}" y="${y - lift - 4}" text-anchor="end" font-size="8.5" font-family="var(--mono)" font-weight="600" fill="${col}" opacity="0.88">${bendLabelOf(note.bend)}</text>`,
+            `<text x="${(ex - 2).toFixed(1)}" y="${y - lift - 4}" text-anchor="end" font-size="8.5" font-family="var(--mono)" font-weight="600" fill="${col}" opacity="${(0.88 * pastDim).toFixed(2)}">${bendLabelOf(note.bend)}</text>`,
           );
         }
       } else if (note.vibrato) {
@@ -571,11 +586,11 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         }
         parts.push(
           `<path d="${topP} L ${ex.toFixed(1)} ${y}${botP} L ${sx.toFixed(1)} ${y + 6} Z" fill="${vis.plumeFill}"${opacityAttr}/>`,
-          `<path d="${midP}" fill="none" stroke="${col}" stroke-opacity="0.45" stroke-width="1.3"/>`,
+          `<path d="${midP}" fill="none" stroke="${col}" stroke-opacity="${(0.45 * pastDim).toFixed(2)}" stroke-width="1.3"/>`,
         );
       } else if (note.fret === "x") {
         parts.push(
-          `<path d="M ${(sx + 3).toFixed(1)} ${y - 4.5} L ${(sx + 10).toFixed(1)} ${y + 4.5} M ${(sx + 10).toFixed(1)} ${y - 4.5} L ${(sx + 3).toFixed(1)} ${y + 4.5}" stroke="var(--s-ink-2)" stroke-width="1.5"/>`,
+          `<path d="M ${(sx + 3).toFixed(1)} ${y - 4.5} L ${(sx + 10).toFixed(1)} ${y + 4.5} M ${(sx + 10).toFixed(1)} ${y - 4.5} L ${(sx + 3).toFixed(1)} ${y + 4.5}" stroke="var(--s-ink-2)" stroke-opacity="${pastDim}" stroke-width="1.5"/>`,
         );
       } else if (note.harmonic) {
         const halfH = isNow ? 9 : 7.8;
@@ -584,8 +599,9 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         );
       } else {
         const halfH = note.tied ? 5.2 : isNow ? 8.2 : 7.0;
+        const tiedOp = note.tied ? ` opacity="${(0.65 * pastDim).toFixed(2)}"` : opacityAttr;
         parts.push(
-          `<path d="M ${sx.toFixed(1)} ${(y - halfH).toFixed(1)} C ${(sx + w * 0.24).toFixed(1)} ${(y - halfH).toFixed(1)}, ${(sx + w * 0.62).toFixed(1)} ${(y - halfH * 0.26).toFixed(1)}, ${ex.toFixed(1)} ${y} C ${(sx + w * 0.62).toFixed(1)} ${(y + halfH * 0.26).toFixed(1)}, ${(sx + w * 0.24).toFixed(1)} ${(y + halfH).toFixed(1)}, ${sx.toFixed(1)} ${(y + halfH).toFixed(1)} Z" fill="${vis.plumeFill}"${note.tied ? ' opacity="0.65"' : opacityAttr}/>`,
+          `<path d="M ${sx.toFixed(1)} ${(y - halfH).toFixed(1)} C ${(sx + w * 0.24).toFixed(1)} ${(y - halfH).toFixed(1)}, ${(sx + w * 0.62).toFixed(1)} ${(y - halfH * 0.26).toFixed(1)}, ${ex.toFixed(1)} ${y} C ${(sx + w * 0.62).toFixed(1)} ${(y + halfH * 0.26).toFixed(1)}, ${(sx + w * 0.24).toFixed(1)} ${(y + halfH).toFixed(1)}, ${sx.toFixed(1)} ${(y + halfH).toFixed(1)} Z" fill="${vis.plumeFill}"${tiedOp}/>`,
         );
       }
 
@@ -599,7 +615,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
           if (nx > sx + 10 && nx < rightEdge) {
             if (note.to === "slide") {
               parts.push(
-                `<line x1="${(sx + 13).toFixed(1)}" y1="${y + 4}" x2="${(nx - 2).toFixed(1)}" y2="${y - 4}" stroke="${col}" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="2.5 2"/>`,
+                `<line x1="${(sx + 13).toFixed(1)}" y1="${y + 4}" x2="${(nx - 2).toFixed(1)}" y2="${y - 4}" stroke="${col}" stroke-opacity="${(0.55 * pastDim).toFixed(2)}" stroke-width="1.2" stroke-dasharray="2.5 2"/>`,
               );
             } else {
               const mx = (sx + 10 + nx) / 2;
@@ -610,11 +626,11 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
                     : "p"
                   : "";
               parts.push(
-                `<path d="M ${(sx + 10).toFixed(1)} ${y - 8} Q ${mx.toFixed(1)} ${y - 17} ${nx.toFixed(1)} ${y - 8}" fill="none" stroke="${col}" stroke-opacity="0.5" stroke-width="1.15"/>`,
+                `<path d="M ${(sx + 10).toFixed(1)} ${y - 8} Q ${mx.toFixed(1)} ${y - 17} ${nx.toFixed(1)} ${y - 8}" fill="none" stroke="${col}" stroke-opacity="${(0.5 * pastDim).toFixed(2)}" stroke-width="1.15"/>`,
               );
               if (slurLbl !== "") {
                 parts.push(
-                  `<text x="${mx.toFixed(1)}" y="${y - 15}" text-anchor="middle" font-size="8" font-family="var(--mono)" fill="${col}" opacity="0.72">${slurLbl}</text>`,
+                  `<text x="${mx.toFixed(1)}" y="${y - 15}" text-anchor="middle" font-size="8" font-family="var(--mono)" fill="${col}" opacity="${(0.72 * pastDim).toFixed(2)}">${slurLbl}</text>`,
                 );
               }
             }
@@ -623,13 +639,13 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
       }
 
       // Carved inline fret numeral (clean canvas cutout, zero borders!)
-      if (bx >= reedX - 2 && bx < rightEdge - 12 && note.fret !== "x" && !note.tied) {
+      if (bx >= leftEdge - 2 && bx < rightEdge - 12 && note.fret !== "x" && !note.tied) {
         const rawLabel = ln.layerLabel ?? (note.ghost ? `(${note.fret})` : `${note.fret}`);
         const wBox = rawLabel.length >= 3 ? 22 : rawLabel.length === 2 ? 18 : 13;
         const cxTxt = bx - 1 + wBox / 2;
         const txtFill = vis.colored ? col : "var(--s-ink)";
         const txtWeight = vis.colored || isNow ? 700 : 550;
-        const txtOpacity = note.ghost ? 0.65 : (ln.layerOpacity ?? 1);
+        const txtOpacity = (note.ghost ? 0.65 : (ln.layerOpacity ?? 1)) * (isPast ? 0.56 : 1);
 
         parts.push(
           `<rect x="${(bx - 1).toFixed(1)}" y="${y - 7}" width="${wBox}" height="14" rx="3" fill="var(--s-bg)"/>`,
@@ -637,12 +653,12 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
         );
         if (note.harmonic) {
           parts.push(
-            `<polygon points="${(cxTxt + wBox / 2 + 2).toFixed(1)},${y - 2.5} ${(cxTxt + wBox / 2 + 4.5).toFixed(1)},${y} ${(cxTxt + wBox / 2 + 2).toFixed(1)},${y + 2.5} ${(cxTxt + wBox / 2 - 0.5).toFixed(1)},${y}" fill="none" stroke="${col}" stroke-width="1" opacity="0.75"/>`,
+            `<polygon points="${(cxTxt + wBox / 2 + 2).toFixed(1)},${y - 2.5} ${(cxTxt + wBox / 2 + 4.5).toFixed(1)},${y} ${(cxTxt + wBox / 2 + 2).toFixed(1)},${y + 2.5} ${(cxTxt + wBox / 2 - 0.5).toFixed(1)},${y}" fill="none" stroke="${col}" stroke-width="1" opacity="${(0.75 * pastDim).toFixed(2)}"/>`,
           );
         }
         if (mode !== "clean" && vis.deg && vis.colored && ln.layerLabel === undefined) {
           parts.push(
-            `<text x="${cxTxt.toFixed(1)}" y="${y - 9.5}" text-anchor="middle" font-size="8" font-family="var(--mono)" font-weight="650" fill="${col}" opacity="0.92">${escapeXml(vis.deg)}</text>`,
+            `<text x="${cxTxt.toFixed(1)}" y="${y - 9.5}" text-anchor="middle" font-size="8" font-family="var(--mono)" font-weight="650" fill="${col}" opacity="${(0.92 * pastDim).toFixed(2)}">${escapeXml(vis.deg)}</text>`,
           );
         }
       }
@@ -650,6 +666,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
   }
 
   parts.push(
+    `<rect x="${leftEdge}" y="${metrics.topY - 40}" width="44" height="${bottomY - metrics.topY + 74}" fill="url(#seismoFade)" pointer-events="none"/>`,
     `<rect x="${rightEdge - 54}" y="${metrics.topY - 40}" width="56" height="${bottomY - metrics.topY + 64}" fill="url(#rightFade)" pointer-events="none"/>`,
     `</g>`,
     `<g style="cursor:pointer"><title>Click tuning to change string tuning</title>`,
@@ -661,57 +678,24 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
       `<text x="${width - 14}" y="${(strY[s] ?? 86) + 3.5}" text-anchor="middle" font-size="10" font-family="var(--mono)" font-weight="500" fill="var(--s-ink-2)">${escapeXml(label)}</text>`,
     );
   }
-  parts.push(`</g>`);
-
-  // 5. Left-side Harmonic-Tinted Seismograph Decay Traces (compact ~15% wake -> ~82% forward runway)
-  const seismoScale = Math.min(1.45, metrics.strGap / 42);
+  parts.push(
+    `</g>`,
+    `<line x1="${reedX}" y1="${spineTop}" x2="${reedX}" y2="${bottomY + 22}" stroke="var(--s-root)" stroke-width="1.85"/>`,
+  );
   for (let s = 0; s < strings; s += 1) {
     const y = strY[s] ?? 86;
-    const buf = seismoBuf[s];
     const energy = amp[s] ?? 0;
     const live = energy > 0.08;
-    const traceCol = live
+    const dotCol = live
       ? mode === "clean"
         ? "var(--s-root)"
         : roleColorVar(ampRole[s] ?? "neut")
-      : "var(--s-ink)";
-
+      : "var(--s-ink-2)";
     parts.push(
-      `<line x1="${seismoLeft}" y1="${y}" x2="${reedX}" y2="${y}" stroke="var(--s-grid)" stroke-width="1"/>`,
+      `<circle cx="${reedX}" cy="${y}" r="${live ? 3.2 : 1.8}" fill="${dotCol}" opacity="${live ? 1 : 0.45}"/>`,
     );
-
-    if (buf && buf.length > 1) {
-      let dEnv = `M ${seismoLeft} ${y}`;
-      let dLine = `M ${seismoLeft} ${y}`;
-      const startIdx = Math.floor(buf.length * 0.42);
-      const count = buf.length - startIdx;
-
-      for (let k = startIdx; k < buf.length; k += 1) {
-        const u = (k - startIdx) / Math.max(1, count - 1);
-        const px = seismoLeft + u * (reedX - seismoLeft);
-        const v = buf[k] ?? 0;
-        const ampPx = Math.abs(v) * 13 * seismoScale * Math.pow(u, 0.45);
-        dEnv += ` L ${px.toFixed(1)} ${(y - ampPx).toFixed(1)}`;
-        dLine += ` L ${px.toFixed(1)} ${(y + v * 12.5 * seismoScale * Math.pow(u, 0.45)).toFixed(1)}`;
-      }
-      for (let k = buf.length - 1; k >= startIdx; k -= 1) {
-        const u = (k - startIdx) / Math.max(1, count - 1);
-        const px = seismoLeft + u * (reedX - seismoLeft);
-        const v = buf[k] ?? 0;
-        dEnv += ` L ${px.toFixed(1)} ${(y + Math.abs(v) * 13 * seismoScale * Math.pow(u, 0.45)).toFixed(1)}`;
-      }
-      dEnv += " Z";
-      const tipY = y + (buf.at(-1) ?? 0) * 8.5 * seismoScale;
-      parts.push(
-        `<path d="${dEnv}" fill="${traceCol}" fill-opacity="${live ? 0.14 : 0.055}"/>`,
-        `<path d="${dLine}" fill="none" stroke="${traceCol}" stroke-opacity="${live ? 0.84 : 0.3}" stroke-width="${live ? 1.4 : 1.0}"/>`,
-        `<circle cx="${reedX}" cy="${tipY.toFixed(1)}" r="${live ? 3.1 : 1.9}" fill="${traceCol}" opacity="${live ? 1 : 0.42}"/>`,
-      );
-    }
   }
   parts.push(
-    `<rect x="${seismoLeft - 2}" y="${metrics.topY - 28}" width="32" height="${bottomY - metrics.topY + 56}" fill="url(#seismoFade)" pointer-events="none"/>`,
-    `<line x1="${reedX}" y1="${spineTop}" x2="${reedX}" y2="${bottomY + 22}" stroke="var(--s-root)" stroke-width="1.85"/>`,
     `<g style="cursor:pointer">
     <title>Click Pick-Reed cap to play / pause (Space)</title>
     <circle cx="${reedX}" cy="${capY}" r="11" fill="var(--s-bg)" stroke="var(--s-root)" stroke-width="${playing ? 1.4 : 1.1}" stroke-opacity="${playing ? 0.9 : 0.55}"/>

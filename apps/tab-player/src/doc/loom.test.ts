@@ -110,7 +110,6 @@ describe("buildLoomScore", () => {
       mode: "harmonic",
       amp: [0, 0, 0, 0, 0, 0],
       ampRole: ["neut", "neut", "neut", "neut", "neut", "neut"],
-      seismoBuf: Array.from({ length: 6 }, () => new Float32Array(72)),
     });
     // Must contain bare numeral 401 and NEVER "m.401" or "m. 401"
     expect(svg).toContain(">401</text>");
