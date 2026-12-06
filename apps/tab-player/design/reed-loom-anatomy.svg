@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 210" width="680" height="210" role="img" aria-label="Seismograph Reed Loom spatial grammar">
+  <rect width="680" height="210" rx="10" fill="#F6F3EC" stroke="#D5CFC4"/>
+  <text x="20" y="28" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="600" fill="#766F66" letter-spacing="0.06em">SPATIAL GRAMMAR — ~15% ACOUSTIC WAKE / ~82% FORWARD RUNWAY</text>
+
+  <!-- Instrument box -->
+  <rect x="20" y="42" width="640" height="122" rx="6" fill="#FAF8F3" stroke="#D5CFC4"/>
+
+  <!-- Wake region -->
+  <rect x="21" y="43" width="102" height="90" fill="#EFEAE0" fill-opacity="0.55"/>
+  <text x="72" y="61" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#766F66">15% WAKE</text>
+  <path d="M 32 94 L 46 92 L 56 97 L 66 86 L 76 102 L 86 84 L 96 101 L 106 89 L 122 94" fill="none" stroke="#216E73" stroke-width="1.5"/>
+
+  <!-- Strings -->
+  <line x1="123" y1="74" x2="634" y2="74" stroke="#1E1B18" stroke-opacity="0.18" stroke-width="0.85"/>
+  <line x1="123" y1="94" x2="634" y2="94" stroke="#216E73" stroke-opacity="0.55" stroke-width="1.3"/>
+  <line x1="123" y1="114" x2="634" y2="114" stroke="#1E1B18" stroke-opacity="0.26" stroke-width="2.2"/>
+
+  <!-- Borderless Harmonic Ink Plumes -->
+  <defs>
+    <linearGradient id="pR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#C84B28" stop-opacity="0.3"/><stop offset="100%" stop-color="#C84B28" stop-opacity="0.01"/></linearGradient>
+    <linearGradient id="pT" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#216E73" stop-opacity="0.3"/><stop offset="100%" stop-color="#216E73" stop-opacity="0.01"/></linearGradient>
+    <linearGradient id="pE" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#7C5295" stop-opacity="0.3"/><stop offset="100%" stop-color="#7C5295" stop-opacity="0.01"/></linearGradient>
+  </defs>
+  <path d="M 185 87 C 212 87, 252 92, 290 94 C 252 96, 212 101, 185 101 Z" fill="url(#pT)"/>
+  <rect x="180" y="87" width="14" height="14" rx="2" fill="#FAF8F3"/>
+  <text x="187" y="98" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#216E73">5</text>
+  <text x="187" y="83" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#216E73">b3</text>
+
+  <path d="M 332 67 C 362 67, 412 72, 456 74 C 412 76, 362 81, 332 81 Z" fill="url(#pR)"/>
+  <rect x="327" y="67" width="14" height="14" rx="2" fill="#FAF8F3"/>
+  <text x="334" y="78" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#C84B28">0</text>
+  <text x="334" y="63" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#C84B28">R</text>
+
+  <path d="M 480 107 C 516 107, 562 112, 610 114 C 562 116, 516 121, 480 121 Z" fill="url(#pE)"/>
+  <rect x="475" y="107" width="14" height="14" rx="2" fill="#FAF8F3"/>
+  <text x="482" y="118" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#7C5295">7</text>
+  <text x="482" y="103" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#7C5295">b7</text>
+
+  <!-- Pick-Reed spine & cap -->
+  <line x1="123" y1="54" x2="123" y2="128" stroke="#C84B28" stroke-width="2"/>
+  <circle cx="123" cy="48" r="8" fill="#FAF8F3" stroke="#C84B28" stroke-width="1.5"/>
+  <polygon points="121,45 126,48 121,51" fill="#C84B28"/>
+  <text x="110" y="51" text-anchor="end" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#1E1B18">Em7</text>
+
+  <!-- Tuning labels -->
+  <text x="647" y="77" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#766F66">e</text>
+  <text x="647" y="97" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#766F66">G</text>
+  <text x="647" y="117" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#766F66">E</text>
+
+  <!-- Chapter Rail -->
+  <line x1="34" y1="146" x2="646" y2="146" stroke="#D5CFC4" stroke-width="1.2"/>
+  <line x1="34" y1="146" x2="210" y2="146" stroke="#C84B28" stroke-width="1.8"/>
+  <line x1="210" y1="140" x2="210" y2="150" stroke="#C84B28" stroke-width="2"/>
+  <text x="38" y="158" font-family="ui-monospace, Menlo, monospace" font-size="8" fill="#766F66">1 INTRO</text>
+  <text x="180" y="158" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#C84B28">5 VERSE</text>
+  <text x="350" y="158" font-family="ui-monospace, Menlo, monospace" font-size="8" fill="#766F66">9 LEAD</text>
+  <text x="515" y="158" font-family="ui-monospace, Menlo, monospace" font-size="8" fill="#766F66">13 BRIDGE</text>
+
+  <!-- Engraved Deck -->
+  <rect x="20" y="166" width="640" height="30" rx="5" fill="#EFEAE0" stroke="#D5CFC4"/>
+  <text x="36" y="185" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#C84B28">RUN  |  CLAMP  |  LIVE</text>
+  <text x="340" y="185" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#1E1B18">VERNIER TEMPO (55–145 bpm)</text>
+  <text x="644" y="185" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#766F66">R · 3 · 7</text>
+</svg>
