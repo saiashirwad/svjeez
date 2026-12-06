@@ -4,6 +4,7 @@ import {
   measureAtQuarter,
   visibleBeatSlice,
   visibleMeasureSlice,
+  visibleShapeSlice,
 } from "../doc/loom.ts";
 import type {
   HarmonicRole,
@@ -12,6 +13,7 @@ import type {
   LoomMeasure,
   LoomNote,
   LoomScore,
+  LoomShape,
 } from "../doc/loom.ts";
 import { BASE_BPM } from "../doc/score.ts";
 
@@ -34,6 +36,473 @@ export interface LoomMetrics {
 }
 
 const SIX_GAUGES = [0.85, 1.05, 1.3, 1.65, 2.05, 2.5] as const;
+const SINGLE_INLAY_FRETS = new Set([3, 5, 7, 9, 15, 17, 19, 21]);
+
+const buildFretWires = (baseFret: number, span: number, targetW: number): ReadonlyArray<number> => {
+  const d0 = 1 - 2 ** (-(baseFret - 1) / 12);
+  const raw: Array<number> = [];
+
+  for (let i = 0; i <= span; i += 1) {
+    raw.push(1 - 2 ** (-(baseFret - 1 + i) / 12) - d0);
+  }
+  const rawTotal = raw.at(-1) ?? 1;
+  const scale = rawTotal > 0 ? targetW / rawTotal : 1;
+
+  return raw.map((w) => w * scale);
+};
+
+const fretDotX = (gridX0: number, wires: ReadonlyArray<number>, idx: number): number => {
+  const clamped = Math.max(0, Math.min(wires.length - 2, idx));
+  const left = wires[clamped] ?? 0;
+  const right = wires[clamped + 1] ?? left;
+
+  return gridX0 + left + (right - left) * 0.54;
+};
+
+interface PlacedShapeNode {
+  readonly x: number;
+  readonly y: number;
+  readonly string: number;
+  readonly fret: number;
+  readonly color: string;
+  readonly extReach: boolean;
+}
+
+const appendFretInlays = (
+  parts: Array<string>,
+  gridX0: number,
+  wires: ReadonlyArray<number>,
+  baseFret: number,
+  span: number,
+  strY: ReadonlyArray<number>,
+  yMin: number,
+  yMax: number,
+  tint: string,
+  opacity: number,
+): void => {
+  const count = strY.length;
+
+  if (count < 2) {
+    return;
+  }
+  const midLo = Math.floor((count - 1) / 2);
+  const midHi = Math.ceil((count - 1) / 2);
+  const midY = ((strY[midLo] ?? 0) + (strY[midHi] ?? 0)) / 2;
+  const hiY = count >= 5 ? ((strY[1] ?? 0) + (strY[2] ?? 0)) / 2 : midY;
+  const loY = count >= 5 ? ((strY[count - 3] ?? 0) + (strY[count - 2] ?? 0)) / 2 : midY;
+  const fillOp = (0.16 * opacity).toFixed(2);
+
+  for (let i = 0; i < span; i += 1) {
+    const fret = baseFret + i;
+    const left = wires[i] ?? 0;
+    const right = wires[i + 1] ?? left;
+    const cx = (gridX0 + (left + right) / 2).toFixed(1);
+
+    if ((fret === 12 || fret === 24) && count >= 5) {
+      if (hiY > yMin + 5 && hiY < yMax - 5) {
+        parts.push(
+          `<circle cx="${cx}" cy="${hiY.toFixed(1)}" r="3.1" fill="${tint}" fill-opacity="${fillOp}"/>`,
+        );
+      }
+      if (loY > yMin + 5 && loY < yMax - 5) {
+        parts.push(
+          `<circle cx="${cx}" cy="${loY.toFixed(1)}" r="3.1" fill="${tint}" fill-opacity="${fillOp}"/>`,
+        );
+      }
+    } else if (SINGLE_INLAY_FRETS.has(fret) && midY > yMin + 5 && midY < yMax - 5) {
+      parts.push(
+        `<circle cx="${cx}" cy="${midY.toFixed(1)}" r="3.3" fill="${tint}" fill-opacity="${fillOp}"/>`,
+      );
+    }
+  }
+};
+
+const appendFretFooterNums = (
+  parts: Array<string>,
+  gridX0: number,
+  wires: ReadonlyArray<number>,
+  baseFret: number,
+  span: number,
+  yMax: number,
+  tint: string,
+  opacity: number,
+): void => {
+  const numY = (yMax + 9.5).toFixed(1);
+  const numOp = (0.55 * opacity).toFixed(2);
+
+  for (let i = 0; i < span; i += 1) {
+    const left = wires[i] ?? 0;
+    const right = wires[i + 1] ?? left;
+
+    if (right - left >= 13) {
+      const cx = (gridX0 + (left + right) / 2).toFixed(1);
+      parts.push(
+        `<text x="${cx}" y="${numY}" text-anchor="middle" font-size="7" font-family="var(--mono)" fill="${tint}" opacity="${numOp}">${baseFret + i}</text>`,
+      );
+    }
+  }
+};
+
+const appendChordLinks = (
+  parts: Array<string>,
+  nodes: ReadonlyArray<PlacedShapeNode>,
+  accentColor: string,
+): void => {
+  if (nodes.length < 2) {
+    return;
+  }
+  const sorted = [...nodes].sort((a, b) => a.string - b.string);
+
+  for (let i = 0; i < sorted.length - 1; i += 1) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+
+    if (!a || !b) {
+      continue;
+    }
+    if (b.string - a.string > 1) {
+      parts.push(
+        `<line x1="${a.x.toFixed(1)}" y1="${a.y}" x2="${b.x.toFixed(1)}" y2="${b.y}" stroke="var(--s-ink-2)" stroke-opacity="0.42" stroke-width="1.2" stroke-dasharray="2.5 3"/>`,
+      );
+    } else {
+      parts.push(
+        `<line x1="${a.x.toFixed(1)}" y1="${a.y}" x2="${b.x.toFixed(1)}" y2="${b.y}" stroke="var(--s-ink)" stroke-opacity="0.14" stroke-width="8" stroke-linecap="round"/>`,
+        `<line x1="${a.x.toFixed(1)}" y1="${a.y}" x2="${b.x.toFixed(1)}" y2="${b.y}" stroke="${accentColor}" stroke-opacity="0.42" stroke-width="1.35" stroke-linecap="round"/>`,
+      );
+    }
+  }
+};
+
+const renderShapeBoxes = (
+  parts: Array<string>,
+  shapes: ReadonlyArray<LoomShape>,
+  beats: ReadonlyArray<LoomBeat>,
+  strY: ReadonlyArray<number>,
+  mode: InkMode,
+  leftEdge: number,
+  reedX: number,
+  rightEdge: number,
+  nowQ: number,
+  pxQ: number,
+  pastQ: number,
+  runwayQ: number,
+  renderedChordBeats: Set<number>,
+  sweepBeatGroups: Map<number, number>,
+): void => {
+  const [sStart, sEnd] = visibleShapeSlice(shapes, nowQ - pastQ - 2, nowQ + runwayQ + 2);
+  const firstIdx = Math.max(0, sStart - 1);
+  let prevChordNodes: ReadonlyArray<PlacedShapeNode> | undefined;
+
+  for (let si = firstIdx; si < sEnd; si += 1) {
+    const shape = shapes[si];
+
+    if (!shape) {
+      continue;
+    }
+    const nextShape = shapes[si + 1];
+    const ys: Array<number> = [];
+
+    for (const p of shape.points) {
+      const py = strY[p.string - 1];
+
+      if (py !== undefined) {
+        ys.push(py);
+      }
+    }
+    if (ys.length === 0) {
+      continue;
+    }
+    const yMin = Math.min(...ys) - 13;
+    const yMax = Math.max(...ys) + 10;
+
+    if (shape.kind === "sweep") {
+      for (let bi = shape.firstBeat; bi <= shape.lastBeat; bi += 1) {
+        sweepBeatGroups.set(bi, si);
+      }
+      const xFirst = reedX + (shape.startQ - nowQ) * pxQ;
+      const xLast = reedX + (shape.endQ - nowQ) * pxQ;
+      const boxLeft = xFirst - 4;
+      const rawRight = xLast + 18;
+      const afterBeat = beats[shape.lastBeat + 1];
+      const nextOccupiedQ =
+        afterBeat && afterBeat.notes.length > 0 ? afterBeat.startQ : nextShape?.startQ;
+      const maxRight =
+        nextOccupiedQ !== undefined ? reedX + (nextOccupiedQ - nowQ) * pxQ - 6 : rawRight;
+      const boxRight = Math.max(boxLeft + 52, Math.min(rawRight, maxRight));
+      const boxW = boxRight - boxLeft;
+
+      if (boxRight < leftEdge - 20 || boxLeft > rightEdge + 20) {
+        continue;
+      }
+      const dim = boxRight < reedX ? 0.45 : 1;
+      const isDown = shape.dir === "down";
+      const dirSym = isDown ? "↘" : "↗";
+      const tint = mode === "clean" ? "var(--s-ink-2)" : isDown ? "var(--s-ext)" : "var(--s-third)";
+      const padX = 5;
+      const innerW = Math.max(40, boxW - padX * 2);
+      const gridX0 = boxLeft + padX;
+      const wires = buildFretWires(shape.baseFret, shape.span, innerW);
+
+      parts.push(
+        `<g opacity="${(0.78 * dim).toFixed(2)}">`,
+        `<rect x="${boxLeft.toFixed(1)}" y="${yMin}" width="${boxW.toFixed(1)}" height="${yMax - yMin}" rx="5.5" fill="${tint}" fill-opacity="0.052" stroke="${tint}" stroke-opacity="0.22" stroke-width="0.9"/>`,
+        `<line x1="${(boxLeft + 5).toFixed(1)}" y1="${yMin}" x2="${(boxLeft + boxW - 5).toFixed(1)}" y2="${yMin}" stroke="${tint}" stroke-opacity="0.45" stroke-width="1.35" stroke-linecap="round"/>`,
+      );
+      appendFretInlays(parts, gridX0, wires, shape.baseFret, shape.span, strY, yMin, yMax, tint, 1);
+
+      for (let i = 0; i <= shape.span; i += 1) {
+        const fx = (gridX0 + (wires[i] ?? 0)).toFixed(1);
+        const isEdge = i === 0 || i === shape.span;
+        parts.push(
+          `<line x1="${fx}" y1="${yMin + 1}" x2="${fx}" y2="${yMax - 1}" stroke="${tint}" stroke-opacity="${i === 0 ? 0.34 : isEdge ? 0.22 : 0.16}" stroke-width="${i === 0 ? 1.1 : 0.8}"/>`,
+        );
+      }
+      parts.push(
+        `<text x="${(boxLeft + 3).toFixed(1)}" y="${yMin - 4}" font-size="7.8" font-family="var(--mono)" font-weight="650" fill="${tint}" opacity="0.94">${dirSym} ${shape.baseFret}fr</text>`,
+      );
+      appendFretFooterNums(parts, gridX0, wires, shape.baseFret, shape.span, yMax, tint, 1);
+
+      const placed: Array<PlacedShapeNode> = [];
+
+      for (const p of shape.points) {
+        const py = strY[p.string - 1];
+
+        if (py === undefined || typeof p.fret !== "number") {
+          continue;
+        }
+        const px = p.fret === 0 ? gridX0 : fretDotX(gridX0, wires, p.fret - shape.baseFret);
+        const col = mode === "clean" || p.role === "neut" ? "var(--s-ink-2)" : roleColorVar(p.role);
+        placed.push({
+          x: px,
+          y: py,
+          string: p.string,
+          fret: p.fret,
+          color: col,
+          extReach: p.extReach,
+        });
+      }
+
+      // Dotted horizontal reach lines connecting same-string pull-offs / extensions
+      for (const reach of placed) {
+        if (!reach.extReach) {
+          continue;
+        }
+        const anchor = placed.find((p) => p.string === reach.string && !p.extReach);
+
+        if (anchor) {
+          const xA = Math.min(anchor.x, reach.x) + 4.5;
+          const xB = Math.max(anchor.x, reach.x) - 4.5;
+
+          if (xB > xA) {
+            parts.push(
+              `<line x1="${xA.toFixed(1)}" y1="${reach.y}" x2="${xB.toFixed(1)}" y2="${reach.y}" stroke="${tint}" stroke-opacity="0.46" stroke-width="1.35" stroke-dasharray="3 2.5"/>`,
+            );
+          }
+        }
+      }
+
+      // Ordered sweep traversal spine + centered directional chevron
+      const byString = placed
+        .filter((p) => !p.extReach)
+        .sort((a, b) => (isDown ? a.string - b.string : b.string - a.string));
+
+      if (byString.length >= 2) {
+        const dPath = byString
+          .map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y}`)
+          .join(" ");
+        parts.push(
+          `<path d="${dPath}" fill="none" stroke="${tint}" stroke-opacity="0.28" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+          `<path d="${dPath}" fill="none" stroke="${tint}" stroke-opacity="0.48" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>`,
+        );
+        const pFrom = byString.at(-2);
+        const pTo = byString.at(-1);
+
+        if (pFrom && pTo) {
+          const ang = Math.atan2(pTo.y - pFrom.y, pTo.x - pFrom.x);
+          const mx = pFrom.x + (pTo.x - pFrom.x) * 0.55;
+          const my = pFrom.y + (pTo.y - pFrom.y) * 0.55;
+          const sz = 4.5;
+          const ax1 = mx - sz * Math.cos(ang - 0.55);
+          const ay1 = my - sz * Math.sin(ang - 0.55);
+          const ax2 = mx - sz * Math.cos(ang + 0.55);
+          const ay2 = my - sz * Math.sin(ang + 0.55);
+          parts.push(
+            `<path d="M ${ax1.toFixed(1)} ${ay1.toFixed(1)} L ${mx.toFixed(1)} ${my.toFixed(1)} L ${ax2.toFixed(1)} ${ay2.toFixed(1)}" fill="none" stroke="${tint}" stroke-opacity="0.92" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+          );
+        }
+      }
+
+      for (const p of placed) {
+        parts.push(
+          `<circle cx="${p.x.toFixed(1)}" cy="${p.y}" r="${p.extReach ? 3.6 : 4.3}" fill="${p.extReach ? "none" : "var(--s-bg)"}" fill-opacity="0.72" stroke="${p.color}" stroke-width="${p.extReach ? 1.3 : 1.65}"${p.extReach ? ' stroke-dasharray="2.2 1.4"' : ""}/>`,
+        );
+      }
+      parts.push(`</g>`);
+      continue;
+    }
+
+    // Simultaneous chord box (encompasses full chord beat duration with 12-TET fretboard filling the box)
+    const beat = beats[shape.firstBeat];
+
+    if (!beat) {
+      continue;
+    }
+    const bx = reedX + (shape.startQ - nowQ) * pxQ;
+    const bw = Math.max(0.25, shape.endQ - shape.startQ) * pxQ;
+    const nextBeat = beats[shape.firstBeat + 1];
+    const nextBeatX = nextBeat ? reedX + (nextBeat.startQ - nowQ) * pxQ : Infinity;
+    const boxLeft = bx - 5;
+    const desiredRight = bx + Math.max(66, bw - 8);
+    const boxRight = Math.min(desiredRight, nextBeatX - 8);
+    const boxW = boxRight - boxLeft;
+    const neckAreaLeft = bx + 18;
+    const neckAreaW = boxRight - 5 - neckAreaLeft;
+
+    if (neckAreaW < 28) {
+      prevChordNodes = undefined;
+      continue;
+    }
+    const wires = buildFretWires(shape.baseFret, shape.span, neckAreaW);
+    const frettedNodes: Array<PlacedShapeNode> = [];
+
+    for (const p of shape.points) {
+      const py = strY[p.string - 1];
+
+      if (py !== undefined && typeof p.fret === "number" && p.fret > 0) {
+        const col = mode === "clean" || p.role === "neut" ? "var(--s-ink)" : roleColorVar(p.role);
+        frettedNodes.push({
+          x: fretDotX(neckAreaLeft, wires, p.fret - shape.baseFret),
+          y: py,
+          string: p.string,
+          fret: p.fret,
+          color: col,
+          extReach: false,
+        });
+      }
+    }
+
+    if (boxRight < leftEdge - 20 || boxLeft > rightEdge + 20) {
+      prevChordNodes = frettedNodes;
+      continue;
+    }
+    renderedChordBeats.add(beat.index);
+    const dim = bx < reedX - 2 ? 0.5 : 1;
+    const accentColor = mode === "clean" ? "var(--s-ink-2)" : "var(--s-root)";
+
+    parts.push(
+      `<g opacity="${(0.92 * dim).toFixed(2)}">`,
+      `<rect x="${boxLeft.toFixed(1)}" y="${yMin}" width="${boxW.toFixed(1)}" height="${yMax - yMin}" rx="5" fill="var(--s-ink)" fill-opacity="0.028" stroke="var(--s-ink)" stroke-opacity="0.14" stroke-width="0.85"/>`,
+    );
+    appendFretInlays(
+      parts,
+      neckAreaLeft,
+      wires,
+      shape.baseFret,
+      shape.span,
+      strY,
+      yMin,
+      yMax,
+      "var(--s-ink)",
+      0.9,
+    );
+    parts.push(
+      `<line x1="${neckAreaLeft.toFixed(1)}" y1="${yMin + 1}" x2="${neckAreaLeft.toFixed(1)}" y2="${yMax - 1}" stroke="var(--s-ink)" stroke-opacity="${shape.isOpen ? 0.44 : 0.22}" stroke-width="${shape.isOpen ? 2.1 : 1}"/>`,
+    );
+
+    for (let i = 1; i <= shape.span; i += 1) {
+      const fx = (neckAreaLeft + (wires[i] ?? 0)).toFixed(1);
+      parts.push(
+        `<line x1="${fx}" y1="${yMin + 1}" x2="${fx}" y2="${yMax - 1}" stroke="var(--s-ink-3)" stroke-opacity="0.45" stroke-width="0.8"/>`,
+      );
+    }
+    if (!shape.isOpen) {
+      parts.push(
+        `<text x="${(neckAreaLeft + 2).toFixed(1)}" y="${yMin - 3.5}" font-size="7.8" font-family="var(--mono)" font-weight="600" fill="var(--s-ink-2)" opacity="0.88">${shape.baseFret}fr</text>`,
+      );
+    }
+    appendFretFooterNums(
+      parts,
+      neckAreaLeft,
+      wires,
+      shape.baseFret,
+      shape.span,
+      yMax,
+      "var(--s-ink-2)",
+      0.85,
+    );
+
+    if (shape.barre) {
+      const barY0 = strY[shape.barre.fromString - 1];
+      const barY1 = strY[shape.barre.toString - 1];
+
+      if (barY0 !== undefined && barY1 !== undefined) {
+        const barX = fretDotX(neckAreaLeft, wires, shape.barre.fret - shape.baseFret).toFixed(1);
+        parts.push(
+          `<line x1="${barX}" y1="${barY0}" x2="${barX}" y2="${barY1}" stroke="var(--s-ink)" stroke-opacity="0.22" stroke-width="9.5" stroke-linecap="round"/>`,
+          `<line x1="${barX}" y1="${barY0}" x2="${barX}" y2="${barY1}" stroke="${accentColor}" stroke-opacity="0.45" stroke-width="1.4" stroke-linecap="round"/>`,
+        );
+      }
+    }
+
+    for (const p of shape.points) {
+      const py = strY[p.string - 1];
+
+      if (py !== undefined && p.fret === 0) {
+        const col = mode === "clean" || p.role === "neut" ? "var(--s-ink)" : roleColorVar(p.role);
+        parts.push(
+          `<circle cx="${neckAreaLeft.toFixed(1)}" cy="${py}" r="3.2" fill="var(--s-bg)" stroke="${col}" stroke-width="1.35"/>`,
+        );
+      }
+    }
+
+    appendChordLinks(parts, frettedNodes, accentColor);
+
+    // Voice-leading pivot ("hold") and 1-semitone ("+1" / "−1") bridges from previous chord
+    if (prevChordNodes && mode !== "clean") {
+      const endX = boxLeft - 2;
+
+      for (const node of frettedNodes) {
+        const same = prevChordNodes.find((q) => q.string === node.string && q.fret === node.fret);
+        const semi = same
+          ? undefined
+          : prevChordNodes.find(
+              (q) => q.string === node.string && Math.abs(q.fret - node.fret) === 1,
+            );
+
+        if (same && endX - (same.x + 5) > 12 && endX - same.x < 280) {
+          const x1 = same.x + 5;
+          parts.push(
+            `<line x1="${x1.toFixed(1)}" y1="${node.y}" x2="${endX.toFixed(1)}" y2="${node.y}" stroke="var(--s-third)" stroke-opacity="0.56" stroke-width="1.3" stroke-dasharray="3 2.5"/>`,
+          );
+          if (endX - x1 >= 24) {
+            parts.push(
+              `<text x="${((x1 + endX) / 2).toFixed(1)}" y="${node.y - 5}" text-anchor="middle" font-size="6.8" font-family="var(--mono)" fill="var(--s-third)" opacity="0.88">hold</text>`,
+            );
+          }
+        } else if (semi && endX - (semi.x + 5) > 12 && endX - semi.x < 220) {
+          const x1 = semi.x + 5;
+          const delta = node.fret - semi.fret > 0 ? "+1" : "−1";
+          parts.push(
+            `<line x1="${x1.toFixed(1)}" y1="${node.y}" x2="${endX.toFixed(1)}" y2="${node.y}" stroke="var(--s-ext)" stroke-opacity="0.52" stroke-width="1.2" stroke-dasharray="1.8 2"/>`,
+          );
+          if (endX - x1 >= 16) {
+            parts.push(
+              `<text x="${((x1 + endX) / 2).toFixed(1)}" y="${node.y - 5}" text-anchor="middle" font-size="6.8" font-family="var(--mono)" fill="var(--s-ext)" opacity="0.9">${delta}</text>`,
+            );
+          }
+        }
+      }
+    }
+    prevChordNodes = frettedNodes;
+
+    for (const node of frettedNodes) {
+      parts.push(
+        `<circle cx="${node.x.toFixed(1)}" cy="${node.y}" r="4.1" fill="${node.color}" fill-opacity="0.93"/>`,
+      );
+    }
+    parts.push(`</g>`);
+  }
+};
 
 const gaugesFor = (count: number): ReadonlyArray<number> => {
   if (count === 6) {
@@ -493,6 +962,26 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     );
   }
 
+  // 3b. Full-encompassing 12-TET fretboard shape boxes (chords + forward/backward sweeps)
+  const renderedChordBeats = new Set<number>();
+  const sweepBeatGroups = new Map<number, number>();
+  renderShapeBoxes(
+    parts,
+    score.shapes,
+    score.beats,
+    strY,
+    mode,
+    leftEdge,
+    reedX,
+    rightEdge,
+    nowQ,
+    pxQ,
+    pastQ,
+    runwayQ,
+    renderedChordBeats,
+    sweepBeatGroups,
+  );
+
   // 4. Borderless Translucent Harmonic Ink Plumes + Carved Fret Numerals (past & upcoming continuous stream)
   for (let bi = bStart; bi < bEnd; bi += 1) {
     const b = score.beats[bi];
@@ -510,9 +999,29 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
     const isNow = b.index === curIndex;
     const isPast = bx < reedX - 2 && !isNow;
     const pastDim = isPast ? 0.5 : 1;
+    const hasChordBox = renderedChordBeats.has(b.index);
 
-    // Quiet vertical strum-rake hairline tying simultaneous notes
-    if (b.notes.length > 1 && bx >= leftEdge && bx <= rightEdge) {
+    // Subtle diagonal glide hairline connecting consecutive single notes inside a detected sweep shape
+    const sweepId = sweepBeatGroups.get(b.index);
+    if (sweepId !== undefined && nextB && sweepBeatGroups.get(nextB.index) === sweepId) {
+      const a = b.notes[0];
+      const c = nextB.notes[0];
+
+      if (a && c && a.note.string !== c.note.string) {
+        const yA = strY[a.note.string - 1];
+        const yC = strY[c.note.string - 1];
+        const nx = reedX + (nextB.startQ - nowQ) * pxQ;
+
+        if (yA !== undefined && yC !== undefined && nx > bx + 10) {
+          parts.push(
+            `<line x1="${(bx + 10).toFixed(1)}" y1="${yA}" x2="${(nx - 2).toFixed(1)}" y2="${yC}" stroke="var(--s-ink-3)" stroke-opacity="${(0.55 * pastDim).toFixed(2)}" stroke-width="1"/>`,
+          );
+        }
+      }
+    }
+
+    // Quiet vertical strum-rake hairline tying simultaneous notes (omitted when 2D chord box already connects them)
+    if (b.notes.length > 1 && !hasChordBox && bx >= leftEdge && bx <= rightEdge) {
       let minY = Infinity;
       let maxY = -Infinity;
 
@@ -553,7 +1062,7 @@ export const renderLoomSvg = (params: LoomRenderParams): string => {
       const { note } = ln;
       const vis = resolveNoteVisual(ln, mode, isNow);
       const col = vis.color;
-      const effOpacity = (ln.layerOpacity ?? 1) * pastDim;
+      const effOpacity = (ln.layerOpacity ?? 1) * pastDim * (hasChordBox ? 0.55 : 1);
       const opacityAttr = effOpacity < 0.99 ? ` opacity="${effOpacity.toFixed(2)}"` : "";
 
       // Plume shapes (strictly borderless translucent washes — ZERO circular note beads or stroked boxes!)

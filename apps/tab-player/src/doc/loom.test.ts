@@ -116,4 +116,116 @@ describe("buildLoomScore", () => {
     expect(svg).not.toContain("m.401");
     expect(svg).not.toContain("m. 401");
   });
+
+  test("detects simultaneous chords, forward/backward sweeps, and >5-fret hand-position shifts", () => {
+    // 1. Jason Becker Serrana-style 5-string forward + backward C sweep (12fr)
+    const serrana = "@C s 15/5 14/4 12/3 13/2 12/1 15/1p 12/1 13/2 12/3 14/4 |";
+    const serranaRes = buildLoomScore({
+      score: serrana,
+      tuning: STANDARD,
+      layers: [],
+      highlighters: TEST_HIGHLIGHTERS,
+    });
+    expect(Result.isSuccess(serranaRes)).toBe(true);
+    if (!Result.isSuccess(serranaRes)) {
+      return;
+    }
+    const serranaShapes = serranaRes.success.shapes;
+    expect(serranaShapes.length).toBe(2);
+    expect(serranaShapes[0]?.kind).toBe("sweep");
+    expect(serranaShapes[0]?.dir).toBe("up");
+    expect(serranaShapes[0]?.baseFret).toBe(12);
+    expect(serranaShapes[0]?.firstBeat).toBe(0);
+    expect(serranaShapes[0]?.lastBeat).toBe(5);
+    expect(serranaShapes[1]?.kind).toBe("sweep");
+    expect(serranaShapes[1]?.dir).toBe("down");
+    expect(serranaShapes[1]?.baseFret).toBe(12);
+    expect(serranaShapes[1]?.firstBeat).toBe(6);
+    expect(serranaShapes[1]?.lastBeat).toBe(9);
+
+    // 2. Wide 6-string sweep (m.134 style: frets 10..17) splits cleanly at hand-position shift
+    const wideSweep =
+      "@D s r 10/6 3{ s 14/6 12/5 12/4 } s 16/4 14/4 14/3 15/2 17/1 14/1 15/2 14/3 16/4 17/5 12/5 16/4 |";
+    const wideRes = buildLoomScore({
+      score: wideSweep,
+      tuning: STANDARD,
+      layers: [],
+      highlighters: TEST_HIGHLIGHTERS,
+    });
+    expect(Result.isSuccess(wideRes)).toBe(true);
+    if (!Result.isSuccess(wideRes)) {
+      return;
+    }
+    expect(wideRes.success.shapes.map((s) => [s.dir, s.baseFret])).toEqual([
+      ["up", 10],
+      ["up", 14],
+      ["down", 14],
+    ]);
+
+    // 3. Joe Pass chord-melody: muted A string blocks fake barre, voice-leading renders hold & −1 bridges
+    const joePass =
+      "@G7 q 3/6+x/5+3/4+4/3+5/2 @G7 q 3/6+x/5+3/4+4/3+4/2 @Cmaj7 h 3/5+2/4+4/3+3/2 |";
+    const passRes = buildLoomScore({
+      score: joePass,
+      tuning: STANDARD,
+      layers: [],
+      highlighters: TEST_HIGHLIGHTERS,
+    });
+    expect(Result.isSuccess(passRes)).toBe(true);
+    if (!Result.isSuccess(passRes)) {
+      return;
+    }
+    const passShapes = passRes.success.shapes;
+    expect(passShapes.length).toBe(3);
+    expect(passShapes[0]?.barre).toBeUndefined();
+    expect(passShapes[0]?.isOpen).toBe(false);
+    expect(passShapes[0]?.baseFret).toBe(3);
+    expect(passShapes[1]?.baseFret).toBe(3);
+    expect(passShapes[2]?.baseFret).toBe(2);
+
+    const metrics = computeLoomMetrics(960, 520, 6);
+    const passSvg = renderLoomSvg({
+      score: passRes.success,
+      metrics,
+      time: 0,
+      playing: false,
+      rate: 1,
+      loop: null,
+      selection: null,
+      mode: "harmonic",
+      amp: [0, 0, 0, 0, 0, 0],
+      ampRole: ["neut", "neut", "neut", "neut", "neut", "neut"],
+    });
+    expect(passSvg).toContain(">3fr</text>");
+    expect(passSvg).toContain(">hold</text>");
+    expect(passSvg).toContain(">−1</text>");
+
+    const serranaSvg = renderLoomSvg({
+      score: serranaRes.success,
+      metrics,
+      time: 0,
+      playing: false,
+      rate: 1,
+      loop: null,
+      selection: null,
+      mode: "harmonic",
+      amp: [0, 0, 0, 0, 0, 0],
+      ampRole: ["neut", "neut", "neut", "neut", "neut", "neut"],
+    });
+    expect(serranaSvg).toContain("↗ 12fr");
+    expect(serranaSvg).toContain("↘ 12fr");
+
+    // 4. Pure 1D single-string / 2-string melodies produce zero spurious sweep shapes
+    const oneD = "@Em7 e 0/4 2/4 0/3 2/3 s 12/1 10/1 8/1 10/1 |";
+    const oneDRes = buildLoomScore({
+      score: oneD,
+      tuning: STANDARD,
+      layers: [],
+      highlighters: TEST_HIGHLIGHTERS,
+    });
+    expect(Result.isSuccess(oneDRes)).toBe(true);
+    if (Result.isSuccess(oneDRes)) {
+      expect(oneDRes.success.shapes.length).toBe(0);
+    }
+  });
 });
