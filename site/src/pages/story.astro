@@ -1,118 +1,141 @@
 ---
-import { readFileSync } from "node:fs";
 import { getScene } from "@svjeez/astro/scene";
 import Base from "../layouts/Base.astro";
-import Meadow from "../components/Meadow.astro";
-import meadow from "../scenes/meadow";
-import revision from "../scenes/scout-revision.css?raw";
-import { REPO } from "../links";
-
-const hill = getScene(meadow);
-const archive = readFileSync("public/archive/strata-agents.svg", "utf8");
-// The first commit's right margin, with the eight replacement keyframes from c89501bb in the second cut.
-// Isolate the old CSS so both versions can keep their original animation names.
-const margin = archive.slice(archive.indexOf("<!-- scout status -->"), archive.indexOf("<!-- scout's answer, inserted -->"));
-const styles = archive.slice(archive.indexOf("<style>")+7, archive.indexOf("</style>"));
-const cuts = [
-  { name: "First cut", time: "8.14", css: "", commit: "e6084093893de7c6b6b2e0718ee9116a18b0d52c" },
-  { name: "Second cut", time: "8.84", css: revision, commit: "c89501bbd3043d10ac31d7f83aac9f8e11cef032" },
-] as const;
+import history, { chapters } from "../scenes/history";
+const film = getScene(history);
+const cues = chapters.map(({at,name})=>({at,name}));
 ---
-<Base title="Seven-tenths of a second · svjeez" description="How a small timing change in a 26-second SVG led to a library for making animations you can take apart and use again." class="story" current="story">
+<Base title={film.title+" · svjeez"} description={film.desc} class="story" current="story">
   <main class="wrap">
-    <article>
-      <header>
-        <p class="eyebrow">The story of svjeez</p>
-        <h1>Seven-tenths of a second</h1>
-      </header>
-      <p>At 12:53 in the morning on October 23, 2026, I made the <a href={REPO + "/commit/" + cuts[0].commit}>first commit</a> to this project. The entire commit message was <code>ee</code>. The entire project was one animated SVG.</p>
-      <p>In <a href="/archive/strata-agents.svg">strata-agents.svg</a>, someone is writing an outline. They type <code>@Scout</code> into a note. A little message in the margin says “reading the branch above.” Then a card opens up with Scout’s reply.</p>
-      <p>Five minutes later came <a href={REPO + "/commit/" + cuts[1].commit}>commit two</a>. The message was <code>eh</code>.</p>
-      <figure class="comparison">
-        <div class="cuts">
-          {cuts.map(({name,time,css}) => (
-            <div>
-              <div class="label"><strong>{name}</strong><span>Opens at {time}s</span></div>
-              <iframe title={name + " of Scout’s reply at the selected time"} tabindex="-1" sandbox="allow-same-origin"
-                srcdoc={`<!doctype html><style>body{margin:0;background:#100e0b}svg{display:block;width:100%}
-                ${styles}
-                ${css}
-                .a,.pulse{animation-play-state:paused!important;animation-delay:var(--delay,-8.6s)!important}
-                </style><svg viewBox="818 420 320 240" xmlns="http://www.w3.org/2000/svg">${margin}</svg>`} />
-            </div>
-          ))}
-        </div>
-        <label hidden id="scrub">Scrub both cuts
-          <input type="range" min="7.8" max="12.8" step="0.01" value="8.6" aria-label="Time in both animations, in seconds" />
-          <output>8.60s</output>
-        </label>
-        <figcaption>Scout’s corner of the original. <a href="/archive/strata-agents.svg">Watch all 26 seconds ↗</a></figcaption>
-      </figure>
-      <p>At 8.6 seconds, the first card is open. In the second cut, the little “reading the branch above” message is still there.</p>
-      <p>To give Scout that extra beat, the card’s entrance moved from 31.3% of the way through the loop to 34%. The reading message had to stay up longer. The three lines of the answer, the sources and the insert button all had their own timing. Count the changes around Scout and you get eight sets of CSS keyframes.</p>
-      <h2>Keep the file. Change the way you make it.</h2>
-      <p>The best thing about the original was how easy it was to share. All 569 lines of drawing, type and motion travelled together. Put the file in an <code>&lt;img&gt;</code> and the whole little film played.</p>
-      <p>The awkward part was going back in for a second edit. What if you could write “open Scout’s card at 8.84 seconds” and leave the percentages to a computer?</p>
-      <p>Less than an hour after that first commit, the handwritten version had been tucked away as <a href={REPO + "/blob/24f11de6e2c8c70f434f113f3a3fb9b00d70c048/reference/strata-handmade.svg"}><code>strata-handmade.svg</code></a>. The new version had a <a href={REPO + "/blob/b60ec877332db16a74a2fa361445ee6a381002c0/examples/strata/margin.tsx#L120-L146"}><code>ScoutCard</code> component</a>. Its entrance took two numbers, <code>[8.84, 9.2]</code>. A little package called <code>svg-motion</code> turned the pieces back into a single SVG.</p>
-      <p>The next commit put that little package to work on <a href={REPO + "/commit/9af708bc2b9703c13223a87ad3de6d7736bb09ca"}>tic-tac-toe</a>. Four days later, <code>svg-motion</code> <a href={REPO + "/commit/141ad0555f73fc276bf56976ec12ea8fefedce75"}>became svjeez</a>. The day after that, I <a href={REPO + "/commit/6ce55c9944b8e8a706574be3a0f9e1879fc8c9c9"}>deleted the Strata example</a>.</p>
-      <h2>What’s worth keeping?</h2>
-      <p>You can make a beautiful SVG by hand. You can ask an agent to make one, too. I think svjeez earns its keep a week later, when you want the same character in a different scene, or the same scene with a different ending.</p>
-      <figure class="field" id="meadow">
-        <Meadow scene={hill} />
-        <figcaption><a href={hill.src} download="meadow.svg">meadow.svg ↓</a> · <a href="/meadow.txt">Read the scene ↗</a></figcaption>
-      </figure>
-      <p>Take the wind here. One number swings from zero to one, back to minus one, then settles at zero. The kite string turns four degrees with it. The scarf turns ten. The daisies lean. Change the length of a gust and every last flower gets the news.</p>
-      <p>Blip can leave the meadow, too. The same little yellow creature explains <a href="/examples/eviction">which file gets evicted from a cache</a>. And that entire scene, folders and all, gets a second life as the middle chapter of <a href="/video">a short film</a>.</p>
-      <p>That’s the part of svjeez I’d keep. You can send someone a picture. You get to keep the cast, the set and a way to change the weather.</p>
-      <h2>One more detour</h2>
-      <p>In November a different question came up. Could you hang these animations on the walls of a 3D room and keep the lines sharp as you walked up to them?</p>
-      <p>By then svjeez could work out where everything belonged at any instant. That was useful for catching mistakes, like a character jumping a few pixels when a loop starts over. An <a href={REPO + "/pull/203"}>experiment</a> took that information straight to a canvas and put the scenes in a gallery. It could skip the SVG entirely.</p>
-      <p>That experiment led to a new project called MotionIR. For this page, I went back to the very first commit and took out the original SVG. It still plays.</p>
-      <p class="end"><a href="/archive/strata-agents.svg" download>Take the first SVG home ↓</a></p>
-    </article>
+    <div class="heading">
+      <h1>{film.title}</h1>
+      <a href={film.src} download="svjeez-story.svg">Download SVG ↓</a>
+    </div>
+    <section class="cinema-frame" aria-label="The history of svjeez" data-cues={JSON.stringify(cues)}>
+      <object data={film.src} type="image/svg+xml" aria-label={film.desc} tabindex="-1">
+        <img width="1200" height="675" src={film.src} alt={film.desc} />
+      </object>
+      <div class="controls" hidden>
+        <button class="play" type="button" aria-label="Pause">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path class="playing" d="M5 4h5v16H5zm9 0h5v16h-5z"/><path class="paused" d="M5 3v18l16-9z"/></svg>
+        </button>
+        <button class="reset" type="button" aria-label="Replay from start">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 4v7h7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span class="chapter"></span>
+        <input aria-label="Film position in seconds" type="range" min="0" max={history.duration} step="0.1" value="0"/>
+        <span class="time"></span>
+        <button class="expand" type="button" aria-label="Toggle fullscreen">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </section>
+    <nav aria-label="Film credits"><a href="/archive/strata-agents.svg">The original SVG ↗</a><a href="/examples">Explore the examples →</a></nav>
   </main>
-  <footer class="wrap foot"><a href="/">svjeez</a><nav aria-label="Footer"><a href="/examples">Examples</a><a href="/video">Demo reel</a><a href={REPO}>GitHub</a></nav></footer>
 </Base>
 
 <script>
-  const control = document.querySelector<HTMLLabelElement>("#scrub");
-  const input = control?.querySelector("input");
-  const output = control?.querySelector("output");
-  if (control && input && output) {
-    const cuts = document.querySelectorAll<HTMLIFrameElement>(".cuts iframe");
-    const seek = () => {
-      const time = input.valueAsNumber.toFixed(2);
-      for (const cut of cuts) {
-        cut.contentDocument?.documentElement.style.setProperty("--delay", `-${time}s`);
-      }
-      output.value = time + "s";
+  import {required} from "../required";
+  const frame = required(document.querySelector<HTMLElement>(".cinema-frame"));
+  const film = required(frame.querySelector("object"));
+  const controls = required(frame.querySelector<HTMLElement>(".controls"));
+  const toggle = required(frame.querySelector<HTMLButtonElement>(".play"));
+  const reset = required(frame.querySelector<HTMLButtonElement>(".reset"));
+  const expand = required(frame.querySelector<HTMLButtonElement>(".expand"));
+  const range = required(frame.querySelector("input"));
+  const time = required(frame.querySelector<HTMLElement>(".time"));
+  const chapter = required(frame.querySelector<HTMLElement>(".chapter"));
+  const cues: Array<{at:number;name:string}> = JSON.parse(required(frame.dataset.cues));
+  const duration = Number(range.max);
+  const clock = (seconds:number) => Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+  const start = () => {
+    const svg = film.contentDocument?.querySelector("svg");
+    if(!svg || !controls.hidden){return;}
+    svg.style.width = "100%";
+    svg.style.height = "100%";
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let playing = !reduced.matches;
+    let request = 0;
+    const draw = () => {
+      const now = Math.min(duration,svg.getCurrentTime());
+      if (now>=duration) {playing=false;}
+      toggle.setAttribute("aria-label",playing?"Pause":now>=duration?"Replay":"Play");
+      range.value = String(now);
+      time.textContent = clock(now)+" / "+clock(duration);
+      chapter.textContent = cues.findLast(cue=>cue.at<=now)?.name ?? "";
+      if(playing){request=requestAnimationFrame(draw);}
     };
-    for (const cut of cuts) { cut.addEventListener("load", seek); }
-    input.addEventListener("input", seek);
-    control.hidden = false;
-    seek();
-  }
+    // The globe uses SMIL paths. Keep its native clock and the CSS tracks in step on every seek.
+    const position = (seconds:number,run:boolean) => {
+      cancelAnimationFrame(request);
+      if(reduced.matches){
+        // Explicit play or scrub opts into motion for this showing only.
+        for(const sheet of Array.from(svg.ownerDocument.styleSheets)){
+          for(const rule of Array.from(sheet.cssRules)){
+            if("conditionText" in rule && String(rule.conditionText).includes("prefers-reduced-motion")){
+              sheet.deleteRule(Array.from(sheet.cssRules).indexOf(rule));
+            }
+          }
+        }
+      }
+      svg.pauseAnimations();
+      svg.setCurrentTime(seconds);
+      for(const motion of svg.getAnimations({subtree:true})){
+        motion.pause();
+        motion.currentTime=seconds*1000;
+        if(run){motion.play();}
+      }
+      if(run){svg.unpauseAnimations();}
+      playing=run;
+      draw();
+    };
+    const play = () => {
+      const now = svg.getCurrentTime();
+      position(now>=duration?0:now,!playing);
+    };
+    toggle.addEventListener("click",play);
+    reset.addEventListener("click",()=>position(0,true));
+    range.addEventListener("input",()=>position(range.valueAsNumber,playing));
+    svg.addEventListener("click",play);
+    svg.style.cursor="pointer";
+    expand.hidden=!document.fullscreenEnabled;
+    expand.addEventListener("click",async()=>{
+      if(document.fullscreenElement){await document.exitFullscreen();}
+      else{await frame.requestFullscreen();}
+    });
+    controls.hidden=false;
+    if(playing){draw();}
+    else{svg.pauseAnimations();svg.setCurrentTime(0);draw();}
+  };
+  film.addEventListener("load",start);
+  start();
 </script>
 
 <style>
   :global(body.story) {--bg:light-dark(#fffdf7,#101b29);--ink:light-dark(#142e40,#fff8e5);}
-  article { --sea:light-dark(#096855,#87e7c0);color:light-dark(#142e40,#fff8e5);padding-top:clamp(2rem,6vw,5rem);font-size:clamp(1.05rem,1.5vw,1.21rem);line-height:1.72; }
-  article > :not(figure) { max-width:42rem;margin-inline:auto; }
-  h1 {font-size:clamp(3rem,7vw,5.25rem);line-height:1;letter-spacing:-.055em;margin-bottom:2rem;}
-  h2 {font-size:clamp(1.9rem,4vw,2.6rem);margin-top:3rem;letter-spacing:-.04em;}
-  p {margin-top:1.2rem;}
-  .eyebrow,.end {font-weight:700;color:var(--sea);margin-block:1rem;}
-  article a {color:var(--sea);}
-  code {font-size:.87em;overflow-wrap:anywhere;}
-  figure {margin:2rem auto;}
-  .comparison {max-width:49rem;}
-  .cuts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;}
-  .label {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;margin-bottom:.5rem;font-size:.95rem;}
-  .label span,output,figcaption {font:.84rem/1.6 var(--mono);}
-  iframe {display:block;width:100%;aspect-ratio:4/3;border:0;border-radius:.8rem;}
-  #scrub:not([hidden]) {display:flex;align-items:center;gap:1rem;margin-top:.8rem;font-size:.92rem;font-weight:650;}
-  input {flex:1;min-width:0;accent-color:var(--sea);height:2.25rem;cursor:ew-resize;}
-  figcaption {text-align:center;margin-top:.75rem;color:var(--muted);}
-  .field :global(img) {display:block;width:100%;height:auto;background:linear-gradient(light-dark(#daf3ff,#14243e),light-dark(#f8fcf1,#283d60));border-radius:1rem;}
-  @media(max-width:36rem){.cuts{grid-template-columns:1fr;gap:.8rem}.label span{font-size:.78rem}.label{margin-bottom:.25rem}iframe{border-radius:.45rem}}
+  main {padding-block:clamp(1rem,3vh,3rem) 2rem;max-width:min(70rem,calc((100dvh - 17rem)*1.78));min-width:min(100% - 2 * var(--gutter),44rem);}
+  .heading, nav, .controls:not([hidden]) {display:flex;align-items:center;gap:1rem;}
+  .heading, nav {justify-content:space-between;flex-wrap:wrap;margin-block:1.1rem;}
+  h1 {font-size:clamp(1.85rem,4vw,3.1rem);letter-spacing:-.05em;}
+  a {color:light-dark(#096855,#87e7c0);font-weight:650;text-decoration:none;}
+  a:hover {text-decoration:underline;}
+  .cinema-frame {overflow:hidden;background:#142e40;color:#fff9e9;border-radius:1.1rem;box-shadow:0 8px 28px #172d4014;}
+  object,img {display:block;width:100%;aspect-ratio:16/9;height:auto;}
+  .controls:not([hidden]) {padding:.55rem 1rem;gap:.6rem;}
+  button {background:none;border:0;color:inherit;cursor:pointer;padding:.55rem;}
+  button:hover {color:#ffca36;}
+  svg {width:1.25rem;fill:currentColor;}
+  .play[aria-label="Pause"] .paused,.play:not([aria-label="Pause"]) .playing {display:none;}
+  input {margin:0 .5rem;min-width:0;flex:1;accent-color:#ffca36;cursor:pointer;}
+  .time {font: .83rem var(--mono);white-space:nowrap;}
+  .chapter {font-weight:650;min-width:7.4rem;}
+  .cinema-frame:fullscreen {display:flex;flex-direction:column;justify-content:center;border-radius:0;background:#080f18;}
+  .cinema-frame:fullscreen object {height:min(calc(100dvh - 4rem),56.25vw);}
+  @media(max-width:40rem){
+    .chapter {display:none;}
+    .controls:not([hidden]){gap:.15rem;padding:.35rem;}
+    button {padding:.45rem;}
+    .time {font-size:.7rem;}
+    a {font-size:.9rem;}
+  }
 </style>
