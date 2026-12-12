@@ -1,76 +1,191 @@
 ---
 import type { GetStaticPaths } from "astro";
-import { example, examples, REPO } from "../../examples";
+import { Code } from "astro:components";
+import { shikiTheme } from "../../styles/code";
+import { example, examples, gallery, SOURCES } from "../../examples";
+import { exampleSource } from "../../exampleSources";
 import Scene from "@svjeez/astro/Scene.astro";
 import Base from "../../layouts/Base.astro";
+import CopyIcon from "../../components/CopyIcon.astro";
+import Proof from "../../components/Proof.astro";
 import { themed } from "../../palettes";
 import { required } from "../../required";
 
 export const getStaticPaths = (() => examples.map(({ name }) => ({ params: { name } }))) satisfies GetStaticPaths;
-
-const { name, scene, prev, next } = example(required(Astro.params.name));
+const { name, scene, prev, next, collection } = example(required(Astro.params.name));
 const hasReel = ["cache", "eviction", "waterfall", "checkout"].includes(name);
 const hasProject = hasReel || ["pollinate", "lilypads", "rainfall"].includes(name);
-const poster = required(required(scene.posters).light.at(-1)).src;
+const sourceText = exampleSource(name);
+const back = collection === gallery ? `/examples#${name}` : "/examples";
 ---
 
-<Base title={`${scene.title} · svjeez`} description={scene.desc || `${scene.title}, made with svjeez`} class="viewer" current="examples">
-  <main class="wrap" style={`--ratio: ${(scene.width / scene.height).toFixed(4)}`}>
-    <figure class="plate" style={`--poster: url(${poster})`}>
-      <Scene scene={scene} data-themed={themed(scene.svg) ? "" : undefined} />
-    </figure>
-    <div class="meta">
+<Base title={`${scene.title} · svjeez`} description={scene.desc || scene.title} class="viewer" current="examples">
+  <main class="wrap" style={`--ratio: ${scene.width / scene.height}`}>
+    <div class="bar">
+      <a class="back" href={back} aria-label="Back to gallery" title="Back to gallery (Esc)">
+        <svg viewBox="0 0 20 20" aria-hidden="true">{[1,11].flatMap(x=>[1,11].map(y=><rect x={x} y={y} width="8" height="8" rx="2"/>))}</svg>
+      </a>
       <h1>{scene.title}</h1>
-      <nav class="step" aria-label="Examples">
-        <a href={`/examples/${prev.name}`} data-astro-prefetch title={prev.scene.title} aria-label={`Previous: ${prev.scene.title}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg></a>
-        <a href={`/examples/${next.name}`} data-astro-prefetch title={next.scene.title} aria-label={`Next: ${next.scene.title}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></a>
-      </nav>
+      <div class="tools">
+        <a class="source" href={`/examples/${name}.txt`} aria-controls="listing" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>
+          Source
+        </a>
+        <a class="download" href={scene.src} download={name+".svg"}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v14m-6-6 6 6 6-6M3 17v4h18v-4"/></svg>
+          SVG
+        </a>
+        <Proof scene={scene} name={name} alt={scene.desc || scene.title}/>
+      </div>
     </div>
-    {scene.desc && <p class="caption">{scene.desc}</p>}
-    <nav class="resources" aria-label="Example resources">
-      <a href={`/examples/${name}.txt`}><span>View&nbsp;</span>Source ↗</a>
-      <a href={scene.src} download={name + ".svg"}><span>Download&nbsp;</span>SVG ↓</a>
-      {hasProject && <a href="/demo.zip" download>Project ZIP ↓</a>}
-      {hasReel && <a href="/video">Watch reel ↗</a>}
-    </nav>
-    {["checkout", "cache"].includes(name) && (
-      <section class="guide">
-        <h2>Direct the route</h2>
-        <p>List the nodes to highlight in <code>focus</code>. Each path follows the arrows in your diagram. Use <code>span(start, duration)</code> to set the timing in seconds.</p>
-        <pre><code>{name === "checkout" ? `focus: [
-  { when: span(4, 3.6), path: ["pay", "retry", "pay"] },
-  { when: span(7.8, 3.8), path: ["pay", "order", "ship"] },
-]` : `focus: [
-  { when: span(0.7, 3.8), path: ["edge", "origin", "send"] },
-  { when: span(5, 2.8), path: ["edge", "local", "send"] },
-]`}</code></pre>
-        <p>Use one ID to pause on a node. Leave a gap between cues to bring the whole flowchart back into view. To introduce nodes individually, use <code>reveal</code> with a span for each node ID.</p>
+    <div class="stage">
+      <figure class="plate">
+        <Scene scene={scene} data-themed={themed(scene.svg) ? "" : undefined}/>
+      </figure>
+      <section id="listing" aria-label="TypeScript source" hidden>
+        <div class="files">
+          <a href={`${SOURCES}/${name}/index.ts`}>index.ts ↗</a>
+          {hasProject && <a href="/demo.zip" download>Project ZIP ↓</a>}
+          <button type="button" class="copy" aria-label="Copy source"><CopyIcon /><span role="status"></span></button>
+        </div>
+        <Code code={sourceText} lang="ts" theme={shikiTheme}/>
       </section>
-    )}
+    </div>
+    <nav class="strip" aria-label="Browse examples">
+      <a class="prev" href={`/examples/${prev.name}`} aria-label={`Previous: ${prev.scene.title}`} title={prev.scene.title}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 6 10l7 7"/></svg>
+      </a>
+      <div class="frames">
+        {collection.map(item=>
+          <a href={`/examples/${item.name}`} aria-label={item.scene.title} title={item.scene.title} aria-current={item.name===name?"page":undefined}>
+            <Scene scene={item.scene} alt="" poster={{sizes:"76px"}} loading="lazy"/>
+          </a>
+        )}
+      </div>
+      <a class="next" href={`/examples/${next.name}`} aria-label={`Next: ${next.scene.title}`} title={next.scene.title}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 3 7 7-7 7"/></svg>
+      </a>
+    </nav>
+    {hasReel && <a class="reel-link" href="/video">Watch the demo reel ↗</a>}
   </main>
-  <footer class="wrap foot"><span>One animated SVG, no runtime JavaScript.</span><nav aria-label="Footer"><a href={REPO}>GitHub</a><a href="/">Home</a></nav></footer>
 </Base>
 
 <script>
   import { follow } from "../../scripts/follow";
+  import { copy } from "../../scripts/copy";
   import { required } from "../../required";
+  import { scheme, THEMECHANGE } from "../../scripts/scheme";
 
   follow(required(document.querySelector<HTMLImageElement>(".plate img")));
 
-  const [prev, next] = document.querySelectorAll<HTMLAnchorElement>(".step a");
+  const strip = required(document.querySelector<HTMLElement>(".frames"));
+  const current = required(strip.querySelector<HTMLElement>('[aria-current]'));
+  const center = () => {
+    strip.scrollLeft = current.offsetLeft + (current.offsetWidth - strip.clientWidth) / 2;
+  };
+  new ResizeObserver(center).observe(strip);
+  const thumbnails = [...strip.querySelectorAll("source")];
+  const sync = () => {
+    for (const source of thumbnails) {source.media = scheme() === "dark" ? "all" : "not all";}
+  };
+  sync();
+  addEventListener(THEMECHANGE, sync);
+
+  const source = required(document.querySelector<HTMLAnchorElement>(".source"));
+  const panel = required(document.querySelector<HTMLElement>("#listing"));
+  const back = required(document.querySelector<HTMLAnchorElement>(".back"));
+  const prev = required(document.querySelector<HTMLAnchorElement>(".prev"));
+  const next = required(document.querySelector<HTMLAnchorElement>(".next"));
+  // Start at the scene setup, leaving the full imports just above it for scrolling and copying.
+  const pre = required(panel.querySelector("pre"));
+  const code = required(pre.querySelector("code"));
+  const imports = code.textContent.match(/^(?:import [^;]+;\s*)+/)?.[0];
+  let firstOpen = true;
+  const showCode = (open: boolean) => {
+    panel.hidden = !open;
+    if (open && firstOpen && imports) {
+      pre.scrollTop = (imports.split("\n").length - 1) * Number.parseFloat(getComputedStyle(pre).lineHeight);
+      firstOpen = false;
+    }
+    source.setAttribute("aria-expanded", String(open));
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(".strip a")) {
+      link.hash = open ? "source" : "";
+    }
+  };
+  showCode(location.hash === "#source");
+  source.addEventListener("click",event=>{
+    if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey){return;}
+    event.preventDefault();
+    showCode(Boolean(panel.hidden));
+    history.replaceState(history.state,"",location.pathname+location.search+(panel.hidden?"":"#source"));
+  });
+
+  const button = required(panel.querySelector("button"));
+  const say = required(button.querySelector<HTMLElement>("[role=status]"));
+  button.addEventListener("click",()=>copy(button,code.textContent,{say,fallback:code}));
 
   addEventListener("keydown", (event: KeyboardEvent) => {
-    // oxlint-disable-next-line @nkzw/no-instanceof -- Preserve keyboard editing in native input elements.
-    if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement) {return;}
-
-    if (event.key === "ArrowLeft") {prev?.click();}
-
-    if (event.key === "ArrowRight") {next?.click();}
+    if(event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || document.querySelector(".proof-menu:popover-open")){return;}
+    if(event.key==="Escape"){
+      (panel.hidden ? back : source).click();
+      return;
+    }
+    if(panel.contains(document.activeElement) || document.activeElement?.matches("input,textarea,[contenteditable]")){return;}
+    if(event.key==="ArrowLeft"){prev.click();}
+    if(event.key==="ArrowRight"){next.click();}
   });
 </script>
 
 <style>
-  .guide { margin-top: 2rem; max-width: 64ch; border-top: 1px solid var(--line); padding-top: 1.75rem; }
-  .guide p { margin-block: 1rem; line-height: 1.6; }
-  .guide pre { overflow-x: auto; padding: 1rem; background: var(--surface); border-radius: .6rem; font-size: .88rem; }
+  main { padding-block:1.25rem 2rem; container-type:inline-size; }
+  main:has(#listing[hidden]) { max-width:max(23rem, calc((100dvh - 18rem) * var(--ratio))); }
+  a { text-decoration:none; }
+  .bar, .tools, .tools a, .files, .strip, .frames { display:flex; align-items:center; }
+  .bar { gap:1rem; margin-bottom:1rem; }
+  h1 { font-size:clamp(1.3rem, 2.6vw,1.85rem); letter-spacing:-.035em; }
+  .back, .strip>a, button { flex:none; display:grid; place-items:center; width:2.5rem; height:2.5rem; background:none; color:inherit; cursor:pointer; border:0; }
+  .back { margin-left:-.5rem; }
+  svg { width:1.2rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .back svg { fill:currentColor; stroke:none; }
+  .tools { margin-left:auto; gap:1.1rem; font-size:.93rem; font-weight:700; }
+  .tools a svg { flex:none; }
+  .tools a { gap:.38rem; min-height:2.5rem; }
+  .tools :global(.proof) { position:static; translate:none; }
+  .tools :global(.proof-chip) { background:none; box-shadow:none; padding:0; font:600 .8rem var(--mono); }
+  .tools a[aria-expanded=true], a:hover, button:hover, .reel-link { color:light-dark(#08755f,#81e4c5); }
+  .tools a[aria-expanded=true] { text-decoration:underline 3px #ffb021; text-underline-offset:.4rem; }
+  .plate { align-self:center; width:100%; aspect-ratio:var(--ratio); background:var(--surface); border-radius:1rem; box-shadow:0 0 0 1px var(--ring); overflow:clip; }
+  .plate :global(img) { width:100%; height:100%; }
+  .stage:has(#listing:not([hidden])) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; align-items:center; }
+  #listing { border:1px solid var(--line); border-radius:1rem; background:var(--surface); overflow:hidden; }
+  .files { padding-inline:1rem .4rem; gap:1rem; font-weight:650; font-size:.875rem; border-bottom:1px solid var(--line); }
+  button { margin-left:auto; display:flex; width:auto; gap:.4rem; }
+  button :global(svg) { width:1.2rem; flex:none; }
+  #listing :global(pre) { margin:0; padding:1rem; font: .82rem/1.65 var(--mono); height:clamp(18rem,56dvh,38rem); overflow:auto; tab-size:2; }
+  .strip { gap:.5rem; margin:1rem auto 0; justify-content:center; }
+  .frames { position:relative; min-width:0; gap:.55rem; overflow:auto; scrollbar-width:none; padding:.35rem; }
+  .frames a { flex:0 1 4.75rem; min-width:3.25rem; aspect-ratio:4/3; border-radius:.45rem; overflow:clip; opacity:.72; }
+  .frames a:hover, .frames a[aria-current] { opacity:1; }
+  .frames a[aria-current] { outline:3px solid light-dark(#08755f,#81e4c5); outline-offset:2px; }
+  .frames :global(img) { width:100%; height:100%; object-fit:cover; }
+  .reel-link { display:block; width:fit-content; margin:1rem auto; font-weight:650; }
+  @media (min-width:48.01rem) {
+    #listing { contain:size; align-self:stretch; min-height:16rem; display:flex; flex-direction:column; }
+    #listing[hidden] { display:none; }
+    #listing :global(pre) { flex:1; height:auto; }
+  }
+  @media (max-width:48rem) {
+    .stage:has(#listing:not([hidden])) { grid-template-columns:minmax(0,1fr); }
+    #listing :global(pre) { height:36dvh; }
+  }
+  @container (max-width:38rem) {
+    .bar { flex-wrap:wrap; gap:0 .65rem; margin-bottom:.5rem; }
+    h1 { flex:1; }
+    .tools { flex-basis:100%; margin-left:0; }
+    .tools :global(.proof) { margin-left:auto; }
+    .strip { gap:0; }
+    .frames a { flex:none; width:3.75rem; }
+    .prev { margin-left:-.6rem; }
+    .next { margin-right:-.6rem; }
+  }
 </style>

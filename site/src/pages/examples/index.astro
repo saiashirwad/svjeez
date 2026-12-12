@@ -1,56 +1,35 @@
 ---
-import { shelves, SOURCES } from '../../examples';
-import type { Span } from '../../examples';
+import { gallery, SOURCES } from "../../examples";
 import { themed } from "../../palettes";
-import { kb } from "../../proof";
 import Base from "../../layouts/Base.astro";
-import Proof from "../../components/Proof.astro";
 import Scene from "@svjeez/astro/Scene.astro";
-import { inline } from "../../inline";
-import { note } from "../../scenes/gallery-note";
-import { required } from "../../required";
-
-/** The lead's size, handwritten over the card beside it and pointing back. Measured here, so it is always true. */
-const lead = required(shelves[1]).examples[0];
-const sizeNote = inline(note(kb(required(lead).scene.gzip)), "gn");
-
-
-/** How wide a card draws, for the browser to pick a poster by: its columns of 66rem from 56rem, two up from 40rem. */
-const WIDTH: Record<Span, string> = { 4: "21rem", 5: "27rem", 6: "32rem", 7: "38rem" };
-
-const sizes = (span: Span) =>
-  `(min-width: 56rem) ${WIDTH[span]}, (min-width: 40rem) ${span === 4 ? "33vw" : "50vw"}, 100vw`;
-
 ---
 
-<Base title="Examples · svjeez" description="Animated scenes made with svjeez. Each one is a single SVG file." class="gallery" current="examples">
+<Base title="Examples · svjeez" description="Animated SVGs and the TypeScript that draws them." class="gallery" current="examples">
   <main class="wrap">
-    <div class="page-head">
-      <h1>Examples</h1>
-      <p>Pick a scene to see the TypeScript behind it or download the animated SVG.</p>
+    <div class="heading">
+      <h1>Examples<svg viewBox="0 0 240 18" aria-hidden="true"><path d="M1 12Q103 -5 224 7Q250 11 230 12Q116 6 6 18Z"/></svg></h1>
+      <a class="ticket" href="/video">
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 2 Q3 0 5 1 L16 8 Q18 9 16 10 L5 17 Q3 18 3 16Z"/></svg>
+        Demo reel
+      </a>
     </div>
-    {shelves.map(({ heading, examples }, j) => <section>
-      <h2>{heading}</h2>
-      <div class="grid">
-      {examples.map(({ name, span, scene }) => {
-        const loading = j === 0 ? { fetchpriority: "high" } as const : j === 1 ? {} : { loading: "lazy" } as const;
-
+    <div class="prints">
+      {gallery.map(({ name, scene }, i) => {
+        const wide = scene.width * 3 > scene.height * 4;
+        const sizes = `(min-width: 70rem) ${wide ? 516 : 336}px, (min-width: 45rem) ${wide ? 50 : 33}vw, 100vw`;
         return (
-          <div class="card" style={`--span: ${span}`}>
-            <span class="shot" style={scene.width * 3 === scene.height * 4 ? "aspect-ratio: 4/3" : undefined}>
-              <Scene scene={scene} alt="" poster={{ sizes: sizes(span) }} data-themed={themed(scene.svg) ? "" : undefined} {...loading} />
+          <a class:list={["print", { wide }]} id={name} href={`/examples/${name}`} data-astro-prefetch>
+            <span class="shot" style={`aspect-ratio:${scene.width}/${scene.height}`}>
+              <Scene scene={scene} alt="" poster={{ sizes }} data-themed={themed(scene.svg) ? "" : undefined} loading={i<5?"eager":"lazy"}/>
             </span>
-            <span class="cap"><a class="title" href={`/examples/${name}`} data-astro-prefetch>{scene.title}</a>{"\u2060"}<Proof scene={scene} name={name} alt={scene.desc || scene.title} /></span>
-          </div>
+            <span class="title">{scene.title}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></span>
+          </a>
         );
       })}
-      {j === 1 && <span class="note" aria-hidden="true"><span set:html={sizeNote} /></span>}
-      </div>
-    </section>)}
+    </div>
   </main>
-  <footer class="wrap foot">
-    <nav aria-label="Footer"><a href="/video">Demo reel</a><a href={SOURCES}>All sources</a><a href="/">Home</a></nav>
-  </footer>
+  <footer class="wrap foot"><nav aria-label="Footer"><a href={SOURCES}>All sources ↗</a><a href="/story">Story</a><a href="/">Home</a></nav></footer>
 </Base>
 
 <script>
@@ -61,29 +40,40 @@ const sizes = (span: Span) =>
   import { required } from "../../required";
 
   const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
-
   const players = [...document.querySelectorAll<HTMLImageElement>(".shot img[data-svjeez]")].map((img) => {
-    const card = required(img.closest(".card"));
+    const card = required(img.closest<HTMLAnchorElement>(".print"));
     const scene = player(img, { look, near: 250 });
-
-    (fine
-      ? hovered(card, { ignore: required(card.querySelector<HTMLElement>(".proof")), focus: required(card.querySelector<HTMLElement>("a.title")) })
-      : seen())(scene);
-
+    (fine ? hovered(card, { focus: card }) : seen())(scene);
     return scene;
   });
 
   addEventListener(THEMECHANGE, () => players.forEach((scene) => scene.refresh()));
-
   addEventListener(PALETTECHANGE, () => players.forEach((scene) => scene.refresh({ fade: true })));
 </script>
 
 <style>
- section {margin-top:clamp(2rem,5vw,4rem)}
- h2 {font-size:clamp(1.6rem,3vw,2.15rem);letter-spacing:-.045em}
- .card .title {font-weight:700;font-size:1.1rem}
- @media (40rem <= width < 56rem) {
-   .grid .card:first-child {grid-column:auto}
-   .grid:has(.card:nth-child(3)) {grid-template-columns:repeat(3,minmax(0,1fr))}
- }
+  .heading, .ticket, .title { display:flex; align-items:center; }
+  .heading { justify-content:space-between; margin-block:clamp(1.4rem,4vw,3rem) clamp(2rem,5vw,3.5rem); }
+  h1 { position:relative; font-size:clamp(2.1rem,6vw,4rem); letter-spacing:-.055em; }
+  h1 svg { position:absolute; inset:94% 0 auto; width:100%; fill:#ffb22b; }
+  .ticket { gap:.6rem; padding:.55rem .95rem .55rem .65rem; background:#ffcb46; color:#142e40; border:2px solid #142e40; border-radius:.38rem; box-shadow:3px 3px #142e40; text-decoration:none; font-weight:750; rotate:-3deg; }
+  .ticket svg { width:1.65rem; padding-right:.5rem; border-right:2px dashed #142e4066; fill:currentColor; }
+  .ticket:active { translate:2px 2px; box-shadow:1px 1px #142e40; }
+  .prints { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:2.15rem var(--gap); }
+  .print { grid-column:span 2; scroll-margin-block:18vh; text-decoration:none; }
+  .wide { grid-column:span 3; }
+  .shot { display:block; overflow:clip; border-radius:1rem; background:var(--surface); box-shadow:0 0 0 1px var(--ring); }
+  .shot :global(img) { width:100%; height:100%; }
+  .title { gap:.5rem; margin:.75rem .15rem 0; font:750 clamp(1rem,1.7vw,1.2rem)/1.25 var(--sans); letter-spacing:-.025em; }
+  .title svg { flex:none; width:.9em; stroke:light-dark(#08755f,#81e4c5); fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+  @media(prefers-reduced-motion:no-preference) {
+    .shot,.title svg { transition:translate .2s var(--out); }
+    .print:is(:hover,:focus-visible) .shot { translate:0 -4px; }
+    .print:is(:hover,:focus-visible) svg { translate:3px -3px; }
+  }
+  @media(max-width:44.99rem) {
+    .prints { grid-template-columns:1fr; gap:1.65rem; }
+    .print { grid-column:auto; }
+    .ticket { font-size:.875rem; padding:.45rem .6rem; gap:.4rem; }
+  }
 </style>

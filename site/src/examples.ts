@@ -39,9 +39,6 @@ export const SOURCES = `${REPO}/tree/main/examples`;
 /** The posters' widths in device pixels. A card is at most about 606px wide, so most screens take the small one; the big one is for 2x screens and the example's own page. */
 export const POSTER_WIDTHS = [600, 1200] as const;
 
-/** How many of the gallery's twelve columns a card takes. */
-export type Span = 4 | 5 | 6 | 7;
-
 /** Every example on the site, by its folder name in `examples/`: the id its page, card and source link go by. */
 const SCENES = {
   pollinate,
@@ -78,73 +75,41 @@ const SCENES = {
 
 export type ExampleName = keyof typeof SCENES;
 
-type Row = ReadonlyArray<readonly [ExampleName, Span]>;
-const ROWS: ReadonlyArray<{ heading: string; items: Row }> = [
-  {
-    heading: "Garden algorithms",
-    items: [
-      ["pollinate", 4],
-      ["lilypads", 4],
-      ["rainfall", 4],
-    ],
-  },
-  {
-    heading: "Follow a route",
-    items: [
-      ["checkout", 7],
-      ["globe", 5],
-    ],
-  },
-  {
-    heading: "One request, three views",
-    items: [
-      ["cache", 4],
-      ["eviction", 4],
-      ["waterfall", 4],
-    ],
-  },
-  {
-    heading: "Bedtime stories",
-    items: [
-      ["snailmail", 4],
-      ["skywhale", 4],
-      ["starfishing", 4],
-    ],
-  },
+const featured: Array<ExampleName> = [
+  "pollinate",
+  "lilypads",
+  "rainfall",
+  "checkout",
+  "globe",
+  "cache",
+  "eviction",
+  "waterfall",
+  "snailmail",
+  "skywhale",
+  "starfishing",
 ];
-// Keep original studies accessible by their existing URLs and out of the featured rotation.
-const STUDIES: ReadonlyArray<Row> = [
-  [
-    ["code", 5],
-    ["charts", 7],
-    ["sequence", 4],
-    ["math", 4],
-    ["state", 4],
-    ["flowchart", 5],
-    ["lanes", 7],
-  ],
-  [
-    ["epicycles", 6],
-    ["paint", 6],
-  ],
-  [
-    ["type", 4],
-    ["morph", 4],
-    ["springs", 4],
-  ],
-  [
-    ["clips", 7],
-    ["count", 5],
-  ],
-  [
-    ["derived", 4],
-    ["escapement", 4],
-    ["geometry", 4],
-  ],
-  [
-    ["layout", 6],
-    ["icons", 6],
-  ],
+
+// Older studies keep their direct links and their own browsing order.
+const archive: Array<ExampleName> = [
+  "code",
+  "charts",
+  "sequence",
+  "math",
+  "state",
+  "flowchart",
+  "lanes",
+  "epicycles",
+  "paint",
+  "type",
+  "morph",
+  "springs",
+  "clips",
+  "count",
+  "derived",
+  "escapement",
+  "geometry",
+  "layout",
+  "icons",
 ];
 
 /**
@@ -155,23 +120,20 @@ const MOMENTS: Partial<Record<ExampleName, number>> = { epicycles: 9.5 };
 
 export interface Example {
   readonly name: ExampleName;
-  readonly span: Span;
   readonly scene: SceneImage;
   /** When its link-preview card takes its picture, in seconds. The scene's still moment if not set. */
   readonly moment?: number;
 }
 
-const cards = (row: Row): ReadonlyArray<Example> =>
-  row.map(([name, span]) => ({
+const cards = (row: Array<ExampleName>): ReadonlyArray<Example> =>
+  row.map((name) => ({
     name,
-    span,
     scene: getScene(SCENES[name], { posters: { widths: POSTER_WIDTHS, quality: 0.85 } }),
     moment: MOMENTS[name],
   }));
 
-export const shelves = ROWS.map(({ heading, items }) => ({ heading, examples: cards(items) }));
-const gallery = shelves.flatMap((row) => row.examples);
-const studies = STUDIES.flatMap(cards);
+export const gallery = cards(featured);
+const studies = cards(archive);
 export const examples = [...gallery, ...studies];
 
 /** The example with this name, and its neighbors in the gallery's order (wrapping around). */
@@ -185,5 +147,5 @@ export const example = (name: string) => {
 
   const at = (j: number) => required(collection[(j + collection.length) % collection.length]);
 
-  return { ...at(i), prev: at(i - 1), next: at(i + 1) };
+  return { ...at(i), collection, prev: at(i - 1), next: at(i + 1) };
 };
