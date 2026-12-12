@@ -17,8 +17,7 @@ import {
 import { requests } from "../../../../examples/cache/index.ts";
 import { files } from "../../../../examples/eviction/index.ts";
 import { timing } from "../../../../examples/waterfall/index.ts";
-import { theme as t } from "../../../../examples/colors.ts";
-import { geist } from "../../../../examples/fonts/faces.ts";
+import { round, t } from "../../../../examples/meadow.ts";
 
 const chapters = [
   {
@@ -27,7 +26,7 @@ const chapters = [
     label: "01   /   Routing",
     title: ["Which way", "does it go?"],
     art: requests,
-    ink: t.magenta,
+    ink: t.sea,
   },
   {
     start: 8.5,
@@ -35,15 +34,15 @@ const chapters = [
     label: "02   /   Eviction",
     title: ["Which file", "stays?"],
     art: files,
-    ink: t.blue,
+    ink: t.poppy,
   },
   {
     start: 15.5,
     length: 7,
     label: "03   /   Latency",
     title: ["How much", "faster?"],
-    art: timing,
-    ink: t.orange,
+    art: timing(false),
+    ink: t.magenta,
   },
 ] as const;
 const duration = 22.5;
@@ -54,13 +53,13 @@ export default scene(
     loop: false,
     still: 6.95,
     theme: t,
-    fonts: { sans: geist },
+    fonts: { sans: round },
     title: "The second request",
     desc: "A map takes a shortcut on its second visit. Follow the request, look inside a three-slot cache, then compare the load times.",
   },
   (c) => [
-    shape({ geometry: c.rect, fill: t.background }),
-    shape({ geometry: rect(444, 720), fill: t.surface }),
+    shape({ geometry: c.rect, fill: t.bubble }),
+
     chapters.map(({ start, length, title, art, ink, label }, i) =>
       sequence({ when: span(start, length) }, [
         group(
@@ -71,14 +70,14 @@ export default scene(
             ],
           },
           [
-            text({ at: [52, 93], size: 24, weight: 600, anchor: "left", fill: t.text }, label),
+            text({ at: [52, 93], size: 24, weight: 900, anchor: "left", fill: t.ink }, label),
             title.map((row, j) =>
               text(
-                { at: [50, 304 + 68 * j], anchor: "left", size: 56, weight: 600, fill: t.text },
+                { at: [50, 304 + 68 * j], anchor: "left", size: 52, weight: 900, fill: t.ink },
                 row,
               ),
             ),
-            group({ at: [468, 72], scale: 1.28, origin: "own" }, art),
+            group({ at: [410, 45], scale: 1.4, origin: "own" }, art),
             // Folded map with the current leg of the trip drawn over it.
             group({ at: [56, 532] }, [
               shape({ geometry: rect(320, 112, { radius: 12 }), fill: mix(t.surface, ink, 0.12) }),
@@ -102,7 +101,7 @@ export default scene(
                 shape({
                   geometry: circle(9),
                   at,
-                  fill: t.text,
+                  fill: t.ink,
                   motion: enter(span(j ? 1.6 : 0.18, 0.2)),
                 }),
               ),
@@ -115,7 +114,7 @@ export default scene(
       geometry: rect(1280, 7),
       origin: "at",
       scale: track([0, 1] as const).to([1, 1], span(0, duration), { curve: ease.linear }),
-      fill: t.blue,
+      fill: t.sea,
     }),
   ],
 );

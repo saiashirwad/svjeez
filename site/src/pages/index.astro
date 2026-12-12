@@ -58,7 +58,7 @@ const picks = [
         <h2>Made with svjeez</h2>
         <a href="/examples">All examples <span aria-hidden="true">→</span></a>
       </div>
-      <p class="reel-link">Three scenes about one map request. <a href="/video">Watch them together in the demo reel ↗</a></p>
+      <p class="reel-link">What happens when Blip asks for the same map twice?</p>
       <div class="picks">
         {picks.map(({ name, scene }) => (
           <figure>
@@ -70,6 +70,10 @@ const picks = [
           </figure>
         ))}
       </div>
+      <a class="film-link" href="/video">
+        <svg viewBox="0 0 58 35" width="58" height="35" aria-hidden="true"><path d="M3 5Q12 34 51 19M36 11L53 19L42 32" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/></svg>
+        <span><svg width="17" height="18" viewBox="0 0 17 18" aria-hidden="true"><path fill="currentColor" d="M2 2Q2 0 4 1L16 8Q17 9 16 10L4 17Q2 18 2 16Z"/></svg> Watch the reel</span>
+      </a>
     </section>
     <section class="wrap" id="start">
       <h2>Give a daisy a spin.</h2>

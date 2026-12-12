@@ -1,7 +1,6 @@
 import { mermaid } from "@svjeez/mermaid";
-import { enter, exit, group, scene, shape, span, text } from "svjeez";
-import { geist } from "../fonts/faces.ts";
-import { theme as t } from "../colors.ts";
+import { enter, exit, group, rect, scene, shape, span, text } from "svjeez";
+import { meadow, round, t } from "../meadow.ts";
 
 // Each caption and the branch it describes share one cue.
 const steps = [
@@ -30,17 +29,17 @@ const chart = mermaid(
   retry --> cancel[Cancel]
   cancel --> free[Release stock]`,
   {
-    font: geist,
+    font: round,
     textSize: 19,
-    weight: 600,
+    weight: 900,
     focus: steps,
     colors: {
-      background: t.background,
-      text: t.text,
-      line: t.border,
-      accent: t.blue,
+      background: t.bubble,
+      text: t.ink,
+      line: t.ink,
+      accent: t.sea,
       highlight: t.magenta,
-      roles: { decision: t.orange },
+      roles: { decision: t.poppy },
     },
   },
 );
@@ -51,28 +50,29 @@ export default scene(
     size: [1040, 585],
     duration: 12.4,
     still: 6.8,
-    fonts: { sans: geist },
+    fonts: { sans: round },
     theme: t,
   },
-  (c) => [
-    shape({ geometry: c.rect, fill: t.background }),
+  () => [
+    group({ scale: [1040 / 600, 585 / 450], origin: "own" }, meadow("sky", 12.4)),
+    shape({ geometry: rect(940, 75, { radius: 26 }), at: [50, 476], fill: t.bubble }),
     group(
       {
-        at: [520, 248],
+        at: [520, 242],
         anchor: "center",
-        scale: Math.min(950 / chart.size[0], 410 / chart.size[1]),
+        scale: Math.min(950 / chart.size[0], 320 / chart.size[1]),
       },
       chart.node,
     ),
     steps.map(({ when, note }, i) =>
       group(
         {
-          at: [52, 513],
+          at: [80, 513],
           motion: [enter(span(when.start, 0.18)), exit(span(when.end - 0.18, 0.18))],
         },
         [
-          text({ anchor: "left", size: 24, fill: t.text }, "0" + (i + 1) + " / 03"),
-          text({ at: [134, 0], anchor: "left", size: 31, weight: 600, fill: t.text }, note),
+          text({ anchor: "left", size: 24, weight: 700, fill: t.ink }, "0" + (i + 1) + " / 03"),
+          text({ at: [134, 0], anchor: "left", size: 31, weight: 900, fill: t.ink }, note),
         ],
       ),
     ),

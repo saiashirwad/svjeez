@@ -1,10 +1,22 @@
-import { enter, exit, group, line, rect, scene, shape, span, text, track } from "svjeez";
-import { geist } from "../fonts/faces.ts";
-import { theme as t } from "../colors.ts";
+import {
+  ease,
+  path,
+  enter,
+  exit,
+  group,
+  line,
+  rect,
+  scene,
+  shape,
+  span,
+  text,
+  track,
+} from "svjeez";
+import { heading, meadow, narrator, round, t } from "../meadow.ts";
 
 // Illustrative timings in milliseconds. One scale drives both rows and their clocks.
 const phases = ["Lookup", "Origin", "Transfer"];
-const colors = [t.magenta, t.orange, t.blue];
+const colors = ["#A065D8", "#FA7454", "#088675"] as const;
 const visit = (row: readonly [number, number, number]) => ({
   row,
   total: row.reduce((a, b) => a + b, 0),
@@ -14,72 +26,114 @@ const next = visit([10, 0, 30]);
 const max = Math.max(first.total, next.total);
 const px = 510 / max;
 const seconds = 2.4 / max;
-export const timing = group([
-  text(
-    { at: [36, 55], anchor: "left", size: 26, weight: 600, fill: t.text },
-    "Time to load map.svg",
-  ),
+const race = group([
   phases.map((phase, i) =>
-    group({ at: [38 + 158 * i, 106] }, [
+    group({ at: [91 + 150 * i, 108] }, [
       shape({ geometry: rect(16, 16, { radius: 4 }), at: [0, -8], fill: colors[i] }),
-      text({ at: [25, 0], anchor: "left", size: 18, fill: t.text }, phase),
+      text({ at: [25, 0], anchor: "left", size: 19, weight: 700, fill: t.ink }, phase),
     ]),
   ),
   [0, 1, 2, 3, 4].map((i) =>
-    group({ at: [40 + 127.5 * i, 194] }, [
+    group({ at: [40 + 127.5 * i, 173] }, [
       shape({
-        geometry: line([0, 0], [0, 145]),
+        geometry: line([0, 0], [0, 107]),
         stroke: { paint: t.border, width: 1, dash: [3, 5] },
       }),
-      text({ at: [0, 164], size: 16, anchor: "center", fill: t.text }, String((i * max) / 4)),
+      text(
+        { at: [0, 122], size: 18, weight: 900, anchor: "center", fill: t.ink },
+        String((i * max) / 4),
+      ),
     ]),
   ),
-  group({ motion: [enter(span(0, 0.2))] }, [
+  group({ motion: enter(span(0, 0.2)) }, [
     [first, next].map(({ row, total }, i) => {
       const start = i === 0 ? 0.45 : 3.3;
-      const at = 165 + i * 105;
+      const at = 146 + i * 90;
       const end = start + total * seconds;
       return group({ at: [40, at] }, [
-        text({ size: 21, anchor: "left", fill: t.text }, i === 0 ? "First visit" : "Next visit"),
+        text({ size: 23, anchor: "left", fill: t.ink }, i === 0 ? "First visit" : "Next visit"),
+        shape({ geometry: rect(510, 32, { radius: 10 }), at: [0, 20], fill: t.trackBed }),
         ...row.map((ms, j) => {
           const elapsed = row.slice(0, j).reduce((a, b) => a + b, 0);
           if (!ms) {
             return null;
           }
           return shape({
-            geometry: rect(Math.max(0.5, ms * px - 2), 36, { radius: 4 }),
-            at: [px * elapsed, 27],
+            geometry: rect(Math.max(0.5, ms * px - 2), 32, { radius: 8 }),
+            at: [px * elapsed, 20],
             origin: "at",
-            scale: track([0, 1] as const).to([1, 1], span(start + elapsed * seconds, ms * seconds)),
+            scale: track([0, 1] as const).to(
+              [1, 1],
+              span(start + elapsed * seconds, ms * seconds),
+              { curve: ease.linear },
+            ),
             fill: colors[j],
           });
         }),
+        group(
+          {
+            at: track([0, 36] as const).to([total * px, 36], span(start, total * seconds), {
+              curve: ease.linear,
+            }),
+            motion: enter(span(0, 0.18)),
+          },
+          [
+            shape({
+              geometry: path.parse("M-32 -18L9 0L-32 17L-22 0Z"),
+              fill: "#FFFDF2",
+              stroke: { paint: "#253348", width: 3, join: "round" },
+            }),
+            shape({ geometry: line([-22, 0], [6, 0]), stroke: { paint: "#253348", width: 2.5 } }),
+          ],
+        ),
         text(
           {
             at: [510, 0],
             size: 22,
-            weight: 600,
+            weight: 900,
             anchor: "right",
-            fill: t.text,
+            fill: t.ink,
             motion: enter(span(end, 0.2)),
           },
           total + " ms",
         ),
       ]);
     }),
-    text(
-      {
-        at: [40, 409],
-        anchor: "left",
-        size: 24,
-        weight: 600,
-        fill: t.text,
-        motion: enter(span(3.85 + next.total * seconds, 0.35)),
-      },
-      "Skipping the origin saves " + (first.total - next.total) + " ms.",
-    ),
   ]),
 ]);
+export const timing = (loop: boolean) => {
+  const ask = track(1).to(0, span(3.55 + next.total * seconds, 0.2));
+  return group([
+    meadow("lilac", 7),
+    heading("Race for map.svg"),
+    group({ motion: loop ? exit(span(6.65, 0.35)) : undefined }, race),
+    narrator(
+      [1, 4.2],
+      [
+        text(
+          {
+            size: 23,
+            weight: 900,
+            anchor: "center",
+            fill: t.ink,
+            opacity: loop ? ask.to(1, span(6.75, 0.25)) : ask,
+          },
+          "How long does the trip take?",
+        ),
+        text(
+          {
+            size: 24,
+            weight: 900,
+            anchor: "center",
+            fill: t.ink,
+            motion: [enter(span(3.8 + next.total * seconds, 0.2)), loop && exit(span(6.55, 0.2))],
+          },
+          "A cache hit saves " + (first.total - next.total) + " ms!",
+        ),
+      ],
+    ),
+  ]);
+};
 export default scene(
   {
     title: "Where did the time go?",
@@ -87,11 +141,8 @@ export default scene(
     size: [600, 450],
     duration: 7,
     still: 5.6,
-    fonts: { sans: geist },
+    fonts: { sans: round },
     theme: t,
   },
-  (c) => [
-    shape({ geometry: c.rect, fill: t.background }),
-    group({ motion: exit(span(6.55, 0.35)) }, timing),
-  ],
+  () => timing(true),
 );

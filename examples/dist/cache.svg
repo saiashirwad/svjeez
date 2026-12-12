@@ -1,115 +1,175 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450" role="img" aria-labelledby="t d" font-family="'Geist'" font-weight="400">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450" role="img" aria-labelledby="t d" font-family="'Nunito'" font-weight="400">
   <title id="t">Cache hit or miss?</title>
   <desc id="d">Follow two requests through the same Mermaid flowchart. The second skips the origin because the first saved a copy.</desc>
   <style><![CDATA[
-svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--magenta-78-background:color-mix(in srgb,var(--magenta) 22%,var(--background));--blue-78-background:color-mix(in srgb,var(--blue) 22%,var(--background))}
-@media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0}}
+svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--ink:#FFF8DE;--cloud:#395473;--sky:#133657;--peach:#612E42;--lilac:#30235A;--mist:#325374;--hill:#215659;--grass:#29705D;--dusk:#534780;--orchard:#854859;--bubble:#152C42;--trackBed:#293A58;--sea:#69EDBF;--poppy:#FF876B;--poppy-78-bubble:color-mix(in srgb,var(--poppy) 22%,var(--bubble));--sea-78-bubble:color-mix(in srgb,var(--sea) 22%,var(--bubble))}
+@media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0;--ink:#142E40;--cloud:#FFFFFF;--sky:#B7E8FE;--peach:#FFD2A6;--lilac:#CEC5FF;--mist:#FFF9D9;--hill:#8ED2AF;--grass:#B7E378;--dusk:#A49BDD;--orchard:#FFAE76;--bubble:#FFFDF4;--trackBed:#FFFDF0;--sea:#09765D;--poppy:#DE4A32}}
 
-@font-face{font-family:'Geist';src:url(data:font/ttf;base64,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) format('truetype');font-weight:600;font-style:normal}
-@font-face{font-family:'Geist';src:url(data:font/ttf;base64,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) format('truetype');font-weight:400;font-style:normal}
+@font-face{font-family:'Nunito';src:url(data:font/ttf;base64,AAEAAAAPAIAAAwBwR0RFRgA5AEYAAAD8AAAAHEdTVUKQcIyXAAABGAAAAHxPUy8yhixmbgAAAZQAAABgY21hcEJQ46AAAAH0AAAAlGdhc3AAAAAQAAACiAAAAAhnbHlmZE7o5gAAApAAAA48aGVhZBy5KREAABDMAAAANmhoZWEISwMLAAARBAAAACRobXR4SikEoQAAESgAAACQa2VybgKKAwsAABG4AAAAxmxvY2FATTzCAAASgAAAAEptYXhwADUA0wAAEswAAAAgbmFtZQFhBUkAABLsAAAAHnBvc3T/swAcAAATDAAAACBwcmVwaAaMhQAAEywAAAAHAAEAAAAMAAAAAAAAAAIAAgAGACAAAQAiACMAAgABAAAACgBCAFAAA0RGTFQAFGN5cmwAIGxhdG4ALAAEAAAAAP//AAEAAAAEAAAAAP//AAEAAAAEAAAAAP//AAEAAAABbGlnYQAIAAAAAQAAAAEABAAEAAgAAQAIAAEAGgABAAgAAgAGAAwAIgACABQAIwACABYAAQABABEABAJtA4QABQAAAooCWAAAAEsCigJYAAABXgAcASIAAAAAAAAAAAAAAACgAAL/UAAgSwAAAAAAAAAATk9ORQDAAAD7AgPz/p8AAAQ1ASwgAAGXAAAAAAHkAsEAAAAgAAMAAAABAAMAAQAAAAwABACIAAAAHgAQAAMADgAhAC8APwBDAEcASQBSAFQAYQBpAHAAdgB5IBn//wAAACAALgA/AEMARQBJAFIAVABhAGMAawByAHkgGf///+H/1f/G/8P/wv/B/7n/uP+s/6v/qv+p/6fgCAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAf//AA8AAgAy/0wBwgLBAAMABwAAFxEhESUhESEyAZD+ogEs/tS0A3X8izIDEQAAAgAh//oA7gLKAA0AGQAANyImJwMmNjMyFgcDBgYHIiY1NDYzMhYVFAaIGh8EIwc0MzQyByIEHhstNTUtLzMz5yIeAS40QUE0/tIeIu02LCs1NSssNgABACb/+gDqALwACwAAFyImNTQ2MzIWFRQGiC01NS0vMzMGNiwrNTUrLDYAAAH/9/+4AWcC+AANAAAXBgYuAjcTNjYeAgeBCSQqIxAI3gglKSQQCRYaGAEVKRsCtBoYARUoHAAAAgAI//oB2QLMACgANAAANyImNTQ2Njc+AjU0JiMiBgcGLgI2NzY2MzIWFhUUBgYHDgIHBgYHIiY1NDYzMhYVFAbwGh4NHRgQEwgiICA4Gh4uGgMdHylcKEVpOhIoJB8iDwQEGhwuNTUuLjQ06SIcGy8vGBEaFwwXGA4OEAskMC4PFBMsTzUeNjMaFyMgExAV7zYsKzU1Kyw2AAEALv/1ApACzAAoAAAFIiYmNTQ+AjMyFhcWFg4CJyYmIyIGBhUUFhYzMjY3Nh4CBgcGBgGkdahZM2GLVy5jJhwWBxwsGh47ID5TKipTPho8HR4vHQgVGiNnC1qkblKGYDMVFQ8uMCYNDQ4PL1pCQlsvDQ4NDCQvLg4VGAABAEAAAAI7AsEAIAAAMyImNRE0NjMhMhYVFAYjIRUzMhYVFAYjIxUhMhYVFAYjoC8xMS8BUyQkJCT+/e0jJSUj7QEDJCQkJDEuAgMuMSQiIyWGJCMjJJElIiMkAAEAQP/3AjUCwQAaAAAXIiY1ETQ2MyEyFhUUBiMjFTMyFhUUBiMjFRSdLDExLwFNJCQkJPXfIyUlI98JMS4CDC4xJCIjJY4kIiMkwl8AAAEALv/1ArACzAAyAAAFIiYmNTQ+AjMyFhcWFg4CJyYmIyIGBhUUFjMyNjcHNSMiJjU0NjMzMhYVFRQGBwYGAah5qVg1ZJFcMmgyGhMHGy4dHkYnQ1ksZGIeRyQiRiIlJSKUIyUZGy9uC1qibFSHYTMTGgwrLycNDQ4PMF5EZmgMC0WrIh8fISUj3R4qCRASAAEAQP/3APgCygANAAAXIiY1ETQ2MzIWFREUBpwsMDAsLS8uCTEtAhcuMDAu/ektMQAAAgBA//cCkALBACQALQAAFyImNRE0NjMzMhYVFAYGIzczMhYXFxYGBiMiJicnJiYjIxUUBhMzMjY1NCYjI5wsMDEs9niDO29RCDArQhYyEAIpJycxE1sMJRg3Li56NTg4NXoJMSwCEC0wdWhDYzUSKSpaHTcjICKnFhGzLDEBkiosKisAAf/9//cChwLBABYAAAUiJjURIyImNTQ2MyEyFhUUBiMjERQGAUIsMJ0lJyclAfIlJyclnS4JMSwB1yckJSYmJSQn/iksMQAAAQAe//UCBwH3ADYAABciJiY1NDY2MzMVIyIGBhUUFjMyNjY1NTQmIyIGBwYmJjY2NzY2MzIWFhUVFAYjIiY1NRcOAt85VzE4fGc3NyczGCEfGScYJS0YPCUbJhUBGRowUSJSazUqKCkrBgUkOgsqSS82PhtUCxcSFx4WJxp0JB4LDgoOIigkChIML2FMyiwuLiwaDiAuGgABAB3/9QHZAfcAKAAABSImJjU0PgIzMhYXFhYOAicmJiMiDgIVFBYzMjY3Nh4CBgcGBgEvU3tEJkllPh1AIhgTAxUlFxAjEBspHA86NRAiERckFgIUGCE/Cz51TzxfQiMLDwklKiIMCwgHEB8uHTpCBwgLDSIpJQkPCwAAAgAd//UCOQLKAB4ALAAAFyImJjU0NjYzMhYXIzU0NjMyFhURFAYjIiY1NRcGBjUyNjY1NCYjIgYGFRQW9D9hNzdhPzdYDwsuKyovLSsqLgsOWRsqFzQoGyoYNAs+dE9Rcj40KdYsLi4s/eEsLi4sOTEtN4MbNyxDOxo3LUI8AAABAB3/9QISAfcAKwAABSImJjU0NjYzMh4CFRQGIyE1Mwc0JiYjIgYGFRUUFjMyNjc2HgIGBwYGAUBag0ZDdUs3WkAhFhj+zt4QFCcdHy0YP0IWORoaJhUCFBcjTws/dE9Mc0EjQ146FBNUDSUuGB04KglHPQsKCg0fJyUKEBAAAAEAAf/3AawCyQAoAAAXIiY1ESMiJjU0NjMzBzU0Njc3NhYWBgYHBwYGFRUnMzIWFRQGIyMRFLcrLhogIyMgTTNvbh0gJg4HGBQOMygWTyEiIiE5CS4sARgiICAhLxxvbwsDBBclKBwCAQQkIyESISAgIv7oWgACAB3/QQI+AfcAKwA5AAAFIiYnJiY+AhcWFjMyNjU1MwYGIyImJjU0PgIzMhYXBzU0NjMyFhURFAYDMjY2NTQmIyIGBhUUFgEoN2AjHRgCFSQWLEgZPT0ID1w2QmI3IDlRMThZDwovKiotkH8eKhg0LBwsFzS/Dw4KJioiDwgSCzM2Pyo1PW5KOFpAIzQqKSwrLi4r/qaAgQFPGzMkNjwbMyQ2PAAAAQA0//cCLQLKACMAABciJjURNDYzMhYVFSM2NjMyFhYVFRQGIyImNTU0JiMiBhUVFIwqLi4qKy8QGFk5O0wmLisrLh8eKDAJLiwCHywuLizaLzItX0jSLC4uLMstJjMrwFoAAAIAKv/3AO8C5wANABkAABciJjURNDYzMhYVERQGAyImNTQ2MzIWFRQGjCouLiorLy4sLzMzLzEyMgkyLwE8LzIyL/7ELzICRSwqKSwsKSosAAABADT/9wIpAsoAIgAAFyImNRE0NjMyFhURMzc2NjMyFhYHBzUXFgYGIyImJycjFRSMKi4uKisvAnoZKyUlKAIXhJQWCCshKDAYfQIJLiwCHywuLiz+tpQeHSQ2G5w+uhw1IB0fmnxaAAEANP/1AVsCygAZAAAXIiY1ETQ2MzIWFREUFjMyNjcyFhUUBgcGBu9gWy4qKy8dFwcPCRERHB0IHgtnaAGsLC4uLP5aJSIDARooIyMFAQQAAQA2//cDUwH3ADgAABciJjURNDYzMhYVFSc2NjMyFhcjNjYzMhYWFRUUBiMiJjU1NCYjIgYVFRQGIyImNTU0JiMiBhUVFI4qLi0qKiwLFVM5Nk0RDhdcODpKJS8rKi4aHiUnLisrLhoeJCcJLiwBSysuLis3MSw1NDUxOC1fSNIsLi4szSsmNDC6LC4uLM0rJjQwuloAAQA0//cCLQH3ACMAABciJjURNDYzMhYVFSc2NjMyFhYVFRQGIyImNTU0JiMiBhUVFIwqLi0qKiwLGFk5O0wmLisrLh8eKDAJLiwBSysuLisvKS8yLV9I0iwuLizLLSYzK8BaAAIAHf/1AjwB9wARAB8AAAUiJiY1ND4CMzIWFhUUDgInMjY2NTQmIyIGBhUUFgEtUnpEJkhkPlJ6QyZHZT0bKhc0KBsqGDQLPnRPPF9DIz5zUDtgQyODGzcsQzsaNy1CPAAAAgA0/0MCTwH3AB4ALAAAFyImNRE0NjMyFhUVJzY2MzIWFhUUBgYjIiYnMxUUBhMyNjY1NCYjIgYGFRQWjCouLSorLQsOWTlAYTY2YUA3WA8ML4kbKRg0KBsqGDS9LiwB/ysuLis6MS03PnJRT3Q+NCq2LC4BNRs3LEM7GjctQjwAAAEANP/3Aa0B+AAcAAAXIiY1ETQ2MzIWFRUjNjY3NhYXFAYHBwYGFRUUBo8sLy0qKiwKClM+HR0BHioXNTAuCS4sAUsrLi4rKTxGAgEfKiQqBAIFMTCkLC4AAAEAHv/1AdsB9wAyAAAXIiYnJiY+AhcWFjMyNjU0JicnJiY1NDY2MzIWFxYWDgInJiYjIgYVFBYXFxYWFRQG+CxbJRkVARUjFipDHyUgFRNvPkQ7Z0MtSiMWEgQVJBghMxYpIhITb0BFfAsNEQoiJh8NCA8NFREPEAMSC0U4NEspDREJIiUfCwgNDBYRDREDEwpDOVFZAAH/9f/1AawChAAsAAAFIiYmNTUjIiY1NDYzMzU0NjMyFhUVMzIWFRQGIyMVFBYzMjYzNhYVFAYHBgYBNkthMCIgIyMgIi4rKy5SISMjIVIjJg4aCxAUEhcOMAsuXUajIiAgIT4sLi4sPiEgICKdJSMGARUlHikJBQcAAQAx//UCJQH1ACMAABciJiY1NTQ2MzIWFRUUFjMyNjU1NDYzMhYVERQjIiY1NRcGBuxAUikuKysuHiAkLi4rKy5WKi4QFk8LL15I0iwtLSzXJCQ0K8AsLS0s/rVaLiw6MTE0AAEAD//3AhIB9QAYAAAFIiYnAyY2NjMyFhcTIxM2NjMyFhYHAwYGAQ4jMRCPDAgrJiAnEGUiahAoIx4lCA6SDzEJIyMBRx40Hx0q/vwBBSkdHzQe/rgjIgABAA3/QwIRAfUAGwAAFyImJjc3FQMmNjYzMhYXEyMTNjYzMhYWBwMGBsMfJgkNQ6sNCSwmICcQZCJqECkjHiQIDeMSK70gNB2RSAGHHjQfHSr+/AEFKR0fNB7+AigbAAABACYBeQDrAscAFQAAEwYGJiY3NjY1FyImNTQ2MzIWFRQGBqEQJxwEExkQBi44NS0vNAsfAZMWBBQlFh06FzE0LSw1PzgcOkEAAAIAAf/3AngC5wAtADkAABciJjURIyImNTQ2MzMHNTQ2Nzc2FhYGBgcHBgYVFSchMhYVERQGIyImNREjERQBIiY1NDYzMhYVFAa3Ky4aICMjIE0za2ocIScOBxcTEi4kFgEbKy4tLCsurAEJLjExLi4xMQkuLAEYIiAgIS8cbnALAwQXJSgcAgEDJSMhEjEv/swvMjIvARH+6FoCRSwqKSwsKSosAP//AAH/9QLsAsoAJgARAAAABwAWAZIAAAABAAAAA5odIi6Asl8PPPUAAwPoAAAAANsXpdUAAAAA3jKlNf7s/t4FaQQpAAAABgACAAAAAAAAAAEAAAPz/p8AAAV0/uz+0wVpAAEAAAAAAAAAAAAAAAAAAAAkAfQAMgEeAAABEAAhARAAJgFd//cB3gAIArAALgJmAEACQwBAAusALgE4AEACwgBAAoT//QI4AB4B5AAdAmwAHQIrAB0BkgABAnIAHQJeADQBGQAqAkQANAFcADQDhgA2Al4ANAJaAB0CbAA0AbIANAHwAB4Bqv/1AlkAMQIeAA8CHQANARAAJgKiAAEC7QABAAAAAQAAAMIAAQAeAGAABABUAAMAHAABAAQAF//EAAYADf/tAAcADAAFAAgAEP/wAAgAFAAoAAsAEP/yAAwADf+xAA0AH//7AA4AGf/2ABAAHf/8ABUAEP/5ABYAEP/7ABYAIP/yABoAA//zABoAIP/zABsAEP/3ABsAHP/7ABsAHQAdABwAHf/7ABwAH//2AB0AAgAEAB0AAwAWAB0ABQAIAB0ADv/7AB0AEwARAB0AIQAGAB8AEP/zAB8AEv/zACEAHP/mAAAAAAAVABUAQABWAHIAvwD9ASsBUgGaAbMB9QIZAmUCowLjAyMDXgOxA+MEDARABGgEswTlBRYFVwWEBc8GDAY+BmoGmga/BxIHHgAAAAEAAAAkAGIABwBvAAUAAQAAAAAAAAAAAAAAAAAEAAEAAAABABIAAwABBAkAAQAMAAAATgB1AG4AaQB0AG8AAAADAAAAAAAA/7AAHAAAAAAAAAAAAAAAAAAAAAAAAAAAuAH/hbAEjQA=) format('truetype');font-weight:900;font-style:normal}
+@font-face{font-family:'Nunito';src:url(data:font/ttf;base64,AAEAAAANAIAAAwBQT1MvMoVkZjkAAADcAAAAYGNtYXAA5gGIAAABPAAAAExnYXNwAAAAEAAAAYgAAAAIZ2x5Zr5yQKUAAAGQAAACZGhlYWQcnCkTAAAD9AAAADZoaGVhCC0C4wAABCwAAAAkaG10eA2QAQMAAARQAAAAGGtlcm4ACv/FAAAEaAAAABhsb2NhAi8BcgAABIAAAAAObWF4cAAXANMAAASQAAAAIG5hbWUBYQVJAAAEsAAAAB5wb3N0/7MAHAAABNAAAAAgcHJlcGgGjIUAAATwAAAABwAEAlgCvAAFAAACigJYAAAASwKKAlgAAAFeABwBIgAAAAAAAAAAAAAAAKAAAv9QACBLAAAAAAAAAABOT05FAKAAAPsCA/P+nwAABDUBLCAAAZcAAAAAAeQCwQAAACAAAwAAAAEAAwABAAAADAAEAEAAAAAMAAgAAgAEAE4AWQBlAG8Ac///AAAATgBZAGUAbwBz////s/+p/57/lf+SAAEAAAAAAAAAAAAAAAAAAQAB//8ADwACADL/TAHCAsEAAwAHAAAXESERJSERITIBkP6iASz+1LQDdfyLMgMRAAABAE3/+AKfAskAHwAAFyImNRE0NjMyFhcBIxE0NjMyFhURFAYjIiYnATMRFAaJHR8fGRcXEAF/Gh8dHR4cGBcbEP6CGR4IIB4CUx8hERT+DwHZHSAgHf2oHCASFAHx/iceIAAAAQAS//gCWQLJABsAAAUiJjURFwMmNjYzMhYXFyM3NjYzMhYWBwM3ERQBNR8hG/ENAx4bFCEPsxy0EB4WGh0BD+8aCCMgATBNAVMSKR0UFf7+FhMbKBb+rk3+0EMAAAEAJv/2AfwB8wArAAAFIiYmNTQ2NjMyHgIVFAYjITUhBzQmJiMiBgYVFRQWMzI2NzYeAgYHBgYBMlN4QT9vRzRTOx8ZF/6/ARkQGzMmKjsfTUsaQR0VIBMEDxIjWwo+ck5MckEiQFs5EhNIDy4+ISdHMQdSUQ0QDAMUHR4LFhUAAgAm//YCGgHzABEAHwAABSImJjU0PgIzMhYWFRQOAicyNjY1NCYjIgYGFRQWASBMcD4jQlw5THA+I0JcOSU4H0Q4JTgfRAo+c047XUMjPnJOO15DI18kRzVQTyNHNU9RAAABACb/9gHFAfMAMgAAFyImJyYmPgIXFhYzMjY1NCYnJyYmNTQ2NjMyFhcWFg4CJyYmIyIGFRQWFxcWFhUUBvQrYCYQDQMRGxAoRiIwLx8fZD5BNV49LE0kDwsGEhsRHzkaMS8cHWRBQ3IKEhYKGxsUBggTDyEbFxkGEwxDNTBGJhMUCBobFQUIEA4iHBUcBRMMQDZJUwABAAAAA5odnVldSl8PPPUAAwPoAAAAANsXpdUAAAAA3jKlNf78/uoFOwQfAAEABgACAAAAAAAAAAEAAAPz/p8AAAVI/vz+9QU7AAEAAAAAAAAAAAAAAAAAAAAGAfQAMgLsAE0CagASAh4AJgJAACYB6AAmAAAAAQAAABQAAQABAAYAAAAAAAIAA/+tAAAAFQBHAHYAtgDnATIAAAABAAAABgBiAAcAbwAFAAEAAAAAAAAAAAAAAAAABAABAAAAAQASAAMAAQQJAAEADAAAAE4AdQBuAGkAdABvAAAAAwAAAAAAAP+wABwAAAAAAAAAAAAAAAAAAAAAAAAAALgB/4WwBI0A) format('truetype');font-weight:700;font-style:normal}
 .a{animation-duration:8.5s;animation-iteration-count:infinite;animation-fill-mode:both;animation-timing-function:cubic-bezier(.23,1,.32,1);animation-delay:var(--t0,0s)}
-@keyframes k1{0%,58.824%,91.765%,100%{opacity:1}60.941%,89.647%{opacity:0.28}}
+@keyframes k1{0%,100%{translate:0 0}50%{translate:28px 0}}
 .m1{animation-name:k1}
-@keyframes k2{0%,8.235%,52.941%,100%{opacity:1}10.353%,50.824%{opacity:0.28}}
+@keyframes k2{0%,58.824%,91.765%,100%{opacity:1}60.941%,89.647%{opacity:0.28}}
 .m2{animation-name:k2}
-@keyframes k3{0%,10.353%{stroke-dashoffset:1;visibility:hidden}26.136%,100%{stroke-dashoffset:0;visibility:visible}}
+@keyframes k3{0%,8.235%,52.941%,100%{opacity:1}10.353%,50.824%{opacity:0.28}}
 .m3{animation-name:k3}
-@keyframes k4{0%,10.353%,29.172%,100%{opacity:0}12.376%,26.136%{opacity:1}}
-@keyframes k5{0%,10.353%{translate:144.34px 42px}26.136%,100%{translate:399.2px 42px}}
-.m4{animation-name:k4,k5;animation-timing-function:cubic-bezier(.23,1,.32,1),linear}
-@keyframes k6{0%,50.824%{opacity:1}52.941%,100%{opacity:0}}
-.m5{animation-name:k6}
-@keyframes k7{0%,30.588%{stroke-dashoffset:1;visibility:hidden}46.372%,100%{stroke-dashoffset:0;visibility:visible}}
+@keyframes k4{0%,10.353%{stroke-dashoffset:1;visibility:hidden}26.136%,100%{stroke-dashoffset:0;visibility:visible}}
+.m4{animation-name:k4}
+@keyframes k5{0%,10.353%,29.172%,100%{opacity:0}12.376%,26.136%{opacity:1}}
+@keyframes k6{0%,10.353%{translate:154.08px 44.5px}26.136%,100%{translate:433.89px 44.5px}}
+.m5{animation-name:k5,k6;animation-timing-function:cubic-bezier(.23,1,.32,1),linear}
+@keyframes k7{0%,50.824%{opacity:1}52.941%,100%{opacity:0}}
 .m6{animation-name:k7}
-@keyframes k8{0%,30.588%,49.407%,100%{opacity:0}32.612%,46.372%{opacity:1}}
-@keyframes k9{0%,30.588%{translate:588.25px 33.5px}33.529%{translate:600.01px 34.11px}35.294%{translate:606.54px 36.69px}37.059%{translate:611.1px 41.95px}40%{translate:613.54px 53.42px}41.176%{translate:616.41px 57.13px}42.941%{translate:622.58px 60.47px}44.118%{translate:627.21px 61.31px}46.372%,100%{translate:636.25px 61.5px}}
-.m7{animation-name:k8,k9;animation-timing-function:cubic-bezier(.23,1,.32,1),linear}
-@keyframes k10{0%,60.941%{stroke-dashoffset:1;visibility:hidden}72.136%,100%{stroke-dashoffset:0;visibility:visible}}
-.m8{animation-name:k10}
-@keyframes k11{0%,60.941%,74.289%,100%{opacity:0}62.376%,72.136%{opacity:1}}
-@keyframes k12{0%,60.941%{translate:144.34px 128px}72.136%,100%{translate:407.12px 128px}}
-.m9{animation-name:k11,k12;animation-timing-function:cubic-bezier(.23,1,.32,1),linear}
-@keyframes k13{0%,89.647%{opacity:1}91.765%,100%{opacity:0}}
-.m10{animation-name:k13}
-@keyframes k14{0%,75.294%{stroke-dashoffset:1;visibility:hidden}86.489%,100%{stroke-dashoffset:0;visibility:visible}}
+@keyframes k8{0%,30.588%{stroke-dashoffset:1;visibility:hidden}46.372%,100%{stroke-dashoffset:0;visibility:visible}}
+.m7{animation-name:k8}
+@keyframes k9{0%,30.588%,49.407%,100%{opacity:0}32.612%,46.372%{opacity:1}}
+@keyframes k10{0%,30.588%{translate:614.33px 66px}46.372%,100%{translate:668.57px 66px}}
+.m8{animation-name:k9,k10;animation-timing-function:cubic-bezier(.23,1,.32,1),linear}
+@keyframes k11{0%,60.941%{stroke-dashoffset:1;visibility:hidden}72.136%,100%{stroke-dashoffset:0;visibility:visible}}
+.m9{animation-name:k11}
+@keyframes k12{0%,60.941%,74.289%,100%{opacity:0}62.376%,72.136%{opacity:1}}
+@keyframes k13{0%,60.941%{translate:154.08px 143.5px}72.136%,100%{translate:427.65px 143.5px}}
+.m10{animation-name:k12,k13;animation-timing-function:cubic-bezier(.23,1,.32,1),linear}
+@keyframes k14{0%,89.647%{opacity:1}91.765%,100%{opacity:0}}
 .m11{animation-name:k14}
-@keyframes k15{0%,75.294%,88.642%,100%{opacity:0}76.729%,86.489%{opacity:1}}
-@keyframes k16{0%,75.294%{translate:580.33px 136.5px}77.647%{translate:595.05px 135.83px}79.412%{translate:605.56px 132.59px}80%{translate:608.55px 130.45px}80.588%{translate:610.83px 127.58px}82.353%{translate:613.4px 116.92px}82.941%{translate:615.41px 113.86px}83.529%{translate:618.24px 111.52px}84.706%{translate:625.1px 108.99px}86.489%,100%{translate:636.25px 108.5px}}
-.m12{animation-name:k15,k16;animation-timing-function:cubic-bezier(.23,1,.32,1),linear}
-@keyframes k17{0%,8.235%,52.941%,100%{opacity:0}10.353%,50.824%{opacity:1}}
-.m13{animation-name:k17}
-@keyframes k18{0%,58.824%,91.765%,100%{opacity:0}60.941%,89.647%{opacity:1}}
-.m14{animation-name:k18}
+@keyframes k15{0%,75.294%{stroke-dashoffset:1;visibility:hidden}86.489%,100%{stroke-dashoffset:0;visibility:visible}}
+.m12{animation-name:k15}
+@keyframes k16{0%,75.294%,88.642%,100%{opacity:0}76.729%,86.489%{opacity:1}}
+@keyframes k17{0%,75.294%{translate:620.57px 122px}86.489%,100%{translate:668.57px 122px}}
+.m13{animation-name:k16,k17;animation-timing-function:cubic-bezier(.23,1,.32,1),linear}
+@keyframes k18{0%,13.765%,64.941%,100%{translate:0 0}6.118%,57.294%{translate:0 0;animation-timing-function:cubic-bezier(.23,1,.32,1)}7.059%,58.235%{translate:0 5px}8.235%,59.412%{translate:0 -5px}8.706%,59.882%{translate:0 -5px;animation-timing-function:cubic-bezier(.23,1,.32,1)}9.412%,60.588%{translate:0 -2px;animation-timing-function:cubic-bezier(.23,1,.32,1)}10%,61.176%{translate:0 6px}10.941%,62.118%{translate:0 -4px}11.882%,63.059%{translate:0 2.5px}12.824%,64%{translate:0 -1px}}
+.m14{animation-name:k18;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k19{0%,9.412%,12.235%,60.588%,63.412%,100%{opacity:1}9.882%,11.294%,61.059%,62.471%{opacity:0}}
+.m15{animation-name:k19}
+@keyframes k20{0%,9.412%,12.235%,60.588%,63.412%,100%{opacity:0}9.882%,11.294%,61.059%,62.471%{opacity:1}}
+.m16{animation-name:k20}
+@keyframes k21{0%,3.529%,8.235%,8.471%,13.176%,54.706%,59.412%,59.647%,64.353%,100%{scale:1 1}6.118%,57.294%{scale:1.14 0.8}7.059%,58.235%{scale:0.86 1.22}7.647%,58.824%{scale:0.96 1.06}9.412%,60.588%{scale:0.92 1.1}10.118%,61.294%{scale:1.26 0.74}11.529%,62.706%{scale:0.95 1.07;animation-timing-function:cubic-bezier(.34,1.56,.64,1)}}
+.m17{animation-name:k21}
+@keyframes k22{0%,7.059%,9.412%,58.235%,60.588%,100%{translate:0 0}8.235%,59.412%{translate:0 -14px;animation-timing-function:cubic-bezier(.55,.06,.68,.19)}}
+.m18{animation-name:k22}
+@keyframes k23{0%,53.765%,98.824%,100%{opacity:1}56.118%,95.294%{opacity:0}}
+.m19{animation-name:k23}
+@keyframes k24{0%,56.471%,95.294%,100%{opacity:0}58.824%,92.941%{opacity:1}}
+.m20{animation-name:k24}
 @media (prefers-reduced-motion:reduce){.a{animation-delay:-3.95s!important;animation-play-state:paused!important}}
 ]]></style>
-  <rect width="600" height="450" fill="var(--background)"/>
-  <text x="36" y="64.23" font-weight="600" font-size="26" fill="var(--text)">GET /map.svg</text>
-  <g transform="translate(-76.448 134)" style="transform-origin:300px 219px;scale:0.71">
-    <g class="a m1">
-      <path d="M144.34 42L392.2 42" fill="none" stroke="var(--border)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <polygon points="399.2 42 391.2 46 391.2 38" fill="var(--border)"/>
+  <defs>
+    <g id="u1">
+      <path d="M3.2 6C3.2 9.314 1.767 12 0 12C-1.767 12 -3.2 9.314 -3.2 6C-3.2 2.686 -1.767 0 0 0C1.767 0 3.2 2.686 3.2 6ZM-3.596 5.771C-6.466 7.428 -9.509 7.531 -10.392 6C-11.276 4.469 -9.666 1.886 -6.796 0.229C-3.926 -1.428 -0.884 -1.531 0 0C0.884 1.531 -0.726 4.114 -3.596 5.771ZM-6.796 -0.229C-9.666 -1.886 -11.276 -4.469 -10.392 -6C-9.509 -7.531 -6.466 -7.428 -3.596 -5.771C-0.726 -4.114 0.884 -1.531 0 0C-0.884 1.531 -3.926 1.428 -6.796 -0.229ZM-3.2 -6C-3.2 -9.314 -1.767 -12 0 -12C1.767 -12 3.2 -9.314 3.2 -6C3.2 -2.686 1.767 0 0 0C-1.767 0 -3.2 -2.686 -3.2 -6ZM3.596 -5.771C6.466 -7.428 9.509 -7.531 10.392 -6C11.276 -4.469 9.666 -1.886 6.796 -0.229C3.926 1.428 0.884 1.531 0 0C-0.884 -1.531 0.726 -4.114 3.596 -5.771ZM6.796 0.229C9.666 1.886 11.276 4.469 10.392 6C9.509 7.531 6.466 7.428 3.596 5.771C0.726 4.114 -0.884 1.531 0 0C0.884 -1.531 3.926 -1.428 6.796 0.229Z" fill="#FFFEF1"/>
+      <circle r="3.8" fill="#FFAB21"/>
     </g>
-    <g class="a m1">
-      <path d="M588.25 33.5L594.25 33.5C605.41 33.5 612.25 38.82 612.25 47.5C612.25 56.18 616.43 61.5 623.25 61.5L629.25 61.5" fill="none" stroke="var(--border)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <polygon points="636.25 61.5 628.25 65.5 628.25 57.5" fill="var(--border)"/>
+    <linearGradient id="g1" gradientUnits="userSpaceOnUse" x2="0" y2="400">
+      <stop stop-color="var(--sky)"/>
+      <stop offset="1" stop-color="var(--mist)"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="450" fill="url(#g1)"/>
+  <circle cx="512" cy="61" r="39" fill="#FFCA43"/>
+  <g class="a m1" fill="var(--cloud)">
+    <path d="M0 0C-10 -1.333 -13 -6 -9 -14C-6.333 -20 -1 -22.333 7 -21C10 -41 29 -42 36 -33C49 -60 79 -47 79 -25C104 -24 107 0 90 0Z" transform="translate(16 76)" style="transform-origin:60.987px 51.908px;scale:0.9"/>
+    <path d="M0 0C-10 -1.333 -13 -6 -9 -14C-6.333 -20 -1 -22.333 7 -21C10 -41 29 -42 36 -33C49 -60 79 -47 79 -25C104 -24 107 0 90 0Z" transform="translate(494 96)" style="transform-origin:538.987px 71.908px;scale:0.82"/>
+  </g>
+  <path d="M0 312C55.333 269.333 127.667 273 217 323C306.333 373 382.333 369.333 445 312C506.333 280.667 558 271.667 600 285L600 450L0 450Z" fill="var(--hill)"/>
+  <path d="M0 347C108.667 309 228 311.333 358 354C441.333 376 522 363.667 600 317L600 450L0 450Z" fill="var(--hill)"/>
+  <path d="M0 362C143.333 337.333 343.333 341.667 600 375L600 450L0 450Z" fill="var(--grass)"/>
+  <use transform="translate(22 407)" href="#u1"/>
+  <use transform="translate(146 431)" href="#u1"/>
+  <use transform="translate(565 389)" href="#u1"/>
+  <use transform="translate(522 432)" href="#u1"/>
+  <use transform="translate(586 420)" href="#u1"/>
+  <text x="201.36" y="71.87" font-weight="900" font-size="30" fill="var(--ink)">GET /map.svg</text>
+  <g transform="translate(-99.926 108)" style="transform-origin:300px 202px;scale:0.692">
+    <g class="a m2">
+      <path d="M154.08 44.5L426.89 44.5" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <polygon points="433.89 44.5 425.89 48.5 425.89 40.5" fill="var(--ink)"/>
     </g>
     <g class="a m2">
-      <path d="M144.34 128L400.12 128" fill="none" stroke="var(--border)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <polygon points="407.12 128 399.12 132 399.12 124" fill="var(--border)"/>
+      <path d="M614.33 66L661.57 66" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <polygon points="668.57 66 660.57 70 660.57 62" fill="var(--ink)"/>
+    </g>
+    <g class="a m3">
+      <path d="M154.08 143.5L420.65 143.5" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <polygon points="427.65 143.5 419.65 147.5 419.65 139.5" fill="var(--ink)"/>
+    </g>
+    <g class="a m3">
+      <path d="M620.57 122L661.57 122" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <polygon points="668.57 122 660.57 126 660.57 118" fill="var(--ink)"/>
+    </g>
+    <g class="a m6">
+      <path d="M154.08 44.5L433.89 44.5" fill="none" stroke="var(--poppy)" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1 2" class="a m4"/>
+      <circle r="4" fill="var(--poppy)" class="a m5"/>
+    </g>
+    <g class="a m6">
+      <path d="M614.33 66L668.57 66" fill="none" stroke="var(--poppy)" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1 2" class="a m7"/>
+      <circle r="4" fill="var(--poppy)" class="a m8"/>
+    </g>
+    <g class="a m11">
+      <path d="M154.08 143.5L427.65 143.5" fill="none" stroke="var(--sea)" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1 2" class="a m9"/>
+      <circle r="4" fill="var(--sea)" class="a m10"/>
+    </g>
+    <g class="a m11">
+      <path d="M620.57 122L668.57 122" fill="none" stroke="var(--sea)" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1 2" class="a m12"/>
+      <circle r="4" fill="var(--sea)" class="a m13"/>
+    </g>
+    <g transform="translate(0 34.5)">
+      <polygon points="131.91 0 263.82 59.5 131.91 119 0 59.5" fill="var(--poppy-78-bubble)" stroke="var(--poppy)" stroke-width="3"/>
+      <text x="78.18" y="68.383" font-weight="900" font-size="27" fill="var(--ink)">Cached?</text>
+    </g>
+    <g transform="translate(433.89 0)" class="a m2">
+      <rect width="180.44" height="76" rx="8" fill="var(--sea-78-bubble)" stroke="var(--sea)" stroke-width="3"/>
+      <text x="29.7" y="46.883" font-weight="900" font-size="27" fill="var(--ink)">Fetch file</text>
+    </g>
+    <g transform="translate(668.57 56)">
+      <rect width="133.43" height="76" rx="8" fill="var(--sea-78-bubble)" stroke="var(--sea)" stroke-width="3"/>
+      <text x="29.698" y="46.883" font-weight="900" font-size="27" fill="var(--ink)">Reply</text>
+    </g>
+    <g transform="translate(427.65 112)" class="a m3">
+      <rect width="192.92" height="76" rx="8" fill="var(--sea-78-bubble)" stroke="var(--sea)" stroke-width="3"/>
+      <text x="29.703" y="46.883" font-weight="900" font-size="27" fill="var(--ink)">Read copy</text>
     </g>
     <g class="a m2">
-      <path d="M580.33 136.5L586.33 136.5C602.4 136.5 612.25 131.18 612.25 122.5C612.25 113.82 616.43 108.5 623.25 108.5L629.25 108.5" fill="none" stroke="var(--border)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <polygon points="636.25 108.5 628.25 112.5 628.25 104.5" fill="var(--border)"/>
+      <rect x="328.66" y="27.5" width="40.39" height="34" rx="3" fill="var(--bubble)"/>
+      <text x="333.662" y="52.051" font-weight="700" font-size="22.95" fill="var(--ink)">No</text>
     </g>
-    <g class="a m5">
-      <path d="M144.34 42L399.2 42" fill="none" stroke="var(--orange)" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1 2" class="a m3"/>
-      <circle r="4" fill="var(--orange)" class="a m4"/>
-    </g>
-    <g class="a m5">
-      <path d="M588.25 33.5L594.25 33.5C605.41 33.5 612.25 38.82 612.25 47.5C612.25 56.18 619.09 61.5 630.25 61.5L636.25 61.5" fill="none" stroke="var(--orange)" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1 2" class="a m6"/>
-      <circle r="4" fill="var(--orange)" class="a m7"/>
-    </g>
-    <g class="a m10">
-      <path d="M144.34 128L407.12 128" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1 2" class="a m8"/>
-      <circle r="4" fill="var(--blue)" class="a m9"/>
-    </g>
-    <g class="a m10">
-      <path d="M580.33 136.5L586.33 136.5C602.4 136.5 612.25 131.18 612.25 122.5C612.25 113.82 619.09 108.5 630.25 108.5L636.25 108.5" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1 2" class="a m11"/>
-      <circle r="4" fill="var(--blue)" class="a m12"/>
-    </g>
-    <g transform="translate(0 32)">
-      <polygon points="121.43 0 242.86 53 121.43 106 0 53" fill="var(--magenta-78-background)" stroke="var(--magenta)" stroke-width="1.5"/>
-      <text x="70.79" y="61.52" font-weight="600" font-size="24" fill="var(--text)">Cached?</text>
-    </g>
-    <g transform="translate(399.2 0)" class="a m1">
-      <rect width="189.05" height="67" rx="8" fill="var(--blue-78-background)" stroke="var(--blue)" stroke-width="1.5"/>
-      <text x="26.401" y="42.02" font-weight="600" font-size="24" fill="var(--text)">Fetch origin</text>
-    </g>
-    <g transform="translate(636.25 51.5)">
-      <rect width="117.77" height="67" rx="8" fill="var(--blue-78-background)" stroke="var(--blue)" stroke-width="1.5"/>
-      <text x="26.401" y="42.02" font-weight="600" font-size="24" fill="var(--text)">Reply</text>
-    </g>
-    <g transform="translate(407.12 103)" class="a m2">
-      <rect width="173.21" height="67" rx="8" fill="var(--blue-78-background)" stroke="var(--blue)" stroke-width="1.5"/>
-      <text x="26.401" y="42.02" font-weight="600" font-size="24" fill="var(--text)">Read copy</text>
-    </g>
-    <g class="a m1">
-      <rect x="302.71" y="26.5" width="36.64" height="31" rx="3" fill="var(--background)"/>
-      <text x="307.709" y="49.242" font-size="20.4" fill="var(--text)">No</text>
-    </g>
-    <g class="a m2">
-      <rect x="303.9" y="112.5" width="42.17" height="31" rx="3" fill="var(--background)"/>
-      <text x="308.9" y="135.242" font-size="20.4" fill="var(--text)">Yes</text>
+    <g class="a m3">
+      <rect x="322.78" y="126.5" width="45.92" height="34" rx="3" fill="var(--bubble)"/>
+      <text x="327.782" y="151.051" font-weight="700" font-size="22.95" fill="var(--ink)">Yes</text>
     </g>
   </g>
-  <g class="a m13" fill="var(--text)">
-    <rect x="36" y="357" width="5" height="56" rx="2" fill="var(--orange)"/>
-    <text x="55" y="374.39" font-size="18">First visit</text>
-    <text x="55" y="407.52" font-weight="600" font-size="24">Fetch and store a copy</text>
+  <ellipse cx="89" cy="410" rx="50" ry="8" fill="#478A44" opacity="0.32"/>
+  <g transform="translate(18 302)" style="transform-origin:18px 302px;scale:0.68">
+    <g class="a m18">
+      <g style="transform-origin:104px 162px" class="a m17" fill="none">
+        <ellipse cx="81" cy="160" rx="14" ry="9" fill="#D27119"/>
+        <ellipse cx="127" cy="160" rx="14" ry="9" fill="#D27119"/>
+        <path d="M104 60L104 36" stroke="#C47416" stroke-width="6" stroke-linecap="round"/>
+        <g transform="translate(104 38)" class="a m14">
+          <circle r="11" fill="#F4AA23"/>
+          <circle cy="-1.5" r="9.5" fill="#FFCA36"/>
+        </g>
+        <path d="M38 134C38 93 67 60 104 60C141 60 170 93 170 134C170 152.667 159.667 162 139 162L69 162C48.333 162 38 152.667 38 134Z" fill="#FFCA36"/>
+        <path d="M38 134C38 152.667 48.333 162 69 162L139 162C159.667 162 170 152.667 170 134C165 150 150 153 104 153C58 153 43 150 38 134Z" fill="#F4AA23"/>
+        <ellipse cx="61" cy="128" rx="10" ry="6" fill="#FF8054"/>
+        <ellipse cx="147" cy="128" rx="10" ry="6" fill="#FF8054"/>
+        <g class="a m15">
+          <ellipse cx="81" cy="111" rx="7.5" ry="9.5" fill="#312338"/>
+          <circle cx="79" cy="106" r="2.5" fill="#FFFFFF"/>
+        </g>
+        <path d="M-7 2C-2.333 -2.667 2.333 -2.667 7 2" transform="translate(81 112)" stroke="#312338" stroke-width="4.5" stroke-linecap="round" class="a m16"/>
+        <g class="a m15">
+          <ellipse cx="127" cy="111" rx="7.5" ry="9.5" fill="#312338"/>
+          <circle cx="125" cy="106" r="2.5" fill="#FFFFFF"/>
+        </g>
+        <path d="M-7 2C-2.333 -2.667 2.333 -2.667 7 2" transform="translate(127 112)" stroke="#312338" stroke-width="4.5" stroke-linecap="round" class="a m16"/>
+        <path d="M95 124C101 131.333 107 131.333 113 124" stroke="#312338" stroke-width="4.5" stroke-linecap="round"/>
+      </g>
+    </g>
   </g>
-  <g class="a m14" fill="var(--text)">
-    <rect x="36" y="357" width="5" height="56" rx="2" fill="var(--blue)"/>
-    <text x="55" y="374.39" font-size="18">Next visit</text>
-    <text x="55" y="407.52" font-weight="600" font-size="24">Serve the saved copy</text>
+  <path d="M166 380L142 395L182 394Z" fill="var(--bubble)"/>
+  <rect x="160" y="340" width="387" height="76" rx="26" fill="var(--bubble)"/>
+  <g transform="translate(353 378)" font-size="23" font-weight="900" fill="var(--ink)">
+    <text x="-157.929" y="7.567" class="a m19">First visit? Fetch and save it!</text>
+    <text x="-152.961" y="7.567" class="a m20">It’s here! Take the shortcut.</text>
   </g>
 </svg>

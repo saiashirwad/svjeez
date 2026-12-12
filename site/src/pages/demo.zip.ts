@@ -15,7 +15,9 @@ export const GET = ({ site }: APIContext) => {
     }
     for (const file of [
       "colors.ts",
-      "fonts/faces.ts",
+      "blip.ts",
+      "required.ts",
+      "meadow.ts",
       "cache/index.ts",
       "eviction/index.ts",
       "waterfall/index.ts",
