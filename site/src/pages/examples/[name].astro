@@ -27,6 +27,9 @@ const poster = required(required(scene.posters).light.at(-1)).src;
       </nav>
     </div>
     {scene.desc && <p class="caption">{scene.desc}</p>}
+    {["pollinate","lilypads","rainfall"].includes(name) && (
+      <p class="caption"><a class="source" href="/demo.zip">Download the working project ↓</a></p>
+    )}
     {["cache", "eviction", "waterfall", "checkout"].includes(name) && (
       <p class="caption"><a class="source" href="/demo.zip">Download the working project ↓</a> · <a class="source" href="/video">Watch the reel ↗</a></p>
     )}

@@ -1,6 +1,9 @@
 import { required } from "./required.ts";
 import { getScene } from "@svjeez/astro/scene";
 import type { SceneImage, SceneSource } from "@svjeez/astro/scene";
+import pollinate from "@examples/pollinate/index.ts";
+import lilypads from "@examples/lilypads/index.ts";
+import rainfall from "@examples/rainfall/index.ts";
 import checkout from "@examples/checkout/index.ts";
 import cache from "@examples/cache/index.ts";
 import waterfall from "@examples/waterfall/index.ts";
@@ -41,6 +44,9 @@ export type Span = 4 | 5 | 6 | 7;
 
 /** Every example on the site, by its folder name in `examples/`: the id its page, card and source link go by. */
 const SCENES = {
+  pollinate,
+  lilypads,
+  rainfall,
   checkout,
   cache,
   waterfall,
@@ -72,38 +78,51 @@ const SCENES = {
 
 export type ExampleName = keyof typeof SCENES;
 
-const ROWS: ReadonlyArray<ReadonlyArray<readonly [ExampleName, Span]>> = [
+type Row = ReadonlyArray<readonly [ExampleName, Span]>;
+const ROWS: ReadonlyArray<{ heading: string; items: Row }> = [
+  {
+    heading: "Garden algorithms",
+    items: [
+      ["pollinate", 4],
+      ["lilypads", 4],
+      ["rainfall", 4],
+    ],
+  },
+  {
+    heading: "Follow a route",
+    items: [
+      ["checkout", 7],
+      ["globe", 5],
+    ],
+  },
+  {
+    heading: "One request, three views",
+    items: [
+      ["cache", 4],
+      ["eviction", 4],
+      ["waterfall", 4],
+    ],
+  },
+  {
+    heading: "Bedtime stories",
+    items: [
+      ["snailmail", 4],
+      ["skywhale", 4],
+      ["starfishing", 4],
+    ],
+  },
+];
+// Keep original studies accessible by their existing URLs and out of the featured rotation.
+const STUDIES: ReadonlyArray<Row> = [
   [
-    ["checkout", 7],
     ["code", 5],
-  ],
-  [
-    ["cache", 4],
-    ["eviction", 4],
-    ["waterfall", 4],
-  ],
-  [
-    ["globe", 7],
-    ["charts", 5],
-  ],
-  [
+    ["charts", 7],
     ["sequence", 4],
     ["math", 4],
     ["state", 4],
-  ],
-  [
     ["flowchart", 5],
     ["lanes", 7],
   ],
-  [
-    ["snailmail", 4],
-    ["skywhale", 4],
-    ["starfishing", 4],
-  ],
-];
-
-// Keep original studies accessible by their existing URLs and out of the featured rotation.
-const STUDIES: ReadonlyArray<ReadonlyArray<readonly [ExampleName, Span]>> = [
   [
     ["epicycles", 6],
     ["paint", 6],
@@ -142,16 +161,17 @@ export interface Example {
   readonly moment?: number;
 }
 
-const cards = (rows: typeof ROWS): ReadonlyArray<Example> =>
-  rows.flat().map(([name, span]) => ({
+const cards = (row: Row): ReadonlyArray<Example> =>
+  row.map(([name, span]) => ({
     name,
     span,
     scene: getScene(SCENES[name], { posters: { widths: POSTER_WIDTHS, quality: 0.85 } }),
     moment: MOMENTS[name],
   }));
 
-export const gallery = cards(ROWS);
-const studies = cards(STUDIES);
+export const shelves = ROWS.map(({ heading, items }) => ({ heading, examples: cards(items) }));
+const gallery = shelves.flatMap((row) => row.examples);
+const studies = STUDIES.flatMap(cards);
 export const examples = [...gallery, ...studies];
 
 /** The example with this name, and its neighbors in the gallery's order (wrapping around). */

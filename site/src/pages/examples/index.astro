@@ -1,5 +1,5 @@
 ---
-import { gallery, SOURCES } from '../../examples';
+import { shelves, SOURCES } from '../../examples';
 import type { Span } from '../../examples';
 import { themed } from "../../palettes";
 import { kb } from "../../proof";
@@ -11,42 +11,42 @@ import { note } from "../../scenes/gallery-note";
 import { required } from "../../required";
 
 /** The lead's size, handwritten over the card beside it and pointing back. Measured here, so it is always true. */
-const [lead] = gallery;
+const lead = required(shelves[1]).examples[0];
 const sizeNote = inline(note(kb(required(lead).scene.gzip)), "gn");
 
-/** The cards in the first row, which load at once at high priority; the second row loads at once too. */
-const FIRST_ROW = 2;
-const ABOVE_FOLD = 5;
 
 /** How wide a card draws, for the browser to pick a poster by: its columns of 66rem from 56rem, two up from 40rem. */
 const WIDTH: Record<Span, string> = { 4: "21rem", 5: "27rem", 6: "32rem", 7: "38rem" };
 
-const sizes = (span: Span, i: number) =>
-  `(min-width: 56rem) ${WIDTH[span]}, (min-width: 40rem) ${i === 0 ? "100vw" : "50vw"}, 100vw`;
+const sizes = (span: Span) =>
+  `(min-width: 56rem) ${WIDTH[span]}, (min-width: 40rem) ${span === 4 ? "33vw" : "50vw"}, 100vw`;
 
 ---
 
 <Base title="Examples · svjeez" description="Animated scenes made with svjeez. Each one is a single SVG file." class="gallery" current="examples">
   <main class="wrap">
     <div class="page-head">
-      <h1>Show how it works.</h1>
-      <p>Follow a payment retry, step through a cache or watch a graph take shape. Each example includes its TypeScript and a downloadable SVG.</p>
+      <h1>Examples</h1>
+      <p>Pick a scene to see the TypeScript behind it or download the animated SVG.</p>
     </div>
-    <div class="grid">
-      {gallery.map(({ name, span, scene }, i) => {
-        const loading = i < FIRST_ROW ? { fetchpriority: "high" } as const : i < ABOVE_FOLD ? {} : { loading: "lazy" } as const;
+    {shelves.map(({ heading, examples }, j) => <section>
+      <h2>{heading}</h2>
+      <div class="grid">
+      {examples.map(({ name, span, scene }) => {
+        const loading = j === 0 ? { fetchpriority: "high" } as const : j === 1 ? {} : { loading: "lazy" } as const;
 
         return (
           <div class="card" style={`--span: ${span}`}>
             <span class="shot" style={scene.width * 3 === scene.height * 4 ? "aspect-ratio: 4/3" : undefined}>
-              <Scene scene={scene} alt="" poster={{ sizes: sizes(span, i) }} data-themed={themed(scene.svg) ? "" : undefined} {...loading} />
+              <Scene scene={scene} alt="" poster={{ sizes: sizes(span) }} data-themed={themed(scene.svg) ? "" : undefined} {...loading} />
             </span>
             <span class="cap"><a class="title" href={`/examples/${name}`} data-astro-prefetch>{scene.title}</a>{"\u2060"}<Proof scene={scene} name={name} alt={scene.desc || scene.title} /></span>
           </div>
         );
       })}
-      <span class="note" aria-hidden="true"><span set:html={sizeNote} /></span>
-    </div>
+      {j === 1 && <span class="note" aria-hidden="true"><span set:html={sizeNote} /></span>}
+      </div>
+    </section>)}
   </main>
   <footer class="wrap foot">
     <nav aria-label="Footer"><a href="/video">Demo reel</a><a href={SOURCES}>All sources</a><a href="/">Home</a></nav>
@@ -77,3 +77,13 @@ const sizes = (span: Span, i: number) =>
 
   addEventListener(PALETTECHANGE, () => players.forEach((scene) => scene.refresh({ fade: true })));
 </script>
+
+<style>
+ section {margin-top:clamp(2rem,5vw,4rem)}
+ h2 {font-size:clamp(1.6rem,3vw,2.15rem);letter-spacing:-.045em}
+ .card .title {font-weight:700;font-size:1.1rem}
+ @media (40rem <= width < 56rem) {
+   .grid .card:first-child {grid-column:auto}
+   .grid:has(.card:nth-child(3)) {grid-template-columns:repeat(3,minmax(0,1fr))}
+ }
+</style>

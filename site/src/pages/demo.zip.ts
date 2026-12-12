@@ -22,6 +22,9 @@ export const GET = ({ site }: APIContext) => {
       "eviction/index.ts",
       "waterfall/index.ts",
       "checkout/index.ts",
+      "pollinate/index.ts",
+      "lilypads/index.ts",
+      "rainfall/index.ts",
     ]) {
       cpSync(resolve("../examples", file), join(cwd, "examples", file));
     }
@@ -37,6 +40,9 @@ export const GET = ({ site }: APIContext) => {
           dependencies: { svjeez: new URL("/svjeez.tgz", site).href, tsx: "^4.20.0" },
           scripts: {
             reel: "svjeez svg site/src/scenes/film/index.ts --out reel.svg",
+            pollinate: "svjeez svg examples/pollinate/index.ts --out pollinate.svg",
+            lilypads: "svjeez svg examples/lilypads/index.ts --out lilypads.svg",
+            rainfall: "svjeez svg examples/rainfall/index.ts --out rainfall.svg",
             checkout: "svjeez svg examples/checkout/index.ts --out checkout.svg",
           },
         },
@@ -61,6 +67,9 @@ A path lists connected Mermaid node IDs. A single ID holds focus on one node.
 Each span gives a start time and duration in seconds. Keep the cues in order without overlaps.
 The reel composes examples/cache, examples/eviction and examples/waterfall on one timeline.
 The request timings are illustrative.
+
+Run npm run pollinate, npm run lilypads or npm run rainfall for the garden scenes.
+Try changing the target flower, removing a bridge or editing the weekly rainfall.
 `,
     );
     execFileSync(
