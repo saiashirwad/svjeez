@@ -1624,3 +1624,52 @@ pre.side {
 .lost-page .lede {
   max-inline-size: 46ch;
 }
+
+body:not(.meadow) {
+  --display: ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --ink: light-dark(#142e40, #fff8e5);
+  background: light-dark(#fffdf7, #101b29);
+}
+body:not(.meadow) .brand {
+  font: 850 1.45rem/1 var(--display);
+  letter-spacing: -0.04em;
+  gap: 0.4rem;
+}
+body:not(.meadow) .brand img {
+  inline-size: 2.15rem;
+  block-size: 2.15rem;
+}
+body:not(.meadow) :is(h1, h2) {
+  font-weight: 850;
+}
+body:not(.meadow) .top nav {
+  color: inherit;
+  font-weight: 600;
+}
+.viewer .caption {
+  margin-top: 1rem;
+  max-width: 65ch;
+  color: var(--muted);
+}
+.gallery .page-head h1 {
+  line-height: 1.1;
+  margin-bottom: 0.6rem;
+}
+@media (max-width: 40rem) {
+  .viewer .meta {
+    flex-wrap: wrap;
+  }
+  .viewer .meta h1 {
+    flex-basis: 100%;
+  }
+  .viewer .step {
+    margin-left: auto;
+  }
+  .top {
+    flex-wrap: wrap;
+  }
+  .top .controls {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+}

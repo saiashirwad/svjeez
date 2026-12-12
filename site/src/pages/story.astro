@@ -1,0 +1,55 @@
+---
+import { getScene } from "@svjeez/astro/scene";
+import Base from "../layouts/Base.astro";
+import Meadow from "../components/Meadow.astro";
+import meadow from "../scenes/meadow";
+import { kb } from "../proof";
+import { REPO } from "../links";
+import ferry from "@examples/skywhale/index.ts";
+import fishing from "@examples/starfishing/index.ts";
+
+const hill = getScene(meadow);
+const whale = getScene(ferry);
+const cat = getScene(fishing);
+---
+<Base title="Making the meadow · svjeez" description="How a kite, a scarf and a field of daisies share a breeze in one animated SVG." class="story" current="story">
+  <main class="wrap">
+    <article>
+      <h1>Making the meadow</h1>
+      <p>Watch the kite for a moment. When it leans to the right, look down at the flowers. The same gust has caught them too.</p>
+      <figure>
+        <Meadow scene={hill} />
+        <figcaption><a href={hill.src} download="meadow.svg">meadow.svg ↓</a> · {kb(hill.gzip)} gzipped · <a href="/meadow.txt">Read the scene ↗</a></figcaption>
+      </figure>
+      <h2>One number for the wind</h2>
+      <p>The wind in this field is a single number. It starts at zero, rises to one over three seconds, takes five seconds to swing back to minus one, then spends four seconds settling down. Twelve seconds in all. Now we can start again.</p>
+      <p>The string turns four degrees for each unit of wind. The kite turns another nine around the knot. Blip’s scarf gets ten. They move together, but the loose end of the scarf travels farther than the flowers at Blip’s feet.</p>
+      <p>There’s a small exception. About five seconds in, Blip looks away from the kite and waves at you. That paw has a clock of its own.</p>
+      <h2>What goes in the file?</h2>
+      <p>Open <a href={hill.src}>the meadow on its own</a>. The page goes away and the wind keeps blowing. The TypeScript ran when the site was built. By the time the file reaches your browser, the rotations and offsets are CSS keyframes inside the SVG.</p>
+      <p>The sky behind the scene belongs to the page. The meadow itself is transparent above the hills, so you can give it a different sky. Try switching between light and dark at the top of this page. The sun trades places with a crescent moon inside the same file.</p>
+      <h2>Where to put the hinge</h2>
+      <div class="pair">
+        <a href="/examples/skywhale"><img width="480" height="360" src={whale.src} alt={whale.desc} />The cloud ferry ↗</a>
+        <a href="/examples/starfishing"><img width="480" height="360" src={cat.src} alt={cat.desc} />Star fishing ↗</a>
+      </div>
+      <p>On the cloud ferry, the rabbit’s basket hangs from a point under the whale. Move the whale and everything comes along for the ride. Rock the basket and only the passenger gets seasick.</p>
+      <p>The cat has the opposite problem. As the rod tips up, the fishing line wants to turn with it. Give the line an equal turn in the other direction and it hangs straight down. Shorten it at the same time and up comes a star.</p>
+      <p>That’s my favorite part of making these scenes in code. Once you’ve decided what’s attached to what, a single moving number can tell a whole little story.</p>
+      <p><a href="/#start">Try the spinning daisy →</a></p>
+    </article>
+  </main>
+  <footer class="wrap foot"><a href="/">svjeez</a><nav aria-label="Footer"><a href="/examples">Examples</a><a href="/packages">Packages</a><a href={REPO}>GitHub</a></nav></footer>
+</Base>
+<style>
+  article { padding-top:clamp(2rem,6vw,5rem); font-size:clamp(1.04rem,1.5vw,1.2rem); line-height:1.7; }
+  article > :not(figure) { max-width: 43rem; margin-inline:auto; }
+  h1 { font-size:clamp(2.6rem,6vw,4.6rem); }
+  h2 { font-size:clamp(1.75rem,4vw,2.4rem); margin-top:2.4rem; }
+  p { margin-top:1.1rem; }
+  figure { margin-block:2rem; }
+  figure :global(img) { background:linear-gradient(light-dark(#daf3ff,#14243e),light-dark(#f8fcf1,#283d60)); border-radius:.8rem; }
+  figcaption { text-align:center; font: .85rem/1.8 var(--mono); margin-top:.7rem; }
+  .pair { display:grid;grid-template-columns:1fr 1fr; gap:1rem; font-weight:650; margin-block:1.6rem; }
+  .pair img { width:100%;height:auto;border-radius:.6rem;margin-bottom:.5rem; }
+</style>

@@ -1,335 +1,109 @@
 ---
+import "../styles/meadow.css";
+import { getScene } from "@svjeez/astro/scene";
 import { Code } from "astro:components";
-import board from "../scenes/board/board.film.ts?svjeez";
-import film from "../scenes/film";
-import flowchartTall from "../scenes/flowchart-tall";
-import charts from "@examples/charts/index.ts";
-import code from "@examples/code/index.ts";
-import epicycles from "@examples/epicycles/index.ts";
-import globe from "@examples/globe/index.ts";
-import icons from "@examples/icons/index.ts";
-import lanes from "@examples/lanes/index.ts";
-import layout from "@examples/layout/index.ts";
-import math from "@examples/math/index.ts";
-import paint from "@examples/paint/index.ts";
-import readmeBasic from "@examples/readme/basic.ts";
-import readmeLoops from "@examples/readme/loops.ts";
-import sequence from "@examples/sequence/index.ts";
-import state from "@examples/state/index.ts";
-import type from "@examples/type/index.ts";
-import mermaidFlowchart from "@examples/mermaid-types/flowchart.ts";
-import mermaidPie from "@examples/mermaid-types/pie.ts";
-import mermaidRadar from "@examples/mermaid-types/radar.ts";
-import mermaidSequence from "@examples/mermaid-types/sequence.ts";
-import mermaidXychart from "@examples/mermaid-types/xychart.ts";
-import DayNight from "../components/DayNight.astro";
-import Hero from "../components/Hero.astro";
-import Window from "../components/Window.astro";
+import cache from "@examples/cache/index.ts";
+import eviction from "@examples/eviction/index.ts";
+import waterfall from "@examples/waterfall/index.ts";
+import CopyIcon from "../components/CopyIcon.astro";
+import LiveScene from "../components/LiveScene.astro";
 import Base from "../layouts/Base.astro";
-import { hero, heroFile } from "../hero";
-import { live } from "../live";
-import { facts, kb } from '../proof';
-import type { FileFacts } from '../proof';
 import { REPO } from "../links";
+import { live } from "../live";
+import { kb } from "../proof";
+import daisy from "../scenes/daisy";
+import source from "../scenes/daisy.ts?raw";
+import Meadow from "../components/Meadow.astro";
+import meadow from "../scenes/meadow";
 import { shikiTheme } from "../styles/code";
 
-const TILE = [504, 340] as const;
-
-const s = {
-  reel: live(film),
-  board: live(board),
-  pipeline: live(mermaidFlowchart),
-  pipelineTall: live(flowchartTall),
-  handshake: live(sequence),
-  handshakeTall: live(mermaidSequence),
-  explainer: live(code),
-  recording: live(state),
-  metrics: live(charts),
-  dayNight: live(layout),
-  agents: live(lanes),
-  agentsTall: live(lanes),
-  whereReadme: live(readmeBasic),
-  whereDocs: live(readmeLoops),
-};
-
-const pkg = (name: string) => `${REPO}/tree/main/packages/${name}`;
-
-const tiles = {
-  math: [
-    {
-      name: "math",
-      scene: live(math),
-      title: "math.ts",
-      cost: 20,
-      label: "Equations",
-      from: "@svjeez/math",
-      href: pkg("math"),
-    },
-    {
-      name: "epicycles",
-      scene: live(epicycles),
-      title: "epicycles.ts",
-      cost: 20,
-      label: "Series",
-      from: "@svjeez/math",
-      href: pkg("math"),
-    },
-  ],
-  data: [
-    {
-      name: "xychart",
-      scene: live(mermaidXychart),
-      title: "xychart.mmd",
-      cost: 10,
-      label: "Charts",
-      from: "@svjeez/mermaid",
-      href: pkg("mermaid"),
-    },
-    {
-      name: "pie",
-      scene: live(mermaidPie),
-      title: "pie.mmd",
-      cost: 10,
-      label: "Pie charts",
-      from: "@svjeez/mermaid",
-      href: pkg("mermaid"),
-    },
-    {
-      name: "radar",
-      scene: live(mermaidRadar),
-      title: "radar.mmd",
-      cost: 10,
-      label: "Radar charts",
-      from: "@svjeez/mermaid",
-      href: pkg("mermaid"),
-    },
-  ],
-} as const;
-
-const more = [
-  {
-    name: "icons",
-    scene: live(icons),
-      title: "icons.ts",
-    cost: 24,
-    label: "8,000 icons",
-    from: "@svjeez/icons",
-    href: pkg("icons"),
-  },
-  {
-    name: "paint",
-    scene: live(paint),
-      title: "paint.ts",
-    cost: 17,
-    label: "Paint",
-    from: "svjeez",
-    href: pkg("svjeez"),
-  },
-  {
-    name: "type",
-    scene: live(type),
-      title: "type.ts",
-    cost: 20,
-    label: "Google Fonts",
-    from: "@svjeez/fonts",
-    href: pkg("fonts"),
-  },
-] as const;
-
-const demo = `// board.film.ts, next to the app
-export default await film(serve({ selector: "#root" }), async ({ page, snap }) => {
-  await page.keyboard.press("ControlOrMeta+k");
-  await snap("palette", { duration: 0.35 });
-  await part("query").fill("new iss");
-  await snap("narrowed", { duration: 0.4 });
-  await part("cmd-new-issue").click();
-  await snap("dialog", { duration: 0.3 });
-  await part("title").fill("Save drafts offline");
-  await snap("titled", { duration: 1.1 });
-  await part("create").click();
-  await snap("created", { duration: 0.6 });
-}, { cursor: true });`;
-
-const adaptive = `const theme = tokens({
-  light: { background: "#FFFFFF" },
-  dark: { background: "#090A0C" },
-});
-
-shape({ geometry: canvas.rect,
-  fill: theme.background })`;
-
-const start = `npm i svjeez
-npx svjeez dev scene.ts
-npx svjeez check scene.ts
-npx svjeez svg scene.ts --out scene.svg`;
-
-const geo = live(globe);
-
-const files = new Map<string, FileFacts>(
-  [...Object.values(s), ...tiles.math.map((tile) => tile.scene), ...tiles.data.map((tile) => tile.scene), geo, ...more.map((tile) => tile.scene)].map(
-    (scene) => [scene.src, facts(scene)],
-  ),
-);
-
-files.set(heroFile.src, heroFile);
-
-const total = (field: "gzip" | "script") => [...files.values()].reduce((sum, file) => sum + file[field], 0);
+const install = `npm i ${new URL("/svjeez.tgz", Astro.site)} tsx`;
+const hill = getScene(meadow);
+const flower = getScene(daisy);
+const picks = [
+  { name: "cache", scene: live(cache) },
+  { name: "eviction", scene: live(eviction) },
+  { name: "waterfall", scene: live(waterfall) },
+];
 ---
 
-<Base
-  title="svjeez · write motion in TypeScript, ship it as one SVG"
-  description="Write motion in TypeScript. Ship it as one SVG file."
-  share={{
-    title: "svjeez: write motion in TypeScript, ship it as one SVG",
-    description: "Write motion in TypeScript and compile it to one SVG file. No player, no JavaScript.",
-  }}
-  class="home"
->
+<Base title="svjeez · Make SVGs move" description="Write an animation in TypeScript and ship it as a single SVG. It plays in an image tag without a JavaScript player." class="meadow">
   <main>
-    <Hero />
-
-    <section class="wrap sec g" id="reel">
-      <h2 class="c1-12 xl"><a class="anchor" href="#reel">{film.duration} seconds, one svg</a></h2>
-      <p class="sub c1-8">An agent adds an approval gate to a release diagram. The film is one compiled .svg, {kb(s.reel.gzip)} gzipped, in an <code>&lt;img&gt;</code> tag. <a href="/video">Watch on /video →</a></p>
-      <figure class="c1-12"><Window scene={s.reel} size={[1280]} title="film.svg" cost={60} name="film" /></figure>
+    <section class="sky">
+      <div class="wrap intro">
+        <h1>Make SVGs<br /><em>move.<svg aria-hidden="true" viewBox="0 0 280 24"><path d="M4 18Q116 -1 271 12Q277 13 277 16Q143 10 7 24Z"/></svg></em></h1>
+        <p>Write an animation in TypeScript. Ship a single SVG that plays in an <code>&lt;img&gt;</code> tag, with zero JavaScript.</p>
+        <div class="actions">
+          <a href="#start">Get started
+            <svg aria-hidden="true" viewBox="0 0 38 32" width="33" height="29" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5">
+              <path d="M3 4Q26 0 27 26M17 17L27 28L35 17" />
+            </svg></a>
+          <button data-copy={install} aria-label="Copy npm install command" title={install}><code>Copy install</code><CopyIcon /><span role="status"></span></button>
+        </div>
+      </div>
+      <div class="panorama">
+        <Meadow scene={hill} />
+      </div>
     </section>
-
-    <section class="wrap sec g" id="film">
-      <h2 class="c1-12 xl"><a class="anchor" href="#film">Film your real app</a></h2>
-      <p class="sub c1-8">Script the clicks. <a href={pkg("dom")}>@svjeez/dom</a> turns them into one SVG.</p>
-      <figure class="c1-8"><Window scene={s.board} size={[800]} title="board.film.ts" cost={40} name="board" /></figure>
-      <Code class="code side c9-12" code={demo} lang="ts" theme={shikiTheme} />
-    </section>
-
-    <div class="tint">
-      <section class="wrap sec g" id="explain">
-        <h2 class="c1-12 xl"><a class="anchor" href="#explain">Code, diagrams and math that move</a></h2>
-        <p class="sub c1-8"><a href={pkg("code")}>Code</a> types itself. <a href={pkg("mermaid")}>Mermaid</a> and <a href={pkg("diagrams")}>diagrams</a> draw in order. <a href={pkg("math")}>Equations</a> rearrange.</p>
-        <div class="big c1-12">
-          <Window scene={s.pipeline} size={[1032, 300]} title="flowchart.mmd" class="wide" cost={44} name="flowchart" />
-          <Window scene={s.pipelineTall} size={[358]} title="flowchart.mmd" class="tall" cost={30} name="flowchart" />
-        </div>
-        <div class="big c1-12">
-          <Window scene={s.handshake} size={[1032, 360]} title="sequence.ts" class="wide" cost={30} name="sequence" />
-          <Window scene={s.handshakeTall} size={[358]} title="sequence.mmd" class="tall" cost={30} name="sequence" />
-        </div>
-        <figure class="c1-6"><Window scene={s.explainer} size={TILE} title="code.ts" cost={12} name="code" /></figure>
-        <figure class="c7-12"><Window scene={s.recording} size={TILE} title="state.ts" cost={28} name="state" /></figure>
-        <div class="wall c1-12">
-          {
-            tiles.math.map((tile) => (
-              <figure class="tile">
-                <Window scene={tile.scene} size={TILE} title={tile.title} cost={tile.cost} name={tile.name} />
-                <figcaption>
-                  <b>{tile.label}</b> <a href={tile.href}>{tile.from}</a>
-                </figcaption>
-              </figure>
-            ))
-          }
-        </div>
-      </section>
+    <div class="wrap credit">
+      <a href={hill.src} download="meadow.svg">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>
+        meadow.svg
+      </a>
+      <span>{kb(hill.gzip)} gzipped</span>
+      <a href="/story">How it works ↗</a>
     </div>
-
-    <section class="wrap sec g" id="data">
-      <h2 class="c1-12 xl"><a class="anchor" href="#data">Charts and maps from your data</a></h2>
-      <p class="sub c1-8"><code>svjeez svg scene.ts --params data.json</code></p>
-      <div class="wall c1-12">
-        <figure class="tile strip">
-          <Window scene={s.metrics} size={[960]} title="charts.ts" cost={25} name="charts" />
-          <figcaption>
-            <b>Charts</b> <a href={pkg("charts")}>@svjeez/charts</a>
-          </figcaption>
-        </figure>
-        <figure class="tile strip">
-          <Window scene={geo} size={[960]} title="globe.ts" cost={20} name="globe" />
-          <figcaption>
-            <b>Maps</b> <a href={pkg("geo")}>@svjeez/geo</a>
-          </figcaption>
-        </figure>
+    <section class="wrap collection">
+      <div class="section-head">
+        <h2>Made with svjeez</h2>
+        <a href="/examples">All examples <span aria-hidden="true">→</span></a>
       </div>
-      <div class="wall small c1-12">
-        {
-          tiles.data.map((tile) => (
-            <figure class="tile">
-              <Window scene={tile.scene} size={TILE} title={tile.title} cost={tile.cost} name={tile.name} />
-              <figcaption>
-                <b>{tile.label}</b> <a href={tile.href}>{tile.from}</a>
-              </figcaption>
-            </figure>
-          ))
-        }
+      <p class="reel-link">Three scenes about one map request. <a href="/video">Watch them together in the demo reel ↗</a></p>
+      <div class="picks">
+        {picks.map(({ name, scene }) => (
+          <figure>
+            <a href={`/examples/${name}`}>
+              <div class="frame"><LiveScene scene={scene} cost={25} alt={scene.desc || scene.title} /></div>
+              <h3>{scene.title} <span aria-hidden="true">↗</span></h3>
+            </a>
+            <a class="file" href={scene.src} download={name+".svg"}>{name}.svg · {kb(scene.gzip)} gzipped ↓</a>
+          </figure>
+        ))}
       </div>
     </section>
-
-    <section class="wrap sec g" id="light-dark">
-      <h2 class="c1-12"><a class="anchor" href="#light-dark">Light and dark in one file</a></h2>
-      <div class="stagewrap c1-8">
-        <DayNight scene={s.dayNight} size={[704, 396]} title="layout.ts" alt={s.dayNight.desc} />
-      </div>
-      <Code class="code side c9-12" code={adaptive} lang="ts" theme={shikiTheme} />
-    </section>
-
-    <section class="wrap sec g" id="where">
-      <h2 class="c1-12"><a class="anchor" href="#where">Plays anywhere an image does</a></h2>
-      <p class="sub c1-8">Need a video? <code>svjeez video</code>.</p>
-      <figure class="c1-6"><Window scene={s.whereReadme} size={[328, 264]} title="README.md" cost={8} name="readme" bar={36} /><h3>READMEs</h3></figure>
-      <figure class="c7-12"><Window scene={s.whereDocs} size={[328, 264]} title="Docs" cost={4} name="docs" bar={36} /><h3>Docs and blogs</h3></figure>
-    </section>
-
-    <div class="tint">
-      <section class="wrap sec g" id="agents">
-        <h2 class="c1-12"><a class="anchor" href="#agents">Your agent can write it</a></h2>
-        <p class="sub c1-8"><code>npx svjeez skill --install</code></p>
-        <div class="big c1-12">
-          <Window scene={s.agents} size={[1032, 560]} title="lanes.ts" class="wide" cost={52} name="agents" />
-          <Window scene={s.agentsTall} size={[358]} title="lanes.ts" class="tall" cost={40} name="agents" />
+    <section class="wrap" id="start">
+      <h2>Give a daisy a spin.</h2>
+      <p>Use Node 22+ and install the same build that made this page. The npm registry version uses an older API.</p>
+      <div class="export install"><button data-copy><code>{install}</code><CopyIcon /><span role="status"></span></button></div>
+      <p>Save this as <code>scene.ts</code>. Try changing the petal count from 10 to 6.</p>
+      <div class="desk">
+        <div class="editor">
+          <div class="bar">scene.ts<button data-copy aria-label="Copy scene code"><CopyIcon /><span role="status"></span></button></div>
+          <Code code={source.trim()} lang="ts" theme={shikiTheme} />
         </div>
-      </section>
-    </div>
-
-    <section class="wrap sec g" id="more">
-      <h2 class="c1-12"><a class="anchor" href="#more">And more</a></h2>
-      <div class="wall small c1-12">
-        {
-          more.map((tile) => (
-            <figure class="tile">
-              <Window scene={tile.scene} size={TILE} title={tile.title} cost={tile.cost} name={tile.name} />
-              <figcaption>
-                <b>{tile.label}</b> <a href={tile.href}>{tile.from}</a>
-              </figcaption>
-            </figure>
-          ))
-        }
-      </div>
-    </section>
-
-    <section class="wrap close" id="start">
-      <h2><a class="anchor" href="#start">Get started</a></h2>
-      <p class="tally">This page: <b>{files.size}</b> SVGs, <b>{Math.round(total("gzip") / 1024)} KB</b> gzipped, <b>{total("script")}</b> bytes of JavaScript.</p>
-      <div class="ways">
-        <div class="way">
-          <h3>By hand</h3>
-          <pre class="code">{start}</pre>
-          <p>Plugs into <a href={pkg("vite")}>Vite</a> and <a href={pkg("astro")}>Astro</a>.</p>
-        </div>
-        <div class="way">
-          <h3>With your agent</h3>
-          <pre class="code">npx svjeez skill --install</pre>
+        <div class="result">
+          <div class="bar">scene.svg<a href={flower.src} download="scene.svg" aria-label="Download scene.svg">↓</a></div>
+          <img class="scene" src={flower.src} width={flower.width} height={flower.height} alt="A smiling daisy with spinning coral petals." />
         </div>
       </div>
-      <p class="more"><a class="btn primary" href={`${REPO}/tree/main/examples`}>See examples</a><a class="btn" href={REPO}>GitHub</a></p>
-      <aside class="fine" id="fine-print" aria-labelledby="fine-print-title">
-        <h3 id="fine-print-title">Requirements</h3>
-        <ul>
-          <li>Node 22+ or Bun. On Node, install <code>tsx</code>.</li>
-          <li>Filming and frames need <code>playwright-core</code> and Chromium.</li>
-                  </ul>
-      </aside>
+      <div class="export"><button data-copy><code>npx svjeez svg scene.ts --out scene.svg</code><CopyIcon /><span role="status"></span></button><a href={REPO + "#quick-start"}>Read the guide ↗</a></div>
     </section>
   </main>
-
-  <footer class="wrap foot">
-    <p>MIT licensed.</p>
-    <nav aria-label="Footer"><a href={`${REPO}/tree/main/examples`}>Examples</a><a href={REPO}>GitHub</a><a href="https://www.npmjs.com/package/svjeez">npm</a></nav>
+  <footer class="wrap">
+    <a href="/" class="signature"><img src="/favicon.svg" width="30" height="30" alt="" />svjeez</a>
+    <nav aria-label="Footer"><a href="/story">Making the meadow</a><a href="/video">Demo reel</a><a href="/packages">Packages</a><a href="https://www.npmjs.com/package/svjeez">npm</a><a href={REPO}>GitHub</a></nav>
   </footer>
 </Base>
+
+<script>
+  import { copy } from "../scripts/copy";
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+    const fallback = button.dataset.copy
+      ? document.querySelector(".install code")
+      : button.querySelector("code") ?? button.closest(".editor")?.querySelector("pre");
+    const say = button.querySelector<HTMLElement>('[role="status"]');
+    if (fallback && say) {
+      button.addEventListener("click", () => copy(button, button.dataset.copy || fallback.textContent, { say, fallback }));
+    }
+  }
+</script>

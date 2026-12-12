@@ -1,6 +1,10 @@
 import { required } from "./required.ts";
 import { getScene } from "@svjeez/astro/scene";
 import type { SceneImage, SceneSource } from "@svjeez/astro/scene";
+import checkout from "@examples/checkout/index.ts";
+import cache from "@examples/cache/index.ts";
+import waterfall from "@examples/waterfall/index.ts";
+import eviction from "@examples/eviction/index.ts";
 import charts from "@examples/charts/index.ts";
 import clips from "@examples/clips/index.ts";
 import code from "@examples/code/index.ts";
@@ -18,6 +22,9 @@ import math from "@examples/math/index.ts";
 import morph from "@examples/morph/index.ts";
 import paint from "@examples/paint/index.ts";
 import sequence from "@examples/sequence/index.ts";
+import snailmail from "@examples/snailmail/index.ts";
+import skywhale from "@examples/skywhale/index.ts";
+import starfishing from "@examples/starfishing/index.ts";
 import springs from "@examples/springs/index.ts";
 import state from "@examples/state/index.ts";
 import type from "@examples/type/index.ts";
@@ -34,6 +41,10 @@ export type Span = 4 | 5 | 6 | 7;
 
 /** Every example on the site, by its folder name in `examples/`: the id its page, card and source link go by. */
 const SCENES = {
+  checkout,
+  cache,
+  waterfall,
+  eviction,
   charts,
   clips,
   code,
@@ -51,6 +62,9 @@ const SCENES = {
   morph,
   paint,
   sequence,
+  snailmail,
+  skywhale,
+  starfishing,
   springs,
   state,
   type,
@@ -60,11 +74,20 @@ export type ExampleName = keyof typeof SCENES;
 
 const ROWS: ReadonlyArray<ReadonlyArray<readonly [ExampleName, Span]>> = [
   [
+    ["checkout", 7],
+    ["code", 5],
+  ],
+  [
+    ["cache", 4],
+    ["eviction", 4],
+    ["waterfall", 4],
+  ],
+  [
     ["globe", 7],
     ["charts", 5],
   ],
   [
-    ["code", 4],
+    ["sequence", 4],
     ["math", 4],
     ["state", 4],
   ],
@@ -73,10 +96,14 @@ const ROWS: ReadonlyArray<ReadonlyArray<readonly [ExampleName, Span]>> = [
     ["lanes", 7],
   ],
   [
-    ["sequence", 4],
-    ["layout", 4],
-    ["icons", 4],
+    ["snailmail", 4],
+    ["skywhale", 4],
+    ["starfishing", 4],
   ],
+];
+
+// Keep original studies accessible by their existing URLs and out of the featured rotation.
+const STUDIES: ReadonlyArray<ReadonlyArray<readonly [ExampleName, Span]>> = [
   [
     ["epicycles", 6],
     ["paint", 6],
@@ -95,6 +122,10 @@ const ROWS: ReadonlyArray<ReadonlyArray<readonly [ExampleName, Span]>> = [
     ["escapement", 4],
     ["geometry", 4],
   ],
+  [
+    ["layout", 6],
+    ["icons", 6],
+  ],
 ];
 
 /**
@@ -111,22 +142,28 @@ export interface Example {
   readonly moment?: number;
 }
 
-export const examples: ReadonlyArray<Example> = ROWS.flat().map(([name, span]) => ({
-  name,
-  span,
-  scene: getScene(SCENES[name], { posters: { widths: POSTER_WIDTHS, quality: 0.85 } }),
-  moment: MOMENTS[name],
-}));
+const cards = (rows: typeof ROWS): ReadonlyArray<Example> =>
+  rows.flat().map(([name, span]) => ({
+    name,
+    span,
+    scene: getScene(SCENES[name], { posters: { widths: POSTER_WIDTHS, quality: 0.85 } }),
+    moment: MOMENTS[name],
+  }));
+
+export const gallery = cards(ROWS);
+const studies = cards(STUDIES);
+export const examples = [...gallery, ...studies];
 
 /** The example with this name, and its neighbors in the gallery's order (wrapping around). */
 export const example = (name: string) => {
-  const i = examples.findIndex((example) => example.name === name);
+  const collection = gallery.some((item) => item.name === name) ? gallery : studies;
+  const i = collection.findIndex((example) => example.name === name);
 
   if (i < 0) {
     throw new Error(`No example is called ${name}.`);
   }
 
-  const at = (j: number) => required(examples[(j + examples.length) % examples.length]);
+  const at = (j: number) => required(collection[(j + collection.length) % collection.length]);
 
   return { ...at(i), prev: at(i - 1), next: at(i + 1) };
 };

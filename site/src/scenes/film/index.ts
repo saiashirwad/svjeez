@@ -1,123 +1,121 @@
-import { ease, enter, exit, group, line, rect, scene, shape, span, text, track } from "svjeez";
-import type { Vec } from "svjeez";
-import { edit } from "./editing";
-import { fonts, reverse, theme } from "./ink";
-import { commit, pipeline, route, signOff, stations } from "./pipeline";
-import { embedded, publish } from "./publish";
-import { direct, stages } from "./release";
+import {
+  circle,
+  ease,
+  enter,
+  exit,
+  group,
+  line,
+  mix,
+  rect,
+  scene,
+  sequence,
+  shape,
+  span,
+  text,
+  track,
+} from "svjeez";
+import { requests } from "../../../../examples/cache/index.ts";
+import { files } from "../../../../examples/eviction/index.ts";
+import { timing } from "../../../../examples/waterfall/index.ts";
+import { theme as t } from "../../../../examples/colors.ts";
+import { geist } from "../../../../examples/fonts/faces.ts";
 
-const width = 1280;
-const height = 720;
-const desk: Vec = [120, 414];
-const page: Vec = [120, 260];
-
-const insert = span(6.9, 0.5);
-const reroute = span(insert.end + 0.32, 0.8);
-const approach = span(reroute.end + 0.9, 1.8);
-const inspect = span(approach.end + 0.8, 0.8);
-const signed = span(inspect.end + 1.05, 0.3);
-const confirm = span(signed.end + 0.28, 0.4);
-const wide = span(confirm.end + 1.1, 0.72);
-const deploy = span(wide.end + 0.2, 1.65);
-const build = span(deploy.end + 1.15, 0.32);
-const place = span(build.end + 2.65, 0.55);
-const proof = span(place.end + 1.65, 1.12);
-const restore = span(proof.end + 1.4, 0.9);
-const duration = Math.ceil(restore.end + 1.4);
-
-const journey = route(stages);
-const progress = track(0)
-  .to(journey.position.preview, span(2.1, 1.5), { curve: ease.inOut })
-  .to(journey.position.approval, approach, { curve: ease.inOut })
-  .to(1, deploy, { curve: ease.inOut });
-
-// Frame the approval station when the revision stops there.
-const [gateX, gateY] = stations.approval;
-const zoom = 2.65;
-const closeUp: Vec = [700 - zoom * gateX, 402 - zoom * gateY];
-const move = { curve: ease.inOut };
-const camera = {
-  origin: "own",
-  offset: track<Vec>(desk).to(closeUp, inspect, move).to(page, wide, move),
-  scale: track(1).to(zoom, inspect, move).to(1, wide, move),
-} as const;
-
-const label = { font: "mono", size: 22, fill: theme.muted, anchor: "baseline-left" } as const;
-
-// A still of the edit and its consequence, both settled and legible without playing the film.
-const still = approach.end + 0.24;
-
+const chapters = [
+  {
+    start: 0,
+    length: 8.5,
+    label: "01   /   Routing",
+    title: ["Which way", "does it go?"],
+    art: requests,
+    ink: t.magenta,
+  },
+  {
+    start: 8.5,
+    length: 7,
+    label: "02   /   Eviction",
+    title: ["Which file", "stays?"],
+    art: files,
+    ink: t.blue,
+  },
+  {
+    start: 15.5,
+    length: 7,
+    label: "03   /   Latency",
+    title: ["How much", "faster?"],
+    art: timing,
+    ink: t.orange,
+  },
+] as const;
+const duration = 22.5;
 export default scene(
   {
-    fonts,
-    size: [width, height],
+    size: [1280, 720],
     duration,
-    theme,
     loop: false,
-    still,
-    title: "The approval gate",
-    desc: `An agent adds approval to a TypeScript release diagram. Commit ${commit} passes preview, waits at the gate, and moves to production when Mara approves. The same diagram is compiled with svjeez and embedded in a README in light and dark.`,
+    still: 6.95,
+    theme: t,
+    fonts: { sans: geist },
+    title: "The second request",
+    desc: "A map takes a shortcut on its second visit. Follow the request, look inside a three-slot cache, then compare the load times.",
   },
-  (canvas) =>
-    group([
-      shape({ geometry: canvas.rect, fill: theme.paper }),
-      group({ motion: exit(span(3.75, 0.24)) }, [
-        text({ ...label, at: [84, 118], anchor: "top-left" }, "$ claude"),
-        shape({
-          geometry: line([0, -10], [11, 0], [0, 10]),
-          at: [84, 182],
-          stroke: { paint: theme.signal, width: 4, join: "round", cap: "round" },
-        }),
-        text(
+  (c) => [
+    shape({ geometry: c.rect, fill: t.background }),
+    shape({ geometry: rect(444, 720), fill: t.surface }),
+    chapters.map(({ start, length, title, art, ink, label }, i) =>
+      sequence({ when: span(start, length) }, [
+        group(
           {
-            weight: 600,
-            size: 49,
-            letterSpacing: -1.9,
-            at: [120, 199],
-            anchor: "baseline-left",
-            fill: theme.type,
+            motion: [
+              i > 0 && enter(span(0, 0.3), { from: { offset: [0, 12] } }),
+              i < 2 && exit(span(length - 0.32, 0.3)),
+            ],
           },
-          "Add approval before production.",
+          [
+            text({ at: [52, 93], size: 24, weight: 600, anchor: "left", fill: t.text }, label),
+            title.map((row, j) =>
+              text(
+                { at: [50, 304 + 68 * j], anchor: "left", size: 56, weight: 600, fill: t.text },
+                row,
+              ),
+            ),
+            group({ at: [468, 72], scale: 1.28, origin: "own" }, art),
+            // Folded map with the current leg of the trip drawn over it.
+            group({ at: [56, 532] }, [
+              shape({ geometry: rect(320, 112, { radius: 12 }), fill: mix(t.surface, ink, 0.12) }),
+              [106, 212].map((x) =>
+                shape({
+                  geometry: line([x, 0], [x, 112]),
+                  stroke: { paint: mix(ink, t.text, 0.3), width: 1, dash: [5, 6] },
+                }),
+              ),
+              shape({
+                geometry: line([24, 83], [85, 36], [159, 72], [234, 26], [295, 55]),
+                stroke: { paint: ink, width: 6, cap: "round", join: "round" },
+                draw: track(0).to(1, span(0.28, 1.4)),
+              }),
+              (
+                [
+                  [24, 83],
+                  [295, 55],
+                ] as const
+              ).map((at, j) =>
+                shape({
+                  geometry: circle(9),
+                  at,
+                  fill: t.text,
+                  motion: enter(span(j ? 1.6 : 0.18, 0.2)),
+                }),
+              ),
+            ]),
+          ],
         ),
       ]),
-      group({ motion: [enter(span(4.05, 0.32)), exit(span(inspect.start - 0.33, 0.28))] }, [
-        text({ ...label, at: [84, 96], anchor: "top-left" }, "release.ts"),
-        group({ at: [84, 122] }, edit(insert)),
-      ]),
-      group({ clip: canvas.rect }, [
-        group(camera, [
-          pipeline(stages, {
-            progress,
-            rail: track(route(direct).rail).to(journey.rail, reroute, move),
-            gateOpacity: track(0).to(1, span(reroute.end - 0.16, 0.28)),
-            gateMark: signOff(confirm),
-          }),
-          text(
-            {
-              ...label,
-              size: 17,
-              at: [gateX, gateY + 88],
-              anchor: "baseline",
-              motion: [enter(signed), exit(span(wide.start - 0.24, 0.2))],
-            },
-            "@mara",
-          ),
-        ]),
-      ]),
-      publish(build, place),
-      // The two prints are in register: only the paper and ink change at the wipe.
-      group(
-        {
-          clip: track(rect(0, height))
-            .to(canvas.rect, proof, move)
-            .to(rect(0, height), restore, move),
-          opacity: track(0).set(1, span(proof.start)).set(0, span(restore.end)),
-        },
-        [
-          shape({ geometry: canvas.rect, fill: reverse.paper }),
-          group({ at: page }, pipeline(stages, { ink: reverse })),
-          embedded(reverse),
-        ],
-      ),
-    ]),
+    ),
+    shape({
+      geometry: rect(1280, 7),
+      origin: "at",
+      scale: track([0, 1] as const).to([1, 1], span(0, duration), { curve: ease.linear }),
+      fill: t.blue,
+    }),
+  ],
 );

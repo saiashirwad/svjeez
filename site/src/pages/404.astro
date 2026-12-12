@@ -2,7 +2,6 @@
 import lost from "../scenes/lost";
 import Window from "../components/Window.astro";
 import Base from "../layouts/Base.astro";
-import { REPO } from "../links";
 import { live } from "../live";
 
 const lostScene = live(lost);
@@ -15,6 +14,6 @@ const lostScene = live(lost);
       <Window class="wide" scene={lostScene} size={[1056, 432]} title="404.ts" cost={40} name="404" />
       <Window class="tall" scene={lostScene} size={[358, 320]} title="404.ts" cost={30} name="404" />
     </div>
-    <p class="more"><a class="btn primary" href="/">Home</a><a class="btn" href={`${REPO}/tree/main/examples`}>See examples</a></p>
+    <p class="more"><a class="btn primary" href="/">Home</a><a class="btn" href="/examples">See examples</a></p>
   </main>
 </Base>

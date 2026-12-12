@@ -4,12 +4,12 @@ import type { Curve, Paint, SceneElement, Span, Track, Vec, Child, Layer, Layers
 
 /** Blip's own colors, the same in light and dark. */
 export const BLIP = {
-  yellow: "#FFC21A",
-  belly: "#F2A900",
-  stem: "#E3A100",
-  cheek: "#FF8C6B",
-  ink: "#26262A",
-  foot: "#F08A00",
+  yellow: "#FFCA36",
+  belly: "#F4AA23",
+  stem: "#C47416",
+  cheek: "#FF8054",
+  ink: "#312338",
+  foot: "#D27119",
 } as const;
 
 /** Where the feet meet the ground, in Blip's own units, so a squash or a pop pivots about them. */
@@ -21,17 +21,10 @@ export const BULB: Vec = [104, 38];
 /** The antenna stem runs up under the bulb, so the bulb can travel 6 units either way without showing the stem's end. */
 const stem = path.parse("M104 60V36");
 
-export const body = path.parse(
-  "M38 150C38 94 68 60 104 60S170 94 170 150C170 158 165 162 157 162H51C43 162 38 158 38 150Z",
+const body = path.parse(
+  "M38 134C38 93 67 60 104 60S170 93 170 134Q170 162 139 162H69Q38 162 38 134Z",
 );
-
-export const belly = path.parse(
-  "M38 150C38 158 43 162 51 162H157C165 162 170 158 170 150C170 146 170 143 169 140C160 148 150 150 104 150S48 148 39 140C38 143 38 146 38 150Z",
-);
-
-export const smile = path.parse("M97 124Q104 131 111 124");
-
-const EYES = [84, 124] as const;
+const EYES = [81, 127] as const;
 
 const rest: Vec = [0, 0];
 
@@ -62,6 +55,7 @@ const blinking = (blinks: ReadonlyArray<number>, from: number, to: number): Trac
   }, track(from));
 
 export interface BlipProps {
+  readonly mood?: "happy" | "lost";
   /** Times each blink starts. A blink takes a quarter of a second. */
   readonly blinks?: ReadonlyArray<number>;
   /** Moves the whole blip about its middle: hops, bobs and rocks. */
@@ -80,6 +74,7 @@ export interface BlipProps {
 
 /** Blip, the svjeez mascot, in its own units: 208 wide, feet on the ground at `GROUND`. */
 export const blip = ({
+  mood = "happy",
   blinks = [],
   body: moves,
   stretch,
@@ -99,29 +94,31 @@ export const blip = ({
           [feet.left, feet.right].map((motion, i) =>
             shape({
               key: `foot${i}`,
-              geometry: ellipse(12, 6),
-              at: [required(EYES[i]), 162],
+              geometry: ellipse(14, 9),
+              at: [required(EYES[i]), 160],
               fill: BLIP.foot,
               motion,
             }),
           ),
         ),
-      shape({ geometry: stem, stroke: { paint: BLIP.stem, width: 7, cap: "round" } }),
-      shape({
-        geometry: circle(9),
-        at: BULB,
-        fill: glow ?? BLIP.yellow,
-        motion: bulb && { offset: bulb.map(up) },
-      }),
+      shape({ geometry: stem, stroke: { paint: BLIP.stem, width: 6, cap: "round" } }),
+      group({ at: BULB, motion: bulb && { offset: bulb.map(up) } }, [
+        shape({ geometry: circle(11), fill: BLIP.belly }),
+        shape({ geometry: circle(9.5), at: [0, -1.5], fill: glow ?? BLIP.yellow }),
+      ]),
       shape({ geometry: body, fill: BLIP.yellow }),
-      shape({ geometry: belly, fill: BLIP.belly }),
-      [66, 142].map((x) =>
+      shape({
+        geometry: path.parse(
+          "M38 134Q38 162 69 162H139Q170 162 170 134C165 150 150 153 104 153S43 150 38 134Z",
+        ),
+        fill: BLIP.belly,
+      }),
+      [61, 147].map((x) =>
         shape({
           key: `cheek${x}`,
-          geometry: ellipse(9, 6),
-          at: [x, 124],
+          geometry: ellipse(10, 6),
+          at: [x, 128],
           fill: BLIP.cheek,
-          opacity: 0.55,
         }),
       ),
       group(
@@ -129,20 +126,28 @@ export const blip = ({
         EYES.map((x) =>
           group({ key: `eye${x}` }, [
             group({ opacity: open }, [
-              shape({ geometry: ellipse(7, 9), at: [x, 110], fill: BLIP.ink }),
-              shape({ geometry: circle(2.4), at: [x + 2, 106], fill: "#FFFFFF" }),
+              shape({ geometry: ellipse(7.5, 9.5), at: [x, 111], fill: BLIP.ink }),
+              shape({ geometry: circle(2.5), at: [x - 2, 106], fill: "#FFFFFF" }),
             ]),
             blinks.length > 0 &&
               shape({
-                geometry: ellipse(7.5, 1.6),
+                geometry: path.parse("M-7 2Q0 -5 7 2"),
                 at: [x, 112],
-                fill: BLIP.ink,
+                stroke: { paint: BLIP.ink, width: 4.5, cap: "round" },
                 opacity: shut,
               }),
           ]),
         ),
       ),
-      shape({ geometry: smile, stroke: { paint: BLIP.ink, width: 4.5, cap: "round" } }),
+      mood === "lost"
+        ? shape({
+            geometry: path.parse("M96 130Q100 123 104 128T112 126"),
+            stroke: { paint: BLIP.ink, width: 4.5, cap: "round" },
+          })
+        : shape({
+            geometry: path.parse("M95 124Q104 135 113 124"),
+            stroke: { paint: BLIP.ink, width: 4.5, cap: "round" },
+          }),
     ]),
   );
 };

@@ -1,0 +1,25 @@
+---
+import type { SceneImage } from "@svjeez/astro/scene";
+
+interface Props {
+  scene: SceneImage;
+}
+
+const { scene } = Astro.props;
+---
+
+<img
+  class="scene"
+  data-meadow
+  data-themed
+  src={`data:image/svg+xml,${encodeURIComponent(scene.svg)}`}
+  width={scene.width}
+  height={scene.height}
+  alt={scene.desc}
+/>
+
+<script>
+  import { follow } from "../scripts/follow";
+
+  document.querySelectorAll<HTMLImageElement>("img[data-meadow]").forEach(follow);
+</script>

@@ -24,6 +24,8 @@ const { scene, cost, scheme, manual, name, bar, alt, class: className, ...attrib
 
 <img
   class:list={["scene", className]}
+  src={scene.src}
+  loading="lazy"
   data-live={scene.src}
   data-light={scene.posters!.light.at(-1)!.src}
   data-dark={scene.posters!.dark.at(-1)!.src}

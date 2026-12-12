@@ -1,5 +1,5 @@
-import { group, shape, text, rect, span } from "svjeez";
-import type { SceneElement, Span, Child, StrokeProps } from "svjeez";
+import { circle, group, shape, text, rect, span, track } from "svjeez";
+import type { Color, SceneElement, Span, Child, StrokeProps } from "svjeez";
 
 import { SceneError } from "svjeez/render";
 import { layered } from "./layout/layered.ts";
@@ -25,6 +25,7 @@ import {
   partsOf,
   pop,
   schedule,
+  spanOf,
   sizeOf,
 } from "./kit.ts";
 import type { Diagram, EdgeDiagramOptions, EdgeId, Reveal } from "./kit.ts";
@@ -39,6 +40,12 @@ import type {
 export interface FlowchartOptions<N extends string = string> extends EdgeDiagramOptions {
   readonly direction?: Direction;
   readonly reveal?: Reveal<N>;
+  /** Ordered, non-overlapping cues. One ID holds attention, successive IDs trace directed edges. */
+  readonly focus?: ReadonlyArray<{
+    readonly when: Span;
+    readonly path: ReadonlyArray<N>;
+    readonly color?: Color;
+  }>;
 }
 
 export interface Flowchart<
@@ -221,6 +228,79 @@ export function flowchart<
 
   const handle = partsOf<Id | (keyof G & string) | EdgeId<E[number]>>(WHAT, parts);
 
+  const find = (from: string, to: string) => {
+    const line = lines.find((e) => e.from === from && e.to === to);
+
+    if (!line) {
+      throw new SceneError(`${WHAT} has no edge from "${from}" to "${to}".`);
+    }
+
+    return line;
+  };
+
+  const cues = (options.focus ?? []).map(({ when, path, color }, index, all) => {
+    const t = spanOf(when, `flowchart() focus cue ${index + 1}`);
+    const previous = all[index - 1];
+    if (previous && t.start < previous.when.start + previous.when.duration - 1e-9) {
+      throw new SceneError("Flowchart focus cues must be in time order and cannot overlap.");
+    }
+    if (!path.length) {
+      throw new SceneError("A focus path needs at least one node.");
+    }
+    const active = new Set<string>();
+    const hops: Array<Route> = [];
+    for (const [i, id] of path.entries()) {
+      active.add(known(id, ids, WHAT, "node", "focus"));
+      const from = path[i - 1];
+      if (from !== undefined) {
+        const edge = find(from, id);
+        if (edge.style?.line === "invisible") {
+          throw new SceneError(`Cannot focus the invisible edge "${from}->${id}".`);
+        }
+        hops.push(new Route([edge.points]));
+        active.add(edgeKey(from, id));
+      }
+    }
+    const fade = Math.min(0.18, t.duration / 4);
+    const enter = span(t.start, fade);
+    const exit = span(t.end - fade, fade);
+    const step = (t.duration - 2 * fade) / Math.max(1, path.length - 1);
+    const traces = hops.map((route, i) => {
+      const trip = span(enter.end + step * i, step * 0.78);
+      const ink = color ?? l.colors.highlight;
+      return group({ opacity: track(1).to(0, exit) }, [
+        shape({
+          geometry: route.geometry,
+          stroke: { paint: ink, width: 3, cap: "round" },
+          draw: track(0).to(1, trip),
+        }),
+        shape({
+          geometry: circle(4),
+          fill: ink,
+          at: route.travel(trip),
+          opacity: track(0)
+            .to(1, span(trip.start, step * 0.1))
+            .to(0, span(trip.end, step * 0.15)),
+        }),
+      ]);
+    });
+    return { t, active, enter, exit, traces };
+  });
+
+  // Keep the whole graph in place, including the original part keys and edge labels.
+  const focus = (key: string, child: SceneElement, id = key) => {
+    if (!cues.length) {
+      return child;
+    }
+    let opacity = track(1);
+    for (const cue of cues) {
+      if (!cue.active.has(id)) {
+        opacity = opacity.to(0.28, cue.enter).to(1, cue.exit);
+      }
+    }
+    return group({ key, opacity }, child);
+  };
+
   /* oxlint-disable typescript/no-non-null-assertion -- Validated diagram IDs and aligned layout/part arrays establish these required entries. */
   const draw = (between?: Child): SceneElement =>
     group({ ref: handle.ref }, [
@@ -250,31 +330,38 @@ export function flowchart<
       lines.map(
         (e, i) =>
           e.style?.line !== "invisible" &&
-          drawEdge({
-            key: edgeKeys[i]!,
-            look: l,
-            points: e.points,
-            draw: drawnBy(options.draw, edgeKeys[i]!, timed[i], WHAT),
-            color: e.style?.color,
-            stroke: strokeOf(e.style),
-            head: e.style?.head,
-            tail: e.style?.tail,
-          }),
+          focus(
+            edgeKeys[i]!,
+            drawEdge({
+              key: edgeKeys[i]!,
+              look: l,
+              points: e.points,
+              draw: drawnBy(options.draw, edgeKeys[i]!, timed[i], WHAT),
+              color: e.style?.color,
+              stroke: strokeOf(e.style),
+              head: e.style?.head,
+              tail: e.style?.tail,
+            }),
+          ),
       ),
+      cues.map((cue) => cue.traces),
       between,
       nodes.map((n) => {
         const at = shown.get(n.id);
 
-        return drawNode({
-          key: n.id,
-          look: l,
-          role: n.role,
-          shape: n.shape,
-          style: n.style,
-          label: n.label,
-          box: boxes.get(n.id)!,
-          motion: at && pop(at),
-        });
+        return focus(
+          n.id,
+          drawNode({
+            key: n.id,
+            look: l,
+            role: n.role,
+            shape: n.shape,
+            style: n.style,
+            label: n.label,
+            box: boxes.get(n.id)!,
+            motion: at && pop(at),
+          }),
+        );
       }),
       lines.map((e, i) => {
         const t = timed[i];
@@ -283,33 +370,27 @@ export function flowchart<
           e.box &&
           e.label !== undefined &&
           e.style?.line !== "invisible" &&
-          drawChip({
-            key: `${edgeKeys[i]!}:label`,
-            look: l,
-            box: e.box,
-            text: e.label,
-            motion: t && pop(span(t.start + t.duration, LABEL)),
-          })
+          focus(
+            `${edgeKeys[i]!}:label`,
+            drawChip({
+              key: `${edgeKeys[i]!}:label`,
+              look: l,
+              box: e.box,
+              text: e.label,
+              motion: t && pop(span(t.start + t.duration, LABEL)),
+            }),
+            edgeKeys[i],
+          )
         );
       }),
     ]);
   /* oxlint-enable typescript/no-non-null-assertion */
 
-  const find = (from: string, to: string) => {
-    const line = lines.find((e) => e.from === from && e.to === to);
-
-    if (!line) {
-      throw new SceneError(`${WHAT} has no edge from "${from}" to "${to}".`);
-    }
-
-    return line;
-  };
-
   return {
     node: draw(),
     with: draw,
     size: [Math.ceil(out.bounds.w), Math.ceil(out.bounds.h)],
-    span: extent([...parts.values()]),
+    span: extent([...parts.values(), ...cues.map((cue) => cue.t)]),
     ...handle,
     edge: (from, to) =>
       new Route([

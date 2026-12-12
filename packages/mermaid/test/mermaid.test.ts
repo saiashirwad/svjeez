@@ -781,3 +781,45 @@ describe("every supported diagram type", () => {
     );
   });
 });
+
+describe("timed flowchart focus", () => {
+  const source = "flowchart LR\n A -->|try| B\n B --> A\n A --> C";
+  test("a retry, a hold and a second branch preserve the diagram and its reveal times", () => {
+    const chart = mermaid(source, {
+      font: mono,
+      reveal: { A: span(0, 0.2), B: span(0.4, 0.2) },
+      focus: [
+        { when: span(1, 2), path: ["A", "B", "A"] },
+        { when: span(3, 1), path: ["A"] },
+        { when: span(4.2, 2), path: ["A", "C"] },
+      ],
+    });
+    expect(chart.size).toEqual(mermaid(source, { font: mono }).size);
+    expect(chart.when("B")).toEqual(span(0.4, 0.2));
+    expect(chart.span?.end).toBeCloseTo(6.2);
+    const svg = emitSvg(scene({ size: chart.size, duration: 7, title: "Retry" }, () => chart.node));
+    expect(svg).toContain("0.28");
+    expect(svg).toContain("stroke-dashoffset");
+    expect(svg).not.toContain("<script");
+  });
+
+  test("invalid paths and ambiguous timing fail at authoring time", () => {
+    const when = span(1, 2);
+    for (const path of [[], ["missing"], ["C", "A"]]) {
+      expect(() => mermaid(source, { font: mono, focus: [{ when, path }] })).toThrow(SceneError);
+    }
+    expect(() =>
+      mermaid(source, {
+        font: mono,
+        focus: [
+          { when, path: ["A"] },
+          { when, path: ["B"] },
+        ],
+      }),
+    ).toThrow(/overlap/);
+    expect(() => mermaid(source, { font: mono, reveal: { missing: when } })).toThrow(/missing/);
+    expect(() =>
+      mermaid("sequenceDiagram\nA->>B: hi", { font: mono, focus: [{ when, path: ["A"] }] }),
+    ).toThrow(/flowchart/);
+  });
+});

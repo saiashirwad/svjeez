@@ -7,7 +7,7 @@ import { PALETTES } from '../palettes';
 import type { Palette } from '../palettes';
 
 interface Props {
-  current?: "examples";
+  current?: "examples" | "story";
   wide?: boolean;
 }
 
@@ -15,7 +15,7 @@ const { current, wide } = Astro.props;
 
 const blip = getScene(mascot);
 
-const links: Array<{ href: string; label: string; page?: string }> = [{ href: "/examples", label: "Examples", page: "examples" }, { href: "https://github.com/saiashirwad/svjeez", label: "GitHub" }];
+const links: Array<{ href: string; label: string; page?: string }> = [{ href: "/examples", label: "Examples", page: "examples" }, { href: "/story", label: "Story", page: "story" }, { href: "https://github.com/saiashirwad/svjeez", label: "GitHub" }];
 
 const optional: Array<string> = [];
 const SWATCH = ["background", "red", "green", "blue", "magenta"] as const;

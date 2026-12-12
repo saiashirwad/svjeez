@@ -16,7 +16,7 @@ import {
 import type { Vec } from "svjeez";
 import { geist, mono } from "../../../examples/fonts/faces";
 import { theme } from "../../../examples/theme";
-import { bulb } from "./bulb";
+import { blip } from "./blip";
 
 const SIZE: Vec = [720, 300];
 const MARGIN = 40;
@@ -92,7 +92,15 @@ export default scene(
           fill: theme.border,
         }),
       ),
-      bulb({ mood: "lost", size: BULB, at: [0, 0], motion: { offset: body, rotate: tip } }),
+      group(
+        {
+          anchor: "center",
+          origin: "center",
+          scale: BULB / 132,
+          motion: { offset: body, rotate: tip },
+        },
+        blip({ mood: "lost" }),
+      ),
       text(
         {
           weight: 600,

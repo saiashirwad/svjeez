@@ -183,6 +183,22 @@ test("under reduced motion, playing shows the still", async () => {
   await page.close();
 });
 
+test("the fading frame stays aligned with a translated scene", async () => {
+  const page = await open(`<div style="position:relative;width:320px;height:100px">${IMG}</div>`);
+  await run(
+    page,
+    `const img = ${IMAGE};
+     Object.assign(img.style, { position: "absolute", left: "50%", translate: "-50% 8px" });
+     const scene = lib.player(img, { poster: () => ${JSON.stringify(POSTER)}, fade: 60 });
+     await scene.play();
+     await scene.stop();`,
+  );
+  expect(await page.locator('span[aria-hidden="true"]').boundingBox()).toEqual(
+    await page.locator("#a").boundingBox(),
+  );
+  await page.close();
+});
+
 test("a cancelled fade removes its veil and revokes the old frame", async () => {
   const page = await open(IMG);
 

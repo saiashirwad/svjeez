@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" width="480" height="360" role="img" aria-labelledby="t d">
+  <title id="t">The cloud ferry</title>
+  <desc id="d">A blue whale swims through sherbet skies, carrying a white rabbit in a striped balloon basket. Its tail and flipper beat in time.</desc>
+  <style><![CDATA[
+.a{animation-duration:8s;animation-iteration-count:infinite;animation-fill-mode:both;animation-timing-function:cubic-bezier(.23,1,.32,1);animation-delay:var(--t0,0s)}
+@keyframes k1{0%,100%{translate:0 0}25%{translate:8.8px 0}75%{translate:-8.8px 0}}
+.m1{animation-name:k1;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k2{0%,100%{translate:0 0}25%{translate:7.36px 0}75%{translate:-7.36px 0}}
+.m2{animation-name:k2;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k3{0%,100%{translate:0 0}25%{translate:14.56px 0}75%{translate:-14.56px 0}}
+.m3{animation-name:k3;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k4{0%,100%{translate:0 0}25%{translate:12.48px 0}75%{translate:-12.48px 0}}
+.m4{animation-name:k4;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k5{0%,100%{translate:0 0}25%{translate:23.68px 0}75%{translate:-23.68px 0}}
+.m5{animation-name:k5;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k6{0%,100%{translate:0 0}25%{translate:27.2px 0}75%{translate:-27.2px 0}}
+.m6{animation-name:k6;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k7{0%,100%{scale:1.112}50%{scale:0.41}}
+.m7{animation-name:k7;animation-duration:4s;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k8{0%,100%{scale:0.488}50%{scale:1.19}}
+.m8{animation-name:k8;animation-duration:4s;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k9{0%,100%{rotate:-19deg}50%{rotate:-5.5deg}}
+.m9{animation-name:k9;animation-duration:4s;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k10{0%,100%{rotate:7deg}50%{rotate:20.5deg}}
+.m10{animation-name:k10;animation-duration:4s;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k11{0%,100%{rotate:0deg}25%{rotate:-7deg}75%{rotate:7deg}}
+.m11{animation-name:k11;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k12{0%,100%{rotate:-12deg}50%{rotate:15deg}}
+.m12{animation-name:k12;animation-duration:4s;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k13{0%,100%{rotate:16.8deg}50%{rotate:-21deg}}
+.m13{animation-name:k13;animation-duration:4s;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k14{0%,100%{scale:1 0.784}50%{scale:1 1.27}}
+.m14{animation-name:k14;animation-duration:4s;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k15{0%,100%{translate:0 0}25%{translate:9px -16px}75%{translate:-9px 16px}}
+.m15{animation-name:k15;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@media (prefers-reduced-motion:reduce){.a{animation-delay:-1s!important;animation-play-state:paused!important}}
+]]></style>
+  <defs>
+    <g id="u1" fill="#FFE7F5">
+      <path d="M-90 0C-107 -26 -80 -43 -59 -38C-54 -78 1 -96 21 -51C45 -61 61 -49 62 -30C80.667 -30.667 90.667 -20.667 92 0Z"/>
+      <rect x="-97" y="-5" width="194" height="9" rx="4"/>
+    </g>
+    <linearGradient id="g1" gradientUnits="userSpaceOnUse" x2="0" y2="360">
+      <stop stop-color="#878AEA"/>
+      <stop offset="0.5" stop-color="#E6BCF9"/>
+      <stop offset="1" stop-color="#FFCEAB"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="360" fill="url(#g1)"/>
+  <circle cx="364" cy="82" r="58" fill="#FFE6A4"/>
+  <use transform="translate(93 79)" style="transform-origin:93px 79px;scale:0.55" class="a m1" href="#u1"/>
+  <use transform="translate(408 121)" style="transform-origin:408px 121px;scale:0.46" class="a m2" href="#u1"/>
+  <use transform="translate(65 241)" style="transform-origin:65px 241px;scale:0.91" class="a m3" href="#u1"/>
+  <use transform="translate(400 274)" style="transform-origin:400px 274px;scale:0.78" class="a m4" href="#u1"/>
+  <path d="M-90 0C-107 -26 -80 -43 -59 -38C-54 -78 1 -96 21 -51C45 -61 61 -49 62 -30C80.667 -30.667 90.667 -20.667 92 0Z" transform="translate(123 380)" fill="#FFF7E8" style="transform-origin:123px 380px;scale:1.48" class="a m5"/>
+  <path d="M-90 0C-107 -26 -80 -43 -59 -38C-54 -78 1 -96 21 -51C45 -61 61 -49 62 -30C80.667 -30.667 90.667 -20.667 92 0Z" transform="translate(336 386)" fill="#FFF7E8" style="transform-origin:336px 386px;scale:1.7" class="a m6"/>
+  <path d="M0 -10C0.667 -3.333 3.333 0 8 0C3.333 0.667 0.667 4 0 10C-0.667 4 -3.333 0.667 -8 0C-3.333 0 -0.667 -3.333 0 -10" transform="translate(51 144)" fill="#FFFAEC" style="transform-origin:51px 144px" class="a m7"/>
+  <path d="M0 -10C0.667 -3.333 3.333 0 8 0C3.333 0.667 0.667 4 0 10C-0.667 4 -3.333 0.667 -8 0C-3.333 0 -0.667 -3.333 0 -10" transform="translate(156 53)" fill="#FFFAEC" style="transform-origin:156px 53px" class="a m8"/>
+  <path d="M0 -10C0.667 -3.333 3.333 0 8 0C3.333 0.667 0.667 4 0 10C-0.667 4 -3.333 0.667 -8 0C-3.333 0 -0.667 -3.333 0 -10" transform="translate(257 36)" fill="#FFFAEC" style="transform-origin:257px 36px" class="a m7"/>
+  <path d="M0 -10C0.667 -3.333 3.333 0 8 0C3.333 0.667 0.667 4 0 10C-0.667 4 -3.333 0.667 -8 0C-3.333 0 -0.667 -3.333 0 -10" transform="translate(420 193)" fill="#FFFAEC" style="transform-origin:420px 193px" class="a m8"/>
+  <path d="M0 -10C0.667 -3.333 3.333 0 8 0C3.333 0.667 0.667 4 0 10C-0.667 4 -3.333 0.667 -8 0C-3.333 0 -0.667 -3.333 0 -10" transform="translate(132 272)" fill="#FFFAEC" style="transform-origin:132px 272px" class="a m7"/>
+  <path d="M0 -10C0.667 -3.333 3.333 0 8 0C3.333 0.667 0.667 4 0 10C-0.667 4 -3.333 0.667 -8 0C-3.333 0 -0.667 -3.333 0 -10" transform="translate(340 246)" fill="#FFFAEC" style="transform-origin:340px 246px" class="a m8"/>
+  <path d="M0 -10C0.667 -3.333 3.333 0 8 0C3.333 0.667 0.667 4 0 10C-0.667 4 -3.333 0.667 -8 0C-3.333 0 -0.667 -3.333 0 -10" transform="translate(376 278)" fill="#FFFAEC" style="transform-origin:376px 278px" class="a m7"/>
+  <path d="M0 -10C0.667 -3.333 3.333 0 8 0C3.333 0.667 0.667 4 0 10C-0.667 4 -3.333 0.667 -8 0C-3.333 0 -0.667 -3.333 0 -10" transform="translate(90 285)" fill="#FFFAEC" style="transform-origin:90px 285px" class="a m8"/>
+  <g transform="translate(238 149)" class="a m15" fill="none">
+    <g transform="translate(-11 31)" style="transform-origin:-11px 31px" class="a m11">
+      <line x1="-66" y1="-29" x2="-24" y2="103" stroke="#252754" stroke-width="2.5"/>
+      <line x1="66" y1="-29" x2="24" y2="103" stroke="#252754" stroke-width="2.5"/>
+      <path d="M-55 2C-18.333 42.667 18.333 42.667 55 2" stroke="#252754" stroke-width="2.5"/>
+      <g transform="translate(-8 76)" style="transform-origin:-8px 76px" class="a m9">
+        <ellipse cy="-12" rx="6" ry="16" fill="#FFFAEC"/>
+        <ellipse cy="-14" rx="2.6" ry="10" fill="#FFA193"/>
+      </g>
+      <g transform="translate(8 76)" style="transform-origin:8px 76px" class="a m10">
+        <ellipse cy="-12" rx="6" ry="16" fill="#FFFAEC"/>
+        <ellipse cy="-14" rx="2.6" ry="10" fill="#FFA193"/>
+      </g>
+      <ellipse cy="85" rx="20" ry="17" fill="#FFFAEC"/>
+      <circle cx="-8" cy="84" r="2.4" fill="#252754"/>
+      <circle cx="8" cy="84" r="2.4" fill="#252754"/>
+      <ellipse cy="88" rx="2.6" ry="2" fill="#F87872"/>
+      <path d="M-29 95L29 95L24 125C8 132.333 -8 132.333 -24 125Z" fill="#CD583F"/>
+      <rect x="-19" y="102" width="8" height="24" rx="3" fill="#FFAE51"/>
+      <rect x="-4" y="102" width="8" height="24" rx="3" fill="#FFAE51"/>
+      <rect x="11" y="102" width="8" height="24" rx="3" fill="#FFAE51"/>
+      <rect x="-33" y="94" width="66" height="10" rx="5" fill="#FF8146"/>
+      <circle cx="-11" cy="95" r="5" fill="#FFFAEC"/>
+      <circle cx="11" cy="95" r="5" fill="#FFFAEC"/>
+    </g>
+    <g transform="translate(98 -6)" style="transform-origin:98px -6px" class="a m12">
+      <path d="M-30 13C6.667 0.333 30.333 -18.667 41 -44C20 -48 11 -68 19 -95C39.667 -89 51.333 -77.333 54 -60C62.667 -74.667 76 -79.333 94 -74C90 -54.667 78.333 -43 59 -39C51.667 -3.667 22 19.333 -30 30Z" fill="#395CC3"/>
+      <path d="M42 -46C27.333 -54 19.667 -70.333 19 -95C25.667 -77.667 34.667 -65 46 -57M56 -50C64 -66.667 76.667 -74.667 94 -74C77.333 -65.333 64.667 -57.333 56 -50" fill="#6988E5"/>
+    </g>
+    <path d="M-142 3C-142 -77 -52 -92 14 -60C76 -30 83 5 127 -12C103 26.667 47.333 50 -40 58C-108 56 -142 37.667 -142 3Z" fill="#395CC3"/>
+    <path d="M-142 3C-137.333 11.667 -123 15.333 -99 14C-49 11 -49 48 78 30C33.333 56.667 -18 65 -76 55C-116.667 48.333 -138.667 31 -142 3Z" fill="#C5EBEF"/>
+    <path d="M0 0C2 10 8.667 17.667 20 23" transform="translate(-110 20)" stroke="#7CB5D1" stroke-width="2.7" stroke-linecap="round"/>
+    <path d="M0 0C2 10 8.667 17.667 20 23" transform="translate(-94 23)" stroke="#7CB5D1" stroke-width="2.7" stroke-linecap="round"/>
+    <path d="M0 0C2 10 8.667 17.667 20 23" transform="translate(-78 26)" stroke="#7CB5D1" stroke-width="2.7" stroke-linecap="round"/>
+    <path d="M0 0C2 10 8.667 17.667 20 23" transform="translate(-62 29)" stroke="#7CB5D1" stroke-width="2.7" stroke-linecap="round"/>
+    <path d="M-141 3C-133 13 -119 16.667 -99 14" stroke="#252754" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="-81" cy="-12" r="9" fill="#252754"/>
+    <circle cx="-84" cy="-15" r="3" fill="#FFFAEC"/>
+    <ellipse cx="-64" cy="2" rx="11" ry="5" fill="#FF9FA3"/>
+    <ellipse cx="-29" cy="-49" rx="6" ry="4" fill="#729AEF"/>
+    <ellipse cx="-13" cy="-37" rx="6" ry="4" fill="#729AEF"/>
+    <ellipse cx="3" cy="-37" rx="6" ry="4" fill="#729AEF"/>
+    <ellipse cx="19" cy="-25" rx="6" ry="4" fill="#729AEF"/>
+    <ellipse cx="35" cy="-25" rx="6" ry="4" fill="#729AEF"/>
+    <g transform="translate(-18 8)" style="transform-origin:-18px 8px" class="a m13">
+      <path d="M-7 0C7 38.667 34.667 55 76 49C68 15 46 -4 10 -8Z" fill="#25489E"/>
+      <path d="M-7 0C9 28.667 36.667 45 76 49C68 15 46 -4 10 -8Z" fill="#527DE1"/>
+    </g>
+    <g transform="translate(-53 -69)" style="transform-origin:-53px -69px" class="a m14" fill="#FFFAEC">
+      <path d="M-4 0C-6.667 -17.333 -14 -23.667 -26 -19C-48 -12 -39 -42 -19 -35C-11 -32.333 -5 -26 -1 -16C3.667 -33.333 11 -42 21 -42C42 -42 37 -19 22 -25C13.333 -29 7.333 -20.667 4 0Z" fill="#95F3FF"/>
+      <circle cx="-14" cy="-42" r="4"/>
+      <circle cx="35" cy="-17" r="3"/>
+    </g>
+  </g>
+</svg>

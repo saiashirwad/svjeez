@@ -164,6 +164,7 @@ const crossfade = (img: HTMLImageElement, old: string, duration: number) => {
     position: "absolute",
     left: `${img.offsetLeft}px`,
     top: `${img.offsetTop}px`,
+    translate: style.translate,
     width: `${img.offsetWidth}px`,
     height: `${img.offsetHeight}px`,
     borderRadius: style.borderRadius,

@@ -22,6 +22,7 @@ import type {
   Sankey,
   RequirementDiagram,
   Flowchart,
+  FlowchartOptions,
   NodeRole,
   NodeShape,
   Sequence,
@@ -86,7 +87,9 @@ import type {
 
 export interface MermaidOptions extends EdgeDiagramOptions, ParseOptions {
   readonly direction?: MermaidDirection;
-  readonly reveal?: Span;
+  /** Flowcharts also accept a map of node IDs to entrance times. */
+  readonly reveal?: FlowchartOptions["reveal"];
+  readonly focus?: FlowchartOptions["focus"];
 }
 
 export type MermaidDiagram =
@@ -225,7 +228,7 @@ const drawn = <D extends Diagram<string>, K extends string, T extends MermaidDoc
 ) => ({ ...diagram, kind, doc });
 
 export function mermaid(text: string, options: MermaidOptions): MermaidDiagram {
-  const { file, line, direction: asked, ...diagramOptions } = options;
+  const { file, line, direction: asked, focus, reveal, ...common } = options;
   const doc = parseMermaid(text, { file, line });
 
   if (doc.kind === "flowchart") {
@@ -256,12 +259,22 @@ export function mermaid(text: string, options: MermaidOptions): MermaidDiagram {
               ] as const,
           ),
         },
-        { ...diagramOptions, direction },
+        { ...common, reveal, focus, direction },
       ),
       "flowchart",
       doc,
     );
   }
+
+  if (focus !== undefined) {
+    throw new SceneError("Timed focus paths require a Mermaid flowchart.");
+  }
+  const isBeat = (value: NonNullable<MermaidOptions["reveal"]>): value is Span =>
+    typeof value.start === "number" && typeof value.duration === "number";
+  if (reveal !== undefined && !isBeat(reveal)) {
+    throw new SceneError("A reveal map requires a Mermaid flowchart.");
+  }
+  const diagramOptions = { ...common, reveal };
 
   if (doc.kind === "class") {
     return drawn(drawClass(doc, { ...diagramOptions, direction: asked }), "class", doc);

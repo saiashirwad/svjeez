@@ -1,5 +1,5 @@
 ---
-import { examples, SOURCES } from '../../examples';
+import { gallery, SOURCES } from '../../examples';
 import type { Span } from '../../examples';
 import { themed } from "../../palettes";
 import { kb } from "../../proof";
@@ -7,15 +7,11 @@ import Base from "../../layouts/Base.astro";
 import Proof from "../../components/Proof.astro";
 import Scene from "@svjeez/astro/Scene.astro";
 import { inline } from "../../inline";
-import yourAgent from "../../scenes/your-agent";
 import { note } from "../../scenes/gallery-note";
 import { required } from "../../required";
 
-/** "your agent", handwritten by a scene, so it takes the accent color. */
-const handwriting = inline(yourAgent, "ya");
-
 /** The lead's size, handwritten over the card beside it and pointing back. Measured here, so it is always true. */
-const [lead] = examples;
+const [lead] = gallery;
 const sizeNote = inline(note(kb(required(lead).scene.gzip)), "gn");
 
 /** The cards in the first row, which load at once at high priority; the second row loads at once too. */
@@ -33,17 +29,16 @@ const sizes = (span: Span, i: number) =>
 <Base title="Examples · svjeez" description="Animated scenes made with svjeez. Each one is a single SVG file." class="gallery" current="examples">
   <main class="wrap">
     <div class="page-head">
-      <h1>
-        Explore what <span class="edit"><s>you</s><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M-4 25C14 17 30 29 50 21S86 24 104 15M2 31C24 24 52 33 98 23" /></svg><ins><span>your agent</span><span aria-hidden="true" set:html={handwriting} /></ins></span> can make.
-      </h1>
+      <h1>Show how it works.</h1>
+      <p>Follow a payment retry, step through a cache or watch a graph take shape. Each example includes its TypeScript and a downloadable SVG.</p>
     </div>
     <div class="grid">
-      {examples.map(({ name, span, scene }, i) => {
+      {gallery.map(({ name, span, scene }, i) => {
         const loading = i < FIRST_ROW ? { fetchpriority: "high" } as const : i < ABOVE_FOLD ? {} : { loading: "lazy" } as const;
 
         return (
           <div class="card" style={`--span: ${span}`}>
-            <span class="shot">
+            <span class="shot" style={scene.width * 3 === scene.height * 4 ? "aspect-ratio: 4/3" : undefined}>
               <Scene scene={scene} alt="" poster={{ sizes: sizes(span, i) }} data-themed={themed(scene.svg) ? "" : undefined} {...loading} />
             </span>
             <span class="cap"><a class="title" href={`/examples/${name}`} data-astro-prefetch>{scene.title}</a>{"\u2060"}<Proof scene={scene} name={name} alt={scene.desc || scene.title} /></span>
@@ -54,7 +49,7 @@ const sizes = (span: Span, i: number) =>
     </div>
   </main>
   <footer class="wrap foot">
-    <nav aria-label="Footer"><a href={SOURCES}>All sources</a><a href="/">Home</a></nav>
+    <nav aria-label="Footer"><a href="/video">Demo reel</a><a href={SOURCES}>All sources</a><a href="/">Home</a></nav>
   </footer>
 </Base>
 

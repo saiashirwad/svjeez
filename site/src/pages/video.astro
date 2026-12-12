@@ -2,7 +2,7 @@
 import film from "../scenes/film";
 import Window from "../components/Window.astro";
 import Base from "../layouts/Base.astro";
-import { REPO } from "../links";
+
 import { live } from "../live";
 
 const reel = live(film);
@@ -15,9 +15,11 @@ const reel = live(film);
 >
   <main class="wrap video-page">
     <h1>{reel.title}</h1>
-    <p class="lede">This {film.duration}-second film plays in an <code>&lt;img&gt;</code>.</p>
+    <p class="lede">{reel.desc}</p>
     <Window scene={reel} size={[1280]} title="film.svg" name="film" plain />
-    <p class="more"><a class="btn primary replay" href="/video">Replay</a><a class="btn" href="/">Home</a><a class="btn" href={REPO}>GitHub</a></p>
+    <p class="more"><a class="btn primary replay" href="/video">Replay</a><a class="btn" href={reel.src} download="second-request.svg">Download SVG</a><a class="btn" href="/demo.zip">Source project ↓</a></p>
+    <p>One {film.duration}-second SVG reuses the same three scenes you can open separately.</p>
+    <nav aria-label="Chapters"><a href="/examples/cache">01 · Routing</a><a href="/examples/eviction">02 · Eviction</a><a href="/examples/waterfall">03 · Latency</a></nav>
   </main>
 </Base>
 
@@ -30,6 +32,7 @@ const reel = live(film);
 
 <style is:global>
   .video-page { padding-block: 3rem 5rem; display: grid; gap: 1.25rem; }
+  .video-page nav { display:flex; flex-wrap:wrap; gap:1.5rem; color:var(--accent); font-weight:650; }
   .video-page h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.25rem); letter-spacing: -0.03em; }
   .video-page .lede { margin: 0 0 0.75rem; }
   @media (prefers-reduced-motion: reduce) {

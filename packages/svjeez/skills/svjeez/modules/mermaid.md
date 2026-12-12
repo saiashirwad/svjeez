@@ -17,14 +17,33 @@ npm install @svjeez/mermaid @svjeez/fonts svjeez
 - **Discriminated union on `kind`:** Narrow `if (chart.kind === "sequence")` (or `"state"`, `"flowchart"`, etc.) before accessing `chart.message()`, `chart.walk()`, `chart.route()`, or `chart.doc` fields.
 - **22 supported headers:** `flowchart`/`graph`, `sequenceDiagram`, `stateDiagram`/`stateDiagram-v2`, `classDiagram`, `erDiagram`, `gantt`, `journey`, `pie`, `mindmap`, `gitGraph`, `timeline`, `quadrantChart`, `xychart-beta`/`xychart`, `sankey-beta`/`sankey`, `block-beta`/`block`, `architecture-beta`, `requirementDiagram`, `C4*`, `kanban`, `packet-beta`/`packet`, `radar-beta`, `treemap-beta`/`treemap`. (Only `lanes` and `tree` require `@svjeez/diagrams` directly.)
 - **Strict dialect:** Unsupported directives (`%%{init}%%`, `title` in flowcharts, nested subgraphs, edges to subgraphs) throw `SceneError` with line numbers. Pass `{ file: "scene.ts", line: <startLine> }` so errors point to your source file instead of `mermaid:N`.
-- **Reveal & direction:** `reveal` takes a single `Span` (one beat per item, same as `@svjeez/diagrams`). `direction` applies only to `flowchart`, `class`, `er`, `requirement`, `c4`, and `state`. `stateDiagram` takes no `reveal`—narrow `kind === "state"` and call `chart.walk(path, { at })`.
+- **Reveal & direction:** `reveal` takes a `Span` for one beat per item. Flowcharts also accept a map of node IDs to spans. `direction` applies only to `flowchart`, `class`, `er`, `requirement`, `c4`, and `state`. `stateDiagram` takes no `reveal`—narrow `kind === "state"` and call `chart.walk(path, { at })`.
 - **Use `String.raw` for backslashes:** Plain JS template literals eat `\` in shapes like `A[\text/]`, silently turning them into plain rects.
+
+## Guide the eye through a flowchart
+
+Use `reveal` for entrances and `focus` to trace a route on a stable layout. A cue follows directed edges in order. A single ID holds attention on a node. Leave time between cues to restore the whole graph. Each cue can override the highlight color with `color`. Use ordered spans that do not overlap. Reuse the same spans for captions.
+
+```ts
+const chart = mermaid(`flowchart LR
+  A --> B
+  B -->|retry| A
+  B --> C`, {
+  font: mono,
+  reveal: { A: span(0, 0.2), B: span(0.4, 0.2), C: span(0.8, 0.2) },
+  focus: [
+    { when: span(1.6, 3), path: ["A", "B", "A"] },
+    { when: span(5, 1), path: ["A"] },
+    { when: span(6.4, 3), path: ["A", "B", "C"] },
+  ],
+});
+```
 
 ## API map
 
 | Export | Summary |
 |---|---|
-| `mermaid(text, options)` | Parses and builds a `MermaidDiagram` union (`{ kind, doc, node, with, size, ref, part, when, span, ... }`). Options: `font` (required), `textSize?`, `weight?`, `colors?`, `draw?`, `direction?`, `reveal?: Span`, `file?`, `line?`. |
+| `mermaid(text, options)` | Parses and builds a `MermaidDiagram` union (`{ kind, doc, node, with, size, ref, part, when, span, ... }`). Options: `font` (required), `textSize?`, `weight?`, `colors?`, `draw?`, `direction?`, `reveal?`, `focus?`, `file?`, `line?`. |
 | `parseMermaid(text, { file?, line? })` | Parses Mermaid text into a typed `MermaidDoc` without font/layout. |
 
 ## Verified snippet
