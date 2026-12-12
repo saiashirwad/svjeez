@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450" role="img" aria-labelledby="t d" font-family="'Nunito'">
   <title id="t">The fewest hops home</title>
-  <desc id="d">Breadth-first search labels each lily pad with its distance from the frog. Follow the gold trail back to the first pad to reconstruct a shortest path.</desc>
+  <desc id="d">Each number shows how many hops it takes to reach that lily pad. Breadth-first search finds the gold route in 3 hops.</desc>
   <style><![CDATA[
 svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--ink:#FFF8DE;--cloud:#395473;--sky:#133657;--peach:#612E42;--lilac:#30235A;--mist:#325374;--hill:#215659;--grass:#29705D;--dusk:#534780;--orchard:#854859;--bubble:#152C42;--trackBed:#293A58;--sea:#69EDBF;--poppy:#FF876B}
 @media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0;--ink:#142E40;--cloud:#FFFFFF;--sky:#B7E8FE;--peach:#FFD2A6;--lilac:#CEC5FF;--mist:#FFF9D9;--hill:#8ED2AF;--grass:#B7E378;--dusk:#A49BDD;--orchard:#FFAE76;--bubble:#FFFDF4;--trackBed:#FFFDF0;--sea:#09765D;--poppy:#DE4A32}}

@@ -9,6 +9,8 @@ import { required } from "../../required";
 export const getStaticPaths = (() => examples.map(({ name }) => ({ params: { name } }))) satisfies GetStaticPaths;
 
 const { name, scene, prev, next } = example(required(Astro.params.name));
+const hasReel = ["cache", "eviction", "waterfall", "checkout"].includes(name);
+const hasProject = hasReel || ["pollinate", "lilypads", "rainfall"].includes(name);
 const poster = required(required(scene.posters).light.at(-1)).src;
 ---
 
@@ -19,24 +21,22 @@ const poster = required(required(scene.posters).light.at(-1)).src;
     </figure>
     <div class="meta">
       <h1>{scene.title}</h1>
-      <a class="source" href={`/examples/${name}.txt`}>Source ↗</a>
-      <a class="source" href={scene.src} download={name + ".svg"}>SVG ↓</a>
       <nav class="step" aria-label="Examples">
         <a href={`/examples/${prev.name}`} data-astro-prefetch title={prev.scene.title} aria-label={`Previous: ${prev.scene.title}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg></a>
         <a href={`/examples/${next.name}`} data-astro-prefetch title={next.scene.title} aria-label={`Next: ${next.scene.title}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></a>
       </nav>
     </div>
     {scene.desc && <p class="caption">{scene.desc}</p>}
-    {["pollinate","lilypads","rainfall"].includes(name) && (
-      <p class="caption"><a class="source" href="/demo.zip">Download the working project ↓</a></p>
-    )}
-    {["cache", "eviction", "waterfall", "checkout"].includes(name) && (
-      <p class="caption"><a class="source" href="/demo.zip">Download the working project ↓</a> · <a class="source" href="/video">Watch the reel ↗</a></p>
-    )}
+    <nav class="resources" aria-label="Example resources">
+      <a href={`/examples/${name}.txt`}><span>View&nbsp;</span>Source ↗</a>
+      <a href={scene.src} download={name + ".svg"}><span>Download&nbsp;</span>SVG ↓</a>
+      {hasProject && <a href="/demo.zip" download>Project ZIP ↓</a>}
+      {hasReel && <a href="/video">Watch reel ↗</a>}
+    </nav>
     {["checkout", "cache"].includes(name) && (
       <section class="guide">
         <h2>Direct the route</h2>
-        <p>Give <code>mermaid()</code> a <code>focus</code> list. Each path follows the arrows between node IDs. The first number in <code>span</code> is the start time in seconds, the second is the duration.</p>
+        <p>List the nodes to highlight in <code>focus</code>. Each path follows the arrows in your diagram. Use <code>span(start, duration)</code> to set the timing in seconds.</p>
         <pre><code>{name === "checkout" ? `focus: [
   { when: span(4, 3.6), path: ["pay", "retry", "pay"] },
   { when: span(7.8, 3.8), path: ["pay", "order", "ship"] },
@@ -70,7 +70,7 @@ const poster = required(required(scene.posters).light.at(-1)).src;
 </script>
 
 <style>
-  .guide { margin-top: 2rem; max-width: 65ch; }
+  .guide { margin-top: 2rem; max-width: 64ch; border-top: 1px solid var(--line); padding-top: 1.75rem; }
   .guide p { margin-block: 1rem; line-height: 1.6; }
   .guide pre { overflow-x: auto; padding: 1rem; background: var(--surface); border-radius: .6rem; font-size: .88rem; }
 </style>

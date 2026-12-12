@@ -69,7 +69,7 @@ for (let i = 0; i < duration * 4; i++) {
 export default scene(
   {
     title: "Binary search by bee",
-    desc: "Seven flowers grow in order. Each time the bee lands, the comparison rules out half the remaining flowers. Change the target in the source to plot a new flight.",
+    desc: "The bee checks the middle flower, then rules out half the garden. Change the target number to send it on a different flight.",
     size: [600, 450],
     duration,
     still: Math.min(2.98, duration - 1.6),

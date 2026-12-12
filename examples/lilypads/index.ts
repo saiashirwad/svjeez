@@ -89,7 +89,7 @@ const pad = path.parse("M-35 -6A36 25 0 1 1 -35 6L-10 0Z");
 export default scene(
   {
     title: "The fewest hops home",
-    desc: "Breadth-first search labels each lily pad with its distance from the frog. Follow the gold trail back to the first pad to reconstruct a shortest path.",
+    desc: `Each number shows how many hops it takes to reach that lily pad. Breadth-first search finds the gold route in ${hops} hops.`,
     size: [600, 450],
     duration,
     still: launch + 1.62,
@@ -137,9 +137,12 @@ export default scene(
             start = step - 0.55;
           const stop = route.indexOf(i);
           let number = track(i === 0 ? 0 : 1);
-          if (stop > 0) {number = number.to(0, span(launch + (stop - 1) * 0.85 + 0.38, 0.14));}
-          if (stop >= 0 && stop < hops)
-            {number = number.to(1, span(launch + stop * 0.85 + 0.16, 0.14));}
+          if (stop > 0) {
+            number = number.to(0, span(launch + (stop - 1) * 0.85 + 0.38, 0.14));
+          }
+          if (stop >= 0 && stop < hops) {
+            number = number.to(1, span(launch + stop * 0.85 + 0.16, 0.14));
+          }
           return group({ at }, [
             shape({
               geometry: ellipse(44, 31),

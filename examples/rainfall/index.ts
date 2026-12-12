@@ -40,7 +40,7 @@ for (let i = width; i < rain.length; i++) {
 export default scene(
   {
     title: "A sliding window of rain",
-    desc: "Measure three days of rainfall at a time. Subtract the day that leaves the window and add the one that enters. The jars, arithmetic and running total share the same seven readings.",
+    desc: "Each jar holds a day’s rain. As the window slides, subtract the oldest reading and add the newest to get the three-day total.",
     size: [600, 450],
     duration,
     still: 4.45,
