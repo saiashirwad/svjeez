@@ -36,8 +36,8 @@ export const REPO = "https://github.com/saiashirwad/svjeez";
 
 export const SOURCES = `${REPO}/tree/main/examples`;
 
-/** The posters' widths in device pixels. A card is at most about 606px wide, so most screens take the small one; the big one is for 2x screens and the example's own page. */
-export const POSTER_WIDTHS = [600, 1200] as const;
+/** Filmstrip thumbnails, gallery cards and full-size reduced-motion stills. */
+export const POSTER_WIDTHS = [160, 600, 1200] as const;
 
 /** Every example on the site, by its folder name in `examples/`: the id its page, card and source link go by. */
 const SCENES = {

@@ -1,9 +1,7 @@
 ---
 import type { GetStaticPaths } from "astro";
-import { Code } from "astro:components";
-import { shikiTheme } from "../../styles/code";
 import { example, examples, gallery, SOURCES } from "../../examples";
-import { exampleSource } from "../../exampleSources";
+import { facts } from "../../proof";
 import Scene from "@svjeez/astro/Scene.astro";
 import Base from "../../layouts/Base.astro";
 import CopyIcon from "../../components/CopyIcon.astro";
@@ -13,9 +11,8 @@ import { required } from "../../required";
 
 export const getStaticPaths = (() => examples.map(({ name }) => ({ params: { name } }))) satisfies GetStaticPaths;
 const { name, scene, prev, next, collection } = example(required(Astro.params.name));
-const hasReel = ["cache", "eviction", "waterfall", "checkout"].includes(name);
-const hasProject = hasReel || ["pollinate", "lilypads", "rainfall"].includes(name);
-const sourceText = exampleSource(name);
+const reel = ["cache", "eviction", "waterfall", "checkout"];
+const projects = [...reel, "pollinate", "lilypads", "rainfall"];
 const back = collection === gallery ? `/examples#${name}` : "/examples";
 ---
 
@@ -25,7 +22,7 @@ const back = collection === gallery ? `/examples#${name}` : "/examples";
       <a class="back" href={back} aria-label="Back to gallery" title="Back to gallery (Esc)">
         <svg viewBox="0 0 20 20" aria-hidden="true">{[1,11].flatMap(x=>[1,11].map(y=><rect x={x} y={y} width="8" height="8" rx="2"/>))}</svg>
       </a>
-      <h1>{scene.title}</h1>
+      <h1 aria-live="polite">{scene.title}</h1>
       <div class="tools">
         <a class="source" href={`/examples/${name}.txt`} aria-controls="listing" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>
@@ -45,10 +42,10 @@ const back = collection === gallery ? `/examples#${name}` : "/examples";
       <section id="listing" aria-label="TypeScript source" hidden>
         <div class="files">
           <a href={`${SOURCES}/${name}/index.ts`}>index.ts ↗</a>
-          {hasProject && <a href="/demo.zip" download>Project ZIP ↓</a>}
-          <button type="button" class="copy" aria-label="Copy source"><CopyIcon /><span role="status"></span></button>
+          <a class="project" href="/demo.zip" download hidden={!projects.includes(name)}>Project ZIP ↓</a>
+          <button disabled type="button" class="copy" aria-label="Copy source"><CopyIcon /><span role="status"></span></button>
         </div>
-        <Code code={sourceText} lang="ts" theme={shikiTheme}/>
+        <p class="loading" role="status">Loading source…</p>
       </section>
     </div>
     <nav class="strip" aria-label="Browse examples">
@@ -57,8 +54,13 @@ const back = collection === gallery ? `/examples#${name}` : "/examples";
       </a>
       <div class="frames">
         {collection.map(item=>
-          <a href={`/examples/${item.name}`} aria-label={item.scene.title} title={item.scene.title} aria-current={item.name===name?"page":undefined}>
-            <Scene scene={item.scene} alt="" poster={{sizes:"76px"}} loading="lazy"/>
+          <a href={`/examples/${item.name}`}
+             data-src={item.scene.src} data-gzip={item.scene.gzip} data-script={facts(item.scene).script}
+             data-desc={item.scene.desc || item.scene.title}
+             data-project={projects.includes(item.name) ? "" : undefined}
+             data-reel={reel.includes(item.name) ? "" : undefined}
+             aria-label={item.scene.title} title={item.scene.title} aria-current={item.name===name?"page":undefined}>
+            <Scene scene={item.scene} alt="" poster={{sizes:"76px"}} data-themed={themed(item.scene.svg) ? "" : undefined} loading="lazy"/>
           </a>
         )}
       </div>
@@ -66,74 +68,12 @@ const back = collection === gallery ? `/examples#${name}` : "/examples";
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 3 7 7-7 7"/></svg>
       </a>
     </nav>
-    {hasReel && <a class="reel-link" href="/video">Watch the demo reel ↗</a>}
+    <a class="reel-link" href="/video" hidden={!reel.includes(name)}>Watch the demo reel ↗</a>
   </main>
 </Base>
 
 <script>
-  import { follow } from "../../scripts/follow";
-  import { copy } from "../../scripts/copy";
-  import { required } from "../../required";
-  import { scheme, THEMECHANGE } from "../../scripts/scheme";
-
-  follow(required(document.querySelector<HTMLImageElement>(".plate img")));
-
-  const strip = required(document.querySelector<HTMLElement>(".frames"));
-  const current = required(strip.querySelector<HTMLElement>('[aria-current]'));
-  const center = () => {
-    strip.scrollLeft = current.offsetLeft + (current.offsetWidth - strip.clientWidth) / 2;
-  };
-  new ResizeObserver(center).observe(strip);
-  const thumbnails = [...strip.querySelectorAll("source")];
-  const sync = () => {
-    for (const source of thumbnails) {source.media = scheme() === "dark" ? "all" : "not all";}
-  };
-  sync();
-  addEventListener(THEMECHANGE, sync);
-
-  const source = required(document.querySelector<HTMLAnchorElement>(".source"));
-  const panel = required(document.querySelector<HTMLElement>("#listing"));
-  const back = required(document.querySelector<HTMLAnchorElement>(".back"));
-  const prev = required(document.querySelector<HTMLAnchorElement>(".prev"));
-  const next = required(document.querySelector<HTMLAnchorElement>(".next"));
-  // Start at the scene setup, leaving the full imports just above it for scrolling and copying.
-  const pre = required(panel.querySelector("pre"));
-  const code = required(pre.querySelector("code"));
-  const imports = code.textContent.match(/^(?:import [^;]+;\s*)+/)?.[0];
-  let firstOpen = true;
-  const showCode = (open: boolean) => {
-    panel.hidden = !open;
-    if (open && firstOpen && imports) {
-      pre.scrollTop = (imports.split("\n").length - 1) * Number.parseFloat(getComputedStyle(pre).lineHeight);
-      firstOpen = false;
-    }
-    source.setAttribute("aria-expanded", String(open));
-    for (const link of document.querySelectorAll<HTMLAnchorElement>(".strip a")) {
-      link.hash = open ? "source" : "";
-    }
-  };
-  showCode(location.hash === "#source");
-  source.addEventListener("click",event=>{
-    if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey){return;}
-    event.preventDefault();
-    showCode(Boolean(panel.hidden));
-    history.replaceState(history.state,"",location.pathname+location.search+(panel.hidden?"":"#source"));
-  });
-
-  const button = required(panel.querySelector("button"));
-  const say = required(button.querySelector<HTMLElement>("[role=status]"));
-  button.addEventListener("click",()=>copy(button,code.textContent,{say,fallback:code}));
-
-  addEventListener("keydown", (event: KeyboardEvent) => {
-    if(event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || document.querySelector(".proof-menu:popover-open")){return;}
-    if(event.key==="Escape"){
-      (panel.hidden ? back : source).click();
-      return;
-    }
-    if(panel.contains(document.activeElement) || document.activeElement?.matches("input,textarea,[contenteditable]")){return;}
-    if(event.key==="ArrowLeft"){prev.click();}
-    if(event.key==="ArrowRight"){next.click();}
-  });
+  import "../../scripts/viewer";
 </script>
 
 <style>
@@ -168,7 +108,8 @@ const back = collection === gallery ? `/examples#${name}` : "/examples";
   .frames a:hover, .frames a[aria-current] { opacity:1; }
   .frames a[aria-current] { outline:3px solid light-dark(#08755f,#81e4c5); outline-offset:2px; }
   .frames :global(img) { width:100%; height:100%; object-fit:cover; }
-  .reel-link { display:block; width:fit-content; margin:1rem auto; font-weight:650; }
+  .loading { padding:1rem; }
+  .reel-link:not([hidden]) { display:block; width:fit-content; margin:1rem auto; font-weight:650; }
   @media (min-width:48.01rem) {
     #listing { contain:size; align-self:stretch; min-height:16rem; display:flex; flex-direction:column; }
     #listing[hidden] { display:none; }

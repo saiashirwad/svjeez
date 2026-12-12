@@ -1,0 +1,14 @@
+---
+import type { GetStaticPaths } from "astro";
+import { Code } from "astro:components";
+import { examples } from "../../../examples";
+import { exampleSource } from "../../../exampleSources";
+import { shikiTheme } from "../../../styles/code";
+
+export const partial = true;
+export const getStaticPaths = (() => examples.map(({ name }) => ({
+  params: { name },
+  props: { source: exampleSource(name) },
+}))) satisfies GetStaticPaths;
+---
+<Code code={Astro.props.source} lang="ts" theme={shikiTheme} />
