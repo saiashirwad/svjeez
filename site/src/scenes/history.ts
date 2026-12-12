@@ -136,7 +136,7 @@ const opening = group([
     }),
     text(
       { ...note, at: [600, 473], fill: gold, motion: enter(span(6.65, 0.3)) },
-      "31.3% → 34%    /    8.14 s → 8.84 s",
+      "31.3% to 34%    /    8.14 s to 8.84 s",
     ),
     text(
       { ...note, at: [600, 553], fill: paper, size: 38, motion: enter(span(6.95, 0.45)) },
