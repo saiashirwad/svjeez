@@ -1,0 +1,163 @@
+---
+import { getScene } from "@svjeez/astro/scene";
+import { Code } from "astro:components";
+import Base from "../layouts/Base.astro";
+import { REPO } from "../links";
+import board from "../scenes/board/board.film.ts?svjeez";
+import source from "../scenes/board/board.film.ts?raw";
+import recording from "../scenes/board/states.json";
+import { shikiTheme } from "../styles/code";
+import "../styles/meadow.css";
+
+const scene = getScene(board);
+const lines = source.trimEnd().split("\n");
+let duration = 0;
+const cues = recording.value.map(({ name, duration: transition, hold }) => {
+  const line = lines.findIndex((text) => text.includes(`await snap("${name}"`)) + 1;
+  if (!line) {throw new Error(`Missing snap for ${name} in board.film.ts`);}
+  const from = duration;
+  const at = from + (transition ?? 0);
+  duration = at + (hold ?? 0.8);
+  return { name, line, at, from, hold: duration - at };
+});
+const chapters = [
+  ["idle", "Open the board"],
+  ["palette", "Find the new issue command"],
+  ["dialog", "Name the issue"],
+  ["labelled", "Assign it to Mara"],
+  ["carried", "Drag it into progress"],
+  ["menu", "Mark it done"],
+  ["again", "Reset the board"],
+].map(([name, title]) => {
+  const index = cues.findIndex((cue) => cue.name === name);
+  const cue = cues[index];
+  if (!cue) {throw new Error(`Unknown recording step: ${name}`);}
+  const line = lines.lastIndexOf("", cue.line - 1) + 1;
+  return { title, line, from: cue.from };
+});
+const done = cues.find(({ name }) => name === "done");
+const start = done ? done.at + done.hold / 2 : 0;
+---
+
+<Base class="meadow" title="Play the recording script · svjeez" description="See how @svjeez/dom turns a Playwright script and a working React app into one animated SVG.">
+  <main class="wrap recording">
+    <h1>Play the recording script</h1>
+    <p>Replay a step or pick a line to see what <a href={REPO + "/tree/main/packages/dom"}>@svjeez/dom</a> captured in the React app.</p>
+    <div class="demo">
+      <div class="player">
+        <div class="board">
+          <img src={scene.src} width={scene.width} height={scene.height} alt="A new issue called Save drafts offline moves from Todo to In progress and Done." />
+        </div>
+        <div class="transport">
+          <button type="button" id="play">▶ Play</button>
+          <div class="timeline" role="group" aria-label="Recorded moments" data-duration={duration} data-start={start}>
+            {cues.map(({ name, line, at, from }, i) => (
+              <button type="button" data-at={at} data-from={from} data-line={line} style={`flex: ${(cues[i+1]?.from ?? duration) - from}`}
+                title={name} aria-label={`Show ${name}, line ${line}`}></button>
+            ))}
+          </div>
+          <span id="time"></span>
+        </div>
+      </div>
+      <div class="source" aria-label="Recording script" role="region" tabindex="0">
+        {chapters.map(({ title, line, from }, i) => {
+          const end = chapters[i+1]?.line ?? cues.at(-1)?.line;
+          const excerpt = lines.slice(line, end).map((text) => text.replace(/^    /, "")).join("\n").trimEnd();
+          return (
+            <section>
+              <button class="chapter" type="button" data-from={from} aria-label={`Replay from ${title}`}>
+                <span>▶ {from.toFixed(2)}s</span>{title}
+              </button>
+              <Code code={excerpt} lang="ts" theme={shikiTheme} transformers={[{
+                line(node, number) {
+                  const position = line + number;
+                  node.tagName = "button";
+                  node.properties.type = "button";
+                  node.properties["data-line"] = position;
+                  node.properties["data-cue"] = cues.findIndex((cue) => cue.line >= position);
+                },
+              }]} />
+            </section>
+          );
+        })}
+      </div>
+    </div>
+    <div class="links">
+      <a href={REPO + "/blob/main/site/src/scenes/board/board.film.ts"}>Full recording script ↗</a>
+      <a href={scene.src} download="react.svg">Download SVG ↓</a>
+      <a href={REPO + "/blob/main/site/src/scenes/board/app.tsx"}>View React app ↗</a>
+    </div>
+  </main>
+</Base>
+
+<script>
+  import "../scripts/recording";
+</script>
+
+<style>
+  .recording { --content: 50rem; padding-block: clamp(1rem, 3vw, 3rem) 5rem; }
+  .recording h1 { font-size: clamp(2.25rem, 6vw, 3.75rem); line-height: 1.05; }
+  p { margin: 0.9rem 0 1.5rem; font-size: clamp(1rem, 2vw, 1.2rem); color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+  .recording a, #play { color: var(--sea); font-weight: 700; }
+  .board { border-radius: var(--radius); overflow: hidden; box-shadow: 0 0 0 1px var(--line), 0 10px 24px -12px var(--shadow); }
+  .board img { width: 100%; height: auto; }
+  .recording :global(button) { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; color: inherit; }
+  .timeline { flex: 1; display: flex; gap: 3px; margin-block: 0.45rem; }
+  .timeline button { position: relative; height: 2rem; }
+  .timeline button::before { content: ""; position: absolute; inset: 0.6rem 0; border-radius: 2px; background: color-mix(in srgb, var(--sea) 17%, var(--paper)); }
+  .timeline button.past::before { background: var(--sea); }
+  .timeline button[aria-current]::before { background-image: linear-gradient(to right, var(--sea) var(--position), transparent var(--position)); }
+  .timeline button:hover::before { outline: 1px solid var(--sea); }
+  .timeline button[aria-current]::after { content: ""; position: absolute; inset-block: 0.35rem; left: var(--position); translate: -50% 0; width: 3px; border-radius: 3px; background: light-dark(#db5529,#ffb46b); }
+  .transport, .links { display: flex; align-items: center; gap: 1rem; font-size: 0.95rem; }
+  #play { min-width: 4.4rem; text-align: left; min-height: 2.25rem; }
+  #time { white-space: nowrap; font: 0.875rem var(--mono); }
+  .source {
+    --pre-bg: transparent;
+    position: relative;
+    overflow: auto;
+    max-height: 24rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  .source :global(button) { width: 100%; touch-action: manipulation; }
+  .source section { padding-bottom: 0.7rem; border-top: 1px solid var(--line); }
+  .source section:first-child { border: none; }
+  .source .chapter { padding-block: 0.6rem; display: flex; align-items: center; gap: 0.75rem; text-align: left; font: 750 1.15rem/1.25 var(--display); letter-spacing: -0.025em; }
+  .chapter span { color: var(--sea); min-width: 5.5rem; font: 600 0.8rem var(--mono); letter-spacing: 0; }
+  .chapter:hover, section:has([aria-current]) .chapter { color: var(--sea); }
+  .source :global(pre) { margin: 0; overflow: visible !important; }
+  .source :global(code) { display: grid; font: 0/0 var(--mono); }
+  .source :global(.line) { display: block; text-align: left; padding: 0.2rem 0.3rem 0.2rem 2.6rem; font: clamp(0.75rem, 1vw, 0.84rem)/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .source :global(.line::before) { content: attr(data-line); display: inline-block; width: 1.65rem; margin: 0 0.95rem 0 -2.6rem; text-align: right; color: var(--muted); font-size: 0.8em; user-select: none; }
+  .source {
+    --code-string: light-dark(#075b49, #8de6ae);
+    --code-keyword: light-dark(#a32250, #ff94ad);
+    --code-fn: light-dark(#6432b2, #c5a4ff);
+    --code-number: light-dark(#0055ad, #8ecbff);
+    --code-punct: light-dark(#495865, #bac8d5);
+  }
+  .source :global(button:hover) { background: color-mix(in srgb, var(--sea) 6%, var(--paper)); }
+  .source :global(button:active) { background: color-mix(in srgb, var(--sea) 20%, var(--paper)); }
+  @media (pointer: coarse) {
+    .source :global(button) { min-height: 2.75rem; }
+  }
+  .source :global(.line[aria-current]) { box-shadow: inset 3px 0 var(--sea); background: color-mix(in srgb, var(--sea) 12%, var(--bg)); }
+  .source :global(button:focus-visible) { outline-offset: -2px; }
+  .links { justify-content: flex-end; gap: 1.5rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .links a:first-child { margin-right: auto; }
+  @media (min-width: 62rem) {
+    .recording { --content: 84rem; }
+    .demo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: clamp(1.5rem, 3vw, 3rem); }
+    .source { grid-area: 1 / 1; contain: size; max-height: none; padding-right: 0.5rem; }
+    .player { grid-area: 1 / 2; }
+  }
+  @media (max-width: 36rem) {
+    .transport, .links { gap: 0.5rem; font-size: 0.825rem; }
+    .timeline { gap: 2px; }
+    #time { font-size: 0.7rem; }
+    #play { min-width: 3.4rem; }
+    .source .chapter { font-size: 1rem; }
+    .links { justify-content: space-between; }
+  }
+</style>
