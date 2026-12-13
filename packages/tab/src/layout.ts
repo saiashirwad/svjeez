@@ -13,17 +13,19 @@ const WEIGHT: Readonly<Record<Duration, number>> = {
 
 /** Distances in multiples of the fret number size. */
 export const SPACING = {
-  string: 1.3,
+  string: 1.1,
   /** Room over the top string for its numbers and slurs; measure numbers sit just above it. */
   floor: 0.75,
   number: 0.55,
   bend: 0.65,
-  chord: 1.15,
+  chord: 1.3,
   above: 0.3,
   below: 4.2,
   between: 0.9,
-  pad: 0.8,
-  unit: 1.75,
+  pad: 1.4,
+  unit: 2.3,
+  /** The narrowest a measure is drawn, so one with a beat or two never collapses. */
+  measure: 6,
   /** The least room between two beats' marks, and between a mark and a barline. */
   clear: 0.35,
 } as const;
@@ -54,6 +56,8 @@ export interface PlacedMeasure {
 export interface Lanes {
   readonly number: number;
   readonly vibrato?: number;
+  /** Where the bottom of the "Harm." label sits, for lines with harmonics. */
+  readonly harmonic?: number;
   /** Where the lowest bend arrow ends; each further bend amount in a beat ends one lane higher. */
   readonly bend?: number;
   /** The baseline of chord names, highest of all, so bends never reach into them. */
@@ -101,6 +105,10 @@ export interface LayoutOptions {
   /** Room left of the staff for the tuning. */
   readonly gutter: number;
   readonly extentOf: (beat: Beat) => Extent;
+  /** Pixels kept free under the bottom string of each line, before the rhythm. */
+  readonly roomBelow?: number;
+  /** Pixels kept free above the top string of each line, under the chord symbols. */
+  readonly roomAbove?: number;
 }
 
 /** The space between two strings, in whole pixels so lines land on the pixel grid. */
@@ -115,7 +123,7 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
   const pad = SPACING.pad * size;
   let clock = 0;
 
-  const drafts = score.measures.map(({ beats }, index): Draft => {
+  const drafts = score.measures.map(({ beats, width: hint = 1 }, index): Draft => {
     const extents = beats.map(extentOf);
     const starts = beats.map((beat) => {
       const at = clock;
@@ -137,8 +145,26 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
 
     const final = index === score.measures.length - 1;
     const room = final ? least.map((w, i) => (i === least.length - 1 ? w + 6 : w)) : least;
+    // A short measure keeps a minimum width, which no squeeze takes away.
+    const short = Math.max(0, SPACING.measure * size - padLeft - sum(room) - sum(slack));
+    const kept = room.map((w, i) => (i === room.length - 1 ? w + short : w));
+    const cells = kept.map((w, i) => w + (slack[i] ?? 0));
 
-    return { index, beats, starts, least: [padLeft, ...room], slack: [0, ...slack] };
+    if (hint <= 1) {
+      return { index, beats, starts, least: [padLeft, ...kept], slack: [0, ...slack] };
+    }
+    // A width hint makes the hinted share of the natural width the least width, spread over the beats by their cells,
+    // so no squeeze takes it back.
+    const target = hint * (padLeft + sum(cells)) - padLeft;
+    const widened = cells.map((w) => (w * target) / sum(cells));
+
+    return {
+      index,
+      beats,
+      starts,
+      least: [padLeft, ...widened],
+      slack: [0, ...slack.map(() => 0)],
+    };
   });
 
   const lines: Array<Array<Draft>> = [];
@@ -194,17 +220,22 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
     const vibrato = beats.some((beat) => beat.notes.some((n) => n.vibrato));
     let floor = (SPACING.floor + SPACING.number) * size;
     const number = SPACING.floor * size;
-    // A vibrato wave swings 2.2px either side of its lane; a bend arrowhead hangs 3.5px below its tip.
+    // A vibrato glyph is about 0.36 size tall around its lane; a bend arrowhead hangs 3.5px below its tip.
     const vibratoAt = vibrato ? floor + 0.15 * size + 3 : undefined;
     floor += vibrato ? 0.3 * size + 6 : 0;
+    const harmonic = beats.some((beat) => beat.notes.some((n) => n.harmonic));
+    const harmonicAt = harmonic ? floor + 2 : undefined;
+    floor += harmonic ? 0.55 * size + 6 : 0;
     const bendAt = bends > 0 ? floor + 0.1 * size + 4 : undefined;
     floor += bends > 0 ? SPACING.bend * size + 4 : 0;
     const named = beats.some((beat) => beat.chord !== undefined && beat.chord !== "-");
-    const chordAt = named ? floor + 0.45 * size + 1 : undefined;
+    const chordAt = named ? floor + 0.5 * size + 1 : undefined;
     floor += named ? SPACING.chord * size : 0;
+    floor += options.roomAbove ?? 0;
     const band = y;
     const top = Math.round(y + floor + SPACING.above * size);
-    y = top + staff + Math.round((SPACING.below + SPACING.between) * size);
+    y =
+      top + staff + Math.round((SPACING.below + SPACING.between) * size) + (options.roomBelow ?? 0);
 
     return {
       band,
@@ -212,6 +243,7 @@ export const layoutOf = (score: Score, options: LayoutOptions): Layout => {
       lanes: {
         number,
         ...(vibratoAt !== undefined && { vibrato: vibratoAt }),
+        ...(harmonicAt !== undefined && { harmonic: harmonicAt }),
         ...(bendAt !== undefined && { bend: bendAt }),
         ...(chordAt !== undefined && { chord: chordAt }),
       },

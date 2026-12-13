@@ -20,7 +20,10 @@ const shareOf = (node: HTMLElement, clientX: number) => {
 const listen = (node: HTMLElement, report: (fact: PointerFact) => void) => {
   let held = false;
   const down = (event: PointerEvent) => {
-    if (event.button !== 0) {
+    const button = document.elementFromPoint(event.clientX, event.clientY)?.closest("button");
+
+    // A press on a button inside the element is the button's own.
+    if (event.button !== 0 || (button && node.contains(button))) {
       return;
     }
     node.setPointerCapture(event.pointerId);

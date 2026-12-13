@@ -5,7 +5,7 @@ import type { Highlighter } from "../src/registry.ts";
 const highlighter: Highlighter = {
   id: "roots-text",
   title: "Roots, text only",
-  notes: byDegree({ R: { color: theme.orange } }),
+  notes: byDegree({ R: { color: theme.root } }),
 };
 
 export default highlighter;

@@ -13,6 +13,7 @@ export const IconButton = <M>(
     readonly onClick: M;
     readonly active?: boolean;
     readonly small?: boolean;
+    readonly disabled?: boolean;
   },
 ) =>
   h.button
@@ -20,11 +21,20 @@ export const IconButton = <M>(
     .attrs({
       type: "button",
       title: options.label,
+      disabled: options.disabled === true ? "" : undefined,
       "aria-label": options.label,
       "aria-pressed": options.active === undefined ? undefined : String(options.active),
     })
     .on("click", options.onClick)
     .children(Icon(h, options.icon));
+
+/** Focuses the field as it appears and selects what is in it, as a rename starts. */
+export const FocusSelect = Mount.make("FocusSelect", {}, (node: HTMLInputElement) =>
+  Effect.sync(() => {
+    node.focus();
+    node.select();
+  }).pipe(Effect.as(Component.noop)),
+);
 
 /** Focuses the element as it appears, as a field the user just asked for. */
 export const FocusField = Mount.make("FocusField", {}, (node: HTMLElement) =>

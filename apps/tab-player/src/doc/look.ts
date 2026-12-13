@@ -37,17 +37,18 @@ export const Look = Schema.Struct({
 export type Look = typeof Look.Type;
 export type PartLook = typeof PartLook.Type;
 
-/** Strings and rhythm a step quieter than the numbers, and the measure playing shaded. */
+/** Strings and rhythm a step quieter than the numbers, and the measure playing shaded a neutral grey. */
 export const DEFAULT_LOOK: Look = {
   style: {
-    strings: { opacity: 0.55 },
+    strings: { opacity: 0.4 },
     bars: { opacity: 0.75 },
     stems: { opacity: 0.7 },
     beams: { opacity: 0.7 },
     flags: { opacity: 0.7 },
     dots: { opacity: 0.7 },
-    measure: { opacity: 0.07 },
+    measure: { color: "#8e8e93", opacity: 0.07 },
     cursor: { width: 2 },
+    measureNumbers: { opacity: 0.7 },
   },
   selection: { opacity: 0.16 },
 };

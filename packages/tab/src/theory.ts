@@ -114,6 +114,7 @@ const SHAPES: ReadonlyArray<readonly [suffix: string, intervals: ReadonlyArray<n
   ["6", [0, 4, 7, 9]],
   ["m6", [0, 3, 7, 9]],
   ["add9", [0, 2, 4, 7]],
+  ["7sus4", [0, 5, 7, 10]],
   ["", [0, 4, 7]],
   ["m", [0, 3, 7]],
   ["dim", [0, 3, 6]],
@@ -137,6 +138,8 @@ export interface Chord {
   readonly bass: number;
   /** Its pitch classes. */
   readonly tones: ReadonlyArray<number>;
+  /** The pitch classes its symbol adds over the shape: the 9 and #11 of "Dmaj9#11". */
+  readonly tensions: ReadonlyArray<number>;
 }
 
 /**
@@ -166,6 +169,7 @@ export const chordOf = (
           quality,
           bass,
           tones: [...shape],
+          tensions: [],
           name: bass === root ? name : `${name}/${nameOf(bass, { flats, octave: false })}`,
         };
       }
@@ -177,17 +181,66 @@ export const chordOf = (
 
 const SYMBOL = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/;
 
+/** Extended qualities: the shape they build on and the tensions they add, in semitones over the root. */
+const EXTENDED: ReadonlyArray<
+  readonly [suffix: string, shape: string, tensions: ReadonlyArray<number>]
+> = [
+  ["maj13", "maj7", [14, 21]],
+  ["maj9", "maj7", [14]],
+  ["m13", "m7", [14, 21]],
+  ["m11", "m7", [14, 17]],
+  ["m9", "m7", [14]],
+  ["13", "7", [14, 21]],
+  ["11", "7sus4", [14]],
+  ["9", "7", [14]],
+  ["7alt", "7", [13, 15, 18, 20]],
+];
+
+/** Tensions written after a quality, as in "7#9b13" or "maj7(#11)". */
+const TENSION = /\(|\)|,|(b9|#9|9|#11|11|b13|13|b5|#5)/gy;
+const TENSIONS = new Map<string, number>([
+  ["b9", 13],
+  ["9", 14],
+  ["#9", 15],
+  ["11", 17],
+  ["#11", 18],
+  ["b13", 20],
+  ["13", 21],
+  ["b5", 6],
+  ["#5", 8],
+]);
+
 /**
- * Reads a chord symbol such as "Am7", "F#m7b5", "Bbmaj7" or "C/E". The quality after the root is one of the shapes
- * `chordOf` names ("", "m", "7", "maj7", "m7", "m7b5", "dim", "dim7", "aug", "sus2", "sus4", "6", "m6", "add9",
- * "mMaj7", "5"); "M" and "min" are read as "" and "m".
+ * Reads a chord symbol such as "Am7", "F#m7b5", "Bbmaj7#11", "Bm11", "A7#9b13" or "C/E". The quality after the root
+ * is one of the shapes `chordOf` names ("", "m", "7", "maj7", "m7", "m7b5", "dim", "dim7", "aug", "sus2", "sus4",
+ * "7sus4", "6", "m6", "add9", "mMaj7", "5"; "M" and "min" are read as "" and "m"), or an extended one ("maj9", "maj13",
+ * "m9", "m11", "m13", "9", "11", "13", "7alt"), then any tensions: b9 9 #9 11 #11 b13 13 b5 #5. `quality` is the
+ * shape and `tensions` what the rest adds.
  */
 export const chordNamed = (symbol: string): Chord => {
   const match = SYMBOL.exec(symbol.trim());
-  const quality = { M: "", min: "m", maj: "" }[match?.[2] ?? ""] ?? match?.[2] ?? "";
+  const written = { M: "", min: "m", maj: "", alt: "7alt" }[match?.[2] ?? ""] ?? match?.[2] ?? "";
+  // The longest quality the symbol starts with; tensions must make up the rest.
+  const base = [...SHAPES.map(([suffix]) => [suffix, suffix, []] as const), ...EXTENDED]
+    .filter(([suffix]) => written.startsWith(suffix))
+    .toSorted((a, b) => b[0].length - a[0].length)[0];
+  const added = [...(base?.[2] ?? [])];
+  let read = base?.[0].length ?? 0;
+  TENSION.lastIndex = read;
+
+  for (let token = TENSION.exec(written); token; token = TENSION.exec(written)) {
+    const semitones = token[1] === undefined ? undefined : TENSIONS.get(token[1]);
+
+    if (semitones !== undefined) {
+      added.push(semitones);
+    }
+    read = TENSION.lastIndex;
+  }
+  const complete = base !== undefined && read === written.length;
+  const quality = base?.[1] ?? "";
   const shape = SHAPES.find(([suffix]) => suffix === quality);
 
-  if (!match || !shape) {
+  if (!match || !shape || !complete) {
     throw new SceneError(
       `"${symbol}" is not a chord symbol.`,
       'Write a root, a quality and maybe a bass, like "Am7", "F#m7b5" or "C/E".',
@@ -202,6 +255,7 @@ export const chordNamed = (symbol: string): Chord => {
     quality,
     bass,
     tones: shape[1].map((i) => classOf(root + i)),
+    tensions: added.map((i) => classOf(root + i)),
     name: symbol.trim(),
   };
 };

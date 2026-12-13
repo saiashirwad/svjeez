@@ -20,8 +20,8 @@ const noteText = (note: Note, played: Set<number>): string => {
   return `${fret}/${note.string}${to}${bend}${note.vibrato ? "~" : ""}`;
 };
 
-const measureText = ({ beats }: Measure, played: Set<number>): string => {
-  const tokens: Array<string> = [];
+const measureText = ({ beats, width }: Measure, played: Set<number>): string => {
+  const tokens: Array<string> = width === undefined ? [] : [`@width:${width}`];
   let value = "";
   let open: Beat["tuplet"];
 
@@ -110,7 +110,9 @@ export const select = (score: Score, range: BeatRange): Score => {
       return at >= range.from && at <= range.to;
     });
 
-    return beats.length > 0 ? [{ beats }] : [];
+    return beats.length > 0
+      ? [{ beats, ...(measure.width !== undefined && { width: measure.width }) }]
+      : [];
   });
   const [first, ...rest] = measures;
   const opening = first?.beats[0];
@@ -125,5 +127,5 @@ export const select = (score: Score, range: BeatRange): Score => {
     ...(opening.key === undefined && context.key !== undefined && { key: context.key }),
   };
 
-  return { measures: [{ beats: [withContext, ...first.beats.slice(1)] }, ...rest] };
+  return { measures: [{ ...first, beats: [withContext, ...first.beats.slice(1)] }, ...rest] };
 };

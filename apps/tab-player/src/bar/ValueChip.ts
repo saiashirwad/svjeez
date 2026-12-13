@@ -17,9 +17,12 @@ export const ValueChipMessage = UiSchema.TaggedEnum({
 /** `Adjusted` asks for a new value, from a drag, an arrow key or typing one in. */
 export const ValueChipEvents = UiSchema.TaggedEnum({ Adjusted: { value: Schema.Finite } });
 
-/** Selects the field's text as it appears, so typing replaces the value. */
+/** Focuses and selects the field's text as it appears, so typing replaces the value. */
 const SelectField = Mount.make("SelectField", {}, (node: HTMLInputElement) =>
-  Effect.sync(() => node.select()).pipe(Effect.as(Component.noop)),
+  Effect.sync(() => {
+    node.focus();
+    node.select();
+  }).pipe(Effect.as(Component.noop)),
 );
 
 const ValueChipDef = Html.component({
