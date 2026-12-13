@@ -1,0 +1,173 @@
+---
+import { motifs, threads } from "../dori";
+import { GROUNDS, SLOTS, toneCSS, WAYS, YARNS } from "../../../apps/embroidery/src/work/materials";
+import { patterns } from "../../../apps/embroidery/src/work/patterns";
+
+const dyes = [
+  ["classic", "madder"],
+  ["indigo", "indigo"],
+  ["blush", "forest"],
+] as const;
+---
+<figure class="dori">
+  <div class="swatch">
+    <object type="image/svg+xml" aria-label="Embroidered cloth" tabindex="-1"></object>
+  </div>
+  <div class="settings">
+    <fieldset>
+      <legend>Pattern</legend>
+      {motifs.map((id,i)=><label>
+        <input type="radio" name="motif" value={id} checked={i===0} />
+        <span>{patterns[id]().name}</span>
+      </label>)}
+    </fieldset>
+    <fieldset>
+      <legend>Colours</legend>
+      {dyes.map(([way,ground],i)=>{
+        const palette=WAYS[way];
+        const cloth=GROUNDS[ground];
+        const label=palette.name+" on "+cloth.name;
+        return <label title={label}>
+          <input type="radio" name="dye" value={way} checked={i===0} aria-label={label} data-ground={ground}
+            data-cloth={cloth.c} {...Object.fromEntries(threads.map(id=>[`data-${id}`, SLOTS.map(slot=>toneCSS(palette[slot],slot,YARNS[id].sheen,0)).join("")]))}/>
+          <span class="skein" style={`background:linear-gradient(115deg,${cloth.c} 35%,${palette.gold.base} 35% 53%,${palette.magenta.base} 53% 71%,${palette.green.base} 71%)`}></span>
+        </label>;
+      })}
+    </fieldset>
+    <fieldset>
+      <legend>Thread</legend>
+      {threads.map((id,i)=><label title={YARNS[id].name}>
+        <input type="radio" name="yarn" value={id} checked={i===0} />
+        <span>{{ silk: "Silk", chunky: "Wool", zari: "Zari" }[id]}</span>
+      </label>)}
+    </fieldset>
+    <button type="button" disabled>Stitch this ↻</button>
+  </div>
+  <figcaption><a href="https://embroidery.texoport.in/">Open in Dori ↗</a></figcaption>
+</figure>
+
+<script>
+  import { required } from "../required";
+  const lab = required(document.querySelector<HTMLElement>(".dori"));
+  const piece = required(lab.querySelector("object"));
+  const link = required(lab.querySelector("a"));
+  const stitch = required(lab.querySelector("button"));
+  const cloth = required(lab.querySelector<HTMLElement>(".swatch"));
+  let current = "";
+  const update = () => {
+    const motif = required(lab.querySelector<HTMLInputElement>('[name="motif"]:checked')).value;
+    const dye = required(lab.querySelector<HTMLInputElement>('[name="dye"]:checked'));
+    const ground = required(dye.dataset.ground);
+    const yarn = required(lab.querySelector<HTMLInputElement>('[name="yarn"]:checked')).value;
+    const design = motif + "-" + yarn;
+    link.search = new URLSearchParams({
+      pattern: motif,
+      way: dye.value,
+      ground,
+      yarn,
+      pace: "quick",
+    }).toString();
+    cloth.style.backgroundColor = required(dye.dataset.cloth);
+    if (current !== design) {
+      current = design;
+      piece.setAttribute("aria-label", "Embroidered " + motif);
+      stitch.textContent = "Stitch this ↻";
+      stitch.disabled = true;
+      piece.data = "/dori/" + design + ".svg";
+      return;
+    }
+    const svg = piece.contentDocument?.querySelector("svg");
+    if (!svg) {
+      return;
+    }
+    svg.style.cssText = required(dye.dataset[yarn]);
+    svg.style.backgroundColor = required(dye.dataset.cloth);
+    stitch.disabled = false;
+  };
+  piece.addEventListener("load", update);
+  lab.addEventListener("input", update);
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (entry?.isIntersecting) {
+        observer.disconnect();
+        update();
+      }
+    },
+    { rootMargin: "400px" },
+  );
+  observer.observe(lab);
+  stitch.onclick = () => {
+    const svg = piece.contentDocument?.querySelector("svg");
+    if (!svg) {
+      return;
+    }
+    const animations = svg.getAnimations({ subtree: true });
+    const playing = animations.some((animation) => animation.playState === "running");
+    for (const animation of animations) {
+      if (playing) {
+        animation.finish();
+      } else {
+        animation.effect?.updateTiming({ delay: 0 });
+        animation.currentTime = 0;
+        animation.play();
+      }
+    }
+    stitch.textContent = playing ? "Stitch this ↻" : "Finish stitching";
+    if (!playing) {
+      void Promise.allSettled(animations.map((a) => a.finished)).then(() => {
+        if (
+          piece.contentDocument === svg.ownerDocument &&
+          animations.every((a) => a.playState !== "running")
+        ) {
+          stitch.textContent = "Stitch this ↻";
+        }
+      });
+    }
+  };
+</script>
+
+<style>
+  .dori {
+    display:grid;
+    grid-template-columns:minmax(0,1.4fr) minmax(12rem,1fr);
+    gap: .85rem 1.3rem;
+    margin-top:1.6rem;
+    align-items:center;
+    font:600 .92rem/1.4 var(--sans);
+  }
+  .swatch {
+    position:relative;
+    aspect-ratio:9/8;
+    background:#4a1d28;
+    border-radius:.4rem;
+    box-shadow:0 3px 8px #1e101621;
+    overflow:hidden;
+    isolation:isolate;
+  }
+  object {color-scheme:light; display:block; width:100%;height:100%;pointer-events:none;}
+  .swatch::before {
+    content:""; position:absolute; inset:0; pointer-events:none;
+    z-index:1;
+    background:repeating-linear-gradient(0deg,#fff1 0 1px,#0001 1px 2px),repeating-linear-gradient(90deg,#fff1 0 1px,#0002 1px 3px);
+  }
+  .settings {display:grid;gap:.88rem;}
+  fieldset {min-width:0;margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:.65rem;}
+  legend {padding:0;margin-bottom:.4rem;}
+  fieldset label {position:relative; cursor:pointer; font-weight:450;}
+  fieldset input {position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;}
+  fieldset span {display:block;padding:.25rem 0;}
+  input:checked + span:not(.skein) {color:var(--sea);font-weight:750;text-decoration:underline;text-underline-offset:.24em;}
+  input:focus-visible + span {outline:2px solid currentColor;outline-offset:5px;}
+  .skein {width:1.8rem;height:1.8rem;border-radius:50%;margin:.15rem;}
+  input:checked + .skein {box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink);}
+  button {font:inherit;color:var(--paper);background:var(--sea);border:0;padding:.65rem 1rem;border-radius:2rem;cursor:pointer;}
+  button:disabled {opacity:.5;}
+  figcaption {grid-column:1/-1;text-align:right;color:var(--sea);}
+  @media(max-width:62rem) and (min-width:48.01rem), (max-width:34rem) {
+    .dori {grid-template-columns:1fr;}
+    .swatch {width:min(100%,20rem);justify-self:center;}
+    fieldset {grid-column:1/-1;align-items:center;justify-content:flex-end;}
+    legend {float:left;margin:0 auto 0 0;}
+    button {padding:.65rem .3rem;}
+  }
+</style>

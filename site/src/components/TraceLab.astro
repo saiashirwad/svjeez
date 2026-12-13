@@ -1,0 +1,134 @@
+<figure class="trace">
+  <svg viewBox="0 0 480 208" aria-label="Draw a loop to see it traced by rotating circles" role="img">
+    <path class="guide" d="M240 182C196 148 111 85 167 42Q205 16 240 63Q275 16 313 42C369 85 284 148 240 182Z" fill="none" stroke="currentColor" opacity=".35" stroke-width="2"/>
+    <g fill="none" stroke="var(--sea)" stroke-width="1.3">
+      {Array.from({length: 24}, () => <g><circle opacity=".35"/><line/></g>)}
+    </g>
+    <path class="ink" fill="none" stroke="#ef7155" stroke-width="4" stroke-linecap="round"/>
+    <circle class="tip" r="5" fill="#ffcb48" stroke="#142e40" stroke-width="2" visibility="hidden"/>
+  </svg>
+  <figcaption>Draw a loop here. <button type="button">Trace again ↻</button></figcaption>
+</figure>
+<script>
+  import { required } from "../required";
+  const figure = required(document.querySelector(".trace"));
+  const svg = required(figure.querySelector("svg"));
+  const guide = required(svg.querySelector<SVGPathElement>(".guide"));
+  const ink = required(svg.querySelector<SVGPathElement>(".ink"));
+  const tip = required(svg.querySelector<SVGCircleElement>(".tip"));
+  const arms = Array.from(svg.querySelectorAll("line"), (line) => ({
+    line,
+    circle: required(line.parentNode?.querySelector("circle")),
+  }));
+  const tau = Math.PI * 2;
+  let frame = 0;
+  function trace() {
+    cancelAnimationFrame(frame);
+    // Sample by arc length so the speed of the pointer doesn't change the drawing.
+    const length = guide.getTotalLength();
+    const samples = Array.from({ length: 256 }, (_, i) => guide.getPointAtLength((length * i) / 256));
+    const centerX = samples.reduce((sum, p) => sum + p.x, 0) / samples.length;
+    const centerY = samples.reduce((sum, p) => sum + p.y, 0) / samples.length;
+    // The original lab's complex Fourier series, keeping only the largest circles.
+    const terms = Array.from({ length: 128 }, (_, i) => {
+      const k = i < 64 ? i + 1 : 63 - i;
+      let re = 0,
+        im = 0;
+      samples.forEach(({ x, y }, j) => {
+        const a = (-tau * k * j) / samples.length;
+        re += x * Math.cos(a) - y * Math.sin(a);
+        im += x * Math.sin(a) + y * Math.cos(a);
+      });
+      return { k, r: Math.hypot(re, im) / samples.length, phase: Math.atan2(im, re) };
+    })
+      .sort((a, b) => b.r - a.r)
+      .slice(0, arms.length);
+    const start = performance.now();
+    let trail = "",
+      next = 0;
+    const draw = (now: number) => {
+      const end = Math.min(512, Math.floor((Math.max(0, now - start) * 512) / 4000));
+      for (; next <= end; next++) {
+        let x = centerX,
+          y = centerY;
+        terms.forEach(({ k, r, phase }, i) => {
+          const angle = phase + (tau * k * next) / 512;
+          const dx = r * Math.cos(angle),
+            dy = r * Math.sin(angle);
+          if (next === end) {
+            const { circle, line } = required(arms[i]);
+            circle.cx.baseVal.value = line.x1.baseVal.value = x;
+            circle.cy.baseVal.value = line.y1.baseVal.value = y;
+            circle.r.baseVal.value = r;
+            line.x2.baseVal.value = x + dx;
+            line.y2.baseVal.value = y + dy;
+          }
+          x += dx;
+          y += dy;
+        });
+        trail += (next === 0 ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2);
+        tip.cx.baseVal.value = x;
+        tip.cy.baseVal.value = y;
+      }
+      ink.setAttribute("d", trail);
+      if (end < 512) {
+        frame = requestAnimationFrame(draw);
+      }
+    };
+    tip.removeAttribute("visibility");
+    required(svg.querySelector("g")).removeAttribute("visibility");
+    draw(matchMedia("(prefers-reduced-motion: reduce)").matches ? start + 4000 : start);
+  }
+  const replay = required(figure.querySelector("button"));
+  replay.onclick = trace;
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (entry?.isIntersecting) {
+        observer.disconnect();
+        trace();
+      }
+    },
+    { threshold: 0.5 },
+  );
+  observer.observe(svg);
+  const point = (event: PointerEvent) =>
+    new DOMPoint(event.clientX, event.clientY).matrixTransform(
+      required(svg.getScreenCTM()).inverse(),
+    );
+  svg.onpointerdown = (event) => {
+    if (!event.isPrimary || event.button !== 0) {
+      return;
+    }
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    svg.setPointerCapture(event.pointerId);
+    replay.disabled = true;
+    const previous = required(guide.getAttribute("d"));
+    const start = point(event);
+    let d = "M" + start.x + " " + start.y;
+    guide.setAttribute("d", d);
+    ink.removeAttribute("d");
+    tip.setAttribute("visibility", "hidden");
+    required(svg.querySelector("g")).setAttribute("visibility", "hidden");
+    svg.onpointermove = (move) => {
+      if (move.pointerId !== event.pointerId) {
+        return;
+      }
+      const p = point(move);
+      d += "L" + Math.max(6, Math.min(474, p.x)) + " " + Math.max(6, Math.min(202, p.y));
+      guide.setAttribute("d", d);
+    };
+    svg.onlostpointercapture = () => {
+      svg.onpointermove = null;
+      guide.setAttribute("d", guide.getTotalLength() < 20 ? previous : d + "Z");
+      replay.disabled = false;
+      trace();
+    };
+  };
+</script>
+<style>
+  .trace { margin-top:1rem; }
+  .trace svg { background:radial-gradient(circle, color-mix(in srgb,var(--ink) 14%, transparent) 1px,transparent 1.2px) center/16px 16px; touch-action:none; cursor:crosshair; }
+  figcaption { display:flex;align-items:center;justify-content:space-between; font-size:.95rem; }
+  button { background:transparent; border:none; font:inherit; color:var(--sea); font-weight:700; padding:.6rem 0 .6rem .4rem; cursor:pointer; }
+</style>

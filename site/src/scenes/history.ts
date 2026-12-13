@@ -580,13 +580,10 @@ const arrival = group([
     ),
   ]),
   shape({ geometry: circle(21), at: [600, 179], fill: gold, motion: exit(span(0.55, 0.22)) }),
-  text(
-    { ...title, at: [600, 558], motion: exit(span(2.55, 0.3)) },
-    "I reused the chick from the 404 page.",
-  ),
+  text({ ...title, at: [600, 558], motion: exit(span(2.55, 0.3)) }, "Blip is the svjeez mascot."),
   text(
     { ...title, at: [600, 558], motion: enter(span(2.9, 0.4), { from: { offset: [0, 24] } }) },
-    "I called him Blip.",
+    "You might know him from the 404 page.",
   ),
   [0, 1, 2, 3].map((i) =>
     shape({

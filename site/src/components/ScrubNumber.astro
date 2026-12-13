@@ -1,0 +1,79 @@
+---
+interface Props {
+  id: string;
+  label: string;
+  value: number;
+  max: number;
+}
+const { id, label, value, max } = Astro.props;
+---
+<span class="scrubber">
+  <button type="button" aria-label={"Decrease " + label} disabled={value===1}>−</button>
+  <span id={id} role="slider" tabindex="0" aria-label={label} aria-valuemin="1" aria-valuemax={max} aria-valuenow={value}>{value}</span>
+  <button type="button" aria-label={"Increase " + label} disabled={value===max}>+</button>
+</span>
+
+<script>
+  import { required } from "../required";
+  for (const scrubber of document.querySelectorAll(".scrubber")) {
+    const thumb = required(scrubber.querySelector<HTMLElement>('[role="slider"]'));
+    const buttons = scrubber.querySelectorAll("button");
+    const less = required(buttons[0]);
+    const more = required(buttons[1]);
+    const max = Number(thumb.ariaValueMax);
+    let value = Number(thumb.ariaValueNow);
+    const update = (next: number) => {
+      value = Math.max(1, Math.min(max, next));
+      thumb.textContent = thumb.ariaValueNow = String(value);
+      less.disabled = value === 1;
+      more.disabled = value === max;
+      thumb.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    less.onclick = () => update(value - 1);
+    more.onclick = () => update(value + 1);
+    thumb.onkeydown = (event) => {
+      const next = new Map([
+        ["ArrowLeft", value - 1],
+        ["ArrowDown", value - 1],
+        ["ArrowRight", value + 1],
+        ["ArrowUp", value + 1],
+        ["Home", 1],
+        ["End", max],
+      ]).get(event.key);
+      if (next !== undefined) {
+        event.preventDefault();
+        update(next);
+      }
+    };
+    thumb.onpointerdown = (event) => {
+      if (!event.isPrimary || event.button !== 0) {
+        return;
+      }
+      thumb.setPointerCapture(event.pointerId);
+      const initial = value;
+      thumb.onpointermove = (move) => {
+        if (thumb.hasPointerCapture(move.pointerId)) {
+          update(initial + Math.round((move.clientX - event.clientX) / 16));
+        }
+      };
+    };
+  }
+</script>
+
+<style>
+  .scrubber {
+    display:inline-flex;
+    align-items:center;
+    vertical-align:middle;
+    background:#ffcf55;
+    color:#142e40;
+    border-radius:.55rem;
+    font:700 1rem/1 var(--mono);
+    user-select:none;
+  }
+  button, [role="slider"] { display:grid; place-items:center; min-width:2rem; height:2rem; }
+  button { border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; padding:0; }
+  button:disabled { opacity:.35; cursor:default; }
+  button:hover:enabled { background:#142e4014; border-radius:.55rem; }
+  [role="slider"] { cursor:ew-resize; touch-action:pan-y; text-decoration:underline dotted; text-underline-offset:.2em; }
+</style>
