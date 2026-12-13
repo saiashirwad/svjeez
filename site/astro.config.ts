@@ -1,3 +1,4 @@
+import svelte from "@astrojs/svelte";
 import svjeez from "@svjeez/astro";
 import { defineConfig, fontProviders } from "astro/config";
 import { defaultClientConditions, defaultServerConditions } from "vite";
@@ -26,7 +27,7 @@ const workspaceSources: Plugin = {
 export default defineConfig({
   site: "https://svjeez.texoport.in",
   build: { format: "preserve" },
-  integrations: [svjeez()],
+  integrations: [svjeez(), svelte()],
   prefetch: { defaultStrategy: "hover" },
   // Safari stops every SVG <img> animation on a page that shows Astro's dev toolbar, so dev would lie about the site.
   devToolbar: { enabled: false },

@@ -12,6 +12,7 @@ packages/bin/dist
 examples/field-site/dist
 examples/field-site/.alchemy
 examples/dom-svelte/.svelte-check
+site/src/lab/.svelte-check
 apps/*/dist
 apps/.alchemy
 packages/dev/test/.work-*

@@ -5,6 +5,7 @@
     "types": ["bun", "vite/client"],
     "customConditions": ["@svjeez/source"],
     "paths": {
+      "@lab/*": ["./src/lab/*"],
       "@examples/*": ["../examples/*"]
     }
   },

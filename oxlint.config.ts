@@ -72,8 +72,13 @@ export default defineConfig({
       globals: { Astro: "readonly" },
     },
     {
-      files: ["**/*.svelte"],
-      globals: { $props: "readonly" },
+      files: ["**/*.svelte", "**/*.svelte.ts"],
+      globals: {
+        $props: "readonly",
+        $state: "readonly",
+        $derived: "readonly",
+        $effect: "readonly",
+      },
     },
     {
       // Command output and test diagnostics intentionally use the console.
