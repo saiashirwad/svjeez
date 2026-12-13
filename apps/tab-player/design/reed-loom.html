@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Harmonic Ink — Seismograph Reed Loom</title>
+    <style>
+      :root {
+        --bg: var(--background, #ffffff);
+        --fg: var(--foreground, #141413);
+        --surf: var(--card, #f6f5f2);
+        --line: var(--border, rgba(20, 20, 19, 0.12));
+        --muted-fg: var(--muted-foreground, #68665f);
+        --rad: var(--radius, 10px);
+        --sans: var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "Geist", sans-serif);
+        --mono: var(--font-mono, ui-monospace, "Geist Mono", "SFMono-Regular", Menlo, monospace);
+      }
+
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        font-family: var(--sans);
+        color: var(--fg);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      /* Whisper-quiet hairline editorial index bar (zero pill trays or chrome boxes) */
+      .index-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 2px 6px;
+        border-bottom: 1px solid var(--line);
+        flex-wrap: wrap;
+      }
+      .index-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .idx-tab {
+        appearance: none;
+        border: none;
+        background: transparent;
+        padding: 3px 0 5px;
+        margin-bottom: -7px;
+        font-family: var(--mono);
+        font-size: 10.5px;
+        letter-spacing: 0.03em;
+        color: var(--muted-fg);
+        cursor: pointer;
+        border-bottom: 1.5px solid transparent;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .idx-tab:hover { color: var(--fg); }
+      .idx-tab[aria-selected="true"] {
+        color: var(--fg);
+        border-bottom-color: var(--fg);
+      }
+      .ink-chip {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        border: 1px solid rgba(128,128,128,0.35);
+      }
+
+      /* The Instrument Surface (zero top bar, pure architectural canvas + precision lower deck) */
+      .instrument {
+        border-radius: var(--rad);
+        border: 1px solid var(--s-border);
+        background: var(--s-bg);
+        color: var(--s-ink);
+        overflow: hidden;
+        position: relative;
+      }
+
+      /* Register A: Archival Paper */
+      .instrument[data-palette="archival"] {
+        --s-bg: #F6F3EC;
+        --s-bg-2: #EFEAE0;
+        --s-ink: #1E1B18;
+        --s-ink-2: #766F66;
+        --s-ink-3: rgba(30, 27, 24, 0.18);
+        --s-grid: rgba(30, 27, 24, 0.075);
+        --s-border: rgba(30, 27, 24, 0.13);
+        --s-root: #C84B28;
+        --s-third: #216E73;
+        --s-ext: #7C5295;
+        --s-neut: #1E1B18;
+        --s-op-hi: 0.26;
+        --s-op-neut: 0.12;
+      }
+
+      /* Register B: Studio Graphite */
+      .instrument[data-palette="obsidian"] {
+        --s-bg: #111316;
+        --s-bg-2: #171A1F;
+        --s-ink: #ECEAE4;
+        --s-ink-2: #888D97;
+        --s-ink-3: rgba(236, 234, 228, 0.18);
+        --s-grid: rgba(236, 234, 228, 0.07);
+        --s-border: rgba(236, 234, 228, 0.11);
+        --s-root: #DF7A32;
+        --s-third: #52B59E;
+        --s-ext: #A98CE0;
+        --s-neut: #ECEAE4;
+        --s-op-hi: 0.34;
+        --s-op-neut: 0.15;
+      }
+
+      /* Register C: Drafting Slate */
+      .instrument[data-palette="slate"] {
+        --s-bg: #F3F5F8;
+        --s-bg-2: #E8EDF4;
+        --s-ink: #141923;
+        --s-ink-2: #616B7C;
+        --s-ink-3: rgba(20, 25, 35, 0.18);
+        --s-grid: rgba(20, 25, 35, 0.075);
+        --s-border: rgba(20, 25, 35, 0.13);
+        --s-root: #2558D6;
+        --s-third: #C45732;
+        --s-ext: #267B62;
+        --s-neut: #141923;
+        --s-op-hi: 0.24;
+        --s-op-neut: 0.11;
+      }
+
+      /* Unified interactive SVG instrument (loom + chapter timeline + vernier deck!) */
+      .canvas-wrap {
+        position: relative;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+      .reed-svg {
+        display: block;
+        width: 100%;
+        height: 416px;
+      }
+
+      /* Architectural bottom instrument deck — engraved hairlines, vernier tempo, living wave audio, clamp toggle */
+      .deck {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: 14px;
+        padding: 0 16px;
+        height: 48px;
+        border-top: 1px solid var(--s-border);
+        background: var(--s-bg-2);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Bespoke tactile instrument triggers (NO rounded pill boxes!) */
+      .deck-left, .deck-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .inst-trigger {
+        appearance: none;
+        border: none;
+        background: transparent;
+        color: var(--s-ink-2);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        letter-spacing: 0.04em;
+        padding: 6px 2px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        position: relative;
+        transition: color 120ms ease;
+      }
+      .inst-trigger:hover { color: var(--s-ink); }
+      .inst-trigger[data-active="true"] { color: var(--s-root); }
+      .inst-trigger[data-active="true"]::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 1.5px;
+        background: var(--s-root);
+      }
+
+      /* Hairline divider ticks between instrument controls */
+      .deck-sep {
+        width: 1px;
+        height: 16px;
+        background: var(--s-border);
+      }
+
+      /* Custom engraved Vernier Tempo Ruler (replaces raw browser <input type="range">) */
+      .vernier-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        justify-content: center;
+      }
+      .vernier-svg {
+        width: 176px;
+        height: 30px;
+        display: block;
+        cursor: ew-resize;
+        flex-shrink: 0;
+      }
+      .vernier-readout {
+        color: var(--s-ink);
+        font-weight: 600;
+        min-width: 48px;
+        text-align: left;
+        letter-spacing: 0.02em;
+      }
+      .vernier-unit {
+        color: var(--s-ink-2);
+        font-weight: 400;
+        font-size: 9.5px;
+      }
+
+      /* Inline Harmonic Ink key (clickable to cycle harmonic modes right on the deck!) */
+      .ink-key {
+        appearance: none;
+        border: none;
+        background: transparent;
+        padding: 4px 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--s-ink-2);
+      }
+      .ink-key:hover { color: var(--s-ink); }
+      .plume-swatch {
+        width: 14px;
+        height: 6px;
+        border-radius: 3px 1px 1px 3px;
+        display: inline-block;
+        vertical-align: middle;
+        margin-right: 3px;
+      }
+
+      /* Quiet 3-column architectural notes beneath */
+      .notes-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        padding-top: 2px;
+      }
+      .note-cell {
+        border-top: 1px solid var(--line);
+        padding-top: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .note-kicker {
+        font-family: var(--mono);
+        font-size: 9.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted-fg);
+        font-weight: 600;
+      }
+      .note-copy {
+        font-size: 11.6px;
+        line-height: 1.44;
+        color: var(--fg);
+      }
+
+      @media (max-width: 640px) {
+        .deck {
+          grid-template-columns: 1fr;
+          height: auto;
+          padding: 10px 14px;
+          gap: 8px;
+        }
+        .notes-grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <!-- Hairline editorial index bar -->
+      <div class="index-bar">
+        <div class="index-group" role="tablist" aria-label="Harmonic layer">
+          <button class="idx-tab" role="tab" data-mode="harmonic" aria-selected="true">
+            Harmonic Ink
+          </button>
+          <button class="idx-tab" role="tab" data-mode="scale" aria-selected="false">
+            Key Degrees (Em)
+          </button>
+          <button class="idx-tab" role="tab" data-mode="clean" aria-selected="false">
+            Clean Ink
+          </button>
+        </div>
+        <div class="index-group" role="tablist" aria-label="Surface register">
+          <button class="idx-tab" role="tab" data-palette="archival" aria-selected="true">
+            <span
+              class="ink-chip"
+              style="background:#F6F3EC;box-shadow:inset -3.5px 0 0 #C84B28"
+            ></span
+            >Archival
+          </button>
+          <button class="idx-tab" role="tab" data-palette="obsidian" aria-selected="false">
+            <span
+              class="ink-chip"
+              style="background:#111316;box-shadow:inset -3.5px 0 0 #DF7A32"
+            ></span
+            >Graphite
+          </button>
+          <button class="idx-tab" role="tab" data-palette="slate" aria-selected="false">
+            <span
+              class="ink-chip"
+              style="background:#F3F5F8;box-shadow:inset -3.5px 0 0 #2558D6"
+            ></span
+            >Slate
+          </button>
+        </div>
+      </div>
+
+      <!-- Zero-chrome Instrument Frame -->
+      <div class="instrument" id="inst" data-palette="archival">
+        <div class="canvas-wrap">
+          <svg class="reed-svg" id="reedSvg" viewBox="0 0 720 416"></svg>
+        </div>
+
+        <!-- Engraved Precision Instrument Deck (ZERO generic buttons or native sliders!) -->
+        <div class="deck">
+          <div class="deck-left">
+            <!-- Mechanical Transport Latch -->
+            <button
+              class="inst-trigger"
+              id="playTrigger"
+              data-active="true"
+              title="Play / Pause (Space)"
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" id="playGlyph"></svg>
+              <span id="playLbl">RUN</span>
+            </button>
+            <span class="deck-sep"></span>
+            <!-- Barline Loop Clamp -->
+            <button
+              class="inst-trigger"
+              id="loopTrigger"
+              data-active="false"
+              title="Clamp loop on current section"
+            >
+              <svg
+                width="16"
+                height="12"
+                viewBox="0 0 16 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.35"
+              >
+                <path d="M4.5 1.5H2v9h2.5M11.5 1.5H14v9h-2.5" />
+                <line x1="5" y1="6" x2="11" y2="6" stroke-dasharray="2 1.5" />
+              </svg>
+              <span id="loopLbl">CLAMP</span>
+            </button>
+            <span class="deck-sep"></span>
+            <!-- Live Vibrating Acoustic Wave Toggle -->
+            <button
+              class="inst-trigger"
+              id="audioTrigger"
+              data-active="false"
+              title="Pluck audio on / off"
+            >
+              <svg width="24" height="14" viewBox="0 0 24 14" id="waveGlyph"></svg>
+              <span id="audioLbl">MUTE</span>
+            </button>
+          </div>
+
+          <!-- Engraved Vernier Tempo Ruler -->
+          <div class="vernier-wrap" title="Drag or scroll to bend tempo (55–145 bpm)">
+            <svg class="vernier-svg" id="vernierSvg" viewBox="0 0 176 30"></svg>
+            <span class="vernier-readout"
+              ><span id="bpmNum">96</span> <span class="vernier-unit">bpm</span></span
+            >
+          </div>
+
+          <!-- Borderless Harmonic Plume Key (click to cycle ink mode) -->
+          <div class="deck-right">
+            <button class="ink-key" id="inkKeyBtn" title="Click to cycle Harmonic Ink mode">
+              <span
+                ><span
+                  class="plume-swatch"
+                  style="background:linear-gradient(90deg,var(--s-root),transparent)"
+                ></span
+                ><span style="color:var(--s-root)">R</span></span
+              >
+              <span
+                ><span
+                  class="plume-swatch"
+                  style="background:linear-gradient(90deg,var(--s-third),transparent)"
+                ></span
+                ><span style="color:var(--s-third)">3</span></span
+              >
+              <span
+                ><span
+                  class="plume-swatch"
+                  style="background:linear-gradient(90deg,var(--s-ext),transparent)"
+                ></span
+                ><span style="color:var(--s-ext)">7</span></span
+              >
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quiet architectural callouts (bare hairline tops, zero cards) -->
+      <div class="notes-grid">
+        <div class="note-cell">
+          <div class="note-kicker">Pick-Reed Latch &amp; Chapter Track</div>
+          <div class="note-copy">
+            The top bar is gone. Click the <strong>Reed Cap</strong> directly (or Space) to
+            start/arrest tape; click or drag anywhere on the bottom <strong>Chapter Rail</strong> to
+            jump sections.
+          </div>
+        </div>
+        <div class="note-cell">
+          <div class="note-kicker">Engraved Vernier Tempo</div>
+          <div class="note-copy">
+            Replaces the browser slider with a precision <strong>vernier ruler</strong>—drag or
+            scroll over the tick scale to bend tempo while the string spacing breathes elastically
+            above.
+          </div>
+        </div>
+        <div class="note-cell">
+          <div class="note-kicker">Living Acoustic Controls</div>
+          <div class="note-copy">
+            No rectangular pill buttons: <strong>CLAMP</strong> snaps twin hairline jaws onto the
+            score’s barlines, and the <strong>Audio string</strong> physically vibrates in sympathy
+            when unmuted.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        // =========================================================================
+        // REAL SONG DATA — apps/tab-player/src/doc/song.ts
+        // =========================================================================
+        const OPEN_MIDI = [64, 59, 55, 50, 45, 40];
+        const STR_LABELS = ["e", "B", "G", "D", "A", "E"];
+        const STR_GAUGE = [0.85, 1.05, 1.3, 1.65, 2.05, 2.5];
+
+        const EM_SCALE = {
+          4:  { deg: "1",  role: "root" },
+          6:  { deg: "2",  role: "neut" },
+          7:  { deg: "b3", role: "third" },
+          9:  { deg: "4",  role: "ext" },
+          11: { deg: "5",  role: "neut" },
+          0:  { deg: "b6", role: "neut" },
+          2:  { deg: "b7", role: "ext" },
+        };
+
+        const CHORD_META = {
+          "E5":    { root: 4,  tones: [{s:0,d:"R",r:"root"},{s:7,d:"5",r:"neut"}] },
+          "G5":    { root: 7,  tones: [{s:0,d:"R",r:"root"},{s:7,d:"5",r:"neut"}] },
+          "A5":    { root: 9,  tones: [{s:0,d:"R",r:"root"},{s:7,d:"5",r:"neut"}] },
+          "Em7":   { root: 4,  tones: [{s:0,d:"R",r:"root"},{s:3,d:"b3",r:"third"},{s:7,d:"5",r:"neut"},{s:10,d:"b7",r:"ext"}] },
+          "Am7":   { root: 9,  tones: [{s:0,d:"R",r:"root"},{s:3,d:"b3",r:"third"},{s:7,d:"5",r:"neut"},{s:10,d:"b7",r:"ext"}] },
+          "C":     { root: 0,  tones: [{s:0,d:"R",r:"root"},{s:4,d:"3",r:"third"},{s:7,d:"5",r:"neut"}] },
+          "Dm7":   { root: 2,  tones: [{s:0,d:"R",r:"root"},{s:3,d:"b3",r:"third"},{s:7,d:"5",r:"neut"},{s:10,d:"b7",r:"ext"}] },
+          "E7":    { root: 4,  tones: [{s:0,d:"R",r:"root"},{s:4,d:"3",r:"third"},{s:7,d:"5",r:"neut"},{s:10,d:"b7",r:"ext"}] },
+          "Em":    { root: 4,  tones: [{s:0,d:"R",r:"root"},{s:3,d:"b3",r:"third"},{s:7,d:"5",r:"neut"}] },
+          "D5":    { root: 2,  tones: [{s:0,d:"R",r:"root"},{s:7,d:"5",r:"neut"}] },
+          "Dsus4": { root: 2,  tones: [{s:0,d:"R",r:"root"},{s:5,d:"4",r:"ext"},{s:7,d:"5",r:"neut"}] },
+        };
+
+        const CHAPTERS = [
+          { name: "INTRO",     t0: 0,  t1: 16, m: 1 },
+          { name: "VERSE",     t0: 16, t1: 32, m: 5 },
+          { name: "LEAD",      t0: 32, t1: 44, m: 9 },
+          { name: "HARMONICS", t0: 44, t1: 48, m: 12 },
+        ];
+
+        function buildSong() {
+          const raw = [
+            { m:1, sec:"Intro", chord:"E5", dur:1,   notes:[{s:6,f:0},{s:5,f:2},{s:4,f:2}] },
+            { m:1, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:6,f:0}] },
+            { m:1, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:5,f:2}] },
+            { m:1, sec:"Intro", chord:"G5", dur:1,   notes:[{s:6,f:3},{s:5,f:5},{s:4,f:5}] },
+            { m:1, sec:"Intro", chord:"G5", dur:0.5, notes:[{s:6,f:3}] },
+            { m:1, sec:"Intro", chord:"G5", dur:0.5, notes:[{s:5,f:5}] },
+            { m:2, sec:"Intro", chord:"A5", dur:1,   notes:[{s:6,f:5},{s:5,f:7},{s:4,f:7}] },
+            { m:2, sec:"Intro", chord:"A5", dur:0.5, notes:[{s:6,f:5}] },
+            { m:2, sec:"Intro", chord:"A5", dur:0.5, notes:[{s:5,f:7}] },
+            { m:2, sec:"Intro", chord:"E5", dur:2,   notes:[{s:6,f:0},{s:5,f:2},{s:4,f:2}] },
+            { m:3, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:6,f:0,art:"x"}] },
+            { m:3, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:6,f:0}] },
+            { m:3, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:5,f:2}] },
+            { m:3, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:6,f:0}] },
+            { m:3, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:6,f:3}] },
+            { m:3, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:6,f:0}] },
+            { m:3, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:5,f:2}] },
+            { m:3, sec:"Intro", chord:"E5", dur:0.5, notes:[{s:6,f:0}] },
+            { m:4, sec:"Intro", chord:"E5", dur:1,   notes:[{s:6,f:0},{s:5,f:2},{s:4,f:2}] },
+            { m:4, sec:"Intro", chord:"E5", dur:1,   notes:[] },
+            { m:4, sec:"Intro", chord:"E5", dur:2,   notes:[{s:6,f:0,art:"vib"},{s:5,f:2,art:"vib"},{s:4,f:2,art:"vib"}] },
+            { m:5, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:4,f:0}] },
+            { m:5, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:4,f:2}] },
+            { m:5, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:3,f:0}] },
+            { m:5, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:3,f:2}] },
+            { m:5, sec:"Verse", chord:"Em7", dur:1,   notes:[{s:3,f:2,art:"h"}] },
+            { m:5, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:3,f:4}] },
+            { m:5, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:3,f:2}] },
+            { m:6, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:4,f:0}] },
+            { m:6, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:4,f:2}] },
+            { m:6, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:3,f:0}] },
+            { m:6, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:3,f:2}] },
+            { m:6, sec:"Verse", chord:"Em7", dur:1,   notes:[{s:3,f:4,art:"p"}] },
+            { m:6, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:3,f:2}] },
+            { m:6, sec:"Verse", chord:"Em7", dur:0.5, notes:[{s:3,f:0}] },
+            { m:7, sec:"Verse", chord:"Am7", dur:0.33, notes:[{s:2,f:5}] },
+            { m:7, sec:"Verse", chord:"Am7", dur:0.33, notes:[{s:2,f:7}] },
+            { m:7, sec:"Verse", chord:"Am7", dur:0.34, notes:[{s:2,f:5}] },
+            { m:7, sec:"Verse", chord:"Am7", dur:0.33, notes:[{s:3,f:7}] },
+            { m:7, sec:"Verse", chord:"Am7", dur:0.33, notes:[{s:3,f:5}] },
+            { m:7, sec:"Verse", chord:"Am7", dur:0.34, notes:[{s:3,f:7}] },
+            { m:7, sec:"Verse", chord:"Am7", dur:1,    notes:[{s:3,f:7,art:"b1"}] },
+            { m:7, sec:"Verse", chord:"Am7", dur:1,    notes:[{s:2,f:5,art:"vib"}] },
+            { m:8, sec:"Verse", chord:"Em7", dur:2,   notes:[{s:3,f:7}] },
+            { m:8, sec:"Verse", chord:"Em7", dur:1,   notes:[{s:3,f:7,art:"tie"}] },
+            { m:8, sec:"Verse", chord:"Em7", dur:1,   notes:[] },
+            { m:9, sec:"Lead", chord:"C", dur:0.5, notes:[{s:1,f:12,art:"p"}] },
+            { m:9, sec:"Lead", chord:"C", dur:0.5, notes:[{s:1,f:10}] },
+            { m:9, sec:"Lead", chord:"C", dur:0.5, notes:[{s:1,f:8}] },
+            { m:9, sec:"Lead", chord:"C", dur:0.5, notes:[{s:1,f:10}] },
+            { m:9, sec:"Lead", chord:"C", dur:1,   notes:[{s:2,f:8,art:"b1"}] },
+            { m:9, sec:"Lead", chord:"C", dur:0.5, notes:[{s:1,f:10}] },
+            { m:9, sec:"Lead", chord:"C", dur:0.5, notes:[{s:1,f:8}] },
+            { m:10, sec:"Lead", chord:"Dm7", dur:1,   notes:[{s:2,f:10,art:"b0.5"}] },
+            { m:10, sec:"Lead", chord:"Dm7", dur:1,   notes:[{s:2,f:8}] },
+            { m:10, sec:"Lead", chord:"Dm7", dur:0.5, notes:[{s:3,f:10}] },
+            { m:10, sec:"Lead", chord:"Dm7", dur:0.5, notes:[{s:3,f:8}] },
+            { m:10, sec:"Lead", chord:"Dm7", dur:1,   notes:[{s:3,f:10,art:"vib"}] },
+            { m:11, sec:"Lead", chord:"E7", dur:0.5, notes:[{s:3,f:7,art:"s"}] },
+            { m:11, sec:"Lead", chord:"E7", dur:0.5, notes:[{s:3,f:9}] },
+            { m:11, sec:"Lead", chord:"E7", dur:0.5, notes:[{s:2,f:7}] },
+            { m:11, sec:"Lead", chord:"E7", dur:0.5, notes:[{s:2,f:9}] },
+            { m:11, sec:"Lead", chord:"E7", dur:2,   notes:[{s:2,f:7,art:"vib"}] },
+            { m:12, sec:"Harmonics", chord:"Em",    dur:1, notes:[{s:1,f:12,art:"harm"},{s:2,f:12,art:"harm"},{s:3,f:12,art:"harm"}] },
+            { m:12, sec:"Harmonics", chord:"D5",    dur:1, notes:[{s:3,f:7,art:"harm"},{s:4,f:7,art:"harm"}] },
+            { m:12, sec:"Harmonics", chord:"Dsus4", dur:2, notes:[{s:4,f:5,art:"harm"},{s:5,f:5,art:"harm"},{s:6,f:5,art:"harm"}] },
+          ];
+          let t = 0;
+          return raw.map((b, i) => {
+            const beat = { ...b, i, t, end: t + b.dur };
+            t += b.dur;
+            return beat;
+          });
+        }
+
+        const BEATS = buildSong();
+        const TOTAL = BEATS[BEATS.length - 1].end;
+
+        function soundOf(s, f) { return OPEN_MIDI[s - 1] + f; }
+        function harmonicInfo(midi, chord, mode) {
+          if (mode === "clean") return { deg: null, role: "neut" };
+          if (mode === "scale") {
+            const sc = EM_SCALE[((midi % 12) + 12) % 12];
+            return sc ? { deg: sc.deg, role: sc.role } : { deg: null, role: "neut" };
+          }
+          const meta = CHORD_META[chord];
+          if (!meta) return { deg: null, role: "neut" };
+          const semi = ((midi - meta.root) % 12 + 12) % 12;
+          const hit = meta.tones.find(t => t.s === semi);
+          return hit ? { deg: hit.d, role: hit.r } : { deg: null, role: "neut" };
+        }
+
+        // Subtle opt-in Web Audio guitar pluck
+        let audioCtx = null, soundOn = false;
+        function pluck(midi, art, dur = 0.4) {
+          if (!soundOn) return;
+          try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            const now = audioCtx.currentTime;
+            const freq = 440 * Math.pow(2, (midi - 69) / 12);
+            const o = audioCtx.createOscillator();
+            const f = audioCtx.createBiquadFilter();
+            const g = audioCtx.createGain();
+            o.type = art === "harm" ? "sine" : "triangle";
+            o.frequency.setValueAtTime(art === "harm" ? freq * 2 : freq, now);
+            if (art === "b1") o.frequency.linearRampToValueAtTime(freq * Math.pow(2, 2/12), now + 0.24);
+            if (art === "b0.5") o.frequency.linearRampToValueAtTime(freq * Math.pow(2, 1/12), now + 0.22);
+            f.type = "lowpass";
+            f.frequency.setValueAtTime(art === "harm" ? 3600 : 1850, now);
+            f.frequency.exponentialRampToValueAtTime(360, now + dur + 0.16);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.07, now + 0.007);
+            g.gain.exponentialRampToValueAtTime(0.0007, now + dur + 0.18);
+            o.connect(f); f.connect(g); g.connect(audioCtx.destination);
+            o.start(now); o.stop(now + dur + 0.2);
+          } catch (_) {}
+        }
+
+        // =========================================================================
+        // STATE
+        // =========================================================================
+        const BPM_MIN = 55, BPM_MAX = 145;
+        const state = {
+          mode: "harmonic",
+          palette: "archival",
+          playing: true,
+          time: 23.6,
+          bpm: 96,
+          reedX: 112,
+          loop: null,
+          lastBeat: -1,
+          amp: [0, 0, 0, 0, 0, 0],
+          ampRole: ["neut", "neut", "neut", "neut", "neut", "neut"],
+          seismoBuf: Array.from({ length: 6 }, (_, s) => {
+            const arr = new Float32Array(72);
+            if (s === 2 || s === 3) {
+              for (let k = 0; k < 72; k++) {
+                const u = k / 71;
+                const burst = Math.exp(-Math.abs(u - (s === 2 ? 0.76 : 0.34)) * 8.5);
+                arr[k] = burst * Math.sin(k * (1.15 + s * 0.25)) * 0.82;
+              }
+            }
+            return arr;
+          }),
+        };
+
+        const inst = document.getElementById("inst");
+        function setMode(next) {
+          state.mode = next;
+          document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-selected", b.dataset.mode === next ? "true" : "false"));
+          document.getElementById("inkKeyBtn").style.opacity = next === "clean" ? "0.38" : "1";
+        }
+        document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+        document.querySelectorAll("[data-palette]").forEach(b => {
+          b.onclick = () => {
+            state.palette = b.dataset.palette;
+            inst.setAttribute("data-palette", state.palette);
+            document.querySelectorAll("[data-palette]").forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+          };
+        });
+        document.getElementById("inkKeyBtn").onclick = () => {
+          const order = ["harmonic", "scale", "clean"];
+          setMode(order[(order.indexOf(state.mode) + 1) % order.length]);
+        };
+
+        // Transport Latch
+        const playTrigger = document.getElementById("playTrigger");
+        const playGlyph = document.getElementById("playGlyph");
+        const playLbl = document.getElementById("playLbl");
+        function syncTransportUI() {
+          playTrigger.setAttribute("data-active", state.playing ? "true" : "false");
+          playLbl.textContent = state.playing ? "RUN" : "HOLD";
+          playGlyph.innerHTML = state.playing
+            ? `<line x1="4.5" y1="2.5" x2="4.5" y2="11.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><line x1="9.5" y1="2.5" x2="9.5" y2="11.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`
+            : `<polygon points="3.5,2.2 11.5,7 3.5,11.8" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/>`;
+        }
+        function togglePlay() { state.playing = !state.playing; syncTransportUI(); }
+        playTrigger.onclick = togglePlay;
+        window.addEventListener("keydown", (e) => {
+          if (e.code === "Space" && e.target === document.body) { e.preventDefault(); togglePlay(); }
+        });
+
+        // Barline Loop Clamp
+        const loopTrigger = document.getElementById("loopTrigger");
+        const loopLbl = document.getElementById("loopLbl");
+        function toggleLoop(forceChapter) {
+          if (state.loop && !forceChapter) {
+            state.loop = null;
+            loopTrigger.setAttribute("data-active", "false");
+            loopLbl.textContent = "CLAMP";
+            return;
+          }
+          const ch = forceChapter || CHAPTERS.find(c => state.time >= c.t0 && state.time < c.t1) || CHAPTERS[0];
+          state.loop = [ch.t0, ch.t1];
+          loopTrigger.setAttribute("data-active", "true");
+          loopLbl.textContent = `${ch.t0/4 + 1}–${ch.t1/4}`;
+        }
+        loopTrigger.onclick = () => toggleLoop();
+
+        // Live Vibrating Acoustic Wave Toggle
+        const audioTrigger = document.getElementById("audioTrigger");
+        const audioLbl = document.getElementById("audioLbl");
+        audioTrigger.onclick = () => {
+          soundOn = !soundOn;
+          audioTrigger.setAttribute("data-active", soundOn ? "true" : "false");
+          audioLbl.textContent = soundOn ? "LIVE" : "MUTE";
+          if (soundOn) pluck(64, null, 0.3);
+        };
+
+        // =========================================================================
+        // ENGRAVED VERNIER TEMPO RULER (replaces raw <input type="range">)
+        // =========================================================================
+        const vernierSvg = document.getElementById("vernierSvg");
+        const bpmNum = document.getElementById("bpmNum");
+        function drawVernier() {
+          const pad = 10, w = 176 - pad * 2;
+          const frac = (state.bpm - BPM_MIN) / (BPM_MAX - BPM_MIN);
+          const nx = pad + frac * w;
+          let out = "";
+          // Fine baseline track
+          out += `<line x1="${pad}" y1="18" x2="${176 - pad}" y2="18" stroke="var(--s-ink-3)" stroke-width="1"/>`;
+          // Active tension portion
+          out += `<line x1="${pad}" y1="18" x2="${nx.toFixed(1)}" y2="18" stroke="var(--s-root)" stroke-width="1.4" stroke-opacity="0.75"/>`;
+          // Calibrated tick marks every 5 bpm, taller at 60 / 80 / 100 / 120 / 140
+          for (let v = 55; v <= 145; v += 5) {
+            const tx = pad + ((v - BPM_MIN) / (BPM_MAX - BPM_MIN)) * w;
+            const major = v % 20 === 0;
+            const mid = v % 10 === 0;
+            const h = major ? 7 : mid ? 4.5 : 2.6;
+            out += `<line x1="${tx.toFixed(1)}" y1="${(18 - h).toFixed(1)}" x2="${tx.toFixed(1)}" y2="18" stroke="${v <= state.bpm ? "var(--s-root)" : "var(--s-ink-2)"}" stroke-opacity="${major ? 0.65 : 0.3}" stroke-width="${major ? 1.1 : 0.8}"/>`;
+            if (v === 60 || v === 100 || v === 140) {
+              out += `<text x="${tx.toFixed(1)}" y="27.5" text-anchor="middle" font-size="7.5" font-family="var(--mono)" fill="var(--s-ink-2)" opacity="0.6">${v}</text>`;
+            }
+          }
+          // Knife-edge vernier indicator needle (architectural diamond-tip pointer!)
+          out += `<line x1="${nx.toFixed(1)}" y1="5" x2="${nx.toFixed(1)}" y2="21" stroke="var(--s-root)" stroke-width="1.8"/>`;
+          out += `<polygon points="${(nx-3.5).toFixed(1)},3 ${(nx+3.5).toFixed(1)},3 ${nx.toFixed(1)},8" fill="var(--s-root)"/>`;
+          vernierSvg.innerHTML = out;
+          bpmNum.textContent = `${state.bpm}`;
+        }
+
+        let vDrag = false;
+        function updateVernierFromClientX(clientX) {
+          const rect = vernierSvg.getBoundingClientRect();
+          const x = (clientX - rect.left) / rect.width * 176;
+          const frac = Math.max(0, Math.min(1, (x - 10) / 156));
+          state.bpm = Math.round(BPM_MIN + frac * (BPM_MAX - BPM_MIN));
+          drawVernier();
+        }
+        vernierSvg.addEventListener("pointerdown", (e) => {
+          vDrag = true; vernierSvg.setPointerCapture(e.pointerId); updateVernierFromClientX(e.clientX);
+        });
+        vernierSvg.addEventListener("pointermove", (e) => { if (vDrag) updateVernierFromClientX(e.clientX); });
+        vernierSvg.addEventListener("pointerup", () => { vDrag = false; });
+        vernierSvg.addEventListener("pointercancel", () => { vDrag = false; });
+        vernierSvg.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          state.bpm = Math.max(BPM_MIN, Math.min(BPM_MAX, state.bpm + (e.deltaY < 0 ? 2 : -2)));
+          drawVernier();
+        }, { passive: false });
+
+        // =========================================================================
+        // MAIN CANVAS INTERACTION (String scrub + Pick-Reed Cap click + Chapter Rail!)
+        // =========================================================================
+        const svg = document.getElementById("reedSvg");
+        let dragKind = null, sx = 0, st = 0, wasP = false;
+
+        svg.addEventListener("pointerdown", (e) => {
+          const rect = svg.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width * 720;
+          const y = (e.clientY - rect.top) / rect.height * 416;
+
+          // 1. Click Pick-Reed Transport Cap (top of reed spine!)
+          if (Math.abs(x - state.reedX) < 18 && y >= 14 && y <= 58) {
+            togglePlay();
+            return;
+          }
+
+          // 2. Bottom Integrated Chapter Timeline Rail (y > 346)
+          if (y > 346) {
+            dragKind = "chapter";
+            svg.setPointerCapture(e.pointerId);
+            const frac = Math.max(0, Math.min(0.999, (x - 20) / 680));
+            state.time = frac * TOTAL;
+            state.lastBeat = -1;
+            if (state.loop) {
+              const ch = CHAPTERS.find(c => state.time >= c.t0 && state.time < c.t1);
+              if (ch) toggleLoop(ch);
+            }
+            return;
+          }
+
+          // 3. Direct horizontal scrub on the 6 strings
+          dragKind = "scrub";
+          sx = x; st = state.time; wasP = state.playing; state.playing = false;
+          svg.setPointerCapture(e.pointerId);
+        });
+
+        svg.addEventListener("pointermove", (e) => {
+          if (!dragKind) return;
+          const rect = svg.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width * 720;
+          if (dragKind === "chapter") {
+            const frac = Math.max(0, Math.min(0.999, (x - 20) / 680));
+            state.time = frac * TOTAL;
+          } else if (dragKind === "scrub") {
+            const pxPerBeat = 76 * (100 / state.bpm);
+            state.time = ((st - (x - sx) / pxPerBeat) % TOTAL + TOTAL) % TOTAL;
+          }
+        });
+        const endCanvasDrag = () => {
+          if (dragKind === "scrub" && wasP) state.playing = true;
+          dragKind = null;
+        };
+        svg.addEventListener("pointerup", endCanvasDrag);
+        svg.addEventListener("pointercancel", endCanvasDrag);
+
+        // =========================================================================
+        // RENDER — ZERO-CHROME HARMONIC INK LOOM + INTEGRATED CHAPTER RAIL
+        // =========================================================================
+        function roleColorVar(role) {
+          if (role === "root") return "var(--s-root)";
+          if (role === "third") return "var(--s-third)";
+          if (role === "ext") return "var(--s-ext)";
+          return "var(--s-neut)";
+        }
+
+        function drawAudioWaveGlyph(nowMs) {
+          const waveGlyph = document.getElementById("waveGlyph");
+          const energy = state.amp.reduce((a, b) => a + b, 0) / 6;
+          if (!soundOn) {
+            waveGlyph.innerHTML = `<line x1="1" y1="7" x2="23" y2="7" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.55"/>`;
+            return;
+          }
+          const amp = 2.2 + energy * 4.5;
+          let d = "M 1 7";
+          for (let x = 2; x <= 23; x += 1.5) {
+            const env = Math.sin(((x - 1) / 22) * Math.PI);
+            const y = 7 + Math.sin(nowMs * 0.025 + x * 0.65) * amp * env;
+            d += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+          }
+          waveGlyph.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>`;
+        }
+
+        function draw(nowMs) {
+          const REED_X = state.reedX;
+          const RIGHT_EDGE = 692;
+          const PX_BEAT = 76 * (100 / state.bpm);
+          const TOP_Y = 86;
+          const STR_GAP = 42;
+          const STR_Y = Array.from({ length: 6 }, (_, i) => TOP_Y + i * STR_GAP); // 86..296
+
+          let cur = BEATS[0];
+          for (const b of BEATS) {
+            if (b.t <= state.time) cur = b;
+            else break;
+          }
+          if (cur.i !== state.lastBeat) {
+            state.lastBeat = cur.i;
+            for (const n of cur.notes) {
+              if (n.art === "tie") continue;
+              const info = harmonicInfo(soundOf(n.s, n.f), cur.chord, state.mode);
+              state.amp[n.s - 1] = n.art === "x" ? 0.35 : 1.0;
+              state.ampRole[n.s - 1] = info.role;
+              pluck(soundOf(n.s, n.f), n.art, Math.max(0.24, cur.dur * 60 / state.bpm));
+            }
+          }
+
+          for (let s = 0; s < 6; s++) {
+            const buf = state.seismoBuf[s];
+            buf.copyWithin(0, 1);
+            const carrier = Math.sin(nowMs * (0.088 + (5 - s) * 0.022));
+            buf[buf.length - 1] = state.amp[s] * carrier;
+          }
+
+          drawAudioWaveGlyph(nowMs);
+
+          let out = `<defs>
+            <linearGradient id="seismoFade" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-bg)" stop-opacity="0.98"/>
+              <stop offset="28%" stop-color="var(--s-bg)" stop-opacity="0"/>
+              <stop offset="100%" stop-color="var(--s-bg)" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="rightFade" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-bg)" stop-opacity="0"/>
+              <stop offset="86%" stop-color="var(--s-bg)" stop-opacity="0"/>
+              <stop offset="100%" stop-color="var(--s-bg)" stop-opacity="0.95"/>
+            </linearGradient>
+            <linearGradient id="plume-root" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-root)" stop-opacity="var(--s-op-hi)"/>
+              <stop offset="55%" stop-color="var(--s-root)" stop-opacity="0.11"/>
+              <stop offset="100%" stop-color="var(--s-root)" stop-opacity="0.01"/>
+            </linearGradient>
+            <linearGradient id="plume-third" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-third)" stop-opacity="var(--s-op-hi)"/>
+              <stop offset="55%" stop-color="var(--s-third)" stop-opacity="0.11"/>
+              <stop offset="100%" stop-color="var(--s-third)" stop-opacity="0.01"/>
+            </linearGradient>
+            <linearGradient id="plume-ext" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-ext)" stop-opacity="var(--s-op-hi)"/>
+              <stop offset="55%" stop-color="var(--s-ext)" stop-opacity="0.10"/>
+              <stop offset="100%" stop-color="var(--s-ext)" stop-opacity="0.01"/>
+            </linearGradient>
+            <linearGradient id="plume-neut" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-neut)" stop-opacity="var(--s-op-neut)"/>
+              <stop offset="60%" stop-color="var(--s-neut)" stop-opacity="0.05"/>
+              <stop offset="100%" stop-color="var(--s-neut)" stop-opacity="0.005"/>
+            </linearGradient>
+            <linearGradient id="harm-root" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-root)" stop-opacity="0.05"/>
+              <stop offset="28%" stop-color="var(--s-root)" stop-opacity="var(--s-op-hi)"/>
+              <stop offset="100%" stop-color="var(--s-root)" stop-opacity="0.01"/>
+            </linearGradient>
+            <linearGradient id="harm-third" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-third)" stop-opacity="0.05"/>
+              <stop offset="28%" stop-color="var(--s-third)" stop-opacity="var(--s-op-hi)"/>
+              <stop offset="100%" stop-color="var(--s-third)" stop-opacity="0.01"/>
+            </linearGradient>
+            <linearGradient id="harm-ext" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-ext)" stop-opacity="0.05"/>
+              <stop offset="28%" stop-color="var(--s-ext)" stop-opacity="var(--s-op-hi)"/>
+              <stop offset="100%" stop-color="var(--s-ext)" stop-opacity="0.01"/>
+            </linearGradient>
+            <linearGradient id="harm-neut" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--s-neut)" stop-opacity="0.03"/>
+              <stop offset="28%" stop-color="var(--s-neut)" stop-opacity="var(--s-op-neut)"/>
+              <stop offset="100%" stop-color="var(--s-neut)" stop-opacity="0.005"/>
+            </linearGradient>
+            <clipPath id="rightClip">
+              <rect x="${REED_X - 2}" y="12" width="${RIGHT_EDGE - REED_X + 2}" height="328"/>
+            </clipPath>
+          </defs>`;
+
+          out += `<g clip-path="url(#rightClip)" style="cursor:ew-resize">`;
+
+          // Clamped loop jaws right on the measure barlines!
+          if (state.loop) {
+            const xL = REED_X + (state.loop[0] - state.time) * PX_BEAT;
+            const xR = REED_X + (state.loop[1] - state.time) * PX_BEAT;
+            const cl0 = Math.max(REED_X, xL), cl1 = Math.min(RIGHT_EDGE, xR);
+            if (cl1 > cl0) {
+              out += `<rect x="${cl0.toFixed(1)}" y="52" width="${(cl1 - cl0).toFixed(1)}" height="264" fill="var(--s-root)" fill-opacity="0.04"/>`;
+            }
+            if (xL >= REED_X && xL <= RIGHT_EDGE) {
+              out += `<path d="M ${(xL+6).toFixed(1)} 52 H ${xL.toFixed(1)} V 316 H ${(xL+6).toFixed(1)}" fill="none" stroke="var(--s-root)" stroke-width="1.3" stroke-opacity="0.7"/>`;
+            }
+            if (xR >= REED_X && xR <= RIGHT_EDGE) {
+              out += `<path d="M ${(xR-6).toFixed(1)} 52 H ${xR.toFixed(1)} V 316 H ${(xR-6).toFixed(1)}" fill="none" stroke="var(--s-root)" stroke-width="1.3" stroke-opacity="0.7"/>`;
+            }
+          }
+
+          // 1. Beat hairlines & bare measure numbers (7, 8, 12)
+          const firstBeat = Math.floor(state.time);
+          for (let bt = firstBeat; bt < state.time + 14; bt++) {
+            if (bt < 0 || bt > TOTAL) continue;
+            const gx = REED_X + (bt - state.time) * PX_BEAT;
+            if (gx < REED_X - 1 || gx > RIGHT_EDGE) continue;
+            const isBar = bt % 4 === 0;
+            const beatNum = (bt % 4) + 1;
+            const mNum = Math.floor(bt / 4) + 1;
+
+            out += `<line x1="${gx.toFixed(1)}" y1="${isBar ? 50 : 76}" x2="${gx.toFixed(1)}" y2="314" stroke="${isBar ? "var(--s-ink-3)" : "var(--s-grid)"}" stroke-width="${isBar ? 1.05 : 0.8}"/>`;
+            if (isBar && mNum <= 12) {
+              out += `<text x="${(gx + 5).toFixed(1)}" y="60" font-size="9.5" font-family="var(--mono)" font-weight="500" fill="var(--s-ink-2)" opacity="0.76">${mNum}</text>`;
+            } else if (PX_BEAT > 52) {
+              out += `<text x="${gx.toFixed(1)}" y="328" text-anchor="middle" font-size="8.5" font-family="var(--mono)" fill="var(--s-ink-2)" opacity="0.45">${beatNum}</text>`;
+            }
+          }
+
+          // 2. Chord changes floating directly above the staff (no redundant top bar!)
+          let lastC = "";
+          for (const b of BEATS) {
+            if (b.chord === lastC) continue;
+            lastC = b.chord;
+            const cx = REED_X + (b.t - state.time) * PX_BEAT;
+            if (cx < REED_X + 6 || cx > RIGHT_EDGE - 14) continue;
+            out += `<text x="${cx.toFixed(1)}" y="38" font-size="12" font-weight="600" letter-spacing="-0.015em" fill="var(--s-ink)" opacity="0.86">${b.chord}</text>`;
+          }
+
+          // 3. Six calibrated monochrome strings
+          for (let s = 0; s < 6; s++) {
+            const y = STR_Y[s];
+            const live = state.amp[s] > 0.1;
+            const activeCol = state.mode === "clean" ? "var(--s-root)" : roleColorVar(state.ampRole[s]);
+            out += `<line x1="${REED_X}" y1="${y}" x2="${RIGHT_EDGE}" y2="${y}" stroke="${live ? activeCol : "var(--s-ink)"}" stroke-opacity="${live ? (0.34 + state.amp[s] * 0.52).toFixed(2) : (0.15 + s * 0.025).toFixed(2)}" stroke-width="${STR_GAUGE[s].toFixed(2)}"/>`;
+          }
+
+          // 4. Borderless Translucent Harmonic Ink Plumes + Carved Fret Numerals
+          for (let bi = 0; bi < BEATS.length; bi++) {
+            const b = BEATS[bi];
+            const nextB = BEATS[bi + 1];
+            const bx = REED_X + (b.t - state.time) * PX_BEAT;
+            const bw = b.dur * PX_BEAT;
+            if (bx + bw < REED_X - 2 || bx > RIGHT_EDGE) continue;
+            const isNow = b.i === cur.i;
+
+            if (b.notes.length > 1 && bx >= REED_X - 1) {
+              const ys = b.notes.map(n => STR_Y[n.s - 1]);
+              out += `<line x1="${(bx + 2).toFixed(1)}" y1="${Math.min(...ys)}" x2="${(bx + 2).toFixed(1)}" y2="${Math.max(...ys)}" stroke="var(--s-ink-3)" stroke-width="1.2"/>`;
+            }
+
+            for (const n of b.notes) {
+              const y = STR_Y[n.s - 1];
+              const sx = Math.max(REED_X, bx);
+              const ex = Math.min(RIGHT_EDGE, bx + Math.max(22, bw - 3));
+              if (ex <= REED_X) continue;
+              const w = ex - sx;
+
+              const info = harmonicInfo(soundOf(n.s, n.f), b.chord, state.mode);
+              const role = state.mode === "clean" ? (isNow ? "root" : "neut") : info.role;
+              const col = roleColorVar(role);
+              const plumeFill = `url(#plume-${role})`;
+              const harmFill = `url(#harm-${role})`;
+
+              if (n.art === "b1" || n.art === "b0.5") {
+                const lift = n.art === "b1" ? 26 : 15;
+                const m1 = sx + w * 0.36, m2 = sx + w * 0.54;
+                out += `<path d="M ${sx.toFixed(1)} ${y} C ${m1.toFixed(1)} ${y}, ${m2.toFixed(1)} ${y - lift}, ${ex.toFixed(1)} ${y - lift} L ${ex.toFixed(1)} ${y} Z" fill="${plumeFill}"/>`;
+                out += `<path d="M ${sx.toFixed(1)} ${y} C ${m1.toFixed(1)} ${y}, ${m2.toFixed(1)} ${y - lift}, ${ex.toFixed(1)} ${y - lift}" fill="none" stroke="${col}" stroke-opacity="0.78" stroke-width="1.8" stroke-linecap="round"/>`;
+                if (w > 28) {
+                  out += `<text x="${(ex - 2).toFixed(1)}" y="${y - lift - 4}" text-anchor="end" font-size="8.5" font-family="var(--mono)" font-weight="600" fill="${col}" opacity="0.88">${n.art === "b1" ? "full" : "½"}</text>`;
+                }
+              } else if (n.art === "vib") {
+                let topP = `M ${sx.toFixed(1)} ${y - 6}`, botP = "", midP = `M ${sx.toFixed(1)} ${y}`;
+                for (let px = sx + 7; px <= ex; px += 7) {
+                  const u = (px - sx) / Math.max(1, w);
+                  const h = (1 - u * 0.65) * 6.5;
+                  const wy = y + Math.sin((px - sx) * 0.45) * 3.2;
+                  topP += ` L ${px.toFixed(1)} ${(wy - h).toFixed(1)}`;
+                  botP = ` L ${px.toFixed(1)} ${(wy + h).toFixed(1)}` + botP;
+                  midP += ` L ${px.toFixed(1)} ${wy.toFixed(1)}`;
+                }
+                out += `<path d="${topP} L ${ex.toFixed(1)} ${y}${botP} L ${sx.toFixed(1)} ${y + 6} Z" fill="${plumeFill}"/>`;
+                out += `<path d="${midP}" fill="none" stroke="${col}" stroke-opacity="0.45" stroke-width="1.3"/>`;
+              } else if (n.art === "x") {
+                out += `<path d="M ${sx + 3} ${y - 4.5} L ${sx + 10} ${y + 4.5} M ${sx + 10} ${y - 4.5} L ${sx + 3} ${y + 4.5}" stroke="var(--s-ink-2)" stroke-width="1.5"/>`;
+              } else if (n.art === "harm") {
+                const halfH = isNow ? 9 : 7.8;
+                out += `<path d="M ${sx.toFixed(1)} ${y} C ${(sx + w*0.18).toFixed(1)} ${(y - halfH).toFixed(1)}, ${(sx + w*0.58).toFixed(1)} ${(y - halfH*0.65).toFixed(1)}, ${ex.toFixed(1)} ${y} C ${(sx + w*0.58).toFixed(1)} ${(y + halfH*0.65).toFixed(1)}, ${(sx + w*0.18).toFixed(1)} ${(y + halfH).toFixed(1)}, ${sx.toFixed(1)} ${y} Z" fill="${harmFill}"/>`;
+              } else {
+                const halfH = isNow ? 8.2 : 7.0;
+                out += `<path d="M ${sx.toFixed(1)} ${(y - halfH).toFixed(1)} C ${(sx + w*0.24).toFixed(1)} ${(y - halfH).toFixed(1)}, ${(sx + w*0.62).toFixed(1)} ${(y - halfH*0.26).toFixed(1)}, ${ex.toFixed(1)} ${y} C ${(sx + w*0.62).toFixed(1)} ${(y + halfH*0.26).toFixed(1)}, ${(sx + w*0.24).toFixed(1)} ${(y + halfH).toFixed(1)}, ${sx.toFixed(1)} ${(y + halfH).toFixed(1)} Z" fill="${plumeFill}"/>`;
+              }
+
+              if ((n.art === "h" || n.art === "p" || n.art === "s") && nextB) {
+                const nxt = nextB.notes.find(nn => nn.s === n.s);
+                if (nxt) {
+                  const nx = REED_X + (nextB.t - state.time) * PX_BEAT;
+                  if (nx > sx + 10 && nx < RIGHT_EDGE) {
+                    if (n.art === "s") {
+                      out += `<line x1="${(sx + 13).toFixed(1)}" y1="${y + 4}" x2="${(nx - 2).toFixed(1)}" y2="${y - 4}" stroke="${col}" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="2.5 2"/>`;
+                    } else {
+                      const mx = (sx + 10 + nx) / 2;
+                      out += `<path d="M ${(sx + 10).toFixed(1)} ${y - 8} Q ${mx.toFixed(1)} ${y - 17} ${nx.toFixed(1)} ${y - 8}" fill="none" stroke="${col}" stroke-opacity="0.5" stroke-width="1.15"/>`;
+                      out += `<text x="${mx.toFixed(1)}" y="${y - 15}" text-anchor="middle" font-size="8" font-family="var(--mono)" fill="${col}" opacity="0.72">${n.art}</text>`;
+                    }
+                  }
+                }
+              }
+
+              if (bx >= REED_X - 2 && bx < RIGHT_EDGE - 12 && n.art !== "x") {
+                const txt = `${n.f}`;
+                const wBox = txt.length > 1 ? 18 : 13;
+                const cxTxt = bx - 1 + wBox / 2;
+                out += `<rect x="${(bx - 1).toFixed(1)}" y="${y - 7}" width="${wBox}" height="14" rx="3" fill="var(--s-bg)"/>`;
+                out += `<text x="${cxTxt.toFixed(1)}" y="${y + 3.8}" text-anchor="middle" font-size="11" font-family="var(--mono)" font-weight="${role !== "neut" || isNow ? 700 : 550}" fill="${role === "neut" ? "var(--s-ink)" : col}">${txt}</text>`;
+                if (n.art === "harm") {
+                  out += `<polygon points="${(cxTxt + wBox/2 + 2).toFixed(1)},${y - 2.5} ${(cxTxt + wBox/2 + 4.5).toFixed(1)},${y} ${(cxTxt + wBox/2 + 2).toFixed(1)},${y + 2.5} ${(cxTxt + wBox/2 - 0.5).toFixed(1)},${y}" fill="none" stroke="${col}" stroke-width="1" opacity="0.75"/>`;
+                }
+                if (state.mode !== "clean" && info.deg && role !== "neut") {
+                  out += `<text x="${cxTxt.toFixed(1)}" y="${y - 9.5}" text-anchor="middle" font-size="8" font-family="var(--mono)" font-weight="650" fill="${col}" opacity="0.92">${info.deg}</text>`;
+                }
+              }
+            }
+          }
+
+          out += `<rect x="${RIGHT_EDGE - 54}" y="46" width="56" height="270" fill="url(#rightFade)" pointer-events="none"/>`;
+          out += `</g>`;
+
+          // Right-edge tuning labels
+          for (let s = 0; s < 6; s++) {
+            out += `<text x="706" y="${STR_Y[s] + 3.5}" text-anchor="middle" font-size="10" font-family="var(--mono)" font-weight="500" fill="var(--s-ink-2)">${STR_LABELS[s]}</text>`;
+          }
+
+          // 5. Left-side Harmonic-Tinted Seismograph Decay Traces (compact 96px wake -> 82% runway for tabs!)
+          const SEISMO_LEFT = 16;
+          for (let s = 0; s < 6; s++) {
+            const y = STR_Y[s];
+            const buf = state.seismoBuf[s];
+            const live = state.amp[s] > 0.08;
+            const traceCol = live
+              ? (state.mode === "clean" ? "var(--s-root)" : roleColorVar(state.ampRole[s]))
+              : "var(--s-ink)";
+
+            out += `<line x1="${SEISMO_LEFT}" y1="${y}" x2="${REED_X}" y2="${y}" stroke="var(--s-grid)" stroke-width="1"/>`;
+            let dEnv = `M ${SEISMO_LEFT} ${y}`, dLine = `M ${SEISMO_LEFT} ${y}`;
+            const startIdx = Math.floor(buf.length * 0.42); // tight recent wake so oscillation density feels crisp
+            const count = buf.length - startIdx;
+            for (let k = startIdx; k < buf.length; k++) {
+              const u = (k - startIdx) / Math.max(1, count - 1);
+              const px = SEISMO_LEFT + u * (REED_X - SEISMO_LEFT);
+              const v = buf[k];
+              const ampPx = Math.abs(v) * 13 * Math.pow(u, 0.45);
+              dEnv += ` L ${px.toFixed(1)} ${(y - ampPx).toFixed(1)}`;
+              dLine += ` L ${px.toFixed(1)} ${(y + v * 12.5 * Math.pow(u, 0.45)).toFixed(1)}`;
+            }
+            for (let k = buf.length - 1; k >= startIdx; k--) {
+              const u = (k - startIdx) / Math.max(1, count - 1);
+              const px = SEISMO_LEFT + u * (REED_X - SEISMO_LEFT);
+              dEnv += ` L ${px.toFixed(1)} ${(y + Math.abs(buf[k]) * 13 * Math.pow(u, 0.45)).toFixed(1)}`;
+            }
+            dEnv += " Z";
+            out += `<path d="${dEnv}" fill="${traceCol}" fill-opacity="${live ? 0.14 : 0.055}"/>`;
+            out += `<path d="${dLine}" fill="none" stroke="${traceCol}" stroke-opacity="${live ? 0.84 : 0.30}" stroke-width="${live ? 1.4 : 1.0}"/>`;
+            const tipY = y + buf[buf.length - 1] * 8.5;
+            out += `<circle cx="${REED_X}" cy="${tipY.toFixed(1)}" r="${live ? 3.1 : 1.9}" fill="${traceCol}" opacity="${live ? 1 : 0.42}"/>`;
+          }
+          out += `<rect x="${SEISMO_LEFT - 2}" y="58" width="32" height="258" fill="url(#seismoFade)" pointer-events="none"/>`;
+
+          // 6. THE PICK-REED SPINE + CLICKABLE ARCHITECTURAL REED CAP (Embedded Transport!)
+          out += `<line x1="${REED_X}" y1="48" x2="${REED_X}" y2="318" stroke="var(--s-root)" stroke-width="1.85"/>`;
+          out += `<g style="cursor:pointer">
+            <title>Click Pick-Reed cap to play / pause</title>
+            <circle cx="${REED_X}" cy="35" r="11" fill="var(--s-bg)" stroke="var(--s-root)" stroke-width="${state.playing ? 1.4 : 1.1}" stroke-opacity="${state.playing ? 0.9 : 0.55}"/>
+            ${state.playing
+              ? `<line x1="${REED_X - 2.5}" y1="31.2" x2="${REED_X - 2.5}" y2="38.8" stroke="var(--s-root)" stroke-width="1.6" stroke-linecap="round"/><line x1="${REED_X + 2.5}" y1="31.2" x2="${REED_X + 2.5}" y2="38.8" stroke="var(--s-root)" stroke-width="1.6" stroke-linecap="round"/>`
+              : `<polygon points="${REED_X - 2.6},30.8 ${REED_X + 4.4},35 ${REED_X - 2.6},39.2" fill="var(--s-root)"/>`}
+            <polygon points="${REED_X - 3.6},46.5 ${REED_X + 3.6},46.5 ${REED_X},52" fill="var(--s-root)"/>
+          </g>`;
+
+          // Active chord anchored quietly just left of the Reed Cap (no header bar!)
+          out += `<text x="${REED_X - 18}" y="39.5" text-anchor="end" font-size="14.5" font-weight="650" letter-spacing="-0.02em" fill="var(--s-ink)">${cur.chord}</text>`;
+
+          // 7. INTEGRATED CHAPTER TIMELINE RAIL (replaces section pill buttons!)
+          const TL_X = 20, TL_W = 680, TL_Y = 368;
+          out += `<g style="cursor:ew-resize">`;
+          // Subtle full-song energy silhouette above rail
+          let sil = `M ${TL_X} ${TL_Y}`;
+          for (const b of BEATS) {
+            const bx = TL_X + (b.t / TOTAL) * TL_W;
+            const avgF = b.notes.length ? b.notes.reduce((a, n) => a + n.f, 0) / b.notes.length : 0;
+            const h = b.notes.length ? 3 + Math.min(11, avgF * 0.7 + b.notes.length * 1.4) : 0;
+            sil += ` L ${bx.toFixed(1)} ${(TL_Y - h).toFixed(1)}`;
+          }
+          sil += ` L ${TL_X + TL_W} ${TL_Y} Z`;
+          out += `<path d="${sil}" fill="var(--s-ink)" fill-opacity="0.06"/>`;
+
+          // Main horizontal rail hairline
+          out += `<line x1="${TL_X}" y1="${TL_Y}" x2="${TL_X + TL_W}" y2="${TL_Y}" stroke="var(--s-border)" stroke-width="1.2"/>`;
+
+          // Loop clamp brackets right on the chapter rail!
+          if (state.loop) {
+            const lx0 = TL_X + (state.loop[0] / TOTAL) * TL_W;
+            const lx1 = TL_X + (state.loop[1] / TOTAL) * TL_W;
+            out += `<line x1="${lx0.toFixed(1)}" y1="${TL_Y}" x2="${lx1.toFixed(1)}" y2="${TL_Y}" stroke="var(--s-root)" stroke-width="2.6" stroke-opacity="0.5"/>`;
+            out += `<line x1="${lx0.toFixed(1)}" y1="${TL_Y - 5}" x2="${lx0.toFixed(1)}" y2="${TL_Y + 5}" stroke="var(--s-root)" stroke-width="1.6"/>`;
+            out += `<line x1="${lx1.toFixed(1)}" y1="${TL_Y - 5}" x2="${lx1.toFixed(1)}" y2="${TL_Y + 5}" stroke="var(--s-root)" stroke-width="1.6"/>`;
+          }
+
+          // Chapter ticks & labels (INTRO · VERSE · LEAD · HARMONICS) integrated directly into the rail!
+          for (const ch of CHAPTERS) {
+            const cx0 = TL_X + (ch.t0 / TOTAL) * TL_W;
+            const active = state.time >= ch.t0 && state.time < ch.t1;
+            out += `<line x1="${cx0.toFixed(1)}" y1="${TL_Y - 4}" x2="${cx0.toFixed(1)}" y2="${TL_Y + 6}" stroke="${active ? "var(--s-root)" : "var(--s-ink-3)"}" stroke-width="${active ? 1.4 : 1}"/>`;
+            out += `<text x="${(cx0 + 5).toFixed(1)}" y="${TL_Y + 18}" font-size="8.8" font-family="var(--mono)" letter-spacing="0.06em" font-weight="${active ? 700 : 500}" fill="${active ? "var(--s-root)" : "var(--s-ink-2)"}" opacity="${active ? 1 : 0.72}">${ch.m} ${ch.name}</text>`;
+          }
+
+          // Vernier playhead needle gliding across the chapter rail
+          const px = TL_X + (state.time / TOTAL) * TL_W;
+          out += `<line x1="${TL_X}" y1="${TL_Y}" x2="${px.toFixed(1)}" y2="${TL_Y}" stroke="var(--s-root)" stroke-width="1.6" stroke-opacity="0.8"/>`;
+          out += `<line x1="${px.toFixed(1)}" y1="${TL_Y - 8}" x2="${px.toFixed(1)}" y2="${TL_Y + 4}" stroke="var(--s-root)" stroke-width="2"/>`;
+          out += `</g>`;
+
+          svg.innerHTML = out;
+        }
+
+        // URL params for verification screenshots (?p=obsidian&t=44)
+        const params = new URLSearchParams(location.search);
+        if (["archival", "obsidian", "slate"].includes(params.get("p"))) {
+          state.palette = params.get("p");
+          inst.setAttribute("data-palette", state.palette);
+          document.querySelectorAll("[data-palette]").forEach(b => b.setAttribute("aria-selected", b.dataset.palette === state.palette ? "true" : "false"));
+        }
+        if (["harmonic", "scale", "clean"].includes(params.get("m"))) setMode(params.get("m"));
+        if (params.get("t")) state.time = Number(params.get("t"));
+
+        syncTransportUI();
+        drawVernier();
+
+        let lastTs = performance.now();
+        function tick(ts) {
+          const dt = Math.min(0.05, (ts - lastTs) / 1000);
+          lastTs = ts;
+          if (state.playing) {
+            state.time += dt * (state.bpm / 60);
+            if (state.loop) {
+              if (state.time >= state.loop[1] || state.time < state.loop[0]) state.time = state.loop[0];
+            } else if (state.time >= TOTAL) {
+              state.time = 0;
+            }
+          }
+          for (let i = 0; i < 6; i++) {
+            state.amp[i] *= Math.pow(0.045, dt);
+            if (state.amp[i] < 0.004) state.amp[i] = 0;
+          }
+          draw(ts);
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      })();
+    </script>
+  </body>
+</html>
