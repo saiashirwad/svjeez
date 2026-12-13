@@ -77,6 +77,7 @@ const picks = [
     </section>
     <section class="wrap" id="start">
       <h2>Give a daisy a spin.</h2>
+      <p><a href="/why" class="why">You probably don’t need svjeez →</a></p>
       <p>Use Node 22+ and install the same build that made this page. The npm registry version uses an older API.</p>
       <div class="export install"><button data-copy><code>{install}</code><CopyIcon /><span role="status"></span></button></div>
       <p>Save this as <code>scene.ts</code>. Try changing the petal count from 10 to 6.</p>
@@ -98,6 +99,10 @@ const picks = [
     <nav aria-label="Footer"><a href="/story">The story of svjeez</a><a href="/video">Demo reel</a><a href="/packages">Packages</a><a href="https://www.npmjs.com/package/svjeez">npm</a><a href={REPO}>GitHub</a></nav>
   </footer>
 </Base>
+
+<style>
+  #start .why { color: var(--sea); font-weight: 700; }
+</style>
 
 <script>
   import { copy } from "../scripts/copy";

@@ -30,7 +30,7 @@ const cues = chapters.map(({at,name})=>({at,name}));
         </button>
       </div>
     </section>
-    <nav aria-label="Film credits"><a href="/archive/strata-agents.svg">The original SVG ↗</a><a href="/examples">Explore the examples →</a></nav>
+    <nav aria-label="Film credits"><a href="/archive/strata-agents.svg">The original SVG ↗</a><a href="/why">You probably don’t need svjeez →</a><a href="/examples">Explore the examples →</a></nav>
   </main>
 </Base>
 
@@ -65,7 +65,7 @@ const cues = chapters.map(({at,name})=>({at,name}));
       chapter.textContent = cues.findLast(cue=>cue.at<=now)?.name ?? "";
       if(playing){request=requestAnimationFrame(draw);}
     };
-    // The globe uses SMIL paths. Keep its native clock and the CSS tracks in step on every seek.
+    // The pelican uses SMIL paths. Keep its native clock and the CSS tracks in step on every seek.
     const position = (seconds:number,run:boolean) => {
       cancelAnimationFrame(request);
       if(reduced.matches){

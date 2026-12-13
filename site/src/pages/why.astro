@@ -1,0 +1,377 @@
+---
+import { getScene } from "@svjeez/astro/scene";
+import Base from "../layouts/Base.astro";
+import { REPO } from "../links";
+import mascot from "../scenes/mascot";
+import ride from "../scenes/ride";
+import "../styles/meadow.css";
+
+const bird = getScene(ride);
+const blip = getScene(mascot);
+const post = "https://bsky.app/profile/texoport.in/post/";
+---
+
+<Base title="You probably don’t need svjeez" description="How a timing change in a chat demo turned into a TypeScript library for animating SVGs." class="meadow">
+  <main class="wrap">
+    <article>
+      <header class="opening">
+        <h1>You probably<br />don’t need<br /><em>svjeez.<svg aria-hidden="true" viewBox="0 0 280 24"><path d="M3 16Q120 -6 274 10Q285 13 272 21Q113 8 7 24Z"/></svg></em></h1>
+        <img width={bird.width} height={bird.height} src={bird.src} alt={bird.desc} />
+      </header>
+
+      <div class="note">
+        <p>Svjeez was an exciting exercise in maximalist API design with agents. I wanted to build a Swiss Army knife of a library that would let them reliably make animations using far fewer tokens. And I think we got there, <em>somewhat</em>.</p>
+
+        <p>I think there’s still a case for svjeez if you want your animations to live alongside your code, or if you want to keep iterating on the same animation.</p>
+
+        <p>But agents are <em>extremely</em> good at writing SVGs, and I think putting a higher-level API between them and SVG just limits what they can do. So if you want something truly eye-catching, you should probably just ask your agents to write the SVG directly.</p>
+
+        <p>I put a lot of my heart and soul into this project, and deciding not to work on it anymore was one of the hardest things I’ve had to do in a year where I had to mourn the death of programming as I used to know it and go through a really difficult breakup.</p>
+
+        <p>I’m choosing not to let sunk costs dictate how I use my time. There are other things I’m working on now that are doing far more to help me grow, both as a human and as an engineer.</p>
+        <p>— Sai</p>
+      </div>
+
+      <div class="journal">
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120">
+            <path d="M16 50C16 13 119 6 124 49Q130 90 66 89Q51 102 29 103L39 84Q16 78 16 50" fill="#ffcb48"/>
+            {[0,1,2].map(i => <circle class="typing" cx={49+i*21} cy="55" r="6" fill="#162e41" style={`animation-delay:${i*130}ms`}/>)}
+          </svg>
+          <time datetime="2026-10-23">23 October 2026</time>
+          <h2>The first SVG</h2>
+          <p>I wanted a reply in <a href="/archive/strata-agents.svg">a chat demo</a> to appear 0.7 seconds later. That meant <a href={REPO+"/commit/c89501bb"}>editing eight sets of keyframes</a>.</p>
+          <p>That night I wrote <code>svg-motion</code> so I could change the delay in one place.</p>
+        </section>
+
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120">
+            <circle class="sun" cx="96" cy="30" r="16" fill="#ffbf35"/>
+            <ellipse cx="70" cy="92" rx="61" ry="14" fill="#74cdec"/>
+            <path d="M20 59 70 38 120 59 70 81Z" fill="#90d579"/>
+            <path d="M20 59 70 81V100L20 78Z" fill="#bb7744"/>
+            <path d="M120 59 70 81V100L120 78Z" fill="#8c5039"/>
+            <path d="M20 59 70 81 120 59V66L70 88 20 66Z" fill="#378b5c"/>
+            <path d="M54 59V35" stroke="#844837" stroke-width="9"/>
+            <path d="M34 23 54 14 74 23V42L54 50 34 42Z" fill="#247254"/>
+            <path d="M34 23 54 14 74 23 54 32Z" fill="#69bb72"/>
+          </svg>
+          <time datetime="2026-10-23">23 October, later that morning</time>
+          <h2>An island made of blocks</h2>
+          <p>By 9 am I’d added a camera, terrain and a day/night cycle for <a href={post+"3myjb5wclus2b"}>a Minecraft demo</a>. The <a href={REPO+"/blob/eaf2c83b/dist/minecraft.svg"}>whole island</a> was one SVG.</p>
+          <blockquote>
+            <p>“absurd. now make it interactive hehe”</p>
+            <cite><a href="https://bsky.app/profile/clarissep.com/post/3myjvb2rp722s">@clarissep.com</a></cite>
+          </blockquote>
+        </section>
+
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120">
+            <rect x="13" y="22" width="114" height="76" rx="12" fill="#193951" stroke="#72bfa7" stroke-width="3"/>
+            <path d="M31 48 45 60 31 72" fill="none" stroke="#ffce50" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="cursor" d="M55 72H75" stroke="#fff5d9" stroke-width="5"/>
+          </svg>
+          <time datetime="2026-10-27">27 October</time>
+          <h2>svjeez 0.2.0</h2>
+          <p>I <a href={REPO+"/commit/141ad055"}>renamed the library</a> and started adding <a href={post+"3myuvxpeycs2k"}>extras</a>. One of the first was a <a href={REPO+"/commit/fac5d88e"}>terminal</a> that could play back a shell session.</p>
+        </section>
+
+        <section>
+          <time datetime="2026-10-29">29 October</time>
+          <h2>The old homepage</h2>
+          <p>When I <a href={post+"3myy655cefs23"}>showed the previous version of the site</a>, <a href="https://bsky.app/profile/maxdeviant.com/post/3myy6of5pzc2j">@maxdeviant.com</a> asked, “Please tell me the entire thing is one big SVG.”</p>
+          <p>It was. <a href={post+"3myy6u65vdc2k"}>174 KB</a>.</p>
+        </section>
+
+        <section>
+          <time datetime="2026-10-29">29 October</time>
+          <h2>The labs</h2>
+          <p>I’d been <a href={post+"3mydkr6nu7c2s"}>thinking about Bret Victor’s work</a>. One thing I liked about <a href="https://worrydream.com/ExplorableExplanations/">Explorable Explanations</a> was that you could drag a number in a sentence and see what changed.</p>
+          <p>I tried that with code. In <a href={post+"3myycvvrzv22j"}>the first lab</a> you could drag the <code>5</code> in <a href={REPO+"/blob/8e83472c/site/src/lab/a/meadow.tsx.txt"}><code>const flowers = 5</code></a> and watch the meadow fill up.</p>
+          <p>In <a href={post+"3myyd25nrss2n"}>the second</a>, I took the code off the screen. You pulled down on a gummy to set how much it squashed when it landed.</p>
+        </section>
+
+        <section>
+          <time datetime="2026-10-29">29 October</time>
+          <h2>Seeing the whole flight</h2>
+          <p>In <a href="https://worrydream.com/LearnableProgramming/">Learnable Programming</a>, Victor shows a bouncing ball at several points in time at once. I tried the same thing with a <a href={post+"3myydw6moy22e"}>paper plane</a>.</p>
+          <p>The <a href={REPO+"/blob/491d6b54/site/src/lab/c/app.ts"}>third lab</a> marked the plane’s position every twelfth of a second. You could drag those dots to change the speed. Where they bunch up, the plane slows down.</p>
+          <figure class="flight">
+            <svg viewBox="0 0 480 128" role="img" aria-label="A paper plane follows an arc. Dots show its position at equal intervals.">
+              <path d="M24 102Q240 -50 456 102" stroke="currentColor" stroke-opacity=".22" stroke-width="2" fill="none"/>
+              {Array.from({ length: 25 }, (_, i) => (
+                <circle cx={24 + 18*i} cy={102 - 304*(i/24)*(1-i/24)} r="3" fill="var(--sea)" />
+              ))}
+              <g data-plane transform="translate(240 26)" stroke="#142e40" stroke-width="2" stroke-linejoin="round">
+                <path d="M-22 -14 26 0 -22 14 -13 0Z" fill="#ffca44"/>
+                <path d="M-13 0 26 0 -22 14Z" fill="#ff9563"/>
+              </g>
+            </svg>
+            <label hidden>Slower at takeoff
+              <input type="range" min="-1" max="1" step="0.05" value="0" aria-label="Where the plane slows down"/>
+              Slower at landing
+            </label>
+          </figure>
+        </section>
+
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="65" cy="60" r="37" stroke-dasharray="4 4"/>
+            <g class="orbit">
+              <path d="M65 60H102V42"/>
+              <circle cx="102" cy="60" r="18"/>
+              <circle cx="102" cy="42" r="6" fill="#ff7963"/>
+            </g>
+            <circle cx="65" cy="60" r="5" fill="#ffcd45"/>
+          </svg>
+          <time datetime="2026-10-29">29 October</time>
+          <h2>Drawing with circles</h2>
+          <p>In <a href={post+"3myyfi6u3p22s"}>the fourth lab</a> you could sketch a shape. I used a <a href={REPO+"/blob/4219cd96/site/src/lab/d/fourier.ts"}>Fourier transform</a> to turn it into a set of spinning circles that traced your drawing.</p>
+        </section>
+
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120">
+            <g stroke="#183147" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="#ff9767">
+              <path d="M106 76Q138 71 124 48T123 25" stroke-width="13" fill="none"/>
+              <path d="M106 76Q138 71 124 48T123 25" stroke-width="6" fill="none" stroke="#ff9767"/>
+              <path d="M27 65Q52 42 105 57C127 63 115 102 104 100Q96 100 96 85L51 86Q49 105 38 99Z"/>
+              <path d="M65 54v11m12-11v7m12-6v10"/>
+              <g class="cat">
+                <path d="M12 54L12 26L31 38Q42 35 48 38L64 26L66 56C76 91 2 91 12 54Z"/>
+                <path d="M25 55v3m27-3v3M34 65q5 6 10 0M5 62l13 1m-11 8 12-4m41-4 13-2m-13 6 12 4" fill="none"/>
+              </g>
+            </g>
+          </svg>
+          <time datetime="2026-10-29">29 October</time>
+          <h2>The catoid generator</h2>
+          <p>The <a href={post+"3myygejcyfk2x"}>fifth lab</a> let you change the number of heads on a cat. I measured <a href={REPO+"/blob/92e47d19/site/src/lab/e/genome.ts"}>body length in cats</a>.</p>
+          <blockquote>
+            <p>“cursed catoids too cheap to meter”</p>
+            <cite><a href="https://bsky.app/profile/norvid-studies.bsky.social/post/3myzkfqv2fk2q">@norvid-studies.bsky.social</a></cite>
+          </blockquote>
+        </section>
+
+        <section>
+          <div class="sketch spring" aria-hidden="true"><img src={blip.src} alt="" width="88" height="88" /></div>
+          <time datetime="2026-11-14">14 November</time>
+          <h2>Blip</h2>
+          <p>I reused the chick from the <a href={post+"3n2bhqxhxgc2g"}>404 page</a> in the <a href={REPO+"/commit/30efac5f"}>demo reel</a>. This time he was bungee jumping.</p>
+        </section>
+
+        <section>
+          <time datetime="2026-11-17">17 November</time>
+          <h2>How to write a scene</h2>
+          <p>When I <a href={post+"3n2iqgn4vyk26"}>posted an animation</a> and the code behind it, <a href="https://bsky.app/profile/evadeva.bsky.social/post/3n2jstvmkqc2o">@evadeva.bsky.social</a> suggested dropping the parentheses around strings.</p>
+          <blockquote>
+            <p>“do template strings help here? i feel like the dsl makes more sense as calls”</p>
+            <cite><a href="https://bsky.app/profile/plushie.holdings/post/3n2j47y7ygk2o">@plushie.holdings</a></cite>
+          </blockquote>
+        </section>
+
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120">
+            <rect x="15" y="18" width="110" height="83" rx="10" fill="#fff5d9" stroke="#183147" stroke-width="3"/>
+            <path d="M16 38H124" stroke="#183147" stroke-width="3"/>
+            {[27,38,49].map(x => <circle cx={x} cy="28" r="3" fill="#e46346"/>)}
+            <path d="M32 55H93M32 69H69M32 83H85" fill="none" stroke="#258269" stroke-width="6" stroke-linecap="round"/>
+            <path class="cursor" d="M95 76V90" stroke="#183147" stroke-width="3"/>
+          </svg>
+          <time datetime="2026-11-18">18–19 November</time>
+          <h2>The rewrite</h2>
+          <p>I <a href={post+"3n2kioyuspc2u"}>started over on the API</a>. I <a href={REPO+"/commit/51e13a8d"}>deleted the site and live editor</a> on Wednesday and <a href={REPO+"/commit/d74198a7"}>rebuilt the homepage</a> on Thursday.</p>
+        </section>
+
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120">
+            <rect x="60" y="3" width="20" height="14" rx="3" fill="#c58c49"/>
+            <circle cx="70" cy="62" r="47" fill="#fff0cf" stroke="#bb7940" stroke-width="7"/>
+            <path d="M70 95Q65 72 72 52M69 83Q50 81 47 66Q63 66 69 83M68 76Q86 75 93 61Q73 61 68 76" fill="#50a077" stroke="#277d5a" stroke-width="2"/>
+            <path class="thread" d="M70 54C27 26 67 18 70 46C81 12 110 44 70 54Z" fill="none" stroke="#e45145" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 5"/>
+          </svg>
+          <time datetime="2026-11-24">24–29 November</time>
+          <h2>Embroidery</h2>
+          <p>I posted <a href={post+"3n32fvghsmk2o"}>an embroidery demo</a>. Five days later you could <a href={REPO+"/commit/8a231e4c"}>import a picture as a pattern</a> and <a href={REPO+"/commit/ac69856c"}>age the fabric</a>.</p>
+        </section>
+
+        <section>
+          <img class="sketch" loading="lazy" src={bird.src} width={bird.width} height={bird.height} alt="" />
+          <time datetime="2026-11-28">28 November</time>
+          <h2>The pelican</h2>
+          <p>I used <a href={REPO+"/tree/main/examples/pelican-launch"}>one drawing</a> throughout a short film. In one shot, an arrow follows the pelican’s knee as it pedals. The <a href={REPO+"/blob/6e137059/examples/pelican-launch/rig.tsx#L230"}>same function</a> positions both.</p>
+          <p>That’s where svjeez was useful to me. Most of the time, a few TypeScript functions would’ve been enough.</p>
+        </section>
+
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M45 38 20 60 45 82M95 38 120 60 95 82"/>
+            <path class="slash" d="M80 28 60 92" stroke="#f37c54"/>
+          </svg>
+          <time datetime="2026-11-29">29 November</time>
+          <h2>Dropping JSX</h2>
+          <p>It took three days to go from <a href={REPO+"/commit/9b776aa6"}>making JSX optional</a> to <a href={post+"3n3gdg7cs7k24"}>removing it</a>. I <a href={REPO+"/commit/e7b5ec53"}>switched the examples</a> to plain TypeScript functions.</p>
+        </section>
+
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120">
+            {[30,42,54,66,78,90].map(y => <path d={`M12 ${y}H128`} stroke="currentColor" stroke-width="1.5"/>)}
+            {[42,54,66,42].map((y,i) => <circle cx={28+i*28} cy={y} r="6" fill="#ff8465"/>)}
+            <path class="playhead" d="M28 21V99" stroke="#f6b326" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <time datetime="2026-11-29">29 November</time>
+          <h2>Guitar tabs</h2>
+          <p>I <a href={post+"3n3hgkus7pc2z"}>put embroidery on hold</a> to work on a guitar tab editor. That evening I <a href={REPO+"/commit/ccff185e"}>deployed both apps</a>.</p>
+        </section>
+
+        <section>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 140 120">
+            <g class="flower">
+              <path d="M70 95Q74 73 66 45" fill="none" stroke="#41966e" stroke-width="6"/>
+              <path fill="#41966e" d="M70 88Q49 93 40 67Q66 67 70 88M71 80Q90 80 97 60Q73 61 71 80"/>
+              {Array.from({length:8}, (_,i) => <ellipse cx="65" cy="24" rx="10" ry="18" fill="#ff705c" transform={`rotate(${45*i} 65 42)`}/>)}
+              <circle cx="65" cy="42" r="17" fill="#ffcd45"/>
+              <path d="M59 39v1m12-1v1m-10 6q4 5 8 0" fill="none" stroke="#153448" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <path d="M20 100Q65 78 120 100Q73 110 20 100" fill="#67be87"/>
+          </svg>
+          <time datetime="2026-12-02">2 December</time>
+          <h2><a href={post+"3n3opnmq3ns23"}>“rip svjeez”</a></h2>
+          <p>I’d moved on to <a href={post+"3n3pgf3yji22w"}>MotionIR</a>. I kept this site around because I wanted something to remember svjeez by.</p>
+          <a class="watch" href="/story">Watch the story in one SVG →</a>
+        </section>
+      </div>
+    </article>
+  </main>
+</Base>
+
+<script>
+  import { required } from "../required";
+
+  const flight = required(document.querySelector(".flight"));
+  const control = required(flight.querySelector("input"));
+  const dots = flight.querySelectorAll("circle");
+  const plane = required(flight.querySelector("[data-plane]"));
+  required(control.parentElement).hidden = false;
+  control.addEventListener("input", () => {
+    const bias = control.valueAsNumber;
+    // Warp the distance travelled while keeping the flight duration and endpoints fixed.
+    dots.forEach((dot, i) => {
+      const t = i / (dots.length - 1);
+      const u = t + bias * t * (1 - t);
+      const x = 24 + 432 * u;
+      const y = 102 - 304 * u * (1 - u);
+      dot.setAttribute("cx", String(x));
+      dot.setAttribute("cy", String(y));
+      if (t === 0.5) {
+        const angle = Math.atan2(304 * (2 * u - 1), 432) * 180 / Math.PI;
+        plane.setAttribute("transform", `translate(${x} ${y}) rotate(${angle})`);
+      }
+    });
+  });
+</script>
+
+<style>
+  .flight { margin-top: 1.5rem; }
+  .flight label:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr;
+    align-items: center;
+    gap: .6rem;
+    font: 600 .85rem/1.35 var(--sans);
+    text-align: center;
+  }
+  .flight input { width: 100%; min-width: 0; height: 2rem; accent-color: var(--sea); cursor: ew-resize; }
+  .opening {
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    align-items: center;
+    gap: 2rem;
+    padding-block: clamp(2rem, 3vw, 3.5rem);
+  }
+  .opening h1 { font-size: clamp(3.4rem, 6.7vw, 6rem); }
+  .opening img { width: 100%; height: auto; }
+  .note {
+    max-width: 64ch;
+    margin: 0 auto clamp(4rem, 7vw, 6rem);
+    font-size: clamp(1.1rem, 1.6vw, 1.3rem);
+    line-height: 1.65;
+  }
+  .journal {
+    max-width: 52rem;
+    margin: 2rem auto 0;
+    padding: 0 0 6rem 12rem;
+    font-size: clamp(1.08rem, 1.5vw, 1.22rem);
+    line-height: 1.65;
+  }
+  section {
+    position: relative;
+    padding: 0 0 4.6rem 2.6rem;
+  }
+  section:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset: 1em auto -1em 0;
+    border-left: 2px dashed color-mix(in srgb, var(--sea) 30%, transparent);
+  }
+  section::after {
+    content: "";
+    position: absolute;
+    top: .5em;
+    left: -6px;
+    border-radius: 50%;
+    background: #ffbe35;
+    border: 2px solid var(--ink);
+    width: 10px;
+    height: 10px;
+  }
+  section:last-child { padding-bottom: 0; }
+  time { font: 600 .88rem var(--mono); color: var(--sea); }
+  .journal h2 { font-size: clamp(1.85rem, 3.4vw, 2.65rem); margin: .6rem 0 1.2rem; }
+  p + p { margin-top: 1em; }
+  .journal a { text-decoration-line: underline; text-decoration-color: #edab32; text-decoration-thickness: .1em; }
+  blockquote {
+    margin: 1.1rem 0 0;
+    padding-left: 1rem;
+    border-left: 3px solid #ffbe35;
+    font-size: .95em;
+  }
+  cite { font: 500 .86rem var(--mono); color: var(--sea); }
+  .watch { display: inline-block; margin-top: 2.5rem; font-weight: 700; color: var(--sea); }
+  .sketch { position: absolute; top: -.6rem; left: -11.6rem; width: 10rem; height: auto; }
+  .spring { display: grid; justify-items: center; padding-top: 2rem; }
+  .spring::before { content: ""; position: absolute; top: 0; height: 3.6rem; border-left: 3px solid var(--ink); transform-origin: top; }
+  .spring img { position: relative; }
+  @media (prefers-reduced-motion: no-preference) {
+    .sun { animation: hop 5s ease-in-out infinite; }
+    .orbit { transform-origin: 65px 60px; animation: turn 6s linear infinite; }
+    .cursor { animation: blink 1.4s steps(2, jump-none) infinite; }
+    .thread { animation: sew 1.2s linear infinite; }
+    .slash { animation: nod 3s ease-in-out infinite; transform-origin: center; }
+    .playhead { animation: play 2.4s steps(4) infinite; }
+    .typing { animation: hop 1.6s ease-in-out infinite; }
+    .cat, .flower { transform-origin: 45px 76px; animation: nod 3s ease-in-out infinite; }
+    .flower { transform-origin: 70px 95px; animation-duration: 4s; }
+    .spring img { animation: bounce 2.8s ease-in-out infinite; }
+    .spring::before { animation: stretch 2.8s ease-in-out infinite; }
+  }
+  @keyframes turn { to { rotate: 360deg; } }
+  @keyframes blink { to { opacity: 0; } }
+  @keyframes sew { to { stroke-dashoffset: -8; } }
+  @keyframes play { to { translate: 112px; } }
+  @keyframes hop { 0%, 40%, 100% { translate: 0; } 20% { translate: 0 -11px; } }
+  @keyframes nod { 0%, 65%, 100% { rotate: 0deg; } 30% { rotate: -13deg; } }
+  @keyframes bounce { 45% { translate: 0 1.8rem; } 70% { translate: 0 -.4rem; } }
+  @keyframes stretch { 45% { scale: 1 1.5; } 70% { scale: 1 .89; } }
+  @media (max-width: 48rem) {
+    .opening { grid-template-columns: 1fr; margin: auto; max-width: 31rem; gap: 2rem; }
+    .opening h1 { font-size: clamp(2.55rem, 11.5vw, 4.7rem); }
+    .opening img { max-width: 23rem; justify-self: center; }
+    .journal { padding-left: .5rem; max-width: 32rem; }
+    section { padding: 0 0 3rem 1.5rem; }
+    .sketch { position: static; float: right; margin: 0 0 .5rem .4rem; width: 24%; }
+    .spring { padding-top: 1rem; }
+    .spring img { width: 80%; height: auto; }
+    .spring::before { height: 2rem; }
+    .spring img, .spring::before { animation: none; }
+    .journal h2 { clear: both; }
+  }
+</style>
