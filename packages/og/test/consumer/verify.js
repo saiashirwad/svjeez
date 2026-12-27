@@ -1,10 +1,10 @@
 import { strict as assert } from "node:assert";
 import { OG_SIZE, ogScene } from "@svjeez/og";
 import { ogResponse, renderOg } from "@svjeez/og/render";
-import { Shape, rect } from "svjeez";
+import { rect, shape } from "svjeez";
 
 const card = ogScene({ title: "Card" }, () =>
-  Shape({ geometry: rect(...OG_SIZE), fill: "#336699" }),
+  shape({ geometry: rect(...OG_SIZE), fill: "#336699" }),
 );
 
 const { bytes, type, width, height } = await renderOg(card);

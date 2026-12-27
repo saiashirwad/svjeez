@@ -22,31 +22,6 @@ const CURVES = 0.02;
 const TIMES = 60;
 const PAGES = 4;
 
-const DIFFERS = new Map<string, { props: Array<string>; why: string }>(
-  Object.entries({
-    "firefox escapement.svg": {
-      props: ["bcx", "bcy"],
-      why: "A curved path turns inside rotating groups. Firefox bounds the turned curve and Chromium its turned box, so the centres of the two differ while the frames are the same pixels.",
-    },
-    "firefox drawing-lamp.svg": {
-      props: ["bcx", "bcy"],
-      why: "The lamp head is a curved blob inside rig()'s nested rotating groups and its aim rotation. Same as escapement.svg: Firefox bounds the turned curve and Chromium its turned box, so the centres differ while the frames are the same pixels (under 0.1% of pixels differ, by anti-aliasing).",
-    },
-    "firefox jellyfish.svg": {
-      props: ["bcx", "bcy"],
-      why: "The tentacles are curved paths inside swaying, rotating groups. Same as escapement.svg: Firefox bounds the turned curve and Chromium its turned box, so the centres differ while the frames are the same pixels.",
-    },
-    "firefox layout.svg": {
-      props: ["bcx"],
-      why: "An arrow head turns inside a group that rotates it about the arrow's start, so as it tilts Firefox bounds the turned head and Chromium its turned box. The frames are the same pixels in both.",
-    },
-    "firefox readme/hero.svg": {
-      props: ["bcy"],
-      why: "Same as layout.svg: the magenta arrow head turns inside a group that rotates it about the arrow's start, so Firefox bounds the turned head and Chromium its turned box.",
-    },
-  }),
-);
-
 const files = [...new Bun.Glob("**/*.svg").scanSync(DIST)].sort();
 
 type Snapshot = Record<string, string>;
@@ -181,6 +156,52 @@ const probe = ({ times, indices }: { times: Array<number>; indices?: Array<numbe
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- Keep browser helpers inside the serialized callback.
   const round = (n: number) => String(Math.round(n * 100) / 100);
 
+  // Firefox bounds a rotated curve tightly. Chromium transforms its local box.
+  // Use the same local geometry and the actual screen transform in each engine.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- This function is serialized by page.evaluate.
+  const screenBounds = (element: Element): DOMRect => {
+    const bounds = element.getBoundingClientRect();
+    // oxlint-disable-next-line @nkzw/no-instanceof -- Narrow to graphics with a screen transform.
+    if (!(element instanceof SVGGraphicsElement) || !bounds.width || !bounds.height) {
+      return bounds;
+    }
+    const m = element.getScreenCTM();
+    if (!m) {
+      return bounds;
+    }
+
+    let box: DOMRect;
+    if ((m.b || m.c) && element.matches("path, polyline, polygon")) {
+      box = element.getBBox();
+      // oxlint-disable-next-line @nkzw/no-instanceof -- Only spans expose glyph extents here.
+    } else if (element instanceof SVGTSpanElement && element.closest("textPath")) {
+      // Firefox can report a negative width for a span on a curve. Bound all its glyphs.
+      const count = element.getNumberOfChars();
+      if (!count) {
+        return bounds;
+      }
+      box = element.getExtentOfChar(0);
+      for (let i = 1; i < count; i++) {
+        const glyph = element.getExtentOfChar(i);
+        const x = Math.min(box.left, glyph.left);
+        const y = Math.min(box.top, glyph.top);
+        box = new DOMRect(
+          x,
+          y,
+          Math.max(box.right, glyph.right) - x,
+          Math.max(box.bottom, glyph.bottom) - y,
+        );
+      }
+    } else {
+      return bounds;
+    }
+
+    const center = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(m);
+    const w = Math.abs(m.a * box.width) + Math.abs(m.c * box.height);
+    const h = Math.abs(m.b * box.width) + Math.abs(m.d * box.height);
+    return new DOMRect(center.x - w / 2, center.y - h / 2, w, h);
+  };
+
   const read = () => {
     const snapshot: Snapshot = {};
 
@@ -215,7 +236,11 @@ const probe = ({ times, indices }: { times: Array<number>; indices?: Array<numbe
 
           snapshot[key + " x"] = empty ? "0" : round(box.x);
           snapshot[key + " y"] = empty ? "0" : round(box.y);
-          snapshot[key + " width"] = empty ? "0" : round(box.width);
+          // Firefox adds padding around lone punctuation in counters. Measure its advance directly.
+          // oxlint-disable-next-line @nkzw/no-instanceof -- Only text exposes glyph measurements.
+          const single = element instanceof SVGTextElement && element.getNumberOfChars() === 1;
+          const width = single ? element.getComputedTextLength() : box.width;
+          snapshot[key + " width"] = empty ? "0" : round(width);
           snapshot[key + " height"] = empty ? "0" : round(box.height);
         } catch {
           /* Some engines cannot measure hidden SVG geometry. */
@@ -223,7 +248,7 @@ const probe = ({ times, indices }: { times: Array<number>; indices?: Array<numbe
       }
 
       if (!unlaidOut && !element.matches("g, svg, use, line")) {
-        const bounds = element.getBoundingClientRect();
+        const bounds = screenBounds(element);
         const nothing = round(bounds.width) === "0" || round(bounds.height) === "0";
 
         snapshot[key + " bcx"] = nothing ? "0" : round(bounds.x + bounds.width / 2);
@@ -294,7 +319,7 @@ const close = (prop: string, a: string, b: string | undefined, slack: number): b
 
 type Mismatch = { when: string; key: string; expected: string; got: string };
 
-const diff = (reference: Run, run: Run, skip: Array<string>): Array<Mismatch> => {
+const diff = (reference: Run, run: Run): Array<Mismatch> => {
   const found: Array<Mismatch> = [];
   const lacks = reference.animated.filter((index) => !run.animated.includes(index));
 
@@ -330,11 +355,7 @@ const diff = (reference: Run, run: Run, skip: Array<string>): Array<Mismatch> =>
           ? size * (prop === "bw" || prop === "bh" ? ROTATED : loose ? TEXT : CURVES)
           : 0;
 
-        if (
-          prop === "display" ||
-          skip.includes(prop) ||
-          close(prop, required(want[key]), have[key], slack)
-        ) {
+        if (prop === "display" || close(prop, required(want[key]), have[key], slack)) {
           continue;
         }
         found.push({
@@ -473,7 +494,7 @@ describe("every example seeks the same in each engine", () => {
           if (Error.isError(want)) {
             throw want;
           }
-          const found = diff(want, run, DIFFERS.get(`${name} ${file}`)?.props ?? []);
+          const found = diff(want, run);
 
           if (found.length) {
             throw new Error(
