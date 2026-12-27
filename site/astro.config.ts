@@ -1,7 +1,6 @@
 import svelte from "@astrojs/svelte";
 import svjeez from "@svjeez/astro";
 import { defineConfig, fontProviders } from "astro/config";
-import { writeFile } from "node:fs/promises";
 import { defaultClientConditions, defaultServerConditions } from "vite";
 import type { Plugin } from "vite";
 
@@ -60,24 +59,9 @@ const workspaceSources: Plugin = {
 export default defineConfig({
   site: "https://svjeez.texoport.in",
   build: { format: "preserve" },
+  // Alchemy generates Cloudflare's _redirects from these routes during deployment.
   redirects,
-  integrations: [
-    svjeez(),
-    svelte(),
-    {
-      name: "cloudflare-redirects",
-      hooks: {
-        // Astro emits HTML fallbacks. Cloudflare can redirect before serving a page.
-        "astro:build:done": async ({ dir }) => {
-          const rules = Object.entries(redirects).flatMap(([from, to]) => [
-            `${from} ${to} 301`,
-            `${from}/ ${to} 301`,
-          ]);
-          await writeFile(new URL("_redirects", dir), rules.join("\n") + "\n");
-        },
-      },
-    },
-  ],
+  integrations: [svjeez(), svelte()],
   prefetch: { defaultStrategy: "hover" },
   // Safari stops every SVG <img> animation on a page that shows Astro's dev toolbar, so dev would lie about the site.
   devToolbar: { enabled: false },
