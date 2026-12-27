@@ -18,7 +18,7 @@ import {
 } from "svjeez";
 import type { Geometry, Paint, Ref, SceneElement, Span, Vec, Anchor, Child, Layers } from "svjeez";
 
-import { BLIP } from "./blip";
+import { BLIP } from "../../../examples/blip";
 
 /** The picture's own colors by day and by night, which a palette leaves be. */
 export const scenery = tokens({

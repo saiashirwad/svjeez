@@ -11,7 +11,6 @@
     ".preview/**",
     "**/*.astro",
     "**/*.md",
-    "packages/svjeez/tests/types.check.tsx",
     "**/dist/**",
     "**/package-dist/**",
     "examples/*/states.json"

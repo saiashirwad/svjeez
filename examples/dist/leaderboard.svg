@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-labelledby="t d" font-family="'JetBrains Mono'" font-weight="400">
+  <title id="t">Most merged pull requests</title>
+  <desc id="d">October, by author. 1. grace, 61; 2. margaret, 55; 3. ada, 48; 4. linus, 37; 5. ken, 29; 6. barbara, 22. Rows rise in from first to last and their bars grow to their scores.</desc>
+  <style><![CDATA[
+svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF}
+@media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0}}
+
+@font-face{font-family:'JetBrains Mono';src:url(data:font/ttf;base64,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) format('truetype');font-weight:400;font-style:normal}
+@font-face{font-family:'Geist';src:url(data:font/ttf;base64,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) format('truetype');font-weight:600;font-style:normal}
+@font-face{font-family:'Geist';src:url(data:font/ttf;base64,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) format('truetype');font-weight:400;font-style:normal}
+.a{animation-duration:9s;animation-iteration-count:infinite;animation-fill-mode:both;animation-timing-function:cubic-bezier(.23,1,.32,1);animation-delay:var(--t0,0s)}
+@keyframes k1{0%,2.222%{translate:0 8px;opacity:0}7.778%,100%{translate:0 0;opacity:1}}
+.m1{animation-name:k1}
+@keyframes k2{0%,7.62%{translate:0 -185px}7.621%{translate:0 0}9.474%,11.327%{translate:0 -74px}11.328%,15.033%{translate:0 -111px}15.034%,100%{translate:0 -148px}}
+.m2{animation-name:k2;animation-timing-function:steps(2)}
+@keyframes k3{0%,8.548%,15.034%{translate:0 0}6.694%,9.474%,16.123%,100%{translate:0 -37px}7.621%{translate:0 -148px}10.401%,13.181%{translate:0 -185px}11.328%{translate:0 -74px}12.254%{translate:0 -111px}14.108%{translate:0 -222px}}
+.m3{animation-name:k3;animation-timing-function:steps(1)}
+@keyframes k4{0%,7.62%{translate:-12px 0}7.621%,100%{translate:0 0}}
+.m4{animation-name:k4}
+@keyframes k5{0%,7.62%{translate:12px 0}7.621%,100%{translate:0 0}}
+.m5{animation-name:k5}
+@keyframes k6{0%,6.667%{translate:0 8px;opacity:0}12.222%,100%{translate:0 0;opacity:1}}
+.m6{animation-name:k6}
+@keyframes k7{0%,8.957%{translate:0 -185px}8.958%{translate:0 0}11.738%,13.59%{translate:0 -111px}13.591%,100%{translate:0 -148px}}
+.m7{animation-name:k7;animation-timing-function:steps(3)}
+@keyframes k8{0%,13.591%{translate:0 0}8.031%{translate:0 -37px}8.958%,17.313%,100%{translate:0 -185px}9.884%{translate:0 -222px}11.738%,15.444%{translate:0 -111px}12.664%{translate:0 -259px}14.518%{translate:0 -74px}16.371%{translate:0 -148px}}
+.m8{animation-name:k8;animation-timing-function:steps(1)}
+@keyframes k9{0%,8.957%{translate:-12px 0}8.958%,100%{translate:0 0}}
+.m9{animation-name:k9}
+@keyframes k10{0%,8.957%{translate:12px 0}8.958%,100%{translate:0 0}}
+.m10{animation-name:k10}
+@keyframes k11{0%,8%{translate:0 8px;opacity:0}13.556%,100%{translate:0 0;opacity:1}}
+.m11{animation-name:k11}
+@keyframes k12{0%,10.295%{translate:0 -148px}10.296%{translate:0 0}12.149%,14.001%{translate:0 -74px}14.002%,100%{translate:0 -111px}}
+.m12{animation-name:k12;animation-timing-function:steps(2)}
+@keyframes k13{0%{translate:0 0}9.369%{translate:0 -37px}10.296%{translate:0 -111px}11.222%,14.929%{translate:0 -148px}12.149%,14.002%{translate:0 -74px}13.076%,18.452%,100%{translate:0 -259px}15.856%{translate:0 -185px}16.782%{translate:0 -222px}}
+.m13{animation-name:k13;animation-timing-function:steps(1)}
+@keyframes k14{0%,10.295%{translate:-12px 0}10.296%,100%{translate:0 0}}
+.m14{animation-name:k14}
+@keyframes k15{0%,10.295%{translate:12px 0}10.296%,100%{translate:0 0}}
+.m15{animation-name:k15}
+@keyframes k16{0%,9.333%{translate:0 8px;opacity:0}14.889%,100%{translate:0 0;opacity:1}}
+.m16{animation-name:k16}
+@keyframes k17{0%,11.638%{translate:0 -111px}11.639%{translate:0 0}15.346%,100%{translate:0 -74px}}
+.m17{animation-name:k17;animation-timing-function:steps(2)}
+@keyframes k18{0%,11.639%{translate:0 0}10.712%{translate:0 -37px}12.566%,14.419%{translate:0 -259px}13.492%,17.199%{translate:0 -148px}15.346%{translate:0 -74px}16.272%{translate:0 -111px}18.126%{translate:0 -185px}19.401%,100%{translate:0 -222px}}
+.m18{animation-name:k18;animation-timing-function:steps(1)}
+@keyframes k19{0%,11.638%{translate:-12px 0}11.639%,100%{translate:0 0}}
+.m19{animation-name:k19}
+@keyframes k20{0%,11.638%{translate:12px 0}11.639%,100%{translate:0 0}}
+.m20{animation-name:k20}
+@keyframes k21{0%,10.667%{translate:0 8px;opacity:0}16.222%,100%{translate:0 0;opacity:1}}
+.m21{animation-name:k21}
+@keyframes k22{0%,13.91%{translate:0 -74px}13.911%,14.837%{translate:0 0}14.838%,100%{translate:0 -37px}}
+.m22{animation-name:k22}
+@keyframes k23{0%,14.838%{translate:0 0}12.058%{translate:0 -37px}12.984%,18.544%{translate:0 -185px}13.911%,16.691%{translate:0 -111px}15.764%{translate:0 -74px}17.618%{translate:0 -148px}20.357%,100%{translate:0 -222px}}
+.m23{animation-name:k23;animation-timing-function:steps(1)}
+@keyframes k24{0%,13.91%{translate:-12px 0}13.911%,100%{translate:0 0}}
+.m24{animation-name:k24}
+@keyframes k25{0%,13.91%{translate:12px 0}13.911%,100%{translate:0 0}}
+.m25{animation-name:k25}
+@keyframes k26{0%,12%{translate:0 8px;opacity:0}17.556%,100%{translate:0 0;opacity:1}}
+.m26{animation-name:k26}
+@keyframes k27{0%,15.262%{translate:0 -74px}15.263%,18.969%{translate:0 0}18.97%,100%{translate:0 -37px}}
+.m27{animation-name:k27}
+@keyframes k28{0%,18.97%{translate:0 0}13.41%,15.263%,19.897%{translate:0 -37px}14.337%{translate:0 -148px}16.19%{translate:0 -111px}17.117%{translate:0 -185px}18.043%{translate:0 -222px}21.243%,100%{translate:0 -74px}}
+.m28{animation-name:k28;animation-timing-function:steps(1)}
+@keyframes k29{0%,15.262%{translate:-12px 0}15.263%,100%{translate:0 0}}
+.m29{animation-name:k29}
+@keyframes k30{0%,15.262%{translate:12px 0}15.263%,100%{translate:0 0}}
+.m30{animation-name:k30}
+@keyframes k31{0%,13.333%{translate:0 8px;opacity:0}18.889%,100%{translate:0 0;opacity:1}}
+.m31{animation-name:k31}
+@keyframes k32{0%,84.444%{opacity:1}95.556%,100%{opacity:0}}
+.m32{animation-name:k32;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@media (prefers-reduced-motion:reduce){.a{animation-delay:-5s!important;animation-play-state:paused!important}.dm{display:none}.ds{display:inline}}
+]]></style>
+  <defs>
+    <clipPath id="c1">
+      <polygon points="-20 -5 44 -5 44 31.4 -20 31.4"/>
+    </clipPath>
+  </defs>
+  <rect width="960" height="540" fill="var(--background)"/>
+  <g class="a m32" font-size="20" fill="var(--border)">
+    <g class="a m1" font-family="'Geist'">
+      <text x="48" y="76" font-weight="600" font-size="30" fill="var(--text)">Most merged pull requests</text>
+      <text x="48" y="108" font-size="20" fill="var(--muted)">October, by author</text>
+    </g>
+    <g class="a m6" fill="var(--blue)">
+      <text x="48" y="175" fill="var(--muted)">1</text>
+      <text x="104" y="175" font-family="'Geist'" font-weight="600" fill="var(--text)">grace</text>
+      <rect x="348" y="159" width="468" height="18" rx="4" class="dm">
+        <animate id="w1" attributeName="width" values="2;3.258;4.885;6.51;8.133;215.709;317.807;418.304;448.885;463.398;467.813;467.878;467.926;467.96;467.981;467.993;467.999;468" keyTimes="0;0.00085;0.00162;0.00247;0.00331;0.12005;0.20165;0.35922;0.48575;0.64819;0.87431;0.8923;0.91021;0.9282;0.94618;0.9641;0.98208;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;0 0 1 1;0 0 1 1;0.333 0.373 0.667 0.719;0.333 0.399 0.667 0.732;0.333 0.525 0.667 0.811;0.333 0.499 0.667 0.791;0.333 0.564 0.667 0.829;0.333 0.781 0.667 0.929;0.333 0.382 0.667 0.713;0.333 0.39 0.667 0.72;0.333 0.402 0.667 0.731;0.333 0.42 0.667 0.746;0.333 0.45 0.667 0.772;0.333 0.515 0.667 0.821;0.333 0.75 0.667 0.968" begin="0.601s;w1.begin+9s" dur="1.276s" fill="freeze" data-loop="9s"/>
+        <set attributeName="width" to="2" begin="0s;w1.begin+8.399s" dur="0.601s" fill="freeze" data-loop="9s"/>
+        <animate id="w2" attributeName="rx" values="1;1.629;3.255;4" keyTimes="0;0.25532;0.74468;1" begin="0.601s;w2.begin+9s" dur="0.0042s" fill="freeze" data-loop="9s"/>
+        <set attributeName="rx" to="1" begin="0s;w2.begin+8.399s" dur="0.601s" fill="freeze" data-loop="9s"/>
+      </rect>
+      <rect x="348" y="159" width="468" height="18" rx="4" class="ds" display="none"/>
+      <g transform="translate(888 154.6)">
+        <g clip-path="url(#c1)" class="a m5">
+          <g class="a m4" font-size="20" fill="var(--text)">
+            <text x="0 0 0 0 0" y="20.4 57.4 94.4 131.4 168.4" class="a m2">13456</text>
+            <text x="12 12 12 12 12 12 12" y="20.4 57.4 94.4 131.4 168.4 205.4 242.4" class="a m3">0136789</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g class="a m11">
+      <rect x="48" y="195.5" width="864" height="1" fill="var(--raised)"/>
+      <text x="48" y="231" fill="var(--muted)">2</text>
+      <text x="104" y="231" font-family="'Geist'" fill="var(--text)">margaret</text>
+      <rect x="348" y="215" width="421.967" height="18" rx="4" class="dm">
+        <animate id="w3" attributeName="width" values="2;4.404;5.869;7.333;8.796;196.689;290.202;377.689;405.496;418.299;421.876;421.908;421.931;421.947;421.958;421.964;421.966;421.967" keyTimes="0;0.00162;0.00239;0.00323;0.00401;0.12121;0.20502;0.35963;0.48984;0.6583;0.89672;0.91148;0.92625;0.94101;0.95571;0.97047;0.98524;1" calcMode="spline" keySplines="0.333 0.13 0.667 0.593;0 0 1 1;0 0 1 1;0 0 1 1;0.333 0.373 0.667 0.72;0.333 0.402 0.667 0.735;0.333 0.523 0.667 0.809;0.333 0.505 0.667 0.795;0.333 0.576 0.667 0.835;0.333 0.834 0.667 0.946;0.333 0.381 0.667 0.712;0.333 0.389 0.667 0.72;0.333 0.401 0.667 0.73;0.333 0.418 0.667 0.745;0.333 0.446 0.667 0.768;0.333 0.505 0.667 0.813;0.333 0.691 0.667 0.932" begin="0.7211s;w3.begin+9s" dur="1.2801s" fill="freeze" data-loop="9s"/>
+        <set attributeName="width" to="2" begin="0s;w3.begin+8.2789s" dur="0.7211s" fill="freeze" data-loop="9s"/>
+        <animate id="w4" attributeName="rx" values="1;2.202;3.667;4" keyTimes="0;0.40351;0.80702;1" calcMode="spline" keySplines="0.333 0.13 0.667 0.593;0 0 1 1;0 0 1 1" begin="0.7211s;w4.begin+9s" dur="0.0051s" fill="freeze" data-loop="9s"/>
+        <set attributeName="rx" to="1" begin="0s;w4.begin+8.2789s" dur="0.7211s" fill="freeze" data-loop="9s"/>
+      </rect>
+      <rect x="348" y="215" width="421.967" height="18" rx="4" class="ds" display="none"/>
+      <g transform="translate(888 210.6)">
+        <g clip-path="url(#c1)" class="a m10">
+          <g class="a m9" font-size="20" fill="var(--text)">
+            <text x="0 0 0 0 0" y="20.4 57.4 94.4 131.4 168.4" class="a m7">12345</text>
+            <text x="12 12 12 12 12 12 12 12" y="20.4 57.4 94.4 131.4 168.4 205.4 242.4 279.4" class="a m8">01234578</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g class="a m16">
+      <rect x="48" y="251.5" width="864" height="1" fill="var(--raised)"/>
+      <text x="48" y="287" fill="var(--muted)">3</text>
+      <text x="104" y="287" font-family="'Geist'" fill="var(--text)">ada</text>
+      <rect x="348" y="271" width="368.262" height="18" rx="4" class="dm">
+        <animate id="w5" attributeName="width" values="2;2.562;3.841;6.395;7.67;8.944;174.394;257.48;330.447;354.84;365.637;368.239;368.247;368.253;368.257;368.26;368.261;368.262" keyTimes="0;0.00078;0.00163;0.00325;0.0041;0.00488;0.12425;0.21168;0.36455;0.50102;0.68083;0.93993;0.94996;0.96;0.96996;0.98;0.99003;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;0.333 0.334 0.667 0.667;0 0 1 1;0 0 1 1;0.333 0.375 0.667 0.722;0.333 0.406 0.667 0.738;0.333 0.521 0.667 0.808;0.333 0.513 0.667 0.8;0.333 0.597 0.667 0.845;0.333 0.924 0.667 0.97;0.333 0.38 0.667 0.712;0.333 0.388 0.667 0.719;0.333 0.399 0.667 0.728;0.333 0.415 0.667 0.742;0.333 0.441 0.667 0.764;0.333 0.493 0.667 0.804" begin="0.8411s;w5.begin+9s" dur="1.2734s" fill="freeze" data-loop="9s"/>
+        <set attributeName="width" to="2" begin="0s;w5.begin+8.1589s" dur="0.8411s" fill="freeze" data-loop="9s"/>
+        <animate id="w6" attributeName="rx" values="1;1.281;1.92;3.197;3.835;4" keyTimes="0;0.15942;0.33333;0.66667;0.84058;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;0.333 0.334 0.667 0.667;0 0 1 1;0 0 1 1" begin="0.8411s;w6.begin+9s" dur="0.0062s" fill="freeze" data-loop="9s"/>
+        <set attributeName="rx" to="1" begin="0s;w6.begin+8.1589s" dur="0.8411s" fill="freeze" data-loop="9s"/>
+      </rect>
+      <rect x="348" y="271" width="368.262" height="18" rx="4" class="ds" display="none"/>
+      <g transform="translate(888 266.6)">
+        <g clip-path="url(#c1)" class="a m15">
+          <g class="a m14" font-size="20" fill="var(--text)">
+            <text x="0 0 0 0" y="20.4 57.4 94.4 131.4" class="a m12">1234</text>
+            <text x="12 12 12 12 12 12 12 12" y="20.4 57.4 94.4 131.4 168.4 205.4 242.4 279.4" class="a m13">01234678</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g class="a m21">
+      <rect x="48" y="307.5" width="864" height="1" fill="var(--raised)"/>
+      <text x="48" y="343" fill="var(--muted)">4</text>
+      <text x="104" y="343" font-family="'Geist'" fill="var(--text)">linus</text>
+      <rect x="348" y="327" width="283.869" height="18" rx="4" class="dm">
+        <animate id="w7" attributeName="width" values="2;3.949;5.917;7.882;9.843;138.137;204.932;256.629;275.187;282.642;283.105;283.436;283.658;283.791;283.857;283.878;283.875;283.869" keyTimes="0;0.00159;0.00319;0.00478;0.00638;0.12516;0.21829;0.36599;0.51203;0.71105;0.74717;0.7833;0.81943;0.85556;0.89169;0.92774;0.96387;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;0 0 1 1;0 0 1 1;0.333 0.377 0.667 0.724;0.333 0.415 0.667 0.746;0.333 0.521 0.667 0.807;0.333 0.532 0.667 0.81;0.333 0.645 0.667 0.868;0.333 0.386 0.667 0.717;0.333 0.396 0.667 0.726;0.333 0.411 0.667 0.739;0.333 0.435 0.667 0.759;0.333 0.484 0.667 0.799;0.333 0.641 0.667 0.917;0 0 1 1;0 0 1 1" begin="0.9621s;w7.begin+9s" dur="1.2979s" fill="freeze" data-loop="9s"/>
+        <set attributeName="width" to="2" begin="0s;w7.begin+8.0379s" dur="0.9621s" fill="freeze" data-loop="9s"/>
+        <animate id="w8" attributeName="rx" values="1;1.974;2.959;3.941;4" keyTimes="0;0.25;0.5;0.75;1" begin="0.9621s;w8.begin+9s" dur="0.0083s" fill="freeze" data-loop="9s"/>
+        <set attributeName="rx" to="1" begin="0s;w8.begin+8.0379s" dur="0.9621s" fill="freeze" data-loop="9s"/>
+      </rect>
+      <rect x="348" y="327" width="283.869" height="18" rx="4" class="ds" display="none"/>
+      <g transform="translate(888 322.6)">
+        <g clip-path="url(#c1)" class="a m20">
+          <g class="a m19" font-size="20" fill="var(--text)">
+            <text x="0 0 0" y="20.4 57.4 94.4" class="a m17">123</text>
+            <text x="12 12 12 12 12 12 12 12" y="20.4 57.4 94.4 131.4 168.4 205.4 242.4 279.4" class="a m18">01245679</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g class="a m26">
+      <rect x="48" y="363.5" width="864" height="1" fill="var(--raised)"/>
+      <text x="48" y="399" fill="var(--muted)">5</text>
+      <text x="104" y="399" font-family="'Geist'" fill="var(--text)">ken</text>
+      <rect x="348" y="383" width="222.492" height="18" rx="4" class="dm">
+        <animate id="w9" attributeName="width" values="2;2.322;3.095;6.947;8.482;112.161;166.544;203.327;217.205;222.055;222.214;222.33;222.409;222.457;222.483;222.492;222.493;222.492" keyTimes="0;0.00083;0.00159;0.00562;0.00721;0.13085;0.23279;0.38042;0.54178;0.77047;0.79918;0.82789;0.8566;0.88524;0.91394;0.94265;0.97136;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;0.333 0.334 0.667 0.667;0 0 1 1;0.333 0.38 0.667 0.728;0.333 0.428 0.667 0.755;0.333 0.524 0.667 0.808;0.333 0.557 0.667 0.823;0.333 0.72 0.667 0.899;0.333 0.384 0.667 0.715;0.333 0.393 0.667 0.723;0.333 0.407 0.667 0.735;0.333 0.428 0.667 0.753;0.333 0.468 0.667 0.786;0.333 0.569 0.667 0.862;0 0 1 1;0 0 1 1" begin="1.0821s;w9.begin+9s" dur="1.2979s" fill="freeze" data-loop="9s"/>
+        <set attributeName="width" to="2" begin="0s;w9.begin+7.9179s" dur="1.0821s" fill="freeze" data-loop="9s"/>
+        <animate id="w10" attributeName="rx" values="1;1.161;1.547;3.473;3.857;4" keyTimes="0;0.11538;0.22115;0.77885;0.89423;1" calcMode="spline" keySplines="0 0 1 1;0 0 1 1;0.333 0.334 0.667 0.667;0 0 1 1;0 0 1 1" begin="1.0821s;w10.begin+9s" dur="0.0094s" fill="freeze" data-loop="9s"/>
+        <set attributeName="rx" to="1" begin="0s;w10.begin+7.9179s" dur="1.0821s" fill="freeze" data-loop="9s"/>
+      </rect>
+      <rect x="348" y="383" width="222.492" height="18" rx="4" class="ds" display="none"/>
+      <g transform="translate(888 378.6)">
+        <g clip-path="url(#c1)" class="a m25">
+          <g class="a m24" font-size="20" fill="var(--text)">
+            <text x="0 0" y="20.4 57.4" class="a m22">12</text>
+            <text x="12 12 12 12 12 12 12" y="20.4 57.4 94.4 131.4 168.4 205.4 242.4" class="a m23">0135789</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g class="a m31">
+      <rect x="48" y="419.5" width="864" height="1" fill="var(--raised)"/>
+      <text x="48" y="455" fill="var(--muted)">6</text>
+      <text x="104" y="455" font-family="'Geist'" fill="var(--text)">barbara</text>
+      <rect x="348" y="439" width="168.787" height="18" rx="4" class="dm">
+        <animate id="w11" attributeName="width" values="2;3.518;7.016;8.177;88.374;131.725;156.667;166.143;168.726;168.748;168.763;168.774;168.781;168.785;168.786;168.787" keyTimes="0;0.00247;0.00734;0.00897;0.13894;0.25579;0.41104;0.59814;0.87842;0.89579;0.91316;0.93053;0.9479;0.96526;0.98263;1" calcMode="spline" keySplines="0.333 0.115 0.667 0.615;0.333 0.334 0.667 0.668;0 0 1 1;0.333 0.383 0.667 0.732;0.333 0.445 0.667 0.769;0.333 0.535 0.667 0.812;0.333 0.596 0.667 0.842;0.333 0.871 0.667 0.95;0.333 0.382 0.667 0.713;0.333 0.39 0.667 0.72;0.333 0.402 0.667 0.731;0.333 0.419 0.667 0.746;0.333 0.45 0.667 0.771;0.333 0.513 0.667 0.819;0.333 0.736 0.667 0.96" begin="1.2031s;w11.begin+9s" dur="1.2748s" fill="freeze" data-loop="9s"/>
+        <set attributeName="width" to="2" begin="0s;w11.begin+7.7969s" dur="1.2031s" fill="freeze" data-loop="9s"/>
+        <animate id="w12" attributeName="rx" values="1;1.759;3.508;3.799;4" keyTimes="0;0.27559;0.8189;0.91339;1" calcMode="spline" keySplines="0.333 0.115 0.667 0.615;0.333 0.334 0.667 0.668;0 0 1 1;0 0 1 1" begin="1.2031s;w12.begin+9s" dur="0.0114s" fill="freeze" data-loop="9s"/>
+        <set attributeName="rx" to="1" begin="0s;w12.begin+7.7969s" dur="1.2031s" fill="freeze" data-loop="9s"/>
+      </rect>
+      <rect x="348" y="439" width="168.787" height="18" rx="4" class="ds" display="none"/>
+      <g transform="translate(888 434.6)">
+        <g clip-path="url(#c1)" class="a m30">
+          <g class="a m29" font-size="20" fill="var(--text)">
+            <text x="0 0" y="20.4 57.4" class="a m27">12</text>
+            <text x="12 12 12 12 12 12 12" y="20.4 57.4 94.4 131.4 168.4 205.4 242.4" class="a m28">0125679</text>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

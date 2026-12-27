@@ -94,7 +94,7 @@ export default defineConfig({
       rules: { "no-console": "off" },
     },
     {
-      // Scene JSX is compiled by svjeez, not reconciled by React.
+      // React's rules are for the React code excluded here; a scene is plain functions.
       files: ["**/*.{ts,tsx,js,jsx}"],
       excludeFiles: [
         "apps/**",

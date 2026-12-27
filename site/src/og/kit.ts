@@ -17,7 +17,7 @@ import type { Paint, SceneElement, Vec } from "svjeez";
 import { OG_SIZE } from "@svjeez/og";
 import { geist, mono } from "@examples/fonts/faces";
 import { theme } from "@examples/theme";
-import { BLIP, blip, GROUND, pivot } from "../scenes/blip";
+import { BLIP, blip, GROUND, pivot } from "@examples/blip.ts";
 
 export const fonts = { sans: geist, mono };
 

@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-labelledby="t d" font-family="'JetBrains Mono'">
+  <title id="t">Motion effects</title>
+  <desc id="d">Six tiles: a word that blurs in and out, a jittering square, a drifting orb, a hand-drawn boiling sketch, a flickering neon sign, and a looping spinner.</desc>
+  <style><![CDATA[
+svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--blue-60-c00000000:color-mix(in srgb,var(--blue) 40%,#00000000);--surface-10-blue:color-mix(in srgb,var(--surface) 90%,var(--blue));--orange-60-c00000000:color-mix(in srgb,var(--orange) 40%,#00000000);--surface-10-orange:color-mix(in srgb,var(--surface) 90%,var(--orange));--magenta-60-c00000000:color-mix(in srgb,var(--magenta) 40%,#00000000);--surface-10-magenta:color-mix(in srgb,var(--surface) 90%,var(--magenta))}
+@media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0}}
+@media (prefers-reduced-motion:reduce){[filter="url(#f1)"]{filter:url(#f1s)}}
+
+@font-face{font-family:'JetBrains Mono';src:url(data:font/ttf;base64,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) format('truetype');font-weight:400;font-style:normal}
+.a{animation-duration:8s;animation-iteration-count:infinite;animation-fill-mode:both;animation-timing-function:cubic-bezier(.23,1,.32,1);animation-delay:var(--t0,0s)}
+.fb{transform-box:fill-box;transform-origin:center}
+@keyframes k1{0%,5%,91.25%,100%{opacity:0}16.25%,80%{opacity:1}}
+.m1{animation-name:k1}
+@keyframes k2{0%,100%{rotate:-4.352deg;translate:-0.163px 0.492px}4.167%{rotate:7.957deg;translate:0.082px -1.612px}8.333%{rotate:-4.046deg;translate:-1.133px 1.611px}12.5%{rotate:-4.994deg;translate:-0.926px 0.071px}16.667%{rotate:4.106deg;translate:-0.172px 0.696px}20.833%{rotate:6.004deg;translate:-0.784px 1.507px}25%{rotate:0.324deg;translate:0.031px -0.557px}29.167%{rotate:1.121deg;translate:-2.244px -2.855px}33.333%{rotate:-0.514deg;translate:0.506px 0.109px}37.5%{rotate:1.675deg;translate:-2.609px -2.034px}41.667%{rotate:-3.231deg;translate:-2.998px -1.299px}45.833%{rotate:-7.373deg;translate:-0.494px 0.459px}50%{rotate:7.869deg;translate:2.116px 0.343px}54.167%{rotate:-2.175deg;translate:1.069px 2.912px}58.333%{rotate:-5.292deg;translate:-2.216px 0.273px}62.5%{rotate:6.18deg;translate:-2.67px -1.884px}66.667%{rotate:-5.357deg;translate:2.884px -1.671px}70.833%{rotate:-6.381deg;translate:1.807px -0.965px}75%{rotate:5.071deg;translate:1.333px 0.256px}79.167%{rotate:7.345deg;translate:-2.243px 0.824px}83.333%{rotate:2.917deg;translate:1.047px -0.871px}87.5%{rotate:3.073deg;translate:-1.049px -0.03px}91.667%{rotate:6.991deg;translate:-2.332px 2.634px}95.833%{rotate:3.085deg;translate:2.828px 1.706px}}
+.m2{animation-name:k2;animation-duration:2s;animation-timing-function:steps(1)}
+@keyframes k3{0%,6.667%,33.333%,40%,66.667%,73.333%,100%{scale:0.97}13.333%,46.667%,80%{scale:1.06}}
+@keyframes k4{0%,33.333%,66.667%,100%{translate:-11.627px -7.931px}6.667%,40%,73.333%{translate:-2.267px -0.933px}13.333%,46.667%,80%{translate:-7.361px 3.355px}20%,53.333%,86.667%{translate:-13.266px -2.03px}26.667%,60%,93.333%{translate:9.572px 3.505px}}
+.m3{animation-name:k3,k4;animation-timing-function:cubic-bezier(.77,0,.175,1),cubic-bezier(.77,0,.175,1)}
+@keyframes k5{0%,3.75%{stroke-dashoffset:1;visibility:hidden}18.748%{stroke-dashoffset:0;stroke-dasharray:1 2;visibility:visible}18.75%,100%{stroke-dashoffset:0;stroke-dasharray:none;visibility:visible}}
+.m4{animation-name:k5}
+@keyframes k6{0%,15%{stroke-dashoffset:1;visibility:hidden}22.5%,100%{stroke-dashoffset:0;visibility:visible}}
+.m5{animation-name:k6}
+@keyframes k7{0%,24.999%{opacity:1}25%,100%{opacity:0}}
+.m6{animation-name:k7;animation-duration:0.5s}
+@keyframes k8{0%,24.999%,50%,100%{opacity:0}25%{opacity:1}}
+.m7{animation-name:k8;animation-duration:0.5s;animation-timing-function:steps(1)}
+@keyframes k9{0%,49.999%,75%,100%{opacity:0}50%{opacity:1}}
+.m8{animation-name:k9;animation-duration:0.5s;animation-timing-function:steps(1)}
+@keyframes k10{0%,74.999%,100%{opacity:0}75%{opacity:1}}
+.m9{animation-name:k10;animation-duration:0.5s;animation-timing-function:steps(1)}
+@keyframes k11{0%,3.571%,14.286%,21.429%,35.714%,42.857%,50%,57.143%,64.286%,67.857%,78.571%,89.286%,96.429%,100%{opacity:1}7.143%{opacity:0.855}10.714%{opacity:0.677}17.857%{opacity:0.61}25%{opacity:0.672}28.571%{opacity:0.967}32.143%{opacity:0.326}39.286%{opacity:0.742}46.429%{opacity:0.337}53.571%{opacity:0.218}60.714%{opacity:0.51}71.429%{opacity:0.455}75%{opacity:0.431}82.143%{opacity:0.526}85.714%{opacity:0.961}92.857%{opacity:0.807}}
+.m10{animation-name:k11;animation-duration:2s;animation-timing-function:steps(1)}
+@keyframes k12{0%{rotate:0deg}100%{rotate:360deg}}
+.m11{animation-name:k12;animation-duration:1.6s;animation-timing-function:linear}
+@keyframes k13{0%,9.091%,18.182%,27.273%,36.364%,45.455%,54.545%,63.636%,72.727%,81.818%,90.909%,100%{scale:1}4.545%,13.636%,22.727%,31.818%,40.909%,50%,59.091%,68.182%,77.273%,86.364%,95.455%{scale:1.6}}
+.m12{animation-name:k13;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@media (prefers-reduced-motion:reduce){.a{animation-delay:-4s!important;animation-play-state:paused!important}}
+]]></style>
+  <defs>
+    <filter id="f1" filterUnits="userSpaceOnUse" x="-99" y="-78" width="198" height="156" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="0">
+        <animate attributeName="stdDeviation" values="10;10;0;0;10;10" keyTimes="0;0.05;0.1625;0.8;0.9125;1" calcMode="spline" keySplines="0 0 1 1;0.23 1 0.32 1;0 0 1 1;0.23 1 0.32 1;0 0 1 1" dur="8s" repeatCount="indefinite"/>
+      </feGaussianBlur>
+    </filter>
+    <filter id="f1s" filterUnits="userSpaceOnUse" x="-99" y="-78" width="198" height="156" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="0"/>
+    </filter>
+    <filter id="f2" filterUnits="userSpaceOnUse" x="32" y="22" width="136" height="106" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" numOctaves="2" seed="1" result="n0" baseFrequency="0.04"/>
+      <feDisplacementMap in="SourceGraphic" in2="n0" xChannelSelector="R" yChannelSelector="G" scale="5"/>
+    </filter>
+    <filter id="f3" filterUnits="userSpaceOnUse" x="32" y="22" width="136" height="106" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" numOctaves="2" seed="2" result="n0" baseFrequency="0.04"/>
+      <feDisplacementMap in="SourceGraphic" in2="n0" xChannelSelector="R" yChannelSelector="G" scale="5"/>
+    </filter>
+    <filter id="f4" filterUnits="userSpaceOnUse" x="32" y="22" width="136" height="106" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" numOctaves="2" seed="3" result="n0" baseFrequency="0.04"/>
+      <feDisplacementMap in="SourceGraphic" in2="n0" xChannelSelector="R" yChannelSelector="G" scale="5"/>
+    </filter>
+    <filter id="f5" filterUnits="userSpaceOnUse" x="32" y="22" width="136" height="106" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" numOctaves="2" seed="4" result="n0" baseFrequency="0.04"/>
+      <feDisplacementMap in="SourceGraphic" in2="n0" xChannelSelector="R" yChannelSelector="G" scale="5"/>
+    </filter>
+    <filter id="f6" filterUnits="userSpaceOnUse" x="-88" y="-64" width="176" height="129" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="var(--magenta)"/>
+    </filter>
+  </defs>
+  <rect width="960" height="540" fill="var(--background)"/>
+  <g transform="translate(480 270)">
+    <g transform="translate(-432 -222)">
+      <rect width="280" height="216" rx="8" fill="var(--surface-10-blue)" stroke="var(--blue-60-c00000000)"/>
+      <g transform="translate(140 93.7)" style="transform-origin:140px 93.7px;scale:1.15">
+        <text x="-48" y="14" font-size="40" fill="var(--blue)" filter="url(#f1)" class="a m1">Blur</text>
+      </g>
+      <text x="16" y="200" font-size="12" fill="var(--muted)">Blur in and out</text>
+    </g>
+    <g transform="translate(-140 -222)">
+      <rect width="280" height="216" rx="8" fill="var(--surface-10-orange)" stroke="var(--orange-60-c00000000)"/>
+      <g transform="translate(140 93.7)" style="transform-origin:140px 93.7px;scale:1.15">
+        <rect x="-34" y="-34" width="68" height="68" rx="8" fill="var(--orange)" class="a m2 fb"/>
+      </g>
+      <text x="16" y="200" font-size="12" fill="var(--muted)">Jitter</text>
+    </g>
+    <g transform="translate(152 -222)">
+      <rect width="280" height="216" rx="8" fill="var(--surface-10-magenta)" stroke="var(--magenta-60-c00000000)"/>
+      <g transform="translate(140 93.7)" style="transform-origin:140px 93.7px;scale:1.15">
+        <circle r="30" fill="var(--magenta)" class="a m3 fb"/>
+      </g>
+      <text x="16" y="200" font-size="12" fill="var(--muted)">Drift</text>
+    </g>
+    <g transform="translate(-432 6)">
+      <rect width="280" height="216" rx="8" fill="var(--surface-10-orange)" stroke="var(--orange-60-c00000000)"/>
+      <g transform="translate(140 93.7)" style="transform-origin:140px 93.7px;scale:1.15" fill="none" stroke="var(--orange)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <g transform="translate(-100 -78)" filter="url(#f2)" class="a m6">
+          <path d="M40 120L40 70L100 30L160 70L160 120Z" pathLength="1" stroke-dasharray="1 2" class="a m4"/>
+          <path d="M85 120L85 90L115 90L115 120" pathLength="1" stroke-dasharray="1 2" class="a m5"/>
+        </g>
+        <g transform="translate(-100 -78)" filter="url(#f3)" class="a m7">
+          <path d="M40 120L40 70L100 30L160 70L160 120Z" pathLength="1" stroke-dasharray="1 2" class="a m4"/>
+          <path d="M85 120L85 90L115 90L115 120" pathLength="1" stroke-dasharray="1 2" class="a m5"/>
+        </g>
+        <g transform="translate(-100 -78)" filter="url(#f4)" class="a m8">
+          <path d="M40 120L40 70L100 30L160 70L160 120Z" pathLength="1" stroke-dasharray="1 2" class="a m4"/>
+          <path d="M85 120L85 90L115 90L115 120" pathLength="1" stroke-dasharray="1 2" class="a m5"/>
+        </g>
+        <g transform="translate(-100 -78)" filter="url(#f5)" class="a m9">
+          <path d="M40 120L40 70L100 30L160 70L160 120Z" pathLength="1" stroke-dasharray="1 2" class="a m4"/>
+          <path d="M85 120L85 90L115 90L115 120" pathLength="1" stroke-dasharray="1 2" class="a m5"/>
+        </g>
+      </g>
+      <text x="16" y="200" font-size="12" fill="var(--muted)">Hand-drawn line</text>
+    </g>
+    <g transform="translate(-140 6)">
+      <rect width="280" height="216" rx="8" fill="var(--surface-10-magenta)" stroke="var(--magenta-60-c00000000)"/>
+      <g transform="translate(140 93.7)" style="transform-origin:140px 93.7px;scale:1.15">
+        <text x="-52.8" y="16" font-size="44" fill="var(--magenta)" filter="url(#f6)" class="a m10">Open</text>
+      </g>
+      <text x="16" y="200" font-size="12" fill="var(--muted)">Neon flicker</text>
+    </g>
+    <g transform="translate(152 6)">
+      <rect width="280" height="216" rx="8" fill="var(--surface-10-blue)" stroke="var(--blue-60-c00000000)"/>
+      <g transform="translate(140 93.7)" style="transform-origin:140px 93.7px;scale:1.15">
+        <path d="M34 0A34 34 0 0 1 -15.962 30.02" fill="none" stroke="var(--blue)" stroke-width="6" stroke-linecap="round" style="transform-origin:0 0" class="a m11"/>
+        <circle r="7" fill="var(--orange)" class="a m12 fb"/>
+      </g>
+      <text x="16" y="200" font-size="12" fill="var(--muted)">Spinner</text>
+    </g>
+  </g>
+</svg>

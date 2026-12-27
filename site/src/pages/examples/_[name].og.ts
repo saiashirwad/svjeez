@@ -58,16 +58,14 @@ const perch = (name: string, left: number, width: number) => {
 };
 
 export default (async ({ params }) => {
-  const { name, scene, moment } = example(required(params.name));
+  const { name, scene } = example(required(params.name));
   const { title, width, height } = scene;
   const accent = required(accents[hash(name) % accents.length]);
   const WIDTH = Math.min(MAX_W, Math.round(((MAX_H - BAR) * width) / height));
   const h = Math.round((WIDTH * height) / width) + BAR;
   const blip = perch(name, HERO[0] - WIDTH / 2, WIDTH);
 
-  const art = picture.from(
-    await renderStill(scene.svg, { time: moment, background: theme.background.light }),
-  );
+  const art = picture.from(await renderStill(scene.svg, { background: theme.background.light }));
 
   return ogScene({ fonts, theme, title, desc: `The ${name} example, in a window.` }, () =>
     group([

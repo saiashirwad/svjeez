@@ -30,7 +30,7 @@ const DIFFERS = new Map<string, { props: Array<string>; why: string }>(
     },
     "firefox drawing-lamp.svg": {
       props: ["bcx", "bcy"],
-      why: "The lamp head is a curved blob inside <Limb>'s nested rotating groups and its aim rotation. Same as escapement.svg: Firefox bounds the turned curve and Chromium its turned box, so the centres differ while the frames are the same pixels (under 0.1% of pixels differ, by anti-aliasing).",
+      why: "The lamp head is a curved blob inside rig()'s nested rotating groups and its aim rotation. Same as escapement.svg: Firefox bounds the turned curve and Chromium its turned box, so the centres differ while the frames are the same pixels (under 0.1% of pixels differ, by anti-aliasing).",
     },
     "firefox jellyfish.svg": {
       props: ["bcx", "bcy"],

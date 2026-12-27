@@ -3,8 +3,8 @@ import { align, group, stack, ease, enter, exit, ref, scene, span, track, wiggle
 import type { Span, Vec, Layer, Layers } from "svjeez";
 
 import { mono, theme } from "../../../examples/theme";
-import { BLIP, blip, GROUND, pivot, flashes, flight, jumps } from "./blip";
-import type { Hop } from "./blip";
+import { BLIP, blip, GROUND, pivot, flashes, flight, jumps } from "../../../examples/blip";
+import type { Hop } from "../../../examples/blip";
 import { BAR, codeLine, listing, ROW, selection, squiggle, editorWindow, word } from "./editor";
 import { burst, cloud, hills, kite, skyView, stars, sun, scenery, summit } from "./landscape";
 

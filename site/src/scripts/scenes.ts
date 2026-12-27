@@ -7,8 +7,8 @@ import { calm, scheme, THEMECHANGE } from "./scheme";
 
 const SHOWN = 0.3;
 
-const BUDGET = 80;
-const COST = 30;
+const BUDGET = 90;
+const COST = 16;
 
 const posterOf = (img: HTMLImageElement) => img.dataset[img.dataset.scheme ?? scheme()];
 

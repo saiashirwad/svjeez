@@ -1,0 +1,22 @@
+---
+import Scene from "@svjeez/astro/Scene.astro";
+import { getScene } from "@svjeez/astro/scene";
+import hype from "@examples/hype/index.ts";
+import Base from "../layouts/Base.astro";
+import { themed } from "../palettes";
+
+const reel = getScene(hype);
+---
+
+<Base title="The intro · svjeez" description={reel.desc} class="cinema">
+  <main class="reel">
+    <Scene scene={reel} alt={reel.desc} data-themed={themed(reel.svg) ? "" : undefined} />
+  </main>
+</Base>
+
+<script>
+  import { follow } from "../scripts/follow";
+  import { required } from "../required";
+
+  follow(required(document.querySelector<HTMLImageElement>(".reel img")));
+</script>

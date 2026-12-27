@@ -1,6 +1,6 @@
 import { ease, scene, span, track } from "svjeez";
 import type { Paint, Vec } from "svjeez";
-import { BLIP, blip, pivot } from "./blip";
+import { BLIP, blip, pivot } from "../../../examples/blip";
 
 const [crouch, rise, fall] = span(5.8, 0.14).chain(0.2, 0.2);
 

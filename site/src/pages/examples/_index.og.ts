@@ -47,12 +47,12 @@ export default ogScene(
         example({ color: theme.blue, wide: 110 }),
       ),
       cardWindow(
-        { size: [W, H], at: [1040, 335], rotate: 7, title: "globe.ts" },
+        { size: [W, H], at: [1040, 335], rotate: 7, title: "map.ts" },
         example({ color: theme.green, wide: 80 }),
       ),
       mascot({ at: [945, 138], size: 150, pose: { tilt: -6, look: [-3, 6] } }),
       cardWindow(
-        { size: [W, H], at: [915, 205], rotate: -2, title: "code.ts" },
+        { size: [W, H], at: [915, 205], rotate: -2, title: "globe.ts" },
         example({ color: theme.magenta, wide: 140 }),
       ),
       timeline({ active: 2, accent: theme.magenta }),
@@ -61,7 +61,7 @@ export default ogScene(
         copy({
           title: "Examples",
           titleSize: 110,
-          text: "Charts, code, globes, math and more. Each one a single SVG.",
+          text: "Maps, charts, code, math and more. Each one a single SVG.",
           note: "examples · all in TypeScript",
         }),
       ),

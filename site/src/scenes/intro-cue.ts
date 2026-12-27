@@ -3,7 +3,7 @@ import { lettering } from "@svjeez/fonts/handwriting";
 import { group, shape, ease, polygon, rect, scene, span, track } from "svjeez";
 import type { Paint, Vec } from "svjeez";
 import { theme } from "../../../examples/theme";
-import { BLIP, BULB, blip, GROUND, pivot, jumps } from "./blip";
+import { BLIP, BULB, blip, GROUND, pivot, jumps } from "../../../examples/blip";
 import { S, hand } from "./cue";
 
 const W = 420;

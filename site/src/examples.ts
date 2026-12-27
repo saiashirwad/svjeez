@@ -1,151 +1,85 @@
+import { spawnSync } from "node:child_process";
 import { required } from "./required.ts";
 import { getScene } from "@svjeez/astro/scene";
-import type { SceneImage, SceneSource } from "@svjeez/astro/scene";
-import pollinate from "@examples/pollinate/index.ts";
-import lilypads from "@examples/lilypads/index.ts";
-import rainfall from "@examples/rainfall/index.ts";
-import checkout from "@examples/checkout/index.ts";
-import cache from "@examples/cache/index.ts";
-import waterfall from "@examples/waterfall/index.ts";
-import eviction from "@examples/eviction/index.ts";
+import type { SceneSource } from "@svjeez/astro/scene";
+import cables from "@examples/cables/index.ts";
 import charts from "@examples/charts/index.ts";
-import clips from "@examples/clips/index.ts";
-import code from "@examples/code/index.ts";
-import count from "@examples/count/index.ts";
-import derived from "@examples/derived/index.ts";
-import epicycles from "@examples/epicycles/index.ts";
-import escapement from "@examples/escapement/index.ts";
-import flowchart from "@examples/flowchart/index.ts";
-import geometry from "@examples/geometry/index.ts";
 import globe from "@examples/globe/index.ts";
-import icons from "@examples/icons/index.ts";
+import effects from "@examples/effects/index.ts";
+import explainer from "@examples/explainer/index.ts";
+import flowchart from "@examples/flowchart/index.ts";
+import fonts from "@examples/fonts/index.ts";
+import horizon from "@examples/horizon/index.ts";
+import images from "@examples/images/index.ts";
 import lanes from "@examples/lanes/index.ts";
-import layout from "@examples/layout/index.ts";
+import code from "@examples/code/index.ts";
+import leaderboard from "@examples/leaderboard/index.ts";
+import map from "@examples/map/index.ts";
 import math from "@examples/math/index.ts";
-import morph from "@examples/morph/index.ts";
-import paint from "@examples/paint/index.ts";
+import metrics from "@examples/metrics/index.ts";
+import newspaper from "@examples/newspaper/index.ts";
+import releaseCard from "@examples/release-card/index.ts";
 import sequence from "@examples/sequence/index.ts";
-import snailmail from "@examples/snailmail/index.ts";
-import skywhale from "@examples/skywhale/index.ts";
-import starfishing from "@examples/starfishing/index.ts";
-import springs from "@examples/springs/index.ts";
 import state from "@examples/state/index.ts";
-import type from "@examples/type/index.ts";
+import terminal from "@examples/terminal/index.ts";
+import { REPO } from "./links";
 
-export const REPO = "https://github.com/saiashirwad/svjeez";
+// Keep a gallery's source links on the revision that rendered it, including branch previews.
+const revision = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" });
+export const SOURCES = `${REPO}/tree/${revision.status === 0 ? revision.stdout.trim() : "main"}/examples`;
 
-export const SOURCES = `${REPO}/tree/main/examples`;
+/** The posters' widths in device pixels. A card is at most about 606px wide, so most screens take the small one; the big one is for 2x screens and the example's own page. */
+const POSTER_WIDTHS = [600, 1200];
 
-/** Filmstrip thumbnails, gallery cards and full-size reduced-motion stills. */
-export const POSTER_WIDTHS = [160, 600, 1200] as const;
+/** How many of the gallery's twelve columns a card takes. */
+export type Span = 4 | 5 | 6 | 7;
 
-/** Every example on the site, by its folder name in `examples/`: the id its page, card and source link go by. */
-const SCENES = {
-  pollinate,
-  lilypads,
-  rainfall,
-  checkout,
-  cache,
-  waterfall,
-  eviction,
-  charts,
-  clips,
-  code,
-  count,
-  derived,
-  epicycles,
-  escapement,
-  flowchart,
-  geometry,
-  globe,
-  icons,
-  lanes,
-  layout,
-  math,
-  morph,
-  paint,
-  sequence,
-  snailmail,
-  skywhale,
-  starfishing,
-  springs,
-  state,
-  type,
-} satisfies Record<string, SceneSource>;
+/** The gallery in order, a row of twelve columns at a time: an example's folder in `examples/`, its scene and its span. */
+const GALLERY: ReadonlyArray<readonly [name: string, scene: SceneSource, span: Span]> = [
+  ["globe", globe, 7],
+  ["cables", cables, 5],
 
-export type ExampleName = keyof typeof SCENES;
+  ["map", map, 4],
+  ["newspaper", newspaper, 4],
+  ["horizon", horizon, 4],
 
-const featured: Array<ExampleName> = [
-  "pollinate",
-  "lilypads",
-  "rainfall",
-  "checkout",
-  "globe",
-  "cache",
-  "eviction",
-  "waterfall",
-  "snailmail",
-  "skywhale",
-  "starfishing",
+  ["explainer", explainer, 5],
+  ["charts", charts, 7],
+
+  ["code", code, 4],
+  ["math", math, 4],
+  ["terminal", terminal, 4],
+
+  ["flowchart", flowchart, 7],
+  ["state", state, 5],
+
+  ["sequence", sequence, 4],
+  ["lanes", lanes, 4],
+  ["effects", effects, 4],
+
+  ["fonts", fonts, 6],
+  ["images", images, 6],
+
+  ["metrics", metrics, 4],
+  ["leaderboard", leaderboard, 4],
+  ["release-card", releaseCard, 4],
 ];
 
-// Older studies keep their direct links and their own browsing order.
-const archive: Array<ExampleName> = [
-  "code",
-  "charts",
-  "sequence",
-  "math",
-  "state",
-  "flowchart",
-  "lanes",
-  "epicycles",
-  "paint",
-  "type",
-  "morph",
-  "springs",
-  "clips",
-  "count",
-  "derived",
-  "escapement",
-  "geometry",
-  "layout",
-  "icons",
-];
-
-/**
- * When a card takes its picture, for an example whose still moment does not show what it is about: epicycles holds the
- * finished pi, so its card catches the circles still tracing it.
- */
-const MOMENTS: Partial<Record<ExampleName, number>> = { epicycles: 9.5 };
-
-export interface Example {
-  readonly name: ExampleName;
-  readonly scene: SceneImage;
-  /** When its link-preview card takes its picture, in seconds. The scene's still moment if not set. */
-  readonly moment?: number;
-}
-
-const cards = (row: Array<ExampleName>): ReadonlyArray<Example> =>
-  row.map((name) => ({
-    name,
-    scene: getScene(SCENES[name], { posters: { widths: POSTER_WIDTHS, quality: 0.85 } }),
-    moment: MOMENTS[name],
-  }));
-
-export const gallery = cards(featured);
-const studies = cards(archive);
-export const examples = [...gallery, ...studies];
+export const examples = GALLERY.map(([name, scene, span]) => ({
+  name,
+  span,
+  scene: getScene(scene, { posters: { widths: POSTER_WIDTHS, quality: 0.85 } }),
+}));
 
 /** The example with this name, and its neighbors in the gallery's order (wrapping around). */
 export const example = (name: string) => {
-  const collection = gallery.some((item) => item.name === name) ? gallery : studies;
-  const i = collection.findIndex((example) => example.name === name);
+  const i = examples.findIndex((example) => example.name === name);
 
   if (i < 0) {
     throw new Error(`No example is called ${name}.`);
   }
 
-  const at = (j: number) => required(collection[(j + collection.length) % collection.length]);
+  const at = (j: number) => required(examples[(j + examples.length) % examples.length]);
 
-  return { ...at(i), collection, prev: at(i - 1), next: at(i + 1) };
+  return { ...at(i), prev: at(i - 1), next: at(i + 1) };
 };

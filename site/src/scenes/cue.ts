@@ -2,7 +2,7 @@ import { group, ease, scene, span, track } from "svjeez";
 import type { Paint, Vec } from "svjeez";
 import { lettering, casual } from "@svjeez/fonts/handwriting";
 import { theme } from "../../../examples/theme";
-import { BLIP, blip, GROUND, pivot, jumps, waddle } from "./blip";
+import { BLIP, blip, GROUND, pivot, jumps, waddle } from "../../../examples/blip";
 
 const W = 420;
 const H = 148;

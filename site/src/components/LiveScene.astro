@@ -16,16 +16,15 @@ type Props = Omit<HTMLAttributes<"img">, "src" | "width" | "height"> & {
   name?: string;
   /** The height of the scene's title bar in its own pixels, where the chip sits. */
   bar?: number;
-  alt: string;
+  /** What it shows, in words. The scene's own description by default. */
+  alt?: string;
 };
 
-const { scene, cost, scheme, manual, name, bar, alt, class: className, ...attributes } = Astro.props;
+const { scene, cost, scheme, manual, name, bar, alt = scene.desc || scene.title, class: className, ...attributes } = Astro.props;
 ---
 
 <img
   class:list={["scene", className]}
-  src={scene.src}
-  loading="lazy"
   data-live={scene.src}
   data-light={scene.posters!.light.at(-1)!.src}
   data-dark={scene.posters!.dark.at(-1)!.src}

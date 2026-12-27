@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-labelledby="t d" font-family="'JetBrains Mono'">
+  <title id="t">Fibonacci in four languages</title>
+  <desc id="d">A Fibonacci function morphs between TypeScript, Python, Rust and Go, highlighted by role from the scene's theme.</desc>
+  <style><![CDATA[
+svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--muted:#A1A1A6;--text:#E5E5EA;--red:#FF6961;--orange:#FF9F0A;--yellow:#FFD60A;--green:#32D74B;--cyan:#64D2FF;--blue:#5EA0FF;--magenta:#C58AFF;--fibonacci-code-keyword:#C58AFF;--fibonacci-code-function:#5EA0FF;--fibonacci-code-punctuation:#A1A1A6;--fibonacci-code-plain:#E5E5EA;--fibonacci-code-type:#FFD60A;--fibonacci-code-number:#FF9F0A}
+@media (prefers-color-scheme:light){svg{--background:#FFFFFF;--surface:#F5F5F7;--raised:#E5E5EA;--border:#8E8E93;--muted:#6E6E73;--text:#1D1D1F;--red:#E5453B;--orange:#E8751A;--yellow:#E5A50A;--green:#2FA84F;--cyan:#1B9AAA;--blue:#0A6CFF;--magenta:#9B51E0;--fibonacci-code-keyword:#9B51E0;--fibonacci-code-function:#0A6CFF;--fibonacci-code-punctuation:#6E6E73;--fibonacci-code-plain:#1D1D1F;--fibonacci-code-type:#B06D00;--fibonacci-code-number:#C45100}}
+
+@font-face{font-family:'JetBrains Mono';src:url(data:font/ttf;base64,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) format('truetype');font-weight:400;font-style:normal}
+.a{animation-duration:16.6s;animation-iteration-count:infinite;animation-fill-mode:both;animation-timing-function:cubic-bezier(.23,1,.32,1);animation-delay:var(--t0,0s)}
+@keyframes k1{0%,15.663%,84.337%,100%{translate:48px 48px}21.084%,36.747%{translate:166px 48px}42.169%,57.831%{translate:284px 48px}63.253%,78.916%{translate:402px 48px}}
+.m1{animation-name:k1;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k2{0%,15.663%,84.337%,100%{opacity:1}21.084%,78.916%{opacity:0}}
+.m2{animation-name:k2;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k3{0%,15.663%,42.169%,100%{opacity:0}21.084%,36.747%{opacity:1}}
+.m3{animation-name:k3;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k4{0%,36.747%,63.253%,100%{opacity:0}42.169%,57.831%{opacity:1}}
+.m4{animation-name:k4;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k5{0%,57.831%,84.337%,100%{opacity:0}63.253%,78.916%{opacity:1}}
+.m5{animation-name:k5;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k6{0%,15.663%,84.337%,100%{translate:216px 0}21.084%,36.747%{translate:96px 0}42.169%,57.831%{translate:72px 0}63.253%,78.916%{translate:120px 0}}
+.m6{animation-name:k6;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k7{0%,15.663%,84.337%,100%{translate:288px 0}21.084%,36.747%{translate:168px 0}42.169%,57.831%{translate:144px 0}63.253%,78.916%{translate:192px 0}}
+.m7{animation-name:k7;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k8{0%,15.663%,84.337%,100%{translate:312px 0}21.084%,36.747%{translate:192px 0}42.169%,57.831%{translate:168px 0}63.253%,78.916%{translate:216px 0}}
+.m8{animation-name:k8;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k9{0%,57.831%,84.337%,100%{opacity:1}63.253%,78.916%{opacity:0}}
+@keyframes k10{0%,15.663%,84.337%,100%{translate:336px 0}21.084%,36.747%{translate:216px 0}42.169%,78.916%{translate:192px 0}}
+.m9{animation-name:k9,k10;animation-timing-function:cubic-bezier(.77,0,.175,1),cubic-bezier(.77,0,.175,1)}
+@keyframes k11{0%,15.663%,84.337%,100%{translate:528px 0}21.084%,36.747%,63.253%,78.916%{translate:336px 0}42.169%,57.831%{translate:312px 0}}
+.m10{animation-name:k11;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k12{0%,15.663%,63.253%,100%{opacity:0}21.084%,57.831%{opacity:1}}
+@keyframes k13{0%,36.747%{translate:384px 0}42.169%,100%{translate:360px 0}}
+.m11{animation-name:k12,k13;animation-timing-function:cubic-bezier(.77,0,.175,1),cubic-bezier(.77,0,.175,1)}
+@keyframes k14{0%,36.747%,84.337%,100%{opacity:1}42.169%,78.916%{opacity:0}}
+@keyframes k15{0%,15.663%,84.337%,100%{translate:552px 0}21.084%,78.916%{translate:528px 0}}
+.m12{animation-name:k14,k15;animation-timing-function:cubic-bezier(.77,0,.175,1),cubic-bezier(.77,0,.175,1)}
+@keyframes k16{0%,36.747%,84.337%,100%{opacity:0}42.169%,78.916%{opacity:1}}
+@keyframes k17{0%,57.831%{translate:528px 0}63.253%,100%{translate:480px 0}}
+.m13{animation-name:k16,k17;animation-timing-function:cubic-bezier(.77,0,.175,1),cubic-bezier(.77,0,.175,1)}
+@keyframes k18{0%,15.663%,84.337%,100%{translate:48px 60px}21.084%,78.916%{translate:96px 60px}}
+.m14{animation-name:k18;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k19{0%,15.663%,84.337%,100%{translate:144px 60px}21.084%,78.916%{translate:168px 60px}}
+.m15{animation-name:k19;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k20{0%,15.663%,84.337%,100%{translate:192px 60px}21.084%,78.916%{translate:216px 60px}}
+.m16{animation-name:k20;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k21{0%,15.663%,84.337%,100%{translate:240px 60px}21.084%,78.916%{translate:264px 60px}}
+.m17{animation-name:k21;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+.m18{animation-name:k16;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k22{0%,15.663%,84.337%,100%{translate:312px 60px}21.084%,78.916%{translate:192px 120px}}
+.m19{animation-name:k22;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k23{0%,15.663%,84.337%,100%{translate:480px 60px}21.084%,78.916%{translate:360px 120px}}
+.m20{animation-name:k23;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k24{0%,15.663%,84.337%,100%{translate:48px 120px}21.084%,78.916%{translate:96px 180px}}
+.m21{animation-name:k14,k24;animation-timing-function:cubic-bezier(.77,0,.175,1),cubic-bezier(.77,0,.175,1)}
+@keyframes k25{0%,15.663%,42.169%,100%{fill:var(--fibonacci-code-function)}21.084%,36.747%{fill:var(--fibonacci-code-plain)}}
+@keyframes k26{0%,15.663%,84.337%,100%{translate:216px 120px}21.084%,36.747%{translate:264px 180px}42.169%,57.831%{translate:96px 240px}63.253%,78.916%{translate:264px 240px}}
+.m22{animation-name:k25,k26;animation-timing-function:cubic-bezier(.77,0,.175,1),cubic-bezier(.77,0,.175,1)}
+@keyframes k27{0%,15.663%,84.337%,100%{translate:288px 120px}21.084%,36.747%{translate:336px 180px}42.169%,57.831%{translate:168px 240px}63.253%,78.916%{translate:336px 240px}}
+.m23{animation-name:k27;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k28{0%,15.663%,84.337%,100%{translate:312px 120px}21.084%,36.747%{translate:360px 180px}42.169%,57.831%{translate:192px 240px}63.253%,78.916%{translate:360px 240px}}
+.m24{animation-name:k28;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k29{0%,15.663%,84.337%,100%{translate:360px 120px}21.084%,36.747%{translate:408px 180px}42.169%,57.831%{translate:240px 240px}63.253%,78.916%{translate:408px 240px}}
+.m25{animation-name:k29;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k30{0%,15.663%,84.337%,100%{translate:408px 120px}21.084%,36.747%{translate:456px 180px}42.169%,57.831%{translate:288px 240px}63.253%,78.916%{translate:456px 240px}}
+.m26{animation-name:k30;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k31{0%,15.663%,84.337%,100%{translate:432px 120px}21.084%,36.747%{translate:480px 180px}42.169%,57.831%{translate:312px 240px}63.253%,78.916%{translate:480px 240px}}
+.m27{animation-name:k31;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k32{0%,15.663%,84.337%,100%{translate:480px 120px}21.084%,36.747%{translate:528px 180px}42.169%,57.831%{translate:360px 240px}63.253%,78.916%{translate:528px 240px}}
+.m28{animation-name:k32;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k33{0%,15.663%,84.337%,100%{translate:528px 120px}21.084%,36.747%{translate:576px 180px}42.169%,57.831%{translate:408px 240px}63.253%,78.916%{translate:576px 240px}}
+.m29{animation-name:k25,k33;animation-timing-function:cubic-bezier(.77,0,.175,1),cubic-bezier(.77,0,.175,1)}
+@keyframes k34{0%,15.663%,84.337%,100%{translate:600px 120px}21.084%,36.747%{translate:648px 180px}42.169%,57.831%{translate:480px 240px}63.253%,78.916%{translate:648px 240px}}
+.m30{animation-name:k34;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k35{0%,15.663%,84.337%,100%{translate:624px 120px}21.084%,36.747%{translate:672px 180px}42.169%,57.831%{translate:504px 240px}63.253%,78.916%{translate:672px 240px}}
+.m31{animation-name:k35;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k36{0%,15.663%,84.337%,100%{translate:672px 120px}21.084%,36.747%{translate:720px 180px}42.169%,57.831%{translate:552px 240px}63.253%,78.916%{translate:720px 240px}}
+.m32{animation-name:k36;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k37{0%,15.663%,84.337%,100%{translate:720px 120px}21.084%,36.747%{translate:768px 180px}42.169%,57.831%{translate:600px 240px}63.253%,78.916%{translate:768px 240px}}
+.m33{animation-name:k37;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes k38{0%,15.663%,84.337%,100%{translate:744px 120px}21.084%,36.747%{translate:792px 180px}42.169%,57.831%{translate:624px 240px}63.253%,78.916%{translate:792px 240px}}
+.m34{animation-name:k38;animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@media (prefers-reduced-motion:reduce){.a{animation-delay:-16.59s!important;animation-play-state:paused!important}}
+]]></style>
+  <rect width="960" height="540" fill="var(--surface)"/>
+  <rect width="108" height="36" rx="8" fill="var(--blue)" fill-opacity="0.2" stroke="var(--blue)" stroke-width="1.5" class="a m1"/>
+  <text x="91.2" y="72" font-size="18" fill="var(--text)">TS</text>
+  <text x="187.6" y="72" font-size="18" fill="var(--text)">Python</text>
+  <text x="316.4" y="72" font-size="18" fill="var(--text)">Rust</text>
+  <text x="445.2" y="72" font-size="18" fill="var(--text)">Go</text>
+  <g transform="translate(48 124)" font-size="40" fill="var(--fibonacci-code-punctuation)">
+    <text y="40.8" fill="var(--fibonacci-code-keyword)" class="a m2">function</text>
+    <text y="40.8" fill="var(--fibonacci-code-keyword)" class="a m3">def</text>
+    <text y="40.8" fill="var(--fibonacci-code-keyword)" class="a m4">fn</text>
+    <text y="40.8" fill="var(--fibonacci-code-keyword)" class="a m5">func</text>
+    <text y="40.8" fill="var(--fibonacci-code-function)" class="a m6">fib</text>
+    <text y="40.8" class="a m7">(</text>
+    <text y="40.8" fill="var(--fibonacci-code-plain)" class="a m8">n</text>
+    <text y="40.8" class="a m9">:</text>
+    <text x="384" y="40.8" fill="var(--fibonacci-code-type)" class="a m2">number</text>
+    <text x="264" y="40.8" fill="var(--fibonacci-code-type)" class="a m3">int</text>
+    <text x="240" y="40.8" fill="var(--fibonacci-code-type)" class="a m4">u32</text>
+    <text x="264" y="40.8" fill="var(--fibonacci-code-keyword)" class="a m5">int</text>
+    <text y="40.8" class="a m10">)</text>
+    <text y="40.8" class="a m11">-&gt;</text>
+    <text x="456" y="40.8" fill="var(--fibonacci-code-type)" class="a m3">int</text>
+    <text y="40.8" class="a m12">:</text>
+    <text x="600" y="40.8" fill="var(--fibonacci-code-type)" class="a m2">number</text>
+    <text x="768" y="40.8" class="a m2">{</text>
+    <text x="432" y="40.8" fill="var(--fibonacci-code-type)" class="a m4">u32</text>
+    <text x="384" y="40.8" fill="var(--fibonacci-code-keyword)" class="a m5">int</text>
+    <text y="40.8" class="a m13">{</text>
+    <text y="40.8" fill="var(--fibonacci-code-keyword)" class="a m14">if</text>
+    <text x="120" y="100.8" class="a m2">(</text>
+    <text y="40.8" fill="var(--fibonacci-code-plain)" class="a m15">n</text>
+    <text y="40.8" class="a m16">&lt;</text>
+    <text y="40.8" fill="var(--fibonacci-code-number)" class="a m17">2</text>
+    <text x="264" y="100.8" class="a m2">)</text>
+    <text x="288" y="100.8" class="a m3">:</text>
+    <text x="312" y="100.8" class="a m18">{</text>
+    <text y="40.8" fill="var(--fibonacci-code-keyword)" class="a m19">return</text>
+    <text y="40.8" fill="var(--fibonacci-code-plain)" class="a m20">n</text>
+    <text x="504" y="100.8" class="a m2">;</text>
+    <text y="40.8" fill="var(--fibonacci-code-keyword)" class="a m21">return</text>
+    <text x="384" y="160.8" class="a m4">;</text>
+    <text x="96" y="220.8" class="a m18">}</text>
+    <text x="96" y="280.8" fill="var(--fibonacci-code-keyword)" class="a m5">return</text>
+    <text y="40.8" fill="var(--fibonacci-code-function)" class="a m22">fib</text>
+    <text y="40.8" class="a m23">(</text>
+    <text y="40.8" fill="var(--fibonacci-code-plain)" class="a m24">n</text>
+    <text y="40.8" class="a m25">-</text>
+    <text y="40.8" fill="var(--fibonacci-code-number)" class="a m26">1</text>
+    <text y="40.8" class="a m27">)</text>
+    <text y="40.8" class="a m28">+</text>
+    <text y="40.8" fill="var(--fibonacci-code-function)" class="a m29">fib</text>
+    <text y="40.8" class="a m30">(</text>
+    <text y="40.8" fill="var(--fibonacci-code-plain)" class="a m31">n</text>
+    <text y="40.8" class="a m32">-</text>
+    <text y="40.8" fill="var(--fibonacci-code-number)" class="a m33">2</text>
+    <text y="40.8" class="a m34">)</text>
+    <text x="768" y="160.8" class="a m2">;</text>
+    <text y="220.8" class="a m2">}</text>
+    <text y="340.8" class="a m18">}</text>
+  </g>
+</svg>

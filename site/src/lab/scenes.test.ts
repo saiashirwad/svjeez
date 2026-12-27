@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { discover } from "@svjeez/live";
 import { linesOf } from "./a/source";
 import lanternSource from "./editor/lanterns.ts?raw";
+import waveSource from "./landing/wave.ts?raw";
+import wave from "./landing/wave";
 import pendulumSource from "./live/pendulum.ts?raw";
 import { check, emitSvg } from "svjeez/render";
 import meadow from "./a/meadow";
@@ -21,6 +23,7 @@ for (const [name, create] of Object.entries({
   fourier,
   catoid,
   lanterns,
+  wave,
   pendulum,
 })) {
   test(`${name} compiles to an animated SVG`, () => {
@@ -38,6 +41,7 @@ test("the flight editor reads and rewrites the scene's timing", () => {
 });
 
 for (const [file, source] of Object.entries({
+  "wave.ts": waveSource,
   "lanterns.ts": lanternSource,
   "pendulum.ts": pendulumSource,
 })) {

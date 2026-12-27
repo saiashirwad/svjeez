@@ -3,12 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --conditions @svjeez/source --bun astro dev",
+    "dev": "BUN_OPTIONS=--conditions=@svjeez/source bun node_modules/.bin/astro dev",
     "scene": "bun ../scripts/scene.ts",
-    "build": "bun --conditions @svjeez/source --bun astro build",
-    "preview": "bun --conditions @svjeez/source --bun astro preview",
-    "deploy": "bun --conditions @svjeez/source --bun alchemy deploy",
-    "destroy": "bun --conditions @svjeez/source --bun alchemy destroy",
+    "build": "BUN_OPTIONS=--conditions=@svjeez/source bun node_modules/.bin/astro build",
+    "preview": "BUN_OPTIONS=--conditions=@svjeez/source bun node_modules/.bin/astro preview",
+    "deploy": "BUN_OPTIONS=--conditions=@svjeez/source bun node_modules/.bin/alchemy deploy",
+    "destroy": "BUN_OPTIONS=--conditions=@svjeez/source bun node_modules/.bin/alchemy destroy",
     "sync": "astro sync",
     "test": "bun test --conditions @svjeez/source src/lab",
     "typecheck": "astro sync && tsc --noEmit --runExternalCode -p tsconfig.check.json && tsc --noEmit -p src/scenes/board && svelte-check --workspace src/lab --tsgo --fail-on-warnings"
