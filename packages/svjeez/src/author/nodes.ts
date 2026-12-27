@@ -45,7 +45,7 @@ export interface Common {
   /**
    * Which point of this node lands on `at`: `"origin"` (the default: the node's own [0, 0]) or a point of its box:
    * `"center"`, `"top-left"`, `"top"`, `"top-right"`, `"left"`, `"right"`, `"bottom-left"`, `"bottom"`,
-   * `"bottom-right"`. A box is the bounds, so a <Code> whose split drops its first column, or a group holding a caret
+   * `"bottom-right"`. A box is the bounds, so a `code()` whose split drops its first column, or a group holding a caret
    * at x=-6, shifts when anchored by a box point: use the default to place the node's own [0, 0].
    */
   readonly anchor?: AnchorPlace;
@@ -198,7 +198,7 @@ export interface PictureProps extends Common {
   /**
    * How the picture meets a box whose shape differs from its own, when both `width` and `height` are given:
    * `cover` fills the box and crops the overflow, `contain` shows all of it and leaves the rest empty, `fill`
-   * stretches it. Default `cover`. Frame it with `clip`, such as `clip={(own) => rect(own.width, own.height, { radius: 24 })}`.
+   * stretches it. Default `cover`. Frame it with `clip`, such as `clip: (own) => rect(own.width, own.height, { radius: 24 })`.
    */
   readonly fit?: "cover" | "contain" | "fill";
   /**

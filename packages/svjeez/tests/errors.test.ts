@@ -65,7 +65,7 @@ describe("SceneError", () => {
 
     expect(error.problem).toBe('shape() "dot" paints nothing: it has no fill and no stroke.');
     expect(error.fix).toBe(
-      "Give it a fill, as in fill={theme.text}, or a stroke, as in stroke={{ color: theme.text }}.",
+      "Give it a fill, as in fill: theme.text, or a stroke, as in stroke: { paint: theme.text }.",
     );
     expect(error.node).toBe('shape() "dot"');
     expect(error.source?.file).toContain("errors.test.ts");

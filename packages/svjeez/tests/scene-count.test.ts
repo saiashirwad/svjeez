@@ -467,7 +467,7 @@ const thrownMisuse = (build: () => SceneElement): SceneError => {
 };
 
 describe("misuse", () => {
-  const at = { fileName: "scene.tsx", lineNumber: 9, columnNumber: 5 };
+  const at = { fileName: "scene.ts", lineNumber: 9, columnNumber: 5 };
 
   const buildText = (children: TextContent, props: Partial<TextProps> = {}) =>
     remember(text({ key: "n", font: mono, size: 20, fill: "#000000", ...props }, children), at);
@@ -497,7 +497,7 @@ describe("misuse", () => {
     const error = thrownMisuse(() => buildText(children, props));
 
     expect(error.problem).toBe(problem);
-    expect(error.source).toEqual({ file: "scene.tsx", line: 9, column: 5 });
+    expect(error.source).toEqual({ file: "scene.ts", line: 9, column: 5 });
   });
 
   test("a glyph the font lacks no longer stops the build", () => {

@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { font, group, morph, scene, span, tokens, track } from "svjeez";
-import type { Scene, SceneElement } from "svjeez";
-import { SceneError, boxesOf, check, emitSvg } from "svjeez/render";
+import { ease, font, group, morph, scene, span, tokens, track } from "svjeez";
+import type { Scene, SceneElement, Vec } from "svjeez";
+import { SceneError, boxesOf, check, emitSvg, isLane, valueAt } from "svjeez/render";
+import type { Model } from "svjeez/render";
 import { area, bars, chart, line } from "../src/index.ts";
 import type { Plot } from "../src/index.ts";
 import { fontFixture } from "../../../fixtures/fonts.ts";
+
+const dotPosition = (node: Model.SceneNode | undefined): Vec => {
+  if (!node || isLane(node.at)) {
+    throw new Error("Expected a dot at a fixed position.");
+  }
+  return node.at;
+};
 
 const sampleHelper = (): Scene =>
   sceneOf(() =>
@@ -69,6 +77,12 @@ const theme = tokens({
 });
 
 const mono = await font.load(fontFixture("JetBrainsMono"));
+
+const blendNumber = (a: number, b: number, amount: number): number => a + (b - a) * amount;
+const blendVec = (a: Vec, b: Vec, amount: number): Vec => [
+  blendNumber(a[0], b[0], amount),
+  blendNumber(a[1], b[1], amount),
+];
 
 const look = { font: mono, axis: theme.soft, label: theme.ink, at: [50, 20] } as const;
 
@@ -231,6 +245,75 @@ describe("drawing", () => {
     expect(emitSvg(view)).toContain("@keyframes");
     expect(check(view).problems.filter((finding) => finding.severity === "error")).toEqual([]);
   });
+
+  test.each([{ dots: 3, label: "trend" }, { dots: 3 }, { label: "trend" }, {}])(
+    "a line with %p reaches each point before its dot shows, and its end before its label",
+    (extras) => {
+      const points = [
+        ["Jan", 10],
+        ["Feb", 40],
+        ["Mar", 25],
+      ] as const;
+      const view = sceneOf(() =>
+        chart({
+          ...look,
+          size: [300, 200],
+          x: band,
+          series: [
+            line(points, {
+              color: theme.red,
+              draw: track(0).to(1, span(0, 1), { curve: ease.linear }),
+              ...extras,
+            }),
+          ],
+        }),
+      );
+      const nodes = new Map<string, Model.SceneNode>();
+      const visit = (node: Model.SceneNode): void => {
+        nodes.set(node.key.replace(/^.*\/line\//, ""), node);
+
+        if (node.kind === "group") {
+          node.children.forEach(visit);
+        }
+      };
+      visit(view.root);
+      const stroke = nodes.get("line");
+      const drawnTo = (t: number): number =>
+        stroke?.kind === "shape" && stroke.trim ? valueAt(stroke.trim, t, blendVec)[1] : 1;
+      const lengths = points.slice(1).map((_, i) => {
+        const [a, b] = [nodes.get(`dot:${i}`), nodes.get(`dot:${i + 1}`)];
+        if (!extras.dots) {
+          return 0;
+        }
+        const [x, y] = dotPosition(a);
+        const [nextX, nextY] = dotPosition(b);
+        return Math.hypot(nextX - x, nextY - y);
+      });
+      const total = lengths.reduce((a, b) => a + b, 0);
+
+      for (let step = 0; step <= 100; step++) {
+        const t = step / 100;
+
+        if (extras.dots) {
+          points.forEach((_, i) => {
+            const [layer] = nodes.get(`dot:${i}`)?.layers ?? [];
+            const reach = lengths.slice(0, i).reduce((a, b) => a + b, 0) / total;
+
+            if (layer && valueAt(layer.scale, t, blendVec)[0] > 0) {
+              expect(drawnTo(t)).toBeGreaterThan(reach - 0.02);
+            }
+          });
+        }
+        const [layer] = nodes.get("label")?.layers ?? [];
+
+        if (layer && valueAt(layer.opacity, t, blendNumber) > 0) {
+          expect(drawnTo(t)).toBe(1);
+        }
+      }
+
+      expect(drawnTo(1)).toBe(1);
+    },
+  );
 
   test("a changed dataset morphs between states", () => {
     const datasets: Array<Record<string, number>> = [

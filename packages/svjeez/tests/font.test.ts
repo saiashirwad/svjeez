@@ -117,8 +117,8 @@ describe("font", () => {
   });
 
   test("a font is not a string", () => {
-    expect(() => `${sans}`).toThrow("Pass it as fontFamily={font}");
-    expect(() => `${font.family(sans, italic)}`).toThrow("fontFamily={family}");
+    expect(() => `${sans}`).toThrow("Pass it whole, as in text({ font: mono }, ...)");
+    expect(() => `${font.family(sans, italic)}`).toThrow("text({ font: geist }, ...)");
   });
 });
 

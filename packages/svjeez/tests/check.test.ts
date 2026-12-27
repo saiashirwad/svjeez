@@ -483,7 +483,7 @@ describe("svjeez check when the scene does not build", () => {
       expect.objectContaining({
         code: "compile-error",
         message: "shape() paints nothing: it has no fill and no stroke.",
-        fix: "Give it a fill, as in fill={theme.text}, or a stroke, as in stroke={{ color: theme.text }}.",
+        fix: "Give it a fill, as in fill: theme.text, or a stroke, as in stroke: { paint: theme.text }.",
         source: expect.objectContaining({ line: 4 }),
       }),
     ]);

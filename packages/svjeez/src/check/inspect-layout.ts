@@ -334,7 +334,9 @@ export const movingBox = (survey: Survey): void => {
     ) {
       continue;
     }
-    const rest = node.box;
+    const [u, v] = node.authored.pinned;
+    const pin = (box: Box): Vec => [box.x + box.width * u, box.y + box.height * v];
+    const rest = pin(node.box);
     let worst: { by: number; t: Seconds } | undefined;
 
     for (const { t, frame } of survey.frames) {
@@ -344,7 +346,8 @@ export const movingBox = (survey: Survey): void => {
         continue;
       }
 
-      const by = Math.max(Math.abs(now.x - rest.x), Math.abs(now.y - rest.y));
+      const [x, y] = pin(now);
+      const by = Math.max(Math.abs(x - rest[0]), Math.abs(y - rest[1]));
 
       if (by > 1 && (!worst || by > worst.by)) {
         worst = { by, t };
@@ -359,7 +362,7 @@ export const movingBox = (survey: Survey): void => {
       code: "moving-box",
       severity: "warning",
       key: node.key,
-      message: `${label(node)} is placed by at or anchor against its box as it is at 0s, but what is inside it moves, so the corner it was pinned by has moved ${units(worst.by)} by ${seconds(worst.t)}, and the group has drifted off the point it was given.`,
+      message: `${label(node)} is placed by at or anchor against its box as it is at 0s, but what is inside it moves, so the point it was pinned by has moved ${units(worst.by)} by ${seconds(worst.t)}, and the group has drifted off the point it was given.`,
       fix: "Move the group by its own [0, 0] (at with no anchor, where its children's [0, 0] go), or keep the moving parts in an inner group and place an outer group that holds still.",
       times: [worst.t],
     });

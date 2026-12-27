@@ -97,7 +97,7 @@ describe("timing helpers: open-span springs, loop phase, ease.at, timeAt, distri
 });
 
 describe("origin.frame and Stack baseline / negative gap / child-named errors", () => {
-  test("origin={{ frame: [x, y] }} pivots around a point in parent coordinates", () => {
+  test("origin: { frame: [x, y] } pivots around a point in parent coordinates", () => {
     const model = scene({ size: [200, 200], duration: 1, title: "OriginFrame" }, () =>
       group([
         shape({

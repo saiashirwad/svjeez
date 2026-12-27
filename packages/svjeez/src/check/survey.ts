@@ -393,9 +393,14 @@ export const movingAt = (value: Animated<unknown>, t: Seconds): boolean => {
   if (!isLane(value)) {
     return false;
   }
-  const { from, to, amount } = between(value, t);
+  const changing = (at: Seconds): boolean => {
+    const { from, to, amount } = between(value, at);
 
-  return amount > 1e-6 && amount < 1 - 1e-6 && !same(from, to);
+    return amount > 1e-6 && amount < 1 - 1e-6 && !same(from, to);
+  };
+
+  // On a key it is between no two, but it moves on through one it was moving to.
+  return changing(t) || (changing(t - 1e-3) && changing(t + 1e-3));
 };
 
 export type { Scheme };

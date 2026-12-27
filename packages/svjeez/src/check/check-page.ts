@@ -314,12 +314,24 @@ const setupPage = (seekPage: typeof seek): PageSetup => {
     }
   }
 
-  const animated = [...targets].map(([el, { css, smil, keyed }]) => ({
-    el,
-    css: [...css],
-    smil: [...smil],
-    keyed,
-  }));
+  /** In a group kept for the other color scheme, whose animations still run while nothing of it is drawn. */
+  const otherScheme = (el: Element): boolean => {
+    for (let at: Element | null = el; at && at !== svg; at = at.parentElement) {
+      if (["defs", "mask", "clipPath"].includes(at.localName)) {
+        return false;
+      }
+
+      if (getComputedStyle(at).display === "none") {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  const animated = [...targets].flatMap(([el, { css, smil, keyed }]) =>
+    otherScheme(el) ? [] : [{ el, css: [...css], smil: [...smil], keyed }],
+  );
 
   const scope: Scope = window;
   scope.__svjeezCheck = { seek: (time) => seekPage(time, document, svg), svg, leaves, animated };
@@ -378,8 +390,9 @@ export const measure = ({ time, before }: { time: number; before: number }): Arr
         return undefined;
       }
       const ctm = el.getScreenCTM();
+      const page = svg.getScreenCTM()?.inverse();
 
-      if (!ctm) {
+      if (!ctm || !page) {
         return undefined;
       }
 
@@ -393,8 +406,9 @@ export const measure = ({ time, before }: { time: number; before: number }): Arr
           continue;
         }
         const b = child.getBBox();
-        const own = child.transform.baseVal.consolidate()?.matrix;
-        const m = own ? ctm.multiply(own) : ctm;
+        // Its CSS scale and translate count too: typed() opens its clip with them.
+        const own = child.getScreenCTM();
+        const m = own ? ctm.multiply(page.multiply(own)) : ctm;
 
         for (const [x, y] of [
           [b.x, b.y],
@@ -418,6 +432,21 @@ export const measure = ({ time, before }: { time: number; before: number }): Arr
     return leaves.map((el): PageBox => {
       let opacity = 1;
       let r = el.getBoundingClientRect();
+      const parts = [...el.querySelectorAll("tspan")];
+
+      // typed() keeps the letters still to come in place, hidden.
+      if (parts.some((part) => style(part).visibility === "hidden")) {
+        let left = r.right;
+        let right = r.left;
+        for (const part of parts) {
+          if (style(part).visibility !== "hidden") {
+            const box = part.getBoundingClientRect();
+            left = Math.min(left, box.left);
+            right = Math.max(right, box.right);
+          }
+        }
+        r = new DOMRect(left, r.top, Math.max(0, right - left), r.height);
+      }
 
       let x0 = r.left,
         y0 = r.top,
@@ -448,6 +477,11 @@ export const measure = ({ time, before }: { time: number; before: number }): Arr
 
       const s = style(el);
 
+      // draw() and trim() set the path's length to 1 and slide one dash as long as what is drawn along it.
+      const undrawn =
+        el.getAttribute("pathLength") === "1" &&
+        Number.parseFloat(s.strokeDashoffset) >= Number.parseFloat(s.strokeDasharray);
+
       const paints =
         s.visibility !== "hidden" &&
         s.display !== "none" &&
@@ -456,8 +490,8 @@ export const measure = ({ time, before }: { time: number; before: number }): Arr
         y1 - y0 > 0.5 &&
         (el.localName === "image" ||
           el.localName === "use" ||
-          s.fill !== "none" ||
-          s.stroke !== "none");
+          (s.fill !== "none" && Number.parseFloat(s.fillOpacity) > 0) ||
+          (s.stroke !== "none" && !undrawn));
 
       r = new DOMRect(
         (x0 - frame.left) * sx + ox,

@@ -353,7 +353,12 @@ export const mixVec: Springy<Vec> = Object.assign(
   },
 );
 
-export const same = <T>(a: T, b: T): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+/** `check` notes where each step was written, which is not part of its value. */
+const valueOnly = <T>(key: string, value: T): T | undefined =>
+  key === "source" ? undefined : value;
+
+export const same = <T>(a: T, b: T): boolean =>
+  a === b || JSON.stringify(a, valueOnly) === JSON.stringify(b, valueOnly);
 
 export const noMix = <T>(a: T, b: T, _amount: number, where: string): T => {
   if (same(a, b)) {

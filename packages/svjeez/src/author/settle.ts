@@ -304,15 +304,15 @@ export const note = (
   if (ref) {
     if (ref.named) {
       throw new SceneError(
-        `${names.named(key)} is given ref={${ref.label}}, but ref("id") finds a node by its id, never given.`,
-        `Give the node id="${ref.named.id}", and use ref() for ref={…}.`,
+        `${names.named(key)} is given ref: ${ref.label}, but ref("id") finds a node by its id, never given.`,
+        `Give the node id: "${ref.named.id}", and pass its ref only what ref() makes.`,
         names.whereOf(key),
       );
     }
 
     if (ref.within) {
       throw new SceneError(
-        `${names.named(key)} is given ref={${ref.label}}, but a part is found inside its node, never given.`,
+        `${names.named(key)} is given ref: ${ref.label}, but a part is found inside its node, never given.`,
         "Give the node a ref() of its own.",
         names.whereOf(key),
       );
@@ -687,7 +687,7 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
 
     throw new SceneError(
       `${label} names the id "${id}", but no node has it.${known.length > 0 ? ` The ids written are ${known.map((each) => `"${each}"`).join(", ")}.` : " No node has an id."}`,
-      `Give a node id="${id}", or ref an id that is written.`,
+      `Give a node id: "${id}", or ref an id that is written.`,
       source && { source },
     );
   };
@@ -703,7 +703,7 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
     if (key === undefined) {
       throw new SceneError(
         `${anchor.label} is a ref that is on no node.`,
-        "Give one node ref={…} with it.",
+        "Pass it to one node as its ref.",
         owner.source && { source: owner.source },
       );
     }
@@ -727,7 +727,7 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
       if (sharing) {
         throw new SceneError(
           `${anchor.label} is ambiguous: lists in ${names.named(part.slice(0, part.lastIndexOf("/")))} each hold a part keyed "${within.path[step - 1]}". They are ${sharing.map((each) => `"${each.slice(key.length + 1)}"`).join(", ")}.`,
-          "Give the lists' items keys apart, as in key={`a-${i}`} and key={`b-${i}`}.",
+          "Give the lists' items keys apart, as in key: `a-${i}` and key: `b-${i}`.",
           owner.source && { source: owner.source },
         );
       }
@@ -779,7 +779,7 @@ export const settle = <G extends SceneNode & { readonly kind: "group" }>(
         if (!isPoint(end)) {
           throw new SceneError(
             `${names.named(d.node.key)} is given ${isTrack(end) || isDerived(end) ? "a track" : String(end)} for its ${i === 0 ? "from" : "to"}, but an end is a point or an anchor.`,
-            `To move an end, attach it to a ref's anchor, as in ${i === 0 ? "from" : "to"}={card.left}, and move the node it is attached to.`,
+            `To move an end, attach it to a ref's anchor, as in ${i === 0 ? "from" : "to"}: card.left, and move the node it is attached to.`,
             names.whereOf(d.node.key),
           );
         }

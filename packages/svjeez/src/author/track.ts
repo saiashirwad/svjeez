@@ -60,8 +60,14 @@ export interface Track<T> {
 
 export type Anim<T> = T | Track<T> | Derived<T>;
 
-/** The curve a step takes unless told: keystrokes come at an even pace, so a string track's steps are linear. */
-const curveFor = <T>(value: T): Curve => (isString(value) ? ease.linear : DEFAULT_EASE);
+const HEX = /^#[\da-f]{3,8}$/i;
+
+/** Words to type, and not a hex color, which is a string as well. */
+const isWords = <T>(value: T): boolean => isString(value) && !HEX.test(value);
+
+/** The curve a step takes unless told: keystrokes come at an even pace, so words change linearly. */
+const curveFor = <T>(from: T | undefined, to: T | Goal<T> | undefined): Curve =>
+  isWords(from) || isWords(to) ? ease.linear : DEFAULT_EASE;
 
 // SAFETY: a step may hold an anchor where a point track expects a point; goals.ts resolves it before any mix sees it, and readOf refuses it anywhere else.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -87,7 +93,11 @@ class ValueTrack<T> implements Track<T> {
     return this.#last;
   }
 
-  to(value: Goal<T>, when: When, { curve = curveFor(value) }: TransitionOptions = {}): Track<T> {
+  to(
+    value: Goal<T>,
+    when: When,
+    { curve = curveFor(this.passage.data.initial.value, value) }: TransitionOptions = {},
+  ): Track<T> {
     const next = this.passage.to({ value: stored(value) }, when, { curve });
     const last = next.data.steps.at(-1);
     if (!last) {
@@ -112,7 +122,9 @@ class ValueTrack<T> implements Track<T> {
 
   rewind(
     duration: Seconds,
-    { curve = curveFor(this.passage.data.initial.value) }: TransitionOptions = {},
+    {
+      curve = curveFor(this.passage.data.initial.value, this.passage.data.initial.value),
+    }: TransitionOptions = {},
   ): Track<T> {
     return new ValueTrack(this.passage.rewind(duration, { curve }), this.#last);
   }
@@ -352,7 +364,7 @@ export const layersOf = (stack: Layers | undefined, where: string): Array<Layer>
     if (Object.getPrototypeOf(entry) !== Object.prototype) {
       throw new SceneError(
         `motion on ${where} takes layers: plain objects of offset, rotate, scale, skew and opacity, each a value or a track.`,
-        "Write motion={{ opacity: track(0).to(1, span(1, 0.3)) }}, or use enter(), exit() or wiggle().",
+        "Write motion: { opacity: track(0).to(1, span(1, 0.3)) }, or use enter(), exit() or wiggle().",
       );
     }
     const unknown = Object.keys(entry).find((key) => !LAYER_KEYS.has(key));

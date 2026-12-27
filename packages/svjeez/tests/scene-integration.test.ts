@@ -374,7 +374,7 @@ describe("morph between states that hold layout, text, connectors, images", () =
     expect(() =>
       made(() => arrow({ key: "arrow", from: [0, 0], to: untyped, stroke: { paint: blue } })),
     ).toThrow(
-      'arrow() "arrow" is given a track for its to, but an end is a point or an anchor. To move an end, attach it to a ref\'s anchor, as in to={card.left}, and move the node it is attached to.',
+      'arrow() "arrow" is given a track for its to, but an end is a point or an anchor. To move an end, attach it to a ref\'s anchor, as in to: card.left, and move the node it is attached to.',
     );
 
     expect(() =>
@@ -966,7 +966,7 @@ describe("errors a newcomer meets first", () => {
 
         return shape({ geometry: circle(4), anchor: "center", at: ghost.right, fill: red });
       }),
-    ).toThrow("ref().right is a ref that is on no node. Give one node ref={…} with it.");
+    ).toThrow("ref().right is a ref that is on no node. Pass it to one node as its ref.");
   });
 
   test("a span past the end of the scene names the prop and the node", () => {

@@ -105,6 +105,10 @@ export const wiggle = (amplitude: LayerValues, options: WiggleOptions): Layer =>
       return value;
     };
   };
+  const evenNoise = (amp: number): ((i: number) => Vec) => {
+    const at = noise(amp);
+    return (i) => [at(i), at(i)];
+  };
   const vectorNoise = ([x, y]: Vec): ((i: number) => Vec) => {
     const nx = noise(x);
     const ny = noise(y);
@@ -136,7 +140,9 @@ export const wiggle = (amplitude: LayerValues, options: WiggleOptions): Layer =>
     amplitude.scale === undefined
       ? undefined
       : (() => {
-          const at = vectorNoise(pair(amplitude.scale));
+          const at = isNumber(amplitude.scale)
+            ? evenNoise(amplitude.scale)
+            : vectorNoise(amplitude.scale);
           return (i: number): Vec => {
             const [x, y] = at(i);
             return [1 + x, 1 + y];

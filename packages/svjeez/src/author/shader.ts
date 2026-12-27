@@ -140,7 +140,7 @@ const layout = (label: string, inputs: ShaderInputs): Laid => {
       if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) {
         throw new SceneError(
           `${label} has an input named ${JSON.stringify(name)}, but a name is letters, digits and _, and starts with a letter.`,
-          "Name it as in inputs={{ storm }}.",
+          "Name it as in inputs: { storm }.",
         );
       }
 

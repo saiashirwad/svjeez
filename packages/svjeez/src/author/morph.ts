@@ -375,7 +375,7 @@ const rebased = (plan: Plan, entry: Entry, node: SceneNode, origin: Vec): Readon
   return node.layers.map((layer) => {
     if (isLane(layer.rotate) || isLane(layer.scale) || isLane(layer.skew)) {
       throw new SceneError(
-        `morph() can't blend ${plan.names.named(entry.key)}: it turns, scales or skews in a state, and its origin moves between states. Give it the same origin in every state, as in origin={[x, y]}.`,
+        `morph() can't blend ${plan.names.named(entry.key)}: it turns, scales or skews in a state, and its origin moves between states. Give it the same origin in every state, as in origin: [x, y].`,
       );
     }
     const [mx, my] = rotateScale(layer.rotate, layer.scale, layer.skew, [dx, dy]);
@@ -982,6 +982,10 @@ const textOf = (plan: Plan, entry: Entry): TextNode | GroupNode => {
       kind: "text",
       size: rest.size,
       ...(stroke && { stroke }),
+      ...(rest.textAnchor !== undefined &&
+        texts.every((node) => node.textAnchor === rest.textAnchor) && {
+          textAnchor: rest.textAnchor,
+        }),
       lines: blendedLines(plan, entry, texts),
     };
   }

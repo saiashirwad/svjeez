@@ -37,6 +37,7 @@ import type {
   ShaderMark,
   ShapeNode,
   Stroke,
+  TextLine,
   TextNode,
   TextRun,
   Vec,
@@ -102,7 +103,22 @@ interface Ctx {
   flip: Vec;
   /** The geometries more than one shape draws, by identity: how often, and the shared paths already written. */
   readonly reuse: Map<object, { readonly count: number; readonly made: Map<string, string> }>;
+  /** The picture files drawn more than once. Each is written at its own size, so its copies are the same and are shared. */
+  readonly repeated: ReadonlySet<string>;
 }
+
+const repeatedPictures = (scene: Scene): ReadonlySet<string> => {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+
+  walkScene(scene, (node) => {
+    if (node.kind === "picture") {
+      (seen.has(node.href) ? repeated : seen).add(node.href);
+    }
+  });
+
+  return repeated;
+};
 
 const pt = ([x, y]: Vec): string => `${num(x)} ${num(y)}`;
 
@@ -1137,8 +1153,17 @@ const textElement = (ctx: Ctx, node: TextNode, at: Vec, lanes: Array<CssLane>): 
     return [{ ...element("textPath", attrs, inside), lanes: [lane] }];
   };
 
-  const firstLine = line?.at ?? [0, 0];
-  const start = line?.runs[0]?.at ?? firstLine;
+  /** The point a line is placed by: its start, or the middle or end that the viewer lays it out around. */
+  const heldAt = (each: TextLine): Vec => {
+    if (!node.textAnchor) {
+      return each.runs[0]?.at ?? each.at;
+    }
+    const width = each.runs.flatMap((run) => run.advances).reduce((a, b) => a + b, 0);
+
+    return [each.at[0] + width * (node.textAnchor === "middle" ? 0.5 : 1), each.at[1]];
+  };
+
+  const start: Vec = line ? heldAt(line) : [0, 0];
 
   const drawn: Drawn = {
     tag: "text",
@@ -1150,6 +1175,7 @@ const textElement = (ctx: Ctx, node: TextNode, at: Vec, lanes: Array<CssLane>): 
       ...(base?.letterSpacing && { "letter-spacing": num(base.letterSpacing) }),
       ...(along &&
         along.align !== "start" && { "text-anchor": along.align === "center" ? "middle" : "end" }),
+      ...(node.textAnchor && { "text-anchor": node.textAnchor }),
       ...(node.lines.some((each) =>
         /^\s|\s$|\s\s/.test(each.runs.map((run) => run.text).join("")),
       ) && {
@@ -1186,8 +1212,8 @@ const textElement = (ctx: Ctx, node: TextNode, at: Vec, lanes: Array<CssLane>): 
     node.lines.every((each) => each.runs.length === 1) &&
     runs.every((run) => base && /^.$/su.test(run.text) && lookOf(run) === lookOf(base))
   ) {
-    drawn.attrs.x = runs.map((run) => num(at[0] + run.at[0])).join(" ");
-    drawn.attrs.y = runs.map((run) => num(at[1] + run.at[1])).join(" ");
+    drawn.attrs.x = node.lines.map((each) => num(at[0] + heldAt(each)[0])).join(" ");
+    drawn.attrs.y = node.lines.map((each) => num(at[1] + heldAt(each)[1])).join(" ");
 
     return { drawn, children: [{ kind: "text", value: runs.map((run) => run.text).join("") }] };
   }
@@ -1205,8 +1231,8 @@ const textElement = (ctx: Ctx, node: TextNode, at: Vec, lanes: Array<CssLane>): 
         along || run.flow
           ? {}
           : where(
-              run.at,
-              !first || at[0] + run.at[0] !== 0,
+              index === 0 ? heldAt(each) : run.at,
+              !first || at[0] + heldAt(each)[0] !== 0,
               index === 0 && (!first || at[1] + run.at[1] !== 0),
             );
 
@@ -1613,12 +1639,17 @@ const emitOne = (ctx: Ctx, given: SceneNode): SvgNode => {
         ...(at[1] !== 0 && { y: num(at[1]) }),
       };
 
-      if (node.view) {
+      const [w, h] = node.natural;
+      const view =
+        node.view ??
+        (ctx.repeated.has(node.href) && (width !== w || height !== h) ? [0, 0, w, h] : undefined);
+
+      if (view) {
         const inner = element(
           "image",
           {
-            width: num(node.natural[0]),
-            height: num(node.natural[1]),
+            width: num(w),
+            height: num(h),
             preserveAspectRatio: "none",
             href: node.href,
           },
@@ -1631,7 +1662,7 @@ const emitOne = (ctx: Ctx, given: SceneNode): SvgNode => {
             {
               width: num(width),
               height: num(height),
-              viewBox: node.view.map(num).join(" "),
+              viewBox: view.map(num).join(" "),
               preserveAspectRatio: "none",
             },
             [inner],
@@ -1929,6 +1960,7 @@ export const emitSvg = (scene: Scene, options: SvgOptions = {}): string => {
     clock: undefined,
     flip: [1, 1],
     reuse: reused(options.sources ? [] : scene.root.children),
+    repeated: repeatedPictures(scene),
     around,
     defs: {
       scene,

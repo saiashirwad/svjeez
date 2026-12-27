@@ -76,13 +76,13 @@ svg{--background:#090A0C;--surface:#18181B;--raised:#27272A;--border:#7C7C82;--m
         <path d="M0 0L0 320M110 0L110 320M220 0L220 320M330 0L330 320M440 0L440 320M550 0L550 320M660 0L660 320" fill="none" stroke="var(--border)" opacity="0.25"/>
         <path d="M0 316L0 324M110 316L110 324M220 316L220 324M330 316L330 324M440 316L440 324M550 316L550 324M660 316L660 324" fill="none" stroke="var(--border)"/>
         <path d="M0 0L0 320L660 320" fill="none" stroke="var(--border)" stroke-width="1.5"/>
-        <text x="-3.6" y="339.24">0</text>
-        <text x="102.8" y="339.24">10</text>
-        <text x="212.8" y="339.24">20</text>
-        <text x="322.8" y="339.24">30</text>
-        <text x="432.8" y="339.24">40</text>
-        <text x="542.8" y="339.24">50</text>
-        <text x="652.8" y="339.24">60</text>
+        <text x="-3.6" y="336">0</text>
+        <text x="102.8" y="336">10</text>
+        <text x="212.8" y="336">20</text>
+        <text x="322.8" y="336">30</text>
+        <text x="432.8" y="336">40</text>
+        <text x="542.8" y="336">50</text>
+        <text x="652.8" y="336">60</text>
         <text x="-64.6" y="36.32">Platform</text>
         <text x="-64.6" y="100.32">Payments</text>
         <text x="-50.2" y="164.32">Growth</text>

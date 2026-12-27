@@ -10,6 +10,7 @@ import type { AreaOptions, BarsOptions, ChartProps, Datum, LineOptions, Series }
 
 const sharedHelper = (value: number) => value >= 0 && value < 1;
 
+/** The share of a line's draw that each dot grows over once the line reaches it, and the label comes in over at its end. */
 const DOT_POP = 0.08;
 const LABEL_IN = 0.15;
 
@@ -114,8 +115,8 @@ const axesLayer = ({ props, layout, size }: Look): SceneElement => {
           key: `y:${value}`,
           font: props.font,
           size,
-          at: horizontal ? [at, bottom + TICK + 3] : [-TICK - 3, at],
-          anchor: horizontal ? "top" : "right",
+          at: horizontal ? [at, bottom + TICK + size] : [-TICK - 3, at],
+          anchor: horizontal ? "baseline" : "right",
           fill: props.label,
         },
         label,
@@ -127,8 +128,8 @@ const axesLayer = ({ props, layout, size }: Look): SceneElement => {
           key: `x:${value}`,
           font: props.font,
           size,
-          at: horizontal ? [-TICK - 3, at] : [at, bottom + TICK + 3],
-          anchor: horizontal ? "right" : "top",
+          at: horizontal ? [-TICK - 3, at] : [at, bottom + TICK + size],
+          anchor: horizontal ? "right" : "baseline",
           fill: props.label,
         },
         label,
@@ -268,6 +269,10 @@ const reaches = (points: ReadonlyArray<Vec>): ReadonlyArray<{ at: Vec; fraction:
   return sums.map(({ at, length: distance }) => ({ at, fraction: distance / total }));
 };
 
+/** The share of a series' draw at which its line lands, so its last dot and its label come in after it. */
+const landing = ({ dots, label }: LineOptions): number =>
+  1 - (label ? LABEL_IN : dots ? DOT_POP : 0);
+
 interface LineProps {
   readonly look: Look;
   readonly points: ReadonlyArray<Vec>;
@@ -295,7 +300,7 @@ const lineLayer = ({
 
   const width =
     typeof stroke.width === "number" && Number.isFinite(stroke.width) ? stroke.width : 2.5;
-  const drawn = drawing(draw);
+  const landed = landing(options);
 
   const d = d3line<Vec>()
     .x((p) => p[0])
@@ -310,7 +315,7 @@ const lineLayer = ({
   }
   const along = reaches(points);
   const rest: Vec = [last[0] + (radius || width) + 8, last[1]];
-  const shown = partOf(draw, 1 - LABEL_IN, 1);
+  const shown = label ? partOf(draw, landed, 1) : undefined;
 
   return group({ key: options.name }, [
     fill,
@@ -319,7 +324,7 @@ const lineLayer = ({
         key: "line",
         geometry: path.parse(d),
         stroke,
-        trim: drawn((progress): Vec => [0, progress]),
+        trim: drawing(partOf(draw, 0, landed))((progress): Vec => [0, progress]),
       }),
     radius > 0 &&
       along.map(({ at, fraction }, i) =>
@@ -329,7 +334,7 @@ const lineLayer = ({
           at,
           anchor: "center",
           fill: color,
-          scale: partOf(draw, fraction * (1 - DOT_POP), fraction * (1 - DOT_POP) + DOT_POP),
+          scale: partOf(draw, fraction * landed, fraction * landed + DOT_POP),
         }),
       ),
     label
@@ -399,17 +404,18 @@ const areaLayer = ({ look, data, options }: AreaProps): SceneElement => {
   }
   const fill = shape({ key: "fill", geometry: path.parse(d), fill: color, mask: fade });
 
+  const wipe = partOf(draw, 0, landing(options));
   const wiped =
-    draw === undefined
+    wipe === undefined
       ? fill
       : group({ key: "fill", clip: rect(width, height) }, [
           group(
             {
               clip: rect(width, height),
-              at: track.map(draw, (progress): Vec => [-(1 - progress) * width, 0]),
+              at: track.map(wipe, (progress): Vec => [-(1 - progress) * width, 0]),
             },
             [
-              group({ at: track.map(draw, (progress): Vec => [(1 - progress) * width, 0]) }, [
+              group({ at: track.map(wipe, (progress): Vec => [(1 - progress) * width, 0]) }, [
                 fill,
               ]),
             ],

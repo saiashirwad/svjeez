@@ -229,7 +229,17 @@ const paintsOf = (
   readonly alpha: (t: Seconds) => number;
   readonly steady: (t: Seconds) => boolean;
 }> => {
-  if (node.kind === "text") {
+  if (node.kind !== "text" && node.kind !== "shape") {
+    return [];
+  }
+  const { stroke } = node;
+  const outlined =
+    stroke !== undefined &&
+    (node.kind === "text" ? runsOf(node).map((run) => run.fill) : [node.fill]).every((fill) =>
+      clearThroughout(scene, fill),
+    );
+
+  if (node.kind === "text" && !outlined) {
     return runsOf(node)
       .filter((run) => run.text.trim() !== "")
       .map((run) => ({
@@ -246,15 +256,15 @@ const paintsOf = (
       }));
   }
 
-  if (node.kind !== "shape" || !node.stroke || !clearThroughout(scene, node.fill)) {
+  if (!outlined) {
     return [];
   }
 
-  const width = isLane(node.stroke.width)
-    ? Math.max(...node.stroke.width.keys.map((key) => key.value))
-    : node.stroke.width;
+  const width = isLane(stroke.width)
+    ? Math.max(...stroke.width.keys.map((key) => key.value))
+    : stroke.width;
 
   return width > 0 && width <= 2
-    ? [{ paint: node.stroke.color, alpha: () => 1, steady: () => true }]
+    ? [{ paint: stroke.color, alpha: () => 1, steady: () => true }]
     : [];
 };

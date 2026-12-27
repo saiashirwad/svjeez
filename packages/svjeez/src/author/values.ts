@@ -21,7 +21,7 @@ const positive = (value: number, what: string): number => {
   if (isTrack(value)) {
     throw new SceneError(
       `${what} takes plain numbers, but got an animated value.`,
-      `To animate the size, track the shape: geometry={track(${what.replace("()", "(w0, h0)")}).to(${what.replace("()", "(w1, h1)")}, span(0, 1), { curve: ease.inOut })}.`,
+      `To animate the size, track the shape: geometry: track(${what.replace("()", "(w0, h0)")}).to(${what.replace("()", "(w1, h1)")}, span(0, 1), { curve: ease.inOut }).`,
     );
   }
 
@@ -371,11 +371,12 @@ export function mix(a: Color, b: Color, share: number): Color {
     return blend(x, y, share);
   }
   const nameOf = (color: Color) => (isToken(color) ? color.name : `c${color.slice(1)}`);
+  const percent = String(Number((share * 100).toFixed(3))).replace(".", "_");
   const scheme = (color: Color, side: "light" | "dark") => (isToken(color) ? color[side] : color);
 
   return {
     kind: "token",
-    name: `${nameOf(x)}-${String(share * 100).replace(".", "_")}-${nameOf(y)}`,
+    name: `${nameOf(x)}-${percent}-${nameOf(y)}`,
     light: blend(scheme(x, "light"), scheme(y, "light"), share),
     dark: blend(scheme(x, "dark"), scheme(y, "dark"), share),
     mix: { a: x, b: y, share },

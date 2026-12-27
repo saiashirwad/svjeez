@@ -375,13 +375,19 @@ export const cutGsub = (
 
   const scripts = Array.from({ length: u16(f, scriptList) }, (_, i) => {
     const at = scriptList + u16(f, scriptList + 2 + 6 * i + 4);
-    const langSys = at + u16(f, at);
-    const required = u16(f, langSys + 2);
+    const tag = tagAt(f, scriptList + 2 + 6 * i);
+    const offset = u16(f, at);
+
+    // A script may have no default language system, and so no features of its own.
+    if (offset === 0) {
+      return { tag, required: undefined, features: [] };
+    }
+    const required = u16(f, at + offset + 2);
 
     return {
-      tag: tagAt(f, scriptList + 2 + 6 * i),
+      tag,
       required: required === 0xff_ff ? undefined : required,
-      features: u16(f, at) === 0 ? [] : list(f, langSys + 6, u16(f, langSys + 4)),
+      features: list(f, at + offset + 6, u16(f, at + offset + 4)),
     };
   })
     .filter((script) => script.features.length > 0 || script.required !== undefined)

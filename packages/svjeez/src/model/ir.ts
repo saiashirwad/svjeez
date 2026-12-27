@@ -30,7 +30,8 @@ export interface Authored {
   readonly wrap?: { readonly width: number; readonly cuts: ReadonlyArray<number> };
   readonly backdrop?: true;
   /** A group placed by at or an anchor: the point it was given is matched to its box as it is at 0s. */
-  readonly pinned?: true;
+  /** The point of its box it is placed by, as fractions from the top left. */
+  readonly pinned?: Vec;
   readonly ends?: ReadonlyArray<string>;
   readonly count?: {
     readonly ticks: ReadonlyArray<{ readonly t: Seconds; readonly text: string }>;
@@ -347,6 +348,8 @@ export interface TextNode extends Base {
   readonly stroke?: Stroke;
   readonly trim?: Animated<Vec>;
   readonly lines: ReadonlyArray<TextLine>;
+  /** The point of each line the viewer holds still, for text whose widths are only estimated: its middle or its end. Its start when absent. */
+  readonly textAnchor?: "middle" | "end";
   /** Text set along an outline, from `start` (a fraction of its length), aligned to that point. */
   readonly along?: {
     readonly path: Geometry;

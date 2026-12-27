@@ -589,7 +589,7 @@ export const timing = (survey: Survey): void => {
         severity: "error",
         key: node.key,
         message: `${label(node)} shows from 0s, cuts to hidden at ${seconds(pop[0])}, and comes straight back by ${seconds(pop[1])}.`,
-        fix: "Start its track from the hidden values, as in motion={{ opacity: track(0).to(1, span(…)) }}, so it is hidden from 0s.",
+        fix: "Start its track from the hidden values, as in motion: { opacity: track(0).to(1, span(…)) }, so it is hidden from 0s.",
         times: [0, pop[0], pop[1]],
       });
     }

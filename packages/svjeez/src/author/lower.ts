@@ -87,10 +87,10 @@ import { FontBook, faceOf, fontOfRole, piecesOf, rolesOf } from "./runs";
 import type { Asked, AskedPiece, FontRoles } from "./runs";
 import type { FontValue } from "../font/font";
 import { lookOf, paintedBoxOf } from "../model/painted";
-import { pinned } from "./pin";
+import { isOnBaseline, pinned, shareOf } from "./pin";
 import type { TextAnchorPlace } from "./pin";
 import { sub } from "../model/vec";
-import { fitSizeForRuns, layoutRuns, setAlong } from "./text";
+import { fitSizeForRuns, layoutRuns, setAlong, SHARE } from "./text";
 import { rateOf, ticksOf } from "./count";
 import { liveNodes } from "./line";
 import type { LiveItem } from "./line";
@@ -432,7 +432,7 @@ const shape = (
   if (props.geometry === undefined) {
     throw new SceneError(
       `${where} has no geometry.`,
-      "Give it one, such as geometry={rect(40, 20)}.",
+      "Give it one, such as geometry: rect(40, 20).",
     );
   }
   const fills = props.fill === undefined ? [] : layersOfPaints(props.fill);
@@ -445,7 +445,7 @@ const shape = (
   if (props.fill === undefined && props.stroke === undefined) {
     throw new SceneError(
       `${where} paints nothing: it has no fill and no stroke.`,
-      "Give it a fill, as in fill={theme.text}, or a stroke, as in stroke={{ color: theme.text }}.",
+      "Give it a fill, as in fill: theme.text, or a stroke, as in stroke: { paint: theme.text }.",
     );
   }
   const geometry = geometryOf(props.geometry, timing, where, "geometry", props.rule);
@@ -680,14 +680,14 @@ const strokeOf = (
   if (written.dashOffset !== undefined && !written.dash) {
     throw new SceneError(
       `${where} has a dashOffset but no dash to slide.`,
-      "Give the stroke a dash, as in stroke={{ color, dash: [4, 4], dashOffset }}.",
+      "Give the stroke a dash, as in stroke: { paint, dash: [4, 4], dashOffset }.",
     );
   }
 
   if (written.dash && !isArray(written.dash)) {
     throw new SceneError(
       `${where} has a stroke dash of ${String(written.dash)}, which is not a list.`,
-      "Give the dash as an array of lengths, as in stroke={{ color, dash: [2, 2] }}; dash: [2] is 2 on, 2 off.",
+      "Give the dash as an array of lengths, as in stroke: { paint, dash: [2, 2] }; dash: [2] is 2 on, 2 off.",
     );
   }
 
@@ -1166,7 +1166,7 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
   if (props.fit && fitWidth === undefined) {
     throw new SceneError(
       `${where} has fit without a width to fit into.`,
-      "Pass fit={{ width, maxSize, minSize, lines }} or a width prop.",
+      "Pass fit: { width, maxSize, minSize, lines } or a width.",
     );
   }
 
@@ -1234,10 +1234,24 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
   const stroke = props.stroke && strokeOf(ctx, props.stroke, timing, where, box);
 
   const drawn = strokedBox(box, stroke);
-  const home = pinned(props.anchor, drawn, where, lines[0]?.at[1] ?? 0);
+  const home = pinned(
+    props.anchor,
+    isOnBaseline(props.anchor) ? box : drawn,
+    where,
+    lines[0]?.at[1] ?? 0,
+  );
+
+  // How wide a system font sets a line is a guess, so the viewer lays such a line out, around the point it was placed by.
+  const estimated = !outline && pieces.some((piece) => piece.face.estimated && !piece.advances);
+  const across =
+    lines.length === 1 && wrapWidth === undefined
+      ? shareOf(props.anchor)[0]
+      : SHARE[props.align ?? "start"];
 
   return {
     ...base(ctx, props, drawn, key, timing, home),
+    ...(estimated && across === 0.5 && { textAnchor: "middle" as const }),
+    ...(estimated && across === 1 && { textAnchor: "end" as const }),
     ...(wrapWidth !== undefined && { authored: { wrap: { width: wrapWidth, cuts } } }),
     kind: "text",
     size: resolvedSize,
@@ -1247,7 +1261,7 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
     ...(trim !== undefined && { trim }),
     lines: lines.map((line): TextLine => ({
       at: line.at,
-      runs: line.runs.map(({ text: words, at, advances, outline, style, spacing }): TextRun => ({
+      runs: line.runs.map(({ text: words, at, advances, outline, style, spacing }, i): TextRun => ({
         text: words,
         at,
         advances,
@@ -1256,6 +1270,7 @@ const text = (ctx: Ctx, props: LoweredTextProps, key: string, timing: Timing): S
         fill: fillOf(style),
         ...(style.opacity !== undefined && { opacity: style.opacity }),
         ...(outline && { outline }),
+        ...(estimated && i > 0 && { flow: true }),
       })),
     })),
   };
@@ -1326,9 +1341,28 @@ const picture = (ctx: Ctx, props: PictureProps, key: string, timing: Timing): Sc
   const home = pinned(props.anchor, box, where);
 
   if (isTrack(zoom) || isDerived(zoom) || isTrack(focus) || isDerived(focus)) {
+    const natural = { x: 0, y: 0, width: src.width, height: src.height };
     const image: PictureNode = {
       key: `${key}/image`,
-      box: { x: 0, y: 0, width: bw, height: bh },
+      box: natural,
+      at: [0, 0],
+      origin: [0, 0],
+      layers: [],
+      effects: [],
+      kind: "picture",
+      size: [src.width, src.height],
+      href: src.href,
+      natural: [src.width, src.height],
+    };
+
+    // The picture holds still at its own size inside the group that moves, so every drawing of one file can share it.
+    const zoomed = `${key}/zoom`;
+    note(ctx.notes, zoomed, { origin: "own" }, "group");
+
+    const moving: GroupNode = {
+      kind: "group",
+      key: zoomed,
+      box: natural,
       at: animated(
         together([zoom, focus]).map((z, [fx, fy]): Vec => [
           (width - bw * z) * fx,
@@ -1341,12 +1375,14 @@ const picture = (ctx: Ctx, props: PictureProps, key: string, timing: Timing): Sc
         true,
       ),
       origin: [0, 0],
-      layers: [{ ...IDLE, scale: animated(zoom, pair, timing, mixVec, `zoom on ${where}`) }],
+      layers: [
+        {
+          ...IDLE,
+          scale: animated(zoom, (z): Vec => [z * sx, z * sy], timing, mixVec, `zoom on ${where}`),
+        },
+      ],
       effects: [],
-      kind: "picture",
-      size: [bw, bh],
-      href: src.href,
-      natural: [src.width, src.height],
+      children: [image],
     };
 
     return {
@@ -1363,7 +1399,7 @@ const picture = (ctx: Ctx, props: PictureProps, key: string, timing: Timing): Sc
           layers: [],
           effects: [],
           clip: outlineOf(rect(width, height)),
-          children: [image],
+          children: [moving],
         },
       ],
     };
@@ -1829,7 +1865,7 @@ const lowered = (
         ...((el.layout || pins || sized) && {
           authored: {
             ...(el.layout && { layout: el.layout }),
-            ...(pins && { pinned: true }),
+            ...(pins && { pinned: shareOf(el.props.anchor) }),
             ...(sized && {
               size: {
                 ...(el.props.width !== undefined && { width: el.props.width }),

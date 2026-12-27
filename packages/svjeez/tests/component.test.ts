@@ -712,7 +712,7 @@ describe('ref("id")', () => {
     expect(thrown(() => ref("a//b")).problem).toContain("ref() needs an id");
   });
 
-  test("ref(id) can't be given to a node as ref={…}", () => {
+  test("ref(id) can't be given to a node as its ref", () => {
     const error = thrown(() =>
       made(() => shape({ ref: ref("x"), geometry: rect(2, 2), fill: "#000000" })),
     );

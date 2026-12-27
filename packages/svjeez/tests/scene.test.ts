@@ -478,7 +478,7 @@ describe("motion layers", () => {
     })();
 
     expect(error).toBeInstanceOf(SceneError);
-    expect(error).toHaveProperty("fix", expect.stringContaining("motion={{ opacity: track(0)"));
+    expect(error).toHaveProperty("fix", expect.stringContaining("motion: { opacity: track(0)"));
   });
 
   test("an outer layer's offset is not scaled by what is inside it", () => {

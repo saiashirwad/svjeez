@@ -1,4 +1,9 @@
-import type { JsxSource } from "../author/sources";
+/** A line of the author's own code, read from a stack trace. */
+export interface CallSite {
+  readonly fileName?: string;
+  readonly lineNumber: number;
+  readonly columnNumber?: number;
+}
 
 const TRACE: unique symbol = Symbol.for("svjeez.sources");
 
@@ -33,7 +38,7 @@ const pathOf = (raw: string): string =>
 
 const slash = (path: string): string => path.replaceAll("\\", "/");
 
-export const caller = (): JsxSource | undefined => {
+export const caller = (): CallSite | undefined => {
   if (!scope[TRACE]?.within) {
     return undefined;
   }
@@ -45,10 +50,10 @@ export const caller = (): JsxSource | undefined => {
   return frameIn(stack);
 };
 
-export const thrownFrom = (error: Error): JsxSource | undefined =>
+export const thrownFrom = (error: Error): CallSite | undefined =>
   error.stack ? frameIn(error.stack) : undefined;
 
-const frameIn = (stack: string): JsxSource | undefined => {
+const frameIn = (stack: string): CallSite | undefined => {
   const directory = scope[TRACE]?.within;
 
   if (!directory) {

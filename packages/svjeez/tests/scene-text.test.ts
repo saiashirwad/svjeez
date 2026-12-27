@@ -119,7 +119,7 @@ describe("faces", () => {
     expect(() =>
       made(() => text({ key: "t", font: regular, weight: 700, size: 10, fill: "#000000" }, "x")),
     ).toThrow(
-      'Only Space Mono 400 is loaded. To use Space Mono 700, load it as well: font={await google.family("Space Mono", [{ weight: 400 }, { weight: 700 }])}',
+      'Only Space Mono 400 is loaded. To use Space Mono 700, load it as well: font: await google.family("Space Mono", [{ weight: 400 }, { weight: 700 }])',
     );
 
     expect(() =>

@@ -853,7 +853,7 @@ describe("errors say what to write", () => {
         }),
       ),
     ).toThrow(
-      'anchor="baseline" on shape() "s" names a baseline, which only a text() has. Use a place on the box, such as "bottom".',
+      'anchor: "baseline" on shape() "s" names a baseline, which only a text() has. Use a place on the box, such as "bottom".',
     );
     expect(() => made(() => group({ key: "g", at: [10, 10], anchor: "center" }))).toThrow(
       'anchor on group() "g" names a point of its box, but the box is empty: it draws nothing at rest. Drop anchor and place it by at alone.',

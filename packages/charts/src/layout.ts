@@ -147,7 +147,7 @@ const verticalLayout = (
   if (!(width > 0) || !(height > 0) || !Number.isFinite(width + height)) {
     fail(
       `size is [${width}, ${height}].`,
-      "Give the plot area a positive width and height: size={[380, 260]}.",
+      "Give the plot area a positive width and height: size: [380, 260].",
     );
   }
 
@@ -356,7 +356,7 @@ export const layoutOf = (
   if (!(width > 0) || !(height > 0) || !Number.isFinite(width + height)) {
     fail(
       `size is [${width}, ${height}].`,
-      "Give the plot area a positive width and height: size={[380, 260]}.",
+      "Give the plot area a positive width and height: size: [380, 260].",
     );
   }
 

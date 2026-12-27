@@ -52,7 +52,7 @@ export interface TextLayout<S = Font> {
   readonly cuts: ReadonlyArray<number>;
 }
 
-const SHARE: Readonly<Record<TextAlign, number>> = { start: 0, center: 0.5, end: 1 };
+export const SHARE: Readonly<Record<TextAlign, number>> = { start: 0, center: 0.5, end: 1 };
 
 const isBlank = (text: string): boolean => /^\s+$/.test(text);
 

@@ -557,7 +557,7 @@ export class Font {
   }
 
   toString(): never {
-    throw new SceneError("A font is not a string. Pass it as fontFamily={font}.");
+    throw new SceneError("A font is not a string. Pass it whole, as in text({ font: mono }, ...).");
   }
 }
 
@@ -594,7 +594,9 @@ export class FontFamily {
   }
 
   toString(): never {
-    throw new SceneError("A font family is not a string. Pass it as fontFamily={family}.");
+    throw new SceneError(
+      "A font family is not a string. Pass it whole, as in text({ font: geist }, ...).",
+    );
   }
 }
 

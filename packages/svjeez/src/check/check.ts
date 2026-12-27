@@ -551,7 +551,7 @@ const visibleAtZero = (
           element,
           [0],
           `${name(element)} shows from 0s, cuts to hidden at ${at(cut)}s, and comes straight back in by ${at(rise)}s.`,
-          "Start it hidden, as in opacity={track(0).to(1, span(…))}, or bring it in with enter().",
+          "Start it hidden, as in opacity: track(0).to(1, span(…)), or bring it in with enter().",
         ),
       ];
     }

@@ -146,8 +146,8 @@ export class Ref {
 }
 
 /**
- * A name for one node, to anchor to it. `ref()` is anonymous: give it to one node as ref={…}. `ref("id")` names the node
- * written with that id, found from inside a component by its scoped id (`ref("note")` in <NoteCard id="card1"> is
+ * A name for one node, to anchor to it. `ref()` is anonymous: give it to one node as its `ref`. `ref("id")` names the node
+ * written with that id, found from inside a component by its scoped id (`ref("note")` in `NoteCard({ id: "card1" })` is
  * `card1/note`), and from anywhere by its full path: `ref("card1/note")`.
  */
 export const ref = (id?: string): Ref => {

@@ -56,6 +56,23 @@ const isName = (
   value: TextAnchorPlace | undefined,
 ): value is Exclude<TextAnchorPlace, ReadonlyArray<number>> => typeof value === "string";
 
+/** Whether an anchor names a point of a text's baseline, which its stroke does not move, as its default does. */
+export const isOnBaseline = (anchor: TextAnchorPlace | undefined): boolean =>
+  anchor === undefined || (isName(anchor) && (anchor === "origin" || isBaseline(anchor)));
+
+/** Where on its box an anchor is, from [0, 0] at the top left to [1, 1] at the bottom right. A baseline counts only across. */
+export const shareOf = (anchor: TextAnchorPlace | undefined): Vec => {
+  if (anchor === undefined || anchor === "origin") {
+    return [0, 0];
+  }
+
+  if (!isName(anchor)) {
+    return [anchor[0], anchor[1]];
+  }
+
+  return isBaseline(anchor) ? [BASELINE[anchor], 0] : PLACES[anchor];
+};
+
 export const pinned = (
   anchor: TextAnchorPlace | undefined,
   box: Box,
@@ -76,7 +93,7 @@ export const pinned = (
 
   if (along !== undefined && baseline === undefined) {
     throw new SceneError(
-      `anchor="${String(anchor)}" on ${where} names a baseline, which only a text() has. Use a place on the box, such as "bottom".`,
+      `anchor: "${String(anchor)}" on ${where} names a baseline, which only a text() has. Use a place on the box, such as "bottom".`,
     );
   }
 

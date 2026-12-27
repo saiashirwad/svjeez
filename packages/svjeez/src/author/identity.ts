@@ -1,5 +1,5 @@
-import type { JsxSource } from "./sources";
 import { caller } from "../svg/traced";
+import type { CallSite } from "../svg/traced";
 import type { SceneNode, Source } from "../model/ir";
 import type { SceneElement } from "./nodes";
 import { SceneError } from "../model/scene-error";
@@ -9,7 +9,7 @@ const written = new WeakMap<SceneElement, Source>();
 const components = new WeakMap<SceneElement, string>();
 const lists = new WeakMap<SceneElement, string>();
 
-export const sourceFrom = (source: JsxSource): Source => ({
+export const sourceFrom = (source: CallSite): Source => ({
   file: source.fileName ?? "",
   line: source.lineNumber,
   ...(source.columnNumber !== undefined && { column: source.columnNumber }),
@@ -17,7 +17,7 @@ export const sourceFrom = (source: JsxSource): Source => ({
 
 export const remember = <E extends SceneElement>(
   element: E,
-  source: JsxSource | undefined,
+  source: CallSite | undefined,
   component?: string,
 ): E => {
   if (source && !written.has(element)) {
@@ -123,7 +123,7 @@ export const keyText = (key: string | number, source: Source | undefined): strin
 
   throw new SceneError(
     `A key is a string or a number, got ${String(key)}.`,
-    'Write key="name" or key={index}.',
+    'Write key: "name" or key: index.',
     { ...(source && { source }) },
   );
 };

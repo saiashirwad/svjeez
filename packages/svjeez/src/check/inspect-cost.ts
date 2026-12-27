@@ -1,4 +1,3 @@
-import { basename } from "node:path";
 import { boundsOfPoints, boxCorners } from "../model/geometry";
 import { culledOf, merged, outside } from "../model/dark";
 import type { Animated, Box, Effect, SceneNode, Source, Vec } from "../model/ir";
@@ -576,7 +575,7 @@ const where = (survey: Survey, node: SceneNode): string => {
     .map((each) => survey.sources.get(each.key) ?? each.source)
     .find((found) => found !== undefined);
 
-  return source ? ` at ${basename(source.file)}:${source.line}` : "";
+  return source ? ` at ${source.file.replace(/^.*[\\/]/, "")}:${source.line}` : "";
 };
 
 /** What a cause says in a message, and what to change. */
