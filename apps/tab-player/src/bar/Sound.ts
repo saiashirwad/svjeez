@@ -1,0 +1,82 @@
+import type { Html } from "@effect/ui/html";
+import { Number as Num } from "effect";
+import type { SourceName } from "../../model/sound.ts";
+import { TabPlayerMessage } from "../app/state.ts";
+import type { TabPlayerModel } from "../app/state.ts";
+import { BandSection } from "./Band.ts";
+import { stepOf } from "../ui/keys.ts";
+
+type H = Html.H<TabPlayerMessage>;
+
+const SOURCES: ReadonlyArray<{ readonly name: SourceName; readonly label: string }> = [
+  { name: "tab", label: "Tab" },
+  { name: "backing", label: "Backing" },
+  { name: "click", label: "Click" },
+];
+
+/** A source's row: its switch, its name and its volume. */
+const Row = (h: H, model: TabPlayerModel, { name, label }: (typeof SOURCES)[number]) => {
+  const { on, volume } = model.sound[name];
+  const percent = Math.round(volume * 100);
+  const nudge = (by: number) =>
+    TabPlayerMessage.MovedSoundVolume({
+      source: name,
+      volume: Num.clamp(volume + by, { minimum: 0, maximum: 1 }),
+    });
+
+  return h.div
+    .class("mix-row")
+    .key(name)
+    .children(
+      h.button
+        .class("switch")
+        .attrs({ type: "button", role: "switch", "aria-checked": String(on), "aria-label": label })
+        .on("click", TabPlayerMessage.ToggledSoundSource({ source: name })),
+      h.span.class(on ? "" : "muted").children(label),
+      h.input
+        .class("slider")
+        .attrs({
+          type: "range",
+          "aria-label": `${label} volume`,
+          min: "0",
+          max: "100",
+          step: "1",
+          disabled: on ? undefined : "",
+          style: `--share: ${percent}%`,
+        })
+        .value(String(percent))
+        .on("input", ({ value }) =>
+          TabPlayerMessage.MovedSoundVolume({ source: name, volume: Number(value) / 100 }),
+        )
+        // The arrow keys move the slider here, so the page's own arrow keys (beat stepping) don't also hear them.
+        .on(
+          "keydown",
+          ({ key, shift }) =>
+            stepOf(key) === 0 ? undefined : nudge(stepOf(key) * (shift ? 0.1 : 0.01)),
+          { preventDefault: true },
+        ),
+      h.span.class("val", "muted").children(String(percent)),
+    );
+};
+
+/** What is heard: each source's switch and volume, the band and a mute. */
+export const SoundMix = (h: H, model: TabPlayerModel) => {
+  const { sound } = model;
+
+  return h.div.class("side-mix").children(
+    h.div.class("mix").children(SOURCES.map((source) => Row(h, model, source))),
+    BandSection(h, model),
+    h.div.class("mix-row", "mute").children(
+      h.button
+        .class("switch")
+        .attrs({
+          type: "button",
+          role: "switch",
+          "aria-checked": String(sound.muted),
+          "aria-label": "Mute",
+        })
+        .on("click", TabPlayerMessage.ToggledSoundMute()),
+      h.span.children("Mute"),
+    ),
+  );
+};

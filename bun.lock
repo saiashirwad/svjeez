@@ -40,6 +40,7 @@
     "apps/tab-player": {
       "name": "tab-player",
       "dependencies": {
+        "@effect/platform-bun": "^4.1.4",
         "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@4ac356c",
         "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@4ac356c",
         "@svjeez/tab": "workspace:*",

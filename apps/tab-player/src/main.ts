@@ -12,3 +12,19 @@ if (root === null) {
 const Main = BrowserHost.mount(App, {}, root).pipe(Layer.provide(FetchHttpClient.layer));
 
 Layer.launch(Main).pipe(Effect.runFork);
+
+// A .txt, .tab or exported .json dropped on the page is imported: its text goes to the library, as an event it listens to.
+addEventListener("dragover", (event) => event.preventDefault());
+addEventListener("drop", (event: DragEvent) => {
+  event.preventDefault();
+  Promise.all(
+    [...(event.dataTransfer?.files ?? [])].flatMap((file) =>
+      /\.(txt|tab|json)$/i.test(file.name)
+        ? [file.text().then((text) => ({ name: file.name, text }))]
+        : [],
+    ),
+  ).then(
+    (files) => document.dispatchEvent(new CustomEvent("tab-player:dropped", { detail: files })),
+    () => undefined,
+  );
+});

@@ -52,6 +52,12 @@ describe("chord symbols and keys", () => {
     expect(chordNamed("Bbmaj7").tones).toEqual([10, 2, 5, 9]);
     expect(chordNamed("Amin")).toMatchObject({ quality: "m" });
     expect(() => chordNamed("H7")).toThrow("not a chord symbol");
+    expect(chordNamed("Dmaj7#11")).toMatchObject({ quality: "maj7", tensions: [8] });
+    expect(chordNamed("Bm11")).toMatchObject({ quality: "m7", tensions: [1, 4] });
+    expect(chordNamed("A7(#9,b13)")).toMatchObject({ quality: "7", tensions: [0, 5] });
+    expect(chordNamed("Galt").tensions).toEqual([8, 10, 1, 3]);
+    expect(chordNamed("E11")).toMatchObject({ quality: "7sus4", tensions: [6] });
+    expect(() => chordNamed("Cmaj7b")).toThrow("not a chord symbol");
     expect(keyNamed("F#m")).toMatchObject({ tonic: 6, minor: true });
     expect(scaleDegreeOf(60, keyNamed("Am"))).toBe("b3");
   });

@@ -1,6 +1,7 @@
 import { Command, UiSchema } from "@effect/ui";
 import type { PlayerState, TabPlayer } from "@svjeez/tab/page";
-import { Context, Effect, Layer, PubSub, Schema, Stream } from "effect";
+import { Context, Effect, Layer, Option, PubSub, Schema, Stream } from "effect";
+import { TabPlayerMessage } from "../app/state.ts";
 
 const Span = Schema.Tuple([Schema.Finite, Schema.Finite]);
 
@@ -32,6 +33,7 @@ const noop = () => {};
 export const Control = UiSchema.TaggedEnum({
   Play: {},
   Toggle: {},
+  Pause: {},
   Seek: { time: Schema.Finite },
   PlayFrom: { time: Schema.Finite },
   Step: { by: Schema.Finite },
@@ -50,6 +52,8 @@ const apply = (player: TabPlayer, control: Control) => {
       return player.play();
     case "Toggle":
       return player.toggle();
+    case "Pause":
+      return player.pause();
     case "Seek":
       return player.seek(control.time);
     case "PlayFrom":
@@ -152,5 +156,27 @@ export class ControlPlayer extends Command.Service<ControlPlayer>()("playback/Co
   );
 }
 
-/** `Playback` and the Command that drives it, sharing one player. */
-export const PlaybackLive = Layer.provideMerge(ControlPlayer.layer, Playback.layer);
+/** Reads the beat the cursor is on and asks to vamp on its chord. */
+export class VampAtCursor extends Command.Service<VampAtCursor>()("playback/VampAtCursor", {
+  args: {},
+  success: TabPlayerMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const playback = yield* Playback;
+
+      return () =>
+        Stream.runHead(playback.changes).pipe(
+          Effect.map((head) =>
+            TabPlayerMessage.ClickedChord({ beat: Option.getOrUndefined(head)?.beat?.index ?? 0 }),
+          ),
+        );
+    }),
+  );
+}
+
+/** `Playback` and the Commands that drive it, sharing one player. */
+export const PlaybackLive = Layer.provideMerge(
+  Layer.mergeAll(ControlPlayer.layer, VampAtCursor.layer),
+  Playback.layer,
+);

@@ -73,19 +73,19 @@ export const beatsIn = (score: Score, range: BeatRange): ReadonlyArray<Beat> =>
  * group of beats (`groups`), measure i's selected beats become group i; otherwise everything lands in the range's first
  * measure. Measures left with no beats are removed.
  */
-const splice = (
-  score: Score,
-  range: BeatRange,
-  groups: ReadonlyArray<ReadonlyArray<Beat>>,
-): Edited => {
+const splice = (score: Score, range: BeatRange, groups: ReadonlyArray<Measure>): Edited => {
   checkRange(score, range);
   const flat = flatten(score);
   const touched = [...new Set(flat.slice(range.from, range.to + 1).map(({ measure }) => measure))];
-  const perMeasure = groups.length === touched.length ? groups : [groups.flat()];
+  const perMeasure =
+    groups.length === touched.length ? groups : [{ beats: groups.flatMap((group) => group.beats) }];
   const placed = new Map(perMeasure.map((group, i) => [touched[i], group]));
   let index = 0;
 
-  const measures = score.measures.flatMap(({ beats }, m): ReadonlyArray<Measure> => {
+  const measures = score.measures.flatMap((measure, m): ReadonlyArray<Measure> => {
+    const { beats } = measure;
+    const group = placed.get(m);
+    const width = group?.width ?? measure.width;
     const kept: Array<Beat> = [];
     let wrote = false;
 
@@ -96,14 +96,14 @@ const splice = (
       if (!inside) {
         kept.push(beat);
       } else if (!wrote) {
-        kept.push(...(placed.get(m) ?? []));
+        kept.push(...(group?.beats ?? []));
         wrote = true;
       }
     }
 
-    return kept.length > 0 ? [{ beats: kept }] : [];
+    return kept.length > 0 ? [{ beats: kept, ...(width !== undefined && { width }) }] : [];
   });
-  const written = perMeasure.reduce((sum, group) => sum + group.length, 0);
+  const written = perMeasure.reduce((sum, group) => sum + group.beats.length, 0);
 
   return {
     score: keepHarmony({ measures }, range.from + written, harmonyAt(score, range.to + 1)),
@@ -124,8 +124,9 @@ const keepHarmony = (score: Score, index: number, was: Harmony): Score => {
   }
 
   return {
-    measures: score.measures.map(({ beats }) => ({
-      beats: beats.map((beat) => {
+    measures: score.measures.map((measure) => ({
+      ...measure,
+      beats: measure.beats.map((beat) => {
         if (at++ !== index) {
           return beat;
         }
@@ -155,7 +156,7 @@ export const replaceBeats = (
   const old = flatten(score).slice(range.from, range.to + 1);
 
   if (beats.length !== old.length) {
-    return splice(score, range, [beats]);
+    return splice(score, range, [{ beats }]);
   }
   const groups: Array<Array<Beat>> = [];
   let last: number | undefined;
@@ -172,7 +173,11 @@ export const replaceBeats = (
     }
   }
 
-  return splice(score, range, groups);
+  return splice(
+    score,
+    range,
+    groups.map((group) => ({ beats: group })),
+  );
 };
 
 /**
@@ -181,22 +186,25 @@ export const replaceBeats = (
  */
 export const replaceText = (score: Score, range: BeatRange, text: string): Edited => {
   const context = harmonyAt(score, range.from);
-  const groups = parse(text).measures.map(({ beats }, m) =>
+  const groups = parse(text).measures.map((measure, m) =>
     m === 0
-      ? beats.map((beat, i): Beat => {
-          if (i > 0) {
-            return beat;
-          }
-          // Text from `select()` opens by restating the harmony it starts in; writing it back shouldn't mark it again.
-          const { chord, key, ...bare } = beat;
+      ? {
+          ...measure,
+          beats: measure.beats.map((beat, i): Beat => {
+            if (i > 0) {
+              return beat;
+            }
+            // Text from `select()` opens by restating the harmony it starts in; writing it back shouldn't mark it again.
+            const { chord, key, ...bare } = beat;
 
-          return {
-            ...bare,
-            ...(chord !== undefined && chord !== context.chord && { chord }),
-            ...(key !== undefined && key !== context.key && { key }),
-          };
-        })
-      : beats,
+            return {
+              ...bare,
+              ...(chord !== undefined && chord !== context.chord && { chord }),
+              ...(key !== undefined && key !== context.key && { key }),
+            };
+          }),
+        }
+      : measure,
   );
 
   return splice(score, range, groups);

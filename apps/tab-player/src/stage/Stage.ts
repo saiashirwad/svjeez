@@ -1,35 +1,73 @@
 import { Mount } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
-import { areasOf, beatNear, rangeOf } from "@svjeez/tab";
+import { areasOf, beatNear, parse, rangeOf } from "@svjeez/tab";
 import type { BeatRange as Range, Timeline } from "@svjeez/tab";
 import { overlay, pointIn, rowPlayer } from "@svjeez/tab/page";
 import type { Overlay, TabPlayer } from "@svjeez/tab/page";
-import { Effect, Queue, Schema, Stream } from "effect";
-import { bindings } from "./bindings.ts";
+import { Effect, Queue, Result, Schema, Stream } from "effect";
 import { Drawing } from "../queries/DrawTab.ts";
 import type { Row } from "../doc/render.ts";
 import { BeatRange } from "../doc/layers.ts";
+import { drawMarks, noteNear, NoteMark } from "./notes.ts";
+import type { NoteAt } from "./notes.ts";
 import { Playback } from "./playback.ts";
+import { Sound } from "../audio/Sound.ts";
+import { songOf } from "../audio/song.ts";
+import { chordAt } from "../audio/vamp.ts";
 import { targetAt } from "../menu/targets.ts";
+import type { Bracket } from "../study/StudyShapes.ts";
 
-/** What happened on the tab: a drawing went in, a drag selected beats, or a right click picked what a menu acts on. */
+/**
+ * What happened on the tab: a drawing went in, a drag selected beats, a click put the cursor somewhere (and let go of
+ * the selection), or a right click picked what a menu acts on.
+ */
 export type TabFact =
   | { readonly _tag: "Drew" }
   | { readonly _tag: "Selected"; readonly range: Range }
+  | { readonly _tag: "Clicked" }
+  | { readonly _tag: "ChordClicked"; readonly beat: number }
+  /** A measure's expand icon or a double click on it asks for the study view; `measure` counts from 0. */
+  | { readonly _tag: "StudyAsked"; readonly measure: number }
+  /** The pointer is over a note, or has left them; the beat counts across the piece from 0. */
+  | { readonly _tag: "NoteHovered"; readonly note: NoteAt | null }
+  /** A click landed on a note. */
+  | { readonly _tag: "NoteClicked"; readonly note: NoteAt }
   | { readonly _tag: "ContextClicked"; readonly range: Range | null };
 
 const TabArgs = {
   drawing: Drawing,
+  /** The score and tuning the page holds, which the sound is made from. */
+  score: Schema.String,
+  tuning: Schema.Array(Schema.String),
   selection: Schema.NullOr(BeatRange),
+  /** The beat of the chord symbol being vamped on, which is drawn lit. */
+  vamp: Schema.NullOr(Schema.Finite),
+  /** Notes lit over the tab by the sidebar's Harmony tab. */
+  marks: Schema.Array(NoteMark),
+  /** The brackets of the Positions layer, over the staff, in the drawing's coordinates. */
+  brackets: Schema.Array(
+    Schema.Struct({
+      index: Schema.Int,
+      row: Schema.Int,
+      numeral: Schema.String,
+      left: Schema.Finite,
+      right: Schema.Finite,
+      top: Schema.Finite,
+    }),
+  ),
   color: Schema.String,
   opacity: Schema.Finite,
 };
 
 type TabArgs = Schema.Struct.Type<typeof TabArgs>;
 
-type Gesture = { kind: "scrub"; resume: boolean } | { kind: "select"; anchor: number };
+/** A press waits to see whether it is a click (the cursor goes there) or a drag (it selects from its beat). */
+type Gesture = { kind: "press"; anchor: number } | { kind: "select"; anchor: number };
 
-/** Keeps the window scrolled so line `line` of the tab is on screen, under the sticky bar. */
+/**
+ * Scrolls the window so line `line` of the tab sits in the middle of what the fretboard and the footer leave visible.
+ * A line taller than that space starts at its top.
+ */
 const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
   const extent = timeline.lines[line];
 
@@ -38,15 +76,15 @@ const follow = (svg: SVGSVGElement, timeline: Timeline, line: number) => {
   }
   const box = svg.getBoundingClientRect();
   const scale = box.height / svg.viewBox.baseVal.height;
-  const bar = document.querySelector(".bar")?.getBoundingClientRect().height ?? 0;
-  const top = box.top + extent.top * scale - bar - 16;
-  const bottom = box.top + extent.bottom * scale + 16;
+  const covered = 0;
+  const floor =
+    document.querySelector(".bar-map")?.getBoundingClientRect().top ?? window.innerHeight;
+  const top = box.top + extent.top * scale;
+  const height = (extent.bottom - extent.top) * scale;
+  const room = floor - covered;
+  const target = height > room ? covered + 16 : covered + (room - height) / 2;
 
-  if (top < 0) {
-    window.scrollBy({ top, behavior: "smooth" });
-  } else if (bottom > window.innerHeight) {
-    window.scrollBy({ top: bottom - window.innerHeight, behavior: "smooth" });
-  }
+  window.scrollBy({ top: top - target, behavior: "smooth" });
 };
 
 interface Shown {
@@ -66,7 +104,7 @@ const SVG = "http://www.w3.org/2000/svg";
  * when they are on screen or near it, otherwise when they scroll near or the page is idle. Off-screen rows skip layout
  * and paint.
  */
-const stackIn = (node: HTMLElement) => {
+export const stackIn = (node: HTMLElement) => {
   const stack = document.createElement("div");
   const under = document.createElementNS(SVG, "svg");
   const rows = document.createElement("div");
@@ -203,19 +241,73 @@ const playDrawing = (
     player.play();
   }
   let followed = "";
-  const unfollow = player.subscribe(({ playing, beat }) => {
+  // While it plays, the chord symbol in effect is lit; one on a row not drawn yet lights from the next beat.
+  const written = Result.getOrElse(
+    Result.try(() => parse(args.score).measures.flatMap((measure) => measure.beats)),
+    () => [],
+  );
+  let lit: Element | undefined;
+  let measure: number | undefined;
+  const stop = player.subscribe(({ playing, beat }) => {
     const key = `${playing}:${beat?.line}`;
 
     if (key !== followed && playing && beat) {
       follow(stack.over, timeline, beat.line);
     }
     followed = key;
+    const chord = playing && beat ? chordAt(written, beat.index) : undefined;
+    const id = chord && chordIdOf(timeline, chord.beat);
+    const symbol = (id && stack.rows.querySelector(`[data-svz-id="${id}"]`)) || undefined;
+
+    // The shade moves to a new measure by fading in there.
+    if (beat && beat.measure !== measure) {
+      stack.under.querySelector("rect")?.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 160,
+        easing: "ease-out",
+      });
+    }
+    measure = beat?.measure;
+
+    if (symbol !== lit) {
+      lit?.classList.remove("playing");
+      symbol?.classList.add("playing");
+      lit = symbol;
+    }
   });
+  const unfollow = () => {
+    stop();
+    lit?.classList.remove("playing");
+  };
 
   return { svg: stack.over, player, unfollow };
 };
 
-/** Drag to scrub, the select gesture to mark beats, and a right click to say what the menu acts on. */
+/** The id a beat's chord symbol is drawn with: its measure, and its place among the measure's beats. */
+const chordIdOf = (timeline: Timeline, beat: number) => {
+  const at = timeline.beats[beat];
+  const first = at && timeline.beats.find((candidate) => candidate.measure === at.measure);
+
+  return at && first ? `chord.${at.measure}.${beat - first.index}` : undefined;
+};
+
+/** Where the tab's measure icon sits over a measure: above its staff, at its right end. */
+const ICON = 22;
+
+/** The measure under a point of the drawing, a little above and below its staff too, where chord symbols sit. */
+const measureAt = (timeline: Timeline, [x, y]: readonly [number, number]) =>
+  timeline.measures.find((measure) => {
+    const line = timeline.lines[measure.line];
+
+    return (
+      line !== undefined &&
+      x >= measure.left &&
+      x <= measure.right &&
+      y >= line.top - 2 * ICON &&
+      y <= line.bottom + ICON
+    );
+  });
+
+/** A press on a chord symbol vamps on it, a drag selects beats, a click puts the cursor there, and a right click says what the menu acts on. */
 const listen = (
   node: HTMLElement,
   latest: () => Shown | undefined,
@@ -241,52 +333,133 @@ const listen = (
   const down = (event: PointerEvent) => {
     // A right click, or a control click on a Mac, opens the menu instead.
     const hit = event.button !== 0 || event.ctrlKey ? undefined : pointOf(event);
+    const symbol =
+      hit &&
+      document
+        .elementsFromPoint(event.clientX, event.clientY)
+        .map((element) => element.closest("[data-svz-id^='chord.']"))
+        .find((found) => found !== null)
+        ?.getAttribute("data-svz-id");
 
-    if (!hit) {
+    if (hit && symbol) {
+      const { timeline } = hit.shown.args.drawing;
+      const [, measure, at] = symbol.split(".").map(Number);
+      const beat = timeline.beats.filter((candidate) => candidate.measure === measure)[at ?? 0];
+
+      if (beat) {
+        report({ _tag: "ChordClicked", beat: beat.index });
+      }
+
+      return;
+    }
+    const beat = hit && beatNear(hit.shown.args.drawing.timeline, hit.at);
+
+    if (!hit || !beat) {
       return;
     }
     node.setPointerCapture(event.pointerId);
+    const current = hit.shown.args.selection;
 
-    if (bindings.select(event)) {
-      const anchor = beatNear(hit.shown.args.drawing.timeline, hit.at);
-
-      if (anchor) {
-        gesture = { kind: "select", anchor: anchor.index };
-        report({ _tag: "Selected", range: rangeOf(anchor.index, anchor.index) });
-      }
-
-      return;
+    // Shift grows the selection to the beat; otherwise a drag from here selects.
+    if (event.shiftKey && current) {
+      gesture = { kind: "select", anchor: current.from };
+      report({ _tag: "Selected", range: rangeOf(current.from, beat.index) });
+    } else {
+      gesture = { kind: "press", anchor: beat.index };
     }
-    const { player } = hit.shown;
-    gesture = { kind: "scrub", resume: player.state.playing };
-    player.pause();
-    player.scrub(hit.at);
   };
   const move = (event: PointerEvent) => {
     const hit = gesture && pointOf(event);
+    const near = hit && beatNear(hit.shown.args.drawing.timeline, hit.at);
 
-    if (!gesture || !hit) {
+    if (!gesture || !near || (gesture.kind === "press" && near.index === gesture.anchor)) {
       return;
     }
-    if (gesture.kind === "scrub") {
-      hit.shown.player.scrub(hit.at);
-    } else {
-      const near = beatNear(hit.shown.args.drawing.timeline, hit.at);
-
-      if (near) {
-        report({ _tag: "Selected", range: rangeOf(gesture.anchor, near.index) });
-      }
-    }
+    gesture = { kind: "select", anchor: gesture.anchor };
+    report({ _tag: "Selected", range: rangeOf(gesture.anchor, near.index) });
   };
-  const up = () => {
-    if (gesture?.kind === "scrub" && gesture.resume) {
-      latest()?.player.play();
+  const up = (event: PointerEvent) => {
+    const hit = gesture?.kind === "press" ? pointOf(event) : undefined;
+
+    if (hit) {
+      hit.shown.player.scrub(hit.at);
+      report({ _tag: "Clicked" });
+      const note = noteNear(hit.shown.args.drawing.timeline, hit.shown.args.tuning.length, hit.at);
+
+      if (note) {
+        report({ _tag: "NoteClicked", note });
+      }
     }
     gesture = undefined;
   };
   const cancel = () => {
     gesture = undefined;
   };
+  // The measure under the pointer shows an expand icon at its top right; it and a double click open the study view.
+  const stack = node.querySelector(".stack");
+  const study = document.createElement("button");
+  let hovered: number | undefined;
+  study.className = "study-open";
+  study.hidden = true;
+  study.type = "button";
+  study.title = "Study this measure";
+  study.setAttribute("aria-label", "Study this measure");
+  study.innerHTML =
+    '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9"/></svg>';
+  stack?.append(study);
+  let over: NoteAt | undefined;
+  const hover = (event: PointerEvent) => {
+    const hit = pointOf(event);
+    const note =
+      hit && noteNear(hit.shown.args.drawing.timeline, hit.shown.args.tuning.length, hit.at);
+
+    if (note?.beat !== over?.beat || note?.string !== over?.string) {
+      over = note;
+      report({ _tag: "NoteHovered", note: note ?? null });
+    }
+    const { drawing } = hit?.shown.args ?? {};
+    const measure = hit && drawing && measureAt(drawing.timeline, hit.at);
+    const line = measure && drawing?.timeline.lines[measure.line];
+    hovered = measure?.index;
+
+    if (!measure || !line || !drawing || !stack) {
+      study.hidden = true;
+
+      return;
+    }
+    const scale = stack.getBoundingClientRect().width / drawing.width;
+    study.style.left = `${(measure.right - ICON - 2) * scale}px`;
+    study.style.top = `${(line.top - ICON) * scale}px`;
+    study.hidden = false;
+  };
+  const leave = () => {
+    study.hidden = true;
+
+    if (over) {
+      over = undefined;
+      report({ _tag: "NoteHovered", note: null });
+    }
+  };
+  const ask = () => {
+    if (hovered !== undefined) {
+      report({ _tag: "StudyAsked", measure: hovered });
+    }
+  };
+  const doubleClick = (event: MouseEvent) => {
+    const hit = pointOf(event);
+    const measure = hit && measureAt(hit.shown.args.drawing.timeline, hit.at);
+
+    if (measure) {
+      report({ _tag: "StudyAsked", measure: measure.index });
+    }
+  };
+  // A press on the icon is not a press on the tab.
+  study.addEventListener("pointerdown", (event) => event.stopPropagation());
+  study.addEventListener("pointerup", (event) => event.stopPropagation());
+  study.addEventListener("click", ask);
+  node.addEventListener("pointermove", hover);
+  node.addEventListener("pointerleave", leave);
+  node.addEventListener("dblclick", doubleClick);
   node.addEventListener("contextmenu", context);
   node.addEventListener("pointerdown", down);
   node.addEventListener("pointermove", move);
@@ -294,6 +467,10 @@ const listen = (
   node.addEventListener("pointercancel", cancel);
 
   return () => {
+    study.remove();
+    node.removeEventListener("pointermove", hover);
+    node.removeEventListener("pointerleave", leave);
+    node.removeEventListener("dblclick", doubleClick);
     node.removeEventListener("contextmenu", context);
     node.removeEventListener("pointerdown", down);
     node.removeEventListener("pointermove", move);
@@ -313,12 +490,26 @@ export const AttachTab = Mount.makeStream(
     Stream.unwrap(
       Effect.gen(function* () {
         const playback = yield* Playback;
+        const sound = yield* Sound;
 
         return Stream.callback<TabFact>((queue) =>
           Effect.gen(function* () {
             let shown: Shown | undefined;
+            let heard = "";
             const stack = stackIn(node);
+            // The chord being vamped on is lit by a rule on its id, so it holds on rows drawn later.
+            const lit = document.createElement("style");
+            node.append(lit);
             const marks = overlay(stack.over);
+            // The Positions layer's brackets: "V ———┐" over each shape's notes, in the room above the staff.
+            const positions = document.createElementNS(SVG, "g");
+            positions.classList.add("positions");
+            positions.setAttribute("pointer-events", "none");
+            stack.over.append(positions);
+            // Notes the Harmony tab lights, as rings; the pointer goes through them.
+            const lighted = document.createElementNS(SVG, "g");
+            lighted.setAttribute("pointer-events", "none");
+            stack.over.append(lighted);
             const stop = listen(
               node,
               () => shown,
@@ -343,10 +534,47 @@ export const AttachTab = Mount.makeStream(
                   stack.show(args.drawing);
                   shown = { args, marks, ...playDrawing(stack, args, shown?.player) };
                   yield* playback.attach(shown.player);
+                  // The sound follows the score: a new look or width of the same tab doesn't restart it, and a
+                  // score the drawing hasn't caught up with is left for the drawing that does.
+                  const key = JSON.stringify([args.score, args.tuning]);
+                  const song = yield* Effect.try(() =>
+                    songOf(args.drawing.timeline, parse(args.score), args.tuning),
+                  ).pipe(Effect.orElseSucceed(() => undefined));
+
+                  if (song && key !== heard) {
+                    heard = key;
+                    yield* sound.load(song);
+                  }
                   Queue.offerUnsafe(queue, { _tag: "Drew" });
                 } else {
                   shown = { ...shown, args };
                 }
+                positions.replaceChildren(
+                  ...args.brackets.map(({ numeral, left, right, top }) => {
+                    const bracket = document.createElementNS(SVG, "g");
+                    const label = document.createElementNS(SVG, "text");
+                    const line = document.createElementNS(SVG, "path");
+                    const y = top - 15;
+                    const end = Math.max(right, left + numeral.length * 8 + 12);
+                    label.textContent = numeral;
+                    label.setAttribute("x", String(left));
+                    label.setAttribute("y", String(y));
+                    label.setAttribute("dominant-baseline", "central");
+                    line.setAttribute(
+                      "d",
+                      `M${left + numeral.length * 8 + 4} ${y}H${end}V${y + 6}`,
+                    );
+                    bracket.append(label, line);
+
+                    return bracket;
+                  }),
+                );
+                drawMarks(lighted, args.drawing.timeline, args.tuning.length, args.marks);
+                const vamped =
+                  args.vamp === null ? undefined : chordIdOf(args.drawing.timeline, args.vamp);
+                lit.textContent = vamped
+                  ? `[data-svz-id="${vamped}"] > * { fill: var(--accent); opacity: 1; }`
+                  : "";
                 if (args.selection) {
                   shown.marks.draw(areasOf(args.drawing.timeline, args.selection, 10), {
                     fill: args.color,
@@ -396,7 +624,12 @@ export const Stage = <M>(
   h: Html.H<M>,
   options: {
     readonly drawing: Drawing | undefined;
+    readonly score: string;
+    readonly tuning: ReadonlyArray<string>;
     readonly selection: Range | null;
+    readonly vamp: number | null;
+    readonly marks: ReadonlyArray<NoteMark>;
+    readonly brackets: ReadonlyArray<Bracket>;
     readonly color: string;
     readonly opacity: number;
     readonly onFact: (fact: TabFact) => M;
@@ -409,7 +642,12 @@ export const Stage = <M>(
     ? host.onMount(
         AttachTab({
           drawing,
+          score: options.score,
+          tuning: options.tuning,
           selection: options.selection,
+          vamp: options.vamp,
+          marks: options.marks,
+          brackets: options.brackets,
           color: options.color,
           opacity: options.opacity,
         }).pipe(Mount.map(options.onFact)),

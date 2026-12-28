@@ -30,6 +30,7 @@ const SUFFIX = /^(?:[hp^]|s|~|b(\d*\.?\d+)?)/;
  * 7/3b 7/3b.5 5/2~   bend a full step or a half, vibrato
  * @Am7 @C/E @-       the chord in effect from the next beat on, drawn above the staff; @- ends it
  * @key:F#m           the key from the next beat on
+ * @width:1.5         anywhere in a measure: draw it 1.5 times as wide as it would be (1 or more)
  * # ...              a comment to the end of the line (a # inside a word, as in C#m, is not one)
  * ```
  */
@@ -49,6 +50,7 @@ export const parse = (source: string): Score => {
   // Markers wait for the beat they belong to.
   let chord: string | undefined;
   let key: string | undefined;
+  let width: number | undefined;
   const last = new Map<number, number | "x">();
 
   const where = () => `in measure ${measures.length + 1}`;
@@ -73,8 +75,14 @@ export const parse = (source: string): Score => {
 
   const close = () => {
     if (beats.length > 0) {
-      measures.push({ beats });
+      measures.push({ beats, ...(width !== undefined && { width }) });
       beats = [];
+      width = undefined;
+    } else if (width !== undefined) {
+      throw new SceneError(
+        `A @width: ${where()} has no beats to widen.`,
+        "Put @width: in a measure that has notes or rests.",
+      );
     }
   };
 
@@ -176,6 +184,16 @@ export const parse = (source: string): Score => {
         throw new SceneError(`A "}" ${where()} closes no tuplet.`, "Open one with 3{ first.");
       }
       tuplet = undefined;
+    } else if (token.startsWith("@width:")) {
+      const text = token.slice(7);
+
+      if (!/^\d+(\.\d+)?$/.test(text) || Number(text) < 1) {
+        throw new SceneError(
+          `"${token}" ${where()} is not a width.`,
+          "Write @width: and a number of 1 or more, like @width:1.5. A measure only grows.",
+        );
+      }
+      width = Number(text);
     } else if (token.startsWith("@key:")) {
       key = token.slice(5);
       checked(() => {

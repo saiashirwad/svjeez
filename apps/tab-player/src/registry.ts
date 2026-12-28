@@ -7,6 +7,8 @@ export interface Highlighter {
   readonly title: string;
   readonly description?: string;
   readonly notes: Highlight;
+  /** Marks the page draws over the score, in room it keeps above the staff, rather than on single notes. */
+  readonly overlay?: "positions";
 }
 
 type Files<T> = Record<string, { readonly default: T | ReadonlyArray<T> }>;
