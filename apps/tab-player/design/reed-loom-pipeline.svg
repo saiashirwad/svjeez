@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180" width="680" height="180" role="img" aria-label="Reed Loom compilation and O(visible) render pipeline">
+  <rect width="680" height="180" rx="10" fill="#111316" stroke="#2A2E36"/>
+  <text x="20" y="28" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="600" fill="#888D97" letter-spacing="0.06em">RUNTIME PIPELINE — O(VISIBLE BEATS) VIRTUALIZATION</text>
+
+  <!-- Step 1 -->
+  <rect x="20" y="50" width="142" height="92" rx="6" fill="#171A1F" stroke="#303641"/>
+  <text x="91" y="72" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#ECEAE4">Score &amp; Model</text>
+  <text x="91" y="92" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#888D97">tab text + tuning</text>
+  <text x="91" y="107" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#888D97">doc.layers stack</text>
+  <text x="91" y="122" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#52B59E">AgentBridge / Undo</text>
+
+  <!-- Arrow 1 -->
+  <line x1="162" y1="96" x2="188" y2="96" stroke="#DF7A32" stroke-width="1.5"/>
+  <polygon points="186,92 193,96 186,100" fill="#DF7A32"/>
+
+  <!-- Step 2 -->
+  <rect x="194" y="50" width="154" height="92" rx="6" fill="#171A1F" stroke="#303641"/>
+  <text x="271" y="72" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#DF7A32">buildLoomScore</text>
+  <text x="271" y="92" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#ECEAE4">degreeOf / scaleDegree</text>
+  <text x="271" y="107" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#888D97"># chapters + Timeline</text>
+  <text x="271" y="122" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#A98CE0">180-bin silhouette</text>
+
+  <!-- Arrow 2 -->
+  <line x1="348" y1="96" x2="374" y2="96" stroke="#DF7A32" stroke-width="1.5"/>
+  <polygon points="372,92 379,96 372,100" fill="#DF7A32"/>
+
+  <!-- Step 3 -->
+  <rect x="380" y="50" width="136" height="92" rx="6" fill="#171A1F" stroke="#303641"/>
+  <text x="448" y="72" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#52B59E">Playback + Synth</text>
+  <text x="448" y="92" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#ECEAE4">rAF clock + rate</text>
+  <text x="448" y="107" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#888D97">seismoBuf[6] wake</text>
+  <text x="448" y="122" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#888D97">Web Audio pluck</text>
+
+  <!-- Arrow 3 -->
+  <line x1="516" y1="96" x2="542" y2="96" stroke="#DF7A32" stroke-width="1.5"/>
+  <polygon points="540,92 547,96 540,100" fill="#DF7A32"/>
+
+  <!-- Step 4 -->
+  <rect x="548" y="50" width="112" height="92" rx="6" fill="#171A1F" stroke="#DF7A32"/>
+  <text x="604" y="72" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#ECEAE4">loomCanvas</text>
+  <text x="604" y="92" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#DF7A32">binary-search</text>
+  <text x="604" y="107" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#888D97">visible slice</text>
+  <text x="604" y="122" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#52B59E">800m @ 60fps</text>
+
+  <text x="20" y="164" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#888D97">Controls: Pick-Reed Cap · Direct String Scrub · Chapter Rail · Vernier Ruler · Shift+Drag Selection &amp; TabMenu</text>
+</svg>
